@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { EmploymentStatus } from '@virtex/shared/types';
 import { Employee } from './entities/employee.entity';
 import { Department } from './entities/department.entity';
@@ -17,7 +17,6 @@ import {
   UnprocessableEntityError,
 } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
@@ -34,6 +33,7 @@ import { StatutoryIdentifierSpec } from '../markets/contracts';
  * out of scope and is called out as such in the audit report.
  */
 import { assertNoDependents } from '../common/database/dependents';
+import { SealedValues } from '../common/security/sealed-values';
 
 @Injectable()
 export class HcmService {
@@ -46,6 +46,7 @@ export class HcmService {
     private readonly compensationRepository: Repository<EmployeeCompensation>,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
+    private readonly sealed: SealedValues,
   ) {}
 
   // ── Employees ────────────────────────────────────────────────────────────────
@@ -87,9 +88,10 @@ export class HcmService {
       ...fields,
       ...identity,
       organizationId,
-      identityDocumentHash: blindIndex(identity.identityDocument),
+      identityDocumentHash: this.sealed.fingerprint(identity.identityDocument),
     });
     if (!initialCompensation) return this.saveEmployee(employee);
+    await this.assertDocumentIsFree(employee);
 
     // The person and their starting pay, together: a hire saved without the salary it was agreed
     // at is a payroll run that skips them.
@@ -148,7 +150,7 @@ export class HcmService {
         organizationId,
       );
       Object.assign(merged, identity);
-      merged.identityDocumentHash = blindIndex(identity.identityDocument);
+      merged.identityDocumentHash = this.sealed.fingerprint(identity.identityDocument);
     }
     return this.saveEmployee(merged);
   }
@@ -333,8 +335,23 @@ export class HcmService {
     await this.employeeRepository.softDelete({ id, organizationId });
   }
 
+  /**
+   * The unique index compares fingerprints made with one key. While the key is being changed, the
+   * people nobody has written since still have the one of before, which the index does not find.
+   */
+  private async assertDocumentIsFree(employee: Employee): Promise<void> {
+    const [, ...earlier] = this.sealed.fingerprints(employee.identityDocument);
+    if (!earlier.length) return;
+    const same = await this.employeeRepository.findOne({
+      where: { organizationId: employee.organizationId, identityDocumentHash: In(earlier), ...(employee.id ? { id: Not(employee.id) } : {}) },
+      select: { id: true },
+    });
+    if (same) throw new ConflictError('hcm.employee_with_national_id_email_already');
+  }
+
   /** Save translating the document unique-index violation into a clear, localized conflict. */
   private async saveEmployee(employee: Employee): Promise<Employee> {
+    await this.assertDocumentIsFree(employee);
     try {
       return await this.employeeRepository.save(employee);
     } catch (error) {

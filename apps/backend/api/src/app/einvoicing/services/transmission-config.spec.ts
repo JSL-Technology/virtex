@@ -1,6 +1,7 @@
 import { TransmissionConfigService } from './transmission-config.service';
 import { checkPublicHttpsEndpoint, isBlockedAddress } from '../../common/net/outbound-address';
 import { environmentWith, type Variables } from '../../config/testing/environment';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * FAC-EINV-04: the endpoint and credential of the authority were process-wide environment
@@ -31,6 +32,7 @@ describe('checkPublicHttpsEndpoint', () => {
 });
 
 describe('TransmissionConfigService', () => {
+  const sealed = new SealedValues(environmentWith());
   const build = (initial: Record<string, unknown> | null, env: Variables = {}) => {
     let stored = initial ? { ...initial } : null;
     const query = {
@@ -47,9 +49,7 @@ describe('TransmissionConfigService', () => {
         return value;
       }),
     };
-    // A reversible stand-in for the at-rest cipher: the service must store only what it returns.
-    const crypto = { encrypt: (plain: string) => `enc(${plain})`, decrypt: (cipher: string) => cipher.slice(4, -1) };
-    const service = new TransmissionConfigService(repository as never, crypto as never, environmentWith(env));
+    const service = new TransmissionConfigService(repository as never, sealed, environmentWith(env));
     return { service, repository, stored: () => stored };
   };
 
@@ -60,13 +60,15 @@ describe('TransmissionConfigService', () => {
       credentialScheme: 'BEARER',
       credential: 'token-secreto',
     });
-    expect(stored()?.['credentialCiphertext']).toBe('enc(token-secreto)');
+    const kept = String(stored()?.['credentialCiphertext']);
+    expect(kept).not.toContain('token-secreto');
+    expect(sealed.open('account-secret', kept)).toBe('token-secreto');
     expect(JSON.stringify(view)).not.toContain('token-secreto');
     expect(view).toMatchObject({ configured: true, hasCredential: true, credentialScheme: 'BEARER' });
   });
 
   it('resolves the tenant target with the decrypted header', async () => {
-    const { service } = build({ transmissionEndpoint: 'https://8.8.8.8/s', credentialScheme: 'BASIC', credentialCiphertext: 'enc(usuario:clave)' });
+    const { service } = build({ transmissionEndpoint: 'https://8.8.8.8/s', credentialScheme: 'BASIC', credentialCiphertext: sealed.seal('account-secret', 'usuario:clave') });
     await expect(service.resolve('org-1', 'MX')).resolves.toMatchObject({
       endpoint: 'https://8.8.8.8/s',
       authorization: `Basic ${Buffer.from('usuario:clave').toString('base64')}`,

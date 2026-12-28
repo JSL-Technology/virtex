@@ -21,6 +21,7 @@ import {
   WorkflowVariable,
 } from '../contracts/workflow-graph';
 import { predicateVariables } from '../contracts/workflow-predicate';
+import { leadsInside } from '../../common/net/outbound-address';
 
 /**
  * One problem with a workflow design, located on the node or connection it concerns.
@@ -486,7 +487,7 @@ export function semanticIssues(
           if (empty) continue;
           if (param.type === 'url') {
             if (!isHttpUrl(value)) err('action_param_url', { nodeId: node.id, params: { node: name, param: param.name } });
-            else if (isPrivateUrl(String(value))) err('action_param_url_private', { nodeId: node.id, params: { node: name } });
+            else if (leadsInside(new URL(String(value)))) err('action_param_url_private', { nodeId: node.id, params: { node: name } });
             else if (!ctx.allowHttpWebhooks && String(value).toLowerCase().startsWith('http:'))
               err('action_param_url_https', { nodeId: node.id, params: { node: name } });
           }
@@ -665,23 +666,6 @@ function isPoint(value: unknown): boolean {
     Math.abs(point.x) < 1e6 &&
     Math.abs(point.y) < 1e6
   );
-}
-
-/** A literal loopback/private/link-local address or a local host name — never reachable safely. */
-export function isPrivateUrl(value: string): boolean {
-  let host: string;
-  try {
-    host = new URL(value).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  } catch {
-    return false;
-  }
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a, b] = host.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  if (host.includes(':')) return host === '::1' || host === '::' || /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
-  return false;
 }
 
 function isHttpUrl(value: unknown): boolean {

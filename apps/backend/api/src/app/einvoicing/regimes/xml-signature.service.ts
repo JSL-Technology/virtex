@@ -3,6 +3,7 @@ import * as crypto from 'crypto';
 import { SignedXml } from 'xml-crypto';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 import { InternalServerError } from '../../i18n/localized.exception';
+import { contentDigest } from '../../common/security/digests';
 
 /**
  * The XML signature profiles the Latin American e-invoicing regimes use.
@@ -137,6 +138,6 @@ export class XmlSignatureService {
 
   /** SHA-256 of a string, hex — the shape most of these regimes' document keys are built from. */
   sha256Hex(value: string): string {
-    return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+    return contentDigest(value);
   }
 }

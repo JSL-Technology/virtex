@@ -1,6 +1,6 @@
-import * as crypto from 'crypto';
 import * as Joi from 'joi';
 import { parseDuration } from './duration';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * One environment variable: what it is for, what it may be and what it is worth when nobody sets it.
@@ -118,7 +118,7 @@ export const list = (what: string, item: RegExp, byDefault?: string): Joi.AnySch
  * knowledge, since it is in this file: worthless anywhere real. It is reachable ONLY when NODE_ENV
  * is exactly `development` or `test`.
  */
-export const devSecret = (name: string): string => crypto.createHash('sha256').update(`virtex-dev-only:${name}`).digest('hex');
+export const devSecret = (name: string): string => contentDigest(`virtex-dev-only:${name}`);
 
 /** Values that indicate a secret was shipped rather than chosen. */
 const INSECURE_SECRET_PATTERNS: readonly RegExp[] = [

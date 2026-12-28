@@ -49,7 +49,6 @@ import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 import { OauthStateService } from './services/oauth-state.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
-import { SecretEncryptionService } from './services/secret-encryption.service';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { VerificationCode } from './entities/verification-code.entity';
 import { IdentityProvider } from './entities/identity-provider.entity';
@@ -187,7 +186,6 @@ import { KeyManagementModule } from './services/key-management.module';
     OauthStateService,
     OidcProviderService,
     EnterpriseSsoService,
-    SecretEncryptionService,
     SocialAuthService,
     MfaOrchestratorService,
     PasswordService,
@@ -210,7 +208,6 @@ import { KeyManagementModule } from './services/key-management.module';
   ],
   exports: [
     AuthService,
-    SecretEncryptionService,
     SessionSwitchPort,
     SessionInvalidatorPort,
     PasswordVerifierPort,

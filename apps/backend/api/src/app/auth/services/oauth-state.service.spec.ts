@@ -23,15 +23,6 @@ describe('OauthStateService', () => {
     expect(tx.iat).toBeGreaterThan(0);
   });
 
-  it('derives a deterministic S256 PKCE challenge from the verifier', () => {
-    const service = makeService(env);
-    const tx = service.createTransaction('google');
-    const a = service.codeChallengeS256(tx.codeVerifier);
-    const b = service.codeChallengeS256(tx.codeVerifier);
-    expect(a).toEqual(b);
-    expect(a).not.toEqual(tx.codeVerifier);
-  });
-
   it('round-trips a sealed transaction through the cookie', () => {
     const service = makeService(env);
     const tx = service.createTransaction('microsoft', 'org-1');

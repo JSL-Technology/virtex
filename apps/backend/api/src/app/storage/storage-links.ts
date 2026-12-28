@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { isDigestText, isPlainName } from '@virtex/shared/formats';
 import { Environment } from '../config/environment';
-import { createHmac, hkdfSync, timingSafeEqual } from 'crypto';
 import { isObjectKey } from './object-keys';
+import { mac, sameSecret } from '../common/security/digests';
+import { keyLabelled } from '../common/security/keys';
 
 /** What a link says about itself once checked. */
 export type ResolvedLink =
@@ -57,8 +58,7 @@ export class StorageLinks {
   private readonly ttlSeconds: number;
 
   constructor(config: Environment) {
-    const secret = config.get('ENCRYPTION_SECRET');
-    this.signingKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), KEY_INFO, 32));
+    this.signingKey = keyLabelled(config.get('ENCRYPTION_SECRET'), KEY_INFO);
     this.base = config.get('API_PUBLIC_URL').replace(/\/+$/, '');
     this.ttlSeconds = config.get('STORAGE_LINK_TTL_SECONDS');
     if (!Number.isInteger(this.ttlSeconds) || this.ttlSeconds < 1) {
@@ -106,9 +106,7 @@ export class StorageLinks {
     if (!isObjectKey(storageKey) || Buffer.from(storageKey, 'utf8').toString('base64url') !== token) return { status: 'invalid' };
 
     const expiresAt = Number(expires);
-    const expected = Buffer.from(this.sign(storageKey, expiresAt), 'utf8');
-    const given = Buffer.from(signature, 'utf8');
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return { status: 'invalid' };
+    if (!sameSecret(signature, this.sign(storageKey, expiresAt))) return { status: 'invalid' };
 
     const nowSeconds = Math.floor(now / 1000);
     if (expiresAt <= nowSeconds) return { status: 'expired' };
@@ -118,6 +116,6 @@ export class StorageLinks {
   }
 
   private sign(storageKey: string, expires: number): string {
-    return createHmac('sha256', this.signingKey).update(`${SIGNED_PREFIX}\n${storageKey}\n${expires}`).digest('base64url');
+    return mac(this.signingKey, `${SIGNED_PREFIX}\n${storageKey}\n${expires}`).toString('base64url');
   }
 }

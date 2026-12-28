@@ -1,6 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { CredentialScheme, FiscalEnvironment } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { KeptSealed } from '../../common/security/sealed-columns';
 
 /** Every environment value the column may hold. */
 export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = Object.values(FiscalEnvironment);
@@ -115,7 +116,7 @@ export class FiscalRegimeSettings {
   // The tenant's own exchange with its authority or authorised agent (PAC, PSE, OSE). These were
   // process-wide environment variables, so in a SaaS every Mexican tenant stamped through one
   // account. Each tenant now configures its own; the credential is encrypted at rest with the
-  // application's single cipher (`CryptoUtil`) and the API never returns it.
+  // application's single cipher (`SealedValues`) and the API never returns it.
 
   /** Where documents are sent. HTTPS only; a private or loopback address is refused at save and at send. */
   @Column({ name: 'transmission_endpoint', type: 'varchar', length: 512, nullable: true })
@@ -133,6 +134,7 @@ export class FiscalRegimeSettings {
   credentialScheme?: CredentialScheme | null;
 
   /** Encrypted; `select: false` so no query that does not ask for it can return it. */
+  @KeptSealed('account-secret')
   @Column({ name: 'credential_ciphertext', type: 'text', nullable: true, select: false })
   credentialCiphertext?: string | null;
 

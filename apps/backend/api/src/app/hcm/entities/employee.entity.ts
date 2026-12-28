@@ -1,7 +1,7 @@
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { ContractType, EmploymentStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { FingerprintOf, sealedColumn } from '../../common/security/sealed-columns';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -24,7 +24,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * single mutable `salary` column so a raise never rewrites what a past payslip was computed on), the
  * fiscal identity to declare (cédula), the account wages are paid into, and the social-security
  * enrolments to file against. The cédula and the bank account are the two fields whose leak causes
- * real harm, so they are **encrypted at rest** through {@link encryptedColumnTransformer} and never
+ * real harm, so they are **encrypted at rest** through {@link sealedColumn} and never
  * stored in the clear.
  *
  * ## Tenant isolation
@@ -107,7 +107,7 @@ export class Employee extends BaseEntity {
     name: 'identity_document',
     type: 'text',
     nullable: true,
-    transformer: encryptedColumnTransformer,
+    transformer: sealedColumn,
   })
   identityDocument: string | null;
 
@@ -143,6 +143,7 @@ export class Employee extends BaseEntity {
   identityDocumentCountry: string | null;
 
   /** HMAC of the document, for uniqueness and lookup without decryption. Set by HcmService. */
+  @FingerprintOf('identityDocument')
   @Column({
     name: 'identity_document_hash',
     type: 'varchar',
@@ -160,7 +161,7 @@ export class Employee extends BaseEntity {
     name: 'bank_account_number',
     type: 'text',
     nullable: true,
-    transformer: encryptedColumnTransformer,
+    transformer: sealedColumn,
   })
   bankAccountNumber: string | null;
 

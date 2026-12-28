@@ -4,7 +4,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import Anthropic from '@anthropic-ai/sdk';
 import CircuitBreaker from 'opossum';
-import { createHash } from 'node:crypto';
 import { AiRequest, AiRequestStatus } from '../entities/ai-request.entity';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { AI_ROUTES, AiFeature, AiRoute, costMicroUsd, isPricedModel, TokenUsage } from './ai-models';
@@ -22,6 +21,7 @@ import {
   AiExtractRequest,
 } from '../../contracts/ai/ai-assist.contract';
 import { writtenNumbers } from './written-numbers';
+import { contentDigest } from '../../common/security/digests';
 
 type TextSink = (delta: string) => void;
 
@@ -472,7 +472,7 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
       model,
       credits: route.credits,
       inputHash: request.inputFingerprint
-        ? createHash('sha256').update(`${request.feature}:${request.inputFingerprint}`).digest('hex')
+        ? contentDigest(`${request.feature}:${request.inputFingerprint}`)
         : null,
       promptId: request.promptId,
       promptHash: hashPrompt(request.system),
@@ -651,7 +651,7 @@ export class AiGatewayService implements AiAssistPort, OnModuleInit {
 
 /** A prompt's version: the first 16 hex characters of the SHA-256 of its text as sent. */
 export function hashPrompt(system: string): string {
-  return createHash('sha256').update(system).digest('hex').slice(0, 16);
+  return contentDigest(system).slice(0, 16);
 }
 
 function toContentBlock(block: AiAssistContent): Anthropic.ContentBlockParam {

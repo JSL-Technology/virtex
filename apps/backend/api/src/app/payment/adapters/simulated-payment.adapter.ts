@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { DAY_MS } from '@virtex/shared/formats';
 import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
@@ -22,6 +22,7 @@ import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.e
 import { isDevLikeEnvironment } from '../../config/environment';
 import { BillingStateService } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { mac, sameSecret } from '../../common/security/digests';
 
 /** What a simulated checkout session carries. Signed, so a client cannot mint or alter one. */
 interface SimulatedSessionClaims {
@@ -249,12 +250,12 @@ export class SimulatedPaymentAdapter implements PaymentGateway {
   }
 
   private customerIdFor(owner: string): string {
-    return `sim_cus_${createHmac('sha256', this.signingKey).update(owner.toLowerCase()).digest('hex').slice(0, 16)}`;
+    return `sim_cus_${mac(this.signingKey, owner.toLowerCase()).toString('hex').slice(0, 16)}`;
   }
 
   private sign(claims: SimulatedSessionClaims): string {
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
-    const signature = createHmac('sha256', this.signingKey).update(payload).digest('base64url');
+    const signature = mac(this.signingKey, payload).toString('base64url');
     return `${SESSION_PREFIX}${payload}.${signature}`;
   }
 
@@ -266,9 +267,7 @@ export class SimulatedPaymentAdapter implements PaymentGateway {
     if (!payload || !signature) {
       throw new BadRequestError('auth.invalid_registration_session');
     }
-    const expected = createHmac('sha256', this.signingKey).update(payload).digest();
-    const given = Buffer.from(signature, 'base64url');
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    if (!sameSecret(signature, mac(this.signingKey, payload).toString('base64url'))) {
       throw new BadRequestError('auth.invalid_registration_session');
     }
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as SimulatedSessionClaims;

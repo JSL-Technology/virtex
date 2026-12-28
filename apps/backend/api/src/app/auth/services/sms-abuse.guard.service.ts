@@ -3,8 +3,8 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { DAY_MS, zonedDate } from '@virtex/shared/formats';
 import { Environment } from '../../config/environment';
-import * as crypto from 'crypto';
 import { ForbiddenError, ServiceUnavailableError, TooManyRequestsError } from '../../i18n/localized.exception';
+import { phoneFingerprint } from '../../common/security/personal-traces';
 
 /**
  * Fraud controls for outbound SMS.
@@ -85,7 +85,7 @@ export class SmsAbuseGuardService {
     const prefix = digits.slice(0, callingCode!.length + 3);
 
     await this.assertUnderLimit(
-      `sms:number:${this.hash(digits)}`,
+      `sms:number:${phoneFingerprint(digits)}`,
       SmsAbuseGuardService.PER_NUMBER_LIMIT,
       SmsAbuseGuardService.PER_NUMBER_WINDOW_MS,
       'per_number_limit',
@@ -178,10 +178,5 @@ export class SmsAbuseGuardService {
     }
     // The anti-fraud caps proper: say only that SMS is not available right now.
     throw new ServiceUnavailableError('auth.sms_unavailable_use_email', {}, 'SMS_UNAVAILABLE');
-  }
-
-  /** Destination numbers are personal data; count them without storing them. */
-  private hash(value: string): string {
-    return crypto.createHash('sha256').update(value).digest('hex').slice(0, 24);
   }
 }

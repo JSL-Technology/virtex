@@ -108,6 +108,7 @@ export class DianBuilder {
       input.environment,
     ];
 
+    // cryptography-allow: the authority fixes it: the CUFE is a SHA-384 (see the header).
     return crypto.createHash('sha384').update(parts.join(''), 'utf8').digest('hex');
   }
 

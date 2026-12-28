@@ -1,6 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { crc32 } from 'node:zlib';
 import { API_KEY_PREFIX } from '../../security/ports/api-key-authenticator.port';
+import { tokenDigest } from '../../common/security/tokens';
 
 /**
  * The text of an API key: `vtxk_` + company (22) + secret (43) + checksum (6), in base62.
@@ -33,7 +34,7 @@ export function mintApiKey(organizationId: string): MintedApiKey {
     encode(BigInt(`0x${organizationId.replace(/-/g, '')}`), COMPANY_LENGTH) +
     encode(BigInt(`0x${randomBytes(32).toString('hex')}`), SECRET_LENGTH);
   const token = API_KEY_PREFIX + body + checksum(body);
-  return { token, hash: hashOf(token), hint: token.slice(-4) };
+  return { token, hash: tokenDigest(token), hint: token.slice(-4) };
 }
 
 /** The company a well-formed key names and the hash to look it up by; null for anything else. */
@@ -42,12 +43,7 @@ export function readApiKey(token: string): { organizationId: string; hash: strin
   if (!company || checksum(company + secret) !== sum) return null;
   const hex = decode(company).toString(16).padStart(32, '0');
   if (hex.length !== 32) return null;
-  return { organizationId: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), hash: hashOf(token) };
-}
-
-function hashOf(token: string): string {
-  // codeql[js/insufficient-password-hash] 256 random bits, not a password: see above.
-  return createHash('sha256').update(token, 'utf8').digest('hex');
+  return { organizationId: hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'), hash: tokenDigest(token) };
 }
 
 function checksum(body: string): string {

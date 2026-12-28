@@ -7,6 +7,9 @@ import { Environment } from '../../config/environment';
 import { CertificateFacts, inspectCertificate } from './certificate-inspector';
 import { SigningKey, SigningKeyring, SigningKeyringError, signingKeyringFrom } from './signing-keyring';
 import { SIGNING_DATA_KEYS, SigningDataKeys } from './signing-data-keys';
+import { contentDigest } from '../../common/security/digests';
+import { decryptWith, encryptWith } from '../../common/security/aead';
+import { stretchedKey } from '../../common/security/keys';
 
 export interface LoadedCertificate {
   privateKeyPem: string;
@@ -55,7 +58,6 @@ export class CertificateVaultService implements OnModuleInit {
   private static readonly VERSION = 'v3';
   private static readonly PRE_KEYRING_VERSION = 'v2';
   private static readonly SALT_BYTES = 16;
-  private static readonly IV_BYTES = 12;
 
   constructor(
     private readonly config: Environment,
@@ -117,13 +119,13 @@ export class CertificateVaultService implements OnModuleInit {
    * The secret is part of the cache key's digest: a key derived from another secret is never reused.
    */
   private localKey(secret: string, salt: Buffer): Buffer {
-    const id = crypto.createHash('sha256').update(secret).update('\u0000').update(salt).digest('base64');
-    return this.remember(id, () => crypto.scryptSync(secret, salt, 32));
+    const id = contentDigest(secret, '\u0000', salt);
+    return this.remember(id, () => stretchedKey(secret, salt));
   }
 
   /** A KMS-wrapped data key, unwrapped once per process: KMS is asked once per record, not per read. */
   private async kmsKey(keyArn: string, wrapped: Buffer): Promise<Buffer> {
-    const id = crypto.createHash('sha256').update(keyArn).update('\u0000').update(wrapped).digest('base64');
+    const id = contentDigest(keyArn, '\u0000', wrapped);
     const known = this.derived.get(id);
     if (known) return known;
     const plaintext = await this.kms().unwrap(keyArn, wrapped);
@@ -156,26 +158,20 @@ export class CertificateVaultService implements OnModuleInit {
     let keyMaterial: Buffer;
     if (key.kind === 'local') {
       keyMaterial = crypto.randomBytes(CertificateVaultService.SALT_BYTES);
-      aesKey = crypto.scryptSync(key.secret, keyMaterial, 32);
+      aesKey = stretchedKey(key.secret, keyMaterial);
     } else {
       const dataKey = await this.kms().generate(key.keyArn);
       keyMaterial = dataKey.wrapped;
       aesKey = dataKey.plaintext;
     }
-    const iv = crypto.randomBytes(CertificateVaultService.IV_BYTES);
-    const cipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv);
-    cipher.setAAD(CertificateVaultService.additionalData(key.id));
-    const data = Buffer.concat([
-      cipher.update(typeof plaintext === 'string' ? Buffer.from(plaintext, 'utf8') : plaintext),
-      cipher.final(),
-    ]);
+    const { iv, data, tag } = encryptWith(aesKey, plaintext, CertificateVaultService.additionalData(key.id));
     if (key.kind === 'kms') aesKey.fill(0);
     return [
       CertificateVaultService.VERSION,
       key.id,
       keyMaterial.toString('base64'),
       iv.toString('base64'),
-      cipher.getAuthTag().toString('base64'),
+      tag.toString('base64'),
       data.toString('base64'),
     ].join(':');
   }
@@ -199,25 +195,21 @@ export class CertificateVaultService implements OnModuleInit {
     if (!key) throw new InternalServerError('einvoicing.certificate.sealed_with_unknown_key', { keyId });
     const material = Buffer.from(materialB64, 'base64');
     const aesKey = key.kind === 'local' ? this.localKey(key.secret, material) : await this.kmsKey(key.keyArn, material);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', aesKey, Buffer.from(ivB64, 'base64'));
-    decipher.setAAD(CertificateVaultService.additionalData(keyId));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-    return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
+    const [iv, tag, data] = [ivB64, tagB64, dataB64].map((part) => Buffer.from(part, 'base64'));
+    return decryptWith(aesKey, { iv, data, tag }, CertificateVaultService.additionalData(keyId));
   }
 
   /** A `v2` envelope: whichever local secret of the ring sealed it, told apart by GCM's tag. */
   private openPreKeyring(ring: SigningKeyring, parts: string[]): Buffer {
     const [, saltB64, ivB64, tagB64, dataB64] = parts;
-    const salt = Buffer.from(saltB64, 'base64');
+    const [salt, iv, tag, data] = [saltB64, ivB64, tagB64, dataB64].map((part) => Buffer.from(part, 'base64'));
     const locals = [ring.active, ...ring.keys.values()].filter(
       (key, index, all): key is Extract<SigningKey, { kind: 'local' }> =>
         key.kind === 'local' && all.findIndex((other) => other.id === key.id) === index,
     );
     for (const key of locals) {
       try {
-        const decipher = crypto.createDecipheriv('aes-256-gcm', this.localKey(key.secret, salt), Buffer.from(ivB64, 'base64'));
-        decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-        return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
+        return decryptWith(this.localKey(key.secret, salt), { iv, data, tag });
       } catch {
         // Not this secret: GCM refuses to authenticate under any other.
       }
@@ -335,11 +327,6 @@ export class CertificateVaultService implements OnModuleInit {
 
   private cacheKey(certificate: Pick<SigningCertificate, 'encryptedPfx' | 'encryptedPassword'>): string | null {
     if (!certificate.encryptedPfx || !certificate.encryptedPassword) return null;
-    return crypto
-      .createHash('sha256')
-      .update(certificate.encryptedPfx)
-      .update('\u0000')
-      .update(certificate.encryptedPassword)
-      .digest('hex');
+    return contentDigest(certificate.encryptedPfx, '\u0000', certificate.encryptedPassword);
   }
 }

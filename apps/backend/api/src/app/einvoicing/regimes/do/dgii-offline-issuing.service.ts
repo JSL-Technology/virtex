@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   ECF_CONSUMER_TYPE,
@@ -32,6 +31,7 @@ import { schemaLayout } from './dgii-xsd';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
 import { itbisRatesOn } from './itbis-rates';
+import { contentDigest } from '../../../common/security/digests';
 
 /** The types a till issues, whose layouts it needs. */
 const TILL_TYPES = [ECF_CONSUMER_TYPE, ECF_TAXPAYER_TYPE] as const;
@@ -181,5 +181,5 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
 }
 
 function sha256(data: Uint8Array): Buffer {
-  return createHash('sha256').update(data).digest();
+  return Buffer.from(contentDigest(data), 'hex');
 }

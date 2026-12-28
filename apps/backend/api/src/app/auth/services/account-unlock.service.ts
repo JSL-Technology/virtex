@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Repository } from 'typeorm';
-import * as crypto from 'crypto';
 import { DAY_MS } from '@virtex/shared/formats';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -11,6 +10,7 @@ import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { newToken, tokenDigest } from '../../common/security/tokens';
 
 /** How long an unlock link stays usable. Longer than the lockout: it is read when it is read. */
 const UNLOCK_LINK_TTL_MS = DAY_MS;
@@ -24,12 +24,6 @@ const UNLOCK_LINK_TTL_MS = DAY_MS;
  * would also leave only the last link working.
  */
 const NOTICE_COOLDOWN_MS = 5 * 60 * 1000;
-
-/** SHA-256 of a 256-bit random token — the same reasoning as `hashOpaqueToken` for resets. */
-function hashToken(token: string): string {
-  // The input is a 256-bit random token, not a password: a fast digest is the right tool.
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
 
 /**
  * Getting back into a locked account without waiting for the window to run out (QA C-09).
@@ -76,15 +70,15 @@ export class AccountUnlockService {
       if (!options.force && (await this.cache.get(cooldownKey))) return;
       await this.cache.set(cooldownKey, 1, NOTICE_COOLDOWN_MS);
 
-      const rawToken = crypto.randomBytes(32).toString('base64url');
+      const { token, digest } = newToken();
       await this.securityRepository.update(
         { id: user.security.id },
-        { unlockToken: hashToken(rawToken), unlockTokenExpires: new Date(Date.now() + UNLOCK_LINK_TTL_MS) },
+        { unlockToken: digest, unlockTokenExpires: new Date(Date.now() + UNLOCK_LINK_TTL_MS) },
       );
 
       await this.mailService.sendAccountLockedEmail(
         user,
-        rawToken,
+        token,
         AccountUnlockService.minutesRemaining(user.security.lockoutUntil) || 1,
         Math.round(UNLOCK_LINK_TTL_MS / 3_600_000),
       );
@@ -119,7 +113,7 @@ export class AccountUnlockService {
            AND "unlock_token_expires" > now()
          RETURNING "user_id"
         `,
-        [hashToken(token)],
+        [tokenDigest(token)],
       ),
     );
     const userId = row?.user_id;

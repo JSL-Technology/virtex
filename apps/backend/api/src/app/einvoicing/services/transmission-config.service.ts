@@ -4,9 +4,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import type { CredentialScheme } from '@virtex/shared/types';
 import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /** What a transport needs to talk to a tenant's authority or authorised agent. */
 export interface TransmissionTarget {
@@ -48,7 +48,7 @@ export interface TransmissionSettingsInput {
  * document is stamped for the taxpayer that owns the account) and a confidentiality failure. Now:
  *
  *  - the configuration lives on the tenant's `fiscal_regime_settings` row;
- *  - the credential is encrypted with the application's single at-rest cipher (`CryptoUtil`) and
+ *  - the credential is encrypted with the application's single at-rest cipher (`SealedValues`) and
  *    the column is `select: false`, so only this service, asking for it by name, can read it;
  *  - the endpoint must be HTTPS on a public address — checked when saved and again, by the
  *    transport's agent, at every connection (a name can be re-pointed after it was checked);
@@ -64,7 +64,7 @@ export class TransmissionConfigService {
 
   constructor(
     @InjectRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
-    private readonly crypto: CryptoUtil,
+    private readonly sealed: SealedValues,
     private readonly config: Environment,
   ) {}
 
@@ -72,7 +72,7 @@ export class TransmissionConfigService {
   async resolve(organizationId: string, countryCode: string, manager?: EntityManager): Promise<TransmissionTarget | null> {
     const row = await this.loadWithSecret(organizationId, countryCode, manager);
     if (row?.transmissionEndpoint && row.credentialScheme && row.credentialCiphertext) {
-      const secret = this.crypto.decrypt(row.credentialCiphertext);
+      const secret = this.sealed.open('account-secret', row.credentialCiphertext);
       return {
         endpoint: row.transmissionEndpoint,
         statusEndpoint: row.statusEndpoint || row.transmissionEndpoint,
@@ -129,7 +129,7 @@ export class TransmissionConfigService {
     if (input.soapAction !== undefined) row.soapAction = input.soapAction?.trim() || null;
     if (input.credentialScheme !== undefined) row.credentialScheme = input.credentialScheme;
     if (input.credential !== undefined) {
-      row.credentialCiphertext = input.credential ? this.crypto.encrypt(input.credential) : null;
+      row.credentialCiphertext = input.credential ? this.sealed.seal('account-secret', input.credential) : null;
       row.credentialUpdatedAt = new Date();
       if (!input.credential) row.credentialScheme = null;
     }

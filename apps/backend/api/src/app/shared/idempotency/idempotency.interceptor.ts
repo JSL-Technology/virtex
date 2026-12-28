@@ -9,11 +9,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Observable, from, of, switchMap, throwError } from 'rxjs';
 import { catchError, concatMap } from 'rxjs/operators';
-import { createHash } from 'crypto';
 import { IDEMPOTENT_KEY } from './idempotency.constants';
 import { IdempotencyRecord } from './idempotency-record.entity';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
+import { contentDigest } from '../../common/security/digests';
 
 /**
  * Makes a retry safe by remembering the first attempt.
@@ -77,9 +77,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     const endpoint = `${request.method} ${request.route?.path ?? request.url.split('?')[0]}`;
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify(request.body ?? {}))
-      .digest('hex');
+    const requestHash = contentDigest(JSON.stringify(request.body ?? {}));
 
     const handler = context.getHandler?.();
     const meta = (handler ? Reflect.getMetadata(IDEMPOTENT_KEY, handler) : undefined) as boolean | { resumable?: boolean } | undefined;

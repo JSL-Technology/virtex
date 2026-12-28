@@ -33,6 +33,7 @@ import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-com
 import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception';
 import { InModule } from '../shared/product-scope/product-scope';
 import { signInRefusalOf } from './services/sign-in-refusal';
+import { pkceChallenge } from '../common/security/tokens';
 
 /**
  * Federated sign-in: consumer social login (Google / Microsoft) and per-tenant enterprise SSO.
@@ -122,7 +123,7 @@ export class AuthSocialController {
     }
     const config = this.oidcProviderService.getProviderConfig(provider);
     const tx = this.oauthStateService.createTransaction(provider);
-    const codeChallenge = this.oauthStateService.codeChallengeS256(tx.codeVerifier);
+    const codeChallenge = pkceChallenge(tx.codeVerifier);
     const authorizationUrl = await this.oidcProviderService.buildAuthorizationUrl(config, {
       state: tx.state,
       nonce: tx.nonce,
@@ -270,7 +271,7 @@ export class AuthSocialController {
       const idp = await this.enterpriseSsoService.getEnabledIdpOrThrow(idpId, organizationId ?? '');
       const config = this.enterpriseSsoService.buildConfig(idp);
       const tx = this.oauthStateService.createTransaction(`sso:${idpId}`, idp.organizationId);
-      const codeChallenge = this.oauthStateService.codeChallengeS256(tx.codeVerifier);
+      const codeChallenge = pkceChallenge(tx.codeVerifier);
       const authorizationUrl = await this.oidcProviderService.buildAuthorizationUrl(config, {
         state: tx.state,
         nonce: tx.nonce,

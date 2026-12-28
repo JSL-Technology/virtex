@@ -3,6 +3,9 @@ import type { HttpResponse as Response, HttpRequest as Request } from '../../com
 import * as crypto from 'crypto';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { Environment } from '../../config/environment';
+import { decryptWith, encryptWith } from '../../common/security/aead';
+import { sameSecret } from '../../common/security/digests';
+import { stretchedKey } from '../../common/security/keys';
 
 /**
  * The payload carried across the OAuth/OIDC redirect handshake. It never touches the
@@ -51,20 +54,7 @@ export class OauthStateService implements OnModuleInit {
     // from the same material as everything else. A separation that disappears when nobody
     // configures it is not a separation. The variable is required by the schema outside
     // development, so this is now simply what it says.
-    const secret = this.config.get('OAUTH_STATE_SECRET');
-    const salt = this.config.get('AUTH_SALT');
-
-    if (!secret) {
-      // The project's allow-list, not `=== 'production'`: a deployment whose NODE_ENV was
-      // anything else — `staging`, a typo, or unset — keyed its OAuth state from a literal
-      // written on the next line.
-      if (!this.config.devLike) {
-        throw new Error('FATAL: OAUTH_STATE_SECRET is required outside development/test.');
-      }
-      this.key = crypto.scryptSync('dev-oauth-state-secret', salt, 32);
-      return;
-    }
-    this.key = crypto.scryptSync(secret, salt, 32);
+    this.key = stretchedKey(this.config.get('OAUTH_STATE_SECRET'), this.config.get('AUTH_SALT'));
   }
 
   private cookieName(): string {
@@ -79,26 +69,17 @@ export class OauthStateService implements OnModuleInit {
 
   /** Encrypt + authenticate the transaction into a compact token string. */
   private seal(tx: OauthTransaction): string {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', this.key, iv);
-    const plaintext = Buffer.from(JSON.stringify(tx), 'utf8');
-    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    return `${iv.toString('base64url')}.${ciphertext.toString('base64url')}.${tag.toString('base64url')}`;
+    const { iv, data, tag } = encryptWith(this.key, JSON.stringify(tx));
+    return [iv, data, tag].map((part) => part.toString('base64url')).join('.');
   }
 
   /** Verify + decrypt a token string back into a transaction. Throws on any tampering. */
   private open(token: string): OauthTransaction {
-    const parts = token.split('.');
+    const parts = token.split('.').map((part) => Buffer.from(part, 'base64url'));
     if (parts.length !== 3) throw new BadRequestError('auth.invalid_oauth_state');
     try {
-      const iv = Buffer.from(parts[0], 'base64url');
-      const ciphertext = Buffer.from(parts[1], 'base64url');
-      const tag = Buffer.from(parts[2], 'base64url');
-      const decipher = crypto.createDecipheriv('aes-256-gcm', this.key, iv);
-      decipher.setAuthTag(tag);
-      const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-      return JSON.parse(plaintext.toString('utf8')) as OauthTransaction;
+      const [iv, data, tag] = parts;
+      return JSON.parse(decryptWith(this.key, { iv, data, tag }).toString('utf8')) as OauthTransaction;
     } catch {
       // GCM auth failure (tampered cookie) or malformed payload — fail closed.
       throw new BadRequestError('auth.invalid_or_tampered_oauth_state');
@@ -136,11 +117,6 @@ export class OauthStateService implements OnModuleInit {
       codeVerifier: crypto.randomBytes(32).toString('base64url'),
       iat: Date.now(),
     };
-  }
-
-  /** PKCE S256 challenge derived from the verifier. */
-  codeChallengeS256(codeVerifier: string): string {
-    return crypto.createHash('sha256').update(codeVerifier).digest('base64url');
   }
 
   /** Persist the transaction in the encrypted httpOnly cookie. */
@@ -183,9 +159,7 @@ export class OauthStateService implements OnModuleInit {
     if (typeof actual !== 'string' || actual.length === 0) {
       throw new BadRequestError('auth.missing_oauth_state_parameter');
     }
-    const a = Buffer.from(expected);
-    const b = Buffer.from(actual);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    if (!sameSecret(actual, expected)) {
       throw new BadRequestError('auth.oauth_state_mismatch_possible_csrf');
     }
   }

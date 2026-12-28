@@ -70,15 +70,15 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-35 | Media | Contradicción | Cómo se escribe un importe o una fecha |
 | FU-36 ✔ | Media | Contradicción | Qué monedas no tienen decimales |
 | FU-37 | Media | Contradicción | Qué día es hoy |
-| FU-38 | Media | Contradicción | La huella de una persona en los registros |
+| FU-38 ✔ | Media | Contradicción | La huella de una persona en los registros |
 | FU-39 | Media | Contradicción | Buscar un texto |
-| FU-40 | Media | Copia | Cifrar lo guardado |
+| FU-40 ✔ | Media | Copia | Cifrar lo guardado |
 | FU-41 | Media | Copia | Los ajustes de la empresa, leídos sin su contrato |
 | FU-42 | Media | Contradicción | El cliente que nace de un prospecto |
 | FU-43 | Media | Copia | Cliente y proveedor |
 | FU-44 ✔ | Media | Copia | El importe de una línea, en Compras |
 | FU-45 | Media | Contradicción | Leer un CSV |
-| FU-46 | Baja | Contradicción | Qué dirección es interna |
+| FU-46 ✔ | Baja | Contradicción | Qué dirección es interna |
 | | | | **Cliente contra cliente** |
 | FU-47 ✔ | Alta | Contradicción | Elegir una cuenta o un producto |
 | FU-48 ✔ | Alta | Contradicción | Leer y volver a leer una pantalla |

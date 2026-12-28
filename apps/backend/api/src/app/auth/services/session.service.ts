@@ -8,8 +8,6 @@ import { Environment } from '../../config/environment';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
-import * as ipaddr from 'ipaddr.js';
-import * as crypto from 'crypto';
 import { DAY_MS } from '@virtex/shared/formats';
 import { ActionType, type ForcedSignOutCause, UserStatus } from '@virtex/shared/types';
 import { RefreshToken } from '../entities/refresh-token.entity';
@@ -24,11 +22,14 @@ import { UserSecurity } from '../../users/entities/user-security.entity';
 import { AUTH_ACTION_TO_AUDIT, SESSIONS_REVOKED, AuthAuditActionEvent, AuthSessionsRevokedEvent } from '../events/auth.events';
 import { AuthError } from '../enums/auth-error.enum';
 import { GeoService } from '../../geo/geo.service';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { AuthConfig } from '../auth.config';
 import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { fingerprint, maskedAddress } from '../../common/security/personal-traces';
+import { SealedValues } from '../../common/security/sealed-values';
+import { sameSecret } from '../../common/security/digests';
+import { tokenDigest } from '../../common/security/tokens';
 
 /** How long a session's token is kept after it expired: what an investigation of a sign-in reads. */
 const EXPIRED_TOKEN_KEPT_MS = 30 * DAY_MS;
@@ -51,7 +52,7 @@ export class SessionService extends SessionInvalidatorPort {
     private readonly tokenService: TokenService,
     private readonly eventEmitter: EventEmitter2,
     private readonly geoService: GeoService,
-    private readonly cryptoUtil: CryptoUtil,
+    private readonly sealed: SealedValues,
     private readonly sessionRegistry: SessionRegistryService,
     private readonly keyManagementService: KeyManagementService
   ) { super(); }
@@ -250,9 +251,9 @@ export class SessionService extends SessionInvalidatorPort {
           );
         }
 
-        if (refreshTokenEntity.ipAddress && ipAddress && refreshTokenEntity.ipAddress !== this.maskIp(ipAddress)) {
+        if (refreshTokenEntity.ipAddress && ipAddress && refreshTokenEntity.ipAddress !== maskedAddress(ipAddress)) {
           this.logger.log(
-            { event: 'ip_change', from: refreshTokenEntity.ipAddress, to: this.maskIp(ipAddress) },
+            { event: 'ip_change', from: refreshTokenEntity.ipAddress, to: maskedAddress(ipAddress) },
             '[SECURITY] IP change on refresh',
           );
         }
@@ -303,8 +304,8 @@ export class SessionService extends SessionInvalidatorPort {
 
       if (ipAddress) {
         // H9: masked IP for display, encrypted IP for forensics.
-        updateData.ipAddress = this.maskIp(ipAddress);
-        updateData.encryptedIp = this.encryptIp(ipAddress);
+        updateData.ipAddress = maskedAddress(ipAddress);
+        updateData.encryptedIp = this.sealed.seal('account-secret', ipAddress);
 
         const location = this.geoService.getLocation(ipAddress);
         if (location) {
@@ -331,8 +332,8 @@ export class SessionService extends SessionInvalidatorPort {
               user.id,
               ActionType.REFRESH,
               {
-                  emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
-                  ipAddress: ipAddress ? this.maskIp(ipAddress) : undefined,
+                  emailHash: fingerprint(user.email),
+                  ipAddress: maskedAddress(ipAddress),
                   ua: userAgent ? userAgent.slice(0, 80) : undefined,
               }
           )
@@ -457,11 +458,7 @@ export class SessionService extends SessionInvalidatorPort {
       return;
     }
 
-    const presentedHash = crypto.createHash('sha256').update(presentedToken).digest('hex');
-    const a = Buffer.from(presentedHash, 'hex');
-    const b = Buffer.from(row.tokenHash, 'hex');
-
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    if (!sameSecret(tokenDigest(presentedToken), row.tokenHash)) {
       this.logger.warn(
         { event: 'refresh_hash_mismatch', jtiPrefix: tokenId.substring(0, 8) },
         '[SECURITY] Refresh token does not match its stored hash',
@@ -582,7 +579,7 @@ export class SessionService extends SessionInvalidatorPort {
 
     let ipAddress: string;
     try {
-      ipAddress = this.cryptoUtil.decrypt(row.encryptedIp);
+      ipAddress = this.sealed.open('account-secret', row.encryptedIp);
     } catch (error) {
       // A row written before the formats were unified, or with a key no longer in the ring. Say so
       // plainly rather than returning a masked value that reads like the real one.
@@ -910,49 +907,5 @@ export class SessionService extends SessionInvalidatorPort {
     this.logger.log(
       `Cleanup complete. Deleted ${totalDeleted} expired tokens and ${totalRevokedDeleted} revoked tokens.`
     );
-  }
-
-  private maskIp(ip: string): string {
-    try {
-      if (!ipaddr.isValid(ip)) {
-        return '***';
-      }
-
-      const addr = ipaddr.parse(ip);
-
-      if (addr.kind() === 'ipv4') {
-        // Mask last two octets: 192.168.x.x
-        const ipv4 = addr as ipaddr.IPv4;
-        return `${ipv4.octets[0]}.${ipv4.octets[1]}.*.*`;
-      } else if (addr.kind() === 'ipv6') {
-        const ipv6 = addr as ipaddr.IPv6;
-
-        // Handle IPv4-mapped IPv6 addresses (::ffff:127.0.0.1)
-        if (ipv6.isIPv4MappedAddress()) {
-            const ipv4 = ipv6.toIPv4Address();
-            return `::ffff:${ipv4.octets[0]}.${ipv4.octets[1]}.*.*`;
-        }
-
-        const parts = ipv6.parts;
-        return `${parts[0].toString(16)}:${parts[1].toString(16)}:${parts[2].toString(16)}:*:*:*:*:*`;
-      }
-      return '***';
-    } catch (e) {
-      return '***';
-    }
-  }
-
-  /**
-   * Delegates to the one shared primitive.
-   *
-   * The comment that used to sit here claimed this change had "removed the third, divergent
-   * derivation". It had removed it from THIS caller only: `TokenService` kept its own scrypt
-   * derivation, its own 16-byte IV and its own `iv:ct:tag` field order until that was fixed too —
-   * and both methods wrote the same `encrypted_ip` column, so the claim was not merely incomplete,
-   * it described a property the code did not have. `tools/verify/crypto-single-derivation.mjs` now
-   * asserts it instead of asserting it in prose.
-   */
-  private encryptIp(ip: string): string {
-     return this.cryptoUtil.encrypt(ip);
   }
 }

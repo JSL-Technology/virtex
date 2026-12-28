@@ -7,11 +7,11 @@ import { promises as dns } from 'dns';
 import * as crypto from 'crypto';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
-import { SecretEncryptionService } from './secret-encryption.service';
 import { CreateIdentityProviderDto, UpdateIdentityProviderDto } from '../dto/sso-admin.dto';
 import { AuthenticatedUser } from '../../security/principal';
 import { RoleDelegationPort } from '../ports/role-delegation.port';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * How long a pending claim may wait for its DNS record. After that it is discarded: an unproven
@@ -46,7 +46,7 @@ export class SsoAdminService {
     private readonly idpRepository: Repository<IdentityProvider>,
     @InjectRepository(OrganizationDomain)
     private readonly domainRepository: Repository<OrganizationDomain>,
-    private readonly secretEncryption: SecretEncryptionService,
+    private readonly sealed: SealedValues,
     private readonly config: Environment,
     // The narrow port, so `auth` asks `roles` its one question without importing the module.
     private readonly roleDelegation: RoleDelegationPort,
@@ -120,7 +120,7 @@ export class SsoAdminService {
       name: dto.name,
       issuerUrl: dto.issuerUrl,
       clientId: dto.clientId,
-      clientSecretEncrypted: this.secretEncryption.encrypt(dto.clientSecret),
+      clientSecretEncrypted: this.sealed.seal('account-secret', dto.clientSecret),
       scopes: dto.scopes?.length ? dto.scopes : ['openid', 'email', 'profile'],
       defaultRoleId: dto.defaultRoleId ?? null,
       enabled: false, // must verify a domain and explicitly enable
@@ -154,7 +154,7 @@ export class SsoAdminService {
     if (dto.name !== undefined) idp.name = dto.name;
     if (dto.issuerUrl !== undefined) idp.issuerUrl = dto.issuerUrl;
     if (dto.clientId !== undefined) idp.clientId = dto.clientId;
-    if (dto.clientSecret) idp.clientSecretEncrypted = this.secretEncryption.encrypt(dto.clientSecret);
+    if (dto.clientSecret) idp.clientSecretEncrypted = this.sealed.seal('account-secret', dto.clientSecret);
     if (dto.scopes !== undefined) idp.scopes = dto.scopes;
     if (dto.defaultRoleId !== undefined) idp.defaultRoleId = dto.defaultRoleId ?? null;
     if (dto.enabled !== undefined) idp.enabled = dto.enabled;

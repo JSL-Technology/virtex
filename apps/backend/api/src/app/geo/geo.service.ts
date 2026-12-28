@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { isDevLikeEnvironment } from '../config/environment';
 import * as geoip from 'geoip-lite';
+import { isBlockedAddress } from '../common/net/outbound-address';
 
 export interface GeoLocation {
     country: string | null;
@@ -45,7 +46,7 @@ export class GeoService {
     // Development included (QA B-02): a session opened from `localhost` read «Santo Domingo»,
     // which taught the reader that the screen guesses. A developer who needs a country sets
     // `DEBUG_COUNTRY_OVERRIDE`, which is explicit and says so («Debug City»).
-    if (this.isLocalOrPrivate(ip)) {
+    if (isBlockedAddress(ip)) {
       this.logger.debug(`Local or private IP ${ip}: no location can be determined.`);
       return { country: null, city: null, region: null, ll: null, ip };
     }
@@ -78,41 +79,5 @@ export class GeoService {
 
   private deg2rad(deg: number): number {
     return deg * (Math.PI / 180);
-  }
-
-  /**
-   * Every address range that cannot be geolocated, not the five that were listed.
-   *
-   * The previous list matched `172.16.` and stopped, missing `172.17.`–`172.31.` — which
-   * includes `172.17.0.0/16`, Docker's default bridge, so a containerised deployment took the
-   * "real lookup" branch and silently produced null locations while a bare-metal one produced
-   * fabricated ones. It also missed IPv4-mapped IPv6 (`::ffff:10.0.0.1`), link-local, CGNAT and
-   * IPv6 unique-local addresses.
-   */
-  private isLocalOrPrivate(ip: string): boolean {
-    if (!ip) return true;
-
-    // A proxy chain may arrive as a comma-separated list; the first entry is the client.
-    const raw = ip.split(',')[0].trim().toLowerCase();
-    // Normalise IPv4-mapped IPv6 (`::ffff:192.168.0.1`) to its IPv4 form.
-    const value = raw.startsWith('::ffff:') ? raw.slice(7) : raw;
-
-    if (value === '::1' || value === 'localhost' || value === '0.0.0.0' || value === '::') return true;
-    // IPv6 unique-local (fc00::/7) and link-local (fe80::/10).
-    if (/^f[cd][0-9a-f]{2}:/.test(value) || value.startsWith('fe80:')) return true;
-
-    const octets = value.split('.').map(Number);
-    if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-      return false;
-    }
-    const [a, b] = octets;
-    return (
-      a === 127 ||                          // loopback
-      a === 10 ||                           // 10.0.0.0/8
-      (a === 172 && b >= 16 && b <= 31) ||  // 172.16.0.0/12 — Docker's default bridge lives here
-      (a === 192 && b === 168) ||           // 192.168.0.0/16
-      (a === 169 && b === 254) ||           // link-local
-      (a === 100 && b >= 64 && b <= 127)    // 100.64.0.0/10, carrier-grade NAT
-    );
   }
 }

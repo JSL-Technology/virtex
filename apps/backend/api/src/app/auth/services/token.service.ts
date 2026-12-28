@@ -5,7 +5,6 @@ import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
-import * as ipaddr from 'ipaddr.js';
 import * as jwt from 'jsonwebtoken';
 import { KeyManagementService } from './key-management.service';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -16,8 +15,10 @@ import { AuthenticatedUser } from '../../security/principal';
 import { permissionsIn, rolesIn } from '../../roles/contracts/role-scope.contract';
 import { GeoService } from '../../geo/geo.service';
 import { UserIdentityService } from './user-identity.service';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { SecurityAnalysisService } from './security-analysis.service';
+import { maskedAddress } from '../../common/security/personal-traces';
+import { SealedValues } from '../../common/security/sealed-values';
+import { tokenDigest } from '../../common/security/tokens';
 
 @Injectable()
 export class TokenService {
@@ -29,53 +30,13 @@ export class TokenService {
     private readonly geoService: GeoService,
     private readonly keyManagementService: KeyManagementService,
     private readonly userIdentityService: UserIdentityService,
-    private readonly cryptoUtil: CryptoUtil,
+    private readonly sealed: SealedValues,
     // `forwardRef` because `SecurityAnalysisService` reaches `UsersService`, which reaches back
     // here. The cycle is in the module graph, not in the call graph: nothing this service calls
     // on it calls back.
     @Inject(forwardRef(() => SecurityAnalysisService))
     private readonly securityAnalysisService: SecurityAnalysisService,
   ) {}
-
-  // The key derivation that used to live here is gone, and so is the placeholder check beside it.
-  //
-  // The derivation was the third copy of `scryptSync(ENCRYPTION_SECRET, AUTH_SALT, 32)` in this
-  // codebase, and it serialised as `iv:ct:tag` while `CryptoUtil` serialised as `iv:tag:ct` — with
-  // both of them writing `refresh_tokens.encrypted_ip`. One column, two unreadable formats.
-  //
-  // A placeholder in place of a secret is refused where each one is declared (`config/variables`).
-
-  private maskIp(ip?: string): string | undefined {
-    if (!ip) return undefined;
-    try {
-      if (!ipaddr.isValid(ip)) return '***';
-      const addr = ipaddr.parse(ip);
-      if (addr.kind() === 'ipv4') {
-        const v4 = addr as ipaddr.IPv4;
-        return `${v4.octets[0]}.${v4.octets[1]}.*.*`;
-      }
-      const v6 = addr as ipaddr.IPv6;
-      if (v6.isIPv4MappedAddress()) {
-        const v4 = v6.toIPv4Address();
-        return `::ffff:${v4.octets[0]}.${v4.octets[1]}.*.*`;
-      }
-      const parts = v6.parts;
-      return `${parts[0].toString(16)}:${parts[1].toString(16)}:${parts[2].toString(16)}:*:*:*:*:*`;
-    } catch {
-      return '***';
-    }
-  }
-
-  /**
-   * The encrypted copy kept for incident forensics, written through the single shared primitive.
-   *
-   * Note the IV width that used to be here: 16 bytes. GCM's standard is 12, which is what
-   * `CryptoUtil` uses — so even with the same key and the same field order, values written by this
-   * method and by `SessionService.encryptIp` were not interchangeable.
-   */
-  private encryptIp(ip: string): string {
-    return this.cryptoUtil.encrypt(ip);
-  }
 
   // A-3: identity resolution is centralised in UserIdentityService. These two methods used to
   // carry their own copy of the cache/status/tokenVersion logic, which had already drifted from
@@ -187,8 +148,8 @@ export class TokenService {
 
     // H9: masked IP is what we display; the encrypted copy exists only for incident forensics
     // (GDPR Art.4 data minimisation, CWE-312).
-    const maskedIp = ipAddress ? this.maskIp(ipAddress) : undefined;
-    const encryptedIp = ipAddress ? this.encryptIp(ipAddress) : undefined;
+    const maskedIp = maskedAddress(ipAddress);
+    const encryptedIp = ipAddress ? this.sealed.seal('account-secret', ipAddress) : undefined;
 
     // The row id is generated up-front rather than by the database so both tokens can be signed
     // and the token hash computed BEFORE the row is written. The previous implementation saved
@@ -219,7 +180,7 @@ export class TokenService {
       userAgent,
       // Bind the row to the exact token string that was handed out, so a forged JWT that happens
       // to carry a valid jti cannot be swapped in (verified on every refresh).
-      tokenHash: crypto.createHash('sha256').update(refreshToken).digest('hex'),
+      tokenHash: tokenDigest(refreshToken),
       lastActiveAt: new Date(),
       impersonatorId: facts.impersonatorId,
       impersonationOrganizationId: facts.impersonationOrganizationId,

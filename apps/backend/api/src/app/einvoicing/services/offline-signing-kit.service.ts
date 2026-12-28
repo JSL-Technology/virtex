@@ -15,6 +15,8 @@ import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { FiscalDocumentRefusedError, FiscalRegimeContext, SealedFiscalDocument } from '../regimes/fiscal-regime.types';
 import type { OfflineIssuingDescription, TillSignedDocument } from '../regimes/offline-issuing.port';
 import { SigningReadinessService } from './signing-readiness.service';
+import { contentDigest } from '../../common/security/digests';
+import { encryptWith } from '../../common/security/aead';
 
 /** Who a kit is for. The public key is the one the company authorised, never one sent with the request. */
 export interface OfflineSigningKitRequest {
@@ -74,7 +76,7 @@ export class OfflineSigningKitService {
     if (key.asymmetricKeyType !== 'rsa' || modulusLength < DEVICE_KEY_MODULUS_BITS || modulusLength > MAX_DEVICE_KEY_BITS || publicExponent !== 65537n) {
       throw refused();
     }
-    return { publicKey: der.toString('base64'), fingerprint: sha256(der) };
+    return { publicKey: der.toString('base64'), fingerprint: contentDigest(der) };
   }
 
   /**
@@ -136,7 +138,7 @@ export class OfflineSigningKitService {
       format,
       documentTypes: request.documentTypes,
       profile,
-      certificate: { der: x509.raw.toString('base64'), thumbprint: sha256(x509.raw), notAfter: notAfter.toISOString() },
+      certificate: { der: x509.raw.toString('base64'), thumbprint: contentDigest(x509.raw), notAfter: notAfter.toISOString() },
     };
     return { kit: { ...unsealed, key: sealSigningKey(privateKey, request.devicePublicKey, unsealed) }, issuer };
   }
@@ -147,10 +149,7 @@ function sealSigningKey(privateKey: crypto.KeyObject, devicePublicKey: string, k
   const wrapping = crypto.randomBytes(32);
   const pkcs8 = privateKey.export({ type: 'pkcs8', format: 'der' });
   try {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', wrapping, iv);
-    cipher.setAAD(signingKeyBinding(bindingOf(kit as OfflineSigningKit)));
-    const ciphertext = Buffer.concat([cipher.update(pkcs8), cipher.final(), cipher.getAuthTag()]);
+    const { iv, data, tag } = encryptWith(wrapping, pkcs8, signingKeyBinding(bindingOf(kit as OfflineSigningKit)));
     const wrappedKey = crypto.publicEncrypt(
       {
         key: crypto.createPublicKey({ key: Buffer.from(devicePublicKey, 'base64'), format: 'der', type: 'spki' }),
@@ -159,13 +158,9 @@ function sealSigningKey(privateKey: crypto.KeyObject, devicePublicKey: string, k
       },
       wrapping,
     );
-    return { wrappedKey: wrappedKey.toString('base64'), iv: iv.toString('base64'), ciphertext: ciphertext.toString('base64') };
+    return { wrappedKey: wrappedKey.toString('base64'), iv: iv.toString('base64'), ciphertext: Buffer.concat([data, tag]).toString('base64') };
   } finally {
     wrapping.fill(0);
     pkcs8.fill(0);
   }
-}
-
-function sha256(data: Buffer): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
 }

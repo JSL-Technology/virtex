@@ -36,8 +36,15 @@ import { OidcProviderService } from './services/oidc-provider.service';
 import { AtomicCacheService } from '../cache/atomic-cache.service';
 import { BadRequestError, ForbiddenError, LockedError, UnauthorizedError } from '../i18n/localized.exception';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
+import { contentDigest } from '../common/security/digests';
 
 export type LoginResult = LoginResultDto;
+
+/** Where a sign-in waiting for its second step started: only from there can it be finished. */
+function bindingOf(ipAddress?: string, userAgent?: string): { ipHash: string; uaHash: string } {
+  const digest = (value?: string) => (value ? contentDigest(value).slice(0, 16) : 'unknown');
+  return { ipHash: digest(ipAddress), uaHash: digest(userAgent) };
+}
 
 @Injectable()
 export class AuthService extends SessionSwitchPort {
@@ -405,20 +412,12 @@ export class AuthService extends SessionSwitchPort {
     rememberMe = false,
   ): Promise<string> {
     const pendingId = crypto.randomUUID();
-    const ipHash = ipAddress
-      ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 16)
-      : 'unknown';
-    const uaHash = userAgent
-      ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 16)
-      : 'unknown';
-
     await this.cacheManager.set(
       `2fa_pending:${pendingId}`,
       {
         userId: user.id,
         tokenVersion: user.security?.tokenVersion ?? 0,
-        ipHash,
-        uaHash,
+        ...bindingOf(ipAddress, userAgent),
         attempts: 0,
         expiresAt: Date.now() + AuthService.PENDING_TTL_MS,
         rememberMe,
@@ -452,21 +451,15 @@ export class AuthService extends SessionSwitchPort {
       throw new UnauthorizedError('auth.too_many_2_fa_attempts_please_log_in');
     }
 
-    const currentIpHash = ipAddress
-      ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 16)
-      : 'unknown';
-
-    const currentUaHash = userAgent
-      ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 16)
-      : 'unknown';
+    const current = bindingOf(ipAddress, userAgent);
 
     // Both halves of the binding are enforced. `uaHash` was previously computed and stored when
     // the pending session was created but never compared on consumption, so half the intended
     // device binding did nothing: a stolen pendingId could be redeemed from another browser.
     const ipChanged =
-      session.ipHash !== 'unknown' && currentIpHash !== 'unknown' && session.ipHash !== currentIpHash;
+      session.ipHash !== 'unknown' && current.ipHash !== 'unknown' && session.ipHash !== current.ipHash;
     const uaChanged =
-      session.uaHash !== 'unknown' && currentUaHash !== 'unknown' && session.uaHash !== currentUaHash;
+      session.uaHash !== 'unknown' && current.uaHash !== 'unknown' && session.uaHash !== current.uaHash;
 
     if (ipChanged || uaChanged) {
       this.logger.warn(

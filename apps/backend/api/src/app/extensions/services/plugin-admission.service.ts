@@ -7,6 +7,7 @@ import * as os from 'os';
 import * as crypto from 'crypto';
 import { SigningKeyProvider } from './signing-key.provider';
 import { Environment } from '../../config/environment';
+import { contentDigest } from '../../common/security/digests';
 
 export interface AdmissionResult {
   status: 'approved' | 'rejected' | 'pending';
@@ -229,7 +230,7 @@ export class PluginAdmissionService {
         `${this.dastUrl.replace(/\/$/, '')}/scan`,
         {
           pluginName: pkg.name,
-          codeHash: crypto.createHash('sha256').update(pkg.code).digest('hex'),
+          codeHash: contentDigest(pkg.code),
           source: pkg.code,
         },
         { headers: { Authorization: `Bearer ${this.dastToken}` }, timeout: 10_000 },

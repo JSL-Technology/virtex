@@ -716,3 +716,55 @@ Van juntos porque son la misma cuenta: cantidad por precio, menos su descuento, 
 - Los cobros, los pagos y el libro mayor siguen redondeando a dos decimales en cualquier moneda. No es una copia de esta cuenta, sino otra pregunta sin dueño, y casi la mitad es de Contabilidad: queda como FU-55.
 
 **Control.** `verify:single-source`, reglas `line-amounts` y `currency-decimals`. La regla `quantities` busca ahora también una cantidad redondeada como si fuera dinero.
+
+---
+
+## FU-38, FU-40 y FU-46 · Huellas, cifrado y direcciones internas
+
+Van juntos porque son la misma clase de decisión: algo que protege al producto y que cada archivo resolvía a su manera con las primitivas de Node.
+
+**Al ir a corregirlo apareció más**
+
+| Dónde | Qué pasaba de verdad |
+|---|---|
+| Cambiar `ENCRYPTION_SECRET` como decía la guía | Ninguna cédula, cuenta bancaria ni secreto de webhook se podía volver a leer. Todo llevaba la marca «clave de ahora», y la anterior solo se probaba con lo que llevaba otra marca, que nadie escribía. Demostrado con una prueba antes de corregir |
+| Retirar el secreto anterior | No se podía nunca. Nada volvía a cifrar lo guardado: una cuenta bancaria se escribe una vez |
+| El documento de un empleado mientras se cambia el secreto | Su huella también cambiaba, y la misma persona se podía registrar dos veces |
+| La guía de despliegue en AWS | Decía «no se cambia». Un secreto filtrado se quedaba |
+| Las huellas de las direcciones IP y los teléfonos | Eran un resumen sin clave. Son tan pocos que se pueden resumir todos y buscar el que coincide. El comentario del envío de SMS decía «con sal», y no la había |
+| Ocultar una dirección IP | Tres copias. La de la auditoría no ocultaba las IPv6 |
+| Comparar un secreto en tiempo constante | Trece llamadas, cada una con su idea de qué hacer si los largos no coinciden |
+| Qué dirección es interna | No eran dos sitios, sino cuatro: también la geolocalización y las extensiones, que además resolvían el nombre por su cuenta |
+| Un webhook de un flujo | Resolvía el nombre dos veces: una para comprobarlo y otra para conectarse |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Había 107 llamadas a las primitivas en 48 archivos, fuera de Contabilidad. Quedan las de `common/security` y dos que exige un tercero: el SHA-1 del servicio de contraseñas filtradas y el SHA-384 del CUFE colombiano.
+- *¿Quién es el dueño?* `common/security`, una pieza por pregunta. Lo cifrado de los certificados sigue en su almacén, con su clave y KMS, pero cifra con la misma pieza.
+- *¿Por qué dos formas de escribir lo cifrado y no una?* Porque la versión anterior tiene que poder leer lo que escribe esta: conviven durante un despliegue y hay que poder volver atrás. Cambian el anillo de claves y la marca, no la forma.
+- *¿Qué impide que vuelva?* Una regla que no deja llamar a las primitivas. Y las columnas cifradas se declaran en la entidad: la pasada de cada noche las encuentra ahí, y una prueba busca en la base las que tengan nombre de secreto y no estén.
+- *¿Se puede desplegar sin parar?* Sí. No hay migración. Un inicio de sesión a medias sobrevive al cambio de versión.
+
+**Qué cambió**
+- `sealed-values.ts`: lo que se guarda cifrado lleva el nombre de la clave que lo selló. Para leer se prueba el anillo: la de ahora y la anterior. Lee también todas las formas que hubo antes.
+- `sealed-columns.ts`: `sealedColumn`, `@KeptSealed` y `@FingerprintOf` dicen en la entidad qué va cifrado, para qué y cuál es su huella.
+- `ResealingService`: cada noche vuelve a cifrar lo que está con la clave anterior, empresa por empresa, y dice en el registro cuándo se puede retirar. A petición, `npm run ops:reseal`. Comparte el recorrido con la rotación de las claves de firma (`common/database/reseal-rows.ts`).
+- `digests.ts`, `tokens.ts`, `aead.ts` y `keys.ts`: resumir, comparar, crear un token, cifrar con una clave propia y derivarla.
+- `personal-traces.ts`: una sola huella por persona, que necesita la clave. Para seguir un incidente, `npm run ops:fingerprint` dice cuál es la de un correo, un teléfono o una dirección.
+- `outbound-address.ts`: `leadsInside` contesta mientras se escribe, con la misma lista que la conexión. Las extensiones se conectan ahora por `requestPublicAddress`.
+- La [guía](../../operacion/rotacion-del-secreto-de-cifrado.md) dice cómo cambiar el secreto, también en AWS, y qué hacer si se filtró.
+
+**Prueba**
+- `resealing.integration.spec.ts`, contra la base: cambiar el secreto, seguir leyendo, volver a cifrar y retirar el anterior; una fila que ninguna clave abre; un valor reemplazado a mitad de la pasada; y la persona que no se registra dos veces.
+- Un simulacro sobre una copia de la base de pruebas, con el rol restringido y `npm run ops:reseal`: 73 documentos de identidad y 1,071 direcciones de sesión pasaron al secreto nuevo. Otras 93 filas, que las pruebas habían dejado con una «x» en lugar de un secreto, se contaron y no se tocaron.
+- `sealed-values.spec.ts`: cada forma anterior, escrita con Node y sin las piezas nuevas; lo alterado, y que la versión de antes lee lo que escribe esta.
+- `personal-traces.spec.ts`, `digests.spec.ts` (con los ejemplos de RFC 4231 y RFC 7636) y `public-request.spec.ts`: 32 direcciones que llevan adentro, con las dos preguntas.
+- Las reglas, contra el código de antes: `cryptography`, 107 sitios en 48 archivos; `outbound-addresses`, los tres jueces de más. Ahora, 0.
+
+**Lo que queda dicho**
+- `AUTH_SALT` no se cambia: no hay «salt anterior». Está escrito en su declaración y en la guía.
+- La comprobación del inicio de sesión a medias guarda un resumen sin clave de la IP y el navegador. Dura minutos y no sale en ningún registro.
+- La web y la caja usan WebCrypto, que es otro motor, para tres cosas distintas y sin secretos del servidor.
+
+**Control.** `verify:single-source`, reglas `cryptography` (que sustituye a `verify:crypto`) y `outbound-addresses`.
+
+**Para la sesión de Contabilidad.** Quedan tres resúmenes a mano en `pending`: `entry-request-key.ts`, `opening-balances-data-transfer.provider.ts` y `reconciliation.service.ts`. Se cambian por `contentDigest(...)`, que da el mismo valor.

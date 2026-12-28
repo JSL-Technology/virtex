@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'crypto';
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { Twilio } from 'twilio';
@@ -7,6 +6,7 @@ import { AbstractSmsProvider } from './abstract-sms.provider';
 import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { Environment } from '../../config/environment';
 import { canonicalE164 } from '../../common/phone/e164';
+import { phoneFingerprint } from '../../common/security/personal-traces';
 
 /**
  * Tidy an E.164 number for the provider, without guessing a country.
@@ -29,11 +29,9 @@ export function normalizeToE164(phone: string): string {
   return canonical;
 }
 
-/** Country code plus a short digest: correlatable, not identifying. */
+/** Where it goes, without saying whose it is: enough to follow a delivery problem or a pumping pattern. */
 function maskPhone(e164: string): string {
-  const digits = e164.replace(/^\+/, '');
-  const digest = createHash('sha256').update(digits).digest('hex').slice(0, 10);
-  return `+${digits.slice(0, 3)}…${digest}`;
+  return `${e164.slice(0, 4)}…${phoneFingerprint(e164)}`;
 }
 
 /** Development mailbox for SMS. */
@@ -89,7 +87,7 @@ export class TwilioSmsProvider implements AbstractSmsProvider {
         from: this.config.get('TWILIO_PHONE_NUMBER'),
         to: normalized,
       });
-      // The destination is personal data. Logged as a country code plus a salted hash, which is
+      // The destination is personal data. Logged as a country code plus a fingerprint, which is
       // enough to correlate delivery problems and to spot a pumping pattern, and useless to
       // anyone reading the logs. Everything else in this module already follows that rule —
       // hashed emails, masked IPs, truncated user agents — and these two lines did not.

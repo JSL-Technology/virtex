@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Environment } from '../../config/environment';
-import * as crypto from 'crypto';
 import { ActionType, UserStatus } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
@@ -9,6 +8,7 @@ import { UsersService } from '../../users/users.service';
 import { AuditTrailService } from '../../audit/audit.service';
 import { TokenService } from './token.service';
 import { ConflictError, UnauthorizedError } from '../../i18n/localized.exception';
+import { fingerprint } from '../../common/security/personal-traces';
 
 @Injectable()
 export class SocialAuthService {
@@ -21,11 +21,6 @@ export class SocialAuthService {
     private readonly auditService: AuditTrailService,
     private readonly tokenService: TokenService,
   ) {}
-
-  // L-10: Hash PII (email/IP/UA) to a short, non-reversible digest before persisting in logs/audit.
-  private hashPii(value: string): string {
-    return crypto.createHash('sha256').update((value || '').toLowerCase().trim()).digest('hex').slice(0, 12);
-  }
 
   async validateOAuthLogin(
     socialUser: SocialUser,
@@ -95,10 +90,10 @@ export class SocialAuthService {
         user.id,
         ActionType.LOGIN,
         {
-          emailHash: this.hashPii(user.email),
+          emailHash: fingerprint(user.email),
           provider: socialUser.provider,
-          ipHash: ipAddress ? this.hashPii(ipAddress) : undefined,
-          uaHash: userAgent ? this.hashPii(userAgent) : undefined,
+          ipHash: fingerprint(ipAddress),
+          uaHash: fingerprint(userAgent),
         },
         undefined,
       );

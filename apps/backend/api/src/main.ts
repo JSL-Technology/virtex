@@ -1,6 +1,5 @@
 import { createServer } from 'node:net';
 import { REQUEST_ID_HEADER, requestIdFrom } from './app/shared/observability/request-id';
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { RequestMethod, ValidationPipe } from '@nestjs/common';
@@ -26,18 +25,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { PublicApiContract } from './app/integrations/public-api/openapi.controller';
 import { caseInsensitiveRoutePaths } from './app/shared/http/case-insensitive-paths';
-
-/**
- * Compare two strings without leaking their common prefix through timing.
- *
- * Both sides are hashed to a fixed width first, so `timingSafeEqual` never sees buffers of
- * different lengths (it throws on those) and the comparison cost does not depend on the inputs.
- */
-export function timingSafeEquals(a: string, b: string): boolean {
-  // codeql[js/insufficient-password-hash] Not storage: the digests only give timingSafeEqual equal-length inputs.
-  const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
+import { sameSecret } from './app/common/security/digests';
 
 /**
  * A rejected promise nobody awaited must not be able to end the process.
@@ -244,7 +232,7 @@ async function bootstrap() {
       // latency leaks a prefix of the expected credential one character at a time. The rest of
       // this codebase already compares secrets with `timingSafeEqual` (SessionService, TOTP); this
       // was the one place that did not.
-      if (!timingSafeEquals(user, swaggerUser) || !timingSafeEquals(pass, swaggerPassword)) {
+      if (!sameSecret(user, swaggerUser) || !sameSecret(pass, swaggerPassword)) {
         reply
           .header('WWW-Authenticate', 'Basic realm="Swagger Docs"')
           .status(401)

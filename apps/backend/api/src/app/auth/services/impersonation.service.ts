@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as crypto from 'crypto';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserCacheService } from '../modules/user-cache.service';
 import { MembershipService } from '../../organizations/services/membership.service';
@@ -10,6 +9,7 @@ import { UserStatus } from '@virtex/shared/types';
 import { AuthenticatedUser } from '../../security/principal';
 import { permissionsIn } from '../../roles/contracts/role-scope.contract';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { fingerprint } from '../../common/security/personal-traces';
 
 @Injectable()
 export class ImpersonationService {
@@ -20,10 +20,6 @@ export class ImpersonationService {
     private readonly userCacheService: UserCacheService,
     private readonly membershipService: MembershipService,
   ) {}
-
-  private hashPii(value: string): string {
-    return crypto.createHash('sha256').update(value.toLowerCase().trim()).digest('hex').slice(0, 12);
-  }
 
   /**
    * Los permisos de quien actúa, leídos de donde el resto del sistema los lee.
@@ -85,7 +81,7 @@ export class ImpersonationService {
     this.logger.warn({
       event: 'impersonation_attempt',
       adminId: adminUser.id,
-      adminEmailHash: this.hashPii(adminUser.email),
+      adminEmailHash: fingerprint(adminUser.email),
       targetId: targetUserId,
     }, '[AUDIT] Impersonation attempt');
 

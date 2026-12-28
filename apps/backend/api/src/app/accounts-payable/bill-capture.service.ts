@@ -3,7 +3,6 @@ import { CAPTURED_ATTACHMENT, recordAiProvenance } from '../contracts/ai/provena
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
 import { comparable, currencyCodeOf, isIsoDate } from '@virtex/shared/formats';
 import {
   BILL_DOCUMENT_KINDS,
@@ -33,6 +32,7 @@ import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
 import { lineAmount, roundAmount, roundQuantity, roundToCurrency, roundUnitPrice, sumAmounts, toCents } from '../common/money';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -278,7 +278,7 @@ export class BillCaptureService {
   /** Store a supplier's document for a bill that is still being entered. */
   async stage(organizationId: string, userId: string | null, document: SupplierDocument): Promise<VendorBillAttachment> {
     // A retry or a double click is the same staged file, not a second copy.
-    const sha256 = createHash('sha256').update(document.buffer).digest('hex');
+    const sha256 = contentDigest(document.buffer);
     const existing = await this.attachments.findOne({
       where: { organizationId, sha256, vendorBillId: IsNull(), uploadedByUserId: userId ?? IsNull() },
     });

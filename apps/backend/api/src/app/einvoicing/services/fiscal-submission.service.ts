@@ -8,7 +8,6 @@ import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
 import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured, SealedFiscalDocument, FiscalCredentialsRefusedError, FiscalDocumentRefusedError, type PriorDelivery } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError, BadRequestError, InternalServerError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
 import { HttpException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { FiscalSubmissionStatus, InvoiceType, FiscalEnvironment, isKeyOf } from '@virtex/shared/types';
 import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalSubmissionTransition } from '../entities/fiscal-submission-transition.entity';
@@ -25,6 +24,7 @@ import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition 
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { contentDigest } from '../../common/security/digests';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -1942,7 +1942,7 @@ function codesOf(words: readonly string[], codes: Readonly<Record<string, string
 
 /** SHA-256 of a sealed document, as the database computes `payload_sha256`. */
 export function digestOf(payload: string): string {
-  return createHash('sha256').update(payload, 'utf8').digest('hex');
+  return contentDigest(payload);
 }
 
 /** What an outcome says of the delivery, where the regime did not say. */

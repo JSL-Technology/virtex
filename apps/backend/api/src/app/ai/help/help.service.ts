@@ -3,10 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { countryCodeOf } from '@virtex/shared/formats';
 import { asDestination, destinationAddress } from '@virtex/shared/types';
 import { DataSource, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { AiKnowledgeChunk } from '../entities/ai-knowledge-chunk.entity';
+import { contentDigest } from '../../common/security/digests';
 
 /** A section longer than this is split, so a search returns a passage rather than a whole article. */
 const MAX_CHUNK_CHARS = 1800;
@@ -223,9 +223,7 @@ export function chunkArticle(source: string, markdown: string): HelpChunk[] {
         content: piece,
         language,
         countries,
-        contentHash: createHash('sha256')
-          .update(`${title}\n${section.heading}\n${route ?? ''}\n${language}\n${countries.join(',')}\n${piece}`)
-          .digest('hex'),
+        contentHash: contentDigest(`${title}\n${section.heading}\n${route ?? ''}\n${language}\n${countries.join(',')}\n${piece}`),
       });
     }
   }

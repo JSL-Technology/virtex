@@ -3,12 +3,12 @@ import { BiService } from './bi.service';
 import { SalesQueryDto } from './dto/sales-query.dto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
-import * as crypto from 'crypto';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
 import { InModule } from '../shared/product-scope/product-scope';
+import { contentDigest } from '../common/security/digests';
 
 @InModule('reportes')
 @Controller('bi')
@@ -36,7 +36,7 @@ export class BiController {
   @HasPermission(PERMISSIONS.BI_VIEW)
   async getSalesData(@Query() query: SalesQueryDto, @CurrentUser() user: AuthenticatedUser) {
 
-    const cacheKey = `sales_query_${user.organizationId}_${this.createHash(JSON.stringify(query))}`;
+    const cacheKey = `sales_query_${user.organizationId}_${contentDigest(JSON.stringify(query))}`;
 
     const cachedData = await this.cacheManager.get(cacheKey);
     if (cachedData) {
@@ -54,9 +54,5 @@ export class BiController {
     await this.cacheManager.set(cacheKey, data, 300);
 
     return data;
-  }
-
-  private createHash(data: string): string {
-    return crypto.createHash('sha256').update(data).digest('hex');
   }
 }

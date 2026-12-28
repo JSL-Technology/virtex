@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
 import { wordsAsWritten } from '@virtex/shared/formats';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImage } from './entities/product-image.entity';
@@ -20,6 +19,7 @@ import {
   StoredProductImage,
 } from './contracts/product-catalog.contract';
 import { likeTerm } from '../common/database/search-term';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * Product photos, and the catalogue questions a photo-assisted form needs answered.
@@ -59,7 +59,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
       throw new Error('A product photo is stored as UploadInspector rewrote it for the catalogue.');
     }
     const { width, height } = photo.image;
-    const sha256 = createHash('sha256').update(photo.buffer).digest('hex');
+    const sha256 = contentDigest(photo.buffer);
     const kept = (id: string): StoredProductImage => ({ id, sha256, mimeType: photo.mimeType, width, height, data: photo.buffer });
 
     // The same picture uploaded again — a retry, a double click — is the same stored object.

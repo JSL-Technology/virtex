@@ -1,10 +1,10 @@
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { createHash } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FiscalReportFiling, FiscalReportFilingStatus } from './entities/fiscal-report-filing.entity';
 import { NotFoundError } from '../i18n/localized.exception';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * Which returns are tracked month by month is each market's to declare
@@ -74,7 +74,7 @@ export class FiscalReportFilingsService {
         year: period.year,
         month: period.month,
         recordCount: records,
-        lastHash: sha256(body),
+        lastHash: contentDigest(body),
         lastGeneratedAt: new Date(),
         lastGeneratedByUserId: actorUserId,
         dispensation,
@@ -167,10 +167,6 @@ export class FiscalReportFilingsService {
     }
     return filing;
   }
-}
-
-function sha256(body: string): string {
-  return createHash('sha256').update(body, 'utf8').digest('hex');
 }
 
 function toView(filing: FiscalReportFiling): FiscalReportFilingView {

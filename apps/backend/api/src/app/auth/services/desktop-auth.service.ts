@@ -8,6 +8,8 @@ import { UsersService } from '../../users/users.service';
 import { AuthFacade } from '../auth.facade';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { BadRequestError, UnauthorizedError } from '../../i18n/localized.exception';
+import { sameSecret } from '../../common/security/digests';
+import { pkceChallenge } from '../../common/security/tokens';
 
 /**
  * Browser-handoff sign-in for the desktop (Electron) shell.
@@ -114,8 +116,7 @@ export class DesktopAuthService {
     if (record.status !== 'approved' || !record.userId) return { status: 'pending' };
 
     // PKCE: only the device that started the handoff holds the verifier.
-    const challenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-    if (!safeEquals(challenge, record.codeChallenge)) {
+    if (!sameSecret(pkceChallenge(codeVerifier), record.codeChallenge)) {
       throw new UnauthorizedError('auth.desktop.verifier_mismatch');
     }
 
@@ -148,11 +149,4 @@ interface HandoffRecord {
   status: 'pending' | 'approved';
   userId: string | null;
   organizationId: string | null;
-}
-
-/** Constant-time compare so a mismatch cannot be probed byte by byte through timing. */
-function safeEquals(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }

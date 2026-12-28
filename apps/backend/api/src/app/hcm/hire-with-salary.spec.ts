@@ -2,6 +2,8 @@ import { HcmService } from './hcm.service';
 import { HcmController } from './hcm.controller';
 import { EmployeeCompensation } from './entities/employee-compensation.entity';
 import { PERMISSIONS } from '../shared/permissions';
+import { SealedValues } from '../common/security/sealed-values';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * QA M-15: a hire had no salary; it was added afterwards through a second form and a second
@@ -22,7 +24,7 @@ describe('hiring with a starting salary', () => {
     manager: { transaction: jest.fn((work: (m: typeof manager) => unknown) => work(manager)) },
   };
   const tenantCountry = { resolve: jest.fn(async () => 'DO') };
-  const service = new HcmService(employeeRepository as never, {} as never, {} as never, {} as never, tenantCountry as never);
+  const service = new HcmService(employeeRepository as never, {} as never, {} as never, {} as never, tenantCountry as never, new SealedValues(environmentWith()));
   // Identity and statutory checks have their own suites; here they pass.
   Object.assign(service as unknown as Record<string, unknown>, {
     resolveIdentityDocument: jest.fn(async () => ({ identityDocument: null })),

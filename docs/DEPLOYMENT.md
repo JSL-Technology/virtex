@@ -189,8 +189,9 @@ the API signs as it answers:
 {API_PUBLIC_URL}/storage/objects?key=<key, base64url>&expires=<unix seconds>&signature=<HMAC-SHA256>
 ```
 
-- The signature uses a key derived (HKDF) from `ENCRYPTION_SECRET`. Rotating that secret
-  invalidates every link in circulation; pages get fresh ones on their next request.
+- The signature uses a key derived (HKDF) from `ENCRYPTION_SECRET`. Changing that secret
+  ([guide](operacion/rotacion-del-secreto-de-cifrado.md)) invalidates every link in circulation; pages
+  get fresh ones on their next request.
 - Links are cut on fixed windows of `STORAGE_LINK_TTL_SECONDS`, so a file keeps the same link —
   and the browser its cached copy — for a whole window.
 - The route needs no session (an `<img>` carries no token): it answers 404 for a link it did not

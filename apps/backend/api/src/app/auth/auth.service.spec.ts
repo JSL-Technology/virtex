@@ -14,7 +14,7 @@ import { MailService } from '../mail/mail.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { UserCacheService } from './modules/user-cache.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { CryptoUtil } from '../shared/utils/crypto.util';
+import { SealedValues } from '../common/security/sealed-values';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { RegistrationService } from './services/registration.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
@@ -113,7 +113,7 @@ describe('AuthService', () => {
         { provide: AuditTrailService, useValue: { record: jest.fn() } },
         { provide: UserCacheService, useValue: mockUserCacheService },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: CryptoUtil, useValue: { decrypt: jest.fn(), encrypt: jest.fn() } },
+        { provide: SealedValues, useValue: { open: jest.fn(), seal: jest.fn() } },
         { provide: OrganizationsService, useValue: { create: jest.fn() } },
         { provide: RegistrationService, useValue: mockRegistrationService },
         { provide: GeoService, useValue: mockGeoService },

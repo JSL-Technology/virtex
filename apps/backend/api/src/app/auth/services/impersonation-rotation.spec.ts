@@ -12,6 +12,7 @@ import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { environmentWith } from '../../config/testing/environment';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -88,7 +89,7 @@ describeWithDb('impersonation survives token rotation', () => {
       { getLocation: () => null } as never,
       keys,
       {} as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       securityAnalysis as never,
     );
     sessions = new SessionService(
@@ -102,7 +103,7 @@ describeWithDb('impersonation survives token rotation', () => {
       tokens,
       { emit: jest.fn() } as never,
       { getLocation: () => null } as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
     );

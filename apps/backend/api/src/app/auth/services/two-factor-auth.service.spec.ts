@@ -3,7 +3,7 @@ import { TwoFactorAuthService } from './two-factor-auth.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
+import { SealedValues } from '../../common/security/sealed-values';
 import { UserCacheService } from '../modules/user-cache.service';
 import { PasswordService } from './password.service';
 import { generateSecret, generateSync } from 'otplib';
@@ -16,7 +16,6 @@ describe('TwoFactorAuthService', () => {
   let userSecurityRepo: any;
   let userRepo: any;
   let userCacheService: any;
-  let cryptoUtil: any;
   let passwordService: any;
 
   beforeEach(async () => {
@@ -41,10 +40,6 @@ describe('TwoFactorAuthService', () => {
     userCacheService = {
         clearUserSession: jest.fn()
     };
-    cryptoUtil = {
-        encrypt: jest.fn(val => `encrypted-${val}`),
-        decrypt: jest.fn(val => val.replace('encrypted-', ''))
-    };
     passwordService = {
         hash: jest.fn(val => Promise.resolve(`hashed-${val}`)),
         verify: jest.fn((plain, hashed) => Promise.resolve(hashed === `hashed-${plain}`))
@@ -56,7 +51,7 @@ describe('TwoFactorAuthService', () => {
         { provide: getRepositoryToken(UserSecurity), useValue: userSecurityRepo },
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: UserCacheService, useValue: userCacheService },
-        { provide: CryptoUtil, useValue: cryptoUtil },
+        SealedValues,
         { provide: Environment, useValue: environmentWith({ APP_NAME: 'App' }) },
         { provide: PasswordService, useValue: passwordService }
       ],
@@ -155,12 +150,13 @@ describe('TwoFactorAuthService', () => {
    */
   describe('enableTwoFactor', () => {
       const stagedSecret = generateSecret();
+      const sealed = new SealedValues(environmentWith());
 
       const userWith = (security: Record<string, unknown>) => {
           userRepo.findOne.mockResolvedValue({
               id: 'user-1',
               email: 'test@test.com',
-              security: { pendingTwoFactorSecret: `encrypted-${stagedSecret}`, ...security },
+              security: { pendingTwoFactorSecret: sealed.seal('account-secret', stagedSecret), ...security },
           });
           userSecurityRepo.save.mockImplementation((sec: unknown) => Promise.resolve(sec));
       };
@@ -176,7 +172,7 @@ describe('TwoFactorAuthService', () => {
           expect(result.backupCodes.length).toBe(10);
           const saved = userSecurityRepo.save.mock.calls[0][0];
           expect(saved.isTwoFactorEnabled).toBe(true);
-          expect(saved.twoFactorSecret).toBe(`encrypted-${stagedSecret}`);
+          expect(sealed.open('account-secret', saved.twoFactorSecret)).toBe(stagedSecret);
           expect(saved.pendingTwoFactorSecret).toBeNull();
           // The whole defect: this method must never consult a password again.
           expect(passwordService.verify).not.toHaveBeenCalled();

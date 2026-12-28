@@ -1,6 +1,5 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
 import { addYears, utcDateOf, zonedDate } from '@virtex/shared/formats';
@@ -40,6 +39,7 @@ import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } f
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { fingerprint } from '../../common/security/personal-traces';
 
 /**
  * The acceptance of the Terms and the Privacy policy as the signup gave it (QA C-07).
@@ -146,8 +146,7 @@ export class RegistrationService {
       });
 
       if (!recaptchaResult.success) {
-        const emailHash = createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0, 12);
-        this.logger.warn({ event: 'recaptcha_failed', emailHash, errors: recaptchaResult.errors }, 'Recaptcha validation failed');
+        this.logger.warn({ event: 'recaptcha_failed', emailHash: fingerprint(email), errors: recaptchaResult.errors }, 'Recaptcha validation failed');
         throw new ForbiddenError('auth.security_validation_failed_re_captcha');
       }
     }
@@ -731,14 +730,10 @@ export class RegistrationService {
       //
       // Repeated hits are still worth seeing — a verified email probing many tax ids is the abuse
       // shape the gate cannot prevent — so the attempt is logged (address hashed; it is PII).
-      const emailHash = createHash('sha256')
-        .update(email.toLowerCase().trim())
-        .digest('hex')
-        .slice(0, 12);
       this.logger.warn(
         {
           event: 'duplicate_taxid_registration_attempt',
-          emailHash,
+          emailHash: fingerprint(email),
           countryCode,
           fiscalRegionId,
         },

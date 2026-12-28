@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { generateSecret, generateSync, generateURI, verifySync } from 'otplib';
 import { User } from '../../users/entities/user.entity/user.entity';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import * as crypto from 'crypto';
@@ -13,6 +12,8 @@ import { AuthConfig } from '../auth.config';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { SealedValues } from '../../common/security/sealed-values';
+import { sameSecret } from '../../common/security/digests';
 
 @Injectable()
 export class TwoFactorAuthService {
@@ -21,7 +22,7 @@ export class TwoFactorAuthService {
   constructor(
     @InjectRepository(User) private readonly userRepository: Repository<User>,
     @InjectRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
-    private readonly cryptoUtil: CryptoUtil,
+    private readonly sealed: SealedValues,
     private readonly userCacheService: UserCacheService,
     private readonly config: Environment,
     private readonly passwordService: PasswordService,
@@ -61,7 +62,7 @@ export class TwoFactorAuthService {
     const appName = this.config.get('APP_NAME');
     const otpauthUrl = generateURI({ issuer: appName, label: user.email, secret, period: AuthConfig.TOTP_STEP_SECONDS });
 
-    security.pendingTwoFactorSecret = this.cryptoUtil.encrypt(secret);
+    security.pendingTwoFactorSecret = this.sealed.seal('account-secret', secret);
     await this.userSecurityRepository.save(security);
 
     return { secret, otpauthUrl };
@@ -90,7 +91,7 @@ export class TwoFactorAuthService {
       }
 
       try {
-          const decryptedSecret = this.cryptoUtil.decrypt(security.twoFactorSecret);
+          const decryptedSecret = this.sealed.open('account-secret', security.twoFactorSecret);
           return await this.verifyTotpWithReplayProtection(security, decryptedSecret, normalized);
       } catch {
           return false;
@@ -126,9 +127,7 @@ export class TwoFactorAuthService {
           // with the defaults would produce the CURRENT step's code every time, and the drift
           // window would do nothing.
           const expected = generateSync({ secret, epoch: candidateStep * stepSeconds, period: stepSeconds });
-          // Constant-time comparison: both operands are fixed-length numeric strings.
-          if (expected.length === code.length &&
-              crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(code))) {
+          if (sameSecret(code, expected)) {
               matchedStep = candidateStep;
               break;
           }
@@ -229,7 +228,7 @@ export class TwoFactorAuthService {
     // Validate against the STAGED secret. Only once the user has proved they can generate a
     // correct code is it promoted to the live secret — so an abandoned or hostile enrolment
     // never displaces a working authenticator.
-    const decryptedSecret = this.cryptoUtil.decrypt(freshUser.security.pendingTwoFactorSecret);
+    const decryptedSecret = this.sealed.open('account-secret', freshUser.security.pendingTwoFactorSecret);
     const isValid = verifySync({ token, secret: decryptedSecret, period: AuthConfig.TOTP_STEP_SECONDS }).valid;
     if (!isValid) {
       throw new UnauthorizedError('auth.invalid_2_fa_token');

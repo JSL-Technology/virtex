@@ -1,6 +1,7 @@
 
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
+import { KeptSealed } from '../../common/security/sealed-columns';
 
 @Entity({ name: 'refresh_tokens' })
 @Index('IDX_refresh_tokens_session', ['sessionId'])
@@ -98,6 +99,7 @@ export class RefreshToken {
   @Column({ name: 'ip_address', nullable: true })
   ipAddress?: string;
 
+  @KeptSealed('account-secret')
   @Column({ name: 'encrypted_ip', nullable: true, select: false })
   encryptedIp?: string;
 

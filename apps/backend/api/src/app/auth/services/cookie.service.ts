@@ -4,6 +4,7 @@ import { AuthConfig } from '../auth.config';
 import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
 import { CSRF_COOKIE_NAMES, CSRF_COOKIE } from '@virtex/shared/types';
+import { mac, sameSecret } from '../../common/security/digests';
 
 /** Binding value used when a CSRF token is minted outside an authenticated session. */
 const ANONYMOUS_BINDING = 'anon';
@@ -305,7 +306,7 @@ export class CookieService {
     const [nonce, binding, signature] = parts;
     if (!nonce || !binding || !signature) return false;
 
-    if (!this.timingSafeEqualHex(signature, this.signCsrf(nonce, binding))) {
+    if (!sameSecret(signature, this.signCsrf(nonce, binding))) {
       return false;
     }
 
@@ -319,22 +320,7 @@ export class CookieService {
   }
 
   private signCsrf(nonce: string, binding: string): string {
-    const payload = `${nonce}:${binding}`;
-    // codeql[js/insufficient-password-hash] HMAC-SHA256 over a random nonce and a user id, keyed with a server secret. No password is involved.
-    return crypto.createHmac('sha256', AuthConfig.CSRF_SECRET).update(payload).digest('hex');
-  }
-
-  /** Constant-time hex comparison that tolerates malformed input without throwing. */
-  private timingSafeEqualHex(a: string, b: string): boolean {
-    try {
-      const bufA = Buffer.from(a, 'hex');
-      const bufB = Buffer.from(b, 'hex');
-      // timingSafeEqual throws on length mismatch; a differing length is itself a mismatch.
-      if (bufA.length !== bufB.length || bufA.length === 0) return false;
-      return crypto.timingSafeEqual(bufA, bufB);
-    } catch {
-      return false;
-    }
+    return mac(AuthConfig.CSRF_SECRET, `${nonce}:${binding}`).toString('hex');
   }
 
   // Social-login registration token (OAuth register flow). Distinct from setRegisterTokenCookie.

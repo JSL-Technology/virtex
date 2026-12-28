@@ -7,7 +7,8 @@ import type { DgiiConfigService } from './dgii-config.service';
 import type { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import type { AtomicCacheService } from '../../../cache/atomic-cache.service';
-import type { CryptoUtil } from '../../../shared/utils/crypto.util';
+import { SealedValues } from '../../../common/security/sealed-values';
+import { environmentWith } from '../../../config/testing/environment';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -33,11 +34,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     return { values, cache, atomic };
   };
 
-  // Reversible and visibly not the plain text, which is all the test needs from the real cipher.
-  const crypto = {
-    encrypt: (text: string) => `enc:${Buffer.from(text).toString('base64')}`,
-    decrypt: (text: string) => Buffer.from(text.slice(4), 'base64').toString('utf8'),
-  } as unknown as CryptoUtil;
+  const sealed = new SealedValues(environmentWith());
 
   const config = {
     environmentFor: async () => 'CerteCF',
@@ -48,7 +45,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
   const certificate = {} as LoadedCertificate;
 
   const instance = (store: ReturnType<typeof sharedStore>) =>
-    new DgiiAuthService(config, signer, store.cache as never, store.atomic as unknown as AtomicCacheService, crypto);
+    new DgiiAuthService(config, signer, store.cache as never, store.atomic as unknown as AtomicCacheService, sealed);
 
   let handshakes = 0;
   beforeEach(() => {
@@ -113,7 +110,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     const store = sharedStore();
     await instance(store).getToken('org-1', certificate);
     const [stored] = [...store.values.values()] as string[];
-    expect(stored.startsWith('enc:')).toBe(true);
+    expect(sealed.open('account-secret', stored)).toContain('token-1');
     expect(stored).not.toContain('token-1');
     expect([...store.values.keys()]).toEqual(['einvoicing:dgii-token:org-1:CerteCF']);
   });
@@ -163,7 +160,7 @@ describe('DgiiAuthService — one token per tenant and environment, for every in
     const store = sharedStore();
     store.values.set(
       'einvoicing:dgii-token:org-1:CerteCF',
-      crypto.encrypt(JSON.stringify({ token: 'stale', expiresAt: Date.now() + 30_000 })),
+      sealed.seal('account-secret', JSON.stringify({ token: 'stale', expiresAt: Date.now() + 30_000 })),
     );
     expect(await instance(store).getToken('org-1', certificate)).toBe('token-1');
   });

@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { isDigestText } from '@virtex/shared/formats';
 import { MCP_SCOPES, McpScope } from '@virtex/shared/types';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
+import { newToken, pkceChallenge, tokenDigest } from '../../common/security/tokens';
+import { sameSecret } from '../../common/security/digests';
 
 
 const CODE_TTL_MS = 60_000;
@@ -42,15 +44,10 @@ export interface ResolvedToken {
   familyId: string;
 }
 
-export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
-const base64url = (buffer: Buffer) => buffer.toString('base64url');
-
 /** S256: BASE64URL(SHA256(verifier)) must equal the challenge (RFC 7636). */
 export function pkceMatches(verifier: string, challenge: string): boolean {
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return false;
-  const computed = Buffer.from(base64url(createHash('sha256').update(verifier).digest()));
-  const given = Buffer.from(challenge);
-  return computed.length === given.length && timingSafeEqual(computed, given);
+  return sameSecret(pkceChallenge(verifier), challenge);
 }
 
 /**
@@ -132,10 +129,10 @@ export class McpOAuthService {
   /** The person said yes: a one-minute code bound to everything they agreed to. */
   async issueCode(params: AuthorizeParams, userId: string, organizationId: string): Promise<string> {
     const { client, scopes, redirectUri, codeChallenge } = await this.validateAuthorize(params);
-    const code = base64url(randomBytes(32));
+    const { token: code, digest } = newToken();
     await this.codes.save(
       this.codes.create({
-        codeHash: sha256(code),
+        codeHash: digest,
         clientId: client.clientId,
         userId,
         organizationId,
@@ -166,7 +163,7 @@ export class McpOAuthService {
 
   private async exchangeCode(body: Record<string, unknown>) {
     const code = String(body['code'] ?? '');
-    const row = code ? await this.codes.findOne({ where: { codeHash: sha256(code) } }) : null;
+    const row = code ? await this.codes.findOne({ where: { codeHash: tokenDigest(code) } }) : null;
     if (!row || row.usedAt || row.expiresAt.getTime() < Date.now()) throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
     if (row.clientId !== body['client_id'] || row.redirectUri !== body['redirect_uri']) throw new OAuthError('invalid_grant', 'The code was issued to another client or address.');
     if (!pkceMatches(String(body['code_verifier'] ?? ''), row.codeChallenge)) throw new OAuthError('invalid_grant', 'code_verifier does not match.');
@@ -178,7 +175,7 @@ export class McpOAuthService {
 
   private async refresh(body: Record<string, unknown>) {
     const presented = String(body['refresh_token'] ?? '');
-    const row = presented ? await this.tokens.findOne({ where: { tokenHash: sha256(presented), kind: 'REFRESH' } }) : null;
+    const row = presented ? await this.tokens.findOne({ where: { tokenHash: tokenDigest(presented), kind: 'REFRESH' } }) : null;
     if (!row || row.clientId !== body['client_id']) throw new OAuthError('invalid_grant', 'Unknown refresh token.');
     if (row.revokedAt) {
       // A spent refresh token presented again: someone else has a copy. Everything from it goes.
@@ -198,18 +195,18 @@ export class McpOAuthService {
   }
 
   private async issueTokens(clientId: string, userId: string, organizationId: string, scope: string, familyId: string) {
-    const access = base64url(randomBytes(32));
-    const refresh = base64url(randomBytes(32));
+    const access = newToken();
+    const refresh = newToken();
     await this.tokens.save([
-      this.tokens.create({ tokenHash: sha256(access), kind: 'ACCESS', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + ACCESS_TTL_SECONDS * 1000), revokedAt: null }),
-      this.tokens.create({ tokenHash: sha256(refresh), kind: 'REFRESH', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + REFRESH_TTL_MS), revokedAt: null }),
+      this.tokens.create({ tokenHash: access.digest, kind: 'ACCESS', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + ACCESS_TTL_SECONDS * 1000), revokedAt: null }),
+      this.tokens.create({ tokenHash: refresh.digest, kind: 'REFRESH', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + REFRESH_TTL_MS), revokedAt: null }),
     ]);
-    return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh, scope };
+    return { access_token: access.token, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh.token, scope };
   }
 
   /** RFC 7009: revoking either token ends the whole authorisation. Unknown tokens are not an error. */
   async revoke(token: string): Promise<void> {
-    const row = token ? await this.tokens.findOne({ where: { tokenHash: sha256(token) } }) : null;
+    const row = token ? await this.tokens.findOne({ where: { tokenHash: tokenDigest(token) } }) : null;
     if (row) await this.revokeFamily(row.familyId);
   }
 
@@ -219,7 +216,7 @@ export class McpOAuthService {
 
   async resolve(accessToken: string): Promise<ResolvedToken | null> {
     if (!accessToken) return null;
-    const row = await this.tokens.findOne({ where: { tokenHash: sha256(accessToken), kind: 'ACCESS', revokedAt: IsNull(), expiresAt: MoreThan(new Date()) } });
+    const row = await this.tokens.findOne({ where: { tokenHash: tokenDigest(accessToken), kind: 'ACCESS', revokedAt: IsNull(), expiresAt: MoreThan(new Date()) } });
     if (!row) return null;
     if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 5 * 60_000) await this.tokens.update({ id: row.id }, { lastUsedAt: new Date() });
     return { userId: row.userId, organizationId: row.organizationId, clientId: row.clientId, scopes: row.scope.split(' ') as McpScope[], familyId: row.familyId };

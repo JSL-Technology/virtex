@@ -1,7 +1,4 @@
-import { isBlockedAddress } from '../../common/net/outbound-address';
 import { OutboundRequestError, requestPublicAddress } from '../../common/net/public-request';
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
 import { isDevLikeEnvironment } from '../../config/environment';
 
 /** How long a webhook may take before the step gives up and records the failure. */
@@ -32,14 +29,12 @@ export interface WebhookResult {
  *
  * A workflow author is a tenant user, not an operator: without this an author could point a webhook
  * at `http://169.254.169.254/` (cloud metadata), `localhost:5432`, or any address inside the
- * deployment's network and read the answer back through the instance context. So every target is
- * resolved and refused when any of its addresses is loopback, private, link-local, CGNAT,
- * multicast or reserved. That check says why before anything is sent; the one that protects is
- * `requestPublicAddress`, which resolves the name again as it connects and refuses the same
- * addresses, so a name that answers differently the second time gets nowhere, and which follows no
- * redirect. Plain `http` is accepted only in development environments.
+ * deployment's network and read the answer back through the instance context. Where a name leads is
+ * decided by `requestPublicAddress` as it connects, which says so when it is inside, and which follows
+ * no redirect. This is the rest: what the engine calls at all. Plain `http` is accepted only in
+ * development environments.
  */
-export async function assertSafeWebhookTarget(raw: string, method: string): Promise<URL | WebhookRejection> {
+function webhookTarget(raw: string, method: string): URL | WebhookRejection {
   if (!ALLOWED_METHODS.has(method)) return 'method_not_allowed';
   let url: URL;
   try {
@@ -51,24 +46,11 @@ export async function assertSafeWebhookTarget(raw: string, method: string): Prom
   if (url.protocol !== 'https:' && !(dev && url.protocol === 'http:')) return 'scheme_not_allowed';
   if (url.username || url.password) return 'credentials_in_url';
   if (!ALLOWED_PORTS.has(url.port)) return 'port_not_allowed';
-
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  let addresses: string[];
-  if (isIP(host)) addresses = [host];
-  else {
-    try {
-      addresses = (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
-    } catch {
-      return 'host_unresolvable';
-    }
-  }
-  if (addresses.length === 0) return 'host_unresolvable';
-  if (addresses.some(isBlockedAddress)) return 'private_address';
   return url;
 }
 
 export async function callWebhook(raw: string, method: string, body: unknown, headers: Record<string, string>): Promise<WebhookResult> {
-  const target = await assertSafeWebhookTarget(raw, method);
+  const target = webhookTarget(raw, method);
   if (typeof target === 'string') return { ok: false, reason: target };
 
   try {
@@ -91,5 +73,3 @@ export async function callWebhook(raw: string, method: string, body: unknown, he
     return { ok: false, reason: failure === 'timeout' || failure === 'private_address' || failure === 'host_unresolvable' ? failure : 'network_error' };
   }
 }
-
-export { isBlockedAddress } from '../../common/net/outbound-address';

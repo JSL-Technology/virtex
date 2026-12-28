@@ -20,7 +20,6 @@ import { RolesService } from '../roles/roles.service';
 import { Role } from '../roles/entities/role.entity';
 import { companyAdministrators, isAdministrator } from '../roles/contracts/member-access.contract';
 import { permissionsIn, roleCountsHere, rolesIn } from '../roles/contracts/role-scope.contract';
-import * as crypto from 'crypto';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import { UserSecurity } from './entities/user-security.entity';
 import { SaasService } from '../saas/saas.service';
@@ -34,6 +33,8 @@ import { OrganizationInvitationsService, ORGANIZATION_INVITATION_TTL_MS } from '
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { parseDuration } from '../config/duration';
+import { newToken, tokenDigest } from '../common/security/tokens';
+import { sameSecret } from '../common/security/digests';
 
 /** One row of a user's activity, as the administration screen renders it. */
 export interface UserActivityEntry {
@@ -628,8 +629,7 @@ export class UsersService extends UserProfilePort {
         user.security = new UserSecurity();
     }
 
-    const rawToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const { token: rawToken, digest: tokenHash } = newToken();
 
     user.security.passwordResetToken = tokenHash;
     user.security.passwordResetExpires = new Date(Date.now() + RESET_BY_ADMINISTRATOR_LIFETIME);
@@ -703,13 +703,13 @@ export class UsersService extends UserProfilePort {
       throw new BadRequestError('users.email_change_could_not_completed');
     }
 
-    const raw = crypto.randomBytes(32).toString('hex');
-    user.security.emailChangeToken = crypto.createHash('sha256').update(raw).digest('hex');
+    const { token, digest } = newToken();
+    user.security.emailChangeToken = digest;
     user.security.emailChangeTarget = dto.newEmail;
     user.security.emailChangeExpires = new Date(Date.now() + EMAIL_CHANGE_LIFETIME);
     await saveIdentity(this.userRepository.manager, user);
 
-    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, raw, user.firstName, EMAIL_CHANGE_LIFETIME);
+    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, token, user.firstName, EMAIL_CHANGE_LIFETIME);
   }
 
   async confirmEmailChange(userId: string, dto: ConfirmEmailChangeDto): Promise<void> {
@@ -731,10 +731,7 @@ export class UsersService extends UserProfilePort {
       throw new BadRequestError('users.confirmation_link_has_expired_request_new');
     }
 
-    const tokenHash = crypto.createHash('sha256').update(dto.token).digest('hex');
-    const stored = Buffer.from(user.security.emailChangeToken);
-    const supplied = Buffer.from(tokenHash);
-    if (stored.length !== supplied.length || !crypto.timingSafeEqual(stored, supplied)) {
+    if (!sameSecret(tokenDigest(dto.token), user.security.emailChangeToken)) {
       throw new BadRequestError('users.invalid_confirmation_token');
     }
 
@@ -812,16 +809,16 @@ export class UsersService extends UserProfilePort {
     // Re-sending re-delegates the roles the invitation carries: the same limit as inviting.
     for (const role of rolesIn(user.roles, organizationId)) this.rolesService.assertCanAssignRole(actor, role);
 
-    const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
+    const { token, digest } = newToken();
     const expiresAt = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
     await this.userRepository.update(
       { id: user.id, organizationId, status: UserStatus.PENDING },
       {
-        invitationToken: crypto.createHash('sha256').update(rawInvitationToken).digest('hex'),
+        invitationToken: digest,
         invitationTokenExpires: expiresAt,
       },
     );
-    await this.mailService.sendUserInvitation(user, rawInvitationToken);
+    await this.mailService.sendUserInvitation(user, token);
     return { email: user.email, expiresAt };
   }
 
@@ -902,8 +899,7 @@ export class UsersService extends UserProfilePort {
     // M-03 FIX: Persist only a SHA-256 hash of the invitation token (same approach as the
     // password-reset token). The raw token travels by email; a DB leak no longer allows
     // activating/taking over PENDING accounts.
-    const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
-    const invitationTokenHash = crypto.createHash('sha256').update(rawInvitationToken).digest('hex');
+    const { token: rawInvitationToken, digest: invitationTokenHash } = newToken();
     const tokenExpires = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
 
     const newUser = this.userRepository.create({

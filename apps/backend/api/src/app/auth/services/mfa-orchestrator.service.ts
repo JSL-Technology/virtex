@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as crypto from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Environment } from '../../config/environment';
@@ -23,11 +22,7 @@ import { BadRequestError, InternalServerError, ServiceUnavailableError, Unauthor
 import { I18nService } from '../../i18n/i18n.service';
 import { DEFAULT_LANGUAGE, matchLanguage, ActionType } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
-
-/** A stable, non-identifying handle for a verification destination, for logs. */
-function hashTarget(target: string): string {
-  return crypto.createHash('sha256').update(target.toLowerCase().trim()).digest('hex').slice(0, 12);
-}
+import { fingerprint, phoneFingerprint } from '../../common/security/personal-traces';
 
 /**
  * Canonicalise a verification destination to the case it is stored and looked up under.
@@ -290,7 +285,7 @@ export class MfaOrchestratorService {
         // Hashed, not in the clear: the address is personal data and this is the one place the
         // module wrote one out in full.
         this.logger.error(
-          { event: 'registration_email_failed', targetHash: hashTarget(target) },
+          { event: 'registration_email_failed', targetHash: fingerprint(target) },
           `Failed to send registration verification email: ${(err as Error).message}`,
         );
         throw new InternalServerError('auth.verification_email_could_not_sent_check');
@@ -304,7 +299,7 @@ export class MfaOrchestratorService {
         await this.smsProvider.send(target, this.verificationSms(code, recipient.language ?? currentLanguage()));
       } catch (err) {
         this.logger.error(
-          { event: 'verification_sms_failed', targetHash: hashTarget(target) },
+          { event: 'verification_sms_failed', targetHash: phoneFingerprint(target) },
           `Failed to send verification SMS: ${(err as Error).message}`,
         );
         // The provider's own reason is kept when it gave one (no SMS service configured, a number
@@ -450,7 +445,7 @@ export class MfaOrchestratorService {
             user.id,
             ActionType.LOGIN_FAILED,
             {
-              emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
+              emailHash: fingerprint(user.email),
               reason: 'Invalid 2FA/Backup Code',
             },
             undefined
@@ -474,9 +469,9 @@ export class MfaOrchestratorService {
         user.id,
         ActionType.LOGIN,
         {
-          emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
-          ipHash: ipAddress ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 12) : undefined,
-          uaHash: userAgent ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 12) : undefined,
+          emailHash: fingerprint(user.email),
+          ipHash: fingerprint(ipAddress),
+          uaHash: fingerprint(userAgent),
           method,
         },
         undefined,

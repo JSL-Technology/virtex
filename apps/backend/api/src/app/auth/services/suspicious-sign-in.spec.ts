@@ -5,6 +5,7 @@ import { KeyManagementService } from './key-management.service';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { TokenService } from './token.service';
 import { environmentWith } from '../../config/testing/environment';
+import { SealedValues } from '../../common/security/sealed-values';
 
 const SANTO_DOMINGO = { city: 'Santo Domingo', country: 'DO', ll: [18.47, -69.89] };
 const MADRID = { city: 'Madrid', country: 'ES', ll: [40.42, -3.7] };
@@ -51,7 +52,7 @@ describe('a sign-in from a place nobody can have travelled to', () => {
       geo as never,
       keys,
       {} as never,
-      { encrypt: (value: string) => value } as never,
+      new SealedValues(environmentWith()),
       analysis,
     );
     return { tokens, warnings, sessions };

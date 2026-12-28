@@ -1,6 +1,7 @@
 
 import { Entity, Column, PrimaryGeneratedColumn, OneToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 import type { User } from './user.entity/user.entity';
+import { KeptSealed } from '../../common/security/sealed-columns';
 
 @Entity({ name: 'user_security' })
 export class UserSecurity {
@@ -61,6 +62,7 @@ export class UserSecurity {
   @Column({ name: 'is_two_factor_enabled', default: false })
   isTwoFactorEnabled: boolean;
 
+  @KeptSealed('account-secret')
   @Column({ name: 'two_factor_secret', type: 'varchar', nullable: true })
   twoFactorSecret?: string | null;
 
@@ -74,6 +76,7 @@ export class UserSecurity {
    * own account. Staging the candidate here means a started-but-abandoned enrolment can never
    * disturb the working one.
    */
+  @KeptSealed('account-secret')
   @Column({ name: 'pending_two_factor_secret', type: 'varchar', nullable: true })
   pendingTwoFactorSecret?: string | null;
 

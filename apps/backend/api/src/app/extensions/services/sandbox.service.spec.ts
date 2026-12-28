@@ -2,6 +2,7 @@ import { SandboxService } from './sandbox.service';
 import { PluginAdmissionService } from './plugin-admission.service';
 import { SigningKeyProvider } from './signing-key.provider';
 import { environmentWith } from '../../config/testing/environment';
+import { PLUGIN_POLICY } from '../config/plugin-policy.config';
 
 /**
  * These prove the security envelope, not just that code runs: a bad signature is refused, an
@@ -122,69 +123,6 @@ describe('SandboxService', () => {
     expect(result.logs.some((l) => l.includes('42'))).toBe(true);
   }, 10000);
 
-  /**
-   * SSRF: el destino que se comprueba tiene que ser el destino al que se conecta.
-   *
-   * La implementación anterior hacía `dns.lookup` para validar una dirección y después entregaba
-   * la URL a `https.get`, que la resuelve otra vez por su cuenta. Entre las dos resoluciones un
-   * nombre que el atacante controla puede devolver otra cosa —DNS rebinding, y con TTL cero no
-   * hace falta ni suerte—. Validar una resolución que nadie usa después no es un control.
-   *
-   * Y la lista de rangos privados eran cuatro prefijos de texto: `127.`, `10.`, `192.168.` y
-   * `172.16.`. Lo que dejaba fuera importaba más que lo que cubría — sobre todo
-   * `169.254.169.254`, el servicio de metadatos de AWS, GCP y Azure, que entrega credenciales de
-   * instancia y es el destino más valioso de cualquier SSRF en la nube.
-   */
-  describe('clasificación de direcciones', () => {
-    /** El clasificador real, sin red de por medio. */
-    const assertRoutable = (address: string) =>
-      (sandbox as unknown as { assertGloballyRoutable: (a: string) => void })
-        .assertGloballyRoutable(address);
-
-    it('admite una dirección pública', () => {
-      expect(() => assertRoutable('93.184.216.34')).not.toThrow();
-      expect(() => assertRoutable('2606:2800:220:1:248:1893:25c8:1946')).not.toThrow();
-    });
-
-    it('bloquea el servicio de metadatos de la nube', () => {
-      // El rango que faltaba por completo, y el que más importa.
-      expect(() => assertRoutable('169.254.169.254')).toThrow(/linkLocal/);
-    });
-
-    it('bloquea la red puente por defecto de Docker', () => {
-      // `172.16.` cubría una de las dieciséis /16 del rango 172.16.0.0/12. Docker usa 172.17.
-      expect(() => assertRoutable('172.17.0.1')).toThrow(/private/);
-      expect(() => assertRoutable('172.31.255.254')).toThrow(/private/);
-    });
-
-    it('bloquea los rangos privados clásicos y el bucle local', () => {
-      for (const address of ['127.0.0.1', '10.0.0.1', '192.168.1.1', '::1']) {
-        expect(() => assertRoutable(address)).toThrow();
-      }
-    });
-
-    it('bloquea CGNAT y la dirección sin especificar', () => {
-      expect(() => assertRoutable('100.64.0.1')).toThrow(/carrierGradeNat/);
-      expect(() => assertRoutable('0.0.0.0')).toThrow();
-    });
-
-    it('bloquea IPv6 de ámbito local', () => {
-      expect(() => assertRoutable('fd00::1')).toThrow(/uniqueLocal/);
-      expect(() => assertRoutable('fe80::1')).toThrow(/linkLocal/);
-    });
-
-    it('juzga una IPv4 envuelta en IPv6 por la dirección que lleva dentro', () => {
-      // `::ffff:169.254.169.254` es el metadato de la nube con otro traje.
-      expect(() => assertRoutable('::ffff:169.254.169.254')).toThrow();
-      expect(() => assertRoutable('::ffff:127.0.0.1')).toThrow();
-      expect(() => assertRoutable('::ffff:93.184.216.34')).not.toThrow();
-    });
-
-    it('rechaza lo que no sabe interpretar en vez de dejarlo pasar', () => {
-      expect(() => assertRoutable('no-es-una-ip')).toThrow(/unparseable/);
-    });
-  });
-
   describe('política de egreso', () => {
     const fetchThrough = (url: string) =>
       (sandbox as unknown as { doSecureFetch: (u: string) => Promise<string> })
@@ -205,6 +143,20 @@ describe('SandboxService', () => {
       // Sin esto, `file:` y `http:` llegaban al parser de URL y pasaban la comprobación de host.
       await expect(fetchThrough('http://api.taxjar.com/')).rejects.toThrow(/only https/);
       await expect(fetchThrough('file:///etc/passwd')).rejects.toThrow(/only https/);
+    });
+
+    // Qué direcciones llevan adentro lo prueba quien lo decide (`common/net`). Aquí, que un nombre
+    // permitido que lleva adentro no se alcanza: la lista la escribe una persona, el DNS lo cambia otra.
+    it('no alcanza una dirección de dentro aunque la política permita su nombre', async () => {
+      const allowed = PLUGIN_POLICY.egress.allowlist as string[];
+      allowed.push('localhost', '169.254.169.254', '168.63.129.16');
+      try {
+        for (const inside of ['https://localhost/', 'https://169.254.169.254/latest/meta-data/', 'https://168.63.129.16/']) {
+          await expect(fetchThrough(inside)).rejects.toThrow(/private_address/);
+        }
+      } finally {
+        allowed.splice(-3);
+      }
     });
   });
 });

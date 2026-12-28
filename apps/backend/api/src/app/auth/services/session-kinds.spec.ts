@@ -11,6 +11,7 @@ import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { AuthConfig } from '../auth.config';
 import { environmentWith } from '../../config/testing/environment';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * "Remember me", and what happens when a session is left alone — against Postgres, because both
@@ -87,7 +88,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       { getLocation: () => null } as never,
       keys,
       {} as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       securityAnalysis as never,
     );
     sessions = new SessionService(
@@ -101,7 +102,7 @@ describeWithDb('remembered and ordinary sessions', () => {
       tokens,
       { emit: jest.fn() } as never,
       { getLocation: () => null } as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
     );

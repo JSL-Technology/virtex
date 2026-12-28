@@ -56,7 +56,10 @@ transporte dominicano devolvía plantillas con el detalle HTTP del fallo dentro.
 | La versión de cada servicio está en un solo sitio (`.nvmrc`, `deploy/versions.json`, el `Dockerfile` del motor de IA): se prueba con la que corre en producción. | `verify:toolchain-versions` |
 | Una decisión de seguridad no se toma comparando `NODE_ENV` con un literal: se toma con la lista permitida (`Environment.devLike`). | `verify:env-gating` |
 | Un interruptor peligroso se **rechaza** fuera de desarrollo, no se ignora: el esquema no arranca. | `config/variables.spec.ts` |
-| Hay una sola derivación de clave por material cifrado, y cada sobre cifrado lleva versión. | `verify:crypto` |
+| El servidor no llama a las primitivas de cifrado de Node: usa las piezas de `common/security`. Un protocolo que exige otra dice cuál y por qué. | `verify:single-source` (regla `cryptography`) |
+| Lo que se guarda cifrado se declara en su entidad (`sealedColumn` o `@KeptSealed`) y dice con qué clave está: así la clave se puede cambiar, y la pasada de cada noche no olvida una columna nueva. | `resealing.integration.spec.ts` |
+| Una persona aparece en los registros con una huella que necesita la clave (`fingerprint`), la misma en todas partes. | `verify:single-source` (regla `cryptography`), `personal-traces.spec.ts` |
+| A una dirección que eligió otro se conecta solo por `common/net`, que decide cuáles llevan adentro. | `verify:single-source` (regla `outbound-addresses`) |
 
 **De dónde viene.** Catorce variables se leían de `process.env` en los servicios que las usan, así
 que el esquema —la única descripción de lo que un despliegue puede configurar— no sabía que

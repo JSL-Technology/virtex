@@ -12,15 +12,15 @@ export const SECRET_VARIABLES = {
   OAUTH_STATE_SECRET: given('Encrypts the cookie of a sign-in with an identity provider while it lasts.', secret('OAUTH_STATE_SECRET')),
   ENCRYPTION_SECRET: given(
     'Encrypts what is stored encrypted: the second factors, the credentials of each identity provider, identity ' +
-      'documents and bank accounts. Losing it loses them.',
+      'documents and bank accounts. Losing it loses them. To change it, the one before goes in ENCRYPTION_SECRET_PREVIOUS.',
     secret('ENCRYPTION_SECRET'),
   ),
   ENCRYPTION_SECRET_PREVIOUS: perhaps(
-    'The outgoing one during a rotation. It only decrypts: what is touched is written again with the new one. Remove it ' +
-      'when nothing old is left.',
+    'The one before, while ENCRYPTION_SECRET is being changed. It only decrypts. Every night what it sealed is sealed again ' +
+      'with the new one, and the log says when this one is no longer needed; `npm run ops:reseal` does it at once.',
     chosen(32, 'Remove it or set the real previous value'),
   ),
-  AUTH_SALT: given('The salt the encryption keys are derived with, 16 characters at least.', secret('AUTH_SALT', 16)),
+  AUTH_SALT: given('The salt the encryption keys are derived with, 16 characters at least. It is never changed: nothing stored could be read.', secret('AUTH_SALT', 16)),
   RS_PRIVATE_KEY: perhaps(
     'The private key access tokens are signed with, in PEM; the line breaks may be written `\\n`. Required in production; ' +
       'in development one is made up at each start. `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem`.',

@@ -2,7 +2,6 @@ import { WorkflowNodeType } from '@virtex/shared/types';
 import { evaluatePredicate, getPath } from './workflow-predicate';
 import { coerceFields, sanitizeContext } from './workflow-context';
 import { interpolate } from '../workflow-directory.service';
-import { isBlockedAddress } from '../security/safe-webhook';
 import { WorkflowRuntimeError, computeWake, describeFailure, follow, pickConditionEdge, pickEdge } from '../workflow-engine.service';
 
 describe('workflow predicates', () => {
@@ -68,14 +67,6 @@ describe('workflow context', () => {
     );
     expect(interpolate('{{constructor}}', {})).toBe('');
   });
-});
-
-describe('webhook SSRF guard', () => {
-  it.each(['127.0.0.1', '10.0.0.5', '172.16.3.4', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '224.0.0.1'])(
-    'blocks %s',
-    (address) => expect(isBlockedAddress(address)).toBe(true),
-  );
-  it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111'])('allows %s', (address) => expect(isBlockedAddress(address)).toBe(false));
 });
 
 describe('engine routing helpers', () => {
