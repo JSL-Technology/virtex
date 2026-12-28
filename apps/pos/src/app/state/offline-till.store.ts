@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { DAY_MS } from '@virtex/shared/formats';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { Observable, Subject, firstValueFrom, tap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -39,7 +40,7 @@ const SYNC_RETRY_MS = 30_000;
 /** How often a till that is connected makes sure it could go on without being so. */
 const PREPARE_EVERY_MS = 10 * 60_000;
 /** How long a number this till printed is remembered after its sale was handed over. */
-const SPENT_KEPT_MS = 7 * 24 * 60 * 60_000;
+const SPENT_KEPT_MS = 7 * DAY_MS;
 
 /** A ticket to be rung without the server. */
 export interface OfflineOrder {

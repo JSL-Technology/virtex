@@ -14,6 +14,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   LucideAngularModule,
@@ -238,7 +239,7 @@ export class RegisterPage implements OnInit {
       accountInfo: this.fb.group({
         firstName: ['', [Validators.required]],
         lastName: ['', [Validators.required]],
-        email: ['', [Validators.required, Validators.email]],
+        email: ['', [Validators.required, emailField]],
         // Optional, matching the server. It was required here while the DTO marked it optional,
         // and the wizard additionally blocked progress on an SMS verification — mandatory SMS at
         // signup is real friction for corporate buyers and an SMS-pumping surface. A second

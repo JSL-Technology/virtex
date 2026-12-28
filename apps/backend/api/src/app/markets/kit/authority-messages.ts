@@ -1,3 +1,4 @@
+import { escapeRegExp, withoutAccents } from '@virtex/shared/formats';
 // Market kit — what market packages share. See docs/ARQUITECTURA_MERCADOS.md.
 
 /**
@@ -56,9 +57,7 @@ function comparable(text: string): { text: string; origins: number[] } {
   const origins: number[] = [];
   for (let index = 0; index < text.length; ) {
     const character = String.fromCodePoint(text.codePointAt(index) ?? 0);
-    const plain = character
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
+    const plain = withoutAccents(character)
       .replace(/[\u2010-\u2015\u2212]/g, '-')
       .replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"')
       .replace(/[\u2018\u2019]/g, "'")
@@ -124,10 +123,9 @@ export function publishedWording(sentence: string, parameters: WordingParameters
 /** A literal run of the sentence: its spaces flexible, its hyphens optional, the rest exact. */
 function escapeWords(text: string): string {
   return (
-    text
-      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    escapeRegExp(text)
       // A hyphen inside a word may be written or not: «e-mail», «email».
-      .replace(/-/g, '-?')
+      .replace(/\\-/g, '-?')
       // Punctuation may stand apart from its word or close up to the next: «XML ,», «correctamente.Con».
       .replace(/ ?(\\\.|[,;:]) ?/g, '\\s*$1\\s*')
       .replace(/ /g, '\\s+')

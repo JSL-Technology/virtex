@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsNumber, IsObject, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { OpenWithholdingQuestion, VendorBillLineNature, WithholdingKind } from '@virtex/shared/types';
 import type { BillFigureProblem } from '../vendor-bill-figures.service';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 /** A line as far as it has been typed: a price still to be written is zero, not an error. */
 class QuoteVendorBillLineDto {
@@ -30,16 +31,15 @@ class QuoteVendorBillLineDto {
 
 /** What of a supplier bill its figures depend on. Only the date is needed: the rates in force are its. */
 export class QuoteVendorBillDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   @IsUUID()
   @IsOptional()
   vendorId?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsArray()

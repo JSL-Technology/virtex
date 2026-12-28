@@ -1,6 +1,7 @@
 import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { plainNameOf } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -182,7 +183,7 @@ export class WorkflowFieldsComponent {
   }
 
   idFor(field: WorkflowVariable): string {
-    return `${this.idPrefix()}-${field.name.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+    return `${this.idPrefix()}-${plainNameOf(field.name, '_')}`;
   }
 
   text(field: WorkflowVariable): string {

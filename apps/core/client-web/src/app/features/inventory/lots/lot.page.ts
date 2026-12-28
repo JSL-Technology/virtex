@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { Router, RouterLink } from '@angular/router';
 
 import { Ban, CalendarCog, CirclePause, CirclePlay, LucideAngularModule } from 'lucide-angular';
+import { isIsoDate } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import type { StockLotEventKindValue } from '@virtex/shared/types';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
@@ -17,8 +18,6 @@ import { LOT_STATUS_TONE } from './lots.page';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { refreshable } from '../../../core/http/reads/refreshable';
-
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * One lot or serial number, traced (V4): where it came from, where each unit is now, which
@@ -100,7 +99,7 @@ export class StockLotPage implements OnInit {
     });
     if (!expiry) return;
     const expiryDate = expiry.trim();
-    if (!DATE_PATTERN.test(expiryDate)) {
+    if (!isIsoDate(expiryDate)) {
       this.notifications.showError('inventory.lots.date_invalid');
       return;
     }

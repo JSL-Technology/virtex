@@ -1,5 +1,6 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBase64, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { OFFLINE_POLICY_LIMITS } from '@virtex/shared/types';
+import { IsFiscalNumber } from '../../common/validators/formats';
 
 const LIMITS = OFFLINE_POLICY_LIMITS;
 
@@ -81,6 +82,6 @@ export class ReleaseOfflineNumbersDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'validation.constraints.array_min_size|{"min":1}' })
   @ArrayMaxSize(2000, { message: 'validation.constraints.array_max_size|{"max":2000}' })
-  @Matches(/^[A-Z0-9]{1,19}$/, { each: true, message: 'validation.constraints.matches' })
+  @IsFiscalNumber({ each: true })
   fiscalNumbers: string[];
 }

@@ -6,6 +6,7 @@ import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { OrgSettingsService } from './org-settings.service';
 import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, type ExpectedType, SettingsSectionId, acceptedAccountTypes, isSettingsSection } from './settings-sections';
+import { currencyCodeOf, isUuid } from '@virtex/shared/formats';
 import { AccountTypeCode } from '@virtex/shared/types';
 
 /** An account as a settings screen shows it: enough to name it, never its balance. */
@@ -37,7 +38,6 @@ export interface SettingsSectionPatch {
   baseCurrency?: string;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Read and change one section of the organization's settings (QA M-09). */
 @Injectable()
@@ -95,7 +95,7 @@ export class OrganizationSettingsSectionsService {
     }
     const ids = requested.map(([, id]) => id).filter((id): id is string => !!id);
     for (const [field, id] of requested) {
-      if (id !== null && (typeof id !== 'string' || !UUID.test(id))) {
+      if (id !== null && (typeof id !== 'string' || !isUuid(id))) {
         throw new BadRequestError('organizations.settings.account_not_usable', { field });
       }
     }
@@ -131,8 +131,8 @@ export class OrganizationSettingsSectionsService {
     // The books' currency, only before there are books: every posted amount is in it.
     if (patch.baseCurrency !== undefined) {
       if (section !== 'currencies') throw new BadRequestError('organizations.settings.unknown_field', { field: 'baseCurrency', section });
-      const code = String(patch.baseCurrency).trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(code)) throw new BadRequestError('organizations.settings.currency_code');
+      const code = currencyCodeOf(patch.baseCurrency);
+      if (!code) throw new BadRequestError('organizations.settings.currency_code');
       const row = await this.row(organizationId);
       if (code !== row.baseCurrency) {
         if (await this.hasBooks(organizationId)) throw new BadRequestError('organizations.settings.base_currency_locked');

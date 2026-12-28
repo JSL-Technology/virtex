@@ -1,3 +1,4 @@
+import { isEmailAddress } from '@virtex/shared/formats';
 import { normaliseRegionalFormat, UserStatus, isOneOf } from '@virtex/shared/types';
 import { USER_SORT_COLUMNS } from './dto/list-users-query.dto';
 
@@ -29,7 +30,7 @@ import { UserOrganization } from '../organizations/entities/user-organization.en
 import { AuthenticatedUser } from '../security/principal';
 import { AuditTrailService } from '../audit/audit.service';
 import { saveIdentity, replaceRolesInOrganization } from './persistence/identity-writes';
-import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
+import { OrganizationInvitationsService, ORGANIZATION_INVITATION_TTL_MS } from './invitations/organization-invitations.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { parseDuration } from '../config/duration';
@@ -812,8 +813,7 @@ export class UsersService extends UserProfilePort {
     for (const role of rolesIn(user.roles, organizationId)) this.rolesService.assertCanAssignRole(actor, role);
 
     const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7);
+    const expiresAt = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
     await this.userRepository.update(
       { id: user.id, organizationId, status: UserStatus.PENDING },
       {
@@ -904,8 +904,7 @@ export class UsersService extends UserProfilePort {
     // activating/taking over PENDING accounts.
     const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
     const invitationTokenHash = crypto.createHash('sha256').update(rawInvitationToken).digest('hex');
-    const tokenExpires = new Date();
-    tokenExpires.setDate(tokenExpires.getDate() + 7);
+    const tokenExpires = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
 
     const newUser = this.userRepository.create({
       firstName,
@@ -1014,8 +1013,7 @@ export class UsersService extends UserProfilePort {
     organizationId: string,
     actor: AuthenticatedUser,
   ): Promise<void> {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!newEmail || !emailRegex.test(newEmail)) {
+    if (!isEmailAddress(newEmail)) {
       throw new BadRequestError('users.invalid_email_format');
     }
 

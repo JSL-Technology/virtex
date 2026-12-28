@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
+import { DAY_MS } from '@virtex/shared/formats';
 import { API_KEY_LIFETIMES_DAYS, CREDENTIAL_OVERLAP_HOURS, PUBLIC_API_SCOPES, PublicApiScope } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../../core/services/auth';
@@ -10,7 +11,6 @@ import { ApiKeyView, IntegrationsService } from '../../data/integrations.service
 import { OVERLAP_LABELS, SCOPE_LABELS } from './integration-labels';
 import { IssuedSecretComponent } from './issued-secret.component';
 
-const DAY_MS = 86_400_000;
 const NAME = { min: 3, max: 80 };
 
 /**

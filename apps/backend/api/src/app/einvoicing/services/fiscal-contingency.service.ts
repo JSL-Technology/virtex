@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { FiscalContingencyScope } from '@virtex/shared/types';
 import { FiscalContingency } from '../entities/fiscal-contingency.entity';
 import { countPaperDocuments, NO_PAPER_DOCUMENTS } from './contingency-paper-documents';
@@ -11,7 +12,6 @@ import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-tod
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** A declaration's start may be stated a little ahead of the server's clock, never further. */
 const CLOCK_SKEW_MS = 2 * 60 * 1000;
 /** The declarations a screen lists: the latest ones. A company makes a few in a bad year. */

@@ -1,20 +1,17 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { IsCountryCode, IsEmailAddress } from '../../common/validators/formats';
 
 /** "Tell me when you open in my country" (QA A-13). */
 export class MarketWaitlistDto {
   @ApiProperty({ example: 'ana@example.com' })
-  @NormalizeEmail()
   @IsNotEmpty({ message: 'validation.register_user.email_address_cannot_empty' })
-  @IsEmail({}, { message: 'validation.register_user.email_address_not_valid' })
-  @MaxLength(254, { message: 'validation.register_user.email_cannot_longer_than_254_characters' })
+  @IsEmailAddress()
   email: string;
 
   /** ISO 3166-1 alpha-2 of the market asked for. Any country: these are the ones not served. */
   @ApiProperty({ example: 'ES' })
-  @IsString({ message: 'validation.legal.country_code_invalid' })
-  @Matches(/^[A-Za-z]{2}$/, { message: 'validation.legal.country_code_invalid' })
+  @IsCountryCode()
   countryCode: string;
 
   /** The language the visitor was reading, to write back in it. */

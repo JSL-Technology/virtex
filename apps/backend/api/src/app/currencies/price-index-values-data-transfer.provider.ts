@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { DataSource } from 'typeorm';
-import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
+import { isIsoDate, monthOfDate } from '@virtex/shared/formats';
 import {
   DataTransferContext,
   DataTransferDataset,
@@ -13,14 +13,15 @@ import { PERMISSIONS } from '../shared/permissions';
 import { inflationAccountingOf } from '../markets';
 import { addMonthsIso, todayIso, toIsoMonth } from '../common/dates';
 import { PriceIndicesService, trimLevel } from './price-indices.service';
-import { IsIsoDate } from '../common/validators/is-iso-date.validator';
+import { IsIsoDate, IsIsoMonth } from '../common/validators/formats';
+import { IsPriceLevel } from './price-level';
 
 /** A date cell (`2026-03-01`) is the month it falls in; a month (`2026-03`) is itself. */
 function monthOfCell({ obj, key }: { obj: Record<string, unknown>; key: string }): unknown {
   const raw = obj[key];
   if (typeof raw !== 'string') return raw;
   const text = raw.trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text.slice(0, 7) : text;
+  return isIsoDate(text) ? monthOfDate(text) : text;
 }
 
 /** A level as the file holds it: a number cell arrives as its text, a decimal comma as a point. */
@@ -40,12 +41,11 @@ export class PriceIndexImportRowDto {
   seriesCode: string;
 
   @Transform(monthOfCell)
-  @Matches(ISO_MONTH_PATTERN, { message: 'validation.price_indices.period_format' })
+  @IsIsoMonth()
   period: string;
 
   @Transform(levelOfCell)
-  @IsString({ message: 'validation.price_indices.value_format' })
-  @Matches(/^(?:0|[1-9]\d{0,19})(?:\.\d{1,10})?$/, { message: 'validation.price_indices.value_format' })
+  @IsPriceLevel()
   value: string;
 
   @IsOptional()

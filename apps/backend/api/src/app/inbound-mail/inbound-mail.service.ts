@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomBytes, randomUUID } from 'crypto';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
+import { isEmailAddress, isMailDomain } from '@virtex/shared/formats';
 import type { InboundMailPurpose, InboundMessageStatus } from '@virtex/shared/types';
 import { StorageService } from '../storage/storage.service';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
@@ -112,7 +113,7 @@ export class InboundMailService {
     if (change.active !== undefined) mailbox.active = change.active;
     if (change.allowedSenders !== undefined) {
       const cleaned = [...new Set(change.allowedSenders.map((value) => value.trim().toLowerCase()).filter(Boolean))];
-      if (cleaned.some((value) => !/^(@[a-z0-9.-]+\.[a-z]{2,}|[^@\s]+@[a-z0-9.-]+\.[a-z]{2,})$/.test(value))) {
+      if (!cleaned.every((value) => (value.startsWith('@') ? isMailDomain(value.slice(1)) : isEmailAddress(value)))) {
         throw new BadRequestError('inbound_mail.invalid_sender');
       }
       mailbox.allowedSenders = cleaned.slice(0, 100);

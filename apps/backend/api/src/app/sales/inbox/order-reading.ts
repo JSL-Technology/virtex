@@ -1,3 +1,4 @@
+import { isIsoDate, wordsOf } from '@virtex/shared/formats';
 import { roundAmount } from '../../common/money';
 /**
  * A customer's order e-mail, read into items — and each item matched to the catalogue by rules,
@@ -65,17 +66,10 @@ export function parseReadOrder(value: unknown): ReadOrder {
   return {
     isOrder: raw['isOrder'] === true,
     items,
-    requestedDate: date && isCalendarDate(date) ? date : null,
+    requestedDate: isIsoDate(date) ? date : null,
     customerReference: text(raw['customerReference'], 80),
     notes: text(raw['notes'], 500),
   };
-}
-
-/** A YYYY-MM-DD that names a day of the calendar (not 31 February). */
-function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 export interface CatalogueProduct {
@@ -94,18 +88,12 @@ export interface MatchedItem {
   matchedBy: 'code' | 'name' | null;
 }
 
-const normal = (value: string) =>
-  value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+const normal = (value: string) => wordsOf(value).join(' ');
 
 const STOP = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'con', 'para', 'and', 'the', 'of', 'with', 'for', 'caja', 'cajas', 'box', 'boxes', 'unidad', 'unidades', 'unit', 'units', 'pcs']);
 
 function words(value: string): Set<string> {
-  return new Set(normal(value).split(' ').filter((word) => word.length >= 2 && !STOP.has(word)));
+  return new Set(wordsOf(value).filter((word) => word.length >= 2 && !STOP.has(word)));
 }
 
 /**

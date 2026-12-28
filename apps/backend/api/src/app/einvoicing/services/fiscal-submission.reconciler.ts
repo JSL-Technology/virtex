@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { FiscalSubmissionStatus, UNSETTLED_SUBMISSION_STATUSES } from '@virtex/shared/types';
 import { ClusterGauges } from '../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../shared/process/ending';
@@ -12,7 +13,6 @@ import { externalEffectAllowed, ExternalEffect } from '../../config/external-eff
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
 import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents read per query; a tenant with more due is read again in the same pass. */
 const BATCH = 50;
 /**
@@ -47,7 +47,7 @@ export class FiscalSubmissionReconciler {
   async reconcile(): Promise<void> {
     // With fiscal-authority calls disabled every attempt would end NOT_CONFIGURED: do not start.
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
-    await this.schedulerLock.pruneFinished('fiscal-submissions', ONE_DAY_MS);
+    await this.schedulerLock.pruneFinished('fiscal-submissions', DAY_MS);
     // An authority found unreachable is not called again in the same pass, for any tenant: every
     // tenant reaches it through this server, and the DGII asks for no bursts against a service that
     // is down (Estándares de Comportamiento Esperado en la Integración, §4 and §5.2). What waits is
@@ -55,7 +55,7 @@ export class FiscalSubmissionReconciler {
     const unreachable = new Set<string>();
     const tallies: Tallies = { backlog: new Map(), oldest: new Map(), suspended: new Map(), review: new Map(), staleAttempts: new Map() };
     const deadline = Date.now() + PASS_BUDGET_MS;
-    await this.schedulerLock.runOnce('fiscal-submissions', slot(5), () =>
+    await this.schedulerLock.runEvery('fiscal-submissions', 5, () =>
       forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -274,9 +274,4 @@ interface Tallies {
   suspended: Map<string, number>;
   review: Map<string, number>;
   staleAttempts: Map<string, number>;
-}
-
-function slot(minutes: number): string {
-  const size = minutes * 60 * 1000;
-  return new Date(Math.floor(Date.now() / size) * size).toISOString();
 }

@@ -219,11 +219,6 @@
     "en": "That company is controlled by another parent. Record the end of that control first.",
     "pt": "Essa empresa é controlada por outra matriz. Registre primeiro o fim desse controle."
   },
-  "organizations.subsidiary_country_code": {
-    "es": "Indica el país de la subsidiaria con su código ISO de dos letras (por ejemplo, DO).",
-    "en": "Give the subsidiary's country as its two-letter ISO code (for example, DO).",
-    "pt": "Informe o país da subsidiária com o código ISO de duas letras (por exemplo, DO)."
-  },
   "organizations.subsidiary_in_another_cell": {
     "es": "{{company}} está alojada en otra infraestructura. Para integrarla en el grupo hay que mudar antes sus datos; pide la mudanza a soporte.",
     "en": "{{company}} is hosted on other infrastructure. Its data has to be moved before it can join the group; ask support for the move.",

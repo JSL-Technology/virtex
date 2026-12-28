@@ -2,7 +2,6 @@ import {
   IsBoolean,
   IsEnum,
   IsInt,
-  IsISO8601,
   IsOptional,
   IsString,
   Length,
@@ -11,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { CREDENTIAL_SCHEMES, CredentialScheme, FiscalEnvironment, FiscalRangeSecretKind } from '@virtex/shared/types';
+import { IsIsoDate, IsFiscalDocumentType, IsHttpsAddress } from '../../common/validators/formats';
 
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
@@ -121,8 +121,7 @@ export class RegisterFiscalRangeDto {
    * market's catalogue when the range is registered; the border checks only its shape.
    */
   @IsString()
-  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
-  @Matches(/^[A-Za-z0-9]+$/, { message: 'invoices.document_type_may_contain_only_letters' })
+  @IsFiscalDocumentType()
   documentType!: string;
 
   /**
@@ -148,7 +147,7 @@ export class RegisterFiscalRangeDto {
    * its end date would never stop being used, and the documents numbered after it lapses are
    * rejected.
    */
-  @IsISO8601({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   validUntil?: string;
 
@@ -191,13 +190,13 @@ export class UpsertTransmissionSettingsDto {
   @IsOptional()
   @IsString()
   @MaxLength(512)
-  @Matches(/^https:\/\//, { message: 'validation.https_url_required' })
+  @IsHttpsAddress()
   transmissionEndpoint?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(512)
-  @Matches(/^https:\/\//, { message: 'validation.https_url_required' })
+  @IsHttpsAddress()
   statusEndpoint?: string | null;
 
   @IsOptional()

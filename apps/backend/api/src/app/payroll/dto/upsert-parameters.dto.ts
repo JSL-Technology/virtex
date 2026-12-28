@@ -5,16 +5,15 @@ import {
   IsNotEmpty,
   ArrayNotEmpty,
   IsArray,
-  IsDateString,
   IsEnum,
   IsNumber,
   IsOptional,
   Matches,
-  Length,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { StatutoryReferenceKey, ContributionBase } from '@virtex/shared/types';
+import { IsCountryCode, IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class UpsertContributionDto {
   /**
@@ -28,21 +27,21 @@ export class UpsertContributionDto {
   legalBasis: string;
 
   /** Date the instrument was published in the official gazette, where known. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   publishedOn?: string | null;
 
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
+  @IsCountryCode()
   countryCode: string;
 
   /** A code of the country's contribution catalogue; the service checks it against the strategy. */
   @Matches(/^[A-Z][A-Z0-9_]{1,31}$/, { message: 'payroll.contribution_code_invalid' })
   code: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveTo?: string | null;
 
@@ -79,20 +78,20 @@ export class UpsertReferenceDto {
   legalBasis: string;
 
   /** Date the instrument was published in the official gazette, where known. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   publishedOn?: string | null;
 
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
+  @IsCountryCode()
   countryCode: string;
 
   @IsEnum(StatutoryReferenceKey)
   key: StatutoryReferenceKey;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveTo?: string | null;
 
@@ -100,7 +99,7 @@ export class UpsertReferenceDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   value: number;
 
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   @IsOptional()
   currencyCode?: string;
 }
@@ -136,17 +135,17 @@ export class ReplaceTaxScaleDto {
   legalBasis: string;
 
   /** Date the instrument was published in the official gazette, where known. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   publishedOn?: string | null;
 
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
+  @IsCountryCode()
   countryCode: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveTo?: string | null;
 

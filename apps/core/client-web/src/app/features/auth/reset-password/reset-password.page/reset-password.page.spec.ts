@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ResetPasswordPage } from './reset-password.page';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AuthService } from '../../../../core/services/auth';
 import { of, throwError, Observable } from 'rxjs';
@@ -44,22 +44,13 @@ describe('ResetPasswordPage', () => {
         provideTranslateLoader(FakeLoader),
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
-        {
-            provide: ActivatedRoute,
-            useValue: {
-                snapshot: {
-                    queryParamMap: {
-                        get: (key: string) => key === 'token' ? 'valid-token' : null
-                    }
-                }
-            }
-        },
+        provideRouter([{ path: '**', children: [] }]),
         { provide: AuthService, useClass: MockAuthService },
         { provide: LanguageService, useClass: MockLanguageService },
       ]
     }).compileComponents();
 
+    await TestBed.inject(Router).navigateByUrl('/es/auth/reset-password#token=a%2Bb');
     fixture = TestBed.createComponent(ResetPasswordPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -69,12 +60,17 @@ describe('ResetPasswordPage', () => {
     expect(component).toBeTruthy();
   });
 
+  it('takes the token of the link and leaves the address without it', async () => {
+    expect(component.token).toBe('a+b');
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/es/auth/reset-password');
+  });
+
   // It printed `reset_password.two_factor_required`: the page shows `errorMessage` as it is.
   it('says in words that the account needs its second factor', () => {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('es', { reset_password: { two_factor_required: 'Introduce tu código.' } });
     translate.use('es');
-    component.token = 'token';
     component.resetPasswordForm.get('passwordGroup')?.setValue({ password: 'Contrasena_larga', confirmPassword: 'Contrasena_larga' });
     TestBed.inject(AuthService).resetPassword = jest
       .fn()

@@ -4,6 +4,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
+import { DAY_MS } from '@virtex/shared/formats';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { MailService } from '../../mail/mail.service';
@@ -12,7 +13,7 @@ import { UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
 
 /** How long an unlock link stays usable. Longer than the lockout: it is read when it is read. */
-const UNLOCK_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+const UNLOCK_LINK_TTL_MS = DAY_MS;
 
 /**
  * At most one lockout email per account per window.

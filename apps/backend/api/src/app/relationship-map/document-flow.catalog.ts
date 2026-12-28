@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { DataSource, EntityMetadata } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { isIdentifier } from '@virtex/shared/formats';
 import type { FlowDocumentType } from '@virtex/shared/types';
 import { EDGE_SPECS, EdgeSpec, NODE_SPECS, NodeSpec } from './document-flow.specs';
 
@@ -60,8 +61,6 @@ export interface CatalogProblem {
   problem: string;
 }
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 /**
  * Resolves the declarative registry (`document-flow.specs.ts`) against TypeORM's runtime metadata,
  * once, and serves the compiled form to the engine.
@@ -73,7 +72,7 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * schema change that breaks a spec — a renamed column, a dropped entity — is logged loudly at
  * start-up and degrades to "that link is not drawn" instead of failing a user's map.
  *
- * Every identifier that reaches SQL comes from TypeORM's own metadata AND matches {@link IDENTIFIER}
+ * Every identifier that reaches SQL comes from TypeORM's own metadata AND matches {@link isIdentifier}
  * before it is quoted: nothing from the request is ever interpolated.
  */
 @Injectable()
@@ -305,7 +304,7 @@ function isUuidColumn(column: ColumnMetadata): boolean {
 
 /** Refuse anything that is not a plain identifier before it is quoted into SQL. */
 export function ident(name: string): string {
-  if (!IDENTIFIER.test(name)) throw new Error(`unsafe identifier "${name}"`);
+  if (!isIdentifier(name)) throw new Error(`unsafe identifier "${name}"`);
   return name;
 }
 

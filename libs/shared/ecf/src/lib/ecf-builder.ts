@@ -1,3 +1,4 @@
+import { dateFromDayFirst, daysBetween } from '@virtex/shared/formats';
 import { roundAmount, toCents } from '@virtex/shared/money';
 import {
   EcfBuildContext,
@@ -484,14 +485,9 @@ export class EcfBuilder {
 
   /** 1 when the note is issued more than 30 calendar days after the comprobante it modifies. */
   private indicadorNotaCredito(ctx: EcfBuildContext): number {
-    const days = (value: string | undefined): number | null => {
-      const match = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(value ?? '');
-      return match ? Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1])) / 86_400_000 : null;
-    };
-    const issued = days(ctx.fechaEmision);
-    const modified = days(ctx.modifica?.fechaEmisionModificado);
-    if (issued === null || modified === null) return 0;
-    return issued - modified > 30 ? 1 : 0;
+    const issued = dateFromDayFirst(ctx.fechaEmision);
+    const modified = dateFromDayFirst(ctx.modifica?.fechaEmisionModificado);
+    return issued && modified && daysBetween(modified, issued) > 30 ? 1 : 0;
   }
 
   /** The payments in pesos, adding up to the total to the cent. */
@@ -522,7 +518,7 @@ export class EcfBuilder {
     if (e.provincia) emisor['Provincia'] = e.provincia;
     const telefono = this.phone(e.telefono);
     if (telefono) emisor['TablaTelefonoEmisor'] = { TelefonoEmisor: [telefono] };
-    if (this.isEmail(e.correo)) emisor['CorreoEmisor'] = e.correo;
+    if (this.isEcfEmail(e.correo)) emisor['CorreoEmisor'] = e.correo;
     // A URL cut short is a different, wrong URL: one longer than the schema's 50 is left out.
     const webSite = xmlText(e.webSite ?? '').trim();
     if (webSite && Array.from(webSite).length <= 50) emisor['WebSite'] = webSite;
@@ -552,7 +548,7 @@ export class EcfBuilder {
     }
     if (c.razonSocial && allows('RazonSocialComprador')) comprador['RazonSocialComprador'] = this.clip(c.razonSocial, 150);
     if (c.contacto && allows('ContactoComprador')) comprador['ContactoComprador'] = this.clip(c.contacto, 80);
-    if (this.isEmail(c.correo) && allows('CorreoComprador')) comprador['CorreoComprador'] = c.correo;
+    if (this.isEcfEmail(c.correo) && allows('CorreoComprador')) comprador['CorreoComprador'] = c.correo;
     if (c.direccion && allows('DireccionComprador')) comprador['DireccionComprador'] = this.clip(c.direccion, 100);
     if (c.municipio && allows('MunicipioComprador')) comprador['MunicipioComprador'] = c.municipio;
     if (c.provincia && allows('ProvinciaComprador')) comprador['ProvinciaComprador'] = c.provincia;
@@ -881,7 +877,8 @@ export class EcfBuilder {
     return local.length === 10 ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
   }
 
-  private isEmail(value: string | undefined): value is string {
+  /** formats-allow: the address as the schema of the DGII writes one, which is narrower than what an address may be. */
+  private isEcfEmail(value: string | undefined): value is string {
     return !!value && value.length <= 80 && /^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/.test(value);
   }
 }

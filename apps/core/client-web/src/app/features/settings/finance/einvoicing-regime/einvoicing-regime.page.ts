@@ -29,6 +29,7 @@ import {
 } from '../../fiscal/shared';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { NotificationService } from '../../../../core/services/notification';
+import { httpsField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
@@ -167,8 +168,8 @@ export class EinvoicingRegimePage implements OnInit {
   readonly transmission = computed<TransmissionSettings | null>(() => this.transmissionRead.value() ?? null);
   readonly savingTransmission = signal(false);
   readonly transmissionForm = this.fb.group({
-    transmissionEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
-    statusEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
+    transmissionEndpoint: ['', [httpsField, Validators.maxLength(512)]],
+    statusEndpoint: ['', [httpsField, Validators.maxLength(512)]],
     soapAction: ['', Validators.maxLength(256)],
     credentialScheme: ['BEARER' as CredentialScheme],
     credential: ['', Validators.maxLength(4096)],

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, compu
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, CalendarDays } from 'lucide-angular';
+import { leadingIsoDate, zonedDate } from '@virtex/shared/formats';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 
 let nextId = 0;
@@ -300,11 +301,10 @@ export class VxDateFieldComponent implements ControlValueAccessor {
 export function toCalendarDate(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'string') {
-    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
-    return match ? match[1] : null;
+    return leadingIsoDate(value);
   }
   if (value instanceof Date && Number.isFinite(value.getTime())) {
-    return value.toISOString().slice(0, 10);
+    return zonedDate('UTC', value);
   }
   return null;
 }

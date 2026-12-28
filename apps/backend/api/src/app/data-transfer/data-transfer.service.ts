@@ -1,6 +1,7 @@
 import { csvLine, defuse } from '../common/files/csv';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { zonedDate } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -623,7 +624,7 @@ export class DataTransferService {
 
 function formatCell(value: unknown, timeZone?: string): string {
   if (value === null || value === undefined) return '';
-  if (value instanceof Date) return timeZone ? fiscalDate(timeZone, value) : value.toISOString().slice(0, 10);
+  if (value instanceof Date) return zonedDate(timeZone ?? 'UTC', value);
   if (typeof value === 'object') {
     // A localized name (`{ es, en }`) exports in the first language it has.
     const values = Object.values(value as Record<string, unknown>).filter((v) => typeof v === 'string');
@@ -635,7 +636,7 @@ function formatCell(value: unknown, timeZone?: string): string {
 function cellText(cell: ExcelJS.Cell): string {
   const value = cell.value;
   if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return zonedDate('UTC', value);
   if (typeof value === 'object') {
     if ('text' in value && typeof value.text === 'string') return value.text;
     if ('result' in value && value.result !== undefined) return String(value.result);

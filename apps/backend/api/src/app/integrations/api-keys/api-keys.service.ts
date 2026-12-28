@@ -1,5 +1,6 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
 import type { ApiKeyStatus, PublicApiScope } from '@virtex/shared/types';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
@@ -17,7 +18,6 @@ import { CreateApiKeyDto } from './api-keys.dto';
 
 /** Enough for one key per integration and its replacement; past that, keys are being shared around. */
 export const MAX_ACTIVE_API_KEYS = 25;
-const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 /** `last_used_at` is written when it is older than this. */
 const USE_RECORDED_EVERY_MS = 60_000;

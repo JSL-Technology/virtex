@@ -1,4 +1,5 @@
 import { EntityManager, JoinColumn, ManyToOne, SelectQueryBuilder, ObjectLiteral } from 'typeorm';
+import { isUuid } from '@virtex/shared/formats';
 import { Branch } from '../entities/branch.entity';
 import { UserBranchAccess } from '../entities/user-branch-access.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
@@ -18,7 +19,6 @@ import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception'
  *     @IssuedAtBranch('FK_invoices_branch')
  *     branch?: BranchRef | null;
  */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function IssuedAtBranch(constraintName: string): PropertyDecorator {
   const relation = ManyToOne(() => Branch, { nullable: true, onDelete: 'NO ACTION' });
@@ -156,7 +156,7 @@ export function applyBranchScope<T extends ObjectLiteral>(
 export function branchesInScope(scope: BranchScope, requestedBranchId?: string | null): string[] | null {
   if (!requestedBranchId) return scope.allowed;
   // It arrives from a query string: a malformed id is a bad request, not a database error.
-  if (!UUID.test(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
+  if (!isUuid(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
   if (scope.allowed && !scope.allowed.includes(requestedBranchId)) {
     throw new ForbiddenError('organizations.branches.outside_your_scope');
   }

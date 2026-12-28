@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Gauge, register } from 'prom-client';
+import { DAY_MS } from '@virtex/shared/formats';
 import { allMarkets } from '../../markets';
 import { isPem, pemOf } from '../../shared/utils/pem-source';
 import { parsePemBundle } from './certificate-trust';
@@ -119,7 +120,7 @@ export class SigningTrustStoreCheck implements OnApplicationBootstrap {
         this.logger.error(`${report.country}: signing trust store ${report.path} is ${report.problem}${report.detail ? ` (${report.detail})` : ''}.`);
         continue;
       }
-      const days = report.nearestExpiry ? Math.floor((report.nearestExpiry.getTime() - now) / 86_400_000) : null;
+      const days = report.nearestExpiry ? Math.floor((report.nearestExpiry.getTime() - now) / DAY_MS) : null;
       if (report.nearestExpiry) nearestExpiry.set(report.country, report.nearestExpiry.getTime());
       const message = `${report.country}: signing trust store with ${report.inForce}/${report.certificates} certificate authorities in force; first expiry in ${days} days.`;
       if (days !== null && days < EXPIRY_WARNING_DAYS) this.logger.warn(message);

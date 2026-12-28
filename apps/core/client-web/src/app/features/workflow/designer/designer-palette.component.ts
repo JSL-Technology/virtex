@@ -1,3 +1,4 @@
+import { comparable } from '@virtex/shared/formats';
 import { composeKey, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FFlowModule } from '@foblex/flow';
@@ -146,8 +147,8 @@ export class DesignerPaletteComponent {
   });
 
   readonly groups = computed(() => {
-    const q = normalize(this.query());
-    const visible = q ? this.items().filter((item) => normalize(`${item.label} ${item.description}`).includes(q)) : this.items();
+    const q = comparable(this.query());
+    const visible = q ? this.items().filter((item) => comparable(`${item.label} ${item.description}`).includes(q)) : this.items();
     return CATEGORY_ORDER.map((category) => ({ category, items: visible.filter((item) => item.category === category) })).filter((g) => g.items.length);
   });
 
@@ -163,8 +164,4 @@ export class DesignerPaletteComponent {
       return next;
     });
   }
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

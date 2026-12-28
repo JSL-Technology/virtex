@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { PluginStatus, ExtensionRunStatus } from '@virtex/shared/types';
 import { Plugin } from './entities/plugin.entity';
 import { PluginChannel, PluginVersion } from './entities/plugin-version.entity';
@@ -542,7 +543,7 @@ export class ExtensionsService {
 
   async reconciliation(organizationId: string): Promise<BillingReport> {
     const end = new Date();
-    const start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const start = new Date(Date.now() - 30 * DAY_MS);
     return this.billing.generateReconciliationReport(organizationId, start, end);
   }
 }

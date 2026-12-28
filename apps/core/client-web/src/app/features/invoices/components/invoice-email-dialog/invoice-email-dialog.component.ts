@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, ou
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles } from 'lucide-angular';
+import { isEmailAddress } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { composeKey, Consent, MESSAGE_TONES, MessageTone } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
@@ -11,7 +12,6 @@ import { NotificationService } from '../../../../core/services/notification';
 import { AiService } from '../../../ai/data/ai.service';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_NOTE_CHARS = 1000;
 
 /**
@@ -64,7 +64,7 @@ export class InvoiceEmailDialogComponent implements OnInit {
 
   readonly addressInvalid = computed(() => {
     const address = this.to().trim();
-    return !!address && !EMAIL.test(address);
+    return !!address && !isEmailAddress(address);
   });
   readonly canSend = computed(() => !this.busy() && !this.composing() && !this.addressInvalid() && this.message().length <= MAX_NOTE_CHARS);
 

@@ -19,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsFiscalNumber } from '../../common/validators/formats';
 
 /**
  * One line as the till SENDS it: which product, how many, and the price it SHOWED.
@@ -110,7 +111,7 @@ export class TillSignedDocumentDto {
  */
 export class OfflineSaleDto {
   @IsString()
-  @Matches(/^[A-Z0-9]{1,19}$/, { message: 'validation.constraints.matches' })
+  @IsFiscalNumber()
   fiscalNumber: string;
 
   @Type(() => Date)

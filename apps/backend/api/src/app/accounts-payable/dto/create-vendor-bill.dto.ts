@@ -5,14 +5,12 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   IsObject,
   MaxLength,
   Max,
@@ -20,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { VendorBillLineNature } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 class CreateVendorBillLineDto {
   @IsString()
@@ -123,11 +122,11 @@ export class CreateVendorBillDto {
    * could not record a single purchase. `CreateInvoiceDto` already declares its dates as strings,
    * which is why sales never hit this.
    */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   /** Omitted: the bill date plus the supplier's payment terms (CMP-17). */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   dueDate?: string;
 
@@ -146,9 +145,8 @@ export class CreateVendorBillDto {
   @IsOptional()
   total?: number;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /**

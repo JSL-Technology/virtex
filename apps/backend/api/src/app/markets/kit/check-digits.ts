@@ -1,3 +1,5 @@
+import { digitsOf } from '@virtex/shared/formats';
+
 /**
  * The arithmetic most identity documents share, for the markets' own checks to compose.
  *
@@ -5,22 +7,6 @@
  * pure and total: any input, including nonsense, returns a value rather than throwing, because a
  * validator that throws on malformed input turns a rejected form field into a 500.
  */
-
-/**
- * Digits with the separators an authority prints removed, or `null` when the input contains anything
- * else.
- *
- * Stripping is not ignoring. A value containing letters is not a mis-formatted number, it is a
- * different string: deleting the letters made `900123456K` validate as a NIT `900123456`. Only
- * space, hyphen, dot, slash and parentheses are separators.
- */
-export function numericOnly(value: string): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (!/^[0-9\s.\-/()]+$/.test(trimmed)) return null;
-  return trimmed.replace(/\D/g, '');
-}
 
 /** Upper-cased, keeping only the characters an alphanumeric identifier is made of. */
 export function alphanumeric(value: string): string {
@@ -71,5 +57,5 @@ export function luhnCheckDigit(body: string): string {
 
 /** The first two digits of an identifier, for checks that read the kind off its prefix. */
 export function digitPrefix(value: string): string {
-  return (numericOnly(value) ?? '').slice(0, 2);
+  return (digitsOf(value) ?? '').slice(0, 2);
 }

@@ -1,4 +1,5 @@
 import { SettingsActionsDirective } from '../shell';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { RoleNamePipe, roleLabel } from '../../../shared/pipes/role-name.pipe';
 import {
@@ -215,7 +216,7 @@ export class UserManagementPage implements OnInit {
       id: [null],
       firstName: ['', Validators.required],
       lastName: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, emailField]],
       roleId: [null, Validators.required],
       department: [''],
       invitationMessage: [''],

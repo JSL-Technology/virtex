@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { StockLotStatus } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 const toBoolean = ({ value }: { value: unknown }) => value === true || value === 'true' || value === '1';
 
@@ -18,7 +19,7 @@ export class StockLotsQueryDto {
   status?: StockLotStatus;
 
   /** Lots whose expiry falls on or before this date — the expiring report. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expiringBefore?: string;
 
@@ -79,10 +80,10 @@ export class StockLotStatusChangeDto {
 /** A correction of a lot's dates, with its reason. `null` clears a date; omitted keeps it. */
 export class CorrectStockLotDto extends StockLotStatusChangeDto {
   @ValidateIf((_, value) => value !== null && value !== undefined)
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   expiryDate?: string | null;
 
   @ValidateIf((_, value) => value !== null && value !== undefined)
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   manufacturedOn?: string | null;
 }

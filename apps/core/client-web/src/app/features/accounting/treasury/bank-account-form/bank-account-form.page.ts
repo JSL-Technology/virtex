@@ -6,13 +6,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, startWith, switchMap, tap } from 'rxjs';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
+import { bicField, ibanField } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { Bank, TreasuryService } from '../../../../core/api/treasury.service';
 import { CurrenciesService } from '../../../../core/api/currencies.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { Choices } from '../../../../shared/choices';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { bicValidator, ibanValidator } from '../../../../shared/validators/bank-identifiers.validator';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
@@ -88,8 +88,8 @@ export class BankAccountFormPage implements OnInit {
       bankId: [''],
       bankName: ['', [Validators.maxLength(120)]],
       accountNumber: ['', [Validators.maxLength(60)]],
-      iban: ['', [Validators.maxLength(34), ibanValidator]],
-      swiftBic: ['', [Validators.maxLength(11), bicValidator]],
+      iban: ['', [Validators.maxLength(34), ibanField]],
+      swiftBic: ['', [Validators.maxLength(11), bicField]],
       accountType: ['CHECKING', [Validators.required]],
       currencyCode: ['', [Validators.required]],
       glAccountId: ['', [Validators.required]],

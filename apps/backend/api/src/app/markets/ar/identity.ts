@@ -1,6 +1,7 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { digitPrefix, modulus11, numericOnly } from '../kit/check-digits';
+import { digitPrefix, modulus11 } from '../kit/check-digits';
 
 /**
  * Argentina: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +9,7 @@ import { digitPrefix, modulus11, numericOnly } from '../kit/check-digits';
 
 // Argentina — CUIT/CUIL, AFIP. 11 digits, modulus 11.
 export function isValidArgentineCuit(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 11) return false;
 
   // Valid entity prefixes: 20/23/24/27 (people), 30/33/34 (companies), 50/51/55 (others).

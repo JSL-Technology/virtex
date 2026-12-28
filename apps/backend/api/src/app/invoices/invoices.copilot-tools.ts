@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '@virtex/shared/formats';
 import { InvoiceStatus } from '@virtex/shared/types';
 import {
   CopilotToolContext,
@@ -181,7 +182,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
         [String(input['customer_id']), ctx.organizationId],
       );
       const days = Number(terms?.customer ?? terms?.company ?? 0);
-      dueDate = new Date(Date.parse(issueDate) + Math.max(0, days) * 86_400_000).toISOString().slice(0, 10);
+      dueDate = addDays(issueDate, Math.max(0, days));
     }
     const lines = Array.isArray(input['lines']) ? (input['lines'] as Array<Record<string, unknown>>) : [];
     return asValidDto(CreateInvoiceDto, {

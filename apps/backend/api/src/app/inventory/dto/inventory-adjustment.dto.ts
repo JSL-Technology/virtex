@@ -3,7 +3,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsIn,
   IsNumber,
   IsOptional,
@@ -16,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BALANCE_CHANGE_DECISIONS, BalanceChangeDecision, StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class InventoryAdjustmentLineDto {
   @IsUUID()
@@ -65,17 +65,17 @@ export class InventoryAdjustmentLineDto {
   @IsOptional()
   lotCode?: string | null;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   lotExpiryDate?: string | null;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   lotManufacturedOn?: string | null;
 }
 
 export class SaveInventoryAdjustmentDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   @IsUUID()
@@ -124,12 +124,12 @@ export class ReverseInventoryAdjustmentDto {
   reason: string;
 
   /** The reversal's date. Omitted, today in the company's calendar. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 }
 
 export class AdjustmentDateQueryDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 }

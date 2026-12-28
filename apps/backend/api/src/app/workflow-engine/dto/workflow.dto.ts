@@ -1,7 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -9,15 +8,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
-  ValidateNested,
-} from 'class-validator';
+  ValidateNested } from 'class-validator';
 import { WORKFLOW_INSTANCE_SCOPES, WorkflowDefinitionStatus, WorkflowInstanceScope, WorkflowInstanceStatus } from '@virtex/shared/types';
 import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
+import { IsIsoDate, IsIsoInstant, IsSlug, IsWorkflowEventName } from '../../common/validators/formats';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -37,7 +35,7 @@ export class CreateWorkflowDefinitionDto {
   @IsString()
   @IsOptional()
   @MaxLength(120)
-  @Matches(/^[a-z0-9][a-z0-9-]*$/)
+  @IsSlug()
   key?: string;
 
   @Transform(trim)
@@ -78,7 +76,7 @@ export class UpdateWorkflowDefinitionDto {
   trigger?: WorkflowTrigger;
 
   /** The `updatedAt` the editor loaded; a save over a newer version is refused (409). */
-  @IsDateString({ strict: true })
+  @IsIsoInstant()
   @IsOptional()
   expectedUpdatedAt?: string;
 }
@@ -190,7 +188,7 @@ export class FireEventDto {
   @IsString()
   @MinLength(1)
   @MaxLength(120)
-  @Matches(/^[a-z0-9][a-z0-9_.-]*$/)
+  @IsWorkflowEventName()
   event: string;
 
   @IsObject()
@@ -222,11 +220,11 @@ export class ListInstancesQueryDto {
   @MaxLength(200)
   search?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

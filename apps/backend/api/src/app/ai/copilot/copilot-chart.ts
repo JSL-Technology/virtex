@@ -1,3 +1,4 @@
+import { isDecimalText } from '@virtex/shared/formats';
 import { COPILOT_CHART_TYPES, CopilotChartType } from '@virtex/shared/types';
 import { CopilotSchema, s } from '../../contracts/copilot/copilot-tools.contract';
 import { AiChartData, AiChartMapping } from '../entities/ai-chart.entity';
@@ -142,6 +143,6 @@ function valueAt(root: unknown, path: string): unknown {
 
 function toNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value);
+  if (typeof value === 'string' && isDecimalText(value.trim())) return Number(value);
   return null;
 }

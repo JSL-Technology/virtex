@@ -28,10 +28,9 @@ export interface ReceivedStream {
 
 /** A date as clamd's `VERSION` writes its database's (C's `ctime`, `Wed Dec  9 08:23:11 2026`). */
 export function clamdDate(date: Date): string {
-  const [weekday, , month] = date.toUTCString().split(' ');
+  const [weekday, , month, year, time] = date.toUTCString().split(' ');
   const day = String(date.getUTCDate()).padStart(2, ' ');
-  const time = date.toISOString().slice(11, 19);
-  return `${weekday.replace(',', '')} ${month} ${day} ${time} ${date.getUTCFullYear()}`;
+  return `${weekday.replace(',', '')} ${month} ${day} ${time} ${year}`;
 }
 
 /**

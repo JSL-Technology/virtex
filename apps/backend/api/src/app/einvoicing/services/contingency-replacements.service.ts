@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import type { FiscalSubmissionStatus, PaperDocumentKind, ReplacementState, UnreceivedCause } from '@virtex/shared/types';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { FiscalContingency } from '../entities/fiscal-contingency.entity';
@@ -27,7 +28,6 @@ import { organizationBaseCurrency } from '../../organizations/contracts/base-cur
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents in a page of the list, and in a batch replaced, where the caller asks for no number. */
 const DEFAULT_PAGE = 50;
 const DEFAULT_BATCH = 50;

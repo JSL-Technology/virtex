@@ -1,3 +1,4 @@
+import { isUuid } from '@virtex/shared/formats';
 import { WORKFLOW_LIMITS, WorkflowVariable } from './workflow-graph';
 
 /** Keys that would reach an object's prototype chain. A regex, not quoted names: those read as catalogue keys to the i18n scan. */
@@ -85,7 +86,7 @@ export function coerceFields(
         if (!(field.options ?? []).includes(String(raw))) problems.push({ field: field.name, code: 'option' });
         break;
       case 'user':
-        if (!/^[0-9a-f-]{36}$/i.test(String(raw))) problems.push({ field: field.name, code: 'type' });
+        if (!isUuid(raw)) problems.push({ field: field.name, code: 'type' });
         break;
       default:
         out[field.name] = String(raw).slice(0, field.type === 'text' ? 4000 : 500);

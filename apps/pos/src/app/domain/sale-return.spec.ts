@@ -1,5 +1,5 @@
 import type { PosSale, PosSaleReturn } from '../core/pos-api.service';
-import { calendarDaysBetween, isLateReturn, previewRefund, returnableLines } from './sale-return';
+import { isLateReturn, previewRefund, returnableLines } from './sale-return';
 
 const sale = (over: Partial<PosSale> = {}): PosSale => ({
   id: 'sale-1',
@@ -64,11 +64,10 @@ describe('sale return preview (audit 2026-12-10, #18)', () => {
   it('past 30 days only the price goes back, without ITBIS', () => {
     const lines = returnableLines(sale(), []);
     expect(previewRefund(lines, new Map([[0, 3], [1, 0.75]]), true)).toEqual({ subtotal: 287.49, tax: 0, total: 287.49 });
-    expect(isLateReturn(sale(), 30, new Date(2026, 9, 31, 12))).toBe(false);
-    expect(isLateReturn(sale(), 30, new Date(2026, 10, 1, 12))).toBe(true);
+    expect(isLateReturn('2026-10-02', 30, '2026-11-01')).toBe(false);
+    expect(isLateReturn('2026-10-02', 30, '2026-11-02')).toBe(true);
     // A market that always refunds the tax.
-    expect(isLateReturn(sale(), null, new Date(2030, 0, 1))).toBe(false);
-    expect(calendarDaysBetween(new Date(2026, 0, 31, 23), new Date(2026, 1, 1, 1))).toBe(1);
+    expect(isLateReturn('2026-10-02', null, '2030-01-01')).toBe(false);
   });
   describe('a discounted line (audit 2026-11-07, INV-04): the server’s rule', () => {
     // 3 × 100.00 with 10.00 off: 290.00 and 52.20 of ITBIS.

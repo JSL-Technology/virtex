@@ -1,5 +1,10 @@
 /** What becomes of a document sent to its authority, for the server, the web client and the till. */
 
+/** A fiscal number as it is printed on the document, whatever the market: capitals and digits, nineteen at most. */
+export function isFiscalNumber(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Z0-9]{1,19}$/.test(value);
+}
+
 /**
  * Where one electronic document stands with its authority, in every market that has one — the
  * Dominican e-CF included, which kept its own table (`ecf_submissions`) until the regime became an

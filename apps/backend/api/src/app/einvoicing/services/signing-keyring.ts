@@ -33,6 +33,7 @@
  * under that id until the rotation has moved the record off it.
  */
 import type { Environment } from '../../config/environment';
+import { isSigningKeyId } from '../../config/variables/invoicing.variables';
 
 export type SigningKey =
   | { readonly id: string; readonly kind: 'local'; readonly secret: string }
@@ -45,8 +46,6 @@ export interface SigningKeyring {
   readonly keys: ReadonlyMap<string, SigningKey>;
 }
 
-/** Letters, digits, `-` and `_`: an id travels inside a `:`-separated envelope. */
-const SIGNING_KEY_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const MIN_SECRET_LENGTH = 16;
 
 /** The configuration is wrong, in a way only the operator can fix. */
@@ -59,7 +58,7 @@ export class SigningKeyringError extends Error {}
 export function signingKeyringFrom(config: Environment): SigningKeyring | null {
   const keys = new Map<string, SigningKey>();
   const add = (key: SigningKey, variable: string) => {
-    if (!SIGNING_KEY_ID.test(key.id)) {
+    if (!isSigningKeyId(key.id)) {
       throw new SigningKeyringError(`${variable}: the key id «${key.id}» may only hold letters, digits, - and _ (40 at most).`);
     }
     if (keys.has(key.id)) {

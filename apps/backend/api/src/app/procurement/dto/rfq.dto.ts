@@ -3,19 +3,18 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class RfqLineDto {
   @IsUUID()
@@ -48,12 +47,11 @@ export class CreateRfqDto {
   @IsOptional()
   requisitionId?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   responseDueDate?: string;
 
@@ -102,11 +100,11 @@ export class RecordQuoteDto {
   @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
   reference?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   receivedOn?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   validUntil: string;
 
   @IsInt()
@@ -142,7 +140,7 @@ export class AwardQuoteDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 }

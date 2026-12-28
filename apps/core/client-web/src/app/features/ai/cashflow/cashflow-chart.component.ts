@@ -2,17 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { HighchartsChartComponent } from 'highcharts-angular';
 import type * as Highcharts from 'highcharts';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { utcDateOf } from '@virtex/shared/formats';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { baseChartOptions, categoricalPalette, token } from '../../../core/utils/chart-theme';
 import { CashflowDay } from './cashflow.service';
-
-function withAlpha(hex: string, alpha: number): string {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
-  if (!m) return hex;
-  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
-}
-
-const utc = (date: string) => Date.parse(`${date}T00:00:00Z`);
+import { withAlpha } from '../../../core/utils/color';
 
 /**
  * The projected balance: the median path as a line, the P10–P90 range as a band, the threshold as
@@ -81,14 +75,14 @@ export class CashflowChartComponent {
         color: withAlpha(projection, 0.22),
         lineWidth: 0,
         zIndex: 1,
-        data: this.days().map((d) => [utc(d.day), d.p10, d.p90]),
+        data: this.days().map((d) => [utcDateOf(d.day).getTime(), d.p10, d.p90]),
       },
       {
         type: 'line',
         name: t('ai.cashflow.chart.expected'),
         color: projection,
         zIndex: 2,
-        data: this.days().map((d) => [utc(d.day), d.p50]),
+        data: this.days().map((d) => [utcDateOf(d.day).getTime(), d.p50]),
       },
     ];
     const compare = this.compare();
@@ -99,7 +93,7 @@ export class CashflowChartComponent {
         color: scenario,
         dashStyle: 'ShortDash',
         zIndex: 3,
-        data: compare.map((d) => [utc(d.day), d.p50]),
+        data: compare.map((d) => [utcDateOf(d.day).getTime(), d.p50]),
       });
     }
     return {

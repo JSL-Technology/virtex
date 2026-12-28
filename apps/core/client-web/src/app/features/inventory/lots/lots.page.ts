@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { addDays } from '@virtex/shared/formats';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { StockLotStatus, StockLotStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -18,14 +19,6 @@ export const EXPIRY_WINDOWS = ['', 'expired', '30', '60', '90', '180'] as const;
 export type ExpiryWindow = (typeof EXPIRY_WINDOWS)[number];
 
 export const LOT_STATUS_TONE: Record<StockLotStatusValue, VxTone> = { ACTIVE: 'ok', QUARANTINE: 'warning', RECALLED: 'danger' };
-
-/** `AAAA-MM-DD`, `days` from the reader's today. */
-function dayFromToday(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 /**
  * Lots and serial numbers (V4): what each lot holds, when it expires, and whether it may be sold.
@@ -61,7 +54,7 @@ export class StockLotsPage implements OnInit {
         productId: this.productId() || null,
         warehouseId: this.warehouseFilter() || null,
         status: this.status() || null,
-        expiringBefore: window === '' ? null : window === 'expired' ? dayFromToday(0) : dayFromToday(Number(window) + 1),
+        expiringBefore: window === '' ? null : addDays(tenantToday(), window === 'expired' ? 0 : Number(window) + 1),
         search: this.search().trim() || null,
         includeEmpty: this.includeEmpty() || undefined,
         page: this.page(),

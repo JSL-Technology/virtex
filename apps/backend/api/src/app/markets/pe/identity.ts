@@ -1,6 +1,7 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { digitPrefix, numericOnly } from '../kit/check-digits';
+import { digitPrefix } from '../kit/check-digits';
 
 /**
  * Peru: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +9,7 @@ import { digitPrefix, numericOnly } from '../kit/check-digits';
 
 // Peru — RUC, SUNAT. 11 digits, modulus 11.
 export function isValidPeruvianRuc(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 11) return false;
   // 10 = natural person, 15/17 = legacy, 20 = company.
   if (!['10', '15', '17', '20'].includes(digits.slice(0, 2))) return false;

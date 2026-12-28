@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { currencyCodeOf, isIsoDate } from '@virtex/shared/formats';
 import {
   Consent,
   ExchangeRateFeedStatusValue,
@@ -132,15 +133,15 @@ export function parseRateTable(text: string): { rates: RecordRate[]; invalidLine
     const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
     const cells = line.split(separator).map((cell) => cell.trim().replace(/^"|"$/g, ''));
     const [date, from, to, rateText, type, source] = cells;
-    const isHeader = index === 0 && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '');
+    const isHeader = index === 0 && !isIsoDate(date);
     if (isHeader) return;
     // With a comma separator the cell cannot hold a comma; otherwise a comma is the decimal mark.
     const rate = Number((rateText ?? '').replace(',', '.'));
     const rateType = (type ?? '').toUpperCase() as ExchangeRateTypeValue;
     if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ||
-      !/^[A-Za-z]{3}$/.test(from ?? '') ||
-      !/^[A-Za-z]{3}$/.test(to ?? '') ||
+      !isIsoDate(date) ||
+      !currencyCodeOf(from) ||
+      !currencyCodeOf(to) ||
       !(rate > 0) ||
       (type && !isOneOf(Object.values(ExchangeRateType), rateType))
     ) {

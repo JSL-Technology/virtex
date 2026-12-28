@@ -7,6 +7,7 @@ import {
   UrlTree,
 } from '@angular/router';
 import { Observable, catchError, map, of, tap } from 'rxjs';
+import { countryCodeOf } from '@virtex/shared/formats';
 import { CountryService } from '../services/country.service';
 import { LanguageService } from '../services/language';
 import { GeoLocationService } from '../services/geo-location.service';
@@ -58,7 +59,7 @@ export class CountryGuard implements CanActivate {
     if (langCode) this.languageService.applyRouteLanguage(langCode);
     if (!countryCode || !langCode) return this.bareSignupUrl();
 
-    if (!/^[a-z]{2}$/i.test(countryCode)) return this.bareSignupUrl();
+    if (!countryCodeOf(countryCode)) return this.bareSignupUrl();
 
     return this.countryService.configOf(countryCode).pipe(
       map((config) => {

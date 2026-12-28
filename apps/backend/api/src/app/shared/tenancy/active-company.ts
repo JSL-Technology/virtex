@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { isUuid } from '@virtex/shared/formats';
 import { AuthenticatedUser } from '../../security/principal';
 import { isOrganizationSlug } from './organization-slug';
 import { OrganizationLookupPort, PrincipalResolverPort } from './ports/active-tenant.ports';
@@ -8,7 +9,6 @@ import { isMembershipDenial } from './membership-denial';
 /** La cabecera con la que el cliente dice en qué empresa actúa esta petición. */
 export const ACTIVE_ORGANIZATION_HEADER = 'x-virtex-organization';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * La empresa que nombra una petición —su slug o su uuid, sin espacios—, o null si no nombra ninguna.
@@ -88,7 +88,7 @@ export class ActiveCompanyResolver {
     if (!requested) return { outcome: 'token' };
 
     const organizationId =
-      UUID.test(requested) || isOrganizationSlug(requested) ? await this.organizations.findIdByRef(requested) : null;
+      isUuid(requested) || isOrganizationSlug(requested) ? await this.organizations.findIdByRef(requested) : null;
     if (!organizationId) return { outcome: 'denied', reason: 'unknown_company', requested };
 
     if (organizationId === user.organizationId) return { outcome: 'token' };

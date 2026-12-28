@@ -50,9 +50,7 @@ export class AiSchedulerService {
   @Cron('23 3 * * 0')
   @ExclusiveJob()
   async weekly(): Promise<void> {
-    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
-    const runKey = new Date().toISOString().slice(0, 10);
-    await this.lock.runOnce('ai-weekly-data-quality', runKey, async () => {
+    await this.lock.runDaily('ai-weekly-data-quality', async () => {
       await forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -115,9 +113,7 @@ export class AiSchedulerService {
   @Cron('17 2 * * *')
   @ExclusiveJob()
   async nightly(): Promise<void> {
-    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
-    const runKey = new Date().toISOString().slice(0, 10);
-    await this.lock.runOnce('ai-nightly-runs', runKey, async () => {
+    await this.lock.runDaily('ai-nightly-runs', async () => {
       await this.queueAll();
     });
   }

@@ -48,7 +48,7 @@ import {
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { convert, roundAmount, toCents } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { toIsoDate } from '../common/dates';
+import { toIsoDate, addDaysIso } from '../common/dates';
 import { supplierDocumentRefused } from './supplier-document-refusal';
 import { vendorBillName } from './vendor-bill-name';
 import {
@@ -221,9 +221,7 @@ export class AccountsPayableService {
       await assertSuppliersOpen(manager, organizationId, [terms.id]);
       const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
       if (!dto.dueDate) {
-        const due = new Date(`${toIsoDate(dto.date)}T00:00:00.000Z`);
-        due.setUTCDate(due.getUTCDate() + (terms.paymentTermDays ?? 0));
-        billFields.dueDate = due.toISOString().slice(0, 10);
+        billFields.dueDate = addDaysIso(dto.date, terms.paymentTermDays ?? 0);
       }
 
       const country = await this.countryOf(manager, organizationId);

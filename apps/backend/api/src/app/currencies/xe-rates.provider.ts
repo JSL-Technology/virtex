@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
+import { currencyCodeOf } from '@virtex/shared/formats';
 import { Environment } from '../config/environment';
 import { firstValueFrom } from 'rxjs';
 import type { AxiosError } from 'axios';
@@ -209,11 +210,11 @@ function parseQuotes(payload: XeHistoricRateResponse, logger: Logger): XeQuote[]
 
   const quotes: XeQuote[] = [];
   for (const candidate of candidates) {
-    const currency = String(candidate.currency ?? '').toUpperCase();
+    const currency = currencyCodeOf(candidate.currency);
     // Validated BEFORE rounding: a null or non-numeric quote is dropped, not rounded.
     const raw = Number(candidate.rate);
     const rate = Number.isFinite(raw) ? roundAmount(raw, 6) : Number.NaN;
-    if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(rate) || rate <= 0) {
+    if (!currency || !Number.isFinite(rate) || rate <= 0) {
       logger.warn(
         `XE devolvió una cotización inutilizable para "${String(candidate.currency)}": ` +
           `${String(candidate.rate)}. Se omite.`,

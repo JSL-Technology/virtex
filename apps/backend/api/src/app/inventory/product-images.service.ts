@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
+import { wordsAsWritten } from '@virtex/shared/formats';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
@@ -18,6 +19,7 @@ import {
   ProductMatch,
   StoredProductImage,
 } from './contracts/product-catalog.contract';
+import { likeTerm } from '../common/database/search-term';
 
 /**
  * Product photos, and the catalogue questions a photo-assisted form needs answered.
@@ -221,9 +223,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
     if (name) {
       // Word overlap, in the database: the significant words of the proposed name, each required.
       // Coarse on purpose — this asks a person "is it one of these?", it does not decide.
-      const words = name
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
+      const words = wordsAsWritten(name)
         .filter((word) => word.length >= 3)
         .slice(0, 4);
       if (words.length) {
@@ -231,7 +231,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
         const rows: Product[] = await this.products.query(
           `SELECT "id", "name", "sku", "barcode", "brand", "image_url" AS "imageUrl"
              FROM "products" WHERE "organization_id" = $1 AND ${conditions} LIMIT 5`,
-          [organizationId, ...words.map((word) => `%${word.replace(/[%_\\]/g, '\\$&')}%`)],
+          [organizationId, ...words.map(likeTerm)],
         );
         for (const row of rows) {
           if (!matches.has(row.id)) matches.set(row.id, toMatch(row, 'name', 0.6));

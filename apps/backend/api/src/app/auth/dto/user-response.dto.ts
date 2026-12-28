@@ -1,5 +1,6 @@
 import { Expose, Type, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { countryCodeOf } from '@virtex/shared/formats';
 import type {
   AuthUserContract,
   CompanyAvailabilityContract,
@@ -67,7 +68,7 @@ export class OrganizationResponseDto implements OrganizationContract {
   @Expose()
   // The entity stores it as `country` (ISO 3166-1 alpha-2); the field was never mapped, so every
   // session reported no country and amounts were formatted with a neutral locale.
-  @Transform(({ obj }) => isoCountry(obj.countryCode) ?? isoCountry(obj.country) ?? isoCountry(obj.fiscalRegion?.countryCode))
+  @Transform(({ obj }) => countryCodeOf(obj.countryCode) ?? countryCodeOf(obj.country) ?? countryCodeOf(obj.fiscalRegion?.countryCode))
   countryCode: string | null;
 
   @ApiPropertyOptional()
@@ -312,12 +313,6 @@ export class UserResponseDto implements AuthUserContract {
  */
 function sentWithout<T extends object>(dto: T, internal: keyof T & string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(dto).filter(([key]) => key !== internal));
-}
-
-function isoCountry(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const code = value.trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? code : null;
 }
 
 /**

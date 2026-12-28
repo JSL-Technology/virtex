@@ -2,6 +2,7 @@ import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPurch
 import { compactDate, dgiiAmount, fileName, fileOf } from './formats';
 import { DGII_609_COUNTRY_CODES } from './dgii-609-countries';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
+import { toolCode, toolName } from './tool-text';
 
 /**
  * 609 — Pagos al exterior (Norma General 07-2018).
@@ -75,9 +76,9 @@ export const foreign609: MarketReturnFiling = {
  */
 function missingOf(document: ReturnPurchaseRecord): string[] {
   const missing: string[] = [];
-  if (!plainName(document.supplierName ?? '')) missing.push('1');
+  if (!toolName(document.supplierName ?? '', 50)) missing.push('1');
   if (!payeeKindOf(document)) missing.push('2');
-  if (!plainId(document.supplierTaxId ?? '', 50)) missing.push('3');
+  if (!toolCode(document.supplierTaxId ?? '', 50)) missing.push('3');
   if (!countryOf(document)) missing.push('4');
   if (!detailOf(document)) missing.push('6');
   if (!['0', '1'].includes(document.fiscalAttributes['foreignRelatedParty'] ?? '')) missing.push('7');
@@ -91,9 +92,9 @@ function record609(document: ReturnPurchaseRecord, month: string): string {
   const billed = billedOf(document);
   const withheld = document.incomeTaxWithheld;
   return [
-    plainName(document.supplierName ?? ''),
+    toolName(document.supplierName ?? '', 50),
     payeeKindOf(document),
-    plainId(document.supplierTaxId ?? '', 50),
+    toolCode(document.supplierTaxId ?? '', 50),
     countryOf(document),
     detail.charAt(0),
     detail,
@@ -127,7 +128,7 @@ function retentionDate(document: ReturnPurchaseRecord, month: string): string {
  * stands in when no supplier document was recorded.
  */
 function documentNumberOf(document: ReturnPurchaseRecord): string {
-  return plainId(document.supplierDocumentNumber ?? '', 30) || plainId(document.fiscalNumber ?? '', 30);
+  return toolCode(document.supplierDocumentNumber ?? '', 30) || toolCode(document.fiscalNumber ?? '', 30);
 }
 
 function billedOf(document: ReturnPurchaseRecord): number {
@@ -154,25 +155,6 @@ function payeeKindOf(document: ReturnPurchaseRecord): string | null {
 
 function countryOf(document: ReturnPurchaseRecord): string | null {
   return DGII_609_COUNTRY_CODES[(document.supplierCountry ?? '').toUpperCase()] ?? null;
-}
-
-/**
- * The tool admits only unaccented letters, digits and spaces in its text fields. Accents are
- * dropped. In a name, any other character becomes a space and the result is cut at 50; in an
- * identifier it is removed, and one too long is empty rather than cut, because a cut identifier
- * names someone else.
- */
-function unaccented(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-}
-
-function plainName(value: string): string {
-  return unaccented(value).replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50).trim();
-}
-
-function plainId(value: string, max: number): string {
-  const cleaned = unaccented(value).replace(/[^A-Za-z0-9]+/g, '');
-  return cleaned.length <= max ? cleaned : '';
 }
 
 const DETAIL_CODES = new Set([

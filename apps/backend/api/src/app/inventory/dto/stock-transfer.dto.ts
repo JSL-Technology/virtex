@@ -3,7 +3,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsIn,
   IsNumber,
   IsOptional,
@@ -15,6 +14,7 @@ import {
 import { IsPositive } from 'class-validator';
 import { StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class StockTransferLineDto {
   @IsUUID()
@@ -34,7 +34,7 @@ export class StockTransferLineDto {
 }
 
 export class SaveStockTransferDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   @IsUUID()

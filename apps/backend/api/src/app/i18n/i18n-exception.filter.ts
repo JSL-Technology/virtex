@@ -12,6 +12,7 @@ import { STATUS_CODES as STATUS_TITLES } from 'node:http';
 import { DataSource, EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
+import { isErrorCode } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 import { remedyFor } from '../shared/remedies/remedies';
 import { currentLanguage } from './request-locale';
@@ -257,7 +258,7 @@ export class I18nExceptionFilter implements ExceptionFilter {
       // that contract keeps working, and the sentence comes from `errors.auth_user_not_found`
       // instead of the code being shown to a reader as if it were prose.
       const messageIsCode =
-        typeof raw === 'string' && /^[A-Z][A-Z0-9_]{2,}$/.test(raw) && !REASON_PHRASES.has(raw);
+        isErrorCode(raw) && !REASON_PHRASES.has(raw);
 
       const code =
         (typeof body === 'object' && typeof (body as { code?: unknown }).code === 'string'
@@ -405,7 +406,7 @@ const POSTGRES_CODES: Readonly<Record<string, { status: number; code: string; me
     messageKey: 'errors.value_out_of_range',
   },
   // A day the calendar does not have («2026-02-30»), or a date the column cannot read. Every DTO
-  // refuses them now (`verify:date-validators`); this is the net under anything that does not
+  // refuses them now (`@IsIsoDate`); this is the net under anything that does not
   // (FINB-14: registering an asset bought on the 30th of February answered a 500).
   '22008': {
     status: HttpStatus.BAD_REQUEST,

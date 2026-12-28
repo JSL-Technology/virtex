@@ -1,3 +1,4 @@
+import { slugOf } from '@virtex/shared/formats';
 import { saveFile } from '../files/browser-files';
 
 /**
@@ -107,13 +108,5 @@ export function downloadCsv(filename: string, csv: string): void {
  * download it is silently mangled.
  */
 export function reportFilename(base: string, ...parts: (string | undefined)[]): string {
-  const slug = [base, ...parts.filter(Boolean)]
-    .join('-')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase();
-  return `${slug}.csv`;
+  return `${slugOf([base, ...parts.filter(Boolean)].join('-'))}.csv`;
 }

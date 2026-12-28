@@ -1,24 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, input, model, output, signal } from '@angular/core';
 import { FormatService, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LucideAngularModule } from 'lucide-angular';
-import {
-  CalendarDay,
-  CalendarMonth,
-  addDays,
-  addMonths,
-  addMonthsToMonth,
-  clampTo,
-  endOfWeek,
-  isWithin,
-  monthFrom,
-  monthOf,
-  monthPartsOf,
-  monthWeeks,
-  ordered,
-  startOfWeek,
-  weekdayOrder,
-  yearMonths,
-} from './calendar';
+import { addDays, addMonths, IsoDate, IsoMonth, monthOf, monthOfDate, monthPartsOf, shiftMonth, utcDateOf } from '@virtex/shared/formats';
+import { clampTo, endOfWeek, isWithin, monthWeeks, ordered, startOfWeek, weekdayOrder, yearMonths } from './calendar';
 
 /** Whether the calendar picks days or whole months. */
 export type CalendarGranularity = 'day' | 'month';
@@ -26,7 +10,7 @@ export type CalendarGranularity = 'day' | 'month';
 let nextId = 0;
 
 /** A Sunday, from which the seven weekday names are read in the reader's language. */
-const A_SUNDAY = Date.UTC(2026, 8, 13);
+const A_SUNDAY = '2026-09-13';
 
 /**
  * The grid of a range picker: one or two months of days, or a year of months, with the selection
@@ -80,13 +64,13 @@ export class VxRangeCalendarComponent {
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
   /** The company's today — see `VX_CALENDAR_TODAY`. */
-  readonly today = input.required<CalendarDay>();
+  readonly today = input.required<IsoDate>();
   /** 0 is Sunday. The weekday columns and Home/End follow it. */
   readonly firstDayOfWeek = input<number>(0);
   /** Months of days side by side. The month view always shows one year. */
   readonly months = input<number>(1);
   /** The first month shown; in the month view, any month of the year shown. */
-  readonly anchor = model.required<CalendarMonth>();
+  readonly anchor = model.required<IsoMonth>();
   /** The cell that holds the keyboard: a day, or a month in the month view. */
   readonly active = model.required<string>();
 
@@ -105,10 +89,10 @@ export class VxRangeCalendarComponent {
   private readonly paneCount = computed(() => (this.isMonthView() ? 1 : Math.max(1, Math.min(3, Math.trunc(this.months()) || 1))));
 
   /** The months on screen, first to last. In the month view, the January of the year shown. */
-  protected readonly visibleMonths = computed<CalendarMonth[]>(() => {
+  protected readonly visibleMonths = computed<IsoMonth[]>(() => {
     const anchor = this.anchor();
-    if (this.isMonthView()) return [monthFrom(monthPartsOf(anchor).year, 1)];
-    return Array.from({ length: this.paneCount() }, (_, index) => addMonthsToMonth(anchor, index));
+    if (this.isMonthView()) return [monthOf(monthPartsOf(anchor).year, 1)];
+    return Array.from({ length: this.paneCount() }, (_, index) => shiftMonth(anchor, index));
   });
 
   protected readonly weekdays = computed(() => {
@@ -116,7 +100,7 @@ export class VxRangeCalendarComponent {
     const short = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
     const long = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
     return weekdayOrder(this.firstDayOfWeek()).map((weekday) => {
-      const date = new Date(A_SUNDAY + weekday * 86_400_000);
+      const date = utcDateOf(addDays(A_SUNDAY, weekday));
       return { weekday, short: short.format(date).replace(/\.$/, ''), long: long.format(date) };
     });
   });
@@ -170,7 +154,7 @@ export class VxRangeCalendarComponent {
   protected readonly canGoForwardMonth = computed(() => !this.isMonthView() && this.anchorAfter(1) !== this.anchor());
   protected readonly canGoForwardYear = computed(() => this.anchorAfter(12) !== this.anchor());
 
-  protected readonly todayMonth = computed(() => monthOf(this.today()));
+  protected readonly todayMonth = computed(() => monthOfDate(this.today()));
 
   // ── Cells ──────────────────────────────────────────────────────────────────
 
@@ -198,11 +182,11 @@ export class VxRangeCalendarComponent {
     };
   }
 
-  protected dayNumber(day: CalendarDay): number {
+  protected dayNumber(day: IsoDate): number {
     return Number(day.slice(8, 10));
   }
 
-  protected dayLabel(day: CalendarDay): string {
+  protected dayLabel(day: IsoDate): string {
     const [year, month, date] = day.split('-').map(Number);
     return this.dayLabelFormatter().format(new Date(Date.UTC(year, month - 1, date)));
   }
@@ -246,10 +230,10 @@ export class VxRangeCalendarComponent {
         next = months ? this.rowEdge(current, 2) : endOfWeek(current, this.firstDayOfWeek());
         break;
       case 'PageUp':
-        next = months ? addMonthsToMonth(current, -12) : addMonths(current, event.shiftKey ? -12 : -1);
+        next = months ? shiftMonth(current, -12) : addMonths(current, event.shiftKey ? -12 : -1);
         break;
       case 'PageDown':
-        next = months ? addMonthsToMonth(current, 12) : addMonths(current, event.shiftKey ? 12 : 1);
+        next = months ? shiftMonth(current, 12) : addMonths(current, event.shiftKey ? 12 : 1);
         break;
       case 'Enter':
       case ' ':
@@ -269,7 +253,7 @@ export class VxRangeCalendarComponent {
     if (target === this.anchor()) return;
     this.anchor.set(target);
     // The keyboard's cell travels with the view, so the grid always has its one tab stop on screen.
-    const moved = this.isMonthView() ? addMonthsToMonth(this.active(), months) : addMonths(this.active(), months);
+    const moved = this.isMonthView() ? shiftMonth(this.active(), months) : addMonths(this.active(), months);
     this.active.set(this.inView(clampTo(moved, this.min(), this.max())));
   }
 
@@ -295,36 +279,36 @@ export class VxRangeCalendarComponent {
   // ── Internals ──────────────────────────────────────────────────────────────
 
   private step(value: string, amount: number): string {
-    return this.isMonthView() ? addMonthsToMonth(value, amount) : addDays(value, amount);
+    return this.isMonthView() ? shiftMonth(value, amount) : addDays(value, amount);
   }
 
   /** The first (0) or last (2) month of the row of three a month sits in. */
-  private rowEdge(month: CalendarMonth, column: 0 | 2): CalendarMonth {
+  private rowEdge(month: IsoMonth, column: 0 | 2): IsoMonth {
     const { year, month: number } = monthPartsOf(month);
-    return monthFrom(year, Math.floor((number - 1) / 3) * 3 + 1 + column);
+    return monthOf(year, Math.floor((number - 1) / 3) * 3 + 1 + column);
   }
 
   /** Scroll the view so a cell is on screen. */
   private reveal(value: string): void {
-    const month = this.isMonthView() ? value : monthOf(value);
+    const month = this.isMonthView() ? value : monthOfDate(value);
     const months = this.visibleMonths();
     if (this.isMonthView()) {
-      if (monthPartsOf(month).year !== monthPartsOf(this.anchor()).year) this.anchor.set(monthFrom(monthPartsOf(month).year, 1));
+      if (monthPartsOf(month).year !== monthPartsOf(this.anchor()).year) this.anchor.set(monthOf(monthPartsOf(month).year, 1));
       return;
     }
     if (month < months[0]) this.anchor.set(month);
-    else if (month > months[months.length - 1]) this.anchor.set(addMonthsToMonth(month, -(months.length - 1)));
+    else if (month > months[months.length - 1]) this.anchor.set(shiftMonth(month, -(months.length - 1)));
   }
 
   /** A cell moved into the months on screen. */
   private inView(value: string): string {
     if (this.isMonthView()) {
       const { year } = monthPartsOf(this.anchor());
-      return clampTo(value, monthFrom(year, 1), monthFrom(year, 12));
+      return clampTo(value, monthOf(year, 1), monthOf(year, 12));
     }
     const months = this.visibleMonths();
     const first = `${months[0]}-01`;
-    const last = addDays(`${addMonthsToMonth(months[months.length - 1], 1)}-01`, -1);
+    const last = addDays(`${shiftMonth(months[months.length - 1], 1)}-01`, -1);
     return clampTo(clampTo(value, first, last), this.min(), this.max());
   }
 
@@ -333,32 +317,32 @@ export class VxRangeCalendarComponent {
    * every visible day out of reach lands on the nearest month that has one. The picker this
    * replaces left «» enabled there and did nothing.
    */
-  private anchorAfter(months: number): CalendarMonth {
-    const anchor = this.isMonthView() ? monthFrom(monthPartsOf(this.anchor()).year, 1) : this.anchor();
-    const target = addMonthsToMonth(anchor, months);
+  private anchorAfter(months: number): IsoMonth {
+    const anchor = this.isMonthView() ? monthOf(monthPartsOf(this.anchor()).year, 1) : this.anchor();
+    const target = shiftMonth(anchor, months);
     if (this.isMonthView()) {
       const lowest = this.lowestMonth();
       const highest = this.highestMonth();
-      return clampTo(target, lowest ? monthFrom(monthPartsOf(lowest).year, 1) : null, highest ? monthFrom(monthPartsOf(highest).year, 1) : null);
+      return clampTo(target, lowest ? monthOf(monthPartsOf(lowest).year, 1) : null, highest ? monthOf(monthPartsOf(highest).year, 1) : null);
     }
     const lowest = this.lowestMonth();
     const lastMonth = this.highestMonth();
-    let highest = lastMonth ? addMonthsToMonth(lastMonth, -(this.paneCount() - 1)) : null;
+    let highest = lastMonth ? shiftMonth(lastMonth, -(this.paneCount() - 1)) : null;
     if (lowest && highest && highest < lowest) highest = lowest;
     return clampTo(target, lowest, highest);
   }
 
-  private asMonth(value: string | null): CalendarMonth | null {
+  private asMonth(value: string | null): IsoMonth | null {
     if (!value) return null;
-    return this.isMonthView() ? value.slice(0, 7) : monthOf(value);
+    return this.isMonthView() ? value.slice(0, 7) : monthOfDate(value);
   }
 
-  private monthTitle(month: CalendarMonth): string {
+  private monthTitle(month: IsoMonth): string {
     const { year, month: number } = monthPartsOf(month);
     return capitalise(this.monthTitleFormatter().format(new Date(Date.UTC(year, number - 1, 1))), this.format.locale());
   }
 
-  private monthName(month: CalendarMonth): string {
+  private monthName(month: IsoMonth): string {
     const { year, month: number } = monthPartsOf(month);
     return capitalise(this.monthNameFormatter().format(new Date(Date.UTC(year, number - 1, 1))).replace(/\.$/, ''), this.format.locale());
   }

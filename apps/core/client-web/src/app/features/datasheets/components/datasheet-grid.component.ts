@@ -4,6 +4,7 @@ import { HotTableComponent } from '@handsontable/angular-wrapper';
 import { registerAllModules } from 'handsontable/registry';
 import Handsontable from 'handsontable';
 import { DetailedCellError, HyperFormula } from 'hyperformula';
+import { isIsoDate } from '@virtex/shared/formats';
 import { FormatService } from '@virtex/shared/ui-i18n';
 import type { DatasheetCellType } from '@virtex/shared/types';
 import { DatasheetVariablesService, ERPVariable, SheetSnapshot } from '../services/datasheet-variables.service';
@@ -221,7 +222,7 @@ export class DatasheetGridComponent implements OnInit, OnDestroy {
 
   private shown(value: unknown, type: DatasheetCellType | undefined): string | null {
     if (value === null || value === undefined || value === '') return null;
-    if (type === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? this.format.date(value) : null;
+    if (type === 'date') return isIsoDate(value) ? this.format.date(value) : null;
     if (typeof value !== 'number' || !type) return null;
     return type === 'currency' ? this.format.money(value) : this.format.number(value, '1.2-2');
   }

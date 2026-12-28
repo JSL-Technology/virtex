@@ -1,3 +1,4 @@
+import { slugOf } from '@virtex/shared/formats';
 import { DataTransferColumn } from '../contracts/data-transfer/data-transfer.contract';
 
 /**
@@ -12,12 +13,7 @@ import { DataTransferColumn } from '../contracts/data-transfer/data-transfer.con
 export type ColumnMapping = Record<string, string | null>;
 
 export function normaliseHeader(header: string): string {
-  return header
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+  return slugOf(header, '_');
 }
 
 const sortedWords = (value: string) => value.split('_').filter(Boolean).sort().join('_');

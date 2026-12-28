@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { isDecimalText, leadingIsoDate, zonedDate } from '@virtex/shared/formats';
 import type { AiProvenanceSource } from '@virtex/shared/types';
 
 export interface AiProvenanceFields {
@@ -94,12 +95,12 @@ export function compareFields(suggested: Record<string, unknown>, saved: Record<
 function sameValue(a: unknown, b: unknown): boolean {
   if (b === null || b === undefined || b === '') return false;
   const numA = typeof a === 'number' ? a : null;
-  const numB = typeof b === 'number' ? b : typeof b === 'string' && /^-?\d+(\.\d+)?$/.test(b.trim()) ? Number(b) : null;
+  const numB = typeof b === 'number' ? b : typeof b === 'string' && isDecimalText(b.trim()) ? Number(b) : null;
   if (numA !== null && numB !== null) return Math.abs(numA - numB) < 0.005;
   const text = (value: unknown) => {
-    if (value instanceof Date) return value.toISOString().slice(0, 10);
+    if (value instanceof Date) return zonedDate('UTC', value);
     const raw = String(value).trim();
-    return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw.toUpperCase().replace(/[\s-]/g, '');
+    return leadingIsoDate(raw) ?? raw.toUpperCase().replace(/[\s-]/g, '');
   };
   return text(a) === text(b);
 }

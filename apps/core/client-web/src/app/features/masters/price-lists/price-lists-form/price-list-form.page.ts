@@ -9,7 +9,7 @@ import { PriceListItem } from '../../../../core/models/price-list.model';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
+import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder, toCalendarDate } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { TranslateModule, LocaleStore, VxCurrencyNamePipe, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { PriceListStatus } from '@virtex/shared/types';
@@ -75,8 +75,8 @@ export class PriceListFormPage implements OnInit {
       this.selectedCurrency.set(priceList.currency);
       this.priceListForm.patchValue({
         ...priceList,
-        validFrom: new Date(priceList.validFrom).toISOString().split('T')[0],
-        validTo: new Date(priceList.validTo).toISOString().split('T')[0],
+        validFrom: toCalendarDate(priceList.validFrom),
+        validTo: toCalendarDate(priceList.validTo),
       });
       this.lines.clear();
       priceList.items.forEach((item: PriceListItem) => {

@@ -91,6 +91,13 @@ export const converted = <T>(parse: (written: string) => T, byDefault?: string):
   return schema.default(() => value as string).meta({ written: byDefault });
 };
 
+/** A text of a form the product has a name for: a key id, a slug. `what` says it in the refusal. */
+export const formatted = <T extends string>(accepts: (written: unknown) => written is T, what: string, byDefault: string): Joi.AnySchema<T> =>
+  converted((written) => {
+    if (!accepts(written)) throw new Error(`takes ${what}`);
+    return written;
+  }, byDefault);
+
 /** `15m`, `7d`, `1h30m`. Whoever reads it gets milliseconds. */
 export const duration = (byDefault: string): Joi.AnySchema<number> => converted(parseDuration, byDefault);
 

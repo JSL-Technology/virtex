@@ -1,4 +1,5 @@
-import { TENDER_SETTLEMENT, zonedDate, zonedDayFirstTimestamp, type TenderMethod } from '@virtex/shared/types';
+import { dayFirstOf, zonedDate, zonedDayFirstTimestamp } from '@virtex/shared/formats';
+import { TENDER_SETTLEMENT, type TenderMethod } from '@virtex/shared/types';
 import { isValidDominicanTaxId } from './dominican-tax-id';
 import { EcfBuilder } from './ecf-builder';
 import { EcfBuildContext, EcfBuildError, EcfEmisor } from './ecf-context';
@@ -79,12 +80,12 @@ export function ecfOfTillSale(profile: EcfOfflineProfile, sale: EcfTillSale): Ec
   return {
     tipoECF,
     eNCF: sale.fiscalNumber,
-    fechaVencimientoSecuencia: sale.numberExpiresOn ? dayFirst(sale.numberExpiresOn) : undefined,
+    fechaVencimientoSecuencia: sale.numberExpiresOn ? dayFirstOf(sale.numberExpiresOn) : undefined,
     tipoIngresos: profile.tipoIngresos,
     // A till sale is paid on the spot: it has no term and no delivery free of charge.
     tipoPago: '1',
     formasPago: sale.settlement.map((part) => ({ forma: ECF_PAYMENT_FORMS[TENDER_SETTLEMENT[part.method]], monto: part.amount })),
-    fechaEmision: dayFirst(zonedDate(profile.timeZone, sale.issuedAt)),
+    fechaEmision: dayFirstOf(zonedDate(profile.timeZone, sale.issuedAt)),
     fechaHoraFirma: zonedDayFirstTimestamp(profile.timeZone, sale.issuedAt),
     emisor: { ...profile.emisor, numeroFacturaInterna: sale.internalNumber },
     comprador: { rnc: buyerTaxId, razonSocial: sale.buyerName?.trim() || undefined },
@@ -168,10 +169,4 @@ export async function signTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale,
   const signedAt = tagOf(xml, 'FechaHoraFirma');
   if (!securityCode || !signedAt) throw new Error('The signed document has no security code or no signing time');
   return { xml, securityCode, signedAt, verificationUrl: ecfStampUrl(xml, securityCode, profile.stamp) };
-}
-
-/** `YYYY-MM-DD` as the DGII writes it. */
-function dayFirst(isoDate: string): string {
-  const [year, month, day] = isoDate.slice(0, 10).split('-');
-  return `${day}-${month}-${year}`;
 }

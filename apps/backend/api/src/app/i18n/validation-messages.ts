@@ -1,5 +1,6 @@
 import { ValidationError } from 'class-validator';
 import { BadRequestException } from '@nestjs/common';
+import { readableName } from '@virtex/shared/formats';
 import { LanguageCode } from '@virtex/shared/types';
 import { I18nService } from './i18n.service';
 import { composeKey } from '@virtex/shared/types';
@@ -93,24 +94,10 @@ export function fieldLabelKey(property: string): string {
   return composeKey('validation.fields', leaf);
 }
 
-/**
- * A field with no label yet, said in words rather than as code: `expenseAccountId` → "expense
- * account". Never the camelCase identifier — a reader cannot act on `expenseAccountId`.
- */
-export function humanizeProperty(property: string): string {
-  const leaf = property.split('.').filter((segment) => !/^\d+$/.test(segment)).pop() ?? property;
-  return leaf
-    .replace(/Id$/, '')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_-]+/g, ' ')
-    .trim()
-    .toLowerCase();
-}
-
 /** `taxId` → its translated label, falling back to the field said in words. */
 export function fieldLabel(i18n: I18nService, property: string, language: LanguageCode): string {
   const key = fieldLabelKey(property);
-  return i18n.has(key) ? i18n.translate(key, language) : humanizeProperty(property);
+  return i18n.has(key) ? i18n.translate(key, language) : readableName(property);
 }
 
 /**
@@ -172,6 +159,8 @@ const SHAPE_CONSTRAINTS = new Set([
   'isDateString', 'isNumberString', 'isEnum', 'isIn', 'isUuid', 'isEmail', 'isUrl',
   'isIso8601', 'isDecimal', 'isJson', 'isPositive', 'isNegative', 'matches',
   'nestedValidation', 'whitelistValidation',
+  // The formats of `common/validators/formats.ts`.
+  'isIsoDate', 'isIsoMonth', 'isIsoInstant', 'isCountryCode', 'isCurrencyCode', 'isPhone', 'isIban', 'isBic',
 ]);
 
 /** The key used when a field is absent and its DTO declares no presence rule of its own. */
@@ -310,7 +299,7 @@ export function describeValidationError(i18n: I18nService, error: ValidationErro
   // the client shows as it is. Never the bare identifier: translating `taxRate` as a key is what
   // put «[[taxRate]]» on screen (QA A-17).
   const propertyKey = fieldLabelKey(error.property);
-  const property = i18n.has(propertyKey) ? propertyKey : humanizeProperty(error.property);
+  const property = i18n.has(propertyKey) ? propertyKey : readableName(error.property);
 
   return explanatoryConstraints(error).map(([constraint, fallback]) => {
     const parsed = parseValidationMessage(fallback);

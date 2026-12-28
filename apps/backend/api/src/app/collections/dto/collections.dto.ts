@@ -1,7 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  IsDateString,
-  IsEmail,
   IsIn,
   IsInt,
   IsNumber,
@@ -24,6 +22,7 @@ import {
   LoggedActivityKind,
 } from '@virtex/shared/types';
 import { COLLECTION_CHANNELS, CollectionChannel } from '../entities/collection-activity.entity';
+import { IsEmailAddress, IsIsoDate } from '../../common/validators/formats';
 
 export class CollectionsWorklistQueryDto {
   @IsOptional()
@@ -78,7 +77,7 @@ export class LogCollectionActivityDto {
 
   /** The day the customer said they would pay. Required for a promise; a call may carry one too. */
   @IsOptional()
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   promisedDate?: string;
 
   @IsOptional()
@@ -109,8 +108,7 @@ export class SaveReminderDraftDto {
   message?: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'validation.constraints.is_email' })
-  @MaxLength(320, { message: 'validation.constraints.max_length|{"max":320}' })
+  @IsEmailAddress()
   to?: string;
 }
 

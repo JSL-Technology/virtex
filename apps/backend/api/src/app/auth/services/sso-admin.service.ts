@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { DAY_MS } from '@virtex/shared/formats';
 import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, QueryFailedError, Repository } from 'typeorm';
@@ -16,7 +17,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/locali
  * How long a pending claim may wait for its DNS record. After that it is discarded: an unproven
  * claim holds nothing for anyone, and leaving it forever only clutters the owner's list.
  */
-export const PENDING_DOMAIN_CLAIM_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+export const PENDING_DOMAIN_CLAIM_TTL_MS = 14 * DAY_MS;
 
 // DNS host (relative to the domain) where the org must publish the verification TXT record.
 const DNS_VERIFICATION_PREFIX = '_virtex-sso';

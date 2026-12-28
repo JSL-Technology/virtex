@@ -29,20 +29,20 @@
     "en": "{{property}} cannot be empty.",
     "pt": "{{property}} não pode ficar vazio."
   },
-  "validation.constraints.bic": {
+  "validation.constraints.is_bic": {
     "es": "{{property}} no es un código SWIFT/BIC válido (8 u 11 caracteres).",
     "en": "{{property}} is not a valid SWIFT/BIC code (8 or 11 characters).",
     "pt": "{{property}} não é um código SWIFT/BIC válido (8 ou 11 caracteres)."
   },
-  "validation.constraints.country_code": {
-    "es": "El código de país debe tener exactamente 2 letras (ISO 3166-1 alfa-2).",
-    "en": "The country code must be exactly 2 letters (ISO 3166-1 alpha-2).",
-    "pt": "O código de país deve ter exatamente 2 letras (ISO 3166-1 alfa-2)."
+  "validation.constraints.is_country_code": {
+    "es": "{{property}} debe ser un país, con su código ISO de dos letras, como DO.",
+    "en": "{{property}} must be a country, by its two-letter ISO code, such as DO.",
+    "pt": "{{property}} deve ser um país, com seu código ISO de duas letras, como DO."
   },
-  "validation.constraints.currency_code": {
-    "es": "Debe ser un código de moneda ISO 4217 de tres letras, como USD.",
-    "en": "It must be a three-letter ISO 4217 currency code, such as USD.",
-    "pt": "Deve ser um código de moeda ISO 4217 de três letras, como USD."
+  "validation.constraints.is_currency_code": {
+    "es": "{{property}} debe ser el código de tres letras de una moneda, como DOP o USD.",
+    "en": "{{property}} must be the three-letter code of a currency, such as DOP or USD.",
+    "pt": "{{property}} deve ser o código de três letras de uma moeda, como DOP ou USD."
   },
   "validation.constraints.dimension_name": {
     "es": "Solo puede contener letras, números, guiones bajos y espacios.",
@@ -55,7 +55,7 @@
     "pt": "{{message}}",
     "note": "Passes class-validator's own sentence through when no catalogue key covers the rule. Visible on purpose: a rule with no wording of ours is a gap to close, and a blank field error hides it."
   },
-  "validation.constraints.iban": {
+  "validation.constraints.is_iban": {
     "es": "{{property}} no es un IBAN válido (revisa los dígitos de control).",
     "en": "{{property}} is not a valid IBAN (check the check digits).",
     "pt": "{{property}} não é um IBAN válido (verifique os dígitos de controle)."
@@ -119,6 +119,41 @@
     "es": "{{property}} debe ser una fecha del calendario en formato AAAA-MM-DD.",
     "en": "{{property}} must be a calendar date in YYYY-MM-DD format.",
     "pt": "{{property}} deve ser uma data do calendário no formato AAAA-MM-DD."
+  },
+  "validation.constraints.is_iso_instant": {
+    "es": "{{property}} debe ser una fecha con su hora y su zona, como 2026-03-15T22:00:00Z.",
+    "en": "{{property}} must be a date with its time and zone, such as 2026-03-15T22:00:00Z.",
+    "pt": "{{property}} deve ser uma data com sua hora e seu fuso, como 2026-03-15T22:00:00Z."
+  },
+  "validation.constraints.is_iso_month": {
+    "es": "{{property}} debe ser un mes en formato AAAA-MM, como 2026-03.",
+    "en": "{{property}} must be a month in YYYY-MM format, such as 2026-03.",
+    "pt": "{{property}} deve ser um mês no formato AAAA-MM, como 2026-03."
+  },
+  "validation.constraints.is_short_code": {
+    "es": "Solo admite letras, números y guiones, y empieza por letra o número.",
+    "en": "It takes only letters, digits and hyphens, and starts with a letter or digit.",
+    "pt": "Só aceita letras, números e hifens, e começa por letra ou número."
+  },
+  "validation.constraints.is_slug": {
+    "es": "Solo admite minúsculas, números y guiones, y empieza por letra o número.",
+    "en": "It takes only lower-case letters, digits and hyphens, and starts with a letter or digit.",
+    "pt": "Só aceita minúsculas, números e hifens, e começa por letra ou número."
+  },
+  "validation.constraints.is_workflow_event_name": {
+    "es": "El nombre del evento lleva minúsculas, números, puntos, guiones y guiones bajos, y empieza por letra o número.",
+    "en": "The name of the event takes lower-case letters, digits, dots, hyphens and underscores, and starts with a letter or digit.",
+    "pt": "O nome do evento leva minúsculas, números, pontos, hifens e sublinhados, e começa por letra ou número."
+  },
+  "validation.constraints.is_alphanumeric_code": {
+    "es": "Solo admite letras y números.",
+    "en": "It takes only letters and digits.",
+    "pt": "Só aceita letras e números."
+  },
+  "validation.constraints.is_fiscal_number": {
+    "es": "Debe ser un número fiscal tal como se imprime: mayúsculas y números, 19 como máximo.",
+    "en": "It must be a fiscal number as printed: capitals and digits, 19 at most.",
+    "pt": "Deve ser um número fiscal como é impresso: maiúsculas e números, 19 no máximo."
   },
   "validation.constraints.is_localized_name": {
     "es": "{{property}} debe tener textos de hasta {{max}} caracteres en {{languages}}.",
@@ -231,7 +266,7 @@
     "en": "The start date cannot be later than the end date.",
     "pt": "A data inicial não pode ser posterior à data final."
   },
-  "validation.constraints.phone_format": {
+  "validation.constraints.is_phone": {
     "es": "{{property}} debe ser un número de teléfono (dígitos, espacios, +, guiones o paréntesis).",
     "en": "{{property}} must be a phone number (digits, spaces, +, hyphens or parentheses).",
     "pt": "{{property}} deve ser um número de telefone (dígitos, espaços, +, hífens ou parênteses)."
@@ -431,25 +466,10 @@
     "en": "The valuations must be an array.",
     "pt": "As valorações devem ser um array."
   },
-  "validation.currency_code": {
-    "es": "Debe ser un código de moneda ISO 4217 de tres letras (p. ej. DOP, USD).",
-    "en": "Must be a three-letter ISO 4217 currency code (e.g. DOP, USD).",
-    "pt": "Deve ser um código de moeda ISO 4217 de três letras (p. ex. DOP, USD)."
-  },
   "validation.email_change.email_address_cannot_empty": {
     "es": "El correo electrónico no puede estar vacío.",
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
-  },
-  "validation.email_change.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.email_change.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
   },
   "validation.fields.account_code": {
     "es": "Código de cuenta",
@@ -1554,11 +1574,6 @@
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
   },
-  "validation.forgot_password.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
   "validation.general_ledger_report.each_account_id_must_valid_uuid": {
     "es": "Cada ID de cuenta debe ser un UUID válido.",
     "en": "Each account ID must be a valid UUID.",
@@ -1639,11 +1654,6 @@
     "en": "The start date is required.",
     "pt": "A data inicial é obrigatória."
   },
-  "validation.legal.country_code_invalid": {
-    "es": "Elige un país válido.",
-    "en": "Choose a valid country.",
-    "pt": "Escolha um país válido."
-  },
   "validation.list_users_query.column_cannot_sorted": {
     "es": "No se puede ordenar por esa columna.",
     "en": "That column cannot be sorted on.",
@@ -1693,16 +1703,6 @@
     "es": "El correo electrónico no puede estar vacío.",
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
-  },
-  "validation.login_user.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.login_user.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
   },
   "validation.merge_accounts.reason_merge_required": {
     "es": "Se requiere una razón para la fusión.",
@@ -1973,16 +1973,6 @@
     "es": "El correo electrónico no puede estar vacío.",
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
-  },
-  "validation.register_user.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.register_user.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
   },
   "validation.register_user.first_name_cannot_empty": {
     "es": "El nombre no puede estar vacío.",

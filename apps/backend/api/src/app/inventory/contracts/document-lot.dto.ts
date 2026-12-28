@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { DocumentLot } from './stock-lots.contract';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export { MAX_LOTS_PER_LINE } from './stock-lots.contract';
 
@@ -25,10 +26,10 @@ export class DocumentLotDto implements DocumentLot {
   quantity: number;
 
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   expiryDate?: string | null;
 
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   manufacturedOn?: string | null;
 }

@@ -64,6 +64,7 @@ import { CASH_METHODS, tenderBreakdown } from './pos-sale-fiscal-document';
 import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
 import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
 import type { ScaleLabelFormatDto } from './dto/scale-label-format.dto';
+import { isFiscalNumber } from '@virtex/shared/types';
 
 
 /**
@@ -1224,7 +1225,7 @@ export class PosService {
     if (options.fiscalNumber !== undefined) {
       // Exact match on the printed comprobante (B02…, E32…): any shift, at most one sale.
       const fiscalNumber = options.fiscalNumber.trim().toUpperCase();
-      if (!/^[A-Z][A-Z0-9]{1,18}$/.test(fiscalNumber)) throw new BadRequestError('pos.fiscal_number_invalid');
+      if (!isFiscalNumber(fiscalNumber)) throw new BadRequestError('pos.fiscal_number_invalid');
       query.andWhere('sale.fiscalNumber = :fiscalNumber', { fiscalNumber });
     } else if (shiftId) query.andWhere('sale.shiftId = :shiftId', { shiftId });
     if (options.actorUserId || options.branchId) {

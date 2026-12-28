@@ -2,6 +2,7 @@ import { Component, ChangeDetectionStrategy, OnInit, computed, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, PlusCircle } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
+import { plainNameField } from '@virtex/shared/formats';
 import { TranslateModule, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -78,7 +79,7 @@ export class PaymentMethodsPage implements OnInit {
   readonly editable = computed(() => this.countryPack.pack()?.paymentMethods.catalogue === 'EDITABLE');
 
   readonly form = this.fb.nonNullable.group({
-    code: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
+    code: ['', [Validators.required, Validators.maxLength(20), plainNameField]],
     name: ['', [Validators.required, Validators.maxLength(120)]],
     kind: ['BANK_TRANSFER' as PaymentSettlementKind, Validators.required],
     fiscalCode: ['', Validators.maxLength(10)],

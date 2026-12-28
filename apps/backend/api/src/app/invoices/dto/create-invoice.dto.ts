@@ -4,7 +4,6 @@ import {
   ValidateNested,
   IsString,
   IsNumber,
-  IsDateString,
   IsOptional,
   IsBoolean,
   IsEnum,
@@ -13,15 +12,14 @@ import {
   Length,
   ArrayMinSize,
   MaxLength,
-  Matches,
   IsObject,
   IsIn,
-  ArrayMaxSize,
-} from 'class-validator';
+  ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, INVOICE_CONSIDERATIONS, InvoiceConsideration, TaxTreatment } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate, IsFiscalDocumentType } from '../../common/validators/formats';
 
 export class InvoiceLineDto {
   /**
@@ -109,10 +107,10 @@ export class CreateInvoiceDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   issueDate: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   dueDate: string;
 
   @IsArray()
@@ -126,9 +124,8 @@ export class CreateInvoiceDto {
   @MaxLength(2000, { message: 'validation.constraints.max_length|{"max":2000}' })
   notes?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /** Discount on the whole document, as a fraction of the post-line-discount subtotal. */
@@ -217,8 +214,7 @@ export class CreateInvoiceDto {
    * that owns the market is the only thing that can say whether a code belongs to it.
    */
   @IsString()
-  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
-  @Matches(/^[A-Za-z0-9]+$/, { message: 'invoices.document_type_may_contain_only_letters' })
+  @IsFiscalDocumentType()
   @IsOptional()
   fiscalDocumentType?: string;
 

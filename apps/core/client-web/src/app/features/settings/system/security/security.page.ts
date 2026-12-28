@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { readableName, snakeName } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth';
@@ -242,11 +243,11 @@ export class SecuritySettingsPage implements OnInit {
   entityName(entity: string): string {
     const [, tool] = /^mcp_tool:(.+)$/.exec(entity) ?? [];
     if (tool) return this.translate.instant('settings.security.assistant_question', { tool });
-    const snake = entity.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+    const snake = snakeName(entity);
     const key = `settings.security.entity.${snake}`;
     const label = this.translate.instant(key);
     if (label && label !== key && label !== `[[${key}]]`) return label;
-    return snake.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    return readableName(entity).replace(/^./, (c) => c.toUpperCase());
   }
 
   /**

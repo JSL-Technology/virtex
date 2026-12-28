@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { isDecimalText, isIdentifier } from '@virtex/shared/formats';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { callWebhook } from '../security/safe-webhook';
 import {
@@ -77,11 +78,11 @@ export class BuiltinWorkflowActions implements OnModuleInit {
       ],
       writes: (params) => {
         const name = String(params['name'] ?? '').trim();
-        return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? [name] : [];
+        return isIdentifier(name) ? [name] : [];
       },
       run: async (ctx: WorkflowActionContext): Promise<WorkflowActionResult> => {
         const name = String(ctx.params['name'] ?? '').trim();
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return {};
+        if (!isIdentifier(name)) return {};
         const raw = ctx.params['value'];
         const value = typeof raw === 'string' ? coerce(interpolate(raw, ctx.context)) : (raw ?? null);
         return { patch: { [name]: value }, summary: `${name} = ${typeof value === 'object' ? JSON.stringify(value) : String(value)}` };
@@ -195,7 +196,7 @@ function coerce(value: string): unknown {
   const trimmed = value.trim();
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
-  if (trimmed !== '' && /^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (isDecimalText(trimmed)) return Number(trimmed);
   return value;
 }
 

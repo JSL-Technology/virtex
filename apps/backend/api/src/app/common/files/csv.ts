@@ -1,9 +1,11 @@
+import { isDecimalText } from '@virtex/shared/formats';
+
 /**
  * CSV/formula injection: a leading formula character is neutralised with an apostrophe. A plain
  * number (`-500`, `-12.75`) is data, not a formula, and is left as it is.
  */
 export function defuse(text: string): string {
-  if (/^-?\d+(\.\d+)?$/.test(text)) return text;
+  if (isDecimalText(text)) return text;
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 

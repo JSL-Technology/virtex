@@ -1,4 +1,5 @@
 import { Signal, computed, signal } from '@angular/core';
+import { isDecimalText } from '@virtex/shared/formats';
 
 /** What a header announces about its order (`aria-sort`). */
 export type AriaSort = 'ascending' | 'descending' | 'none';
@@ -13,7 +14,6 @@ export interface SortState<K extends string = string> {
 /** How a column reads its value from a row. What is compared is what the reader sees. */
 export type SortAccessors<T, K extends string> = Record<K, (row: T) => unknown>;
 
-const NUMERIC = /^-?\d+(?:\.\d+)?$/;
 const collators = new Map<string, Intl.Collator>();
 
 function collator(): Intl.Collator {
@@ -35,7 +35,7 @@ function normalise(value: unknown): number | string | null {
   const text = String(value).trim();
   // Money arrives from the API as decimal strings («1234.50»): compared as text, «900» sorts
   // after «1000». A string that is a number is a number.
-  if (NUMERIC.test(text)) return Number(text);
+  if (isDecimalText(text)) return Number(text);
   return text;
 }
 

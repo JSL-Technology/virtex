@@ -4,9 +4,9 @@ import { DataSource, Repository } from 'typeorm';
 import { AgentRunEntry, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { AiAgentRun } from '../entities/ai-agent-run.entity';
 import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
+import { isUuid } from '@virtex/shared/formats';
 import { asDestination, CopilotVerdict, CopilotProposalStatus } from '@virtex/shared/types';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The agents' log, and its reading for Admin › AI: each run with its proposals, and — for the
@@ -39,7 +39,7 @@ export class AgentRunsService extends AgentRunLogPort {
     );
     // Each record an agent raised says so, and which run raised it.
     for (const proposal of entry.proposals.slice(0, 200)) {
-      if (!UUID.test(proposal.id)) continue;
+      if (!isUuid(proposal.id)) continue;
       await recordAiProvenance(this.dataSource.manager, {
         organizationId: entry.organizationId,
         entityType: proposal.kind,

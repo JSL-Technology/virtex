@@ -1,3 +1,4 @@
+import { daysBetween } from '@virtex/shared/formats';
 import type { WithholdingKind, WithholdingScope } from '@virtex/shared/types';
 import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingPartyType } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
@@ -17,12 +18,6 @@ export function principalTaxName(countryCode: string | null | undefined): string
   return marketFor(countryCode).taxes.principalTaxName;
 }
 
-/** Calendar days from one `YYYY-MM-DD` to another. */
-function calendarDays(from: string, to: string): number {
-  const day = (value: string) => Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10)));
-  return Math.round((day(to) - day(from)) / 86_400_000);
-}
-
 /**
  * Whether a credit note dated `noteDate` still refunds the tax of a sale dated `saleDate` (both
  * `YYYY-MM-DD`, in the company's fiscal calendar): always, unless the market closes that window
@@ -30,7 +25,7 @@ function calendarDays(from: string, to: string): number {
  */
 export function creditNoteRefundsTax(countryCode: string | null | undefined, saleDate: string, noteDate: string): boolean {
   const window = knownMarket(countryCode)?.taxes.creditNoteTaxRefundWindowDays;
-  return !window || calendarDays(saleDate, noteDate) <= window.days;
+  return !window || daysBetween(saleDate, noteDate) <= window.days;
 }
 
 /** A withholding table: the market's own, or the one a tenant configured. */

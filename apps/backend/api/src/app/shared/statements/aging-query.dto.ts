@@ -1,5 +1,5 @@
 import { IsOptional, IsUUID } from 'class-validator';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * The cut-off of an ageing report and, optionally, the one branch it covers — for receivables and

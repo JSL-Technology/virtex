@@ -526,3 +526,48 @@ Al compilar también las herramientas, que nadie comprobaba, salió una rota: el
 **Prueba.** `tools/verify/toolchain-versions.test.mjs`. Las pruebas de Terraform de `foundation` y `services` pasan con las versiones leídas del archivo.
 
 **Control.** `verify:toolchain-versions`.
+
+## FU-10 · Los formatos
+
+**Al ir a corregirlo apareció más.** La regla nueva, que prueba cada expresión del código con ejemplos, encontró 234 sitios donde el hallazgo citaba unos 60. Lo grave no era la repetición: las copias no estaban de acuerdo.
+
+| Lo que se escribía | Qué pasaba de verdad |
+|---|---|
+| `2026`, `2026-03` o `2026-W12` en un campo de fecha de la API | Se aceptaba, y la base respondía con un error del servidor |
+| `ana@empresa` en el correo de un cliente | La pantalla lo aceptaba y el servidor lo rechazaba al guardar |
+| `a..b@x.do` al pedir un código de verificación | Se enviaba a una dirección que no puede recibirlo |
+| Un IBAN con un dígito cambiado, en un proveedor | Se guardaba: nadie comprobaba los dígitos de control |
+| `XX` como país o `$$$` como moneda | Valía: solo se contaban las letras |
+| 36 guiones en el lugar de un identificador | Un error del servidor en vez de «no encontrado» |
+| Una bitácora, unas recepciones o unos procesos filtrados por día | El día se contaba en UTC: en Santo Domingo, lo hecho después de las 8 de la noche salía en el día siguiente |
+| La pantalla de nóminas, abierta un día 31 | Proponía el mes en curso en vez del anterior |
+| El plazo para devolver una venta en la caja | Lo medía el reloj del aparato, no el de la empresa |
+| La cuota mensual de un plan que se renueva el 31 | Dos períodos seguidos compartían días |
+| Un número en una respuesta del asistente | El control que busca cifras inventadas y el que lo evalúa lo leían de dos maneras |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Una sola biblioteca, `@virtex/shared/formats`, contesta qué es una fecha, un correo o una moneda, y la usan la API, la web y la caja. `date-fns` y `luxon` traían un segundo calendario donde se usaban, y ya no hacen falta ahí.
+- *¿Quién es el dueño?* La biblioteca, que no depende de nada. Lo que es de una autoridad se queda con ella: el número fiscal dominicano, en `@virtex/shared/ecf`.
+- *¿Qué impide que vuelva?* La regla `formats`. No busca una expresión escrita de cierta forma: la ejecuta. Si acepta todos los ejemplos de un formato y ninguno de los que no lo son, es una regla de ese formato, y falla.
+- *¿Se puede desplegar sin parar?* Sí. No cambia ninguna columna. La API rechaza ahora lo que la base rechazaba después o lo que nadie podía usar.
+
+**Qué cambió**
+- En la API, un campo dice lo que es: `@IsIsoDate()`, `@IsEmailAddress()`, `@IsIban()`, `@IsCurrencyCode()`. El correo se guarda en minúsculas y los códigos en mayúsculas, por la misma pieza que los comprueba.
+- En la web y en la caja, el campo de un formulario usa la misma función que el servidor (`emailField`, `ibanField`), y el mensaje dice qué está mal: «no es un IBAN válido: revisa que no falte ni sobre un dígito».
+- Sumar un mes, contar días o saber qué día es en una empresa se pregunta a la biblioteca. Los filtros por día usan el día de la empresa.
+- El token de un enlace de correo lo lee una sola pieza (`Arrival.takeToken`). Cada una de las tres páginas lo leía a su manera, y dos lo decodificaban dos veces.
+- Las rutas que tomaban un país o una fecha de la dirección sin mirarlos los comprueban.
+
+**Prueba**
+- `libs/shared/formats`: 144 pruebas, con cada valor de la tabla de arriba.
+- `audit-days.spec.ts`: lo hecho a las 9 de la noche en Santo Domingo sale en su día.
+- `sale-return.spec.ts`: el último día para devolver es el de la empresa.
+- La regla, contra el código de antes: 234 sitios.
+
+**Lo que queda dicho**
+- Hay datos anteriores que hoy no se aceptarían, como un cliente con el país en blanco. No se tocan: se corrigen al editarlos.
+- Los campos de texto libre que no tienen formato, como la ciudad, no cambian.
+
+**Control.** `verify:single-source`, regla `formats`. También falla si una expresión larga se escribe dos veces, y si uno de los formatos deja de reconocer su propio ejemplo. Sustituye a `verify:date-validators`, que comprobaba que `@IsDateString` fuera estricto: aun estricto aceptaba «2026».
+
+**Para la sesión de Contabilidad.** Quedan 51 archivos suyos con su propia regla, apuntados en `pending`. Al corregir uno, el control pide quitarlo de la lista.

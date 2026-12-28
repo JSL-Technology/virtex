@@ -1,12 +1,9 @@
 import {
   IsInt,
   IsUUID,
-  Matches,
   Max,
   Min,
-  IsEmail,
   IsEnum,
-  IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -14,7 +11,8 @@ import {
   Length,
 } from 'class-validator';
 import { SupplierStatus, TaxpayerType } from '@virtex/shared/types';
-import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
+import { IsCountryCode, IsCurrencyCode, IsEmailAddress, IsPhoneLike } from '../../common/validators/formats';
+import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
 
 export class CreateSupplierDto {
   @BlankToUndefined()
@@ -30,7 +28,7 @@ export class CreateSupplierDto {
   contactPerson?: string;
 
   @BlankToUndefined()
-  @IsEmail()
+  @IsEmailAddress()
   @IsOptional()
   email?: string;
 
@@ -63,7 +61,7 @@ export class CreateSupplierDto {
 
   /** The issuing country of that document — the SUPPLIER's. Defaults to the supplier's country. */
   @BlankToUndefined()
-  @IsISO31661Alpha2()
+  @IsCountryCode()
   @IsOptional()
   identityDocumentCountry?: string;
 
@@ -78,9 +76,8 @@ export class CreateSupplierDto {
    * separately. The column existed and no DTO carried it, so the form could never set it.
    */
   @BlankToUndefined()
-  @IsString()
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.country_code' })
+  @IsCountryCode()
   country?: string;
 
   /**
@@ -113,7 +110,7 @@ export class CreateSupplierDto {
   @IsOptional()
   paymentTermDays?: number | null;
 
-  @Matches(/^[A-Z]{3}$/, { message: 'validation.currency_code' })
+  @IsCurrencyCode()
   @IsOptional()
   currencyCode?: string | null;
 

@@ -25,13 +25,14 @@ import { organizationMarket } from '../../organizations/contracts/market.contrac
 import { countryToday } from '../../shared/fiscal-clock';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { historyForModel, maskIdentifiers, toolsInContext } from './copilot-history';
+import { DAY_MS } from '@virtex/shared/formats';
 import { asDestination, CopilotRole, CopilotSourceUnavailable, CopilotVerdict } from '@virtex/shared/types';
 
 /** Tools whose purpose is finding a party by its identifier: their results are not masked. */
 const IDENTIFIER_SEARCH_TOOLS = new Set(['search_customers', 'search_suppliers']);
 
 /** What a proposal stays confirmable for. An old preview may no longer be what would be created. */
-const PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
+const PROPOSAL_TTL_MS = DAY_MS;
 /** Tool results are trimmed to this; a model reading 200 invoices does not need the 201st. */
 const MAX_TOOL_RESULT_CHARS = 24_000;
 const MAX_MESSAGE_CHARS = 4_000;

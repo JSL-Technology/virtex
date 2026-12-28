@@ -1,4 +1,5 @@
 import { Injectable, effect, inject } from '@angular/core';
+import { isLanguageCode } from '@virtex/shared/types';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { TabStateService } from './tab-state.service';
@@ -162,7 +163,7 @@ export class TabRouterService {
     const first = segments[0];
     // Rutas públicas / fuera del workspace.
     if (['auth', 'payment', 'unauthorized'].includes(first)) return false;
-    if (/^[a-z]{2}$/i.test(first)) return false; // prefijo de idioma
+    if (isLanguageCode(first.toLowerCase())) return false; // prefijo de idioma
     //  `/e/{empresa}` sí es workspace, pero `/e` a secas —una redirección a medias— no tiene
     //  página que abrir.
     if (first === ORGANIZATION_SEGMENT && segments.length < 3) return false;

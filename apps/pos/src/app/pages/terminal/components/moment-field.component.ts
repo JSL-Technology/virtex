@@ -9,12 +9,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { addDays, instantAt, zonedTime } from '@virtex/shared/formats';
 import {
   FORMAT_PIPES,
   LocaleStore,
   TranslateModule,
-  clockTimeIn,
-  instantAt,
 } from '@virtex/shared/ui-i18n';
 
 /**
@@ -82,7 +81,7 @@ export class MomentFieldComponent {
   protected readonly days = computed(() => {
     const now = Date.now();
     return Array.from({ length: this.within() + 1 }, (_, back) =>
-      this.locale.today(new Date(now - back * 24 * 60 * 60 * 1000)),
+      addDays(this.locale.today(new Date(now)), -back),
     );
   });
   protected readonly date = signal('');
@@ -99,7 +98,7 @@ export class MomentFieldComponent {
         // What comes back is what was just typed: rewriting it would fight the person.
         if (!incoming || incoming.getTime() === this.typed()?.getTime()) return;
         this.date.set(this.locale.today(incoming));
-        this.time.set(clockTimeIn(zone, incoming));
+        this.time.set(zonedTime(zone, incoming));
       });
     });
   }

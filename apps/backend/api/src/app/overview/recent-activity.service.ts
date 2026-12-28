@@ -159,7 +159,7 @@ export class RecentActivityService {
             ? `(log."entity" = '${entity}' AND EXISTS (
                  SELECT 1 FROM "${entity}" document
                   WHERE document."organization_id" = $1
-                    AND document."id" = CASE WHEN log."entity_id" ~ '^[0-9a-f-]{36}$' THEN log."entity_id"::uuid END
+                    AND document."id" = CASE WHEN log."entity_id" ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN log."entity_id"::uuid END
                     AND document."branch_id" = ANY($5::uuid[])))`
             : `log."entity" = '${entity}'`,
         )

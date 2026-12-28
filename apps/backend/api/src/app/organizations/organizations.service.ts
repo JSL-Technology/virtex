@@ -5,6 +5,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
+import { isUuid } from '@virtex/shared/formats';
 import { TaxpayerKind } from '@virtex/shared/types';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
@@ -476,8 +477,7 @@ export class OrganizationsService {
    * «no tienes acceso»; esa distinción revelaría qué empresas hay en el producto.
    */
   async findIdByRef(ref: string): Promise<string | null> {
-    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const where = UUID.test(ref) ? { id: ref } : { slug: ref };
+    const where = isUuid(ref) ? { id: ref } : { slug: ref };
     const found = await this.organizationRepository.findOne({ where, select: { id: true } });
     return found?.id ?? null;
   }

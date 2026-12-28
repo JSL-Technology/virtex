@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -7,6 +6,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class CreateTimesheetDto {
   @IsUUID()
@@ -17,7 +17,7 @@ export class CreateTimesheetDto {
   @IsOptional()
   taskId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsNotEmpty()
   date: string;
 

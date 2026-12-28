@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { addMonths, firstDayOf, monthOfDate, shiftMonth, utcDateOf, zonedDate } from '@virtex/shared/formats';
 
 /**
  * The monthly window a quota is counted in.
@@ -26,24 +26,22 @@ export function monthlyQuotaWindow(
 ): QuotaWindow {
   const live = effectiveEnd && effectiveEnd > now && subscriptionPeriodEnd;
   if (!live) {
-    const start = DateTime.fromJSDate(now).toUTC().startOf('month');
-    return { from: start.toJSDate(), to: start.plus({ months: 1 }).toJSDate(), key: start.toFormat('yyyy-MM') };
+    const month = monthOfDate(zonedDate('UTC', now));
+    return { from: utcDateOf(firstDayOf(month)), to: utcDateOf(firstDayOf(shiftMonth(month, 1))), key: month };
   }
-  const anchor = DateTime.fromJSDate(subscriptionPeriodEnd).toUTC();
-  const instant = DateTime.fromJSDate(now).toUTC();
+  // The anchor's day of the month and its time of day, `months` away.
+  const anchorDay = zonedDate('UTC', subscriptionPeriodEnd);
+  const timeOfDay = subscriptionPeriodEnd.getTime() - utcDateOf(anchorDay).getTime();
+  const anchored = (months: number) => new Date(utcDateOf(addMonths(anchorDay, months)).getTime() + timeOfDay);
   // The window end is the first `anchor ± k months` after `now`. Every candidate is computed from the
   // anchor itself (never from the previous step), so an anchor on the 31st does not drift to the 28th.
   let k = 0;
-  if (anchor > instant) {
-    while (anchor.plus({ months: k - 1 }) > instant) k -= 1;
+  if (subscriptionPeriodEnd > now) {
+    while (anchored(k - 1) > now) k -= 1;
   } else {
     // A period that ended while the grace period still runs: count forward.
-    while (anchor.plus({ months: k }) <= instant) k += 1;
+    while (anchored(k) <= now) k += 1;
   }
-  const end = anchor.plus({ months: k });
-  return {
-    from: end.minus({ months: 1 }).toJSDate(),
-    to: end.toJSDate(),
-    key: end.toFormat('yyyy-MM-dd'),
-  };
+  const end = anchored(k);
+  return { from: anchored(k - 1), to: end, key: zonedDate('UTC', end) };
 }

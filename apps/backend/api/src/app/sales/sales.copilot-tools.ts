@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '@virtex/shared/formats';
 import { CopilotToolContext, CopilotToolRegistry, asValidDto, opt, partyName, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { QuotesService } from './services/quotes.service';
@@ -130,7 +131,7 @@ export class SalesCopilotTools implements OnModuleInit {
     return asValidDto(CreateQuoteDto, {
       customerId: input['customer_id'],
       issueDate,
-      expiryDate: new Date(Date.parse(issueDate) + validDays * 86_400_000).toISOString().slice(0, 10),
+      expiryDate: addDays(issueDate, validDays),
       notes: opt(input, 'notes'),
       lines: lines.map((line) => {
         const product = catalogue.get(opt<string>(line, 'product_id') ?? '');

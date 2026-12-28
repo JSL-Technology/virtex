@@ -1,20 +1,19 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
-  IsDateString,
   IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class CustomerPaymentLineDto {
   @IsUUID()
@@ -61,7 +60,7 @@ export class CreateCustomerPaymentDto {
   @IsNotEmpty()
   customerId: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsNotEmpty()
   paymentDate: string;
 
@@ -93,9 +92,8 @@ export class CreateCustomerPaymentDto {
   @IsOptional()
   advanceApplied?: number;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /** How the money came in. A sale on credit, a gift card or a barter brings none, so none is a receipt. */
@@ -131,7 +129,7 @@ export class VoidCustomerPaymentDto {
   reason: string;
 
   /** When the reversal is booked. Defaults to today. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   reversalDate?: string;
 }

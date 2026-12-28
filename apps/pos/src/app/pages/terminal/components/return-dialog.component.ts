@@ -11,7 +11,7 @@ import {
 import { LucideAngularModule, Printer } from 'lucide-angular';
 import { Consent, TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { DocumentsService } from '../../../core/documents.service';
 import { PosSale, PosSaleReturn } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
@@ -192,6 +192,7 @@ export class ReturnDialogComponent implements OnInit {
   protected readonly till = inject(TillStore);
   private readonly documents = inject(DocumentsService);
   private readonly toast = inject(ToastService);
+  private readonly locale = inject(LocaleStore);
 
   readonly sale = input.required<PosSale>();
   readonly closed = output<void>();
@@ -206,7 +207,7 @@ export class ReturnDialogComponent implements OnInit {
   protected readonly method = signal<TenderMethod>('cash');
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
-  /** Previewed on the till's calendar; the server decides on the company's. */
+  /** Previewed on the company's calendar, as the server decides it. */
   protected late = false;
 
   protected readonly lines = computed<ReturnableLine[]>(() => returnableLines(this.sale(), this.previous()));
@@ -224,7 +225,11 @@ export class ReturnDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const sale = this.sale();
-    this.late = isLateReturn(sale, this.till.context()?.creditNoteTaxRefundWindowDays);
+    this.late = isLateReturn(
+      this.locale.today(new Date(sale.createdAt)),
+      this.till.context()?.creditNoteTaxRefundWindowDays,
+      this.locale.today(),
+    );
     // The money goes back the way it came, unless the supervisor says otherwise.
     const first = sale.payments?.[0]?.method;
     if (first && TENDER_METHODS.includes(first)) this.method.set(first);

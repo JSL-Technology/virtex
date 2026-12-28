@@ -21,6 +21,7 @@ import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dt
 import { CustomersService } from '../../customers/customers.service';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
 import { restateInvoiceBalance } from '../contracts/invoice-balance.contract';
+import { toIsoDate } from '../../common/dates';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -376,8 +377,7 @@ function round6(value: number): number {
 }
 
 function dateOnly(value: string | Date | null | undefined): string | null {
-  if (!value) return null;
-  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  return value ? toIsoDate(value) : null;
 }
 
 function appendNote(notes: string | null | undefined, line: string): string {

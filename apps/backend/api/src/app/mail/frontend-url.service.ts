@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Environment } from '../config/environment';
+import { countryCodeOf } from '@virtex/shared/formats';
 import { DEFAULT_LANGUAGE, destinationAddress, matchLanguage } from '@virtex/shared/types';
 import type { Destination } from '@virtex/shared/types';
 
@@ -64,9 +65,9 @@ export class FrontendUrlService {
    * which ASKS for it.
    */
   private signupPath(language?: string | null, country?: string | null): string {
-    const candidate = (country ?? '').slice(0, 2).toLowerCase();
+    const code = countryCodeOf(country)?.toLowerCase();
     const lang = this.language(language);
-    return /^[a-z]{2}$/.test(candidate) ? `/${lang}/${candidate}/auth/register` : `/${lang}/auth/register`;
+    return code ? `/${lang}/${code}/auth/register` : `/${lang}/auth/register`;
   }
 
   /**

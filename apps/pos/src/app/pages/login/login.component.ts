@@ -14,6 +14,7 @@ import {
   EyeOff,
   Building2,
 } from 'lucide-angular';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule, VirtexTranslateStore, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { environment } from '../../../environments/environment';
@@ -282,7 +283,7 @@ export class LoginComponent {
   );
 
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, emailField]],
     password: ['', [Validators.required]],
   });
 

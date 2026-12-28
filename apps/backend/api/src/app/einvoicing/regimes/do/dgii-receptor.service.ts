@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { isTaxIdShaped, isEcfAmount } from '@virtex/shared/ecf';
+import { dateFromDayFirst } from '@virtex/shared/formats';
 import { announce } from '../../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Not, Repository } from 'typeorm';
@@ -31,7 +33,6 @@ import { declaresDocumentType, elementTexts, readText } from './xml-scan';
 import type * as forge from 'node-forge';
 
 const COUNTRY = 'DO';
-const RNC = /^(\d{9}|\d{11})$/;
 const ENCF = /^E\d{12}$/;
 
 /** ARECF `CodigoMotivoNoRecibido`. */
@@ -121,7 +122,7 @@ export class DgiiReceptorService {
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
     const eNcf = tagOf(xml, 'eNCF') ?? '';
     // Without these an acuse de recibo cannot even say what it answers.
-    if (!RNC.test(issuer) || !ENCF.test(eNcf)) throw new BadRequestError('einvoicing.do.received_document_unreadable');
+    if (!isTaxIdShaped(issuer) || !ENCF.test(eNcf)) throw new BadRequestError('einvoicing.do.received_document_unreadable');
 
     return withTenant(this.dataSource, receptor.organizationId, async () => {
       const tipo = tagOf(xml, 'TipoeCF') ?? '';
@@ -144,10 +145,10 @@ export class DgiiReceptorService {
             kind: ReceivedFiscalDocumentKind.FISCAL_DOCUMENT,
             issuerTaxId: issuer,
             issuerName: readText(xml, 'RazonSocialEmisor')?.slice(0, 255) ?? null,
-            buyerTaxId: RNC.test(buyer) ? buyer : null,
+            buyerTaxId: isTaxIdShaped(buyer) ? buyer : null,
             documentNumber: eNcf,
             documentType: isEcfType(tipo) ? tipo : null,
-            issueDate: isoDateOf(tagOf(xml, 'FechaEmision')),
+            issueDate: dateFromDayFirst(tagOf(xml, 'FechaEmision')),
             total: amountOf(tagOf(xml, 'MontoTotal')),
             status: answer ? ReceivedFiscalDocumentStatus.NOT_RECEIVED : ReceivedFiscalDocumentStatus.RECEIVED,
             reasonCode: answer,
@@ -194,7 +195,7 @@ export class DgiiReceptorService {
     // natural person's certificate proves the person, not that the person represents the buyer —
     // the DGII keeps that delegation and the certificate does not say it — so such a verdict is
     // kept as unverified: received, shown, and never taken for the buyer's own.
-    const signer = RNC.test(buyer) ? this.signedBy(xml, buyer) : null;
+    const signer = isTaxIdShaped(buyer) ? this.signedBy(xml, buyer) : null;
     if (!signer?.accepted) {
       throw new BadRequestError('einvoicing.do.received_document_signer_not_counterparty');
     }
@@ -221,10 +222,10 @@ export class DgiiReceptorService {
             countryCode: COUNTRY,
             kind: ReceivedFiscalDocumentKind.COMMERCIAL_APPROVAL,
             issuerTaxId: issuer,
-            buyerTaxId: RNC.test(buyer) ? buyer : null,
+            buyerTaxId: isTaxIdShaped(buyer) ? buyer : null,
             documentNumber: eNcf,
             documentType: eNcf.substring(1, 3),
-            issueDate: isoDateOf(tagOf(xml, 'FechaEmision')),
+            issueDate: dateFromDayFirst(tagOf(xml, 'FechaEmision')),
             total: amountOf(tagOf(xml, 'MontoTotal')),
             status: estado === '1' ? ReceivedFiscalDocumentStatus.ACCEPTED : ReceivedFiscalDocumentStatus.REJECTED,
             rejectionReason: estado === '2' ? readText(xml, 'DetalleMotivoRechazo') : null,
@@ -280,7 +281,7 @@ export class DgiiReceptorService {
     if ((organization?.country ?? '').toUpperCase() !== COUNTRY) return null;
     const rnc = digitsOf(organization?.tax_id ?? null);
     let ready = false;
-    if (RNC.test(rnc)) {
+    if (isTaxIdShaped(rnc)) {
       ready = await this.receptor(rnc).then(
         (found) => found.organizationId === organizationId,
         () => false,
@@ -294,7 +295,7 @@ export class DgiiReceptorService {
     // (DEPLOYMENT.md §3, and every other link the API builds): adding `API_PREFIX` to it again
     // handed the tenant `/api/v1/api/v1/…` to register with its authority, which answers 404.
     const publicUrl = this.config.get('API_PUBLIC_URL').trim().replace(/\/+$/, '');
-    const base = RNC.test(rnc) && publicUrl ? `${publicUrl}/einvoicing/do/receptor/${rnc}` : null;
+    const base = isTaxIdShaped(rnc) && publicUrl ? `${publicUrl}/einvoicing/do/receptor/${rnc}` : null;
     return {
       ready,
       inboundAuthentication: settings?.inboundAuthentication ?? false,
@@ -372,7 +373,7 @@ export class DgiiReceptorService {
    * row-level policy; its certificates do, so each candidate is asked inside its own tenant.
    */
   private async receptor(rnc: string): Promise<Receptor> {
-    if (!RNC.test(rnc)) throw new NotFoundError('einvoicing.do.receptor_not_found');
+    if (!isTaxIdShaped(rnc)) throw new NotFoundError('einvoicing.do.receptor_not_found');
     const candidates: Array<{ id: string; timezone: string | null; country: string | null }> = await this.dataSource.query(
       `SELECT id, timezone, country FROM organizations
         WHERE upper(country) = $1 AND regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g') = $2`,
@@ -465,7 +466,7 @@ function answersDocument(verdict: string, filed: string): boolean {
   const total = (xml: string) => Number(tagOf(xml, 'MontoTotal') ?? NaN);
   return (
     digitsOf(tagOf(verdict, 'RNCComprador')) === digitsOf(tagOf(filed, 'RNCComprador')) &&
-    isoDateOf(tagOf(verdict, 'FechaEmision')) === isoDateOf(tagOf(filed, 'FechaEmision')) &&
+    dateFromDayFirst(tagOf(verdict, 'FechaEmision')) === dateFromDayFirst(tagOf(filed, 'FechaEmision')) &&
     Math.abs(total(verdict) - total(filed)) < 0.005
   );
 }
@@ -478,14 +479,8 @@ function digitsOf(value: string | null): string {
   return (value ?? '').replace(/\D/g, '');
 }
 
-/** `DD-MM-YYYY` → `YYYY-MM-DD`, or null. */
-function isoDateOf(value: string | null): string | null {
-  const match = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(value ?? '');
-  return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : null;
-}
-
 function amountOf(value: string | null): string | null {
-  return value && /^-?\d{1,16}(\.\d{1,2})?$/.test(value) ? value : null;
+  return isEcfAmount(value) ? value : null;
 }
 
 /**

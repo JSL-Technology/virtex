@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
+import { emailField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { CustomersService } from '../data/customers.service';
@@ -95,7 +96,7 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
     country: [this.locale.tenantContext()?.countryCode ?? '', Validators.required],
     identityDocumentTypeCode: [''],
     taxId: [''],
-    email: ['', [Validators.email]],
+    email: ['', [emailField]],
   });
 
   constructor() {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
+import { isDigestText } from '@virtex/shared/formats';
 import { MCP_SCOPES, McpScope } from '@virtex/shared/types';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
@@ -122,7 +123,7 @@ export class McpOAuthService {
     if (!client) throw new OAuthError('invalid_client', 'Unknown client.');
     if (!params.redirect_uri || !client.redirectUris.includes(params.redirect_uri)) throw new OAuthError('invalid_redirect_uri', 'redirect_uri is not registered for this client.');
     if (params.response_type !== 'code') throw new OAuthError('invalid_request', 'response_type must be "code".');
-    if (params.code_challenge_method !== 'S256' || !params.code_challenge || !/^[A-Za-z0-9_-]{43}$/.test(params.code_challenge)) {
+    if (params.code_challenge_method !== 'S256' || !isDigestText(params.code_challenge)) {
       throw new OAuthError('invalid_request', 'PKCE with S256 is required.');
     }
     return { client, scopes: parseScopes(params.scope), redirectUri: params.redirect_uri, codeChallenge: params.code_challenge };

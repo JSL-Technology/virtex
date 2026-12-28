@@ -15,7 +15,7 @@
 export interface FastifyFile {
   /** The form field it arrived in. */
   fieldname: string;
-  /** The name the sender gave it: last path segment only, no control or bidi characters (`safeFileName`). */
+  /** The name the sender gave it: last path segment only, no control or bidi characters (`fileNameOf`). */
   originalname: string;
   /** The type the sender declared. */
   mimetype: string;

@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsEmpty,
   IsNotEmpty,
   IsNumber,
@@ -8,6 +7,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * A production order the caller may create.
@@ -42,11 +42,11 @@ export class CreateProductionOrderDto {
   @Min(0.01)
   quantityPlanned: number;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   startDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   endDate?: string;
 

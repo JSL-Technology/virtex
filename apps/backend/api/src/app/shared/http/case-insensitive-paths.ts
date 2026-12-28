@@ -1,3 +1,5 @@
+import { withoutAccents } from '@virtex/shared/formats';
+
 /**
  * Request paths whose spelling the product does not own.
  *
@@ -17,7 +19,7 @@ export function caseInsensitiveRoutePaths(url: string): string {
   const cut = url.search(/[?#]/);
   const path = cut < 0 ? url : url.slice(0, cut);
   if (!RECEPTOR_PATH.test(path)) return url;
-  return withoutAccents(path).toLowerCase() + (cut < 0 ? '' : url.slice(cut));
+  return plainPath(path).toLowerCase() + (cut < 0 ? '' : url.slice(cut));
 }
 
 /**
@@ -25,7 +27,7 @@ export function caseInsensitiveRoutePaths(url: string): string {
  * counterparty that copied it sends `recepci%C3%B3n`. The receptor's paths are plain ASCII, so an
  * accent in one is folded away rather than answered with a 404.
  */
-function withoutAccents(path: string): string {
+function plainPath(path: string): string {
   if (!/%[0-9a-f]{2}|[^ -~]/i.test(path)) return path;
   let decoded: string;
   try {
@@ -33,7 +35,7 @@ function withoutAccents(path: string): string {
   } catch {
     return path;
   }
-  const folded = decoded.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const folded = withoutAccents(decoded);
   // Anything still outside ASCII, or a decoded separator, is not one of ours: left as it came.
   const sameShape = folded.split('/').length === path.split('/').length;
   return !sameShape || /[^ -~]|[?#%]/.test(folded) ? path : folded;

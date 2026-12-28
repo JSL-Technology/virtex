@@ -3,6 +3,7 @@ import { SettingsActionsDirective } from '../../shell';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { alphanumericField, shortCodeField } from '@virtex/shared/formats';
 import { TranslateModule, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -18,10 +19,6 @@ import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { Warehouse, WarehousesService } from '../../../masters/data/warehouses.service';
 import { refreshable } from '../../../../core/http/reads/refreshable';
-
-/** Letters, digits and dashes, starting with a letter or digit — the same rule the server applies. */
-const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
-const FISCAL_CODE_PATTERN = /^[0-9A-Za-z]*$/;
 
 /**
  * Settings › Branches: the places this company operates from.
@@ -94,15 +91,15 @@ export class BranchesSettingsPage implements OnInit {
   readonly inactiveCount = computed(() => this.branches().filter((branch) => !branch.isActive).length);
 
   readonly form = this.fb.nonNullable.group({
-    code: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(CODE_PATTERN)]],
+    code: ['', [Validators.required, Validators.maxLength(20), shortCodeField]],
     name: ['', [Validators.required, Validators.maxLength(120)]],
     address: ['', Validators.maxLength(255)],
     city: ['', Validators.maxLength(120)],
     state: ['', Validators.maxLength(120)],
     postalCode: ['', Validators.maxLength(20)],
     phone: ['', Validators.maxLength(40)],
-    fiscalEstablishmentCode: ['', [Validators.maxLength(10), Validators.pattern(FISCAL_CODE_PATTERN)]],
-    emissionPointCode: ['', [Validators.maxLength(10), Validators.pattern(FISCAL_CODE_PATTERN)]],
+    fiscalEstablishmentCode: ['', [Validators.maxLength(10), alphanumericField]],
+    emissionPointCode: ['', [Validators.maxLength(10), alphanumericField]],
     defaultWarehouseId: [''],
     isHeadquarters: [false],
   });

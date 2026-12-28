@@ -9,7 +9,7 @@ import { LucideAngularModule, Plus, Trash2, ArrowDownRight, ArrowUpRight, AlertT
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { DraftShellComponent, DraftProblem, draftProblems, lineMessage } from '../../../shared/components/gestures';
+import { DraftShellComponent, DraftProblem, draftProblems, lineProblem } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -565,21 +565,8 @@ export class InventoryAdjustmentFormPage implements OnInit {
       quantityChange: 'inventory.adjustments.change',
       unitCost: 'inventory.adjustments.unit_cost_in',
       newUnitCost: 'inventory.adjustments.new_unit_cost',
-    }).map((problem) => this.lineProblem(problem));
+    }).map((problem) => lineProblem(problem, (index, field) => this.lineFieldId(index, field)));
     return [...fieldProblems, ...lineProblems];
-  }
-
-  /** «lines.2.productId» becomes «Producto (línea 3)» pointing at that line's input. */
-  private lineProblem(problem: DraftProblem): DraftProblem {
-    const match = /^lines\.(\d+)\.(\w+)$/.exec(problem.fieldId ?? '');
-    if (!match) return problem;
-    const index = Number(match[1]);
-    return {
-      ...problem,
-      message: lineMessage(problem.message),
-      fieldId: this.lineFieldId(index, match[2]),
-      params: { ...problem.params, line: index + 1 },
-    };
   }
 
   private body(): SaveInventoryAdjustment {

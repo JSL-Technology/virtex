@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Environment } from '../../config/environment';
+import { DAY_MS, isHttpsAddress } from '@virtex/shared/formats';
 import type { GtinCheck } from '@virtex/shared/types';
 import { ProductCatalogPort, ProductMatch } from '../../inventory/contracts/product-catalog.contract';
 import { checkGtin } from './gtin';
+import { barcodeOf } from '@virtex/shared/types';
 
 /** What a public product database says about a barcode. Shown as a reference, never saved as-is. */
 export interface ExternalProductReference {
@@ -23,7 +25,7 @@ export interface BarcodeLookup {
 }
 
 const LOOKUP_TIMEOUT_MS = 3_000;
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = DAY_MS;
 const CACHE_MAX = 5_000;
 
 /**
@@ -46,7 +48,7 @@ export class BarcodeLookupService {
   ) {}
 
   async lookup(organizationId: string, raw: string): Promise<BarcodeLookup> {
-    const code = (raw ?? '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 64);
+    const code = barcodeOf(raw ?? '').slice(0, 64);
     const check = checkGtin(code);
     const existing = code
       ? (await this.catalog.findLikelyDuplicates(organizationId, { barcode: code })).filter((m) => m.reason === 'barcode')
@@ -95,7 +97,7 @@ function toReference(code: string, product: Record<string, unknown>, base: strin
     name,
     brand,
     quantity: str(product['quantity'], 60),
-    imageUrl: image && /^https:\/\//.test(image) ? image : null,
+    imageUrl: isHttpsAddress(image) ? image : null,
     url: `${base}/product/${encodeURIComponent(code)}`,
   };
 }

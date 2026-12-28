@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { ActionType } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * Filters for the audit trail.
@@ -30,12 +31,12 @@ export class AuditQueryDto {
   actionType?: ActionType;
 
   /** Inclusive lower bound, an ISO date or date-time. */
-  @IsISO8601()
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
   /** Inclusive upper bound. A bare date covers that whole day. */
-  @IsISO8601()
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

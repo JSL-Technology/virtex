@@ -6,11 +6,10 @@ import {
     IsSupportedCountry,
     IsTaxIdValidForCountry,
 } from '../../common/validators/fiscal-profile.validator';
-import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
+import { IsE164PhoneNumber, IsEmailAddress } from '../../common/validators/formats';
 import {
   IsString,
   IsNotEmpty,
-  IsEmail,
   IsEnum,
   MinLength,
   MaxLength,
@@ -19,7 +18,6 @@ import {
 } from 'class-validator';
 import { IsNewPassword } from '../../common/validators/passwords.validator';
 import { AsIndustry } from '../../common/transformers/industry.transformer';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { CompanySize, Industry, TaxpayerKind } from '@virtex/shared/types';
 
@@ -121,11 +119,9 @@ export class RegisterUserDto {
 
     @ApiProperty({ example: 'john.doe@example.com', description: 'User Email' })
     // Canonicalised (trim + lowercase) so the address stored here is the same one login,
-    // recovery and the "already a customer, add a company" reuse path look up — see NormalizeEmail.
-    @NormalizeEmail()
-    @IsEmail({}, { message: 'validation.register_user.email_address_not_valid' })
+    // recovery and the "already a customer, add a company" reuse path look up — see IsEmailAddress.
+    @IsEmailAddress()
     @IsNotEmpty({ message: 'validation.register_user.email_address_cannot_empty' })
-    @MaxLength(254, { message: 'validation.register_user.email_cannot_longer_than_254_characters' })
     email: string;
 
     @IsNewPassword()
@@ -193,7 +189,6 @@ export class RegisterUserDto {
     @ApiProperty({ example: '+18090000000', description: 'User phone in E.164 format', required: false })
     @IsOptional()
     @IsString()
-    @NormalizePhone()
     @IsE164PhoneNumber({ message: 'validation.register_user.phone_must_international_164_format_example' })
     phone?: string;
 

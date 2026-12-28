@@ -3,6 +3,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { AuthConfig } from '../auth.config';
 
@@ -63,7 +64,7 @@ export class SessionRegistryService {
   static readonly EPOCH_KEY = 'sess_revoked:epoch';
 
   /** The epoch key's own lifetime. It is re-armed well before it lapses, keeping its value. */
-  private static readonly EPOCH_TTL_MS = 24 * 60 * 60 * 1000;
+  private static readonly EPOCH_TTL_MS = DAY_MS;
 
   /** Until when this instance must not trust a miss, after one of its denylist writes failed. */
   private untrustedUntil = 0;

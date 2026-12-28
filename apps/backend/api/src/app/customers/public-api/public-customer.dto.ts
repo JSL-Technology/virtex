@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { CustomerStatus } from '@virtex/shared/types';
-import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
+import { IsCountryCode, IsEmailAddress, IsPhoneLike } from '../../common/validators/formats';
+import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { Customer } from '../entities/customer.entity';
@@ -99,7 +100,7 @@ class CustomerIdentity {
   name: string;
 
   @ApiProperty({ example: 'DO', description: 'ISO 3166-1 alpha-2.' })
-  @IsISO31661Alpha2()
+  @IsCountryCode()
   country: string;
 }
 
@@ -121,7 +122,7 @@ class CustomerDetails {
   @ApiPropertyOptional({ example: 'DO', description: 'The country that issued `taxId`; the company’s when left out.' })
   @BlankToUndefined()
   @IsOptional()
-  @IsISO31661Alpha2()
+  @IsCountryCode()
   taxIdCountry?: string;
 
   @ApiPropertyOptional(text(255))
@@ -134,7 +135,7 @@ class CustomerDetails {
   @ApiPropertyOptional({ format: 'email', maxLength: 254 })
   @BlankToUndefined()
   @IsOptional()
-  @IsEmail()
+  @IsEmailAddress()
   email?: string;
 
   @ApiPropertyOptional({ example: '809-555-0100' })

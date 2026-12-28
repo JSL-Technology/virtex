@@ -1,4 +1,5 @@
-import { composeKey, isOneOf, WORKFLOW_ENGINE_VARIABLES } from '@virtex/shared/types';
+import { isIsoInstant, isUuid } from '@virtex/shared/formats';
+import { composeKey, isOneOf, WORKFLOW_ENGINE_VARIABLES, isKeyOf } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -31,8 +32,6 @@ const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
 const RUNTIME_PREFS: CanvasPrefs = { snap: false, guides: false, minimap: true, background: 'dots', connectionsOnTop: false };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export interface RunFact {
   key: string;
@@ -451,15 +450,15 @@ export class WorkflowInstancePage {
     if (typeof value === 'number') return this.format.number(value);
     if (typeof value === 'string') {
       // A catalogue key the engine stored as a reason (`workflow_engine.document_result.no_document`).
-      if (/^workflow_engine\.[a-z0-9_.]+$/.test(value)) return translateOrLiteral(this.translate, value, undefined, value);
-      if (UUID.test(value)) return this.detail()?.people[value] ?? this.translate.instant('workflow_engine.fact.reference');
-      if (ISO_INSTANT.test(value) && !Number.isNaN(Date.parse(value))) return this.format.date(value, 'dateTime');
+      if (isKeyOf('workflow_engine', value)) return translateOrLiteral(this.translate, value, undefined, value);
+      if (isUuid(value)) return this.detail()?.people[value] ?? this.translate.instant('workflow_engine.fact.reference');
+      if (isIsoInstant(value)) return this.format.date(value, 'dateTime');
       return value;
     }
     if (Array.isArray(value)) return value.length ? this.format.list(value.map((item) => this.formatValue(item, depth + 1))) : '—';
     if (typeof value === 'object') {
       if (depth > 1) return '…';
-      const entries = Object.entries(value as Record<string, unknown>).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !UUID.test(String(k)));
+      const entries = Object.entries(value as Record<string, unknown>).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !isUuid(String(k)));
       if (!entries.length) return '—';
       return entries
         .map(([k, v]) => `${translateOrLiteral(this.translate, composeKey('workflow_engine.fact_field', k), undefined, eventFieldLabel(this.translate, k))}: ${this.formatValue(v, depth + 1)}`)

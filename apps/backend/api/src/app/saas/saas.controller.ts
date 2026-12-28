@@ -11,6 +11,7 @@ import { AllowInactiveSubscription } from './decorators/allow-inactive-subscript
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { InModule } from '../shared/product-scope/product-scope';
+import { CountryQueryDto } from '../common/dto/country.dto';
 
 /**
  * Plans and usage remain visible to a suspended tenant: they are what explains the suspension and
@@ -29,7 +30,7 @@ export class SaasController {
   @Public()
   @Get('plans')
   @ApiOperation({ summary: 'Plans available for signup' })
-  async getPlans(@Query('country') country?: string): Promise<PlanResponseDto[]> {
+  async getPlans(@Query() { country }: CountryQueryDto): Promise<PlanResponseDto[]> {
     // The country selects the currency the plan is quoted in. Omitted, the plan comes back in the
     // platform's base currency, which is what an anonymous visitor with no country yet sees.
     const plans = await this.saasService.getPlansForCountry(country);

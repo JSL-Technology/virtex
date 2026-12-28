@@ -1,13 +1,13 @@
 import { HttpException, Logger } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import type { MultipartFile } from '@fastify/multipart';
+import { fileNameOf, withoutHiddenCharacters } from '@virtex/shared/formats';
 import {
   BadRequestError,
   PayloadTooLargeError,
   UnsupportedMediaTypeError,
 } from '../../i18n/localized.exception';
 import type { FastifyFile } from '../interfaces/fastify-file.interface';
-import { safeFileName, withoutControls } from './file-names';
 import type { UploadSpec } from './receives-upload.decorator';
 import { UPLOAD_POLICIES, megabytes } from './upload-policy';
 
@@ -105,10 +105,10 @@ export async function readMultipartUpload(request: FastifyRequest, spec: UploadS
         const buffer = await readFile(part, policy.maxBytes, tooLarge);
         // A file input left empty still sends a part: no name, no bytes. Nothing was chosen.
         if (buffer.length === 0 && !part.filename) continue;
-        if (buffer.length === 0) throw new BadRequestError('storage.upload_empty_file', { name: safeFileName(part.filename) });
+        if (buffer.length === 0) throw new BadRequestError('storage.upload_empty_file', { name: fileNameOf(part.filename, 'last') });
         files.push({
           fieldname: part.fieldname,
-          originalname: safeFileName(part.filename),
+          originalname: fileNameOf(part.filename, 'last'),
           mimetype: part.mimetype,
           encoding: part.encoding,
           size: buffer.length,
@@ -230,7 +230,7 @@ function valueBytes(value: unknown): number {
   return Buffer.byteLength(typeof value === 'string' ? value : JSON.stringify(value) ?? '');
 }
 
-/** A field name as it may appear in a message: short, and without controls (`withoutControls`). */
+/** A field name as it may appear in a message: short, and without controls (`withoutHiddenCharacters`). */
 function printable(name: string | undefined): string {
-  return Array.from(withoutControls(name ?? '')).slice(0, 64).join('');
+  return Array.from(withoutHiddenCharacters(name ?? '')).slice(0, 64).join('');
 }

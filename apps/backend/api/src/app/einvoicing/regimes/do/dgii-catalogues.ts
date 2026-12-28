@@ -1,3 +1,4 @@
+import { comparable, withoutAccents } from '@virtex/shared/formats';
 import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
 import { validateDocumentFiscalAttributes } from '../../../markets';
 
@@ -74,9 +75,9 @@ export function municipalityCode(
   if (/^\d{4}$/.test(raw)) return known(raw.startsWith(prefix) ? `${raw}00` : null);
   if (/^\d{2}$/.test(raw)) return known(`${prefix}${raw}00`);
 
-  const wanted = normalize(raw).replace(/[_\s]+/g, ' ');
+  const wanted = comparable(raw).replace(/[_\s]+/g, ' ');
   const candidates = DGII_TERRITORIAL_CODES.filter(
-    ([code, name]) => code.startsWith(prefix) && !code.endsWith('0000') && normalize(name) === wanted,
+    ([code, name]) => code.startsWith(prefix) && !code.endsWith('0000') && comparable(name) === wanted,
   );
   // A municipality and its head distrito municipal share a name; the municipality is what is meant.
   const municipio = candidates.find(([code]) => code.endsWith('00')) ?? candidates[0];
@@ -89,9 +90,9 @@ function provincePrefix(value: string | null | undefined): string | null {
   if (/^\d{2}$/.test(raw)) return DOMINICAN_PROVINCE_CODES[raw] ? raw : null;
   if (/^\d{6}$/.test(raw)) return raw.endsWith('0000') && DGII_TERRITORIAL_CODE_SET.has(raw) ? raw.slice(0, 2) : null;
 
-  const normalized = normalize(raw).replace(/^provincia /, '');
+  const normalized = comparable(raw).replace(/^provincia /, '');
   for (const [prefix, name] of Object.entries(DOMINICAN_PROVINCE_CODES)) {
-    if (normalize(name) === normalized) return prefix;
+    if (comparable(name) === normalized) return prefix;
   }
   return null;
 }
@@ -187,11 +188,7 @@ const UNIT_CODES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function unitOfMeasureCode(unit: string | null | undefined): string | null {
-  const key = (unit ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
+  const key = withoutAccents(unit ?? '').trim().toUpperCase();
   if (!key) return null;
   return UNIT_CODES[key] ?? null;
 }
@@ -210,12 +207,3 @@ export function declaredIncomeType(attributes: Readonly<Record<string, string>> 
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Lower-case, accent-stripped, for matching a stored name against a catalogue label. */
-function normalize(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
-}

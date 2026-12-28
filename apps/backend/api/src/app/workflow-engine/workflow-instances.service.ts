@@ -11,6 +11,7 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 import { WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { ListInstancesQueryDto, StartInstanceDto } from './dto/workflow.dto';
+import { organizationDays } from '../organizations/contracts/fiscal-today.contract';
 
 export interface WorkflowInstanceRow extends WorkflowInstance {
   definitionName: string | null;
@@ -82,8 +83,9 @@ export class WorkflowInstancesService {
     if (query.status) qb.andWhere('i.status = :status', { status: query.status });
     if (query.definitionId) qb.andWhere('i.definition_id = :definitionId', { definitionId: query.definitionId });
     if (query.key) qb.andWhere('d.key = :key', { key: query.key });
-    if (query.from) qb.andWhere('i.created_at >= :from', { from: query.from });
-    if (query.to) qb.andWhere('i.created_at <= :to', { to: query.to });
+    const { start, end } = await organizationDays(this.instances.manager, organizationId, query);
+    if (start) qb.andWhere('i.created_at >= :start', { start });
+    if (end) qb.andWhere('i.created_at < :end', { end });
     if (query.search?.trim()) {
       const term = `%${query.search.trim().toLowerCase().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
       qb.andWhere(

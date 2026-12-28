@@ -4,7 +4,6 @@ import {
   ArrayMinSize,
   IsArray,
   ValidateNested,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -12,20 +11,17 @@ import {
   IsOptional,
   IsPositive,
   IsString,
-  Length,
   Max,
   MaxLength,
-  Min,
-} from 'class-validator';
+  Min } from 'class-validator';
 import { RateScope, ExchangeRateType } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class RecordRateDto {
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   fromCurrency: string;
 
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   toCurrency: string;
 
   /**
@@ -38,7 +34,7 @@ export class RecordRateDto {
   @IsPositive()
   rate: number;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   date: string;
 
   @IsEnum(ExchangeRateType)
@@ -54,10 +50,10 @@ export class RecordRateDto {
 }
 
 export class BackfillRatesDto {
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   startDate: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   endDate: string;
 
   /**
@@ -73,15 +69,13 @@ export class BackfillRatesDto {
 }
 
 export class RateLookupDto {
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   from: string;
 
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   to: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   date: string;
 
   @IsEnum(ExchangeRateType)
@@ -91,8 +85,7 @@ export class RateLookupDto {
 
 export class RateHistoryQueryDto {
   /** Rates involving this currency, on either side. */
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   @IsOptional()
   currency?: string;
 
@@ -104,11 +97,11 @@ export class RateHistoryQueryDto {
   @IsOptional()
   scope?: RateScope;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

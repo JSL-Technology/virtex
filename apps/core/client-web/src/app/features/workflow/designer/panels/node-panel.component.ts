@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
+import { slugOf } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { AlertTriangle, Copy, CircleAlert, LucideAngularModule, Plus, Trash2, ArrowRight } from 'lucide-angular';
@@ -12,9 +13,8 @@ import { DesignerStore, outcomesOf } from '../designer-store';
 import { summarizePredicate } from '../predicate-summary';
 import { ActionParamsComponent } from './action-params.component';
 import { VariablesEditorComponent } from './variables-editor.component';
-import { PersonChoice } from '@virtex/shared/types';
+import { PersonChoice, isWorkflowStepName } from '@virtex/shared/types';
 
-const OUTCOME = /^[A-Za-z0-9_-]{1,64}$/;
 type DurationUnit = 'minutes' | 'hours' | 'days';
 const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 1440 };
 
@@ -528,8 +528,8 @@ export class NodePanelComponent {
   addOutcome(): void {
     const label = this.newOutcome().trim();
     if (!label) return;
-    const id = slug(label);
-    if (!OUTCOME.test(id)) return this.outcomeError.set('workflow_engine.designer.outcome_invalid');
+    const id = slugOf(label, '_', 64);
+    if (!isWorkflowStepName(id)) return this.outcomeError.set('workflow_engine.designer.outcome_invalid');
     if (this.outcomes().includes(id)) return this.outcomeError.set('workflow_engine.designer.outcome_duplicate');
     if (this.outcomes().length >= 10) return this.outcomeError.set('workflow_engine.designer.outcome_limit');
     const config = this.node().config ?? {};
@@ -568,14 +568,4 @@ export class NodePanelComponent {
   remove(): void {
     this.store.deleteItems({ nodes: [this.node().id] });
   }
-}
-
-function slug(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 64);
 }

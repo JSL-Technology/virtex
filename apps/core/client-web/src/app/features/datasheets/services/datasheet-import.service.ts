@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import { isIsoInstant, leadingIsoDate } from '@virtex/shared/formats';
 import { API_URL } from '../../../core/tokens/api-url.token';
 import type { CellContent } from '../components/sheet-cells';
 
@@ -27,7 +28,7 @@ export const IMPORT_ROW_LIMIT = 1_000;
 const PAGE_SIZE = 500;
 
 /** A day is a day, not an instant: `2026-12-23T00:00:00.000Z` is written `2026-12-23`. */
-const asCell = (value: CellContent): CellContent => (typeof value === 'string' ? value.replace(/^(\d{4}-\d{2}-\d{2})T[\d:.]+Z$/, '$1') : (value ?? null));
+const asCell = (value: CellContent): CellContent => (isIsoInstant(value) ? leadingIsoDate(value) : (value ?? null));
 
 @Injectable({ providedIn: 'root' })
 export class DatasheetImportService {

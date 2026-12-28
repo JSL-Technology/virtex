@@ -1,3 +1,6 @@
+/** What is written between the letters and digits of an identifier. A Mexican RFC may hold `Ñ` and `&`. */
+const SEPARATOR = /[^0-9A-Za-zÑñ&]/g;
+
 /**
  * A stored tax identifier written the way its country writes it (QA A-02).
  *
@@ -11,13 +14,13 @@ export function formatTaxId(value: string | null | undefined, example: string | 
   const raw = (value ?? '').trim();
   const mask = (example ?? '').trim();
   if (!raw || !mask) return raw;
-  const chars = raw.replace(/[^0-9A-Za-zÑñ&]/g, '');
-  const slots = mask.replace(/[^0-9A-Za-zÑñ&]/g, '');
+  const chars = raw.replace(SEPARATOR, '');
+  const slots = mask.replace(SEPARATOR, '');
   if (chars.length !== slots.length) return raw;
   let i = 0;
   let out = '';
   for (const m of mask) {
-    if (/[0-9A-Za-zÑñ&]/.test(m)) out += chars[i++] ?? '';
+    if (m.replace(SEPARATOR, '')) out += chars[i++] ?? '';
     else out += m;
   }
   return out;

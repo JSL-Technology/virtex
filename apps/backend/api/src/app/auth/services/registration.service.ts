@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
+import { addYears, utcDateOf, zonedDate } from '@virtex/shared/formats';
 import { LEGAL_DOCUMENTS, TaxpayerKindValue, UserStatus } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
@@ -481,8 +482,7 @@ export class RegistrationService {
     }
 
     const periodStart = new Date();
-    const periodEnd = new Date(periodStart);
-    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+    const periodEnd = utcDateOf(addYears(zonedDate('UTC', periodStart), 1));
 
     await this.subscriptions.subscribe(
       manager,

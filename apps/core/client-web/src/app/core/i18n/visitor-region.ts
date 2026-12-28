@@ -1,3 +1,5 @@
+import { countryCodeOf } from '@virtex/shared/formats';
+
 /**
  * The visitor's likely country, from the languages their browser declares: `es-MX` → `MX`, and a
  * bare `pt` → `BR` through `Intl.Locale.maximize()`.
@@ -13,8 +15,8 @@ export function visitorRegion(): string | null {
     try {
       const LocaleCtor = (Intl as { Locale?: typeof Intl.Locale }).Locale;
       if (!LocaleCtor) break;
-      const region = new LocaleCtor(tag).maximize().region;
-      if (region && /^[A-Z]{2}$/.test(region)) return region;
+      const region = countryCodeOf(new LocaleCtor(tag).maximize().region);
+      if (region) return region;
     } catch {
       // A malformed tag says nothing about the country; try the next one.
     }

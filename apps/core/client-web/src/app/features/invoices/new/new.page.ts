@@ -1,5 +1,6 @@
 import { AuthService } from '../../../core/services/auth';
 import type { InvoiceSection } from '../data/invoice-section';
+import { addDays } from '@virtex/shared/formats';
 import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice, TaxTreatmentValue } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
@@ -1052,19 +1053,6 @@ export class NewInvoicePage implements OnInit {
 
 function today(): string {
   return tenantToday();
-}
-
-/**
- * `YYYY-MM-DD` plus a number of days, as a calendar date.
- *
- * Built in UTC on purpose: an issue date has no time and no zone, and constructing it in local
- * time is what turns `2026-01-31` into the 30th for every tenant west of Greenwich.
- */
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split('T')[0];
 }
 
 function numberOrUndefined(value: unknown): number | undefined {

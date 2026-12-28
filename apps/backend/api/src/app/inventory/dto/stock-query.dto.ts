@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { Transform } from 'class-transformer';
 import {
   STOCK_LEVELS,
@@ -9,6 +9,7 @@ import {
   StockMovementType,
   StockMovementSort,
 } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 const toBoolean = ({ value }: { value: unknown }) => value === true || value === 'true' || value === '1';
 
@@ -66,11 +67,11 @@ export class StockMovementsQueryDto {
   @IsOptional()
   lotId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

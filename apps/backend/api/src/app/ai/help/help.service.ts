@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { countryCodeOf } from '@virtex/shared/formats';
 import { asDestination, destinationAddress } from '@virtex/shared/types';
 import { DataSource, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
@@ -194,8 +195,7 @@ export function chunkArticle(source: string, markdown: string): HelpChunk[] {
   const language = helpLanguageOf(meta['language'] ?? suffix ?? DEFAULT_HELP_LANGUAGE);
   const countries = (meta['countries'] ?? '')
     .split(',')
-    .map((code) => code.trim().toUpperCase())
-    .filter((code) => /^[A-Z]{2}$/.test(code))
+    .flatMap((code) => countryCodeOf(code) ?? [])
     .sort();
   const sections: Array<{ heading: string; text: string }> = [];
   let current = { heading: '', lines: [] as string[] };

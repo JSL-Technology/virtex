@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import type * as forge from 'node-forge';
-import { CounterpartyDeliveryStatus, FiscalSubmissionStatus } from '@virtex/shared/types';
+import { isTaxIdShaped } from '@virtex/shared/ecf';
+import { CounterpartyDeliveryStatus, FiscalSubmissionStatus, isKeyOf } from '@virtex/shared/types';
 import { FiscalCounterpartyDelivery } from '../../entities/fiscal-counterparty-delivery.entity';
 import { FiscalDocumentEvent } from '../../entities/fiscal-document-event.entity';
 import { FiscalSubmission } from '../../entities/fiscal-submission.entity';
@@ -21,7 +22,6 @@ import { elementTexts } from './xml-scan';
 
 const COUNTRY = 'DO';
 const DGII_REGIME = 'DGII';
-const RNC = /^(\d{9}|\d{11})$/;
 
 /**
  * The e-CF types that go to the buyer's receptor: those issued TO a taxpayer that can hold them —
@@ -395,7 +395,7 @@ export class DgiiCounterpartyDeliveryService {
     const issuer = digitsOf(tagOf(xml, 'RNCEmisor'));
     const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
     const eNcf = tagOf(xml, 'eNCF') ?? delivery.fiscalNumber;
-    if (!RNC.test(buyer)) {
+    if (!isTaxIdShaped(buyer)) {
       return this.settle(delivery, CounterpartyDeliveryStatus.SKIPPED, { lastError: 'einvoicing.delivery.no_buyer_tax_id' });
     }
     if (buyer === issuer) {
@@ -607,7 +607,7 @@ export function visibleDelivery(delivery: FiscalCounterpartyDelivery): VisibleDe
 
 function failureKey(error: unknown): string {
   if (error instanceof CounterpartyServiceError) {
-    if (/^einvoicing\.[a-z_.]+$/.test(error.detail)) return error.detail;
+    if (isKeyOf('einvoicing', error.detail)) return error.detail;
     return `einvoicing.delivery.${error.reason}`;
   }
   if (error instanceof ExternalEffectDisabledError) return 'einvoicing.transport.authority_not_contacted';

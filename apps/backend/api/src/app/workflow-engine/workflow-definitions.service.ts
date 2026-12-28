@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { slugOf } from '@virtex/shared/formats';
 import { WorkflowDefinitionStatus, WorkflowInstanceStatus, WorkflowNodeType } from '@virtex/shared/types';
 import {
   BadRequestError,
@@ -544,7 +545,7 @@ export class WorkflowDefinitionsService {
 
   /** A unique slug for a new process's key within the tenant. */
   private async freshKey(seed: string, organizationId: string): Promise<string> {
-    const base = slugify(seed);
+    const base = slugOf(seed, '-', 100) || 'workflow';
     let candidate = base;
     for (let suffix = 2; ; suffix += 1) {
       const clash = await this.definitions.count({ where: { organizationId, key: candidate } });
@@ -574,20 +575,6 @@ function reaches(from: string, target: string, startsOf: ReadonlyMap<string, str
     stack.push(...(startsOf.get(key) ?? []));
   }
   return false;
-}
-
-function slugify(value: string): string {
-  const slug = value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100);
-  return slug || 'workflow';
 }
 
 function escapeLike(value: string): string {

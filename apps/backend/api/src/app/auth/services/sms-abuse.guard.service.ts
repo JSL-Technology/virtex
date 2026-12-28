@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
+import { DAY_MS, zonedDate } from '@virtex/shared/formats';
 import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
 import { ForbiddenError, ServiceUnavailableError, TooManyRequestsError } from '../../i18n/localized.exception';
@@ -101,9 +102,9 @@ export class SmsAbuseGuardService {
 
     // server-calendar-allow: the platform-wide daily SMS window, deliberately one UTC day for every tenant.
     await this.assertUnderLimit(
-      `sms:global:${new Date().toISOString().slice(0, 10)}`,
+      `sms:global:${zonedDate('UTC', new Date())}`,
       this.globalDailyLimit(),
-      24 * 60 * 60 * 1000,
+      DAY_MS,
       'global_daily_limit',
       {},
     );

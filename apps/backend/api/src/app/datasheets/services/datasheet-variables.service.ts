@@ -1,3 +1,4 @@
+import { currencyCodeOf } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -354,8 +355,8 @@ export class DatasheetVariablesService {
         return standard.rate;
       }
       case 'EXCHANGE_RATE': {
-        const from = String(params[0] ?? '').trim().toUpperCase();
-        if (!/^[A-Z]{3}$/.test(from)) {
+        const from = currencyCodeOf(params[0]);
+        if (!from) {
           throw new BadRequestError('datasheets.param_parameter_required', { param: 'moneda' });
         }
         const base = await this.baseCurrency(org);

@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Honduras: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +8,7 @@ import { numericOnly } from '../kit/check-digits';
 
 /** Honduras — RTN, 14 digits, structural. */
 export function isValidHonduranRtn(value: string): boolean {
-  return numericOnly(value)?.length === 14;
+  return digitsOf(value)?.length === 14;
 }
 
 const DOCUMENTS: readonly MarketIdentityDocument[] = [

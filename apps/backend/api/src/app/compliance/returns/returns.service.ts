@@ -1,3 +1,4 @@
+import { isIsoDate } from '@virtex/shared/formats';
 import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -226,7 +227,7 @@ export class ReturnsService {
           values: (option.values ?? []).join(', '),
         });
       }
-      if (option.kind === 'DATE' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      if (option.kind === 'DATE' && !isIsoDate(value)) {
         throw new BadRequestError('compliance.return_option_date_expected', { option: label, value });
       }
       if (option.kind === 'AMOUNT') {

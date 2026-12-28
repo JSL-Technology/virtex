@@ -70,8 +70,7 @@ export class AiRunNotifierService {
   @Cron('41 */3 * * *')
   @ExclusiveJob()
   async sweep(): Promise<void> {
-    const key = new Date().toISOString().slice(0, 13);
-    await this.lock.runOnce('ai-run-notices', key, async () => {
+    await this.lock.runEvery('ai-run-notices', 60, async () => {
       await this.sweepAll();
     });
   }

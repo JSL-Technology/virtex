@@ -18,6 +18,7 @@ import { PasswordStrengthComponent } from '../../../shared/components/password-s
 import { BrandLogo } from '../../../shared/components/brand-logo/brand-logo';
 import { passwordErrorKey, samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { Arrival } from '../../../core/navigation/arrival';
 
 @Component({
   selector: 'app-set-password',
@@ -46,6 +47,7 @@ export class SetPasswordPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private fb = inject(FormBuilder);
   private router = inject(Router);
+  private readonly arrival = inject(Arrival);
   private authService = inject(AuthService);
   private recaptchaV3Service = inject(ReCaptchaV3Service);
   private readonly notifications = inject(NotificationService);
@@ -59,15 +61,7 @@ export class SetPasswordPage implements OnInit {
   token: string | null = null;
 
   ngOnInit(): void {
-    // H-02 FIX: Read invitation token from URL fragment (#token=...) — fragments are
-    // never sent to the server or logged by reverse proxies (RFC 3986 §3.5; CWE-598).
-    const hash = window.location.hash;
-    this.token = hash.startsWith('#token=') ? decodeURIComponent(hash.slice('#token='.length)) : null;
-
-    if (this.token) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-    }
-    
+    this.token = this.arrival.takeToken();
     this.setPasswordForm = this.fb.group({
       passwordGroup: this.fb.group({
         password: ['', [Validators.required, strongPasswordValidator()]],

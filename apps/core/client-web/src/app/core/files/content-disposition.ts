@@ -8,7 +8,7 @@
  * when `filename*` is in a charset this reader does not know or does not decode.
  *
  * The name comes back exactly as the header sent it. Making it safe to save under is
- * `safeFileName`'s job.
+ * `fileNameOf`'s job.
  */
 export function fileNameFromContentDisposition(header: string | null | undefined): string | null {
   const parameters = dispositionParameters(header ?? '');

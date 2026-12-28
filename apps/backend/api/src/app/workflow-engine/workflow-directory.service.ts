@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { isUuid } from '@virtex/shared/formats';
 import { type ChoicePage, LanguageCode, matchLanguage, type PersonChoice, type Permission } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
 import {
@@ -76,7 +77,7 @@ export class WorkflowDirectoryService {
   }
 
   async userIdSet(organizationId: string, ids: Iterable<string>): Promise<Set<string>> {
-    const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    const unique = [...new Set(ids)].filter(isUuid);
     return new Set((await this.users(organizationId, unique)).map((user) => user.id));
   }
 

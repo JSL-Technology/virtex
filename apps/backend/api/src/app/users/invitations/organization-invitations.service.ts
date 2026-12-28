@@ -4,6 +4,7 @@ import { announce } from '../../common/events/domain-event';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { UserStatus } from '@virtex/shared/types';
 import {
   OrganizationInvitation,
@@ -26,7 +27,7 @@ import { replaceRolesInOrganization } from '../persistence/identity-writes';
 import { NotFoundError } from '../../i18n/localized.exception';
 
 /** How long an invitation stays answerable. Matches the set-your-password link of a new account. */
-export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const ORGANIZATION_INVITATION_TTL_MS = 7 * DAY_MS;
 
 /** An invitation as its ADDRESSEE sees it: who is asking, for what, until when. */
 export interface ReceivedInvitationView {

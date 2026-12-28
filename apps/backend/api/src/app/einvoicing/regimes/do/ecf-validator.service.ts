@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { isEcfDate, isEcfMoment } from '@virtex/shared/ecf';
+import { isCurrencyCode } from '@virtex/shared/formats';
 import { EcfBuildContext, EcfDeclaredAmounts, EcfItemInput } from './ecf-xml-builder.service';
 import { roundAmount, toCents } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
@@ -129,10 +131,10 @@ export class EcfValidatorService {
     }
 
     // ── Dates ────────────────────────────────────────────────────────────────
-    if (!this.isDgiiDate(ctx.fechaEmision)) {
+    if (!isEcfDate(ctx.fechaEmision)) {
       issues.push({ field: 'FechaEmision', messageKey: 'einvoicing.do.date_must_dd_mm_yyyy_format' });
     }
-    if (ctx.fechaVencimientoSecuencia && !this.isDgiiDate(ctx.fechaVencimientoSecuencia)) {
+    if (ctx.fechaVencimientoSecuencia && !isEcfDate(ctx.fechaVencimientoSecuencia)) {
       issues.push({
         field: 'FechaVencimientoSecuencia',
         messageKey: 'einvoicing.do.date_must_dd_mm_yyyy_format',
@@ -141,7 +143,7 @@ export class EcfValidatorService {
     // The signing time is printed for the buyer: stated by whoever signs, never left to a default (R-21).
     if (!ctx.fechaHoraFirma) {
       issues.push({ field: 'FechaHoraFirma', messageKey: 'einvoicing.do.signing_time_required' });
-    } else if (!/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(ctx.fechaHoraFirma)) {
+    } else if (!isEcfMoment(ctx.fechaHoraFirma)) {
       issues.push({
         field: 'FechaHoraFirma',
         messageKey: 'einvoicing.do.must_dd_mm_yyyy_hh_mm',
@@ -408,14 +410,14 @@ export class EcfValidatorService {
           params: { value: replaced, type: `E${ctx.tipoECF}`, expected: equivalent ?? '—' },
         });
       }
-      if (!/^\d{2}-\d{2}-\d{4}$/.test(ctx.modifica?.fechaEmisionModificado ?? '')) {
+      if (!isEcfDate(ctx.modifica?.fechaEmisionModificado)) {
         issues.push({ field: 'FechaNCFModificado', messageKey: 'einvoicing.do.replacement_needs_replaced_issue_date' });
       }
     }
 
     // ── Foreign currency ─────────────────────────────────────────────────────
     if (ctx.otraMoneda) {
-      if (!/^[A-Z]{3}$/.test(ctx.otraMoneda.tipoMoneda)) {
+      if (!isCurrencyCode(ctx.otraMoneda.tipoMoneda)) {
         issues.push({ field: 'TipoMoneda', messageKey: 'einvoicing.do.currency_code_must_iso_4217' });
       }
       if (!(ctx.otraMoneda.tipoCambio > 0)) {
@@ -428,13 +430,6 @@ export class EcfValidatorService {
     }
 
     return issues;
-  }
-
-  private isDgiiDate(value: string): boolean {
-    if (!/^\d{2}-\d{2}-\d{4}$/.test(value)) return false;
-    const [day, month, year] = value.split('-').map(Number);
-    if (month < 1 || month > 12 || day < 1) return false;
-    return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
   /**

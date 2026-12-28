@@ -8,6 +8,7 @@ import { DesktopWindowService } from '../../../core/windows/desktop-window.servi
 import { DesktopHandoffService } from '../../../core/windows/desktop-handoff.service';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { readSignInRefusal } from '@virtex/shared/types';
 import { RecaptchaV3Module, ReCaptchaV3Service } from 'ng-recaptcha-19';
@@ -132,7 +133,7 @@ export class LoginPage implements OnInit {
   showSsoInput = signal(false);
   ssoChecking = signal(false);
   ssoMessage = signal<string | null>(null);
-  ssoEmailControl = this.fb.control('', [Validators.required, Validators.email]);
+  ssoEmailControl = this.fb.control('', [Validators.required, emailField]);
 
   @ViewChild(OtpComponent) otpComponent!: OtpComponent;
 
@@ -158,7 +159,7 @@ export class LoginPage implements OnInit {
     });
 
     this.loginForm = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, emailField]],
       password: ['', [Validators.required]],
       // Unticked by default. Ticking it keeps the session for a month on this device, through
       // browser restarts and without an inactivity sign-out — a choice the person makes for a

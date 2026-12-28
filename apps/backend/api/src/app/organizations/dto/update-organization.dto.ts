@@ -1,6 +1,7 @@
 import { IsEnum, IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
 import { Industry } from '@virtex/shared/types';
 
+import { IsCountryCode } from '../../common/validators/formats';
 import { AsIndustry } from '../../common/transformers/industry.transformer';
 
 export class UpdateOrganizationDto {
@@ -36,7 +37,7 @@ export class UpdateOrganizationDto {
   postalCode?: string;
 
   @IsOptional()
-  @IsString()
+  @IsCountryCode()
   country?: string;
 
   @IsOptional()

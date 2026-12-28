@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
+import { fileNameOf } from '@virtex/shared/formats';
 import type { UploadRefusal } from '@virtex/shared/types';
 import {
   BadRequestError,
@@ -9,7 +10,7 @@ import {
   UnsupportedMediaTypeError,
 } from '../../i18n/localized.exception';
 import { CONTENT_KINDS, ContentKind, RASTER_IMAGE_KINDS, RefusalReason, detectContent } from './content-detection';
-import { safeFileName, withExtension } from './file-names';
+import { withExtension } from './file-names';
 import { MALWARE_SCANNER, MalwareScanResult, MalwareScanner } from './scanning/malware-scanner';
 import { ScanOutcome, uploadScans } from './scanning/scan-metrics';
 import { ImageNormalisation, UPLOAD_POLICIES, UploadPolicy, UploadPurpose, megabytes } from './upload-policy';
@@ -111,7 +112,7 @@ export class UploadInspector {
    */
   async inspect<P extends UploadPurpose>(candidate: UploadCandidate, purpose: P): Promise<InspectedFile<P>> {
     const verdict = await this.examine(candidate, purpose);
-    if ('refused' in verdict) throw refusalError(verdict.refused, UPLOAD_POLICIES[purpose], safeFileName(candidate.originalname));
+    if ('refused' in verdict) throw refusalError(verdict.refused, UPLOAD_POLICIES[purpose], fileNameOf(candidate.originalname, 'last'));
     return verdict.file;
   }
 
@@ -125,7 +126,7 @@ export class UploadInspector {
    */
   async examine<P extends UploadPurpose>(candidate: UploadCandidate, purpose: P): Promise<UploadVerdict<P>> {
     const policy = UPLOAD_POLICIES[purpose];
-    const name = safeFileName(candidate.originalname);
+    const name = fileNameOf(candidate.originalname, 'last');
     if (candidate.buffer.length === 0) return { refused: 'empty' };
     if (candidate.buffer.length > policy.maxBytes) return { refused: 'too_large' };
 

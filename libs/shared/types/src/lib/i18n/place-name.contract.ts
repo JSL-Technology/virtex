@@ -5,6 +5,7 @@ export interface Place {
 }
 
 /** The only thing `Intl.DisplayNames` accepts as a region here: it throws at anything else. */
+// formats-allow: what `Intl.DisplayNames` takes and names, which is more than ISO lists: `XK`, Kosovo.
 const ISO_CODE = /^[a-z]{2}$/i;
 
 /**

@@ -1,3 +1,4 @@
+import { withoutAccents } from '@virtex/shared/formats';
 import type { PrintBlock, PrintDocument, PrintRow } from './print-document';
 
 /**
@@ -88,7 +89,7 @@ export function encodeCp858(text: string): number[] {
       if (code >= 0x20 && code < 0x7f) out.push(code);
       else if (mapped !== undefined) out.push(mapped);
       else {
-        const bare = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const bare = withoutAccents(c);
         const bareCode = bare.charCodeAt(0);
         out.push(bare.length === 1 && bareCode >= 0x20 && bareCode < 0x7f ? bareCode : 0x3f);
       }

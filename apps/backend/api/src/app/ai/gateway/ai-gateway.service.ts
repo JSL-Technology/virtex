@@ -21,6 +21,7 @@ import {
   AiComposeRequest,
   AiExtractRequest,
 } from '../../contracts/ai/ai-assist.contract';
+import { writtenNumbers } from './written-numbers';
 
 type TextSink = (delta: string) => void;
 
@@ -670,28 +671,13 @@ function toContentBlock(block: AiAssistContent): Anthropic.ContentBlockParam {
  * uses them without restating a figure.
  */
 export function numbersNotInFacts(text: string, facts: Record<string, string | number | null>): string[] {
-  const normalise = (raw: string) => {
-    const digits = raw.replace(/[^0-9.,]/g, '');
-    // "1.500,25" (es) and "1,500.25" (en) are the same number: the last separator is the decimal one
-    // when followed by 1–2 digits; every other separator groups thousands.
-    const match = digits.match(/^(.*?)([.,])(\d{1,2})$/);
-    const value = match ? `${match[1].replace(/[.,]/g, '')}.${match[3]}` : digits.replace(/[.,]/g, '');
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
-  };
-  const known = new Set<number>();
-  for (const value of Object.values(facts)) {
-    if (value === null) continue;
-    for (const token of String(value).match(/\d[\d.,]*/g) ?? []) {
-      const n = normalise(token);
-      if (n !== null) known.add(Math.round(n * 100));
-    }
-  }
-  const unknown: string[] = [];
-  for (const token of text.match(/\d[\d.,]*\d|\d/g) ?? []) {
-    const n = normalise(token);
-    if (n === null || (Number.isInteger(n) && n <= 31)) continue;
-    if (!known.has(Math.round(n * 100))) unknown.push(token);
-  }
-  return unknown;
+  const cents = (value: number): number => Math.round(Math.abs(value) * 100);
+  const known = new Set(
+    Object.values(facts).flatMap((fact) =>
+      typeof fact === 'number' ? [cents(fact)] : writtenNumbers(fact ?? '').map(({ value }) => cents(value)),
+    ),
+  );
+  return writtenNumbers(text)
+    .filter(({ value }) => !(Number.isInteger(value) && value <= 31) && !known.has(cents(value)))
+    .map(({ written }) => written);
 }

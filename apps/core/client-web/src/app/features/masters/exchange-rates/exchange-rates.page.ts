@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { LucideAngularModule, PlusCircle, Trash2, Upload } from 'lucide-angular';
+import { currencyField } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ExchangeRateType, ExchangeRateTypeValue, RateScopeValue } from '@virtex/shared/types';
@@ -134,8 +135,8 @@ export class ExchangeRatesPage implements OnInit {
   });
 
   readonly form = this.fb.group({
-    fromCurrency: ['USD', [Validators.required, Validators.pattern(/^[A-Za-z]{3}$/)]],
-    toCurrency: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{3}$/)]],
+    fromCurrency: ['USD', [Validators.required, currencyField]],
+    toCurrency: ['', [Validators.required, currencyField]],
     date: [todayIso(), [Validators.required]],
     rate: [null as number | null, [Validators.required, Validators.min(0.000001)]],
     rateType: ['OFFICIAL' as ExchangeRateTypeValue, [Validators.required]],

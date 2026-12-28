@@ -10,11 +10,11 @@
  * the comprobante's own emission date, which the DGII rejects, and a sale that lands in the next
  * month's 607 whenever it is made in the evening of the last day of a month.
  *
- * The reading of the clock itself is shared with the till (`@virtex/shared/types`), which dates and
+ * The reading of the clock itself is shared with the till (`@virtex/shared/formats`), which dates and
  * signs documents while it cannot reach the server.
  */
 
-import { FALLBACK_TIME_ZONE, isValidTimeZone, zonedDate, zonedDateTime, zonedDayFirstTimestamp } from '@virtex/shared/types';
+import { FALLBACK_TIME_ZONE, isValidTimeZone, zonedDate, zonedDateTime, zonedDayFirstTimestamp } from '@virtex/shared/formats';
 import { knownMarket } from '../markets';
 
 /** Fallback when a tenant has no zone recorded. */

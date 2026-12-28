@@ -3,18 +3,17 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class AgreementLineDto {
   @IsUUID()
@@ -58,15 +57,14 @@ export class CreateAgreementDto {
   @IsUUID()
   supplierId: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   validFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   validTo: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -109,7 +107,7 @@ export class ReleaseAgreementDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 

@@ -29,6 +29,9 @@ export function luhnValid(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+/** Thirteen digits or more, with a space or a hyphen between any two: how cards print their number. */
+const LONG_NUMBER = /\d(?:[ -]?\d){12,}/g;
+
 /**
  * Whether `text` holds what looks like a full card number: 13–19 digits, together or grouped by
  * spaces or hyphens the way cards print them, that pass the Luhn check. A shorter run — an approval
@@ -39,7 +42,7 @@ export function containsCardNumber(text: string | null | undefined): boolean {
   // Runs of digits with single spaces or hyphens between them. A run is a card number when it is
   // one whole: 13–19 digits, a card's leading digit (1–6; 7–9 are not issued to payment cards) and
   // the Luhn check. A longer run is some other reference, not a card number.
-  const runs = text.match(/\d(?:[ -]?\d){12,}/g) ?? [];
+  const runs = text.match(LONG_NUMBER) ?? [];
   for (const run of runs) {
     const digits = run.replace(/[ -]/g, '');
     if (digits.length >= 13 && digits.length <= 19 && /^[1-6]/.test(digits) && luhnValid(digits)) return true;
@@ -86,7 +89,7 @@ export function withoutCardData(text: string | null | undefined, maxLength = 120
     return code < 0x20 || code === 0x7f ? ' ' : char;
   }).join('');
   clean = clean.replace(/%B\d{12,19}\^[^?]*\??/g, '[track]').replace(/;\d{12,19}=[^?]*\??/g, '[track]');
-  clean = clean.replace(/\d(?:[ -]?\d){12,}/g, (run) => {
+  clean = clean.replace(LONG_NUMBER, (run) => {
     const digits = run.replace(/[ -]/g, '');
     return containsCardNumber(digits) ? maskedCard(digits.slice(-4)) : run;
   });

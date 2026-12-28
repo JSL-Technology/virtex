@@ -22,6 +22,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce, type DomainEvent } from '../common/events/domain-event';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { PLAN_LIMIT_NEAR, PLAN_LIMIT_REACHED, type PlanLimitEvent } from './events/billing.events';
+import { DAY_MS } from '@virtex/shared/formats';
 import { BillingPeriod, QuotaPeriod } from '@virtex/shared/types';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsService } from '../metrics/metrics.service';
@@ -39,14 +40,14 @@ export type UsageRow =
 /** From this share of a limit on, whoever manages the subscription is warned. */
 const NEAR_THE_LIMIT = 0.8;
 
-const LIMIT_NOTICE_EVERY_MS = 24 * 60 * 60 * 1000;
+const LIMIT_NOTICE_EVERY_MS = DAY_MS;
 
 @Injectable()
 export class SaasService implements OnModuleInit {
   private readonly logger = new Logger(SaasService.name);
 
   /** Effectively "never" for the monotonically increasing cache-generation counter. */
-  private static readonly CACHE_GENERATION_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+  private static readonly CACHE_GENERATION_TTL_MS = 10 * 365 * DAY_MS;
 
   constructor(
     @InjectRepository(Plan) private planRepository: Repository<Plan>,

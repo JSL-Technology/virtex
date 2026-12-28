@@ -21,6 +21,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import { ProductKind, ProductStatus, TaxTreatment, TaxTreatmentValue, TrackingMethod } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
+import { IsHttpsAddress, IsBarcodeOrBlank } from '../../common/validators/formats';
 
 /** Upper case and trimmed; blank is «none». */
 const unitSymbol = ({ value }: { value: unknown }) =>
@@ -138,7 +139,7 @@ export class CreateProductDto {
   @IsString()
   @IsOptional()
   @MaxLength(2048, { message: 'validation.constraints.max_length|{"max":2048}' })
-  @Matches(/^https:\/\/[^\s]+$/, { message: 'validation.https_url_required' })
+  @IsHttpsAddress()
   imageUrl?: string;
 
   @IsEnum(ProductStatus)
@@ -215,7 +216,7 @@ export class CreateProductDto {
   @IsString()
   @IsOptional()
   @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
-  @Matches(/^[0-9A-Za-z-]*$/, { message: 'validation.product.barcode_format' })
+  @IsBarcodeOrBlank()
   barcode?: string | null;
 
   /**

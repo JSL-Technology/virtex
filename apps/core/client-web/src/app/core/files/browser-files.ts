@@ -1,4 +1,5 @@
 import { HttpResponse } from '@angular/common/http';
+import { fileNameOf } from '@virtex/shared/formats';
 import { inertType } from '@virtex/shared/types';
 import { fileNameFromContentDisposition } from './content-disposition';
 
@@ -31,28 +32,6 @@ export type FileWindow = Pick<Window, 'document' | 'open' | 'setTimeout'> & {
  */
 export const OBJECT_URL_LIFETIME_MS = 60_000;
 
-/** A file name longer than this is cut. */
-const MAX_FILE_NAME_LENGTH = 255;
-
-/**
- * A name the browser can save a file under. It is the whole name, with:
- * - its separators made plain: `2026/0001.pdf` becomes `2026_0001.pdf`;
- * - its accents written one way;
- * - no control characters, and no bidirectional controls, which would make
- *   `factura<U+202E>fdp.exe` read as `facturaexe.pdf`;
- * - no more than 255 characters.
- * This is the same rule the API names its files by.
- */
-export function safeFileName(name: string | null | undefined, fallback = 'file'): string {
-  const cleaned = (name ?? '')
-    .normalize('NFC')
-    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
-    .replace(/[\\/]/g, '_')
-    .trim();
-  const limited = Array.from(cleaned).slice(0, MAX_FILE_NAME_LENGTH).join('');
-  return limited === '' || limited === '.' || limited === '..' ? fallback : limited;
-}
-
 /**
  * A file the API sent. It is named by its `Content-Disposition`, because what a file is called is
  * the API's decision. `fallback` is used only when the response names nothing.
@@ -69,7 +48,7 @@ export function saveFile(file: DownloadedFile, view: FileWindow = window): void 
   const url = view.URL.createObjectURL(file.blob);
   const link = view.document.createElement('a');
   link.href = url;
-  link.download = safeFileName(file.fileName);
+  link.download = fileNameOf(file.fileName);
   link.rel = 'noopener';
   link.hidden = true;
   // In the document while it is clicked: not every browser follows a link that is not.

@@ -53,14 +53,18 @@ export interface CardAuthorization {
   terminalSerial?: string | null;
 }
 
+/** A reference a terminal prints, and a short code it gives. */
+const REFERENCE = /^[A-Za-z0-9._:-]{1,40}$/;
+const SHORT_CODE = /^[A-Za-z0-9]{1,12}$/;
+
 /** The shapes the fields of an approval must have: short, printable, and never card data. */
 export const CARD_AUTHORIZATION_PATTERNS = Object.freeze({
-  terminalTransactionId: /^[A-Za-z0-9._:-]{1,40}$/,
-  authorizationCode: /^[A-Za-z0-9]{1,12}$/,
+  terminalTransactionId: REFERENCE,
+  authorizationCode: SHORT_CODE,
   last4: /^\d{4}$/,
-  acquirerReference: /^[A-Za-z0-9._:-]{1,40}$/,
-  batchNumber: /^[A-Za-z0-9]{1,12}$/,
-  terminalSerial: /^[A-Za-z0-9._:-]{1,40}$/,
+  acquirerReference: REFERENCE,
+  batchNumber: SHORT_CODE,
+  terminalSerial: REFERENCE,
 });
 
 export type CardAuthorizationProblem =

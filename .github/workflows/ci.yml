@@ -587,12 +587,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:message-params
 
-      # A day that does not exist («2026-02-30») is refused at the door, not by a 500 from the
-      # database (FINB-14): every IsDateString strict, no date validated by its shape.
-      - name: npm run verify:date-validators
-        if: ${{ !cancelled() }}
-        run: npm run verify:date-validators
-
       # Proves that a tenant's fiscal identity survives storage, and that two distinct taxpayers
       # no longer collide on the unique index over (tax_id, fiscal_region_id). The failure this
       # guards is a database constraint firing on the second insert, which no unit test can show.

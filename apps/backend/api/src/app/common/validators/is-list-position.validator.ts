@@ -1,5 +1,5 @@
 import { ValidationOptions, registerDecorator } from 'class-validator';
-import { isCalendarDate } from './is-iso-date.validator';
+import { isIsoDate } from '@virtex/shared/formats';
 
 const POSITION =
   /^((\d{4}-\d{2}-\d{2}) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:[+-](?:0\d|1[0-5])(?::[0-5]\d){0,2})?)\|([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
@@ -14,7 +14,7 @@ const POSITION =
 export function readListPosition(text: unknown): { at: string; id: string } | null {
   if (typeof text !== 'string') return null;
   const [, at, day, id] = POSITION.exec(text) ?? [];
-  return at && isCalendarDate(day) ? { at, id } : null;
+  return at && isIsoDate(day) ? { at, id } : null;
 }
 
 /** A position in a list, as the server gave it. */

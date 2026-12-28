@@ -1,3 +1,4 @@
+import { isIsoDate, isIsoInstant } from '@virtex/shared/formats';
 import { WORKFLOW_LIMITS, WorkflowPredicate } from './workflow-graph';
 
 /**
@@ -113,16 +114,14 @@ function looseEquals(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-
 /** A comparable number for an operand: numbers as-is, ISO dates as epoch millis, else NaN. */
-function comparable(value: unknown): number {
+function orderOf(value: unknown): number {
   if (typeof value === 'number') return value;
   if (value instanceof Date) return value.getTime();
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return Number.NaN;
-    if (ISO_DATE.test(trimmed)) return new Date(trimmed).getTime();
+    if (isIsoDate(trimmed) || isIsoInstant(trimmed)) return new Date(trimmed).getTime();
     return Number(trimmed);
   }
   return Number.NaN;
@@ -130,8 +129,8 @@ function comparable(value: unknown): number {
 
 /** Numeric (or date) comparison. Incomparable operands are false, never a surprise. */
 function compare(a: unknown, b: unknown, test: (x: number, y: number) => boolean): boolean {
-  const na = comparable(a);
-  const nb = comparable(b);
+  const na = orderOf(a);
+  const nb = orderOf(b);
   if (Number.isNaN(na) || Number.isNaN(nb)) return false;
   return test(na, nb);
 }

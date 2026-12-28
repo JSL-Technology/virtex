@@ -1,6 +1,7 @@
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { firstDayOf, monthOfDate, shiftMonth } from '@virtex/shared/formats';
 import { localizedNameIn } from '@virtex/shared/types';
 import { AccountType } from '../chart-of-accounts/enums/account-enums';
 import { roundAmount } from '../common/money';
@@ -324,9 +325,9 @@ const WINDOW_START_SQL = (today: string, monthsBack: string): string =>
  * as a gentle decline where the truth is two months of nothing.
  */
 function fillMonths(byMonth: ReadonlyMap<string, number>, months: number, today: string): TrendPoint[] {
-  const [year, month] = today.split('-').map(Number);
+  const current = monthOfDate(today);
   return Array.from({ length: months }, (_, index) => {
-    const key = new Date(Date.UTC(year, month - months + index, 1)).toISOString().slice(0, 10);
+    const key = firstDayOf(shiftMonth(current, index - months + 1));
     return { month: key, amount: byMonth.get(key) ?? 0 };
   });
 }

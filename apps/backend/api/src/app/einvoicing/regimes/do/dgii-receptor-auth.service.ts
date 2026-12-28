@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import * as forge from 'node-forge';
 import { SignJWT, jwtVerify } from 'jose';
+import { isTaxIdShaped } from '@virtex/shared/ecf';
 import { AtomicCacheService } from '../../../cache/atomic-cache.service';
 import { Environment } from '../../../config/environment';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
@@ -10,7 +11,6 @@ import { EcfSignerService } from './ecf-signer.service';
 import { elementTexts, withoutProlog } from './xml-scan';
 
 const COUNTRY = 'DO';
-const RNC = /^(\d{9}|\d{11})$/;
 
 /** How long a seed may wait for its signature. The DGII fixes no figure; its own seeds live minutes. */
 export const RECEPTOR_SEED_TTL_MS = 5 * 60_000;
@@ -166,7 +166,7 @@ export class DgiiReceptorAuthService {
   }
 
   private assertRnc(rnc: string): void {
-    if (!RNC.test(rnc)) throw new BadRequestError('einvoicing.do.receptor_not_found');
+    if (!isTaxIdShaped(rnc)) throw new BadRequestError('einvoicing.do.receptor_not_found');
   }
 
   /** The one `valor` of a document whose root is `SemillaModel`. */

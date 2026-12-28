@@ -4,7 +4,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -12,7 +11,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
@@ -21,6 +19,7 @@ import {
 } from 'class-validator';
 import { PurchaseOrderStatus } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class PurchaseOrderLineDto {
   @IsUUID()
@@ -64,17 +63,16 @@ export class CreatePurchaseOrderDto {
   @IsNotEmpty()
   supplierId: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   orderDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsString()
@@ -100,17 +98,16 @@ export class UpdatePurchaseOrderDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   orderDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsString()
@@ -191,7 +188,7 @@ export class ReceivePurchaseOrderDto {
   lines?: ReceiptLineDto[];
 
   /** When the goods arrived. Defaults to now; decides the date of the receipt entry. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   receivedAt?: string;
 

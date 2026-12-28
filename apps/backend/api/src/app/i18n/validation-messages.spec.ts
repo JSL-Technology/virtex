@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { ValidationError } from 'class-validator';
+import { readableName } from '@virtex/shared/formats';
 import { I18nService } from './i18n.service';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -12,7 +13,6 @@ import {
   translateValidationError,
   fieldLabel,
   fieldLabelKey,
-  humanizeProperty,
 } from './validation-messages';
 import { OpenShiftDto } from '../pos/dto/open-shift.dto';
 import { RegisterUserDto } from '../auth/dto/register-user.dto';
@@ -272,7 +272,7 @@ describe('field names in validation messages', () => {
   });
 
   it('says an unlabelled field in words, never as camelCase', () => {
-    expect(humanizeProperty('someNewThingId')).toBe('some new thing');
+    expect(readableName('someNewThingId')).toBe('some new thing');
     expect(fieldLabel(i18n, 'items.2.someNewThing', 'es')).toBe('some new thing');
   });
 

@@ -60,13 +60,16 @@ export function gs1Date(yymmdd: string, today: Date = new Date()): string | null
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** What a scanner writes before a code to say which GS1 symbol it read. */
+const SYMBOLOGY = /^\](d2|Q3|C1|e0)/;
+
 /**
  * Whether a scanned text looks like a GS1 element string rather than a plain barcode: a symbology
  * identifier of a GS1 symbol, the human-readable form, or a GTIN field followed by more data.
  */
 export function looksLikeGs1(code: string): boolean {
   const text = code.trim();
-  return /^\](d2|Q3|C1|e0)/.test(text) || /^\(\d{2,4}\)/.test(text) || (/^01\d{14}./.test(text) && text.length > 16);
+  return SYMBOLOGY.test(text) || /^\(\d{2,4}\)/.test(text) || (/^01\d{14}./.test(text) && text.length > 16);
 }
 
 /**
@@ -74,7 +77,7 @@ export function looksLikeGs1(code: string): boolean {
  * does not know before the end, a field too long, a date that does not exist).
  */
 export function readGs1ElementString(code: string, today: Date = new Date()): Gs1Reading | null {
-  let text = code.trim().replace(/^\](d2|Q3|C1|e0)/, '');
+  let text = code.trim().replace(SYMBOLOGY, '');
   if (text.startsWith('(')) {
     // Human-readable: each field in parentheses; the parentheses are the separators.
     const parts = [...text.matchAll(/\((\d{2,4})\)([^(]*)/g)];

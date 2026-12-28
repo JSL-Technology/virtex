@@ -1,20 +1,5 @@
-import {
-  CalendarDay,
-  CalendarMonth,
-  addDays,
-  addMonths,
-  addYears,
-  clipRange,
-  endOfMonth,
-  endOfQuarter,
-  endOfWeek,
-  endOfYear,
-  monthOf,
-  startOfMonth,
-  startOfQuarter,
-  startOfWeek,
-  startOfYear,
-} from './calendar';
+import { addDays, addMonths, addYears, endOfMonth, endOfQuarter, endOfYear, IsoDate, IsoMonth, monthOfDate, startOfMonth, startOfQuarter, startOfYear } from '@virtex/shared/formats';
+import { clipRange, endOfWeek, startOfWeek } from './calendar';
 
 /**
  * The quick periods a range picker can offer, by what they mean — never by how many days they
@@ -110,7 +95,7 @@ export function isWholeMonths(preset: DateRangePreset): boolean {
  * `firstDayOfWeek` decides where «this week» starts: Monday in most of the world, Sunday in the
  * Dominican Republic and the United States, Saturday in much of the Middle East.
  */
-export function presetDays(preset: DateRangePreset, today: CalendarDay, firstDayOfWeek = 1): { start: CalendarDay; end: CalendarDay } {
+export function presetDays(preset: DateRangePreset, today: IsoDate, firstDayOfWeek = 1): { start: IsoDate; end: IsoDate } {
   switch (preset) {
     case 'today':
       return { start: today, end: today };
@@ -168,9 +153,9 @@ export function presetDays(preset: DateRangePreset, today: CalendarDay, firstDay
 }
 
 /** A preset as months — `this_quarter` is `2026-07` to `2026-09` — for a month range. */
-export function presetMonths(preset: DateRangePreset, today: CalendarDay, firstDayOfWeek = 1): { start: CalendarMonth; end: CalendarMonth } {
+export function presetMonths(preset: DateRangePreset, today: IsoDate, firstDayOfWeek = 1): { start: IsoMonth; end: IsoMonth } {
   const { start, end } = presetDays(preset, today, firstDayOfWeek);
-  return { start: monthOf(start), end: monthOf(end) };
+  return { start: monthOfDate(start), end: monthOfDate(end) };
 }
 
 /**
@@ -179,7 +164,7 @@ export function presetMonths(preset: DateRangePreset, today: CalendarDay, firstD
  */
 export function presetSelection(
   preset: DateRangePreset,
-  options: { today: CalendarDay; firstDayOfWeek?: number; granularity: 'day' | 'month'; min?: string | null; max?: string | null },
+  options: { today: IsoDate; firstDayOfWeek?: number; granularity: 'day' | 'month'; min?: string | null; max?: string | null },
 ): { start: string; end: string } | null {
   const range =
     options.granularity === 'month'
@@ -196,7 +181,7 @@ export function presetSelection(
 export function matchingPreset(
   range: { start: string | null; end: string | null },
   presets: readonly DateRangePreset[],
-  options: { today: CalendarDay; firstDayOfWeek?: number; granularity: 'day' | 'month'; min?: string | null; max?: string | null },
+  options: { today: IsoDate; firstDayOfWeek?: number; granularity: 'day' | 'month'; min?: string | null; max?: string | null },
 ): DateRangePreset | null {
   if (!range.start || !range.end) return null;
   for (const preset of presets) {

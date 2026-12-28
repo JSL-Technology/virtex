@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isIsoInstant } from '@virtex/shared/formats';
 import {
   DEFAULT_LANGUAGE,
   LanguageCode,
@@ -8,7 +9,7 @@ import {
   isLanguageCode,
   isLocalizedName,
   localizedNameIn,
-  MESSAGE_KEY_SHAPE,
+  isMessageKey,
   hasPluralForms,
   normalizeKey,
   pluralKey,
@@ -162,7 +163,7 @@ export class I18nService {
     const out: Record<string, unknown> = {};
 
     for (const [name, value] of Object.entries(params)) {
-      if (typeof value === 'string' && KEY_SHAPE.test(value) && this.has(value)) {
+      if (isMessageKey(value) && this.has(value)) {
         out[name] = this.translate(value, language, {}, { locale });
         continue;
       }
@@ -186,7 +187,7 @@ export class I18nService {
         continue;
       }
 
-      if (typeof value === 'string' && ISO_TIMESTAMP.test(value)) {
+      if (typeof value === 'string' && isIsoInstant(value)) {
         out[name] = formatDate(value, target);
         continue;
       }
@@ -287,18 +288,6 @@ export class I18nService {
   }
 
 }
-
-/**
- * A value shaped like a catalogue key, so it can be resolved rather than printed.
- *
- * Two segments at least: a bare word is a word. `this.has()` decides in the end, so the shape test
- * only has to be cheap enough to skip the lookup for the parameters that are plainly prose — which
- * is almost all of them. The shared one: the client renders a stored narrative by the same test.
- */
-const KEY_SHAPE = MESSAGE_KEY_SHAPE;
-
-/** An ISO-8601 instant, which is never something to show a reader as-is. */
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 function formatMoney(amount: number, currency: string, locale: string): string {
   try {

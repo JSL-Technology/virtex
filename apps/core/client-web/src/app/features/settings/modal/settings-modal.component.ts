@@ -21,6 +21,7 @@ import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, ArrowLeft, Search, Lock, CheckCircle2 } from 'lucide-angular';
+import { comparable } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
 import { environment } from '../../../../environments/environment';
@@ -39,13 +40,6 @@ import { VxDialogComponent } from '../../../shared/components/dialog';
 
 /** Below this width the sidebar and the section cannot both be readable: one pane at a time. */
 const COMPACT_BREAKPOINT = 900;
-
-/** Lower-case, unaccented: «Contabilidad» is found by «contabilidad» and «contabilidád» alike. */
-const normalise = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
 
 /**
  * Settings: every section of the account, the company and its administration, in one place.
@@ -151,10 +145,10 @@ export class SettingsModalComponent implements AfterViewInit {
 
   /** Sections matching the search, by name, description and the words people use for them. */
   readonly results = computed(() => {
-    const words = normalise(this.query().trim()).split(/\s+/).filter(Boolean);
+    const words = comparable(this.query().trim()).split(/\s+/).filter(Boolean);
     if (words.length === 0) return null;
     return this.visible().filter((section) => {
-      const haystack = normalise(
+      const haystack = comparable(
         [section.labelKey, section.descriptionKey, section.keywordsKey ?? ''].map((key) => (key ? this.translate.instant(key) : '')).join(' '),
       );
       return words.every((word) => haystack.includes(word));

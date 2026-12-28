@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { ExchangeRateFeedStatus } from '@virtex/shared/types';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /** An operator's reading of a feed: the days to read (by publication), and whether to write past its bound. */
 export class RunOfficialRateFeedDto {

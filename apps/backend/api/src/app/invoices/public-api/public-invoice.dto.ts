@@ -10,17 +10,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
-  Matches,
   Max,
   MaxLength,
   Min,
-  ValidateNested,
-} from 'class-validator';
+  ValidateNested } from 'class-validator';
 import { InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsCurrencyCode, IsIsoDate, IsFiscalDocumentType } from '../../common/validators/formats';
 import { FiscalStanding, PUBLIC_FISCAL_STATUSES, PublicFiscalStatus } from '../../einvoicing/contracts/fiscal-standing.contract';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import { CreateInvoiceDto } from '../dto/create-invoice.dto';
@@ -350,8 +347,7 @@ export class CreatePublicInvoice {
   @ApiPropertyOptional({ example: 'DOP', description: 'ISO 4217. The company’s currency when left out.' })
   @BlankToUndefined()
   @IsOptional()
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currency?: string;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 0.999999, description: 'Discount on the whole document, as a fraction.' })
@@ -365,8 +361,7 @@ export class CreatePublicInvoice {
   @BlankToUndefined()
   @IsOptional()
   @IsString()
-  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
-  @Matches(/^[A-Za-z0-9]+$/, { message: 'invoices.document_type_may_contain_only_letters' })
+  @IsFiscalDocumentType()
   fiscalDocumentType?: string;
 
   @ApiPropertyOptional({ maxLength: 20, description: 'One of the company’s payment methods, by its code.' })
@@ -394,8 +389,7 @@ export class IssuePublicInvoice {
   @BlankToUndefined()
   @IsOptional()
   @IsString()
-  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
-  @Matches(/^[A-Za-z0-9]+$/, { message: 'invoices.document_type_may_contain_only_letters' })
+  @IsFiscalDocumentType()
   fiscalDocumentType?: string;
 }
 

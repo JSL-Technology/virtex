@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { VendorDebitNoteStatus } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class VendorDebitNoteQueryDto {
   @IsUUID()
@@ -19,11 +20,11 @@ export class VendorDebitNoteQueryDto {
   @IsOptional()
   status?: VendorDebitNoteStatus;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

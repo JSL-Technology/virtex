@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { isEmailAddress } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
@@ -22,8 +23,6 @@ interface Draft {
   replyTo: string;
   copyTo: string;
 }
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * How the company appears on the documents it e-mails (QA M-09: «Servidor de correo (SMTP)» said
@@ -70,8 +69,8 @@ export class SmtpSettingsPage implements OnInit {
   readonly invalid = computed(() => {
     const { replyTo, copyTo } = this.draft();
     return {
-      replyTo: !!replyTo.trim() && !EMAIL.test(replyTo.trim()),
-      copyTo: !!copyTo.trim() && !EMAIL.test(copyTo.trim()),
+      replyTo: !!replyTo.trim() && !isEmailAddress(replyTo.trim()),
+      copyTo: !!copyTo.trim() && !isEmailAddress(copyTo.trim()),
     };
   });
 

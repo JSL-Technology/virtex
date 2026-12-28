@@ -2,7 +2,6 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
-  IsDateString,
   IsIn,
   IsNumber,
   IsOptional,
@@ -15,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PAYROLL_PARAMETER_KINDS, PayrollParameterKind } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class WithholdingBracketDto {
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -100,7 +100,7 @@ export class RecordCompanyParameterDto {
   @Type(() => WithholdingBracketDto)
   brackets?: WithholdingBracketDto[] | null;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
   @IsString()

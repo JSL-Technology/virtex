@@ -10,6 +10,7 @@ import { McpService } from './mcp.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
+import { bearerToken } from '../../common/http/bearer-token';
 
 const REFUSAL_MESSAGE: Record<string, string> = {
   not_a_member: 'This person no longer belongs to the company.',
@@ -47,7 +48,7 @@ export class McpController {
         .header('allow', 'POST')
         .send({ jsonrpc: '2.0', error: { code: -32000, message: `${request.method} is not supported; POST JSON-RPC.` }, id: null });
     }
-    const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
+    const token = bearerToken(authorization) ?? '';
     const principal = await this.mcp.principal(token);
     if (principal === 'invalid_token') {
       const metadata = `${publicOrigin(this.config, request)}/.well-known/oauth-protected-resource`;

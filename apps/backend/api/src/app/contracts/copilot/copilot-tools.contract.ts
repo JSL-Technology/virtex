@@ -1,3 +1,4 @@
+import { isUuid } from '@virtex/shared/formats';
 import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
@@ -50,7 +51,6 @@ export interface CopilotRecordRef {
   label: string;
 }
 
-const RECORD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECORD_LABELS = ['number', 'invoiceNumber', 'fiscalNumber', 'supplierFiscalNumber', 'quoteNumber', 'orderNumber', 'name', 'companyName', 'sku'];
 
 /**
@@ -70,7 +70,7 @@ export function recordsIn(tool: string, type: CopilotRecordType, value: unknown,
     }
     const record = node as Record<string, unknown>;
     const id = record['id'];
-    if (typeof id === 'string' && RECORD_UUID.test(id)) {
+    if (typeof id === 'string' && isUuid(id)) {
       const labelKey = RECORD_LABELS.find((key) => typeof record[key] === 'string' && (record[key] as string).trim());
       if (!found.has(id)) found.set(id, { tool, type, id, label: labelKey ? String(record[labelKey]).slice(0, 80) : id.slice(0, 8) });
       return;

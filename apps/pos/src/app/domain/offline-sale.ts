@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DAY_MS } from '@virtex/shared/formats';
 import type { OfflineDocumentTypes } from '@virtex/shared/offline-signing';
 import type { FiscalStamp, OfflineRinging, PosPayment, PosSale, ProcessSalePayload } from '../core/pos-api.service';
 import type { PricedLine } from './cart';
@@ -36,7 +37,6 @@ export interface OfflineHolding {
   contingencyTermDays?: number | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** What the server refuses a pre-printed comprobante with when no declared contingency covers it. */
 const CONTINGENCY_NOT_DECLARED = 'einvoicing.paper_document_requires_contingency';
 

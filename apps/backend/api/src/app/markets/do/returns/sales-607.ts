@@ -1,3 +1,4 @@
+import { foreignIdentifierOf } from '@virtex/shared/ecf';
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSalesRecord } from '../../contracts';
 import { CONSUMER_INVOICES, CREDIT_NOTES, NOTES } from '../documents/comprobante-types';
 import { declaredSales } from './declared-sales';
@@ -232,7 +233,7 @@ function identificationOf(sale: ReturnSalesRecord): { id: string; type: string }
   const issuedBy = sale.counterpartyDocumentCountry?.trim().toUpperCase() || null;
   const foreign = kind && issuedBy ? issuedBy !== 'DO' : /[A-Za-z]/.test(raw);
   if (foreign) {
-    const id = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
+    const id = foreignIdentifierOf(raw);
     return { id, type: id ? '3' : '' };
   }
   const digits = digitsOnly(raw);

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { ClusterGauges } from '../../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../../shared/process/ending';
 import { ExclusiveJob } from '../../../shared/scheduling/exclusive-job';
@@ -11,7 +12,6 @@ import { DgiiCounterpartyDeliveryService } from './dgii-counterparty-delivery.se
 import '../../services/fiscal-metrics';
 import { reconcilerConcurrency } from '../../services/fiscal-submission.reconciler';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 2;
 
 /**
@@ -38,10 +38,10 @@ export class DgiiCounterpartyDeliveryReconciler {
   @ExclusiveJob()
   async reconcile(): Promise<void> {
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
-    await this.schedulerLock.pruneFinished('fiscal-counterparty-deliveries', ONE_DAY_MS);
+    await this.schedulerLock.pruneFinished('fiscal-counterparty-deliveries', DAY_MS);
     let authorityUnreachable = false;
     const open = new Map<string, number>();
-    await this.schedulerLock.runOnce('fiscal-counterparty-deliveries', slot(EVERY_MINUTES), () =>
+    await this.schedulerLock.runEvery('fiscal-counterparty-deliveries', EVERY_MINUTES, () =>
       forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -94,9 +94,4 @@ export class DgiiCounterpartyDeliveryReconciler {
       }),
     });
   }
-}
-
-function slot(minutes: number): string {
-  const size = minutes * 60 * 1000;
-  return new Date(Math.floor(Date.now() / size) * size).toISOString();
 }

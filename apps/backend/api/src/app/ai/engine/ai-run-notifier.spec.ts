@@ -47,7 +47,7 @@ describeWithDb('AiRunNotifierService', () => {
     await dataSource.initialize();
     const events = new EventEmitter2();
     events.on(AI_RUN_FINDINGS.name, (event: AiRunFindingsEvent) => emitted.push(event));
-    const lock = { runOnce: async (_: string, __: string, work: () => Promise<void>) => (await work(), true) };
+    const lock = { runEvery: async (_: string, __: number, work: () => Promise<void>) => (await work(), true) };
     notifier = new AiRunNotifierService(dataSource, events, lock as never);
 
     org = randomUUID();

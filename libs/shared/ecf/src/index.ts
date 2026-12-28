@@ -2,6 +2,8 @@ export * from './lib/dgii-references';
 export * from './lib/dominican-tax-id';
 export * from './lib/ecf-builder';
 export * from './lib/ecf-context';
+export * from './lib/ecf-amount';
+export * from './lib/ecf-date';
 export * from './lib/ecf-payment-forms';
 export * from './lib/ecf-schema';
 export * from './lib/ecf-signature';

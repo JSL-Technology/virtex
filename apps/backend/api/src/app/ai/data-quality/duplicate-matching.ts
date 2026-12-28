@@ -1,3 +1,4 @@
+import { wordsOf } from '@virtex/shared/formats';
 import type { DuplicateReason } from '@virtex/shared/types';
 import { DuplicateRecord } from '../../contracts/data-quality/duplicate-sources.contract';
 
@@ -15,15 +16,9 @@ const MAX_BLOCK = 60;
 const LEGAL_SUFFIXES = new Set(['srl', 'sa', 'sas', 'saa', 'eirl', 'inc', 'llc', 'ltd', 'ltda', 'cxa', 'corp', 'co', 'cia', 'sl', 'sau', 'spa', 'gmbh', 'de', 'cv', 'rl', 'por', 'c']);
 
 export function normaliseName(name: string | null | undefined): string {
-  return (name ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    // «S.R.L.» is one word, not three letters.
-    .replace(/\./g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .split(' ')
-    .filter((word) => word && !LEGAL_SUFFIXES.has(word))
+  // «S.R.L.» is one word, not three letters.
+  return wordsOf((name ?? '').replace(/\./g, ''))
+    .filter((word) => !LEGAL_SUFFIXES.has(word))
     .join(' ');
 }
 

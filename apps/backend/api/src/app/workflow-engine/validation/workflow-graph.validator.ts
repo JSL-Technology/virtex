@@ -1,3 +1,4 @@
+import { isUuid } from '@virtex/shared/formats';
 import {
   WORKFLOW_PREDICATE_OPS,
   WORKFLOW_VARIABLE_TYPES,
@@ -7,6 +8,8 @@ import {
   isUnaryOp,
   isOneOf,
   WORKFLOW_ENGINE_VARIABLES,
+  isWorkflowStepName,
+  isWorkflowVariableName,
 } from '@virtex/shared/types';
 import {
   WORKFLOW_LIMITS,
@@ -97,10 +100,6 @@ export const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
   'config_malformed',
 ]);
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/;
-const OUTCOME = /^[A-Za-z0-9_-]{1,64}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const HUMAN: ReadonlySet<WorkflowNodeType> = new Set([WorkflowNodeType.TASK, WorkflowNodeType.APPROVAL]);
 /** Nodes that park a token: a loop containing one of these is a legitimate rework cycle. */
@@ -145,7 +144,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
     if (!Array.isArray(g.groups) || g.groups.length > WORKFLOW_LIMITS.maxGroups) add('groups_malformed');
     else
       for (const group of g.groups) {
-        if (!group || typeof group.id !== 'string' || !ID.test(group.id) || groupIds.has(group.id)) {
+        if (!group || typeof group.id !== 'string' || !isWorkflowStepName(group.id) || groupIds.has(group.id)) {
           add('groups_malformed');
           continue;
         }
@@ -170,7 +169,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
       add('node_malformed');
       continue;
     }
-    if (typeof node.id !== 'string' || !ID.test(node.id)) {
+    if (typeof node.id !== 'string' || !isWorkflowStepName(node.id)) {
       add('node_bad_id');
       continue;
     }
@@ -189,7 +188,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
   const pairs = new Set<string>();
   const edgeIds = new Set<string>();
   for (const edge of g.edges as WorkflowGraphEdge[]) {
-    if (!edge || typeof edge !== 'object' || typeof edge.id !== 'string' || !ID.test(edge.id)) {
+    if (!edge || typeof edge !== 'object' || typeof edge.id !== 'string' || !isWorkflowStepName(edge.id)) {
       add('edge_malformed');
       continue;
     }
@@ -204,7 +203,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
     if (pairs.has(pair)) add('edge_duplicate', { edgeId: edge.id, nodeId: edge.from });
     pairs.add(pair);
     if (edge.label !== undefined && !isText(edge.label, WORKFLOW_LIMITS.maxNameLength)) add('edge_malformed', { edgeId: edge.id });
-    if (edge.outcome !== undefined && edge.outcome !== '' && !(typeof edge.outcome === 'string' && OUTCOME.test(edge.outcome)))
+    if (edge.outcome !== undefined && edge.outcome !== '' && !(typeof edge.outcome === 'string' && isWorkflowStepName(edge.outcome)))
       add('edge_bad_outcome', { edgeId: edge.id });
     if (edge.default !== undefined && typeof edge.default !== 'boolean') add('edge_malformed', { edgeId: edge.id });
     if (edge.condition !== undefined && edge.condition !== null) {
@@ -246,11 +245,11 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
     return issues;
   }
 
-  if (config.assigneeUserId !== undefined && config.assigneeUserId !== '' && !UUID.test(String(config.assigneeUserId)))
+  if (config.assigneeUserId !== undefined && config.assigneeUserId !== '' && !isUuid(String(config.assigneeUserId)))
     add('assignee_user_invalid');
-  if (config.assigneeRoleId !== undefined && config.assigneeRoleId !== '' && !UUID.test(String(config.assigneeRoleId)))
+  if (config.assigneeRoleId !== undefined && config.assigneeRoleId !== '' && !isUuid(String(config.assigneeRoleId)))
     add('assignee_role_invalid');
-  if (config.escalateToUserId !== undefined && config.escalateToUserId !== '' && !UUID.test(String(config.escalateToUserId)))
+  if (config.escalateToUserId !== undefined && config.escalateToUserId !== '' && !isUuid(String(config.escalateToUserId)))
     add('assignee_user_invalid');
 
   if (config.excludeStarter !== undefined && typeof config.excludeStarter !== 'boolean') add('config_malformed');
@@ -258,7 +257,7 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
   if (config.outcomes !== undefined) {
     if (!Array.isArray(config.outcomes) || config.outcomes.length > WORKFLOW_LIMITS.maxOutcomes) add('outcomes_invalid');
     else {
-      if (config.outcomes.some((outcome) => typeof outcome !== 'string' || !OUTCOME.test(outcome))) add('outcomes_invalid');
+      if (config.outcomes.some((outcome) => typeof outcome !== 'string' || !isWorkflowStepName(outcome))) add('outcomes_invalid');
       if (new Set(config.outcomes).size !== config.outcomes.length) add('outcomes_duplicate');
     }
   }
@@ -285,7 +284,7 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
     if (!isFiniteNumber(config.timerMinutes) || config.timerMinutes <= 0 || config.timerMinutes > WORKFLOW_LIMITS.maxTimerMinutes)
       add('timer_minutes_invalid', { max: WORKFLOW_LIMITS.maxTimerMinutes });
   }
-  if (config.timerUntilVar !== undefined && config.timerUntilVar !== '' && !VARIABLE_NAME.test(String(config.timerUntilVar)))
+  if (config.timerUntilVar !== undefined && config.timerUntilVar !== '' && !isWorkflowVariableName(String(config.timerUntilVar)))
     add('variable_name_invalid');
   if (config.action !== undefined && config.action !== '' && !(typeof config.action === 'string' && config.action.length <= 64))
     add('config_malformed');
@@ -302,7 +301,7 @@ function variableIssues(variables: WorkflowVariable[], scope: 'variable' | 'form
   const names = new Set<string>();
   const code = scope === 'form' ? 'form_invalid' : 'variables_malformed';
   for (const variable of variables) {
-    if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string' || !VARIABLE_NAME.test(variable.name)) {
+    if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string' || !isWorkflowVariableName(variable.name)) {
       issues.push({ code: 'variable_name_invalid', severity: 'error' });
       continue;
     }
@@ -340,7 +339,7 @@ export function predicateProblem(predicate: unknown): string | null {
     if ('not' in p) return walk(p['not'], depth + 1);
     leaves += 1;
     if (leaves > WORKFLOW_LIMITS.maxPredicateLeaves) return 'condition_too_large';
-    if (typeof p['var'] !== 'string' || !VARIABLE_NAME.test(p['var'])) return 'condition_bad_variable';
+    if (typeof p['var'] !== 'string' || !isWorkflowVariableName(p['var'])) return 'condition_bad_variable';
     if (!WORKFLOW_PREDICATE_OPS.includes(p['op'] as never)) return 'condition_bad_operator';
     if (!isUnaryOp(p['op']) && (p['value'] === undefined || p['value'] === '')) return 'condition_missing_value';
     if ((p['op'] === 'in' || p['op'] === 'nin') && !Array.isArray(p['value'])) return 'condition_needs_list';

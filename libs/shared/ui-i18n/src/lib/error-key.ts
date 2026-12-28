@@ -26,6 +26,7 @@
  * Shared rather than written twice because the order IS the contract: two applications resolving it
  * differently is the same class of defect as two catalogues wording one key differently.
  */
+import { isErrorCode } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 
 /** The body of an error response, as far as this cares. */
@@ -48,7 +49,7 @@ export function errorCodeOf(response: ApiErrorLike | null | undefined): string |
   for (const candidate of [body?.code, body?.error]) {
     // A default NestJS filter puts the reason phrase ("Bad Request") in `error`. That is a status
     // name, not a domain code, and requiring the screaming-snake shape keeps it out.
-    if (typeof candidate === 'string' && /^[A-Z][A-Z0-9_]{2,}$/.test(candidate)) return candidate;
+    if (isErrorCode(candidate)) return candidate;
   }
   return null;
 }

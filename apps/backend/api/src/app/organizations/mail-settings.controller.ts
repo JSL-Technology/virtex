@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsEmail, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { AuthenticatedUser } from '../security/principal';
@@ -10,6 +10,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { UserProfilePort } from '../users/ports/user-profile.port';
 import { OrgSettingsService } from './services/org-settings.service';
 import { InModule } from '../shared/product-scope/product-scope';
+import { IsEmailAddress } from '../common/validators/formats';
 
 /** An empty string or null clears a value back to its default. */
 const present = (_: unknown, value: unknown) => value !== null && value !== undefined && value !== '';
@@ -23,14 +24,12 @@ export class UpdateMailSettingsDto {
 
   @IsOptional()
   @ValidateIf(present)
-  @IsEmail({}, { message: 'validation.constraints.is_email' })
-  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
+  @IsEmailAddress()
   replyTo?: string | null;
 
   @IsOptional()
   @ValidateIf(present)
-  @IsEmail({}, { message: 'validation.constraints.is_email' })
-  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
+  @IsEmailAddress()
   copyTo?: string | null;
 }
 

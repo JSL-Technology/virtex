@@ -8,6 +8,7 @@ import { NotificationService } from '../../../core/services/notification';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
+import { currencyField, emailField, phoneField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -20,7 +21,6 @@ import {
 } from '../../../core/api/identity-documents.service';
 
 import { formPayload } from '../../../shared/utils/form-payload.util';
-import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -143,8 +143,8 @@ export class SupplierForm implements OnInit {
     this.supplierForm = this.fb.group({
       name: ['', Validators.required],
       contactPerson: [''],
-      email: ['', [Validators.email]],
-      phone: ['', [phoneLikeValidator]],
+      email: ['', [emailField]],
+      phone: ['', [phoneField]],
       taxId: [''],
       // Which identifier `taxId` holds. Filled from the catalogue's default for this tenant's
       // country once the list arrives.
@@ -161,7 +161,7 @@ export class SupplierForm implements OnInit {
       taxRegime: [''],
       // Commercial terms (audit 2026-11-07, CMP-17).
       paymentTermDays: [null as number | null, [Validators.min(0), Validators.max(365)]],
-      currencyCode: ['', [Validators.pattern(/^[A-Za-z]{3}$/)]],
+      currencyCode: ['', [currencyField]],
       defaultExpenseAccountId: [null as string | null],
       status: ['ACTIVE'],
       blockedReason: [''],

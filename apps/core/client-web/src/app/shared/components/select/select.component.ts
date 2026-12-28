@@ -22,6 +22,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
+import { comparable } from '@virtex/shared/formats';
 import { CHOICES_LIMIT, type ChoicePage } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ChevronDown, LucideAngularModule, Plus, RotateCcw, Search, X } from 'lucide-angular';
@@ -55,20 +56,6 @@ let nextId = 0;
  */
 function isEmpty(value: unknown): value is null | undefined | '' {
   return value === null || value === undefined || value === '';
-}
-
-/**
- * Accent-insensitive, case-insensitive text, for the client-side filter.
- *
- * In a product whose default language is Spanish, matching "jose" against "José" is not a nicety:
- * an operator typing on a keyboard without dead keys — or simply in a hurry — otherwise gets an
- * empty list for a customer that is right there.
- */
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase();
 }
 
 /**
@@ -269,10 +256,10 @@ export class VxSelectComponent<TOption, TValue = TOption>
   /** The client-side filter. Accent- and case-insensitive; see `fold`. */
   private readonly clientOptions = computed(() => {
     const all = this.options() ?? [];
-    const needle = fold(this.query().trim());
+    const needle = comparable(this.query().trim());
     if (!needle) return all;
     const text = this.searchTextWith() ?? this.display();
-    return all.filter((option) => fold(text(option) ?? '').includes(needle));
+    return all.filter((option) => comparable(text(option) ?? '').includes(needle));
   });
 
   protected readonly visibleOptions = computed(() =>

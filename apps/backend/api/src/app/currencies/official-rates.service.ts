@@ -2,8 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Environment } from '../config/environment';
 import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DateTime } from 'luxon';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { addDays, instantAt, zonedDate } from '@virtex/shared/formats';
 import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { addDaysIso, daysBetween } from '../common/dates';
 import { roundAmount } from '../common/money';
@@ -410,11 +410,10 @@ export class OfficialRatesService {
   private isDue(registered: RegisteredOfficialRateFeed, state: ExchangeRateFeedState | null, now: Date): boolean {
     if (!state?.lastRunAt) return true;
     const { timeZone, time } = registered.feed.publishedAfter;
-    const [hour, minute] = time.split(':').map(Number);
-    const local = DateTime.fromJSDate(now, { zone: timeZone });
-    const todays = local.set({ hour, minute, second: 0, millisecond: 0 });
-    const latestPublication = local >= todays ? todays : todays.minus({ days: 1 });
-    if (state.lastRunAt < latestPublication.toJSDate()) return true;
+    const today = zonedDate(timeZone, now);
+    const todays = instantAt(timeZone, today, time);
+    const latest = todays && now < todays ? instantAt(timeZone, addDays(today, -1), time) : todays;
+    if (latest && state.lastRunAt < latest) return true;
     if (state.consecutiveFailures === 0) return false;
     const backoffMinutes = Math.min(30 * 2 ** (state.consecutiveFailures - 1), 6 * 60);
     return now.getTime() - state.lastRunAt.getTime() >= backoffMinutes * 60_000;
@@ -422,7 +421,7 @@ export class OfficialRatesService {
 
   /** Today where the publisher is. */
   private todayFor({ feed }: RegisteredOfficialRateFeed, now: Date): string {
-    return DateTime.fromJSDate(now, { zone: feed.publishedAfter.timeZone }).toISODate() as string;
+    return zonedDate(feed.publishedAfter.timeZone, now);
   }
 
   /**

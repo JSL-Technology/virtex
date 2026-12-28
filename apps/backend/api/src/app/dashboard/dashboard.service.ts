@@ -17,8 +17,8 @@ import {
 } from '../chart-of-accounts/account-balances.service';
 import { roundAmount } from '../common/money';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
+import { startOfYear } from '@virtex/shared/formats';
 import type { CashFlowWaterfall, FinancialKpis } from '@virtex/shared/types';
-import { startOfYear, endOfDay } from 'date-fns';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 
 /** Long enough to answer a burst of openings once, short enough that a posting shows on the next one. */
@@ -242,9 +242,6 @@ export class DashboardService {
     }
 
     const organizationIds = [parentOrganizationId, ...parentOrg.subsidiaries.map(s => s.subsidiary.id)];
-    const today = new Date();
-    const startDate = startOfYear(today);
-    const endDate = endOfDay(today);
 
     const consolidated = {
       openingBalance: 0,
@@ -265,12 +262,13 @@ export class DashboardService {
         continue;
       }
 
+      const today = await organizationToday(this.dataSource.manager, orgId);
       // The statement itself, not a re-derivation of it. Every subsidiary's own cash flow ties, so
       // the sum of them ties too.
       const statement = await this.financialReportingService.getCashFlowStatement(
         orgId,
-        startDate,
-        endDate,
+        startOfYear(today),
+        today,
         defaultLedger.id,
       );
 

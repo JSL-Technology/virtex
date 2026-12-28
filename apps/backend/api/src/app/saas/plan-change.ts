@@ -4,6 +4,7 @@
  * A closed list because the history is read by whoever has to reconcile what a customer was charged
  * for against what the product let them use, and a free-text reason cannot be grouped or counted.
  */
+import { DAY_MS } from '@virtex/shared/formats';
 import { SubscriptionStanding } from '@virtex/shared/types';
 export enum PlanChangeReason {
   /** The plan a signup paid for, recorded when its organization is created. */
@@ -65,8 +66,6 @@ export function applyDunningWindow(
     return;
   }
   if (SubscriptionStanding.IN_ARREARS.has(status) && !organization.gracePeriodEnd) {
-    const end = new Date(now);
-    end.setDate(end.getDate() + graceDays);
-    organization.gracePeriodEnd = end;
+    organization.gracePeriodEnd = new Date(now.getTime() + graceDays * DAY_MS);
   }
 }

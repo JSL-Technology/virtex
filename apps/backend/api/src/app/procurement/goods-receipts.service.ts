@@ -15,7 +15,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationToday, organizationDays } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount } from '../common/money';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
@@ -145,8 +145,9 @@ export class GoodsReceiptsService {
     if (query.orderId) qb.andWhere('receipt.orderId = :orderId', { orderId: query.orderId });
     if (query.warehouseId) qb.andWhere('receipt.warehouseId = :warehouseId', { warehouseId: query.warehouseId });
     if (query.status) qb.andWhere('receipt.status = :status', { status: query.status });
-    if (query.from) qb.andWhere('receipt.receivedAt >= :from', { from: `${query.from.slice(0, 10)}T00:00:00.000Z` });
-    if (query.to) qb.andWhere(`receipt.receivedAt < CAST(:to AS date) + 1`, { to: query.to.slice(0, 10) });
+    const { start, end } = await organizationDays(this.dataSource.manager, organizationId, query);
+    if (start) qb.andWhere('receipt.receivedAt >= :start', { start });
+    if (end) qb.andWhere('receipt.receivedAt < :end', { end });
     if (actorUserId || query.branchId) {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
       applyBranchScope(qb, 'receipt', scope, query.branchId);

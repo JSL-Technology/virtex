@@ -1,3 +1,4 @@
+import { DAY_MS, isIsoDate, isIsoInstant } from '@virtex/shared/formats';
 import { Consent, WorkflowTaskView } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -18,7 +19,7 @@ import { WorkflowService, WorkflowTask } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from '../shared/workflow-fields.component';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
-const DUE_SOON_MS = 24 * 60 * 60 * 1000;
+const DUE_SOON_MS = DAY_MS;
 const REFRESH_MS = 60000;
 
 /**
@@ -288,8 +289,8 @@ export class WorkflowTasksPage {
     if (value === null || value === undefined || value === '') return '—';
     if (typeof value === 'boolean') return this.translate.instant(value ? 'workflow_engine.yes' : 'workflow_engine.no');
     if (typeof value === 'number') return this.format.number(value);
-    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?/.test(value) && !Number.isNaN(Date.parse(value))) {
-      return this.format.date(value, value.length > 10 ? 'dateTime' : 'date');
+    if (typeof value === 'string' && (isIsoDate(value) || isIsoInstant(value))) {
+      return this.format.date(value, isIsoDate(value) ? 'date' : 'dateTime');
     }
     if (Array.isArray(value)) return value.map((item) => this.factValue(item)).join(', ');
     return typeof value === 'object' ? JSON.stringify(value) : String(value);

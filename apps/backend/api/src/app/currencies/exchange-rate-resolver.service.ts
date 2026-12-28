@@ -20,8 +20,7 @@ import { OrgSettingsService } from '../organizations/services/org-settings.servi
 import { BadRequestError } from '../i18n/localized.exception';
 import { addNotice } from '../i18n/request-notices';
 import { convert, roundAmount } from '../common/money';
-import { toIsoDate } from '../common/dates';
-import { differenceInCalendarDays } from 'date-fns';
+import { toIsoDate, daysBetween } from '../common/dates';
 import { ExchangeRateType } from '@virtex/shared/types';
 
 /** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
@@ -254,10 +253,7 @@ export class ExchangeRateResolver implements ExchangeRates {
     );
 
     const maxAgeDays = settings?.fxRateMaxAgeDays ?? DEFAULT_MAX_QUOTE_AGE_DAYS;
-    const ageDays = differenceInCalendarDays(
-      new Date(`${date}T00:00:00.000Z`),
-      new Date(`${resolved.quotedOn}T00:00:00.000Z`),
-    );
+    const ageDays = daysBetween(resolved.quotedOn, date);
     if (ageDays > maxAgeDays) {
       throw new BadRequestError('currencies.from_quote_from_quoted_age_days', {
         from: resolved.from,

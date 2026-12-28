@@ -7,6 +7,7 @@ import { Router } from '@angular/router';
 
 import { LucideAngularModule, Eye } from 'lucide-angular';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES, tenantToday, FormatService } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../../core/services/notification';
 import {
@@ -169,7 +170,7 @@ export class EmployeeFormPage implements OnInit {
     this.form = this.fb.group({
       firstName: ['', [Validators.required]],
       lastName: ['', [Validators.required]],
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, emailField]],
       jobTitle: [''],
       departmentId: [''],
       hireDate: [''],

@@ -3,7 +3,8 @@ import { LucideAngularModule, Check, BellOff } from 'lucide-angular';
 import { NotificationCenterService, Notification } from '../../core/services/notification-center.service';
 
 import { ListShellComponent } from '../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { daysBetween } from '@virtex/shared/formats';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VxEmptyStateComponent } from '../../shared/components/feedback';
 
 interface NotificationGroup {
@@ -28,6 +29,7 @@ interface NotificationGroup {
 })
 export class NotificationsPage {
   notificationCenter = inject(NotificationCenterService);
+  private readonly locale = inject(LocaleStore);
 
   // Íconos
   protected readonly MarkAllReadIcon = Check;
@@ -54,21 +56,17 @@ export class NotificationsPage {
       'notifications.earlier': [],
     };
 
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const oneWeekAgo = new Date(today);
-    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    const today = this.locale.today();
 
     const byDate = [...notifications].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     for (const notification of byDate) {
-      const notificationDate = new Date(notification.createdAt);
-      if (notificationDate.toDateString() === today.toDateString()) {
+      const daysAgo = daysBetween(this.locale.today(new Date(notification.createdAt)), today);
+      if (daysAgo <= 0) {
         groups['notifications.today'].push(notification);
-      } else if (notificationDate.toDateString() === yesterday.toDateString()) {
+      } else if (daysAgo === 1) {
         groups['notifications.yesterday'].push(notification);
-      } else if (notificationDate > oneWeekAgo) {
+      } else if (daysAgo < 7) {
         groups['notifications.this_week'].push(notification);
       } else {
         groups['notifications.earlier'].push(notification);

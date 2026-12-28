@@ -1,7 +1,7 @@
 import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey, WORKFLOW_CONNECTION_STYLES, WorkflowConnectionStyle } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_CONNECTION_STYLES, WorkflowConnectionStyle, isWorkflowEventName } from '@virtex/shared/types';
 import { LucideAngularModule, Workflow } from 'lucide-angular';
 import { VxBadgeComponent } from '../../../../shared/components/badge/badge.component';
 import { definitionStatusKey, definitionStatusTone, eventFieldLabel, eventLabel } from '../../data/workflow-labels';
@@ -188,7 +188,7 @@ export class ProcessPanelComponent {
     return event.startsWith(prefix) ? event.slice(prefix.length) : '';
   });
 
-  readonly customValid = computed(() => /^[a-z0-9][a-z0-9_.-]*$/.test(this.customName()));
+  readonly customValid = computed(() => isWorkflowEventName(this.customName()));
 
   readonly eventFields = computed(() => {
     const event = this.store.trigger().event;

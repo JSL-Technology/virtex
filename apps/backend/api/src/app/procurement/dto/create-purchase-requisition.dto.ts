@@ -2,7 +2,6 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -12,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class PurchaseRequisitionLineDto {
   @IsUUID()
@@ -49,7 +49,7 @@ export class PurchaseRequisitionLineDto {
  * is a number an approver signs that means nothing.
  */
 export class CreatePurchaseRequisitionDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   requiredDate?: string;
 

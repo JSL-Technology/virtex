@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
+import { comparable, currencyCodeOf, isIsoDate } from '@virtex/shared/formats';
 import {
   BILL_DOCUMENT_KINDS,
   BillDocumentKind,
@@ -642,14 +643,12 @@ function documentContent(document: SupplierDocument): AiAssistContent[] {
 }
 
 function lineKey(text: string | null | undefined): string {
-  return (text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return comparable(text ?? '');
 }
 
 function round2(value: number): number {
   return roundAmount(value);
 }
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The model's answer, typed — anything malformed becomes null rather than reaching the form. */
 export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfile): ExtractedBill {
@@ -658,11 +657,10 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
   const amount = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e12 ? round2(x) : null);
   const date = (x: unknown) => {
     const t = text(x, 10);
-    return t && DATE.test(t) && !Number.isNaN(Date.parse(t)) ? t : null;
+    return isIsoDate(t) ? t : null;
   };
   const unit = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(Math.max(x, 0), 1) : 0);
   const kind = BILL_DOCUMENT_KINDS.includes(v['documentKind'] as BillDocumentKind) ? (v['documentKind'] as BillDocumentKind) : 'invoice';
-  const currency = text(v['currencyCode'], 10)?.toUpperCase() ?? null;
   // Only the market's own codes survive; a code from another market's list is null, not a guess.
   const form =
     typeof v['paymentMethodCode'] === 'string' && profile.paymentForms.some((entry) => entry.code === v['paymentMethodCode'])
@@ -687,7 +685,7 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
     modifiedSupplierFiscalNumber: text(v['modifiedSupplierFiscalNumber'], 120),
     issueDate: date(v['issueDate']),
     dueDate: date(v['dueDate']),
-    currencyCode: currency && /^[A-Z]{3}$/.test(currency) ? currency : null,
+    currencyCode: currencyCodeOf(v['currencyCode']),
     paymentMethodCode: form,
     fiscalAttributes: attributes,
     lines: rawLines

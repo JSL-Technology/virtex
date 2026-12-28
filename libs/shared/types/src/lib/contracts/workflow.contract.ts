@@ -1,3 +1,4 @@
+import { isIdentifier, isPlainName } from '@virtex/shared/formats';
 import { isOneOf } from '../enums/is-one-of';
 
 /** What a process, its steps and the tasks it leaves can be. */
@@ -44,6 +45,20 @@ export enum WorkflowDefinitionStatus {
   ARCHIVED = 'ARCHIVED',
 }
 export type WorkflowDefinitionStatusValue = `${WorkflowDefinitionStatus}`;
+
+/** The name of a variable of a process: an identifier, or up to five joined by dots (`webhook.status`). */
+export function isWorkflowVariableName(value: unknown): value is string {
+  const steps = typeof value === 'string' ? value.split('.') : [];
+  return steps.length > 0 && steps.length <= 5 && steps.every(isIdentifier);
+}
+
+/** The name of a step of a process, or of one of the outcomes a person can give it. */
+export const isWorkflowStepName = (value: unknown): value is string => isPlainName(value, 64);
+
+/** What a company calls an event of its own that starts a process: `pedido.urgente`. */
+export function isWorkflowEventName(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9_.-]*$/.test(value);
+}
 
 /** How a process that was started is going. */
 export enum WorkflowInstanceStatus {

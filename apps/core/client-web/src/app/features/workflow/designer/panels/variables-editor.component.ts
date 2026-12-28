@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { slugOf } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey, WORKFLOW_VARIABLE_TYPES, WorkflowVariableType } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_VARIABLE_TYPES, WorkflowVariableType, isWorkflowVariableName } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-angular';
 import { WorkflowVariable } from '../../data/workflow.service';
-
-/** Same rule the server validates with: an identifier, optionally dotted. */
-export const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/;
 
 /**
  * Edits a list of typed fields — a process's declared variables or a task's form.
@@ -130,7 +128,7 @@ export class VariablesEditorComponent {
     const seen = new Map<string, number>();
     return this.value().map((variable, index) => {
       if (!variable.name) return 'workflow_engine.variables.error_required';
-      if (!VARIABLE_NAME.test(variable.name)) return 'workflow_engine.variables.error_name';
+      if (!isWorkflowVariableName(variable.name)) return 'workflow_engine.variables.error_name';
       const previous = seen.get(variable.name);
       seen.set(variable.name, index);
       if (previous !== undefined) return 'workflow_engine.variables.error_duplicate';
@@ -218,13 +216,7 @@ export class VariablesEditorComponent {
 
 /** A label as a variable name: letters, digits and «_», starting with a letter. */
 export function technicalName(label: string): string {
-  const slug = label
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 60);
+  const slug = slugOf(label, '_', 60);
   return /^[a-z_]/.test(slug) ? slug : slug ? `v_${slug}` : '';
 }
 

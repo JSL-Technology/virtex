@@ -7,11 +7,11 @@ import { NotificationService } from '../../../core/services/notification';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
+import { emailField, phoneField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import { formPayload } from '../../../shared/utils/form-payload.util';
-import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import {
   IdentityDocumentsService,
   IdentityDocumentTypeOption,
@@ -148,8 +148,8 @@ export class CustomerFormPage implements OnInit {
       contactPerson: [''],
       //  Optional, matching the supplier form and the server. Still validated AS an email when
       //  one is given: an optional field is not an unchecked one.
-      email: ['', [Validators.email]],
-      phone: ['', [phoneLikeValidator]],
+      email: ['', [emailField]],
+      phone: ['', [phoneField]],
       taxId: [''],
       // Which identifier `taxId` holds. Filled from the catalogue's default for this tenant's
       // country once the list arrives; there is no literal default, because the only literal that

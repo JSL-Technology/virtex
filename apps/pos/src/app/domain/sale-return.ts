@@ -1,5 +1,6 @@
 import type { PosSale, PosSaleReturn } from '../core/pos-api.service';
 import { round2 } from './money';
+import { daysBetween, type IsoDate } from '@virtex/shared/formats';
 import { roundTyped } from '@virtex/shared/money';
 
 /** A line of the sale as the return dialog offers it: what was sold, what is left to return. */
@@ -50,19 +51,14 @@ export function returnableLines(sale: PosSale, previous: readonly PosSaleReturn[
   });
 }
 
-/** Calendar days between two instants, counted on the till's own calendar. */
-export function calendarDaysBetween(from: Date, to: Date): number {
-  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
-  return Math.round((day(to) - day(from)) / 86_400_000);
-}
-
 /**
  * Whether a return rung on `today` is past the market's window for refunding the tax (`windowDays`
  * from `/pos/context`; null where the market always refunds it; DO: 30 days, Reglamento 293-11,
- * arts. 8 and 28). The server decides on the company's calendar day; the till only previews it.
+ * arts. 8 and 28). Both are the company's calendar days, the ones the server decides on: a till whose
+ * clock keeps another zone counted a day more or less.
  */
-export function isLateReturn(sale: PosSale, windowDays: number | null | undefined, today: Date = new Date()): boolean {
-  return windowDays != null && calendarDaysBetween(new Date(sale.createdAt), today) > windowDays;
+export function isLateReturn(soldOn: IsoDate, windowDays: number | null | undefined, today: IsoDate): boolean {
+  return windowDays != null && daysBetween(soldOn, today) > windowDays;
 }
 
 /**

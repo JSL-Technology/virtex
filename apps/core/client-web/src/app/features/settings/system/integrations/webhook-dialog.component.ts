@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isHttpsAddress } from '@virtex/shared/formats';
 import { CREDENTIAL_OVERLAP_HOURS, INTEGRATION_EVENTS, INTEGRATION_EVENT_TYPES, IntegrationEventType } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable, map } from 'rxjs';
@@ -64,7 +65,7 @@ export class WebhookDialogComponent implements OnInit {
   /** Already explained by the server, or plainly not an address it would take. */
   protected readonly urlError = computed(() => {
     if (this.urlProblem()) return this.urlProblem();
-    return this.checked() && !/^https:\/\/\S+$/i.test(this.url().trim()) ? 'settings.integrations.webhooks.url_required' : null;
+    return this.checked() && !isHttpsAddress(this.url().trim()) ? 'settings.integrations.webhooks.url_required' : null;
   });
   protected readonly title = computed(() => {
     if (this.secret()) return 'settings.integrations.webhooks.issued_title';

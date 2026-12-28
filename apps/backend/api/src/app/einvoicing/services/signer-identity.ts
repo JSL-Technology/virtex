@@ -1,8 +1,10 @@
 import * as forge from 'node-forge';
+import { dateFromDayFirst, instantAt } from '@virtex/shared/formats';
 import type { CertificateHolderKind } from '@virtex/shared/types';
 import { CertificatePolicy } from '../contracts/certificate-policy';
 import { assessCertificate, inspectCertificate } from './certificate-inspector';
 import { verifyCertificateChain } from './certificate-trust';
+import { organizationTimeZone } from '../../shared/fiscal-clock';
 
 /**
  * Who signed a document received from a counterparty, and whether that someone may sign it
@@ -84,9 +86,7 @@ export function assessSigner(chain: readonly forge.pki.Certificate[] | null, exp
 
 /** `FechaHoraFirma` (`dd-MM-yyyy HH:mm:ss`, the issuer's local time in the DO, UTC-4, no DST). */
 export function dominicanSigningTime(value: string | null | undefined, fallback: Date): Date {
-  const match = /^(\d{2})-(\d{2})-(\d{4})[ T](\d{2}):(\d{2}):(\d{2})$/.exec((value ?? '').trim());
-  if (!match) return fallback;
-  const [, dd, mm, yyyy, hh, mi, ss] = match;
-  const at = new Date(`${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}-04:00`);
-  return Number.isNaN(at.getTime()) ? fallback : at;
+  const [day, time, ...rest] = (value ?? '').trim().split(/[ T]/);
+  const at = rest.length ? null : instantAt(organizationTimeZone({ country: 'DO' }), dateFromDayFirst(day), time);
+  return at ?? fallback;
 }

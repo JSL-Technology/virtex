@@ -1,3 +1,4 @@
+import { countryCodeOf } from '@virtex/shared/formats';
 import { FormatService, TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import {
   ChangeDetectionStrategy,
@@ -72,8 +73,8 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
    * field picked its own default before the signup's country had loaded and never looked again.
    */
   @Input() set defaultRegion(value: string | null | undefined) {
-    const code = (value ?? '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return;
+    const code = countryCodeOf(value);
+    if (!code) return;
     this.suggestedRegion = code;
     if (!this.regionChosen && !this.national().trim()) {
       this.region.set(code);

@@ -1,7 +1,8 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { BILLING_PERIODS, BillingPeriod } from '@virtex/shared/types';
 import { IsCheckoutSessionId } from '../../common/validators/is-checkout-session-id.validator';
+import { IsSlug } from '../../common/validators/formats';
 
 /**
  * Change an existing organization's plan.
@@ -19,7 +20,7 @@ export class StartPlanChangeDto {
   @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
   // Slugs are internal identifiers: lowercase, digits and hyphens. Constraining the shape keeps
   // anything that is not a plan slug from reaching the lookup at all.
-  @Matches(/^[a-z0-9][a-z0-9-]*$/, { message: 'validation.payment.selected_plan_not_valid' })
+  @IsSlug({ message: 'validation.payment.selected_plan_not_valid' })
   planSlug!: string;
 
   /** Monthly or annual. Defaults to monthly. */

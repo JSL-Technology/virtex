@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Check, LucideAngularModule, Pencil, PlusCircle, Trash2, X } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
+import { isShortCode } from '@virtex/shared/formats';
 import { FormatService, TranslateModule, VxNumberPipe } from '@virtex/shared/ui-i18n';
 
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -95,7 +96,7 @@ export class UnitsOfMeasurePage implements OnInit {
     () =>
       !this.saving() &&
       this.draftName().trim().length > 0 &&
-      /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(this.draftSymbol().trim()) &&
+      isShortCode(this.draftSymbol().trim()) &&
       this.validRatio(this.draftRatio()),
   );
 

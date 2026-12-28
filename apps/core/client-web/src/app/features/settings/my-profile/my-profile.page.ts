@@ -40,6 +40,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
 import { FileUtil } from '../../../shared/utils/file.util';
 import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import { IntlPhoneInputComponent } from '../../../shared/components/intl-phone-input/intl-phone-input.component';
+import { isEmailAddress } from '@virtex/shared/formats';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
@@ -405,7 +406,7 @@ export class MyProfilePage implements OnInit {
    */
   requestEmailChange(): void {
     const newEmail = this.newEmail().trim();
-    if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+    if (!isEmailAddress(newEmail)) {
       this.notificationService.showError('settings.profile.errors.invalid_email');
       return;
     }

@@ -1,13 +1,11 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
 import { IsGivenPassword } from '../../common/validators/passwords.validator';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { IsEmailAddress } from '../../common/validators/formats';
 
 export class RequestEmailChangeDto {
   // Canonicalised so the new address collides with an existing one under the same rule the
   // unique LOWER(email) index enforces — `Nuevo@x.com` cannot slip past a stored `nuevo@x.com`.
-  @NormalizeEmail()
-  @IsEmail()
-  @MaxLength(254, { message: 'validation.constraints.max_length|{"max":254}' })
+  @IsEmailAddress()
   newEmail!: string;
 
   @IsGivenPassword()
@@ -31,9 +29,7 @@ export class ConfirmEmailChangeDto {
  * this shape once, for the user-status endpoint; this one was left behind.
  */
 export class AdminChangeEmailDto {
-  @NormalizeEmail()
-  @IsEmail({}, { message: 'validation.email_change.email_address_not_valid' })
+  @IsEmailAddress()
   @IsNotEmpty({ message: 'validation.email_change.email_address_cannot_empty' })
-  @MaxLength(254, { message: 'validation.email_change.email_cannot_longer_than_254_characters' })
   email!: string;
 }

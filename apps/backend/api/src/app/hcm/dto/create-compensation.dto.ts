@@ -1,8 +1,9 @@
-import { IsDateString, IsEnum, IsNumber, IsOptional, IsPositive, Length } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsPositive } from 'class-validator';
 import { PayFrequency } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 export class CreateCompensationDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -14,13 +15,13 @@ export class CreateCompensationDto {
   payFrequency?: PayFrequency;
 
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 }
 
 /** The starting salary, given with the hire. Its date defaults to the hire date. */
 export class InitialCompensationDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveFrom?: string;
 
@@ -33,6 +34,6 @@ export class InitialCompensationDto {
   payFrequency?: PayFrequency;
 
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 }

@@ -30,6 +30,7 @@ import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purc
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { firstDayOf, lastDayOf, monthOf, shiftMonth } from '@virtex/shared/formats';
 import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 
 /** What one period's dataset is built for. */
@@ -150,7 +151,7 @@ export class ReturnDatasetFactory {
     const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
-      const issueDate = isoDate(document.issueDate);
+      const issueDate = toIsoDate(document.issueDate);
       // Every figure in the books' currency, at the rate the document was booked at (QA-02).
       const rate = bookedRate(document.exchangeRate);
       const books = (value: number | string | null | undefined) => inBooks(value, rate);
@@ -427,7 +428,7 @@ export class ReturnDatasetFactory {
     for (const original of originals) {
       map.set(original.id, {
         fiscalNumber: original.fiscalNumber ?? null,
-        issueDate: isoDate(original.issueDate),
+        issueDate: toIsoDate(original.issueDate),
         cancellationMode: original.cancellationMode ?? null,
       });
     }
@@ -816,8 +817,9 @@ export function monthPeriod(year: number, month: number): ReturnPeriod {
  * (a fiscal year closing in March runs from April of the year before). UTC, as {@link monthPeriod}.
  */
 export function spanPeriod(year: number, month: number, months: number): ReturnPeriod {
-  const from = new Date(Date.UTC(year, month - months, 1)).toISOString().slice(0, 10);
-  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const last = monthOf(year, month);
+  const from = firstDayOf(shiftMonth(last, 1 - months));
+  const to = lastDayOf(last);
   return months === 1 ? { year, month, from, to } : { year, month, from, to, months };
 }
 
@@ -857,10 +859,6 @@ function tillLine(item: TillItem): ReturnSalesLine {
     tax: round(item.lineTax),
     service: item.isService === true,
   };
-}
-
-function isoDate(value: string | Date): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
 function round(value: number | string | null | undefined): number {

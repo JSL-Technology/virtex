@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { Consent, composeKey, ReceivedAnswerVerdict } from '@virtex/shared/types';
+import { Consent, composeKey, ReceivedAnswerVerdict, isKeyOf } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
@@ -102,7 +102,7 @@ export class ReceivedAnswerComponent {
   /** Why the supplier's copy has not arrived: this product's own message, never the service's raw answer. */
   protected supplierError(answer: ReceivedDocumentAnswer): string | null {
     const key = answer.supplier.error?.split(' (')[0];
-    if (!key || !/^einvoicing\.[a-z_.]+$/.test(key)) return null;
+    if (!isKeyOf('einvoicing', key)) return null;
     // These two statuses already say it, and what to do about it.
     if (answer.supplier.status === 'SKIPPED' || answer.supplier.status === 'NOT_ELECTRONIC') return null;
     return this.translate.instant(key) as string;

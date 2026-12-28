@@ -2,18 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { HighchartsChartComponent } from 'highcharts-angular';
 import type * as Highcharts from 'highcharts';
 import { TranslateService } from '@ngx-translate/core';
+import { utcDateOf } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { baseChartOptions, categoricalPalette, token } from '../../../core/utils/chart-theme';
 import { ForecastSeries } from '../data/ai.service';
-
-/** `#rrggbb` → `rgba(r, g, b, alpha)`, for the band drawn in its line's own hue. */
-function withAlpha(hex: string, alpha: number): string {
-  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
-  if (!m) return hex;
-  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
-}
-
-const utc = (date: string) => Date.parse(`${date}T00:00:00Z`);
+import { withAlpha } from '../../../core/utils/color';
 
 /**
  * Units sold, then the forecast: its median as a line and the P10–P90 range as a band around it.
@@ -88,7 +81,7 @@ export class ForecastChartComponent {
           type: 'line',
           name: t('ai.predictions.chart.actual'),
           color: actualColor,
-          data: data.history.map((p) => [utc(p.date), p.quantity]),
+          data: data.history.map((p) => [utcDateOf(p.date).getTime(), p.quantity]),
         },
         {
           type: 'line',
@@ -96,7 +89,7 @@ export class ForecastChartComponent {
           color: forecastColor,
           dashStyle: 'ShortDash',
           zIndex: 2,
-          data: data.forecast.map((p) => [utc(p.date), p.p50]),
+          data: data.forecast.map((p) => [utcDateOf(p.date).getTime(), p.p50]),
         },
         {
           type: 'arearange',
@@ -105,7 +98,7 @@ export class ForecastChartComponent {
           lineWidth: 0,
           zIndex: 1,
           enableMouseTracking: true,
-          data: data.forecast.map((p) => [utc(p.date), p.p10, p.p90]),
+          data: data.forecast.map((p) => [utcDateOf(p.date).getTime(), p.p10, p.p90]),
         },
       ],
     } as Highcharts.Options;

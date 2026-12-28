@@ -279,6 +279,51 @@
     "en": "“{{field}}” is not a valid email address",
     "pt": "“{{field}}” não é um e-mail válido"
   },
+  "shell.problem_phone": {
+    "es": "«{{field}}» no es un número de teléfono",
+    "en": "“{{field}}” is not a phone number",
+    "pt": "“{{field}}” não é um número de telefone"
+  },
+  "shell.problem_iban": {
+    "es": "«{{field}}» no es un IBAN válido: revisa que no falte ni sobre un dígito",
+    "en": "“{{field}}” is not a valid IBAN: check for a missing or extra digit",
+    "pt": "“{{field}}” não é um IBAN válido: verifique se falta ou sobra um dígito"
+  },
+  "shell.problem_bic": {
+    "es": "«{{field}}» no es un código SWIFT/BIC: son 8 u 11 letras y números",
+    "en": "“{{field}}” is not a SWIFT/BIC code: it has 8 or 11 letters and digits",
+    "pt": "“{{field}}” não é um código SWIFT/BIC: são 8 ou 11 letras e números"
+  },
+  "shell.problem_https": {
+    "es": "«{{field}}» no es una dirección que empiece por https://",
+    "en": "“{{field}}” is not an address starting with https://",
+    "pt": "“{{field}}” não é um endereço que comece por https://"
+  },
+  "shell.problem_country": {
+    "es": "«{{field}}» no es el código de dos letras de un país, como DO o MX",
+    "en": "“{{field}}” is not the two-letter code of a country, such as DO or MX",
+    "pt": "“{{field}}” não é o código de duas letras de um país, como DO ou MX"
+  },
+  "shell.problem_currency": {
+    "es": "«{{field}}» no es el código de tres letras de una moneda, como DOP o USD",
+    "en": "“{{field}}” is not the three-letter code of a currency, such as DOP or USD",
+    "pt": "“{{field}}” não é o código de três letras de uma moeda, como DOP ou USD"
+  },
+  "shell.problem_letters_digits": {
+    "es": "«{{field}}» solo admite letras y números",
+    "en": "“{{field}}” takes only letters and digits",
+    "pt": "“{{field}}” só aceita letras e números"
+  },
+  "shell.problem_letters_digits_hyphens": {
+    "es": "«{{field}}» solo admite letras, números y guiones",
+    "en": "“{{field}}” takes only letters, digits and hyphens",
+    "pt": "“{{field}}” só aceita letras, números e hifens"
+  },
+  "shell.problem_letters_digits_hyphens_underscores": {
+    "es": "«{{field}}» solo admite letras, números, guiones y guiones bajos",
+    "en": "“{{field}}” takes only letters, digits, hyphens and underscores",
+    "pt": "“{{field}}” só aceita letras, números, hifens e sublinhados"
+  },
   "shell.problem_invalid": {
     "es": "Revisa «{{field}}»",
     "en": "Check “{{field}}”",
@@ -373,6 +418,51 @@
     "es": "«{{field}}» no es un correo válido (línea {{line}})",
     "en": "“{{field}}” is not a valid email (line {{line}})",
     "pt": "“{{field}}” não é um e-mail válido (linha {{line}})"
+  },
+  "shell.problem_phone_line": {
+    "es": "«{{field}}» no es un número de teléfono (línea {{line}})",
+    "en": "“{{field}}” is not a phone number (line {{line}})",
+    "pt": "“{{field}}” não é um número de telefone (linha {{line}})"
+  },
+  "shell.problem_iban_line": {
+    "es": "«{{field}}» no es un IBAN válido: revisa que no falte ni sobre un dígito (línea {{line}})",
+    "en": "“{{field}}” is not a valid IBAN: check for a missing or extra digit (line {{line}})",
+    "pt": "“{{field}}” não é um IBAN válido: verifique se falta ou sobra um dígito (linha {{line}})"
+  },
+  "shell.problem_bic_line": {
+    "es": "«{{field}}» no es un código SWIFT/BIC: son 8 u 11 letras y números (línea {{line}})",
+    "en": "“{{field}}” is not a SWIFT/BIC code: it has 8 or 11 letters and digits (line {{line}})",
+    "pt": "“{{field}}” não é um código SWIFT/BIC: são 8 ou 11 letras e números (linha {{line}})"
+  },
+  "shell.problem_https_line": {
+    "es": "«{{field}}» no es una dirección que empiece por https:// (línea {{line}})",
+    "en": "“{{field}}” is not an address starting with https:// (line {{line}})",
+    "pt": "“{{field}}” não é um endereço que comece por https:// (linha {{line}})"
+  },
+  "shell.problem_country_line": {
+    "es": "«{{field}}» no es el código de dos letras de un país, como DO o MX (línea {{line}})",
+    "en": "“{{field}}” is not the two-letter code of a country, such as DO or MX (line {{line}})",
+    "pt": "“{{field}}” não é o código de duas letras de um país, como DO ou MX (linha {{line}})"
+  },
+  "shell.problem_currency_line": {
+    "es": "«{{field}}» no es el código de tres letras de una moneda, como DOP o USD (línea {{line}})",
+    "en": "“{{field}}” is not the three-letter code of a currency, such as DOP or USD (line {{line}})",
+    "pt": "“{{field}}” não é o código de três letras de uma moeda, como DOP ou USD (linha {{line}})"
+  },
+  "shell.problem_letters_digits_line": {
+    "es": "«{{field}}» solo admite letras y números (línea {{line}})",
+    "en": "“{{field}}” takes only letters and digits (line {{line}})",
+    "pt": "“{{field}}” só aceita letras e números (linha {{line}})"
+  },
+  "shell.problem_letters_digits_hyphens_line": {
+    "es": "«{{field}}» solo admite letras, números y guiones (línea {{line}})",
+    "en": "“{{field}}” takes only letters, digits and hyphens (line {{line}})",
+    "pt": "“{{field}}” só aceita letras, números e hifens (linha {{line}})"
+  },
+  "shell.problem_letters_digits_hyphens_underscores_line": {
+    "es": "«{{field}}» solo admite letras, números, guiones y guiones bajos (línea {{line}})",
+    "en": "“{{field}}” takes only letters, digits, hyphens and underscores (line {{line}})",
+    "pt": "“{{field}}” só aceita letras, números, hifens e sublinhados (linha {{line}})"
   },
   "shell.field_not_expected_format_line": {
     "es": "«{{field}}» no tiene el formato esperado (línea {{line}})",

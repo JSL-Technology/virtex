@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
+import { countryCodeOf, isEmailAddress } from '@virtex/shared/formats';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, AlertCircle, RefreshCw, Check, Bell } from 'lucide-angular';
 import { CountryService, SupportedCountry } from '../../../core/services/country.service';
@@ -85,8 +86,7 @@ export class CountryPickerPage implements OnInit {
 
   /** The country the visitor probably is in: geolocation first, the browser's region otherwise. */
   readonly detected = computed<string | null>(() => {
-    const located = this.locationRead.value()?.country ?? '';
-    return /^[A-Za-z]{2}$/.test(located) ? located.toUpperCase() : visitorRegion();
+    return countryCodeOf(this.locationRead.value()?.country) ?? visitorRegion();
   });
   private readonly locationRead = refreshable(() => this.geo.getGeoLocation(), { answered: () => this.prefillWaitlist() });
 
@@ -130,10 +130,8 @@ export class CountryPickerPage implements OnInit {
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
-    const unsupported = (params.get('unsupported') ?? '').toUpperCase();
-    this.unsupported.set(/^[A-Z]{2}$/.test(unsupported) ? unsupported : null);
-    const failed = (params.get('failed') ?? '').toUpperCase();
-    this.failedCountry.set(/^[A-Z]{2}$/.test(failed) ? failed : null);
+    this.unsupported.set(countryCodeOf(params.get('unsupported')));
+    this.failedCountry.set(countryCodeOf(params.get('failed')));
 
     this.locationRead.load();
     this.supportedRead.load();
@@ -169,7 +167,7 @@ export class CountryPickerPage implements OnInit {
   }
 
   joinWaitlist(): void {
-    if (!this.waitlistCountry || !/^\S+@\S+\.\S+$/.test(this.waitlistEmail.trim())) {
+    if (!this.waitlistCountry || !isEmailAddress(this.waitlistEmail.trim())) {
       this.waitlistError.set(this.translate.instant('auth.country_picker.waitlist_invalid'));
       this.waitlistState.set('error');
       return;

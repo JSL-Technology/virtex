@@ -1,8 +1,9 @@
 import * as Joi from 'joi';
+import { isSlug } from '@virtex/shared/formats';
 import { parseExternalEffects } from '../external-effect-kinds';
 import { parseTrustProxy } from '../../shared/http/trust-proxy';
 import { parseProductUrls } from '../product-deployments';
-import { byEnvironment, converted, DEV_LIKE, developmentDefault, flag, given, list, oneOf, perhaps, whole } from '../variable';
+import { byEnvironment, converted, DEV_LIKE, developmentDefault, flag, formatted, given, list, oneOf, perhaps, whole } from '../variable';
 
 /** A page's origin, exactly as a browser sends it: with a path or a slash at the end it would match nobody. */
 const origins = (byDefault?: string) => list('origins (https://app.example.com)', /^[a-z][a-z0-9+.-]*:\/\/[^\s/]+$/i, byDefault);
@@ -72,7 +73,7 @@ export const PROCESS_VARIABLES = {
   ),
   CELL_CODE: given(
     'The cell this deployment is (ADR-0011): its code in the control plane, checked at the start.',
-    Joi.string().pattern(/^[a-z0-9][a-z0-9-]*$/).default('primary'),
+    formatted(isSlug, 'lower-case letters, digits and hyphens', 'primary'),
   ),
   PRODUCT_URLS: given(
     'The products this cell serves besides the ERP, and where: a JSON object from product code to address.',

@@ -1,11 +1,12 @@
 import * as Joi from 'joi';
-import { byEnvironment, chosen, converted, developmentOnly, devSecret, given, isText, jsonObject, oneOf, perhaps, whole } from '../variable';
+import { isCountryCode, isPlainName } from '@virtex/shared/formats';
+import { byEnvironment, chosen, converted, developmentOnly, devSecret, formatted, given, isText, jsonObject, oneOf, perhaps, whole } from '../variable';
 
 /** `none`, or the codes of the countries. */
 const countries = (written: string): readonly string[] => {
   const codes = written.split(',').map((code) => code.trim().toUpperCase()).filter(Boolean);
   if (codes.join() === 'NONE') return [];
-  if (!codes.every((code) => /^[A-Z]{2}$/.test(code))) throw new Error('takes country codes separated by commas (`DO,MX`), or `none`');
+  if (!codes.every(isCountryCode)) throw new Error('takes country codes separated by commas (`DO,MX`), or `none`');
   return codes;
 };
 
@@ -13,7 +14,13 @@ const countries = (written: string): readonly string[] => {
 const isRetiredKey = (value: unknown): value is string | { readonly kms: string } =>
   isText(value) || (typeof value === 'object' && value !== null && isText((value as { kms?: unknown }).kms));
 
-const KEY_ID = /^[A-Za-z0-9_-]{1,40}$/;
+/**
+ * The name of a key, which travels inside an envelope whose parts are separated by `:`. The ring it is read into
+ * (`signing-keyring.ts`) asks the same.
+ */
+export const isSigningKeyId = (value: unknown): value is string => isPlainName(value, 40);
+
+const keyId = (byDefault: string) => formatted(isSigningKeyId, 'letters, digits, - and _, 40 at most', byDefault);
 
 /** Electronic invoicing, the same names in every market. What each market adds is a family (`families.ts`). */
 export const INVOICING_VARIABLES = {
@@ -25,10 +32,10 @@ export const INVOICING_VARIABLES = {
   SIGNING_CERT_ENCRYPTION_KEY_ID: given(
     'The name of SIGNING_CERT_ENCRYPTION_KEY. Each certificate says which key closed it: never change a name already used ' +
       '(docs/operacion/rotacion-clave-certificados-firma.md).',
-    Joi.string().pattern(KEY_ID).default('local-1'),
+    keyId('local-1'),
   ),
   SIGNING_CERT_KMS_KEY: perhaps('A key of AWS KMS, by its ARN or alias. When set it closes everything new, and SIGNING_CERT_ENCRYPTION_KEY only opens what it closed.', Joi.string()),
-  SIGNING_CERT_KMS_KEY_ID: given('The name of SIGNING_CERT_KMS_KEY, written with what it closes.', Joi.string().pattern(KEY_ID).default('kms-1')),
+  SIGNING_CERT_KMS_KEY_ID: given('The name of SIGNING_CERT_KMS_KEY, written with what it closes.', keyId('kms-1')),
   SIGNING_CERT_KMS_REGION: perhaps('The region of SIGNING_CERT_KMS_KEY, when it is not AWS_REGION.', Joi.string()),
   SIGNING_CERT_RETIRED_KEYS: perhaps(
     'Encryption keys of certificates that only open, until the nightly rotation has closed everything with the new one: a JSON object by name.',

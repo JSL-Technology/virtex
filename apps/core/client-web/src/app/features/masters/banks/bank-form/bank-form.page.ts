@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal, comp
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { bicField, countryField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { BANK_KINDS, TreasuryService } from '../../../../core/api/treasury.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { DraftProblem, DraftShellComponent, draftProblems } from '../../../../shared/components/gestures';
-import { bicValidator } from '../../../../shared/validators/bank-identifiers.validator';
 import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
@@ -65,9 +65,9 @@ export class BankFormPage implements OnInit {
       legalName: ['', [Validators.maxLength(200)]],
       taxId: ['', [Validators.maxLength(20)]],
       kind: [''],
-      swiftBic: ['', [Validators.maxLength(11), bicValidator]],
+      swiftBic: ['', [Validators.maxLength(11), bicField]],
       // The tenant's own country as the starting point: most of its banks are local.
-      countryCode: [this.locale.tenantContext()?.countryCode ?? '', [Validators.pattern(/^[A-Za-z]{2}$/)]],
+      countryCode: [this.locale.tenantContext()?.countryCode ?? '', [countryField]],
       localCode: ['', [Validators.maxLength(20)]],
       isActive: [true],
     });

@@ -1,3 +1,5 @@
+import { snakeName } from '@virtex/shared/formats';
+
 /**
  * What a catalogue key looks like, and the one place a key gets normalised.
  *
@@ -74,14 +76,19 @@ export function isCatalogueKey(value: unknown): value is string {
  * `execution_failed` → `execution_failed`, `B01` → `b01`.
  */
 export function normalizeKeySegment(segment: string): string {
-  return String(segment)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .replace(/[^A-Za-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .toLowerCase();
+  return snakeName(String(segment));
+}
+
+/** Whether a text is a key of one part of the catalogue: `isKeyOf('einvoicing', 'einvoicing.delivery.refused')`. */
+export function isKeyOf(namespace: string, value: string): boolean;
+export function isKeyOf(namespace: string, value: unknown): value is string;
+export function isKeyOf(namespace: string, value: unknown): value is string {
+  return isCatalogueKey(value) && value.startsWith(`${namespace}.`);
+}
+
+/** A key with its namespace, as messages travel: `ledger.sales.invoice`. A single word may be any text. */
+export function isMessageKey(value: unknown): value is string {
+  return isCatalogueKey(value) && value.includes('.');
 }
 
 /**

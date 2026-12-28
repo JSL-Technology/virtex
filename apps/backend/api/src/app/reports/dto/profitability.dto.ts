@@ -1,4 +1,5 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * The window a profitability report covers.
@@ -8,11 +9,11 @@ import { IsDateString, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
  * silently would let two readers compare numbers that cover different months.
  */
 export class ProfitabilityQueryDto {
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsNotEmpty()
   startDate: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsNotEmpty()
   endDate: string;
 

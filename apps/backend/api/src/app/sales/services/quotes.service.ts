@@ -7,6 +7,7 @@ import type { QuoteEvent } from '../../contracts/business-events/sales.events';
 import { currentActor } from '../../shared/tenancy/tenant-context';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In } from 'typeorm';
+import { addDays, daysBetween } from '@virtex/shared/formats';
 import { QuoteStatus } from '@virtex/shared/types';
 import { Quote } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
@@ -266,10 +267,10 @@ export class QuotesService {
     const source = await this.load(id, organizationId, this.dataSource.manager, true);
     const validityDays = Math.max(
       1,
-      Math.round((Date.parse(isoDate(source.expiryDate)) - Date.parse(isoDate(source.issueDate))) / 86_400_000),
+      daysBetween(isoDate(source.issueDate), isoDate(source.expiryDate)),
     );
     const issueDate = await this.todayFor(organizationId);
-    const expiryDate = new Date(Date.parse(issueDate) + validityDays * 86_400_000).toISOString().slice(0, 10);
+    const expiryDate = addDays(issueDate, validityDays);
     return this.create(
       {
         customerId: source.customer.id,
@@ -327,7 +328,7 @@ export class QuotesService {
       const settings = await this.orgSettingsRepository.findOne({ where: { organizationId } });
       const termDays = quote.customer?.paymentTermDays ?? settings?.defaultPaymentTermDays ?? 30;
       const issueDate = await this.todayFor(organizationId);
-      const dueDate = new Date(Date.parse(issueDate) + Math.max(0, termDays) * 86_400_000).toISOString().slice(0, 10);
+      const dueDate = addDays(issueDate, Math.max(0, termDays));
 
       const invoice = await this.invoicesService.create(
         {

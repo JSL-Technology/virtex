@@ -38,7 +38,7 @@ describe('the replenishment agent', () => {
       orders as never,
       registry,
       { checkFeature: async () => true } as never,
-      { runOnce: async (_n: string, _k: string, fn: () => Promise<void>) => fn() } as never,
+      { runDaily: async (_n: string, fn: () => Promise<void>) => fn() } as never,
       log as never,
     );
     return { service, orders, log };

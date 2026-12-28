@@ -3,7 +3,7 @@ import { InvoicesService } from '../../../core/services/invoices';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { LocaleStore, TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { composeKey, TrackingMethodValue, TrackingMethod } from '@virtex/shared/types';
+import { composeKey, TrackingMethodValue, TrackingMethod, barcodeField } from '@virtex/shared/types';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Image, ScanBarcode, Sparkles, X } from 'lucide-angular';
@@ -298,7 +298,7 @@ export class ProductFormPage implements OnInit {
       taxRate: [null as number | null],
       //  Un impuesto de monto fijo por unidad del catálogo (FAC-TX-01): el selectivo específico.
       exciseTaxId: [null as string | null],
-      barcode: ['', [Validators.maxLength(64), Validators.pattern(/^[0-9A-Za-z-]*$/)]],
+      barcode: ['', [Validators.maxLength(64), barcodeField]],
       brand: ['', [Validators.maxLength(120)]],
       //  El código del artículo en las balanzas de la tienda (V6): la etiqueta que imprime la
       //  balanza lo lleva y la caja lo reconoce. De 1 a 6 dígitos; los ceros a la izquierda no cuentan.

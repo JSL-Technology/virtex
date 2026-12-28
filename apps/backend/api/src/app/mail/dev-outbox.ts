@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { slugOf } from '@virtex/shared/formats';
 import { Environment } from '../config/environment';
 
 /**
@@ -44,13 +45,7 @@ export function saveToDevOutbox(info: unknown, dir: string, now = new Date()): s
 
   const message = JSON.parse(raw) as SerializedMessage;
   mkdirSync(dir, { recursive: true });
-  const slug = (message.subject ?? 'message')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60)
-    .toLowerCase();
+  const slug = slugOf(message.subject ?? '', '-', 60);
   const base = join(dir, `${now.toISOString().replace(/[:.]/g, '-')}-${slug || 'message'}`);
   writeFileSync(`${base}.html`, message.html ?? `<pre>${message.text ?? ''}</pre>`);
   writeFileSync(`${base}.json`, JSON.stringify(message, null, 2));

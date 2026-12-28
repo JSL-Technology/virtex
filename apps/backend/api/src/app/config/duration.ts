@@ -1,5 +1,8 @@
+import { DAY_MS } from '@virtex/shared/formats';
+
 /** Milliseconds in each unit a duration may be written in. */
-const UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 } as const;
+const UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: DAY_MS, w: 7 * DAY_MS } as const;
+const SEGMENT = /\d+\s*[smhdw]/g;
 
 /**
  * Parse a duration string into milliseconds: `s`, `m`, `h`, `d`, `w` and compound forms («1h30m»).
@@ -13,8 +16,8 @@ export function parseDuration(duration: string): number {
   const normalized = duration?.trim().toLowerCase();
   if (!normalized) throw new Error('is an empty duration');
 
-  const segments = normalized.match(/\d+\s*[smhdw]/g);
-  if (!segments || normalized.replace(/\d+\s*[smhdw]/g, '').trim().length > 0) {
+  const segments = normalized.match(SEGMENT);
+  if (!segments || normalized.replace(SEGMENT, '').trim().length > 0) {
     throw new Error(`takes a duration such as "15m", "7d", "12h" or "1h30m", and "${duration}" is not one`);
   }
   return segments.reduce((total, segment) => {

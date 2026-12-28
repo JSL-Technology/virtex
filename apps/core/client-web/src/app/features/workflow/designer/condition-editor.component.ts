@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { isDecimalText } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { composeKey, WORKFLOW_PREDICATE_OPS, WorkflowPredicateOp, isUnaryOp } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ListPlus } from 'lucide-angular';
@@ -343,7 +344,7 @@ function fromLeaf(leaf: Leaf, types: Map<string, string>): WorkflowPredicate | u
   const type = types.get(name);
   const coerce = (raw: string): unknown => {
     const text = raw.trim();
-    if (type === 'number' || (!type && /^-?\d+(\.\d+)?$/.test(text))) {
+    if (type === 'number' || (!type && isDecimalText(text))) {
       const n = Number(text.replace(',', '.'));
       return Number.isFinite(n) ? n : text;
     }

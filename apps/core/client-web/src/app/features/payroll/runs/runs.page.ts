@@ -6,7 +6,8 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { isIsoMonth, monthOf, monthOfDate, monthPartsOf, shiftMonth, type IsoMonth } from '@virtex/shared/formats';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import type { PayrollRunStatusValue, PayrollRunTypeValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { PayrollRun, PayrollService } from '../../../core/api/payroll.service';
@@ -84,17 +85,7 @@ export class PayrollRunsPage {
   readonly busy = signal(false);
 
   // A new run defaults to the month just ended, which is the one being paid.
-  readonly newYear = signal(previousMonth().year);
-  readonly newMonth = signal(previousMonth().month);
-  /** The two as the month picker reads them: `2026-10`. */
-  readonly newPeriod = computed(() => `${this.newYear()}-${String(this.newMonth()).padStart(2, '0')}`);
-
-  setPeriod(value: string): void {
-    const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');
-    if (!match) return;
-    this.newYear.set(Number(match[1]));
-    this.newMonth.set(Number(match[2]));
-  }
+  readonly newPeriod = signal<IsoMonth>(shiftMonth(monthOfDate(tenantToday()), -1));
   readonly newType = signal<PayrollRunTypeValue>('REGULAR');
 
   readonly isEmpty = computed(() => !this.runsRead.loading() && this.runs().length === 0);
@@ -104,16 +95,17 @@ export class PayrollRunsPage {
   }
 
   create(): void {
-    const month = this.newMonth();
-    if (!Number.isInteger(month) || month < 1 || month > 12) {
+    const period = this.newPeriod();
+    if (!isIsoMonth(period)) {
       this.notifications.showError('payroll.runs.month_invalid');
       return;
     }
+    const { year, month } = monthPartsOf(period);
     this.busy.set(true);
     this.payroll
       .createRun({
-        periodYear: this.newYear(),
-        periodMonth: this.newMonth(),
+        periodYear: year,
+        periodMonth: month,
         runType: this.newType(),
       })
       .subscribe({
@@ -135,12 +127,6 @@ export class PayrollRunsPage {
 
   /** `2026-09`. The period, not the pay date: two runs can pay on the same day. */
   periodOf(run: PayrollRun): string {
-    return `${run.periodYear}-${String(run.periodMonth).padStart(2, '0')}`;
+    return monthOf(run.periodYear, run.periodMonth);
   }
-}
-
-function previousMonth(): { year: number; month: number } {
-  const now = new Date();
-  now.setMonth(now.getMonth() - 1);
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
 }

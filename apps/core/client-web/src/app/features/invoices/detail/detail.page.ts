@@ -1,3 +1,4 @@
+import { daysBetween, leadingIsoDate } from '@virtex/shared/formats';
 import {
   Consent,
   TransitionPreview,
@@ -9,6 +10,7 @@ import {
   DebitNoteReason,
   isOneOf,
   UNSETTLED_SUBMISSION_STATUSES,
+  isKeyOf,
 } from '@virtex/shared/types';
 import type { InvoiceSection } from '../data/invoice-section';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
@@ -209,9 +211,9 @@ export class InvoiceDetailPage implements OnInit {
   /** Days of credit the document gives: the gap between its issue and due dates. */
   creditDays(invoice: Invoice): number {
     if (!invoice.issueDate || !invoice.dueDate) return 0;
-    const issued = Date.parse(String(invoice.issueDate).slice(0, 10));
-    const due = Date.parse(String(invoice.dueDate).slice(0, 10));
-    return Math.max(0, Math.round((due - issued) / 86_400_000));
+    const issued = leadingIsoDate(String(invoice.issueDate));
+    const due = leadingIsoDate(String(invoice.dueDate));
+    return issued && due ? Math.max(0, daysBetween(issued, due)) : 0;
   }
 
   termsKey(invoice: Invoice): string {
@@ -408,7 +410,7 @@ export class InvoiceDetailPage implements OnInit {
   deliveryMessage(value: string | null): string {
     if (!value) return '';
     const key = value.split(' (')[0];
-    return /^einvoicing\.[a-z_.]+$/.test(key) ? this.translate.instant(key) : value;
+    return isKeyOf('einvoicing', key) ? this.translate.instant(key) : value;
   }
 
   // ── A document the authority rejected or never received (N-02, QA-05) ──────────

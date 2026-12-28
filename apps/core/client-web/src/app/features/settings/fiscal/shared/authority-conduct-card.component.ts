@@ -15,7 +15,7 @@ import {
   wordCitedParams,
 } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { FiscalEnvironmentValue, FiscalSubmissionStatus, isOneOf } from '@virtex/shared/types';
+import { FiscalEnvironmentValue, FiscalSubmissionStatus, isOneOf, isKeyOf } from '@virtex/shared/types';
 import {
   AuthorityStatus,
   AuthoritySuspension,
@@ -201,7 +201,7 @@ export class AuthorityConductCardComponent implements OnInit {
   reasonOf(row: SubmissionForReview): string {
     if (row.notice?.messageKey) return this.noticeText(row.notice);
     if (row.lastError === 'einvoicing.document_refused_by_regime_rules') return this.translate.instant('settings.fiscal.authority.reason_refused');
-    if (row.lastError && /^einvoicing\.[a-z_.]+$/.test(row.lastError)) return this.translate.instant(row.lastError);
+    if (isKeyOf('einvoicing', row.lastError)) return this.translate.instant(row.lastError);
     const said = this.saidOf(row.authorityMessages, row.messages);
     const last = said[said.length - 1];
     if (last) return wordAuthorityMessage(this.translate, last, this.locale.language()).text;

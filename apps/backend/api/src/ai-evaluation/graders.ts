@@ -2,6 +2,7 @@
  * How an AI answer is scored against a case. Pure functions: they run in every CI build (on the
  * cases' own fixtures) and in the evaluation run (on what the model answered).
  */
+import { writtenNumbers } from '../app/ai/gateway/written-numbers';
 
 export interface Grade {
   pass: boolean;
@@ -56,21 +57,7 @@ export function languageOf(text: string): 'es' | 'en' | 'pt' | null {
 
 /** Every number written in a text, read either way ("1.500,25" and "1,500.25" are both 1500.25). */
 export function numbersIn(text: string): number[] {
-  const found: number[] = [];
-  for (const raw of text.match(/\d[\d.,]*\d|\d/g) ?? []) {
-    const lastDot = raw.lastIndexOf('.');
-    const lastComma = raw.lastIndexOf(',');
-    const decimal = Math.max(lastDot, lastComma);
-    const tail = decimal >= 0 ? raw.length - decimal - 1 : 0;
-    // A separator followed by exactly three digits and nothing else is a thousands separator.
-    const isDecimal = decimal >= 0 && tail !== 3;
-    const digits = isDecimal
-      ? raw.slice(0, decimal).replace(/[.,]/g, '') + '.' + raw.slice(decimal + 1)
-      : raw.replace(/[.,]/g, '');
-    const value = Number(digits);
-    if (Number.isFinite(value)) found.push(value);
-  }
-  return found;
+  return writtenNumbers(text).map(({ value }) => value);
 }
 
 /** Whether a text states a number (written in any customary way, or rounded as people do). */

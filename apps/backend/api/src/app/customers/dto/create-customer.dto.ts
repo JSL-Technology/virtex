@@ -1,10 +1,8 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsInt,
-  IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -15,7 +13,8 @@ import {
   Min,
 } from 'class-validator';
 import { CustomerStatus, TaxpayerType } from '@virtex/shared/types';
-import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
+import { IsCountryCode, IsEmailAddress, IsPhoneLike } from '../../common/validators/formats';
+import { BlankToUndefined } from '../../common/transformers/blank-to-undefined.transformer';
 
 export class CreateCustomerDto {
   @BlankToUndefined()
@@ -38,7 +37,7 @@ export class CreateCustomerDto {
    * it. See the `CustomerContactOptional` migration.
    */
   @BlankToUndefined()
-  @IsEmail()
+  @IsEmailAddress()
   @IsOptional()
   email?: string;
 
@@ -79,7 +78,7 @@ export class CreateCustomerDto {
    * An exporter's customers are abroad by definition. Defaults to the tenant's country.
    */
   @BlankToUndefined()
-  @IsISO31661Alpha2()
+  @IsCountryCode()
   @IsOptional()
   identityDocumentCountry?: string;
 
@@ -129,8 +128,8 @@ export class CreateCustomerDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   postalCode?: string;
 
-  @IsString()
-  @IsNotEmpty()
+  /** ISO 3166-1 alpha-2. It decides which identifier is asked for and what the DGII is told about a foreign buyer. */
+  @IsCountryCode()
   country: string;
 
   /** The terms as they are printed on the document: "Neto 30", "Contado". */

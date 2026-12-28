@@ -8,6 +8,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
 import { Observable, merge, tap, of, map } from 'rxjs';
 import { PriceListsService } from '../../../masters/data/price-lists.service';
+import { addDays } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
@@ -207,7 +208,7 @@ export class QuoteFormPage implements OnInit {
   protected readonly identity = (code: string): string => code;
 
   ngOnInit(): void {
-    const today = isoToday();
+    const today = this.locale.today();
     this.form = this.fb.group(
       {
         customerId: ['', [Validators.required]],
@@ -608,15 +609,4 @@ export class QuoteFormPage implements OnInit {
     this.form.markAsPristine();
     this.tab?.markClean();
   }
-}
-
-function isoToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now.getDate()}`.padStart(2, '0')}`;
-}
-
-function addDays(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
 }

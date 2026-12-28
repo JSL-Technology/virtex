@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isDigestText, isPlainName } from '@virtex/shared/formats';
 import { Environment } from '../config/environment';
 import { createHmac, hkdfSync, timingSafeEqual } from 'crypto';
 import { isObjectKey } from './object-keys';
@@ -98,7 +99,7 @@ export class StorageLinks {
    */
   resolve(token: unknown, expires: unknown, signature: unknown, now: number = Date.now()): ResolvedLink {
     if (typeof token !== 'string' || typeof expires !== 'string' || typeof signature !== 'string') return { status: 'invalid' };
-    if (!/^[A-Za-z0-9_-]{1,700}$/.test(token) || !/^\d{1,12}$/.test(expires) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) {
+    if (!isPlainName(token, 700) || !/^\d{1,12}$/.test(expires) || !isDigestText(signature)) {
       return { status: 'invalid' };
     }
     const storageKey = Buffer.from(token, 'base64url').toString('utf8');

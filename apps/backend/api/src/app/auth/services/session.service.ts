@@ -10,6 +10,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
 import * as ipaddr from 'ipaddr.js';
 import * as crypto from 'crypto';
+import { DAY_MS } from '@virtex/shared/formats';
 import { ActionType, type ForcedSignOutCause, UserStatus } from '@virtex/shared/types';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -28,6 +29,9 @@ import { AuthConfig } from '../auth.config';
 import { SessionRegistryService } from './session-registry.service';
 import { KeyManagementService } from './key-management.service';
 import { NotFoundError } from '../../i18n/localized.exception';
+
+/** How long a session's token is kept after it expired: what an investigation of a sign-in reads. */
+const EXPIRED_TOKEN_KEPT_MS = 30 * DAY_MS;
 
 @Injectable()
 export class SessionService extends SessionInvalidatorPort {
@@ -855,17 +859,7 @@ export class SessionService extends SessionInvalidatorPort {
 
   private async runTokenCleanup() {
     this.logger.log('Starting expired refresh token cleanup...');
-    const retentionPeriod = 30; // days
-
-    // Ensure UTC consistency for Cron jobs
-    const expirationDate = new Date();
-    expirationDate.setDate(expirationDate.getDate() - retentionPeriod);
-    // Force UTC comparison effectively by ensuring we are consistent.
-    const utcExpiration = new Date(Date.UTC(
-        expirationDate.getFullYear(),
-        expirationDate.getMonth(),
-        expirationDate.getDate()
-    ));
+    const expiredBefore = new Date(Date.now() - EXPIRED_TOKEN_KEPT_MS);
 
     // Optimized: Batched deletion to prevent table locking and transaction log overflow
     const BATCH_SIZE = 1000;
@@ -875,7 +869,7 @@ export class SessionService extends SessionInvalidatorPort {
     // 1. Cleanup Expired Tokens
     do {
       const expiredTokens = await this.refreshTokenRepository.find({
-        where: { expiresAt: LessThan(utcExpiration) },
+        where: { expiresAt: LessThan(expiredBefore) },
         take: BATCH_SIZE,
         select: ['id'], // Only select ID for performance
       });
@@ -897,7 +891,7 @@ export class SessionService extends SessionInvalidatorPort {
     deletedCount = 0;
     do {
       const revokedTokens = await this.refreshTokenRepository.find({
-        where: { isRevoked: true, revokedAt: LessThan(utcExpiration) },
+        where: { isRevoked: true, revokedAt: LessThan(expiredBefore) },
         take: BATCH_SIZE,
         select: ['id'],
       });

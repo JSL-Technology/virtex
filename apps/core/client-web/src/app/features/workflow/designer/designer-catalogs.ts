@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { isIdentifier } from '@virtex/shared/formats';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
 import { eventFieldLabel } from '../data/workflow-labels';
 import {
@@ -73,7 +74,7 @@ export class DesignerCatalogs {
       const action = node.type === 'action' ? node.config?.action : undefined;
       if (action === 'set_variable') {
         const name = String(node.config?.actionParams?.['name'] ?? '').trim();
-        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) add({ name, type: 'string', label: name });
+        if (isIdentifier(name)) add({ name, type: 'string', label: name });
       } else if (action === 'webhook') {
         add({ name: 'webhook.ok', type: 'boolean', label: this.translate.instant('workflow_engine.variable.webhook_ok') });
         add({ name: 'webhook.status', type: 'number', label: this.translate.instant('workflow_engine.variable.webhook_status') });

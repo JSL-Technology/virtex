@@ -12,6 +12,7 @@ import { publicCountryPack } from '../fiscal/public-country-pack';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { CountryParamDto, RequiredCountryQueryDto } from '../../common/dto/country.dto';
 /**
  * Fiscal configuration the signup form needs before anyone has an account.
  *
@@ -45,7 +46,7 @@ export class LocalizationController {
   @Public()
   @SkipThrottle()
   async getIdentityDocumentTypes(
-    @Param('countryCode') countryCode: string,
+    @Param() { countryCode }: CountryParamDto,
     @Query('appliesTo') appliesTo?: IdentityDocumentHolder,
     @Query('usedFor') usedFor?: IdentityDocumentUse,
   ) {
@@ -175,7 +176,7 @@ export class LocalizationController {
   @Get('config/:countryCode')
   @Public()
   @SkipThrottle()
-  async getConfig(@Param('countryCode') countryCode: string) {
+  async getConfig(@Param() { countryCode }: CountryParamDto) {
     return this.localizationService.getPublicCountryConfig(countryCode);
   }
 
@@ -189,7 +190,7 @@ export class LocalizationController {
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async lookupTaxId(@Param('taxId') taxId: string, @Query('country') country: string) {
+  async lookupTaxId(@Param('taxId') taxId: string, @Query() { country }: RequiredCountryQueryDto) {
     return this.localizationService.lookupTaxId(country, taxId);
   }
 }

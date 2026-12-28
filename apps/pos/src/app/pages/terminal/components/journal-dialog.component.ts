@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer, Ban, Search, Undo2, RefreshCw } from 'lucide-angular';
-import { Consent } from '@virtex/shared/types';
+import { Consent, isFiscalNumber } from '@virtex/shared/types';
 import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
@@ -18,9 +18,6 @@ import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 import { ReturnDialogComponent } from './return-dialog.component';
 import { fiscalStandingOf } from '../../../domain/fiscal-standing';
-
-/** A comprobante as printed on a ticket: B02…, E32…, or another market's prefixed number. */
-const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
 
 /**
  * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason, or
@@ -436,7 +433,8 @@ export class JournalDialogComponent {
   /** The query read as a comprobante, when it looks like one. */
   protected readonly lookupNumber = computed(() => {
     const candidate = this.query().trim().toUpperCase();
-    return FISCAL_NUMBER.test(candidate) && candidate.length >= 11 ? candidate : null;
+    // Not eleven digits alone, which is somebody's identity number: every printed number begins with a letter.
+    return isFiscalNumber(candidate) && /^[A-Z]/.test(candidate) && candidate.length >= 11 ? candidate : null;
   });
   /** A comprobante typed that no sale of this shift carries: it may be an earlier shift's. */
   protected readonly lookupAvailable = computed(

@@ -1,6 +1,7 @@
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { UNIT_CATEGORIES, UnitCategory } from '@virtex/shared/types';
+import { IsShortCode } from '../../common/validators/formats';
 
 export class CreateTenantUnitOfMeasureDto {
   /** Short code products carry, e.g. `SC50`. Upper case, letters, digits and hyphens. */
@@ -8,7 +9,7 @@ export class CreateTenantUnitOfMeasureDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(16)
-  @Matches(/^[A-Z0-9][A-Z0-9-]*$/, { message: 'uom.errors.symbol_format' })
+  @IsShortCode({ message: 'uom.errors.symbol_format' })
   symbol: string;
 
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))

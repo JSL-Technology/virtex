@@ -66,7 +66,7 @@ describeWithDb('SSO domain claims', () => {
       ds,
       ds.getRepository(OrganizationDomain),
       ds.getRepository(IdentityProvider),
-      { runOnce: jest.fn() } as never,
+      { runDaily: jest.fn() } as never,
     );
   });
 

@@ -3,8 +3,8 @@ import { Params, Router } from '@angular/router';
 import { readSettingsFragment, settingsFragment } from './settings-address';
 
 /**
- * What a link brought with it for the settings section it opens: the code of an e-mail, the payment
- * the provider sent the person back from.
+ * What a link brought with it: the code of an e-mail, the payment the provider sent the person back
+ * from. For a settings section ({@link take}) or for the screen it opens ({@link takeToken}).
  *
  * It is read once and leaves the address with it, so a reload or a copied address does not repeat it.
  * Through the router, not `history.replaceState`: written behind its back, the router kept the old
@@ -13,6 +13,21 @@ import { readSettingsFragment, settingsFragment } from './settings-address';
 @Injectable({ providedIn: 'root' })
 export class Arrival {
   private readonly router = inject(Router);
+
+  /**
+   * The token of an e-mail that opens a screen: accept an invitation, choose another password, unlock the
+   * account. In the fragment (`#token=…`), which a browser never sends: no server log, proxy or `Referer`
+   * holds it (RFC 3986 §3.5; CWE-598). There is no `?token=` for it to be read from.
+   */
+  takeToken(): string | null {
+    const url = this.router.parseUrl(this.router.url);
+    // The router has already decoded it: read as a query once more, a `+` of the token would be a space.
+    const token = url.fragment?.startsWith('token=') ? url.fragment.slice('token='.length) : '';
+    if (!token) return null;
+    url.fragment = null;
+    void this.router.navigateByUrl(url, { replaceUrl: true });
+    return token;
+  }
 
   /** Takes these values from the address. The ones that did not come are absent. */
   take<K extends string>(...names: readonly K[]): Partial<Record<K, string>> {

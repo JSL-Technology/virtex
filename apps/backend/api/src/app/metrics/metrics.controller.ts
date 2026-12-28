@@ -6,6 +6,7 @@ import { NotFoundError } from '../i18n/localized.exception';
 import { Public } from '../security/decorators/public.decorator';
 import { ClusterGauges } from '../shared/observability/cluster-gauges';
 import { InModule } from '../shared/product-scope/product-scope';
+import { bearerToken } from '../common/http/bearer-token';
 
 /**
  * `GET /metrics` for the scraper, and for nobody else (audit 2026-12-12, operations).
@@ -30,22 +31,10 @@ export class MetricsController extends PrometheusController {
   override async index(@Res({ passthrough: true }) response: unknown, @Headers('authorization') authorization?: string): Promise<string> {
     const token = this.config.get('METRICS_TOKEN')?.trim();
     const presented = bearerToken(authorization);
-    if (!token || !sameSecret(presented, token)) throw new NotFoundError('common.not_found');
+    if (!token || !presented || !sameSecret(presented, token)) throw new NotFoundError('common.not_found');
     await this.clusterGauges.load();
     return super.index(response);
   }
-}
-
-/**
- * The credential of an `Authorization: Bearer …` header, read without a regular expression: the
- * header is the caller's, and a pattern like `\s+(.+)` backtracks on a long run of spaces (CodeQL
- * js/polynomial-redos). Anything longer than a token can be is refused unread.
- */
-function bearerToken(header: string | undefined): string {
-  if (!header || header.length > 512) return '';
-  const value = header.trim();
-  if (value.slice(0, 7).toLowerCase() !== 'bearer ') return '';
-  return value.slice(7).trim();
 }
 
 function sameSecret(a: string, b: string): boolean {

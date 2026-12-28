@@ -1,7 +1,7 @@
 import { StreamableFile } from '@nestjs/common';
 import type { Readable } from 'stream';
+import { fileNameOf } from '@virtex/shared/formats';
 import { inertType } from '@virtex/shared/types';
-import { downloadName } from '../uploads/file-names';
 import type { HttpResponse } from './http.types';
 
 /**
@@ -56,7 +56,7 @@ export type StoredFilePresentation = 'preview' | 'download';
  * line breaks is carried whole and cannot end the header early or add parameters to it.
  */
 export function contentDisposition(kind: 'inline' | 'attachment', fileName: string | null | undefined): string {
-  const name = downloadName(fileName);
+  const name = fileNameOf(fileName);
   // `%` too: some agents percent-decode the plain parameter.
   const fallback = name.replace(/[^\x20-\x7e]|["\\%]/gu, '_');
   const exact = encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);

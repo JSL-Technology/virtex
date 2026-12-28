@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { barcodeOf } from '@virtex/shared/types';
 
 /** The retail symbologies a shop's products carry. QR codes are not product identifiers. */
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
@@ -118,7 +119,7 @@ export class BarcodeScannerComponent implements AfterViewInit, OnDestroy {
   }
 
   protected submitManual(): void {
-    const code = this.manual.replace(/[^0-9A-Za-z-]/g, '');
+    const code = barcodeOf(this.manual);
     if (code) this.emit(code);
   }
 

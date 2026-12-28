@@ -1,6 +1,6 @@
 import { InjectionToken, inject } from '@angular/core';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
-import { CalendarDay } from './calendar';
+import { IsoDate } from '@virtex/shared/formats';
 
 /**
  * Today's calendar date as the company's books read it — in the TENANT's timezone, not the
@@ -11,7 +11,7 @@ import { CalendarDay } from './calendar';
  * run in the evening left out the day it was asked for. Read through a token so a test can stand on
  * a fixed day without faking the clock under Angular and the CDK.
  */
-export const VX_CALENDAR_TODAY = new InjectionToken<() => CalendarDay>('VX_CALENDAR_TODAY', {
+export const VX_CALENDAR_TODAY = new InjectionToken<() => IsoDate>('VX_CALENDAR_TODAY', {
   providedIn: 'root',
   factory: () => {
     const store = inject(LocaleStore);

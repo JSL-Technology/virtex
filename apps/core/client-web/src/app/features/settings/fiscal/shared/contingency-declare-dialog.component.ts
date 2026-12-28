@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DAY_MS } from '@virtex/shared/formats';
 import { FORMAT_PIPES, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import type { FiscalContingencyScopeValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../../core/services/notification';
@@ -7,7 +8,6 @@ import { VxMomentFieldComponent } from '../../../../shared/components/date';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { Contingency, ContingencyOverview, FiscalContingencyService } from '../../data/fiscal-contingency.service';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** The shortest reason the server takes. */
 const MIN_REASON = 3;
 

@@ -16,6 +16,7 @@ import {
 import { AbstractControl, FormGroupDirective } from '@angular/forms';
 import { Subscription, merge } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
+import { readableName } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, ArrowLeft, AlertTriangle, Check, Loader } from 'lucide-angular';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
@@ -236,7 +237,8 @@ export class DraftShellComponent implements AfterContentChecked {
     // account picker): their name in the reader's language, not «Product id» (QA R3-M05).
     const common = COMMON_FIELD_KEYS[(fieldId ?? field).split('.').pop() ?? field];
     if (common && this.hasKey(common)) return this.translate.instant(common);
-    return humanise(field);
+    // El último recurso, legible y nunca una clave cruda: `expenseAccountId` → «Expense account».
+    return readableName(field).replace(/^./, (first) => first.toUpperCase());
   }
 
   private hasKey(key: string): boolean {
@@ -418,11 +420,4 @@ export class DraftShellComponent implements AfterContentChecked {
     //  convertiría un fallo de validación en un formulario que no se puede reenviar.
     afterNextRender(() => this.submitted.set(false), { injector: this.injector });
   }
-}
-
-/** `expenseAccountId` → `Expense account id`: el último recurso, legible y nunca una clave cruda. */
-function humanise(name: string): string {
-  const leaf = name.split('.').pop() ?? name;
-  const words = leaf.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }

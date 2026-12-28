@@ -86,7 +86,6 @@
     "verify:ai-engine-image": "node tools/verify/ai-engine-image.mjs",
     "verify:toolchain-versions": "node --test tools/verify/toolchain-versions.test.mjs && node tools/verify/toolchain-versions.mjs",
     "verify:message-params": "node tools/verify/message-params.mjs",
-    "verify:date-validators": "node tools/verify/date-validators.mjs",
     "verify:package-families": "node tools/verify/package-families.mjs",
     "verify:governance": "node --test tools/ci/verify-governance.test.mjs tools/ci/release-check.test.mjs && node tools/ci/verify-governance.mjs",
     "verify:product-name": "node tools/verify/product-name.mjs",

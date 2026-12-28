@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -8,6 +7,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class CreateProjectTaskDto {
   @IsUUID()
@@ -22,7 +22,7 @@ export class CreateProjectTaskDto {
   @IsOptional()
   assignedToUserId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   dueDate?: string;
 

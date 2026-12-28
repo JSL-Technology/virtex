@@ -1,3 +1,4 @@
+import { comparable, slugOf } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -306,7 +307,7 @@ export class WorkflowListPage {
   });
 
   readonly rows = computed(() => {
-    const q = normalize(this.query());
+    const q = comparable(this.query());
     const status = this.status();
     const trigger = this.trigger();
     return this.all().filter((row) => {
@@ -315,7 +316,7 @@ export class WorkflowListPage {
       if (status === 'pending' && !(row.published && row.draft)) return false;
       if (status === 'inactive' && (row.published || row.draft)) return false;
       if (trigger !== 'all' && row.trigger.mode !== trigger) return false;
-      if (q && !normalize(`${row.name} ${row.description ?? ''} ${row.key} ${this.triggerText(row)}`).includes(q)) return false;
+      if (q && !comparable(`${row.name} ${row.description ?? ''} ${row.key} ${this.triggerText(row)}`).includes(q)) return false;
       return true;
     });
   });
@@ -465,7 +466,7 @@ export class WorkflowListPage {
         };
         saveFile({
           blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
-          fileName: `${fileSlug(full.name) || full.key}-v${full.version}.json`,
+          fileName: `${slugOf(full.name, '-', 80) || full.key}-v${full.version}.json`,
         });
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.load_failed'),
@@ -497,19 +498,4 @@ export class WorkflowListPage {
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.delete_failed'),
     });
   }
-}
-
-function fileSlug(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .slice(0, 80);
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

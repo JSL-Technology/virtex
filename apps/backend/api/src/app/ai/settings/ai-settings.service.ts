@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { monthOfDate, zonedDate } from '@virtex/shared/formats';
 import { Environment } from '../../config/environment';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../../common/events/domain-event';
@@ -170,7 +171,7 @@ export class AiSettingsService {
       if (settings.monthlyBudgetUsd <= 0) return;
       const spent = await this.spend(organizationId);
       const percent = (spent.monthUsd / settings.monthlyBudgetUsd) * 100;
-      const month = new Date().toISOString().slice(0, 7);
+      const month = monthOfDate(zonedDate('UTC', new Date()));
       for (const threshold of BUDGET_THRESHOLDS) {
         if (percent < threshold) break;
         const claimed = (await this.dataSource.query(

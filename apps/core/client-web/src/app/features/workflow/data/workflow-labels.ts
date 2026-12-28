@@ -1,5 +1,12 @@
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey, WorkflowDefinitionStatusValue, WorkflowInstanceStatusValue, WorkflowNodeTypeValue, WorkflowTaskStatusValue } from '@virtex/shared/types';
+import {
+  composeKey,
+  WorkflowDefinitionStatusValue,
+  WorkflowInstanceStatusValue,
+  WorkflowNodeTypeValue,
+  WorkflowTaskStatusValue,
+  isKeyOf,
+} from '@virtex/shared/types';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import {
   type LucideIconData,
@@ -67,7 +74,7 @@ export function eventFieldLabel(translate: TranslateService, name: string, label
  */
 export function runFailureText(translate: TranslateService, error: string | null | undefined, params?: Record<string, unknown>): string {
   if (!error) return '—';
-  if (/^workflow_engine\.[a-z0-9_.]+$/.test(error)) {
+  if (isKeyOf('workflow_engine', error)) {
     return translateOrLiteral(translate, error, params, translate.instant('workflow_engine.runtime.unexpected', { detail: error }));
   }
   return translate.instant('workflow_engine.runtime.unexpected', { detail: error });

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import * as crypto from 'crypto';
+import { isDigestText } from '@virtex/shared/formats';
 import { AtomicCacheService } from '../../cache/atomic-cache.service';
 import { UsersService } from '../../users/users.service';
 import { AuthFacade } from '../auth.facade';
@@ -59,7 +60,7 @@ export class DesktopAuthService {
 
   /** Open a handoff. The `codeChallenge` is the base64url SHA-256 of the desktop's `codeVerifier`. */
   async start(codeChallenge: string): Promise<{ handoffId: string; userCode: string; expiresInMs: number }> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
+    if (!isDigestText(codeChallenge)) {
       // A well-formed S256 challenge is exactly 43 base64url chars. Reject anything else up front.
       throw new BadRequestError('auth.desktop.invalid_challenge');
     }

@@ -8,6 +8,7 @@ import {
 } from '../contracts';
 import { SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
 import { allMarkets, knownMarket, normalizeMarketCode } from '../registry';
+import { alphanumeric } from '../kit/check-digits';
 
 /**
  * Identity documents across the catalogue: which a market issues, how a value is checked and
@@ -101,7 +102,7 @@ export function canonicalize(form: string, value: string): string {
         .join('-');
     case 'alphanumeric':
     default:
-      return value.toUpperCase().replace(/[^0-9A-ZÑ&]/g, '');
+      return alphanumeric(value);
   }
 }
 

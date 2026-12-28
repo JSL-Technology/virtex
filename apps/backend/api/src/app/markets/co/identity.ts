@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Colombia: the identity documents the market issues, and the arithmetic that checks them.
@@ -19,7 +19,7 @@ import { numericOnly } from '../kit/check-digits';
 const NIT_WEIGHTS = [71, 67, 59, 53, 47, 43, 41, 37, 29, 23, 19, 17, 13, 7, 3];
 
 export function isValidColombianNit(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null) return false;
 
   // The verification digit is required, not optional.

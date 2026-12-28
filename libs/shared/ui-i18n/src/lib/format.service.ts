@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, isDevMode } from '@angular/core';
+import { dateFromParts, DAY_MS, isIsoDate, leadingIsoDate, utcDateOf } from '@virtex/shared/formats';
 import {
   DateOrder,
   DateSeparator,
@@ -299,15 +300,14 @@ export class FormatService {
 
     const MINUTE = 60_000;
     const HOUR = 3_600_000;
-    const DAY = 86_400_000;
     const WEEK = 604_800_000;
     const MONTH = 2_629_746_000; // mean Gregorian month
     const YEAR = 31_556_952_000;
 
     if (absolute < MINUTE) return formatter.format(Math.round(deltaMs / 1000), 'second');
     if (absolute < HOUR) return formatter.format(Math.round(deltaMs / MINUTE), 'minute');
-    if (absolute < DAY) return formatter.format(Math.round(deltaMs / HOUR), 'hour');
-    if (absolute < WEEK) return formatter.format(Math.round(deltaMs / DAY), 'day');
+    if (absolute < DAY_MS) return formatter.format(Math.round(deltaMs / HOUR), 'hour');
+    if (absolute < WEEK) return formatter.format(Math.round(deltaMs / DAY_MS), 'day');
     if (absolute < MONTH) return formatter.format(Math.round(deltaMs / WEEK), 'week');
     if (absolute < YEAR) return formatter.format(Math.round(deltaMs / MONTH), 'month');
     return formatter.format(Math.round(deltaMs / YEAR), 'year');
@@ -468,11 +468,9 @@ export class FormatService {
     if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
 
     if (typeof value === 'string' && dateOnly) {
-      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-      if (match) {
-        // Built in UTC and rendered in UTC, so the calendar date survives untouched.
-        return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-      }
+      const date = leadingIsoDate(value);
+      // Built in UTC and rendered in UTC, so the calendar date survives untouched.
+      if (date) return utcDateOf(date);
     }
 
     const parsed = new Date(value);
@@ -489,7 +487,7 @@ export class FormatService {
  * as `YYYY-MM-DD`, which is what makes this unambiguous rather than a heuristic.
  */
 export function isCalendarDate(value: unknown): boolean {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+  return typeof value === 'string' && isIsoDate(value.trim());
 }
 
 /**
@@ -588,20 +586,17 @@ export function parseLocalizedDate(text: string | null | undefined, order: DateO
   if (text === null || text === undefined) return null;
   const value = String(text).trim();
   if (!value) return null;
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
-  const parts = iso ? [iso[1], iso[2], iso[3]] : value.split(/[/\-.\s]+/);
+  const parts = value.split(/[/\-.\s]+/);
   if (parts.length !== 3 || parts.some((part) => !/^\d+$/.test(part))) return null;
-  const effective: DateOrder = iso ? 'YMD' : order;
+  // A year of four digits in front leaves no doubt about the rest, whatever the order in force.
+  const effective: DateOrder = parts[0].length === 4 ? 'YMD' : order;
   const at = (letter: 'D' | 'M' | 'Y') => parts[effective.indexOf(letter)];
   let year = Number(at('Y'));
   const month = Number(at('M'));
   const day = Number(at('D'));
   if (at('Y').length === 2) year += 2000;
   else if (at('Y').length !== 4) return null;
-  if (month < 1 || month > 12 || day < 1) return null;
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return null;
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return dateFromParts(year, month, day);
 }
 
 /** Re-exported so callers can type a locale without importing the contract twice. */

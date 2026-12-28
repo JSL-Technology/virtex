@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { DAY_MS } from '@virtex/shared/formats';
 import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
   BillingInvoice,
@@ -41,7 +42,7 @@ interface SimulatedSessionClaims {
 
 const SESSION_PREFIX = 'sim_cs_';
 /** A simulated session is only valid as long as a real Checkout session would plausibly be. */
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = DAY_MS;
 const DEFAULT_PERIOD_DAYS = 30;
 
 /**
@@ -138,7 +139,7 @@ export class SimulatedPaymentAdapter implements PaymentGateway {
       customerId: this.customerIdFor(claims.pendingRegistrationId ?? claims.organizationId ?? claims.email),
       subscriptionId: `sim_sub_${claims.pendingRegistrationId ?? claims.organizationId}`,
       subscriptionStatus: claims.trialPeriodDays ? 'trialing' : 'active',
-      currentPeriodEnd: new Date(claims.issuedAt + days * 24 * 60 * 60 * 1000),
+      currentPeriodEnd: new Date(claims.issuedAt + days * DAY_MS),
       pendingRegistrationId: claims.pendingRegistrationId,
       planSlug: claims.planSlug,
     };

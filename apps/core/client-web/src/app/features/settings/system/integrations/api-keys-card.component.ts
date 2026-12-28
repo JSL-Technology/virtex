@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DAY_MS } from '@virtex/shared/formats';
 import { API_KEY_EXPIRY_NOTICE_DAYS, composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
@@ -62,7 +63,7 @@ export class ApiKeysCardComponent implements OnInit {
   }
 
   protected expiresSoon(key: ApiKeyView): boolean {
-    return key.status === 'ACTIVE' && !this.replaced(key) && Date.parse(key.expiresAt) - Date.now() < API_KEY_EXPIRY_NOTICE_DAYS * 86_400_000;
+    return key.status === 'ACTIVE' && !this.replaced(key) && Date.parse(key.expiresAt) - Date.now() < API_KEY_EXPIRY_NOTICE_DAYS * DAY_MS;
   }
 
   protected stateLabel(key: ApiKeyView): string {

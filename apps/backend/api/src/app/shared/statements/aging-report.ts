@@ -1,3 +1,4 @@
+import { daysBetween } from '@virtex/shared/formats';
 import { roundAmount, sumAmounts } from '../../common/money';
 
 /**
@@ -70,13 +71,9 @@ export const AGING_BUCKETS: ReadonlyArray<Readonly<Omit<AgingBucket, 'amount'>>>
   { label: '90+', from: 91, to: null },
 ];
 
-const DAY_MS = 86_400_000;
-
 /** Whole days from a document's due date to the cut-off, both calendar dates (`YYYY-MM-DD`). */
 export function daysPastDue(dueDate: string, asOfDate: string): number {
-  const due = new Date(`${dueDate}T00:00:00.000Z`).getTime();
-  const cutoff = new Date(`${asOfDate}T00:00:00.000Z`).getTime();
-  return Math.floor((cutoff - due) / DAY_MS);
+  return daysBetween(dueDate, asOfDate);
 }
 
 /** A party's row with every rung at zero. */

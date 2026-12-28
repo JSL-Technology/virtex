@@ -1,3 +1,4 @@
+import { comparable, slugOf } from '@virtex/shared/formats';
 import { Consent, composeKey, WorkflowNodeType, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -301,13 +302,13 @@ export class WorkflowDesignerPage {
 
   /** Steps matching the search box and the type filter; null when neither is active. */
   readonly matches = computed<Set<string> | null>(() => {
-    const query = normalize(this.searchQuery());
+    const query = comparable(this.searchQuery());
     const types = this.typeFilter();
     if (!query && !types.size) return null;
     const out = new Set<string>();
     for (const node of this.store.nodes()) {
       if (types.size && !types.has(node.type)) continue;
-      if (query && !normalize(`${this.nodeName(node)} ${node.description ?? ''} ${this.nodeMeta(node)}`).includes(query)) continue;
+      if (query && !comparable(`${this.nodeName(node)} ${node.description ?? ''} ${this.nodeMeta(node)}`).includes(query)) continue;
       out.add(node.id);
     }
     return out;
@@ -989,7 +990,7 @@ export class WorkflowDesignerPage {
     saveFile({
       blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
       // Named after what the author calls the process now, not the key minted from its first name.
-      fileName: `${fileSlug(doc.name) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`,
+      fileName: `${slugOf(doc.name, '-', 80) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`,
     });
   }
 
@@ -1249,17 +1250,6 @@ function uniqueName(nodes: WorkflowGraphNode[], base: string): string {
   for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
 }
 
-function fileSlug(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .slice(0, 80);
-}
-
 function groupIssues(issues: WorkflowIssue[], key: 'nodeId' | 'edgeId'): Map<string, WorkflowIssue[]> {
   const out = new Map<string, WorkflowIssue[]>();
   for (const issue of issues) {
@@ -1311,10 +1301,6 @@ function isEditable(target: EventTarget | null): boolean {
     return !['checkbox', 'radio', 'button', 'submit', 'range', 'color'].includes(type);
   }
   return false;
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
 function formatHours(translate: TranslateService, hours: number): string {

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { isUuid } from '@virtex/shared/formats';
 import { MESSAGE_TONES, MessageTone } from '@virtex/shared/types';
 import {
   interpolate,
@@ -9,7 +10,6 @@ import {
 } from '../workflow-engine/contracts/workflow-actions';
 import { CollectionsService } from './collections.service';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * «Payment reminder» as an automatic workflow step, for a company that wants reminders to go out
@@ -64,7 +64,7 @@ export class CollectionsWorkflowActions implements OnModuleInit {
       ],
       run: async (ctx: WorkflowActionContext): Promise<WorkflowActionResult> => {
         const invoiceId = interpolate(String(ctx.params['invoiceId'] ?? ''), ctx.context).trim();
-        if (!UUID.test(invoiceId)) return { outcome: 'skipped', summary: `No invoice id («${invoiceId.slice(0, 60)}»).` };
+        if (!isUuid(invoiceId)) return { outcome: 'skipped', summary: `No invoice id («${invoiceId.slice(0, 60)}»).` };
         const tone = (MESSAGE_TONES as readonly string[]).includes(String(ctx.params['tone'])) ? (ctx.params['tone'] as MessageTone) : 'formal';
         const mode = ctx.params['mode'] === 'send' ? 'send' : 'draft';
 

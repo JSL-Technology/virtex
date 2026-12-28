@@ -1,3 +1,4 @@
+import { DAY_MS } from '@virtex/shared/formats';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -41,7 +42,7 @@ export class PendingRegistrationCleanupService {
    * browser redirect, and they race. Deleting the row the instant the account is created would
    * make the loser of that race fail to find it and report a signup that in fact succeeded.
    */
-  private static readonly COMPLETED_GRACE_MS = 24 * 60 * 60 * 1000;
+  private static readonly COMPLETED_GRACE_MS = DAY_MS;
 
   constructor(
     @InjectRepository(PendingRegistration)

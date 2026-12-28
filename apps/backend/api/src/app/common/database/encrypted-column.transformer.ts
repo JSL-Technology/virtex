@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import { ValueTransformer } from 'typeorm';
+import { isPlainName } from '@virtex/shared/formats';
 import { processEnvironment } from '../../config/environment';
 
 /**
@@ -78,7 +79,7 @@ function keyFor(keyId: string): Buffer {
 function looksEncrypted(value: string): boolean {
   const parts = value.split('.');
   if (parts.length !== 3 && parts.length !== 4) return false;
-  return parts.every((part) => part.length > 0 && /^[A-Za-z0-9_-]+$/.test(part));
+  return parts.every((part) => isPlainName(part));
 }
 
 function seal(plaintext: string): string {

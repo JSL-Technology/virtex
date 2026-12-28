@@ -1,4 +1,5 @@
 import { EntityManager, EntityTarget, In, ObjectLiteral } from 'typeorm';
+import { isIdentifier } from '@virtex/shared/formats';
 import { NotFoundError } from '../../i18n/localized.exception';
 
 /**
@@ -53,12 +54,12 @@ export async function assertTenantOwns<T extends ObjectLiteral>(
   }
 
   let found: number;
-  if (typeof entity === 'string' && /^[a-z_][a-z0-9_]*$/.test(entity)) {
+  if (typeof entity === 'string' && isIdentifier(entity)) {
     // A table of ANOTHER module, named rather than imported: importing its entity is exactly the
     // cross-module coupling `verify:boundaries` forbids. The name is a code constant, never input;
     // the pattern above refuses anything that is not a plain identifier.
     const column = options.tenantColumn ?? 'organization_id';
-    if (!/^[a-z_][a-z0-9_]*$/.test(column)) throw new Error(`Invalid tenant column: ${column}`);
+    if (!isIdentifier(column)) throw new Error(`Invalid tenant column: ${column}`);
     const [row] = await manager.query(
       `SELECT COUNT(*)::int AS n FROM "${entity}" WHERE id = ANY($1::uuid[]) AND "${column}" = $2`,
       [wanted, organizationId],

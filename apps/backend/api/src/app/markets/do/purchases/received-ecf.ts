@@ -1,3 +1,4 @@
+import { dateFromDayFirst } from '@virtex/shared/formats';
 import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 import type { ReceivedDocumentLine, ReceivedDocumentReading } from '../../contracts';
 import { allocate, roundAmount, roundUnitPrice } from '../../kit/money';
@@ -117,8 +118,8 @@ export function readReceivedEcf(
       section(xml, 'InformacionReferencia') ?? '',
       'NCFModificado',
     ),
-    issueDate: isoDate(text(issuer, 'FechaEmision')),
-    dueDate: isoDate(text(idDoc, 'FechaLimitePago')),
+    issueDate: dateFromDayFirst(text(issuer, 'FechaEmision')),
+    dueDate: dateFromDayFirst(text(idDoc, 'FechaLimitePago')),
     currencyCode: 'DOP',
     paymentMethodCode: paymentForm(idDoc),
     lines,
@@ -265,14 +266,6 @@ function amount(value: string | null): number | null {
 function percent(value: string | null): number | null {
   const parsed = amount(value);
   return parsed === null ? null : parsed / 100;
-}
-
-/** `DD-MM-YYYY` → `YYYY-MM-DD`, or null. */
-function isoDate(value: string | null): string | null {
-  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value ?? '');
-  if (!match) return null;
-  const iso = `${match[3]}-${match[2]}-${match[1]}`;
-  return Number.isNaN(Date.parse(iso)) ? null : iso;
 }
 
 function round2(value: number): number {

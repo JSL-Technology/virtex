@@ -7,6 +7,7 @@ import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity'
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, sequenceOfFiscalNumber, validateTaxId } from '../../markets';
+import { toIsoDate } from '../../common/dates';
 
 /** A document's submission, locked, and why the authority holds no valid document for it. */
 export interface LockedUnreceived {
@@ -110,8 +111,7 @@ export class FiscalRejectionService {
   ): boolean {
     if (cause === UnreceivedCause.REJECTED && submission.sequenceConsumed !== false) return false;
     if (!expiresOn) return true;
-    const expiry = typeof expiresOn === 'string' ? expiresOn.slice(0, 10) : expiresOn.toISOString().slice(0, 10);
-    return expiry >= today;
+    return toIsoDate(expiresOn) >= today;
   }
 
   /** The attempt, kept as it was sent and answered — or refused — before the submission is reused. */

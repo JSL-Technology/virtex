@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../../core/services/auth';
 import { TranslateService } from '@ngx-translate/core';
@@ -16,6 +16,7 @@ import { PasswordStrengthComponent } from '../../../../shared/components/passwor
 import { BrandLogo } from '../../../../shared/components/brand-logo/brand-logo';
 import { passwordErrorKey, samePasswordValidator, strongPasswordValidator } from '../../../../shared/validators/password.validator';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { Arrival } from '../../../../core/navigation/arrival';
 
 @Component({
   selector: 'app-reset-password-page',
@@ -39,7 +40,7 @@ export class ResetPasswordPage implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  private readonly arrival = inject(Arrival);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
   public languageService = inject(LanguageService);
@@ -64,15 +65,8 @@ export class ResetPasswordPage implements OnInit {
   requiresTwoFactor = false;
 
   ngOnInit(): void {
-    // H4/H-12 FIX: Read token exclusively from the URL fragment (#token=...) so it is never
-    // sent to the server or stored in browser history/logs/Referer (RFC 3986 §3.5; CWE-598).
-    // Clear the fragment from the address bar immediately. No ?token= query fallback.
-    const fragment = this.route.snapshot.fragment ?? '';
-    const match = fragment.match(/(?:^|&)token=([^&]+)/);
-    this.token = match ? decodeURIComponent(match[1]) : null;
-    if (this.token) {
-      history.replaceState(null, '', location.pathname + location.search);
-    } else {
+    this.token = this.arrival.takeToken();
+    if (!this.token) {
       this.errorMessage = this.translate.instant('reset_password.errors.invalid_token');
     }
 

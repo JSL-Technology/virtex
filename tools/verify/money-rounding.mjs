@@ -59,7 +59,7 @@ const SANCTIONED = [
   },
   {
     file: join('apps', 'backend', 'api', 'src', 'app', 'ai', 'gateway', 'ai-gateway.service.ts'),
-    contains: 'Math.round(n * 100)',
+    contains: 'const cents = (value: number)',
     why:
       'A lookup key matching the figures quoted by a generated answer against the facts it was ' +
       'given; nothing is stored or shown. It must not throw on an arbitrary number in free text, ' +

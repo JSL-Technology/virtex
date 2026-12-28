@@ -1,4 +1,5 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
+import { isIsoDate } from '@virtex/shared/formats';
 import { roundTyped } from '@virtex/shared/money';
 import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 
@@ -98,7 +99,7 @@ export function quoteRequestOf(
   fiscalAttributes: Record<string, string> | undefined,
   withholdingApplies: boolean,
 ): VendorBillQuoteRequest | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.date ?? '')) return null;
+  if (!isIsoDate(value.date)) return null;
   const own = selfIssuedTypeOf(value);
   return {
     date: value.date,

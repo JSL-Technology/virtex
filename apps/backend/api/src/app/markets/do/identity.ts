@@ -1,7 +1,7 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
+import { digitsOf } from '@virtex/shared/formats';
 import { isValidDominicanTaxId } from '@virtex/shared/ecf';
-import { numericOnly } from '../kit/check-digits';
 import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
 
 /**
@@ -19,7 +19,7 @@ export { isValidDominicanTaxId };
  * Proveedores Informales»), so both the E41 and the 606 ask it.
  */
 export function isPersonalDominicanTaxId(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   return digits !== null && isValidDominicanTaxId(digits) && (digits.length === 11 || digits.startsWith('5'));
 }
 
@@ -30,7 +30,7 @@ export function isPersonalDominicanTaxId(value: string): boolean {
  * accepts both.
  */
 const dominicanOfLength = (length: number): ChecksumAlgorithm =>
-  (value) => (numericOnly(value) ?? '').length === length && isValidDominicanTaxId(value);
+  (value) => (digitsOf(value) ?? '').length === length && isValidDominicanTaxId(value);
 
 const DOCUMENTS: readonly MarketIdentityDocument[] = [
   {

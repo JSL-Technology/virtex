@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
-import { safeFileName } from '../common/uploads/file-names';
+import { fileNameOf } from '@virtex/shared/formats';
 import type { SkippedInboundAttachment } from './entities/inbound-message.entity';
 
 /**
@@ -139,13 +139,13 @@ export function parseInboundMail(body: unknown): ParsedInboundMail {
     (item): item is Record<string, unknown> => !!item && typeof item === 'object',
   );
   for (const entry of entries.slice(0, MAX_EXAMINED_ATTACHMENTS)) {
-    const fileName = safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined);
+    const fileName = fileNameOf(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined, 'last');
     const content = typeof entry['contentBase64'] === 'string' ? entry['contentBase64'] : '';
     attachments.push({ fileName, buffer: Buffer.from(content, 'base64') });
   }
   // Named, as far as a list a person reads goes; never decoded.
   for (const entry of entries.slice(MAX_EXAMINED_ATTACHMENTS, 2 * MAX_EXAMINED_ATTACHMENTS)) {
-    skipped.push({ fileName: safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined), reason: 'count' });
+    skipped.push({ fileName: fileNameOf(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined, 'last'), reason: 'count' });
   }
   return {
     recipients,

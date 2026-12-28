@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, CheckCircle, AlertCircle, Loader } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth';
 import { AppError } from '../../../core/services/error-handler.service';
 import { LanguageService } from '../../../core/services/language';
 import { BrandLogo } from '../../../shared/components/brand-logo/brand-logo';
+import { Arrival } from '../../../core/navigation/arrival';
 
 /**
  * Where the lockout email's link lands (QA C-09).
@@ -24,8 +25,7 @@ import { BrandLogo } from '../../../shared/components/brand-logo/brand-logo';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UnlockAccountPage implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly arrival = inject(Arrival);
   private readonly auth = inject(AuthService);
   readonly languageService = inject(LanguageService);
 
@@ -38,12 +38,7 @@ export class UnlockAccountPage implements OnInit {
   readonly errorKey = signal<string>('auth.unlock_link_invalid_or_expired');
 
   ngOnInit(): void {
-    const fragment = this.route.snapshot.fragment ?? '';
-    const match = fragment.match(/(?:^|&)token=([^&]+)/);
-    const token = match ? decodeURIComponent(match[1]) : null;
-    // Out of the address bar and the history entry before anything else happens.
-    void this.router.navigate([], { relativeTo: this.route, fragment: undefined, replaceUrl: true });
-
+    const token = this.arrival.takeToken();
     if (!token) {
       this.errorKey.set('login.unlock.missing_token');
       this.state.set('error');

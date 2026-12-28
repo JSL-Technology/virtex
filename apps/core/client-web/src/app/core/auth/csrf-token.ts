@@ -1,3 +1,5 @@
+import { csrfTokenIn } from '@virtex/shared/types';
+
 /**
  * The CSRF token this browser holds, or null.
  *
@@ -14,14 +16,6 @@
  * interceptor already read the cookie itself for that reason; logout did not, and quietly lost
  * its keepalive path in every deployment as a result. One reader, used by everything.
  */
-import { CSRF_COOKIE_NAMES } from '@virtex/shared/types';
 export function readCsrfCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  for (const name of CSRF_COOKIE_NAMES) {
-    const match = document.cookie.match(
-      new RegExp(`(?:^|;\\s*)${name.replace(/[-[\]/{}()*+?.\\^$|]/g, '\\$&')}=([^;]*)`),
-    );
-    if (match) return decodeURIComponent(match[1]);
-  }
-  return null;
+  return typeof document === 'undefined' ? null : csrfTokenIn(document.cookie);
 }

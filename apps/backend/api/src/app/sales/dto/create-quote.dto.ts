@@ -2,18 +2,17 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 /**
  * One quoted line. The same shape and limits as an invoice line, because it becomes one: a
@@ -72,16 +71,15 @@ export class CreateQuoteDto {
   @IsOptional()
   opportunityId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   issueDate: string;
 
   /** Valid until. Checked against `issueDate` by the service. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   expiryDate: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsNumber({ maxDecimalPlaces: 6 })

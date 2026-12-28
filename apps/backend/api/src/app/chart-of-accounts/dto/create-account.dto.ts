@@ -85,7 +85,7 @@ export class CreateAccountDto {
    * ledger account takes only dollars, a peso one only pesos). Null: lines in any currency.
    */
   @IsOptional()
-  @Matches(/^[A-Z]{3}$/, { message: 'validation.constraints.currency_code' })
+  @Matches(/^[A-Z]{3}$/, { message: 'validation.constraints.is_currency_code' })
   currency?: string | null;
 
   /**
