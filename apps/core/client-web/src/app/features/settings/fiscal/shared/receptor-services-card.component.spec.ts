@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ReceptorServicesCardComponent } from './receptor-services-card.component';
 import { ReceptorServices } from '../../data/fiscal-settings.service';
+import { AuthService } from '../../../../core/services/auth';
+import { authServiceMock } from '../../../../../testing/service-mocks';
 import { environment } from '../../../../../environments/environment';
 
 /**
@@ -24,9 +26,10 @@ describe('ReceptorServicesCardComponent', () => {
     commercialApprovalUrl: `${base}/fe/aprobacioncomercial/api/ecf`,
   };
 
-  const create = (answer: ReceptorServices | null, readonly = false) => {
+  const create = (answer: ReceptorServices | null, held = ['taxes:edit']) => {
+    TestBed.overrideProvider(AuthService, { useValue: authServiceMock({ user: { id: 'u1' }, permissions: held }) });
     fixture = TestBed.createComponent(ReceptorServicesCardComponent);
-    fixture.componentRef.setInput('readonly', readonly);
+    httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     httpMock.expectOne(servicesUrl).flush(answer);
     fixture.detectChanges();
@@ -37,7 +40,6 @@ describe('ReceptorServicesCardComponent', () => {
       imports: [ReceptorServicesCardComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
-    httpMock = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpMock.verify());
@@ -66,7 +68,7 @@ describe('ReceptorServicesCardComponent', () => {
   });
 
   it('cannot be changed without the edit permission', () => {
-    create(services, true);
+    create(services, ['taxes:view']);
     expect((fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement).disabled).toBe(true);
   });
 });

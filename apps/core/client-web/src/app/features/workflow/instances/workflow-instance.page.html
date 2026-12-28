@@ -1,9 +1,9 @@
-@if (loading()) {
+@if (detailRead.state() === 'loading') {
   <div class="wri-state" role="status" aria-live="polite">{{ 'workflow_engine.loading' | translate }}</div>
-} @else if (error(); as message) {
+} @else if (detailRead.error(); as message) {
   <div class="wri-state wri-state--error" role="alert">
     <p>{{ message }}</p>
-    <button type="button" class="secondary-button" (click)="load(id())">{{ 'workflow_engine.retry' | translate }}</button>
+    <button type="button" class="secondary-button" (click)="detailRead.load()">{{ 'workflow_engine.retry' | translate }}</button>
   </div>
 } @else if (detail(); as d) {
   @let run = d.instance;
@@ -21,29 +21,25 @@
         <span class="wri__meta">{{ 'workflow_engine.version' | translate: { version: run.definitionVersion } }}</span>
         @if (run.subject?.label) {
           <span class="wri__subject">
-            @if (run.subject?.route) {
-              <a [routerLink]="link(run.subject!.route!)">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-            } @else {
-              {{ run.subject?.label }}
-            }
+            <a [appRecordLink]="run.subject">{{ run.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
           </span>
         }
       </div>
       <div class="wri__actions">
-        <button type="button" class="secondary-button wri__button" (click)="toggleReplay()" [attr.aria-pressed]="replayCursor() !== null">
+        <button type="button" class="secondary-button" (click)="toggleReplay()" [attr.aria-pressed]="replayCursor() !== null">
           <lucide-icon [img]="replayCursor() === null ? PlayIcon : PauseIcon" [size]="16" aria-hidden="true" />
           {{ (replayCursor() === null ? 'workflow_engine.instance.replay' : 'workflow_engine.instance.stop_replay') | translate }}
         </button>
-        <button type="button" class="wri__icon" (click)="load(id())" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
+        <button type="button" class="icon-button" (click)="detailRead.load()" [attr.aria-label]="'workflow_engine.instance.refresh' | translate" [title]="'workflow_engine.instance.refresh' | translate">
           <lucide-icon [img]="RefreshIcon" [size]="16" />
         </button>
         @if (canRun() && run.status === 'FAILED') {
-          <button type="button" class="primary-button wri__button" [disabled]="busy()" (click)="retry()">
+          <button type="button" class="primary-button" [disabled]="busy()" (click)="retry()">
             <lucide-icon [img]="RetryIcon" [size]="16" aria-hidden="true" /> {{ 'workflow_engine.instance.retry' | translate }}
           </button>
         }
         @if (canRun() && run.status === 'RUNNING') {
-          <button type="button" class="secondary-button wri__button wri__button--danger" [disabled]="busy()" (click)="cancel()">
+          <button type="button" class="danger-button" [disabled]="busy()" (click)="cancel()">
             <lucide-icon [img]="CancelIcon" [size]="16" aria-hidden="true" /> {{ 'workflow_engine.cancel_run' | translate }}
           </button>
         }
@@ -126,7 +122,7 @@
               <section class="wri__section">
                 <h3>{{ 'workflow_engine.instance.tasks' | translate }}</h3>
                 @if (!d.tasks.length) {
-                  <p class="wri__muted">{{ 'workflow_engine.no_open_tasks' | translate }}</p>
+                  <p class="wri__muted">{{ 'workflow_engine.no_open_tasks' | vxNone }}</p>
                 } @else {
                   <ul class="wri__tasks">
                     @for (task of d.tasks; track task.id) {
@@ -176,7 +172,7 @@
             }
             @case ('data') {
               @if (!facts().length) {
-                <p class="wri__muted">{{ 'workflow_engine.instance.no_data' | translate }}</p>
+                <p class="wri__muted">{{ 'workflow_engine.instance.no_data' | vxNone }}</p>
               } @else {
                 @for (group of ['data', 'steps', 'system']; track group) {
                   @let items = factsIn(group);

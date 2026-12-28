@@ -1,5 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '@virtex/shared/formats';
+import { InvoiceStatus, type DraftFigures } from '@virtex/shared/types';
 import {
   CopilotToolContext,
   CopilotToolRegistry,
@@ -11,8 +13,8 @@ import {
 import { PERMISSIONS } from '../shared/permissions';
 import { InvoicesService } from './invoices.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { InvoiceStatus } from './entities/invoice.entity';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 const LINE = s.object({
   product_id: s.nullable(s.string('Product id from search_products; null for a free-text line')),
@@ -148,6 +150,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
               customerName: customer,
               issueDate: dto.issueDate,
               dueDate: dto.dueDate,
+              currency: await organizationBaseCurrency(this.dataSource.manager, ctx.organizationId),
               subtotal: computed.subtotal,
               tax: computed.tax,
               total: computed.total,
@@ -157,13 +160,13 @@ export class InvoicesCopilotTools implements OnModuleInit {
                 subtotal: line.subtotal,
                 tax: line.taxAmount,
               })),
-            },
+            } satisfies DraftFigures,
           };
         },
         commit: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
           const invoice = await this.invoices.create(dto, ctx.organizationId, ctx.user.id);
-          return { id: invoice.id, entityType: 'invoice', link: `/invoices/${invoice.id}`, label: invoice.invoiceNumber ?? '' };
+          return { id: invoice.id, entityType: 'invoice', label: invoice.invoiceNumber ?? '' };
         },
       },
     );
@@ -181,7 +184,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
         [String(input['customer_id']), ctx.organizationId],
       );
       const days = Number(terms?.customer ?? terms?.company ?? 0);
-      dueDate = new Date(Date.parse(issueDate) + Math.max(0, days) * 86_400_000).toISOString().slice(0, 10);
+      dueDate = addDays(issueDate, Math.max(0, days));
     }
     const lines = Array.isArray(input['lines']) ? (input['lines'] as Array<Record<string, unknown>>) : [];
     return asValidDto(CreateInvoiceDto, {

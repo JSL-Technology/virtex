@@ -1,3 +1,4 @@
+import { comparable } from '@virtex/shared/formats';
 import type { MarketReturnFiling, ReturnDataset } from '../../contracts';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
@@ -64,10 +65,7 @@ export const annulled608: MarketReturnFiling = {
  * and a cancellation as `05` («Cambio de productos»).
  */
 export function annulmentCode(reason: string | null | undefined): string | null {
-  const text = (reason ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  const text = comparable(reason ?? '');
   const rules: ReadonlyArray<[RegExp, string]> = [
     [/deterior/, '01'],
     [/error(es)? de impresion/, '02'],

@@ -6,7 +6,6 @@
 <div
   #field
   class="vx-select__field"
-  [class.vx-select__field--open]="panelOpen()"
   [class.vx-select__field--invalid]="controlInvalid()"
   [class.vx-select__field--disabled]="isDisabled()"
 >
@@ -33,7 +32,7 @@
     [disabled]="isDisabled()"
     [value]="text()"
     [attr.title]="text() || null"
-    [attr.placeholder]="placeholderKey() | translate"
+    [attr.placeholder]="(unread() ? 'shared.select.unread' : placeholderKey()) | translate"
     (input)="onInput($event)"
     (keydown)="onKeydown($event)"
     (focus)="onFocus()"
@@ -138,7 +137,7 @@
                   [class.is-selected]="isSelected(option)"
                   [class.is-disabled]="isOptionDisabled(option)"
                   [style.height.px]="rowHeight()"
-                  [attr.title]="displayWith()(option)"
+                  [attr.title]="display()(option)"
                   (click)="selectOption(option)"
                   (mouseenter)="activeIndex.set(i)"
                 >
@@ -153,9 +152,9 @@
                       }"
                     ></ng-container>
                   } @else {
-                    <span class="vx-select__label">{{ displayWith()(option) }}</span>
-                    @if (describeWith(); as describe) {
-                      @if (describe(option); as description) {
+                    <span class="vx-select__label">{{ display()(option) }}</span>
+                    @if (describe(); as detail) {
+                      @if (detail(option); as description) {
                         <span class="vx-select__description">{{ description }}</span>
                       }
                     }
@@ -163,6 +162,10 @@
                 </div>
               </div>
             </cdk-virtual-scroll-viewport>
+            @if (hasMore()) {
+              <!-- Lo listado es el principio. Sin decirlo, lo que no se ve parece no existir. -->
+              <p class="vx-select__more" role="presentation">{{ 'shared.select.more' | translate }}</p>
+            }
           } @else {
             <p class="vx-select__message" role="presentation">
               {{ emptyLabelKey() | translate: { query: query() } }}

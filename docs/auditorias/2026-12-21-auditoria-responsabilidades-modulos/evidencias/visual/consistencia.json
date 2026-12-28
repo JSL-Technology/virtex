@@ -1,0 +1,7545 @@
+[
+ {
+  "ruta": "/reports/data-quality",
+  "modulo": "Análisis",
+  "menu": "Calidad de datos",
+  "clase": "LIST",
+  "titulo": "Calidad de datos",
+  "ms": 2160,
+  "encabezado": "Calidad de datos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/data-quality/duplicates?status=OPEN&limit=100",
+    "estado": 200,
+    "bytes": 71,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/anomalies",
+  "modulo": "Análisis",
+  "menu": "Anomalías",
+  "clase": "LIST",
+  "titulo": "Anomalías",
+  "ms": 2255,
+  "encabezado": "Anomalías",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/status",
+    "estado": 200,
+    "bytes": 271,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/anomalies/last-run",
+    "estado": 200,
+    "bytes": 157,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/anomalies?status=OPEN&limit=25&offset=0",
+    "estado": 200,
+    "bytes": 36,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/profitability-by-product",
+  "modulo": "Análisis",
+  "menu": "Rentabilidad por producto",
+  "clase": "OVERVIEW",
+  "titulo": "Rentabilidad por producto",
+  "ms": 2435,
+  "encabezado": "Rentabilidad por producto",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/reports/profitability/by-product?startDate=2026-01-01&endDate=2026-12-21",
+    "estado": 200,
+    "bytes": 363,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/manager-report",
+  "modulo": "Análisis",
+  "menu": "Informe del gerente",
+  "clase": "OVERVIEW",
+  "titulo": "Informe del gerente",
+  "ms": 2439,
+  "encabezado": "Informe del gerente",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 16,
+  "margen_der": 16,
+  "encabezado_izq": 16,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/reports/manager",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/profitability-by-customer",
+  "modulo": "Análisis",
+  "menu": "Rentabilidad por cliente",
+  "clase": "OVERVIEW",
+  "titulo": "Rentabilidad por cliente",
+  "ms": 1728,
+  "encabezado": "Rentabilidad por cliente",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/reports/profitability/by-customer?startDate=2026-01-01&endDate=2026-12-21",
+    "estado": 200,
+    "bytes": 380,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/datasheets",
+  "modulo": "Hojas de datos",
+  "menu": "DataSheets",
+  "clase": "LIST",
+  "titulo": "Hojas de datos",
+  "ms": 1851,
+  "encabezado": "DataSheets",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo libro",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/datasheets",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/relationship-map",
+  "modulo": "Análisis",
+  "menu": "Mapa de relaciones",
+  "clase": "CANVAS",
+  "titulo": "Mapa de relaciones",
+  "ms": 1831,
+  "encabezado": "Mapa de relaciones",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 227,
+  "margen_der": 227,
+  "encabezado_izq": 491,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/relationship-map/types",
+    "estado": 200,
+    "bytes": 2027,
+    "filas": 18,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounts-payable",
+  "modulo": "Compras",
+  "menu": "Facturas",
+  "clase": "LIST",
+  "titulo": "Facturas de proveedor",
+  "ms": 1961,
+  "encabezado": "Facturas de proveedor",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva factura",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/inbound-mail/bills/messages?status=RECEIVED,PROCESSING,NEEDS_REVIEW,FAILED,REJECTED,PROCESSED",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounts-payable",
+    "estado": 200,
+    "bytes": 3362,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounts-payable/payments",
+  "modulo": "Compras",
+  "menu": "Pagos a proveedores",
+  "clase": "LIST",
+  "titulo": "Pagos a proveedores",
+  "ms": 1245,
+  "encabezado": "Pagos a proveedores",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Registrar pago",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/bank-accounts",
+    "estado": 200,
+    "bytes": 1336,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/vendor-payments?page=1&limit=50",
+    "estado": 200,
+    "bytes": 52,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounts-payable/debit-notes",
+  "modulo": "Compras",
+  "menu": "Notas de débito",
+  "clase": "LIST",
+  "titulo": "Notas de débito",
+  "ms": 1561,
+  "encabezado": "Notas de débito a proveedores",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva nota de débito",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/vendor-debit-notes?page=1&limit=50",
+    "estado": 200,
+    "bytes": 52,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounts-payable/received",
+  "modulo": "Compras",
+  "menu": "Documentos electrónicos recibidos",
+  "clase": "LIST",
+  "titulo": "Documentos electrónicos recibidos",
+  "ms": 1544,
+  "encabezado": "Documentos electrónicos recibidos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 262,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounts-payable/received-documents",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/contacts/suppliers",
+  "modulo": "Compras",
+  "menu": "Proveedores",
+  "clase": "LIST",
+  "titulo": "Proveedores",
+  "ms": 1740,
+  "encabezado": "Proveedores",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo proveedor",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/suppliers",
+    "estado": 200,
+    "bytes": 506,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/orders",
+  "modulo": "Compras",
+  "menu": "Órdenes de compra",
+  "clase": "LIST",
+  "titulo": "Órdenes de compra",
+  "ms": 1254,
+  "encabezado": "Órdenes de compra",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva orden",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/orders?page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 1351,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/landed-costs",
+  "modulo": "Compras",
+  "menu": "Costos de importación",
+  "clase": "LIST",
+  "titulo": "Costos de importación",
+  "ms": 1436,
+  "encabezado": "Costos de importación",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 23,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Aplicar",
+   "zona": "medio-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/landed-costs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/landed-costs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/receipts?status=POSTED&limit=50",
+    "estado": 200,
+    "bytes": 52,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/receipts",
+  "modulo": "Compras",
+  "menu": "Recepciones",
+  "clase": "LIST",
+  "titulo": "Recepciones",
+  "ms": 1722,
+  "encabezado": "Recepciones de mercancía",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva recepción",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/receipts?page=1&limit=50",
+    "estado": 200,
+    "bytes": 52,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/rfqs",
+  "modulo": "Compras",
+  "menu": "Solicitudes de cotización",
+  "clase": "LIST",
+  "titulo": "Solicitudes de cotización",
+  "ms": 1632,
+  "encabezado": "Solicitudes de cotización",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 23,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Crear solicitud",
+   "zona": "medio-izquierda"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/rfqs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/requisitions?page=1&pageSize=100",
+    "estado": 200,
+    "bytes": 914,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/agreements",
+  "modulo": "Compras",
+  "menu": "Acuerdos de compra",
+  "clase": "LIST",
+  "titulo": "Acuerdos de compra",
+  "ms": 1615,
+  "encabezado": "Acuerdos de compra",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 23,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Crear acuerdo",
+   "zona": "abajo-izquierda"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/agreements",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/aging/payables",
+  "modulo": "Compras",
+  "menu": "Antigüedad de saldos",
+  "clase": "OVERVIEW",
+  "titulo": "Antigüedad de cuentas por pagar",
+  "ms": 1203,
+  "encabezado": "Antigüedad de cuentas por pagar",
+  "nivel": "H1",
+  "letra": 30,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 0,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounts-payable/aging?asOfDate=2026-12-22",
+    "estado": 200,
+    "bytes": 393,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/purchasing/requisitions",
+  "modulo": "Compras",
+  "menu": "Requisiciones",
+  "clase": "LIST",
+  "titulo": "Requisiciones de compra",
+  "ms": 1302,
+  "encabezado": "Requisiciones de compra",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva requisición",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/procurement/requisitions?page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 913,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/chart-of-accounts",
+  "modulo": "Contabilidad",
+  "menu": "Plan de cuentas",
+  "clase": "LIST",
+  "titulo": "Catálogo de cuentas",
+  "ms": 1406,
+  "encabezado": "Catálogo de cuentas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva cuenta",
+   "zona": "arriba-derecha"
+  },
+  "filas": 5,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/chart-of-accounts",
+    "estado": 200,
+    "bytes": 100371,
+    "filas": 60,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/journal-entries",
+  "modulo": "Contabilidad",
+  "menu": "Asientos",
+  "clase": "LIST",
+  "titulo": "Asientos contables",
+  "ms": 1402,
+  "encabezado": "Asientos contables",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo asiento",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/journal-entries?page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 6632,
+    "filas": 2,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/general-ledger",
+  "modulo": "Contabilidad",
+  "menu": "Libro: mayor",
+  "clase": "LIST",
+  "titulo": "Libro mayor",
+  "ms": 1188,
+  "encabezado": "Libro mayor",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 23,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Exportar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/daily-journal",
+  "modulo": "Contabilidad",
+  "menu": "Libro: diario",
+  "clase": "LIST",
+  "titulo": "Libro diario",
+  "ms": 1178,
+  "encabezado": "Libro diario",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Exportar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 7,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/chart-of-accounts",
+    "estado": 200,
+    "bytes": 100371,
+    "filas": 60,
+    "con_total": false
+   },
+   {
+    "ruta": "/journal-entries?page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 6632,
+    "filas": 2,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/partner-ledger",
+  "modulo": "Contabilidad",
+  "menu": "Mayor de terceros",
+  "clase": "LIST",
+  "titulo": "Mayor de terceros",
+  "ms": 1324,
+  "encabezado": "Mayor de terceros",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/consolidation",
+  "modulo": "Contabilidad",
+  "menu": "Consolidación del grupo",
+  "clase": "LIST",
+  "titulo": "Consolidación del grupo",
+  "ms": 1400,
+  "encabezado": "Consolidación del grupo",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Consolidar",
+   "zona": "medio-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/consolidation/runs?limit=25",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/entry-templates",
+  "modulo": "Contabilidad",
+  "menu": "Plantillas de asiento",
+  "clase": "LIST",
+  "titulo": "Plantillas de asiento",
+  "ms": 1519,
+  "encabezado": "Plantillas de asiento",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva plantilla",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/journal-entry-templates",
+    "estado": 200,
+    "bytes": 425,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/recurring-entries",
+  "modulo": "Contabilidad",
+  "menu": "Asientos recurrentes",
+  "clase": "LIST",
+  "titulo": "Asientos recurrentes",
+  "ms": 1400,
+  "encabezado": "Asientos recurrentes",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo asiento recurrente",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/recurring-journal-entries",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/dimensions",
+  "modulo": "Contabilidad",
+  "menu": "Dimensiones analíticas",
+  "clase": "LIST",
+  "titulo": "Dimensiones analíticas",
+  "ms": 1557,
+  "encabezado": "Dimensiones analíticas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva dimensión",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/dimensions/rules",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/dimensions",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/ledgers",
+  "modulo": "Contabilidad",
+  "menu": "Multilibros",
+  "clase": "LIST",
+  "titulo": "Libros contables",
+  "ms": 1951,
+  "encabezado": "Libros contables",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Crear nuevo libro",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/ledgers",
+    "estado": 200,
+    "bytes": 405,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/periods",
+  "modulo": "Contabilidad",
+  "menu": "Periodos contables",
+  "clase": "LIST",
+  "titulo": "Periodos contables",
+  "ms": 1937,
+  "encabezado": "Períodos contables",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 12,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/periods",
+    "estado": 200,
+    "bytes": 4050,
+    "filas": 12,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/journals",
+  "modulo": "Contabilidad",
+  "menu": "Diarios",
+  "clase": "LIST",
+  "titulo": "Diarios",
+  "ms": 1821,
+  "encabezado": "Diarios",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Crear diario",
+   "zona": "arriba-derecha"
+  },
+  "filas": 13,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/journals",
+    "estado": 200,
+    "bytes": 3496,
+    "filas": 13,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/fixed-assets",
+  "modulo": "Contabilidad",
+  "menu": "Activos fijos",
+  "clase": "LIST",
+  "titulo": "Activos fijos",
+  "ms": 1402,
+  "encabezado": "Activos fijos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo activo",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/categories?includeInactive=true",
+    "estado": 200,
+    "bytes": 3039,
+    "filas": 3,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets?status=IN_USE&page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 60,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/fixed-assets/depreciation",
+  "modulo": "Contabilidad",
+  "menu": "Ejecutar depreciación",
+  "clase": "LIST",
+  "titulo": "Ejecutar depreciación",
+  "ms": 1635,
+  "encabezado": "Ejecutar depreciación",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 197,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Registrar depreciación",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/depreciation-runs/preview?period=2026-11",
+    "estado": 200,
+    "bytes": 181,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/fixed-assets/reconciliation",
+  "modulo": "Contabilidad",
+  "menu": "Conciliación registro↔mayor",
+  "clase": "LIST",
+  "titulo": "Conciliación registro↔mayor",
+  "ms": 1722,
+  "encabezado": "Conciliación registro↔mayor",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 367,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/reconciliation?asOf=2026-12-21",
+    "estado": 200,
+    "bytes": 162,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/reconciliation/untraced-postings?asOf=2026-12-21&page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 60,
+    "filas": 0,
+    "con_total": true
+   },
+   {
+    "ruta": "/fixed-assets/capitalization-sources?pageSize=100",
+    "estado": 200,
+    "bytes": 61,
+    "filas": 0,
+    "con_total": true
+   },
+   {
+    "ruta": "/fixed-assets/reconciliation/unlinked-assets?asOf=2026-12-21&page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 60,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/fixed-assets/categories",
+  "modulo": "Contabilidad",
+  "menu": "Categorías de activos fijos",
+  "clase": "LIST",
+  "titulo": "Categorías de activos fijos",
+  "ms": 1664,
+  "encabezado": "Categorías de activos fijos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 9,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva categoría",
+   "zona": "arriba-derecha"
+  },
+  "filas": 3,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/categories",
+    "estado": 200,
+    "bytes": 3039,
+    "filas": 3,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/tax-categories",
+    "estado": 200,
+    "bytes": 980,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/fixed-assets/tax-depreciation",
+  "modulo": "Contabilidad",
+  "menu": "Depreciación fiscal",
+  "clase": "LIST",
+  "titulo": "Depreciación fiscal",
+  "ms": 1716,
+  "encabezado": "Depreciación fiscal",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": -229,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/tax-categories",
+    "estado": 200,
+    "bytes": 980,
+    "con_total": false
+   },
+   {
+    "ruta": "/fixed-assets/tax-depreciation?from=2026-01&to=2026-11&page=1&pageSize=100",
+    "estado": 200,
+    "bytes": 316,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/inflation-adjustment",
+  "modulo": "Contabilidad",
+  "menu": "Ajuste por inflación",
+  "clase": "LIST",
+  "titulo": "Ajuste por inflación",
+  "ms": 1542,
+  "encabezado": "Ajuste por inflación",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 25,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Contabilizar reexpresión",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/price-indices",
+    "estado": 200,
+    "bytes": 559,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/inflation-adjustment/runs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/inflation-adjustment/outlook?period=2026-11",
+    "estado": 200,
+    "bytes": 500,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/variance-analysis",
+  "modulo": "Contabilidad",
+  "menu": "Análisis de variaciones",
+  "clase": "OVERVIEW",
+  "titulo": "Análisis de variaciones",
+  "ms": 1520,
+  "encabezado": "Análisis de variaciones",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/budgets/variance?fromPeriod=2026-01&toPeriod=2026-12",
+    "estado": 200,
+    "bytes": 770,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/budgets",
+  "modulo": "Contabilidad",
+  "menu": "Presupuestos",
+  "clase": "LIST",
+  "titulo": "Presupuestos",
+  "ms": 1590,
+  "encabezado": "Presupuestos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 25,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo presupuesto",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/budgets",
+    "estado": 200,
+    "bytes": 170,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/closing/annual-close",
+  "modulo": "Contabilidad",
+  "menu": "Cierre — anual",
+  "clase": "OVERVIEW",
+  "titulo": "Cierre anual",
+  "ms": 1487,
+  "encabezado": "Cierre anual",
+  "nivel": "H1",
+  "letra": 30,
+  "margen_izq": 23,
+  "margen_der": 247,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Cerrar ejercicio",
+   "zona": "abajo-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/fiscal-years",
+    "estado": 200,
+    "bytes": 274,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/year-end-close/:id/readiness",
+    "estado": 200,
+    "bytes": 871,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/audit-adjustments",
+  "modulo": "Contabilidad",
+  "menu": "Ajustes de auditoría",
+  "clase": "LIST",
+  "titulo": "Ajustes de auditoría",
+  "ms": 1676,
+  "encabezado": "Ajustes de auditoría",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Proponer ajuste",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/fiscal-years",
+    "estado": 200,
+    "bytes": 274,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/audit/adjustments?pageSize=50",
+    "estado": 200,
+    "bytes": 60,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/financial-statements/balance-sheet",
+  "modulo": "Contabilidad",
+  "menu": "Balance general",
+  "clase": "OVERVIEW",
+  "titulo": "Balance general",
+  "ms": 2015,
+  "encabezado": "Balance general",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/financial-reporting/balance-sheet?asOfDate=2026-12-21",
+    "estado": 200,
+    "bytes": 1463,
+    "con_total": false
+   },
+   {
+    "ruta": "/dimensions",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/closing/checklist",
+  "modulo": "Contabilidad",
+  "menu": "Cierre de período",
+  "clase": "OVERVIEW",
+  "titulo": "Listas de cierre",
+  "ms": 1938,
+  "encabezado": "Cierre de período",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 0,
+  "principal": {
+   "texto": "Cerrar período",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 6,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/periods",
+    "estado": 200,
+    "bytes": 4050,
+    "filas": 12,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/periods/:id/closing-checklist",
+    "estado": 200,
+    "bytes": 1522,
+    "filas": 6,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/close-assistant/:id/plan",
+    "estado": 200,
+    "bytes": 4,
+    "con_total": null
+   },
+   {
+    "ruta": "/ai/close-assistant/:id",
+    "estado": 200,
+    "bytes": 1624,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/financial-statements/income-statement",
+  "modulo": "Contabilidad",
+  "menu": "Estado de resultados",
+  "clase": "OVERVIEW",
+  "titulo": "Estado de resultados",
+  "ms": 1897,
+  "encabezado": "Estado de resultados",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/financial-reporting/income-statement?startDate=2026-01-01&endDate=2026-12-21",
+    "estado": 200,
+    "bytes": 738,
+    "con_total": false
+   },
+   {
+    "ruta": "/dimensions",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/financial-statements/trial-balance",
+  "modulo": "Contabilidad",
+  "menu": "Balanza de comprobación",
+  "clase": "OVERVIEW",
+  "titulo": "Balanza de comprobación",
+  "ms": 1477,
+  "encabezado": "Balanza de comprobación",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 5,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/financial-reporting/trial-balance?startDate=2026-01-01&endDate=2026-12-21",
+    "estado": 200,
+    "bytes": 1804,
+    "filas": 5,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/fiscal-returns",
+  "modulo": "Contabilidad",
+  "menu": "Declaraciones fiscales",
+  "clase": "LIST",
+  "titulo": "Declaraciones fiscales",
+  "ms": 1341,
+  "encabezado": "Declaraciones fiscales",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Descargar",
+   "zona": "medio-izquierda"
+  },
+  "filas": 12,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/localization/country-pack",
+    "estado": 200,
+    "bytes": 18571,
+    "con_total": false
+   },
+   {
+    "ruta": "/compliance/filings/active-since",
+    "estado": 200,
+    "bytes": 28,
+    "con_total": false
+   },
+   {
+    "ruta": "/compliance/returns",
+    "estado": 200,
+    "bytes": 6589,
+    "filas": 14,
+    "con_total": false
+   },
+   {
+    "ruta": "/compliance/filings?year=2026",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/financial-statements/cash-flow",
+  "modulo": "Contabilidad",
+  "menu": "Flujo de efectivo",
+  "clase": "OVERVIEW",
+  "titulo": "Flujo de efectivo",
+  "ms": 1372,
+  "encabezado": "Estado de flujo de efectivo",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/financial-reporting/cash-flow-statement?startDate=2026-01-01&endDate=2026-12-21",
+    "estado": 200,
+    "bytes": 1484,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/taxes",
+  "modulo": "Contabilidad",
+  "menu": "Impuestos",
+  "clase": "LIST",
+  "titulo": "Impuestos",
+  "ms": 1795,
+  "encabezado": "Tasas de impuesto",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo impuesto",
+   "zona": "arriba-derecha"
+  },
+  "filas": 3,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/localization/country-pack",
+    "estado": 200,
+    "bytes": 18571,
+    "con_total": false
+   },
+   {
+    "ruta": "/taxes",
+    "estado": 200,
+    "bytes": 1028,
+    "filas": 3,
+    "con_total": false
+   },
+   {
+    "ruta": "/localization/tax-jurisdictions",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/currencies",
+  "modulo": "Contabilidad",
+  "menu": "Monedas",
+  "clase": "LIST",
+  "titulo": "Monedas",
+  "ms": 2036,
+  "encabezado": "Monedas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 25,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/currencies",
+    "estado": 200,
+    "bytes": 4843,
+    "filas": 25,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/payment-terms",
+  "modulo": "Contabilidad",
+  "menu": "Condiciones de pago",
+  "clase": "LIST",
+  "titulo": "Términos de pago",
+  "ms": 1799,
+  "encabezado": "Condiciones de pago",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 25,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/customers",
+    "estado": 200,
+    "bytes": 1425,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/currencies/exchange-rates",
+  "modulo": "Contabilidad",
+  "menu": "Tipos de cambio",
+  "clase": "LIST",
+  "titulo": "Tipos de cambio",
+  "ms": 1822,
+  "encabezado": "Tipos de cambio",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Registrar tasa",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/currencies",
+    "estado": 200,
+    "bytes": 4843,
+    "filas": 25,
+    "con_total": false
+   },
+   {
+    "ruta": "/exchange-rates/official-sources",
+    "estado": 200,
+    "bytes": 3426,
+    "filas": 15,
+    "con_total": false
+   },
+   {
+    "ruta": "/exchange-rates/history?scope=ALL&page=1&limit=100",
+    "estado": 200,
+    "bytes": 442,
+    "filas": 2,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/products",
+  "modulo": "Inventario",
+  "menu": "Productos",
+  "clase": "LIST",
+  "titulo": "Productos",
+  "ms": 1420,
+  "encabezado": "Productos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo producto",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory",
+    "estado": 200,
+    "bytes": 724,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/predictions",
+  "modulo": "Inventario",
+  "menu": "Predicciones de demanda",
+  "clase": "LIST",
+  "titulo": "Predicciones de demanda",
+  "ms": 1510,
+  "encabezado": "Predicciones de demanda",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/status",
+    "estado": 200,
+    "bytes": 271,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/forecasts/supplier-lead-times",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/forecasts/top-by-branch?perBranch=5",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/forecasts/summary",
+    "estado": 200,
+    "bytes": 204,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/forecasts/insights?sort=risk&limit=50&offset=0",
+    "estado": 200,
+    "bytes": 22,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/movements",
+  "modulo": "Inventario",
+  "menu": "Kárdex",
+  "clase": "LIST",
+  "titulo": "Kárdex",
+  "ms": 1797,
+  "encabezado": "Kárdex de inventario",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/movements?page=1&limit=100",
+    "estado": 200,
+    "bytes": 588,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/stock",
+  "modulo": "Inventario",
+  "menu": "Existencias",
+  "clase": "LIST",
+  "titulo": "Existencias",
+  "ms": 1496,
+  "encabezado": "Existencias",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo ajuste",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/stock?page=1&limit=100",
+    "estado": 200,
+    "bytes": 381,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/reservations",
+  "modulo": "Inventario",
+  "menu": "Reservas de existencias",
+  "clase": "LIST",
+  "titulo": "Reservas de existencias",
+  "ms": 1512,
+  "encabezado": "Reservas de existencias",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/reservations?status=OPEN&page=1&limit=100",
+    "estado": 200,
+    "bytes": 53,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/lots",
+  "modulo": "Inventario",
+  "menu": "Lotes y series",
+  "clase": "LIST",
+  "titulo": "Lotes y series",
+  "ms": 1251,
+  "encabezado": "Lotes y series",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/lots?page=1&limit=100",
+    "estado": 200,
+    "bytes": 53,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/transfers",
+  "modulo": "Inventario",
+  "menu": "Transferencias",
+  "clase": "LIST",
+  "titulo": "Transferencias",
+  "ms": 1617,
+  "encabezado": "Transferencias de inventario",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva transferencia",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/transfers",
+    "estado": 200,
+    "bytes": 563,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/adjustments",
+  "modulo": "Inventario",
+  "menu": "Ajustes de inventario",
+  "clase": "LIST",
+  "titulo": "Ajustes de inventario",
+  "ms": 1844,
+  "encabezado": "Ajustes de inventario",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo ajuste",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/adjustments",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/inventory/categories",
+  "modulo": "Inventario",
+  "menu": "Categorías",
+  "clase": "LIST",
+  "titulo": "Categorías",
+  "ms": 1621,
+  "encabezado": "Categorías",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva categoría",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/inventory/categories",
+    "estado": 200,
+    "bytes": 566,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/warehouses",
+  "modulo": "Inventario",
+  "menu": "Almacenes",
+  "clase": "LIST",
+  "titulo": "Almacenes",
+  "ms": 1387,
+  "encabezado": "Almacenes",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo almacén",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/wms/warehouses",
+    "estado": 200,
+    "bytes": 745,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/payroll/my-payslips",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Mis volantes",
+  "clase": "LIST",
+  "titulo": "Mis volantes de pago",
+  "ms": 1292,
+  "encabezado": "Mis volantes de pago",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 497,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/me/payslips",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/units-of-measure",
+  "modulo": "Inventario",
+  "menu": "Unidades de medida",
+  "clase": "LIST",
+  "titulo": "Unidades de medida",
+  "ms": 1495,
+  "encabezado": "Unidades de medida",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva unidad",
+   "zona": "arriba-derecha"
+  },
+  "filas": 26,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/units-of-measure",
+    "estado": 200,
+    "bytes": 3521,
+    "filas": 26,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/payroll/runs",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Nóminas",
+  "clase": "LIST",
+  "titulo": "Nóminas",
+  "ms": 1511,
+  "encabezado": "Nóminas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva nómina",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/runs?page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 1807,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/hcm/employees",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Empleados",
+  "clase": "LIST",
+  "titulo": "Empleados",
+  "ms": 1395,
+  "encabezado": "Empleados",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo empleado",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/hcm/employees?pageSize=200",
+    "estado": 200,
+    "bytes": 61,
+    "filas": 0,
+    "con_total": true
+   },
+   {
+    "ruta": "/hcm/departments",
+    "estado": 200,
+    "bytes": 252,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/payroll/concepts",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Conceptos",
+  "clase": "LIST",
+  "titulo": "Conceptos de nómina",
+  "ms": 1219,
+  "encabezado": "Conceptos de nómina",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo concepto",
+   "zona": "arriba-derecha"
+  },
+  "filas": 10,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/concepts?includeInactive=false",
+    "estado": 200,
+    "bytes": 3927,
+    "filas": 10,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/hcm/departments",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Departamentos",
+  "clase": "LIST",
+  "titulo": "Departamentos",
+  "ms": 1595,
+  "encabezado": "Departamentos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo departamento",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/hcm/departments",
+    "estado": 200,
+    "bytes": 252,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/payroll/parameters",
+  "modulo": "RR.HH. y nómina",
+  "menu": "Parámetros de ley",
+  "clase": "OVERVIEW",
+  "titulo": "Parámetros de ley",
+  "ms": 1764,
+  "encabezado": "Parámetros de ley",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 20,
+  "margen_der": 37,
+  "encabezado_izq": 20,
+  "principal": {
+   "texto": "Añadir parámetro",
+   "zona": "medio-izquierda"
+  },
+  "filas": 17,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/parameters/contributions?country=DO",
+    "estado": 200,
+    "bytes": 1825,
+    "filas": 4,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/parameters/contribution-concepts?country=DO",
+    "estado": 200,
+    "bytes": 336,
+    "filas": 4,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/parameters/references?country=DO",
+    "estado": 200,
+    "bytes": 1678,
+    "filas": 4,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/parameters/tax-brackets?country=DO",
+    "estado": 200,
+    "bytes": 3908,
+    "filas": 9,
+    "con_total": false
+   },
+   {
+    "ruta": "/payroll/company-parameters",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/localization/country-pack",
+    "estado": 200,
+    "bytes": 18571,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/treasury",
+  "modulo": "Tesorería",
+  "menu": "Tablero",
+  "clase": "OVERVIEW",
+  "titulo": "Tesorería",
+  "ms": 1695,
+  "encabezado": "Posición de efectivo",
+  "nivel": "H1",
+  "letra": 30,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 0,
+  "principal": {
+   "texto": "Nueva cuenta bancaria",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/bank-transfers?pageSize=25",
+    "estado": 200,
+    "bytes": 60,
+    "filas": 0,
+    "con_total": true
+   },
+   {
+    "ruta": "/treasury/bank-accounts",
+    "estado": 200,
+    "bytes": 1336,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/cash-position?asOfDate=2026-12-22",
+    "estado": 200,
+    "bytes": 354,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/reconciliation",
+  "modulo": "Tesorería",
+  "menu": "Conciliación — manual",
+  "clase": "OVERVIEW",
+  "titulo": "Conciliación de cuentas",
+  "ms": 1600,
+  "encabezado": "Conciliación bancaria",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 0,
+  "margen_der": 1,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Importar estado de cuenta",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/bank-accounts",
+    "estado": 200,
+    "bytes": 1336,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/settings",
+    "estado": 200,
+    "bytes": 35,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/statements?bankAccountId=:id",
+    "estado": 200,
+    "bytes": 657,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/bank-accounts/:id/settings",
+    "estado": 200,
+    "bytes": 242,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/statements/:id",
+    "estado": 200,
+    "bytes": 1694,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/statements/:id/summary",
+    "estado": 200,
+    "bytes": 564,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/statements/:id/suggestions",
+    "estado": 200,
+    "bytes": 422,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/reconciliation/statements/:id/categories",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/accounting/treasury/cash-flow",
+  "modulo": "Tesorería",
+  "menu": "Flujo de caja proyectado",
+  "clase": "OVERVIEW",
+  "titulo": "Flujo de caja proyectado",
+  "ms": 1973,
+  "encabezado": "Flujo de caja proyectado",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 16,
+  "margen_der": 16,
+  "encabezado_izq": 16,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/cashflow",
+    "estado": 200,
+    "bytes": 248,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/cashflow/plan",
+    "estado": 200,
+    "bytes": 4,
+    "con_total": null
+   },
+   {
+    "ruta": "/ai/status",
+    "estado": 200,
+    "bytes": 271,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/banks",
+  "modulo": "Tesorería",
+  "menu": "Bancos",
+  "clase": "LIST",
+  "titulo": "Bancos",
+  "ms": 2071,
+  "encabezado": "Bancos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 46,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo banco",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/banks/reference",
+    "estado": 200,
+    "bytes": 44,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/banks",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/payment-methods",
+  "modulo": "Tesorería",
+  "menu": "Formas de pago",
+  "clase": "LIST",
+  "titulo": "Métodos de pago",
+  "ms": 1935,
+  "encabezado": "Formas de pago",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 25,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 7,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/localization/country-pack",
+    "estado": 200,
+    "bytes": 18571,
+    "con_total": false
+   },
+   {
+    "ruta": "/treasury/payment-methods",
+    "estado": 200,
+    "bytes": 2568,
+    "filas": 7,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/quotes",
+  "modulo": "Ventas",
+  "menu": "Cotizaciones",
+  "clase": "LIST",
+  "titulo": "Cotizaciones",
+  "ms": 1772,
+  "encabezado": "Cotizaciones",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva cotización",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/inbound-mail/orders/messages?status=RECEIVED,PROCESSING,NEEDS_REVIEW,FAILED,REJECTED,PROCESSED",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/sales/quotes",
+    "estado": 200,
+    "bytes": 1625,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/invoices",
+  "modulo": "Ventas",
+  "menu": "Facturas",
+  "clase": "LIST",
+  "titulo": "Facturas",
+  "ms": 1759,
+  "encabezado": "Facturas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva factura de venta",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/invoices?page=1&limit=50",
+    "estado": 200,
+    "bytes": 2362,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/customer-receipts",
+  "modulo": "Ventas",
+  "menu": "Recibos",
+  "clase": "LIST",
+  "titulo": "Recibos de cliente",
+  "ms": 1939,
+  "encabezado": "Recibos de cliente",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo recibo",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/customers",
+    "estado": 200,
+    "bytes": 1425,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/customer-payments",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/collections",
+  "modulo": "Ventas",
+  "menu": "Cobranza",
+  "clase": "LIST",
+  "titulo": "Cobranza",
+  "ms": 2063,
+  "encabezado": "Cobranza",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/collections/worklist?limit=200",
+    "estado": 200,
+    "bytes": 730,
+    "filas": 1,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/masters/price-lists",
+  "modulo": "Ventas",
+  "menu": "Listas de precios",
+  "clase": "LIST",
+  "titulo": "Listas de precios",
+  "ms": 1611,
+  "encabezado": "Listas de precios",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva lista",
+   "zona": "arriba-derecha"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/price-lists",
+    "estado": 200,
+    "bytes": 495,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/contacts/customers",
+  "modulo": "Ventas",
+  "menu": "Clientes",
+  "clase": "LIST",
+  "titulo": "Clientes",
+  "ms": 1231,
+  "encabezado": "Clientes",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo cliente",
+   "zona": "arriba-derecha"
+  },
+  "filas": 2,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/customers",
+    "estado": 200,
+    "bytes": 1425,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/sales/pos",
+  "modulo": "Ventas",
+  "menu": "Punto de venta",
+  "clase": "OVERVIEW",
+  "titulo": "Punto de venta",
+  "ms": 1757,
+  "encabezado": "Punto de venta",
+  "nivel": "H1",
+  "letra": 20,
+  "margen_izq": 328,
+  "margen_der": 328,
+  "encabezado_izq": 328,
+  "principal": {
+   "texto": "Abrir el punto de venta",
+   "zona": "medio-izquierda"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/sales/history",
+  "modulo": "Ventas",
+  "menu": "Tickets de punto de venta",
+  "clase": "LIST",
+  "titulo": "Tickets de punto de venta",
+  "ms": 1991,
+  "encabezado": "Tickets de punto de venta",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nueva venta",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/pos/sales",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/reports/aging/receivables",
+  "modulo": "Ventas",
+  "menu": "Antigüedad de saldos",
+  "clase": "OVERVIEW",
+  "titulo": "Antigüedad de cuentas por cobrar",
+  "ms": 1900,
+  "encabezado": "Antigüedad de cuentas por cobrar",
+  "nivel": "H1",
+  "letra": 30,
+  "margen_izq": 0,
+  "margen_der": 0,
+  "encabezado_izq": 0,
+  "principal": {
+   "texto": "Actualizar",
+   "zona": "arriba-izquierda"
+  },
+  "filas": 1,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branches/mine",
+    "estado": 200,
+    "bytes": 69,
+    "con_total": false
+   },
+   {
+    "ruta": "/customer-payments/aging?asOfDate=2026-12-22",
+    "estado": 200,
+    "bytes": 717,
+    "filas": 1,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/overview",
+  "modulo": "Mi trabajo",
+  "menu": "Inicio",
+  "clase": "OVERVIEW",
+  "titulo": "Inicio",
+  "ms": 2664,
+  "encabezado": "Buenos días, QA👋",
+  "nivel": "H1",
+  "letra": 30,
+  "margen_izq": 28,
+  "margen_der": 28,
+  "encabezado_izq": 28,
+  "principal": {
+   "texto": "Nueva factura",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/overview/activity?limit=8",
+    "estado": 200,
+    "bytes": 2267,
+    "filas": 8,
+    "con_total": false
+   },
+   {
+    "ruta": "/overview/events?days=30&limit=8",
+    "estado": 200,
+    "bytes": 431,
+    "filas": 2,
+    "con_total": false
+   },
+   {
+    "ruta": "/ai/copilot/charts/pinned",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/net-margin",
+    "estado": 200,
+    "bytes": 51,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/ebitda",
+    "estado": 200,
+    "bytes": 139,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/fcf",
+    "estado": 200,
+    "bytes": 79,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/budget-vs-actual?months=12",
+    "estado": 200,
+    "bytes": 569,
+    "filas": 12,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/leverage",
+    "estado": 200,
+    "bytes": 51,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/consolidated-cash-flow-waterfall",
+    "estado": 200,
+    "bytes": 80,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/roe",
+    "estado": 200,
+    "bytes": 47,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/roa",
+    "estado": 200,
+    "bytes": 47,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/current-ratio",
+    "estado": 200,
+    "bytes": 56,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/quick-ratio",
+    "estado": 200,
+    "bytes": 53,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/alerts",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/dashboard/kpi/working-capital",
+    "estado": 200,
+    "bytes": 57,
+    "con_total": false
+   },
+   {
+    "ruta": "/overview/activity?limit=6",
+    "estado": 200,
+    "bytes": 1717,
+    "filas": 6,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/workflows",
+  "modulo": "Mi trabajo",
+  "menu": "Flujos de trabajo",
+  "clase": "LIST",
+  "titulo": "Flujos de trabajo",
+  "ms": 1518,
+  "encabezado": "Flujos de trabajo",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": {
+   "texto": "Nuevo flujo",
+   "zona": "arriba-derecha"
+  },
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/workflow-engine/definitions/catalogue",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/approvals",
+  "modulo": "Mi trabajo",
+  "menu": "Aprobaciones",
+  "clase": "INBOX",
+  "titulo": "Aprobaciones",
+  "ms": 1670,
+  "encabezado": "Centro de aprobaciones 3",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/inbox",
+    "estado": 200,
+    "bytes": 272,
+    "filas": 1,
+    "con_total": false
+   },
+   {
+    "ruta": "/approvals/inbox",
+    "estado": 200,
+    "bytes": 821,
+    "filas": 2,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/workflow-instances",
+  "modulo": "Mi trabajo",
+  "menu": "Ejecuciones",
+  "clase": "LIST",
+  "titulo": "Ejecuciones",
+  "ms": 1479,
+  "encabezado": "Ejecuciones",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/workflow-engine/definitions/catalogue",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/workflow-engine/instances?scope=all&page=1&pageSize=50",
+    "estado": 200,
+    "bytes": 45,
+    "filas": 0,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/workflow-tasks",
+  "modulo": "Mi trabajo",
+  "menu": "Mis tareas",
+  "clase": "INBOX",
+  "titulo": "Mis tareas",
+  "ms": 1409,
+  "encabezado": "Mis tareas",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 0,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/workflow-engine/tasks?view=open",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   }
+  ],
+  "errores": []
+ },
+ {
+  "ruta": "/documents/repository",
+  "modulo": "Mi trabajo",
+  "menu": "Todos los documentos",
+  "clase": "LIST",
+  "titulo": "Repositorio de documentos",
+  "ms": 1108,
+  "encabezado": "Repositorio de archivos",
+  "nivel": "H1",
+  "letra": 24,
+  "margen_izq": 24,
+  "margen_der": 24,
+  "encabezado_izq": 24,
+  "principal": null,
+  "filas": 4,
+  "api": [
+   {
+    "ruta": "/auth/session",
+    "estado": 200,
+    "bytes": 1814,
+    "con_total": false
+   },
+   {
+    "ruta": "/invitations/received",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/workspace",
+    "estado": 200,
+    "bytes": 5682,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/favorites",
+    "estado": 200,
+    "bytes": 13,
+    "con_total": false
+   },
+   {
+    "ruta": "/notifications",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/organizations/branding",
+    "estado": 200,
+    "bytes": 73,
+    "con_total": false
+   },
+   {
+    "ruta": "/accounting/current-period",
+    "estado": 200,
+    "bytes": 120,
+    "con_total": false
+   },
+   {
+    "ruta": "/me/jobs",
+    "estado": 200,
+    "bytes": 2,
+    "filas": 0,
+    "con_total": false
+   },
+   {
+    "ruta": "/documents",
+    "estado": 200,
+    "bytes": 1823,
+    "filas": 4,
+    "con_total": true
+   }
+  ],
+  "errores": []
+ }
+]

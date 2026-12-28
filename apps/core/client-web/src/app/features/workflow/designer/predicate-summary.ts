@@ -1,8 +1,8 @@
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
-import { PredicateOp, UNARY_OPS, WorkflowPredicate } from '../data/workflow.service';
+import { composeKey, WorkflowPredicateOp, isUnaryOp } from '@virtex/shared/types';
+import { WorkflowPredicate } from '../data/workflow.service';
 
-const SYMBOLS: Partial<Record<PredicateOp, string>> = { eq: '=', ne: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤' };
+const SYMBOLS: Partial<Record<WorkflowPredicateOp, string>> = { eq: '=', ne: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤' };
 
 /**
  * A condition in one readable line — «Importe > 10 000 y Proveedor contiene “ACME”» — for the
@@ -29,7 +29,7 @@ function render(translate: TranslateService, p: WorkflowPredicate, labelOf: (v: 
   }
   if ('not' in p) return `${translate.instant('workflow_engine.condition.not')} ${render(translate, p.not, labelOf, false)}`;
   const label = labelOf(p.var);
-  if (UNARY_OPS.has(p.op)) return `${label} ${translate.instant(composeKey('workflow_engine.op', p.op)).toLowerCase()}`;
+  if (isUnaryOp(p.op)) return `${label} ${translate.instant(composeKey('workflow_engine.op', p.op)).toLowerCase()}`;
   const op = SYMBOLS[p.op] ?? translate.instant(composeKey('workflow_engine.op', p.op)).toLowerCase();
   return `${label} ${op} ${formatValue(p.value)}`;
 }

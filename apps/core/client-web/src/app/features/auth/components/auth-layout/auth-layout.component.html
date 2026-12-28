@@ -8,7 +8,7 @@
   pseudoelementos. Además, así cada velo es su propia capa de composición y el
   movimiento lo resuelve la GPU sin repintar el formulario en cada fotograma.
 -->
-<div class="auth-canvas" [class.auth-canvas--photo]="activePhoto()" aria-hidden="true">
+<div class="auth-canvas" aria-hidden="true">
   @if (activePhoto(); as photo) {
     <span class="auth-photo" [style.background-image]="'url(' + photo + ')'"></span>
   } @else {
@@ -36,7 +36,7 @@
       <span></span>
     }
 
-    <app-theme-toggle class="auth-theme-toggle on-glass"></app-theme-toggle>
+    <app-theme-toggle class="auth-theme-toggle"></app-theme-toggle>
   </header>
 
   <main class="auth-main">

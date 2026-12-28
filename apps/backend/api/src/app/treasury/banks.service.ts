@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import { slugOf } from '@virtex/shared/formats';
 import { Bank } from './entities/bank.entity';
 import { BankAccount } from './entities/bank-account.entity';
 import { CreateBankDto, UpdateBankDto } from './dto/bank.dto';
@@ -261,13 +262,7 @@ class CatalogueIndex {
 }
 
 /** Case, accents, punctuation and spacing aside: «Banco Múltiple BHD, S. A.» = «BANCO MULTIPLE BHD SA». */
-function nameKey(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
-}
+const nameKey = (value: string): string => slugOf(value, '');
 
 function digits(value: string | null | undefined): string | null {
   const only = value?.replace(/\D/g, '');

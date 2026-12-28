@@ -1,6 +1,8 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { ApiKeyStatus, PublicApiScope } from '@virtex/shared/types';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { ApiKeyAuthenticator } from '../../security/ports/api-key-authenticator.port';
@@ -16,21 +18,17 @@ import { CreateApiKeyDto } from './api-keys.dto';
 
 /** Enough for one key per integration and its replacement; past that, keys are being shared around. */
 export const MAX_ACTIVE_API_KEYS = 25;
-const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 /** `last_used_at` is written when it is older than this. */
 const USE_RECORDED_EVERY_MS = 60_000;
-
-/** `OWNER_WITHOUT_ACCESS`: live, but it stands for someone who no longer works in this company. */
-export type ApiKeyStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'OWNER_WITHOUT_ACCESS';
 
 export interface ApiKeyView {
   id: string;
   name: string;
   hint: string;
-  scopes: string[];
+  scopes: PublicApiScope[];
   /** Of those, the ones that open nothing today because the person it acts as lost them. */
-  lostScopes: string[];
+  lostScopes: PublicApiScope[];
   status: ApiKeyStatus;
   createdAt: Date;
   createdBy: string | null;

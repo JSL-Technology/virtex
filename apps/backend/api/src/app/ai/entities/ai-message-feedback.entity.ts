@@ -1,8 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { CopilotVerdict } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AiMessage } from './ai-message.entity';
-
-export type AiMessageVerdict = 'UP' | 'DOWN' | 'REPORT';
 
 /** What a person said about one of the assistant's answers: useful, not, or something to report. */
 @Entity({ name: 'ai_message_feedback' })
@@ -30,7 +29,7 @@ export class AiMessageFeedback {
   userId: string;
 
   @Column({ type: 'varchar', length: 8 })
-  verdict: AiMessageVerdict;
+  verdict: CopilotVerdict;
 
   @Column({ type: 'text', nullable: true })
   comment: string | null;

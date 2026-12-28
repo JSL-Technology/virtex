@@ -1,0 +1,108 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { StockReservationStatus, StockReservationStatusValue } from '@virtex/shared/types';
+import { ListShellComponent } from '../../../shared/components/gestures';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { StockSourcePipe } from '../data/stock-source';
+import { VxPagerComponent } from '../../../shared/components/pager';
+import { StockReservationRow, StockService } from '../data/stock.service';
+import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
+
+/**
+ * Stock reservations: what each warehouse has set aside, for which document, and what became of it
+ * (audit 2026-11-07, INV-07).
+ *
+ * An accepted quote sets its goods aside; the invoice it becomes takes the reservation over, and
+ * issuing it consumes what left the warehouse and frees the rest. Rejecting the quote or discarding
+ * the draft frees it all. This screen is the answer to "why can I not sell what the stock screen
+ * says we have": each open row names the document holding the goods and links to it.
+ *
+ * Opened from the stock screen with `?productId=&warehouseId=`, or from a quote with
+ * `?sourceType=quote&sourceId=`.
+ */
+@Component({
+  selector: 'app-stock-reservations-page',
+  standalone: true,
+  imports: [VxEmptyStateComponent, RecordLinkDirective, StockSourcePipe, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent],
+  templateUrl: './reservations.page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class StockReservationsPage implements OnInit {
+  private readonly stock = inject(StockService);
+  private readonly warehousesApi = inject(WarehousesService);
+
+  /** From the URL. */
+  readonly productId = input<string>();
+  readonly warehouseId = input<string>();
+  readonly sourceType = input<string>();
+  readonly sourceId = input<string>();
+
+  protected readonly statuses = Object.values(StockReservationStatus);
+
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.stock.reservations({
+        status: this.status(),
+        warehouseId: this.warehouseFilter() || null,
+        productId: this.productId() || null,
+        sourceType: this.sourceType() || null,
+        sourceId: this.sourceId() || null,
+        page: this.page(),
+        limit: this.limit(),
+      }),
+    {
+      failed: 'inventory.reservations.load_failed',
+    },
+  );
+  readonly rows = computed<StockReservationRow[]>(() => this.rowsRead.value()?.items ?? []);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
+  readonly page = signal(1);
+  readonly limit = signal(100);
+  readonly status = signal<StockReservationStatusValue | 'ALL'>('OPEN');
+  readonly warehouseFilter = signal('');
+
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
+  /** Narrowed by the URL to one product or one document: said, and undone with one click. */
+  readonly narrowed = computed(() => Boolean(this.productId() || this.sourceId()));
+
+  ngOnInit(): void {
+    this.warehouseFilter.set(this.warehouseId() ?? '');
+    this.warehousesRead.load();
+    this.rowsRead.load();
+  }
+
+  applyFilters(): void {
+    this.page.set(1);
+    this.rowsRead.load();
+  }
+
+  goToPage(page: number): void {
+    this.page.set(page);
+    this.rowsRead.load();
+  }
+
+  changePageSize(size: number): void {
+    this.limit.set(size);
+    this.applyFilters();
+  }
+
+  protected sourceTypeKey(type: string): string {
+    return `inventory.reservations.source.${type}`;
+  }
+
+  protected statusKey(status: StockReservationStatusValue): string {
+    return `inventory.reservations.status.${status.toLowerCase()}`;
+  }
+
+  protected reasonKey(reason: string): string {
+    return `inventory.reservations.reason.${reason}`;
+  }
+}

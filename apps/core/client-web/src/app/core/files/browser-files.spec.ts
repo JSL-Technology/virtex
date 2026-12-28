@@ -4,8 +4,6 @@ import {
   FileWindow,
   OBJECT_URL_LIFETIME_MS,
   fileFromResponse,
-  inertType,
-  safeFileName,
   saveFile,
   showFile,
 } from './browser-files';
@@ -60,57 +58,6 @@ function fakeWindow(options: { tab?: 'opens' | 'blocked' } = {}) {
 }
 
 const file = (type: string, fileName = 'factura.pdf'): DownloadedFile => ({ blob: new Blob(['%PDF-1.7'], { type }), fileName });
-
-describe('inertType', () => {
-  it.each([
-    ['image/png', 'image/png'],
-    ['image/jpeg', 'image/jpeg'],
-    ['image/webp', 'image/webp'],
-    ['image/gif', 'image/gif'],
-    ['image/avif', 'image/avif'],
-    ['application/pdf', 'application/pdf'],
-    ['Application/PDF; name="x"', 'application/pdf'],
-  ])('shows %s as %s', (type, inert) => {
-    expect(inertType(type)).toBe(inert);
-  });
-
-  it.each(['text/html', 'image/svg+xml', 'application/xml', 'text/xml', 'application/xhtml+xml', 'application/octet-stream', 'text/plain', '', null, undefined])(
-    'does not show %p',
-    (type) => {
-      expect(inertType(type)).toBeNull();
-    },
-  );
-});
-
-describe('safeFileName', () => {
-  it('keeps the whole name and makes its separators plain', () => {
-    expect(safeFileName('2026/0001.pdf')).toBe('2026_0001.pdf');
-    expect(safeFileName('..\\..\\etc\\passwd')).toBe('.._.._etc_passwd');
-  });
-
-  it('drops control and bidirectional characters, so a name reads as what it is', () => {
-    expect(safeFileName('factura‮fdp.exe')).toBe('facturafdp.exe');
-    expect(safeFileName('a\u0000b\u0007c\u0085.txt')).toBe('abc.txt');
-    expect(safeFileName('⁦nombre⁩.pdf')).toBe('nombre.pdf');
-  });
-
-  it('writes accents one way and keeps them', () => {
-    expect(safeFileName('Declaración.txt')).toBe('Declaración.txt');
-    expect(safeFileName('Año «2026».csv')).toBe('Año «2026».csv');
-  });
-
-  it('cuts a long name at 255 characters, not 255 UTF-16 units', () => {
-    expect(Array.from(safeFileName('😀'.repeat(300)))).toHaveLength(255);
-  });
-
-  it('falls back when nothing is left', () => {
-    expect(safeFileName('')).toBe('file');
-    expect(safeFileName(null)).toBe('file');
-    expect(safeFileName(' ‮ ')).toBe('file');
-    expect(safeFileName('..')).toBe('file');
-    expect(safeFileName('.', 'documento')).toBe('documento');
-  });
-});
 
 describe('fileFromResponse', () => {
   const response = (headers: Record<string, string>, body: Blob | null = new Blob(['x'])) =>

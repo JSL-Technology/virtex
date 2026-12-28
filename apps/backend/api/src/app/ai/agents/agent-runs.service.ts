@@ -4,8 +4,9 @@ import { DataSource, Repository } from 'typeorm';
 import { AgentRunEntry, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { AiAgentRun } from '../entities/ai-agent-run.entity';
 import { recordAiProvenance } from '../../contracts/ai/provenance.contract';
+import { isUuid } from '@virtex/shared/formats';
+import { asDestination, CopilotVerdict, CopilotProposalStatus } from '@virtex/shared/types';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The agents' log, and its reading for Admin › AI: each run with its proposals, and — for the
@@ -38,7 +39,7 @@ export class AgentRunsService extends AgentRunLogPort {
     );
     // Each record an agent raised says so, and which run raised it.
     for (const proposal of entry.proposals.slice(0, 200)) {
-      if (!UUID.test(proposal.id)) continue;
+      if (!isUuid(proposal.id)) continue;
       await recordAiProvenance(this.dataSource.manager, {
         organizationId: entry.organizationId,
         entityType: proposal.kind,
@@ -65,7 +66,7 @@ export class AgentRunsService extends AgentRunLogPort {
    * tools the answer used — not the conversation, which is the person's own.
    */
   async copilotFeedback(organizationId: string, limit = 50) {
-    const rows: Array<{ id: string; verdict: string; comment: string | null; created_at: Date; user_id: string; tools_used: string[] }> =
+    const rows: Array<{ id: string; verdict: CopilotVerdict; comment: string | null; created_at: Date; user_id: string; tools_used: string[] }> =
       await this.dataSource.query(
         `SELECT f."id", f."verdict", f."comment", f."created_at", f."user_id", m."tools_used"
            FROM "ai_message_feedback" f JOIN "ai_messages" m ON m."id" = f."message_id"
@@ -95,7 +96,7 @@ export class AgentRunsService extends AgentRunLogPort {
 
   /** The copilot's proposals: what it drafted for whom, and what became of each. */
   async copilotProposals(organizationId: string, limit = 30) {
-    const rows: Array<{ id: string; tool: string; summary: string; status: string; created_at: Date; decided_at: Date | null; user_id: string; result: Record<string, unknown> | null }> =
+    const rows: Array<{ id: string; tool: string; summary: string; status: CopilotProposalStatus; created_at: Date; decided_at: Date | null; user_id: string; result: Record<string, unknown> | null }> =
       await this.dataSource.query(
         `SELECT a."id", a."tool", a."summary", a."status", a."created_at", a."decided_at", a."user_id", a."result"
            FROM "ai_pending_actions" a
@@ -112,7 +113,7 @@ export class AgentRunsService extends AgentRunLogPort {
       createdAt: row.created_at,
       decidedAt: row.decided_at,
       userId: row.user_id,
-      link: typeof row.result?.['link'] === 'string' ? (row.result['link'] as string) : null,
+      destination: asDestination(row.result?.['entityType'], row.result?.['id']),
     }));
   }
 }

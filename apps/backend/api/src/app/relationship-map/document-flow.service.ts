@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { isUuid } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { FlowDocumentType, type FlowRelationCategory } from '@virtex/shared/types';
 import {
   ForbiddenError,
   NotFoundError,
@@ -10,13 +12,10 @@ import { BranchScope, loadBranchScope } from '../organizations/contracts/branch.
 import {
   DocumentFlowMap,
   FlowDocumentSearchHit,
-  FlowDocumentType,
   FlowDocumentTypeInfo,
   FlowEdge,
   FlowNode,
-  FlowRelationCategory,
   FlowTruncation,
-  FLOW_DOCUMENT_TYPES,
 } from './contracts/document-flow.contracts';
 import { CompiledEdge, CompiledNode, DocumentFlowCatalog } from './document-flow.catalog';
 import { relationKey, statusKindOf, statusLabelKeyOf } from './document-flow.specs';
@@ -51,7 +50,6 @@ export const FLOW_LIMITS = {
   searchTotal: 25,
 } as const;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = Record<string, string | null>;
 type Query = (sql: string, params: unknown[]) => Promise<Row[]>;
@@ -116,7 +114,7 @@ export class DocumentFlowService {
     const maxDepth = clamp(options.maxDepth ?? FLOW_LIMITS.defaultDepth, 1, FLOW_LIMITS.maxDepth);
     const maxNodes = clamp(options.maxNodes ?? FLOW_LIMITS.defaultNodes, 2, FLOW_LIMITS.maxNodes);
     const rootSpec = this.catalog.node(rootType);
-    if (!rootSpec || !UUID.test(rootId)) throw new NotFoundError('relationship_map.not_found');
+    if (!rootSpec || !isUuid(rootId)) throw new NotFoundError('relationship_map.not_found');
     // Refused before any work: a map is opened from a document, and someone who may not read that
     // document may not read the chain hanging off it either.
     if (!hasPermission(principal.permissions, [rootSpec.spec.permission])) {
@@ -214,7 +212,7 @@ export class DocumentFlowService {
 
   /** The document types the caller can open a map from (their permissions decide). */
   documentTypes(principal: FlowPrincipal): FlowDocumentTypeInfo[] {
-    return FLOW_DOCUMENT_TYPES.flatMap((type) => {
+    return Object.values(FlowDocumentType).flatMap((type) => {
       const compiled = this.catalog.node(type);
       if (!compiled || !hasPermission(principal.permissions, [compiled.spec.permission])) return [];
       return [
@@ -239,7 +237,7 @@ export class DocumentFlowService {
   ): Promise<FlowDocumentSearchHit[]> {
     const term = text.trim();
     if (!term) return [];
-    const byId = UUID.test(term);
+    const byId = isUuid(term);
     const targets = this.documentTypes(principal)
       .filter((info) => (type ? info.type === type : true))
       .filter((info) => byId || info.searchable)
@@ -473,7 +471,7 @@ export class DocumentFlowService {
     org: string,
     depth: number,
   ): Promise<Entry[]> {
-    const valid = spec.id.cast === 'uuid' ? ids.filter((id) => UUID.test(id)) : ids;
+    const valid = spec.id.cast === 'uuid' ? ids.filter((id) => isUuid(id)) : ids;
     if (valid.length === 0) return [];
     const [sql, params] = this.describeSql(spec, valid, org);
     const rows = await query(sql, params);
@@ -607,7 +605,7 @@ function orgFilter(alias: string, columns: string[]): string {
 
 function idsFor(entries: Entry[], cast: 'uuid' | 'text'): string[] {
   const ids = entries.map((entry) => entry.node.id);
-  return cast === 'uuid' ? ids.filter((id) => UUID.test(id)) : ids;
+  return cast === 'uuid' ? ids.filter((id) => isUuid(id)) : ids;
 }
 
 function groupByType(items: Discovered[]): Map<FlowDocumentType, string[]> {

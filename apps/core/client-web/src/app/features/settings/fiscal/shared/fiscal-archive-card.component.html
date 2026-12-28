@@ -13,7 +13,7 @@
       </div>
 
       @if (years().length === 0) {
-        <p class="empty">{{ 'settings.fiscal.archive.none' | translate }}</p>
+        <p class="section-note">{{ 'settings.fiscal.archive.none' | vxNone }}</p>
       } @else {
         <div class="table-scroll">
           <table class="data-table">
@@ -24,7 +24,7 @@
                 <th scope="col" class="num">{{ 'settings.fiscal.archive.issued' | translate }}</th>
                 <th scope="col" class="num">{{ 'settings.fiscal.archive.received' | translate }}</th>
                 <th scope="col" class="num">{{ 'settings.fiscal.archive.declared' | translate }}</th>
-                <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
               </tr>
             </thead>
             @for (year of years(); track year.year) {
@@ -44,10 +44,10 @@
                   <td class="num">{{ year.issued | vxNumber: '1.0-0' }}</td>
                   <td class="num">{{ year.received | vxNumber: '1.0-0' }}</td>
                   <td class="num">{{ year.declared | vxNumber: '1.0-0' }}</td>
-                  <td class="actions">
+                  <td class="actions-column">
                     <button
                       type="button"
-                      class="link-button"
+                      class="text-button"
                       [disabled]="downloading() !== null"
                       [attr.aria-label]="'settings.fiscal.archive.download_label' | translate: { period: year.year }"
                       (click)="download(year.year)"
@@ -63,10 +63,10 @@
                       <td class="num">{{ month.issued | vxNumber: '1.0-0' }}</td>
                       <td class="num">{{ month.received | vxNumber: '1.0-0' }}</td>
                       <td class="num">{{ month.declared | vxNumber: '1.0-0' }}</td>
-                      <td class="actions">
+                      <td class="actions-column">
                         <button
                           type="button"
-                          class="link-button"
+                          class="text-button"
                           [disabled]="downloading() !== null"
                           [attr.aria-label]="'settings.fiscal.archive.download_label' | translate: { period: monthName(month.month) }"
                           (click)="download(month.month)"

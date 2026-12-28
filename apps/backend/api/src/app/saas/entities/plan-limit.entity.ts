@@ -5,9 +5,9 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
+import { QuotaPeriod } from '@virtex/shared/types';
 import type { Plan } from './plan.entity';
 import { SaasResource } from '../enums/saas-resource.enum';
-import { QuotaPeriod } from '../enums/quota-period.enum';
 
 export enum LimitType {
   NUMERIC = 'NUMERIC',

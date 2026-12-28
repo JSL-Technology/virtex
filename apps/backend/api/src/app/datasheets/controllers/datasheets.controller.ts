@@ -9,13 +9,11 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards
 } from '@nestjs/common';
 import { DatasheetsService } from '../services/datasheets.service';
 import { DatasheetVariablesService } from '../services/datasheet-variables.service';
 import { DatasheetImportService } from '../services/datasheet-import.service';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { ImportDatasetDto, ResolveVariablesDto } from '../dto/datasheet-variables.dto';
 import { HasPermission } from '../../security/decorators/permissions.decorator';

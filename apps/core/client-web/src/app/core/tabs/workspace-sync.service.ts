@@ -48,6 +48,7 @@ export class WorkspaceSyncService {
 
   async pull(): Promise<RemoteWorkspace | null> {
     try {
+      // screen-reads-allow: asked once, on starting, to be joined to the windows already open.
       const remote = await firstValueFrom(
         this.http.get<RemoteWorkspace | null>(WorkspaceSyncService.URL),
       );

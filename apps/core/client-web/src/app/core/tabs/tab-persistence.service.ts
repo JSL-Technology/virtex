@@ -1,4 +1,5 @@
 import { Injectable, effect, inject } from '@angular/core';
+import { DAY_MS } from '@virtex/shared/formats';
 import { TabRouterService } from './tab-router.service';
 import { TabStateService } from './tab-state.service';
 import { ActiveOrganizationService } from '../tenancy/active-organization.service';
@@ -63,7 +64,7 @@ interface PersistedWorkspace {
 }
 
 /** How long a closure is remembered, and how many: enough to outlive any stale copy elsewhere. */
-const CLOSED_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const CLOSED_TTL_MS = 30 * DAY_MS;
 const CLOSED_LIMIT = 200;
 
 /**

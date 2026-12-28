@@ -84,6 +84,11 @@
     "en": "Enter the folder name.",
     "pt": "Informe o nome da pasta."
   },
+  "documents.repository.go_up": {
+    "es": "Subir a la carpeta anterior",
+    "en": "Up to the parent folder",
+    "pt": "Subir para a pasta anterior"
+  },
   "documents.repository.home": {
     "es": "Inicio",
     "en": "Home",

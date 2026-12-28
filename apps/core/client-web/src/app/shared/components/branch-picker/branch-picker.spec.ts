@@ -1,7 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { BranchesService, MyBranches } from '../../../core/tenancy/branches.service';
 import { VxBranchLabelComponent } from './branch-label.component';
 import { VxBranchPickerComponent } from './branch-picker.component';
@@ -15,7 +14,7 @@ class FakeBranches {
   readonly state = signal<MyBranches>({ branches: [], closed: [], defaultBranchId: null, restricted: false });
   readonly mine = this.state.asReadonly();
   readonly hasBranches = () => this.state().branches.length > 0;
-  ensureMine = jest.fn(() => Promise.resolve(this.state()));
+  ensureMine = jest.fn();
   label(id: string | null | undefined): string | null {
     const all = [...this.state().branches, ...this.state().closed];
     const branch = all.find((b) => b.id === id);

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Repository } from 'typeorm';
-import { toIsoDate } from '../../common/dates';
+import { toIsoDate, previousDay } from '../../common/dates';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
 import {
@@ -62,7 +62,7 @@ export class CompanyPayrollParametersService {
         previous = null;
       }
       if (previous) {
-        previous.effectiveTo = dayBefore(effectiveFrom);
+        previous.effectiveTo = previousDay(effectiveFrom);
         await repo.save(previous);
       }
 
@@ -178,10 +178,4 @@ function validatedBrackets(brackets: ReadonlyArray<Omit<WithholdingBracket, 'upT
     }
   }
   return sorted;
-}
-
-function dayBefore(isoDate: string): string {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
 }

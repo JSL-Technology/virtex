@@ -1,6 +1,6 @@
 ---
 title: Connect an external AI assistant (MCP)
-route: /settings/integrations
+opens: settings_integrations
 ---
 
 ## What it is

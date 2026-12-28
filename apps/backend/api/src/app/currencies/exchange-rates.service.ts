@@ -2,18 +2,18 @@ import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { RateScope, ExchangeRateType } from '@virtex/shared/types';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { ExchangeRate } from './entities/exchange-rate.entity';
 import { Currency } from './entities/currency.entity';
 import { ExchangeRateResolver, ResolvedRate } from './exchange-rate-resolver.service';
-import { BackfillRatesDto, ImportRatesDto, RateHistoryQueryDto, RateScope, RecordRateDto } from './dto/exchange-rate.dto';
+import { BackfillRatesDto, ImportRatesDto, RateHistoryQueryDto, RecordRateDto } from './dto/exchange-rate.dto';
 import { LocalizedResult } from '../i18n/localized-message';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { addDaysIso, daysBetween, toIsoDate, todayIso } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundExchangeRate } from '../common/money';
 import { XeRatesProvider } from './xe-rates.provider';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { currentActor } from '../shared/tenancy/tenant-context';
@@ -126,7 +126,6 @@ export class ExchangeRatesService {
     private readonly tenantRateRepository: Repository<TenantExchangeRate>,
     @InjectRepository(Currency)
     private readonly currencyRepository: Repository<Currency>,
-    private readonly configService: ConfigService,
     private readonly resolver: ExchangeRateResolver,
     private readonly schedulerLock: SchedulerLockService,
     private readonly xe: XeRatesProvider,
@@ -307,7 +306,7 @@ export class ExchangeRatesService {
         await this.storeAudited(manager, rows.slice(start, start + 500), organizationId, actorUserId ?? null);
       }
     });
-    return { messageKey: 'currencies.exchange_rates_imported', messageParams: { imported: rows.length }, imported: rows.length };
+    return { messageKey: 'currencies.exchange_rates_imported', messageParams: { count: rows.length }, imported: rows.length };
   }
 
   /**
@@ -461,7 +460,7 @@ export class ExchangeRatesService {
       throw new BadRequestError('currencies.currency_pair_cannot_have_same_currency', { currency: fromCurrency });
     }
     await this.requireKnownCurrencies([fromCurrency, toCurrency]);
-    const rate = roundAmount(dto.rate, 6);
+    const rate = roundExchangeRate(dto.rate);
     if (!(rate > 0)) {
       throw new BadRequestError('currencies.exchange_rate_must_greater_than_zero', { rate: dto.rate });
     }

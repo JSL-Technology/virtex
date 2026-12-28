@@ -7,6 +7,8 @@ import type {
   ReturnSalesRecord,
   ReturnWithholdingSuffered,
 } from '../../contracts';
+import { CREDIT_NOTES, EXPORTS, GOVERNMENT, NOTES, PURCHASE_RECORDS, SPECIAL_REGIMES } from '../documents/comprobante-types';
+import { sameFraction, toPercent } from '../../kit/money';
 import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { declaredSales } from './declared-sales';
@@ -75,28 +77,27 @@ const ANNEX_TYPE_BOXES: Readonly<Record<string, number>> = {
   B15: 7, E45: 7,
   B16: 8, E46: 8,
 };
-const CREDIT_NOTES = new Set(['B04', 'E34']);
-const NOTES = new Set(['B03', 'E33', 'B04', 'E34']);
-const EXPORTS = new Set(['B16', 'E46']);
-const SPECIAL_REGIMES = new Set(['B14', 'E44']);
-const GOVERNMENT = new Set(['B15', 'E45']);
-/** Comprobantes de compras: issued by the buyer to an informal supplier (Norma General 05-19). */
-const PURCHASE_RECORDS = new Set(['B11', 'E41']);
 
-/** IT-1 section II.B: the box for each rate, and the box of the ITBIS it yields (section III). */
-const RATES: readonly { rate: number; base: number; tax: number }[] = [
+/**
+ * IT-1 section II.B: the box for each rate, and the box of the ITBIS it yields (section III). The
+ * rates are the ones PRINTED on the form in force, 9 % and 8 % included, not the ones a document may
+ * carry: a change of rate brings a new form, with other boxes, and this table goes with it.
+ */
+// statutory-rates-allow: what the form prints, not what is in force.
+const RATES = [
   { rate: 0.18, base: 11, tax: 16 },
   { rate: 0.16, base: 12, tax: 17 },
   { rate: 0.09, base: 13, tax: 18 },
   { rate: 0.08, base: 14, tax: 19 },
-];
+] as const;
+/** The two the withholding boxes (44 to 57) are printed with. */
+const [{ rate: STANDARD_RATE }, { rate: REDUCED_RATE }] = RATES;
+const GENERAL = `${toPercent(STANDARD_RATE)} %`;
+const REDUCED = `${toPercent(REDUCED_RATE)} %`;
 
 /** IT-1 section A: what a withholding of ITBIS is, by Norma General. */
 const THIRTY_PERCENT_SERVICES = new Set(['PROFESSIONAL', 'MOVABLE_RENTAL']);
 const FULL_WITHHOLDING_SERVICES = new Set(['SECURITY', 'COMMISSIONS']);
-
-const STANDARD_RATE = 0.18;
-const REDUCED_RATE = 0.16;
 
 /**
  * The amounts only the taxpayer holds, by the option the IT-1 declares for each: its own name, the
@@ -286,8 +287,8 @@ export const itbisIt1: MarketReturnFiling = {
       `8|Ventas locales de bienes exentos (art. 343 párrafos III y IV CT)|${money(0)}`,
       `9|Total operaciones no gravadas (2 a 8)|${money(operations.box9)}`,
       `10|Total operaciones gravadas (1-9)|${money(operations.box10)}`,
-      `11|Gravadas al 18 %|${money(tax(11))}`,
-      `12|Gravadas al 16 %|${money(tax(12))}`,
+      `11|Gravadas al ${GENERAL}|${money(tax(11))}`,
+      `12|Gravadas al ${REDUCED}|${money(tax(12))}`,
       `13|Gravadas al 9 % (Ley 690-16)|${money(tax(13))}`,
       `14|Gravadas al 8 % (Ley 690-16)|${money(tax(14))}`,
       `15|Ventas de activos depreciables categorías 2 y 3|${money(0)}`,
@@ -365,11 +366,11 @@ const PAID_BOXES: readonly (readonly [number, string])[] = [
 ];
 
 const LIQUIDATION_LABELS: readonly (readonly [number, string])[] = [
-  [16, 'ITBIS cobrado (18 % de la casilla 11)'],
-  [17, 'ITBIS cobrado (16 % de la casilla 12)'],
+  [16, `ITBIS cobrado (${GENERAL} de la casilla 11)`],
+  [17, `ITBIS cobrado (${REDUCED} de la casilla 12)`],
   [18, 'ITBIS cobrado (9 % de la casilla 13)'],
   [19, 'ITBIS cobrado (8 % de la casilla 14)'],
-  [20, 'ITBIS cobrado por activos depreciables (18 % de la casilla 15)'],
+  [20, `ITBIS cobrado por activos depreciables (${GENERAL} de la casilla 15)`],
   [21, 'Total ITBIS cobrado'],
   [22, 'ITBIS pagado en compras locales (casilla 56 del Anexo A)'],
   [23, 'ITBIS pagado por servicios deducibles (casilla 56 del Anexo A)'],
@@ -392,20 +393,20 @@ const WITHHELD_LABELS: readonly (readonly [number, string])[] = [
   [41, 'Total personas físicas y entidades no lucrativas (39+40)'],
   [42, 'Servicios sujetos a retención, sociedades (Norma 07-09)'],
   [43, 'Servicios sujetos a retención del 30 %, sociedades (Normas 02-05 y 07-07)'],
-  [44, 'Bienes o servicios de contribuyentes acogidos al RST al 18 %'],
-  [45, 'Bienes o servicios de contribuyentes acogidos al RST al 16 %'],
+  [44, `Bienes o servicios de contribuyentes acogidos al RST al ${GENERAL}`],
+  [45, `Bienes o servicios de contribuyentes acogidos al RST al ${REDUCED}`],
   [46, 'Total RST (44+45)'],
-  [47, 'Bienes con comprobante de compras al 18 % (Norma 05-19)'],
-  [48, 'Bienes con comprobante de compras al 16 % (Norma 05-19)'],
+  [47, `Bienes con comprobante de compras al ${GENERAL} (Norma 05-19)`],
+  [48, `Bienes con comprobante de compras al ${REDUCED} (Norma 05-19)`],
   [49, 'Total comprobantes de compras (47+48)'],
-  [50, 'ITBIS: personas físicas y entidades no lucrativas (18 % de 41)'],
-  [51, 'ITBIS: sociedades (18 % de 42)'],
-  [52, 'ITBIS: sociedades al 30 % (18 % de 43 × 0.30)'],
-  [53, 'ITBIS retenido a contribuyentes del RST (18 % de 44)'],
-  [54, 'ITBIS retenido a contribuyentes del RST (16 % de 45)'],
+  [50, `ITBIS: personas físicas y entidades no lucrativas (${GENERAL} de 41)`],
+  [51, `ITBIS: sociedades (${GENERAL} de 42)`],
+  [52, `ITBIS: sociedades al 30 % (${GENERAL} de 43 × 0.30)`],
+  [53, `ITBIS retenido a contribuyentes del RST (${GENERAL} de 44)`],
+  [54, `ITBIS retenido a contribuyentes del RST (${REDUCED} de 45)`],
   [55, 'Total ITBIS retenido a contribuyentes del RST (53+54)'],
-  [56, 'ITBIS: comprobantes de compras (18 % de 47)'],
-  [57, 'ITBIS: comprobantes de compras (16 % de 48)'],
+  [56, `ITBIS: comprobantes de compras (${GENERAL} de 47)`],
+  [57, `ITBIS: comprobantes de compras (${REDUCED} de 48)`],
   [58, 'Total comprobantes de compras (56+57)'],
   [59, 'ITBIS percibido (no habilitada)'],
   [60, 'Impuesto a pagar (50+51+52+55+58+59)'],
@@ -849,7 +850,7 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
   // taxpayer to state the ITBIS withheld at 75 % or 100 % as the Norma provides.
   if (dataset.period.month === 4 && box(56) + box(57) > 0) {
     warnings.push(
-      `- Abril: la Oficina Virtual no llena las casillas 56 y 57 (comprobantes de compras); digita el ITBIS que retuviste al 75 % o al 100 % según la norma. El borrador muestra 18 % y 16 % de las bases (${money(box(56))} y ${money(box(57))}).`,
+      `- Abril: la Oficina Virtual no llena las casillas 56 y 57 (comprobantes de compras); digita el ITBIS que retuviste al 75 % o al 100 % según la norma. El borrador muestra ${GENERAL} y ${REDUCED} de las bases (${money(box(56))} y ${money(box(57))}).`,
     );
   }
   if (unclassified.length > 0) {
@@ -859,7 +860,7 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
   }
   if (mixedRates.length > 0) {
     warnings.push(
-      `- Casilla 44: ${listed(mixedRates)} mezcla(n) operaciones gravadas y exentas. Se declara la base que corresponde al ITBIS retenido al 18 %; si parte se facturó al 16 %, pásala a la 45.`,
+      `- Casilla 44: ${listed(mixedRates)} mezcla(n) operaciones gravadas y exentas. Se declara la base que corresponde al ITBIS retenido al ${GENERAL}; si parte se facturó al ${REDUCED}, pásala a la 45.`,
     );
   }
   if (Math.abs(box(60) - reported606) > 0.01) {
@@ -886,7 +887,7 @@ function listed(documents: readonly string[]): string {
 }
 
 function rateBox(rate: number): number | null {
-  return RATES.find((entry) => Math.abs(entry.rate - Number(rate)) < 1e-6)?.base ?? null;
+  return RATES.find((entry) => sameFraction(entry.rate, Number(rate)))?.base ?? null;
 }
 
 function sumColumns(...rows: readonly Columns[]): Columns {

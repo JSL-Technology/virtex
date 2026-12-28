@@ -1,10 +1,12 @@
+import { domainEvent } from '../../common/events/domain-event';
+
 /**
  * A posting went past its budget line, and the company's budget control lets it through with a
  * warning (`budgetControlMode = 'warn'`). Published after the commit by `BudgetControlService`, so a
  * listener reads a posting that exists; under `block` the posting is refused instead and nothing is
  * published.
  */
-export const BUDGET_EXCEEDED = 'budget.exceeded';
+export const BUDGET_EXCEEDED = domainEvent<BudgetExceededEvent>('budget.exceeded');
 
 export interface BudgetExceededEvent {
   organizationId: string;

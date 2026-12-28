@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { Directive, Input, OnDestroy, TemplateRef, ViewContainerRef, inject } from '@angular/core';
 import { AuthService } from '../../core/services/auth';
 import { combineLatest, Subscription } from 'rxjs';
@@ -11,7 +12,7 @@ export class HasPermissionDirective implements OnDestroy {
     private templateRef = inject(TemplateRef<any>);
     private viewContainer = inject(ViewContainerRef);
 
-    private requiredPermissions: string[] = [];
+    private requiredPermissions: readonly RequiredPermission[] = [];
     private authSubscription: Subscription;
 
   constructor() {
@@ -25,8 +26,8 @@ export class HasPermissionDirective implements OnDestroy {
     }
 
     @Input()
-    set appHasPermission(value: string | string[] | undefined | null) {
-        this.requiredPermissions = Array.isArray(value) ? value : (value ? [value] : []);
+    set appHasPermission(value: RequiredPermission | readonly RequiredPermission[] | undefined | null) {
+        this.requiredPermissions = value ? [value].flat() : [];
         this.updateView();
     }
 

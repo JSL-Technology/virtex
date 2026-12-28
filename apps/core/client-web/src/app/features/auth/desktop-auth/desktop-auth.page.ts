@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
 import { LanguageService } from '../../../core/services/language';
 import { AuthLayoutComponent } from '../components/auth-layout/auth-layout.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 type ConsentState = 'loading' | 'consent' | 'approving' | 'done' | 'denied' | 'expired' | 'error' | 'invalid';
 
@@ -29,8 +30,17 @@ export class DesktopAuthPage implements OnInit {
   private readonly language = inject(LanguageService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly state = signal<ConsentState>('loading');
-  protected readonly userCode = signal<string | null>(null);
+  /** What this window decided, over what was read of the request. */
+  private readonly step = signal<ConsentState | null>(null);
+  private readonly infoRead = refreshable(() => this.auth.desktopHandoffInfo(this.handoffId!));
+  protected readonly state = computed<ConsentState>(() => {
+    const step = this.step();
+    if (step) return step;
+    const read = this.infoRead.state();
+    if (read !== 'ready') return read === 'failed' ? 'expired' : 'loading';
+    return this.infoRead.value()?.status === 'approved' ? 'done' : 'consent';
+  });
+  protected readonly userCode = computed<string | null>(() => this.infoRead.value()?.userCode ?? null);
   protected readonly email = this.auth.currentUser;
 
   private handoffId: string | null = null;
@@ -38,7 +48,7 @@ export class DesktopAuthPage implements OnInit {
   ngOnInit(): void {
     this.handoffId = this.route.snapshot.queryParamMap.get('h');
     if (!this.handoffId) {
-      this.state.set('invalid');
+      this.step.set('invalid');
       return;
     }
 
@@ -50,29 +60,21 @@ export class DesktopAuthPage implements OnInit {
       return;
     }
 
-    this.auth.desktopHandoffInfo(this.handoffId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (info) => {
-          this.userCode.set(info.userCode);
-          this.state.set(info.status === 'approved' ? 'done' : 'consent');
-        },
-        error: () => this.state.set('expired'),
-      });
+    this.infoRead.load();
   }
 
   approve(): void {
     if (!this.handoffId) return;
-    this.state.set('approving');
+    this.step.set('approving');
     this.auth.approveDesktopHandoff(this.handoffId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.state.set('done'),
-        error: () => this.state.set('error'),
+        next: () => this.step.set('done'),
+        error: () => this.step.set('error'),
       });
   }
 
   deny(): void {
-    this.state.set('denied');
+    this.step.set('denied');
   }
 }

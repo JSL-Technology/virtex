@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { barcodeOf } from '@virtex/shared/types';
 
 /** The retail symbologies a shop's products carry. QR codes are not product identifiers. */
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
@@ -57,7 +58,7 @@ type NativeDetectorClass = new (options: { formats: string[] }) => NativeDetecto
             <label for="scan-manual">{{ 'ai.scan.manual' | translate }}</label>
             <input id="scan-manual" name="manual" [(ngModel)]="manual" inputmode="numeric" autocomplete="off" maxlength="64" />
           </div>
-          <button type="submit" class="btn-secondary" [disabled]="!manual.trim()">{{ 'ai.scan.use_code' | translate }}</button>
+          <button type="submit" class="secondary-button" [disabled]="!manual.trim()">{{ 'ai.scan.use_code' | translate }}</button>
         </form>
       </div>
     </vx-dialog>
@@ -118,7 +119,7 @@ export class BarcodeScannerComponent implements AfterViewInit, OnDestroy {
   }
 
   protected submitManual(): void {
-    const code = this.manual.replace(/[^0-9A-Za-z-]/g, '');
+    const code = barcodeOf(this.manual);
     if (code) this.emit(code);
   }
 

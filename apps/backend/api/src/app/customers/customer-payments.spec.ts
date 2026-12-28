@@ -25,16 +25,15 @@ import { JournalEntryNumberingService } from '../journal-entries/journal-entry-n
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { CustomerPaymentsService } from './customer-payments.service';
 import { CustomerStatementService } from './customer-statement.service';
 import { randomUUID } from 'crypto';
-import {
-  CustomerPayment,
-  CustomerPaymentStatus,
-} from './entities/customer-payment.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { CustomerPaymentStatus, InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
+import { CustomerPayment } from './entities/customer-payment.entity';
+import { CancellationMode, Invoice } from '../invoices/entities/invoice.entity';
+import { restateInvoiceBalance } from '../invoices/contracts/invoice-balance.contract';
+import { InvoiceRejectionService } from '../invoices/services/invoice-rejection.service';
 import {
   BankAccount,
   BankAccountType,
@@ -122,6 +121,7 @@ describeWithDb('customer collections', () => {
       // The real narrative service, so the entries carry the sentences the ledger will actually
       // show rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
+      new EventEmitter2(),
     );
   });
 
@@ -254,7 +254,7 @@ describeWithDb('customer collections', () => {
    */
   const openInvoice = async (
     amount: number,
-    options: { currencyCode?: string; exchangeRate?: number; dueDate?: string } = {},
+    options: { currencyCode?: string; exchangeRate?: number; dueDate?: string } & Partial<Invoice> = {},
   ): Promise<Invoice> =>
     dataSource.getRepository(Invoice).save(
       dataSource.getRepository(Invoice).create({
@@ -273,6 +273,7 @@ describeWithDb('customer collections', () => {
         netReceivable: amount,
         balance: amount,
         totalInBaseCurrency: amount * (options.exchangeRate ?? 1),
+        ...options,
       } as never) as unknown as Invoice,
     );
 
@@ -301,6 +302,41 @@ describeWithDb('customer collections', () => {
     const after = await dataSource.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
     expect(after.status).toBe(InvoiceStatus.PAID);
     expect(after.balance).toBe(0);
+  });
+
+  describe('how it was paid', () => {
+    const paidBy = (stated: Partial<Parameters<CustomerPaymentsService['create']>[0]>) =>
+      receipts.create({ customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: 500, ...stated }, organizationId, ACTOR);
+    const method = (code: string, kind: string, active = true) =>
+      dataSource.query(`INSERT INTO "payment_methods" ("organization_id", "code", "name", "kind", "is_active") VALUES ($1, $2, $2, $3, $4)`, [organizationId, code, kind, active]);
+
+    it('is recorded in the words every other document uses', async () => {
+      expect(await paidBy({ paymentMethod: 'CHECK' })).toMatchObject({ paymentMethod: 'CHECK', paymentMethodCode: null });
+      // It lands in a bank account: that is what one that says nothing was.
+      expect(await paidBy({})).toMatchObject({ paymentMethod: 'BANK_TRANSFER', paymentMethodCode: null });
+    });
+
+    it('is what the company’s own method says, whatever the request adds', async () => {
+      await method('ZELLE', 'BANK_TRANSFER');
+      expect(await paidBy({ paymentMethodCode: ' zelle ', paymentMethod: 'CASH' })).toMatchObject({ paymentMethod: 'BANK_TRANSFER', paymentMethodCode: 'ZELLE' });
+    });
+
+    it('is refused when the method is unknown, retired or brings no money in', async () => {
+      await method('OLD', 'CASH', false);
+      await method('ON_ACCOUNT', 'CREDIT');
+      await expect(paidBy({ paymentMethodCode: 'NOPE' })).rejects.toMatchObject({ messageKey: 'treasury.payment_method_unknown' });
+      await expect(paidBy({ paymentMethodCode: 'OLD' })).rejects.toMatchObject({ messageKey: 'treasury.payment_method_unknown' });
+      await expect(paidBy({ paymentMethodCode: 'ON_ACCOUNT' })).rejects.toMatchObject({ messageKey: 'customers.receipt_method_brings_no_money' });
+    });
+
+    it('is translated when the version before this one records it', async () => {
+      const { id } = await paidBy({});
+      const written = async (word: string) =>
+        (await dataSource.query(`UPDATE "customer_payments" SET "payment_method" = $2 WHERE "id" = $1 RETURNING "payment_method"`, [id, word]))[0][0].payment_method;
+      expect(await written('CHEQUE')).toBe('CHECK');
+      expect(await written('CARD')).toBe('CREDIT_CARD');
+      await expect(written('CREDIT')).rejects.toThrow(/CHK_customer_payments_payment_method/);
+    });
   });
 
   it('settles the withheld portion without cash arriving', async () => {
@@ -586,6 +622,82 @@ describeWithDb('customer collections', () => {
   });
 
   /**
+   * What an invoice still owes is one sum: what it asked for, less what was collected and less what
+   * its notes credited. Three services kept it by adding and subtracting (audit 2026-12-27, FU-54).
+   */
+  describe('what an invoice owes after one of its documents is undone', () => {
+    const credit = async (original: Invoice, amount: number): Promise<Invoice> =>
+      dataSource.getRepository(Invoice).save(
+        dataSource.getRepository(Invoice).create({
+          ...original,
+          id: undefined,
+          invoiceNumber: `NC-${Math.random().toString(36).slice(2, 8)}`,
+          type: InvoiceType.CREDIT_NOTE,
+          status: InvoiceStatus.CREDIT_NOTE,
+          originalInvoiceId: original.id,
+          subtotal: amount,
+          total: amount,
+          netReceivable: amount,
+          balance: 0,
+          totalInBaseCurrency: amount,
+        } as never) as unknown as Invoice,
+      );
+    const collect = (invoice: Invoice, amount: number, incomeTaxWithheld = 0) =>
+      receipts.create(
+        { customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: amount, lines: [{ invoiceId: invoice.id, amount, incomeTaxWithheld }] },
+        organizationId,
+        ACTOR,
+      );
+    const bounce = (receipt: CustomerPayment) =>
+      receipts.voidPayment(receipt.id, { reason: 'Cheque devuelto', reversalDate: '2026-05-25' }, organizationId, ACTOR);
+    const now = (invoice: Invoice) => dataSource.getRepository(Invoice).findOneByOrFail({ id: invoice.id });
+
+    it('a bounced cheque does not bring back what a note had credited', async () => {
+      const invoice = await openInvoice(1_000);
+      const receipt = await collect(invoice, 1_000);
+      await credit(invoice, 300);
+
+      await bounce(receipt);
+      expect(await now(invoice)).toMatchObject({ balance: 700, status: InvoiceStatus.PENDING });
+    });
+
+    it('nor an invoice that a note annulled', async () => {
+      const invoice = await openInvoice(1_000);
+      const receipt = await collect(invoice, 1_000);
+      await credit(invoice, 1_000);
+      await dataSource.getRepository(Invoice).update(invoice.id, { status: InvoiceStatus.VOID, cancellationMode: CancellationMode.CREDIT_NOTE, balance: 0 });
+
+      await bounce(receipt);
+      expect(await now(invoice)).toMatchObject({ balance: 0, status: InvoiceStatus.VOID });
+    });
+
+    it('a rejected note gives back its own amount, and what the customer withheld counts once', async () => {
+      const invoice = await openInvoice(1_000);
+      await collect(invoice, 400, 100);
+      const note = await credit(invoice, 200);
+      await dataSource.getRepository(Invoice).update(invoice.id, { balance: 300, creditedTotal: 200 });
+
+      const rejections = new InvoiceRejectionService(
+        dataSource,
+        { holdGoods: jest.fn(), returnGoods: jest.fn() } as never,
+        {
+          lockUnreceived: async () => ({ submission: {}, cause: UnreceivedCause.REJECTED }),
+          archive: async () => ({}),
+          mayReuseNumber: () => false,
+          annul: async () => ({ released: false }),
+        } as never,
+        {} as never,
+        { postCancellation: async () => ({ revenueEntryId: null, costEntryId: null }) } as never,
+        { emit: jest.fn() } as never,
+        {} as never,
+      );
+      await rejections.annul(note.id, { reason: 'Rechazada' } as never, organizationId, ACTOR);
+      // 1,000 less the 500 that came off with the receipt: 400 in the bank and 100 withheld.
+      expect(await now(invoice)).toMatchObject({ balance: 500, status: InvoiceStatus.PARTIALLY_PAID });
+    });
+  });
+
+  /**
    * The customer's statement of account (audit H-17): issued invoices, receipts and each
    * receipt's reversal on the day it was booked, with the balance after every line. A draft — no
    * entry — is not on it.
@@ -594,7 +706,7 @@ describeWithDb('customer collections', () => {
     const statements = new CustomerStatementService(dataSource);
     const invoice = await openInvoice(10_000);
     await dataSource.getRepository(Invoice).update({ id: invoice.id }, { journalEntryId: randomUUID() } as never);
-    await openInvoice(4_000); // a draft never posted: not on the statement
+    await openInvoice(4_000, { status: InvoiceStatus.DRAFT }); // never issued: not on the statement
     const receipt = await receipts.create(
       { customerId, paymentDate: '2026-05-15', bankAccountId, amountReceived: 10_000, lines: [{ invoiceId: invoice.id, amount: 10_000 }] },
       organizationId,
@@ -647,9 +759,11 @@ describeWithDb('customer collections', () => {
     expect(aging.totals.total).toBe(6_000);
   });
 
-  /** Recognise a sale in the ledger: debit the receivable, credit revenue. */
-  const recogniseInLedger = async (date: string, amount: number) =>
-    dataSource.transaction((manager) =>
+  /** Recognise a sale in the ledger: debit the receivable, credit revenue. Below zero, undo one. */
+  const recogniseInLedger = async (date: string, signed: number) => {
+    const amount = Math.abs(signed);
+    const [debited, credited] = signed < 0 ? ['revenue', 'receivable'] : ['receivable', 'revenue'];
+    return dataSource.transaction((manager) =>
       entries.createWithManager(
         manager,
         {
@@ -658,13 +772,13 @@ describeWithDb('customer collections', () => {
           journalId: salesJournalId,
           lines: [
             {
-              accountId: account['receivable'],
+              accountId: account[debited],
               debit: amount,
               credit: 0,
               valuations: [{ ledgerId, debit: amount, credit: 0 }],
             },
             {
-              accountId: account['revenue'],
+              accountId: account[credited],
               debit: 0,
               credit: amount,
               valuations: [{ ledgerId, debit: 0, credit: amount }],
@@ -675,6 +789,7 @@ describeWithDb('customer collections', () => {
         { actorUserId: ACTOR, systemReason: 'test' },
       ),
     );
+  };
 
   it('ties its total to the receivables control account in the general ledger', async () => {
     await openInvoice(4_000, { dueDate: '2026-06-30' });
@@ -704,6 +819,112 @@ describeWithDb('customer collections', () => {
     expect(aging.totals.total).toBe(4_000);
     expect(aging.controlAccountBalance).toBe(3_000);
     expect(aging.controlAccountDifference).toBe(1_000);
+  });
+
+  /**
+   * What was owed on a day that has gone, which is what an auditor asks for at a year end.
+   *
+   * The report used to take the balances of today whatever day it was asked for: an invoice collected
+   * since was missing from it, one issued since was in it, and the total never agreed with the ledger
+   * of that day (audit 2026-12-28, SD-07).
+   */
+  describe('on a day that has gone', () => {
+    /** One document of the sales module, in the register and in the ledger. */
+    const issue = async (
+      day: string,
+      amount: number,
+      { dueDate = '2026-06-30', creditOf }: { dueDate?: string; creditOf?: Invoice } = {},
+    ): Promise<Invoice> => {
+      const { id: journalEntryId } = await recogniseInLedger(day, creditOf ? -amount : amount);
+      const document = await openInvoice(amount, {
+        dueDate,
+        issueDate: day as never,
+        journalEntryId,
+        ...(creditOf ? { type: InvoiceType.CREDIT_NOTE, status: InvoiceStatus.CREDIT_NOTE, balance: 0, originalInvoiceId: creditOf.id } : {}),
+      });
+      if (creditOf) await restate(creditOf);
+      return document;
+    };
+    const restate = async ({ id }: Invoice, changes: Partial<Invoice> = {}) => {
+      const invoice = Object.assign(await dataSource.getRepository(Invoice).findOneByOrFail({ id }), changes);
+      await restateInvoiceBalance(dataSource.manager, invoice);
+      return dataSource.getRepository(Invoice).save(invoice);
+    };
+    const collect = (paymentDate: string, amountReceived: number, lines: Array<{ invoiceId: string; amount: number }>) =>
+      receipts.create({ customerId, paymentDate, bankAccountId, amountReceived, lines }, organizationId, ACTOR);
+
+    const days = Array.from({ length: 31 }, (_, index) => `2026-05-${String(index + 1).padStart(2, '0')}`);
+    let invoices: Record<'a' | 'b' | 'c' | 'd', Invoice>;
+
+    beforeEach(async () => {
+      const a = await issue('2026-05-02', 1_000, { dueDate: '2026-05-12' });
+      const b = await issue('2026-05-05', 2_000);
+      const bounced = await collect('2026-05-10', 1_000, [{ invoiceId: a.id, amount: 400 }, { invoiceId: b.id, amount: 600 }]);
+      const c = await issue('2026-05-12', 500);
+      await issue('2026-05-15', 300, { creditOf: b });
+      await receipts.voidPayment(bounced.id, { reason: 'Cheque devuelto', reversalDate: '2026-05-18' }, organizationId, ACTOR);
+      const cancellation = await recogniseInLedger('2026-05-20', -500);
+      await restate(c, { status: InvoiceStatus.VOID, voidedAt: new Date(), cancellationMode: CancellationMode.VOID, cancellationJournalEntryId: cancellation.id });
+      // 200 more than the invoice asks for: held on account, which is a liability and not a receivable.
+      await collect('2026-05-22', 1_200, [{ invoiceId: a.id, amount: 1_000 }]);
+      await issue('2026-05-25', 1_700, { creditOf: b });
+      const d = await issue('2026-05-23', 800);
+      await collect('2026-05-24', 800, [{ invoiceId: d.id, amount: 800 }]);
+      // Goods given back once they were paid for: the company owes the customer 100.
+      await issue('2026-05-26', 100, { creditOf: d });
+      invoices = { a, b, c, d };
+    });
+
+    it('agrees with the ledger every day of the month', async () => {
+      const disagree: string[] = [];
+      for (const day of days) {
+        const aging = await receipts.aging(organizationId, day);
+        if (aging.controlAccountDifference !== 0) disagree.push(`${day}: ${aging.totals.total} vs ${aging.controlAccountBalance}`);
+      }
+      expect(disagree).toEqual([]);
+    });
+
+    it('counts what had been issued by then, less what had been settled by then', async () => {
+      const owedOn = async (day: string) => (await receipts.aging(organizationId, day)).totals.total;
+      expect(await Promise.all(['2026-05-01', '2026-05-04', '2026-05-10', '2026-05-15', '2026-05-18', '2026-05-20', '2026-05-22', '2026-05-23', '2026-05-31'].map(owedOn))).toEqual([
+        0, 1_000, 2_000, 2_200, 3_200, 2_700, 1_700, 2_500, 0,
+      ]);
+      // Three days late on the 15th, when 600 of it was still to be collected.
+      const aging = await receipts.aging(organizationId, '2026-05-15');
+      expect(aging.totals.buckets.find((bucket) => bucket.label === '1-30')?.amount).toBe(600);
+    });
+
+    it('says today what the invoices themselves say', async () => {
+      for (const { id } of Object.values(invoices)) {
+        expect((await dataSource.getRepository(Invoice).findOneByOrFail({ id })).balance).toBe(0);
+      }
+      // Nobody owes anything; and the company owes the customer what came back once it was paid for.
+      const { rows, totals, controlAccountBalance } = await receipts.aging(organizationId, '2026-05-31');
+      expect(rows).toEqual([expect.objectContaining({ partyId: customerId, total: 0, inFavour: 100 })]);
+      expect(totals).toMatchObject({ total: 0, inFavour: 100 });
+      expect(controlAccountBalance).toBe(-100);
+    });
+
+    it('is on the statement too, an annulled invoice included', async () => {
+      const { movements, closingBalance } = await new CustomerStatementService(dataSource).statement(
+        organizationId, customerId, { from: '2026-05-01', to: '2026-05-31' }, ACTOR,
+      );
+      expect(movements.filter((line) => line.documentId === invoices.c.id).map((line) => [line.date, line.kind, line.amount])).toEqual([
+        ['2026-05-12', 'invoice', 500],
+        ['2026-05-20', 'invoice_void', -500],
+      ]);
+      // The 200 held on account and the 100 to give back.
+      expect(closingBalance).toBe(-300);
+    });
+
+    it('undoes on the company’s own day a document whose undoing the ledger does not have', async () => {
+      // Ten at night of the 19th in Santo Domingo, already the 20th in Greenwich.
+      await restate(invoices.c, { cancellationJournalEntryId: null, voidedAt: new Date('2026-05-20T02:00:00.000Z') });
+      const { movements } = await new CustomerStatementService(dataSource).statement(
+        organizationId, customerId, { from: '2026-05-01', to: '2026-05-31' }, ACTOR,
+      );
+      expect(movements.find((line) => line.kind === 'invoice_void')?.date).toBe('2026-05-19');
+    });
   });
 
   it('says when it covers only some branches, since the ledger cannot be tied out per branch', async () => {

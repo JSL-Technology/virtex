@@ -1,7 +1,7 @@
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
-import { roundToCurrency } from '../../../common/money';
+import { roundToCurrency, toPercent } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { buyerRegimeDocumentCode } from '../buyer-document';
 import { issuedDocumentType } from '../fiscal-number';
@@ -129,19 +129,7 @@ export class AfipBuilder {
           MonId: currency === 'ARS' ? 'PES' : this.currencyCode(currency),
           MonCotiz: currency === 'ARS' ? 1 : Number(invoice.exchangeRate ?? 1),
           ...(associated ? { CbtesAsoc: associated } : {}),
-          ...(vat > 0
-            ? {
-                Iva: [
-                  {
-                    // AFIP's `Id`: 5 is 21 %, 4 is 10.5 %, 6 is 27 %. Derived from the rate the
-                    // document actually bears rather than assumed.
-                    Id: this.vatId(invoice),
-                    BaseImp: net,
-                    Importe: vat,
-                  },
-                ],
-              }
-            : {}),
+          ...(vat > 0 ? { Iva: this.vatByRate(invoice, round) } : {}),
         },
       ],
     };
@@ -258,17 +246,27 @@ export class AfipBuilder {
     return hasService ? 2 : 1;
   }
 
-  /** AFIP's VAT rate identifiers. */
-  private vatId(invoice: Invoice): number {
-    const rate = Math.round(
-      ((invoice.lineItems ?? []).find((line) => Number(line.taxAmount ?? 0) > 0)?.taxRate ?? 0.21) *
-        1000,
-    );
-    if (rate === 105) return 4;
-    if (rate === 270) return 6;
-    if (rate === 50) return 8;
-    if (rate === 25) return 9;
-    return 5;
+  /**
+   * `AlicIva`: the base and the VAT of each rate the document bears, by AFIP's code for it.
+   *
+   * One entry with the whole net at the first line's rate is what it used to send, so an invoice
+   * with goods at 21 % and at 10.5 % was refused, because base × rate was not the VAT declared, and a
+   * rate AFIP has no code for was declared as 21 %.
+   */
+  private vatByRate(invoice: Invoice, round: (value: number) => number): NonNullable<AfipRequest['FeDetReq'][number]['Iva']> {
+    const byRate = new Map<number, { Id: number; BaseImp: number; Importe: number }>();
+    for (const line of invoice.lineItems ?? []) {
+      if (!(Number(line.taxAmount) > 0)) continue;
+      const Id = VAT_RATE_CODES.get(toPercent(Number(line.taxRate)));
+      if (Id === undefined) {
+        throw new BadRequestError('einvoicing.ar.vat_rate_has_no_afip_code', { rate: `${toPercent(Number(line.taxRate))}%`, line: line.description });
+      }
+      const group = byRate.get(Id) ?? { Id, BaseImp: 0, Importe: 0 };
+      group.BaseImp = round(group.BaseImp + Number(line.taxableBase));
+      group.Importe = round(group.Importe + Number(line.taxAmount));
+      byRate.set(Id, group);
+    }
+    return [...byRate.values()];
   }
 
   /** AFIP uses its own currency list; `PES` for the peso and `DOL` for the US dollar. */
@@ -349,6 +347,10 @@ export function signLoginTicket(
   p7.sign();
   return forge.util.encode64(forge.asn1.toDer(p7.toAsn1()).getBytes());
 }
+
+/** AFIP's code for each VAT rate (WSFEv1, `FEParamGetTiposIva`), by the rate as a percentage. */
+// statutory-rates-allow: the keys of a table of AFIP's; which of them are in force, `statutory_tax_rates` says.
+const VAT_RATE_CODES: ReadonlyMap<number, number> = new Map([[2.5, 9], [5, 8], [10.5, 4], [21, 5], [27, 6]]);
 
 /**
  * The `CbteTipo` values that are notes: A, B and C, débito and crédito.

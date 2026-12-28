@@ -1,4 +1,4 @@
-import { TaxpayerType } from './contracts';
+import { TaxpayerType } from '@virtex/shared/types';
 import { applicableWithholdingRegimes as applicableRegimes, creditsPurchaseTax, isPartyTaxRegime, ownTaxRegime, partyTaxRegimesFor } from './queries/taxes';
 import { knownMarket } from './registry';
 

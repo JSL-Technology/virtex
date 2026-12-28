@@ -1,6 +1,8 @@
 import { DataSource } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { BankAccount } from '../treasury/entities/bank-account.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
@@ -10,7 +12,7 @@ import {
   AccountType,
 } from '../chart-of-accounts/enums/account-enums';
 import { Budget } from '../budgets/entities/budget.entity';
-import { AuditLog, ActionType } from './entities/audit-log.entity';
+import { AuditLog } from './entities/audit-log.entity';
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { AuditTrailService } from './audit.service';
 
@@ -183,7 +185,8 @@ describeWithDb('the financial audit trail', () => {
     expect(updates.total).toBe(1);
     expect(updates.rows[0]).toMatchObject({ entity: 'invoices', actionType: ActionType.UPDATE, actorName: null });
 
-    const today = new Date().toISOString().slice(0, 10);
+    // The day of the company, which is the one the filter reads.
+    const today = await organizationToday(dataSource.manager, organizationId);
     expect((await service.find(organizationId, { from: today, to: today })).total).toBe(3);
     expect((await service.find(organizationId, { to: '2000-01-01' })).total).toBe(0);
 

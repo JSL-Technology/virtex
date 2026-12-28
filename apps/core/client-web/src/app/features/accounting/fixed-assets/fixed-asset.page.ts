@@ -1,3 +1,4 @@
+import type { RequiredPermission } from '@virtex/shared/types';
 import { handleDocumentIntents } from '../../../core/navigation/document-intent.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -68,23 +69,11 @@ import { roundTyped, sumAmounts, toCents } from '@virtex/shared/money';
   standalone: true,
   imports: [RouterLink, TranslateModule, VxLocalizedNamePipe, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent, VxBranchLabelComponent, HasPermissionDirective],
   templateUrl: './fixed-asset.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
   // A voided event reads as struck through, as a voided line does elsewhere; why it was voided does not.
   styles: [`tr.voided td { color: var(--content-tertiary); } tr.voided td:not(.event-reason) { text-decoration: line-through; }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => `/accounting/fixed-assets/${this.id()}`,
-    ready: () => !!this.asset(),
-    actions: {
-      'delete': () => this.deletable() && this.remove(),
-    },
-  });
 
   private readonly assets = inject(FixedAssetsService);
   private readonly dialog = inject(DialogService);
@@ -142,6 +131,18 @@ export class FixedAssetPage implements OnInit {
     return { total, months: projected.length, endsOn: projected.at(-1)?.periodEnd ?? null };
   });
 
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => `/accounting/fixed-assets/${this.id()}`,
+      ready: () => !!this.asset(),
+      actions: {
+        'delete': () => this.deletable() && this.remove(),
+      },
+    });
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -176,7 +177,7 @@ export class FixedAssetPage implements OnInit {
   }
 
   /** Who may void an event: a part's leaving is a disposal, taken back by whoever may dispose of assets (FINB-16). */
-  voidPermissions(event: FixedAssetEvent): string[] {
+  voidPermissions(event: FixedAssetEvent): RequiredPermission[] {
     return event.type === 'PARTIAL_DISPOSAL' ? ['fixed_assets:manage', 'fixed_assets:dispose'] : ['fixed_assets:manage'];
   }
 

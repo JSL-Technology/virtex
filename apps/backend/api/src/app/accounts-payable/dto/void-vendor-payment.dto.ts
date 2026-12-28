@@ -1,4 +1,5 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /** Voiding a payment to suppliers: why — a returned cheque, a rejected transfer, an error — and when. */
 export class VoidVendorPaymentDto {
@@ -9,7 +10,7 @@ export class VoidVendorPaymentDto {
   reason: string;
 
   /** The reversal's booking date (YYYY-MM-DD). Today, in the company's zone, when omitted. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   reversalDate?: string;
 }

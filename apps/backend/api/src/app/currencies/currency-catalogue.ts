@@ -1,3 +1,5 @@
+import { currencyDecimals } from '@virtex/shared/money';
+
 /**
  * The ISO 4217 currencies the product ships knowing about.
  *
@@ -9,9 +11,8 @@
  * remember per environment.
  *
  * The list covers the currency of every market in `COUNTRY_FISCAL_PROFILES` plus the majors a
- * Latin American exporter actually invoices in. `minorUnits` is the ISO 4217 exponent and drives
- * rounding: Chilean and Paraguayan amounts carry no decimals, and rounding them to two produces
- * totals their tax authorities reject.
+ * Latin American exporter actually invoices in. How many decimals each has is not said here: whoever
+ * computes an amount, the till included, reads it from `currencyDecimals` (`@virtex/shared/money`).
  */
 export interface CurrencyDefinition {
   code: string;
@@ -21,43 +22,36 @@ export interface CurrencyDefinition {
   minorUnits: number;
 }
 
+const currency = (code: string, name: string, symbol: string): CurrencyDefinition => ({ code, name, symbol, minorUnits: currencyDecimals(code) });
+
 export const CURRENCY_CATALOGUE: readonly CurrencyDefinition[] = Object.freeze([
-  { code: 'DOP', name: 'Peso dominicano', symbol: 'RD$', minorUnits: 2 },
-  { code: 'USD', name: 'Dólar estadounidense', symbol: 'US$', minorUnits: 2 },
-  { code: 'EUR', name: 'Euro', symbol: '€', minorUnits: 2 },
-  { code: 'MXN', name: 'Peso mexicano', symbol: 'MX$', minorUnits: 2 },
-  { code: 'COP', name: 'Peso colombiano', symbol: 'CO$', minorUnits: 2 },
-  { code: 'CLP', name: 'Peso chileno', symbol: 'CL$', minorUnits: 0 },
-  { code: 'PEN', name: 'Sol peruano', symbol: 'S/', minorUnits: 2 },
-  { code: 'ARS', name: 'Peso argentino', symbol: 'AR$', minorUnits: 2 },
-  { code: 'BRL', name: 'Real brasileño', symbol: 'R$', minorUnits: 2 },
-  { code: 'UYU', name: 'Peso uruguayo', symbol: '$U', minorUnits: 2 },
-  { code: 'PYG', name: 'Guaraní paraguayo', symbol: '₲', minorUnits: 0 },
-  { code: 'BOB', name: 'Boliviano', symbol: 'Bs', minorUnits: 2 },
-  { code: 'VES', name: 'Bolívar venezolano', symbol: 'Bs.', minorUnits: 2 },
-  { code: 'PAB', name: 'Balboa panameño', symbol: 'B/.', minorUnits: 2 },
-  { code: 'CRC', name: 'Colón costarricense', symbol: '₡', minorUnits: 2 },
-  { code: 'GTQ', name: 'Quetzal guatemalteco', symbol: 'Q', minorUnits: 2 },
-  { code: 'HNL', name: 'Lempira hondureño', symbol: 'L', minorUnits: 2 },
-  { code: 'NIO', name: 'Córdoba nicaragüense', symbol: 'C$', minorUnits: 2 },
-  { code: 'CAD', name: 'Dólar canadiense', symbol: 'CA$', minorUnits: 2 },
-  { code: 'GBP', name: 'Libra esterlina', symbol: '£', minorUnits: 2 },
-  { code: 'CHF', name: 'Franco suizo', symbol: 'CHF', minorUnits: 2 },
-  { code: 'JPY', name: 'Yen japonés', symbol: '¥', minorUnits: 0 },
-  { code: 'CNY', name: 'Yuan chino', symbol: 'CN¥', minorUnits: 2 },
+  currency('DOP', 'Peso dominicano', 'RD$'),
+  currency('USD', 'Dólar estadounidense', 'US$'),
+  currency('EUR', 'Euro', '€'),
+  currency('MXN', 'Peso mexicano', 'MX$'),
+  currency('COP', 'Peso colombiano', 'CO$'),
+  currency('CLP', 'Peso chileno', 'CL$'),
+  currency('PEN', 'Sol peruano', 'S/'),
+  currency('ARS', 'Peso argentino', 'AR$'),
+  currency('BRL', 'Real brasileño', 'R$'),
+  currency('UYU', 'Peso uruguayo', '$U'),
+  currency('PYG', 'Guaraní paraguayo', '₲'),
+  currency('BOB', 'Boliviano', 'Bs'),
+  currency('VES', 'Bolívar venezolano', 'Bs.'),
+  currency('PAB', 'Balboa panameño', 'B/.'),
+  currency('CRC', 'Colón costarricense', '₡'),
+  currency('GTQ', 'Quetzal guatemalteco', 'Q'),
+  currency('HNL', 'Lempira hondureño', 'L'),
+  currency('NIO', 'Córdoba nicaragüense', 'C$'),
+  currency('CAD', 'Dólar canadiense', 'CA$'),
+  currency('GBP', 'Libra esterlina', '£'),
+  currency('CHF', 'Franco suizo', 'CHF'),
+  currency('JPY', 'Yen japonés', '¥'),
+  currency('CNY', 'Yuan chino', 'CN¥'),
 ]);
 
 const BY_CODE = new Map(CURRENCY_CATALOGUE.map((c) => [c.code, c]));
 
 export function findCurrency(code: string): CurrencyDefinition | undefined {
   return BY_CODE.get((code ?? '').toUpperCase());
-}
-
-/**
- * Decimal places a currency is expressed in. Unknown codes fall back to 2, the overwhelmingly
- * common case; a wrong exponent on a known currency is the failure worth preventing, and this list
- * covers every market the product sells into.
- */
-export function minorUnitsFor(code: string): number {
-  return findCurrency(code)?.minorUnits ?? 2;
 }

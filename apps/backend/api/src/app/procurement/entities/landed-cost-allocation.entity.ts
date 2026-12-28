@@ -1,4 +1,5 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { LandedCostAllocationStatus, LandedCostAllocationMethod } from '@virtex/shared/types';
 
 /** How one receipt line took its share of a landed cost. */
 export interface LandedCostAllocationLine {
@@ -14,11 +15,6 @@ export interface LandedCostAllocationLine {
   units: number;
   /** The part on units already sold, booked to the cost of sales. */
   toCostOfSales: number;
-}
-
-export enum LandedCostAllocationStatus {
-  POSTED = 'POSTED',
-  VOID = 'VOID',
 }
 
 /**
@@ -63,7 +59,7 @@ export class LandedCostAllocation {
   amount: string;
 
   @Column({ name: 'allocation_method', type: 'varchar', length: 10 })
-  allocationMethod: string;
+  allocationMethod: LandedCostAllocationMethod;
 
   @Column({ name: 'receipt_ids', type: 'uuid', array: true })
   receiptIds: string[];

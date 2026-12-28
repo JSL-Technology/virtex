@@ -23,7 +23,7 @@ import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
 } from './dto/create-journal-entry.dto';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { Account } from '../chart-of-accounts/entities/account.entity';
 import {
   UpdateJournalEntryDto,
   ReverseJournalEntryDto,
@@ -38,9 +38,11 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { AccountPeriodLock } from '../accounting/entities/account-period-lock.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { WorkflowsService } from '../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { Readable } from 'stream';
+import { ActionType, DocumentTypeForApproval } from '@virtex/shared/types';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
 import { companySettingsOf } from '../organizations/contracts/company.contract';
@@ -61,7 +63,6 @@ import {
 } from '../common/money';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
@@ -1187,9 +1188,10 @@ export class JournalEntriesService {
       systemReason: 'approval-granted',
     });
 
-    this.eventEmitter.emit('journal-entry.posted', {
-      entryId: posted.id,
+    announce(this.eventEmitter, BUSINESS_EVENTS.JOURNAL_ENTRY_POSTED, {
       organizationId,
+      actorUserId: approvedByUserId,
+      entryId: posted.id,
     });
     return posted;
   }

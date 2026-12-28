@@ -15,24 +15,23 @@ import { isProductCode, ProductCode } from '@virtex/shared/types';
  */
 export type ProductUrls = Readonly<Partial<Record<ProductCode, string>>>;
 
-/** `PRODUCT_URLS` read, or refused with the reason. Unset or blank is no other product. */
-export function parseProductUrls(raw: string | undefined | null): ProductUrls {
-  if (raw === undefined || raw === null || !raw.trim()) return {};
+/** `PRODUCT_URLS` read, or refused with the reason. */
+export function parseProductUrls(raw: string): ProductUrls {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('PRODUCT_URLS must be a JSON object from product code to address');
+    throw new Error('must be a JSON object from product code to address');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('PRODUCT_URLS must be a JSON object from product code to address');
+    throw new Error('must be a JSON object from product code to address');
   }
   const urls: Partial<Record<ProductCode, string>> = {};
   for (const [code, address] of Object.entries(parsed as Record<string, unknown>)) {
-    if (!isProductCode(code)) throw new Error(`PRODUCT_URLS names "${code}", which is no product of the catalogue`);
-    if (code === 'erp') throw new Error('PRODUCT_URLS cannot name the ERP: its address is FRONTEND_URL');
+    if (!isProductCode(code)) throw new Error(`names "${code}", which is no product of the catalogue`);
+    if (code === 'erp') throw new Error('cannot name the ERP: its address is FRONTEND_URL');
     if (typeof address !== 'string' || !isHttpAddress(address)) {
-      throw new Error(`PRODUCT_URLS gives "${code}" an address that is not an http(s) URL`);
+      throw new Error(`gives "${code}" an address that is not an http(s) URL`);
     }
     urls[code] = address;
   }
@@ -40,8 +39,8 @@ export function parseProductUrls(raw: string | undefined | null): ProductUrls {
 }
 
 /** Every product this cell deploys and its address: the ERP at `FRONTEND_URL`, the rest as declared. */
-export function cellDeployments(frontendUrl: string, productUrls: string | undefined | null): ReadonlyMap<ProductCode, string> {
-  return new Map<ProductCode, string>([['erp', frontendUrl], ...(Object.entries(parseProductUrls(productUrls)) as Array<[ProductCode, string]>)]);
+export function cellDeployments(frontendUrl: string, productUrls: ProductUrls): ReadonlyMap<ProductCode, string> {
+  return new Map<ProductCode, string>([['erp', frontendUrl], ...(Object.entries(productUrls) as Array<[ProductCode, string]>)]);
 }
 
 function isHttpAddress(value: string): boolean {

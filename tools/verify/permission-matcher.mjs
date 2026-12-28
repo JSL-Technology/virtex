@@ -4,8 +4,8 @@
  *
  * ## Why this exists
  *
- * Holding a permission has one definition, `hasPermission` in `libs/shared/util-auth`: `'*'` holds
- * every tenant permission, `'sales:*'` holds every `sales:` one, and a `platform:` permission is held
+ * Holding a permission has one definition, in `libs/shared/util-auth`: `hasPermission` for the ones
+ * the code names and `coversPermissions` for the ones stored in data. `'*'` holds every tenant permission, `'sales:*'` holds every `sales:` one, and a `platform:` permission is held
  * only by itself. The guard and the browser use it. Code that asks the same question with
  * `permissions.includes(x)` gets a different answer, and it did, three times:
  *

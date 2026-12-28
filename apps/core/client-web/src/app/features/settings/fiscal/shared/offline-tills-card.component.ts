@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, OfflinePolicyField } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
+import { AuthService } from '../../../../core/services/auth';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
-import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { FiscalDocumentTypeView, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
-import { OfflinePolicy, OfflinePolicyField, OfflinePolicyView, OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
+import { OfflinePolicy, OfflinePolicyView, OfflineTillsService, SigningDevice, tillNameOf } from '../../data/offline-tills.service';
 import { DeviceAct, OfflineTillDialogComponent } from './offline-till-dialog.component';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /** A field of the policy as the form shows it. */
 interface PolicyField {
@@ -30,7 +33,7 @@ interface PolicyField {
 @Component({
   selector: 'vx-offline-tills-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, OfflineTillDialogComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, OfflineTillDialogComponent],
   templateUrl: './offline-tills-card.component.html',
   styleUrls: ['./offline-tills-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,15 +45,26 @@ export class OfflineTillsCardComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly readonly = input(false);
   /** The market's document types, for the names of what each till keeps. */
   readonly documentTypes = input<FiscalDocumentTypeView[]>([]);
 
   protected readonly k = composeKey;
   protected readonly authority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
-  /** Null until read, and for whoever may not see it: nothing is shown. */
-  protected readonly policy = signal<OfflinePolicyView | null>(null);
-  protected readonly devices = signal<SigningDevice[]>([]);
+  /** Every route of this card asks for the same permission: without it, nothing is shown nor asked. */
+  protected readonly allowed = inject(AuthService).hasPermissions(['settings:edit_company']);
+  protected readonly policyRead = refreshable(() => this.api.policy(), {
+    answered: (policy) => {
+      this.fill(policy);
+      if (policy.supported) this.devicesRead.load();
+    },
+  });
+  /** Null until read. */
+  protected readonly policy = computed<OfflinePolicyView | null>(() => this.policyRead.value() ?? null);
+  protected readonly devicesRead = refreshable(() => this.api.devices(), {
+    failed: 'settings.fiscal.offline_tills.load_failed',
+    answered: (devices) => this.act(devices),
+  });
+  protected readonly devices = computed<SigningDevice[]>(() => this.devicesRead.value() ?? []);
   /** A market with neither electronic documents a till signs nor pre-printed ones has nothing here. */
   protected readonly applies = computed(() => {
     const policy = this.policy();
@@ -94,46 +108,29 @@ export class OfflineTillsCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api
-      .policy()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (policy) => {
-          this.adopt(policy);
-          if (policy.supported) this.loadDevices();
-        },
-        // Someone who may not decide this sees no card; the rest of the page stands.
-        error: () => this.policy.set(null),
-      });
+    if (!this.allowed) return;
+    this.policyRead.load();
   }
 
-  protected loadDevices(): void {
-    this.api
-      .devices()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (devices) => this.devices.set(devices),
-        error: (error) => this.notifications.showHttpError(error, 'settings.fiscal.offline_tills.load_failed'),
-      });
-  }
+  /** What was asked of a device, until it is known how that device stands now. */
+  private asked: { act: DeviceAct; listed: SigningDevice } | null = null;
 
   /**
    * Opens an act on the device as it stands now, not as it was when the page was read: a till is
    * handed the key at any moment, and what is confirmed says until when it can still sign.
    */
   protected open(act: DeviceAct, listed: SigningDevice): void {
-    this.api
-      .devices()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (devices) => {
-          this.devices.set(devices);
-          const device = devices.find((candidate) => candidate.id === listed.id);
-          if (device && device.status === listed.status) this.acting.set({ act, device });
-          else this.notifications.showWarning('settings.fiscal.offline_tills.changed');
-        },
-        error: (error) => this.notifications.showHttpError(error, 'settings.fiscal.offline_tills.load_failed'),
-      });
+    this.asked = { act, listed };
+    this.devicesRead.load();
+  }
+
+  private act(devices: readonly SigningDevice[]): void {
+    const asked = this.asked;
+    if (!asked) return;
+    this.asked = null;
+    const device = devices.find((candidate) => candidate.id === asked.listed.id);
+    if (device && device.status === asked.listed.status) this.acting.set({ act: asked.act, device });
+    else this.notifications.showWarning('settings.fiscal.offline_tills.changed');
   }
 
   protected write(field: OfflinePolicyField, value: string): void {
@@ -168,7 +165,8 @@ export class OfflineTillsCardComponent implements OnInit {
       .subscribe({
         next: (saved) => {
           this.saving.set(false);
-          this.adopt(saved);
+          this.policyRead.set(saved);
+          this.fill(saved);
           this.notifications.showSuccess('settings.fiscal.offline_tills.saved');
         },
         error: (error) => {
@@ -187,7 +185,7 @@ export class OfflineTillsCardComponent implements OnInit {
     return !!device.leaseExpiresAt && Date.parse(device.leaseExpiresAt) > Date.now();
   }
 
-  protected toneOf(device: SigningDevice): 'ok' | 'warning' | 'danger' | 'neutral' {
+  protected toneOf(device: SigningDevice): VxTone {
     if (device.status === 'AUTHORIZED') return 'ok';
     if (device.status === 'PENDING') return 'warning';
     return this.maySign(device) ? 'danger' : 'neutral';
@@ -195,11 +193,10 @@ export class OfflineTillsCardComponent implements OnInit {
 
   protected onDone(): void {
     this.acting.set(null);
-    this.loadDevices();
+    this.devicesRead.load();
   }
 
-  private adopt(policy: OfflinePolicyView): void {
-    this.policy.set(policy);
+  private fill(policy: OfflinePolicyView): void {
     this.enabled.set(policy.signingEnabled);
     const { leaseHours, consumerReserve, taxpayerReserve, paperReserve } = policy;
     this.typed.set({ leaseHours, consumerReserve, taxpayerReserve, paperReserve });

@@ -1,22 +1,7 @@
-@use "../../../../../assets/styles/view-styles" as views;
-@use "../../../../../assets/styles/page-classic" as classic;
+.report-container { padding: var(--space-8) var(--space-6); }
 
-//  The standard page frame. The four statements had none: no padding, a bare title and the body
-//  touching the right edge (QA A-16).
-:host {
-  display: block;
-  @include classic.page-classic;
-}
-
-//  Everything under the header sits on the header's own gutter, so the statement no longer runs
-//  into the right edge of the window.
-.subview-container > :not(.subview-header) {
-  margin-inline: var(--space-6);
-}
-
-.report-container {
-  margin-bottom: var(--space-6);
-  padding: var(--space-8) var(--space-6);
+@media (max-width: 767.98px) {
+  .report-container { padding: var(--space-5) var(--space-4); }
 }
 
 //  The app's own typeface on screen. A serif body that no other screen uses read as a different
@@ -29,11 +14,7 @@
 
 .report-header {
   text-align: center;
-  margin-bottom: var(--space-10);
-  h2 {
-    font-size: var(--text-3xl);
-    color: var(--text-primary);
-  }
+  margin-bottom: var(--space-8);
   p {
     font-size: var(--text-base);
     color: var(--text-secondary);
@@ -58,6 +39,16 @@
   padding-bottom: var(--space-2);
   border-bottom: 2px solid var(--text-primary);
   margin-bottom: var(--space-4);
+}
+
+//  Un grupo dentro de la sección —efectivo, por cobrar—: su nombre, y sus cuentas debajo.
+.subsection { margin-bottom: var(--space-4); }
+
+.subsection-title {
+  padding-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--text-primary);
 }
 
 .report-line {
@@ -122,6 +113,23 @@
   }
 }
 
+//  En un teléfono no caben cuatro columnas: la cuenta en su línea y las tres cifras debajo.
+@media (max-width: 767.98px) {
+  .section-title:has(.gross-heading) { flex-direction: column; gap: var(--space-2); }
+  .gross-heading { width: 100%; }
+
+  .gross-line,
+  .gross-heading {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .gross-line {
+    font-size: var(--text-sm);
+    > :first-child { grid-column: 1 / -1; }
+  }
+}
+
 /* The IAS 7.43 disclosure sits below the statement and is not part of its arithmetic. */
 .non-cash {
   margin-top: var(--space-8);
@@ -130,43 +138,7 @@
     border-bottom-width: 1px;
   }
 
-  .section-note {
-    margin: 0 0 var(--space-3);
-    font-size: var(--text-sm);
-    color: var(--text-secondary);
-  }
-}
-
-/* The date control in the header, and the states a real request can be in. */
-.date-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-
-  input {
-    border: none;
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-    padding: var(--space-2) 0;
-  }
-}
-
-.report-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  justify-content: center;
-  padding: var(--space-10);
-  color: var(--text-secondary);
-
-  &--error {
-    color: var(--error-text);
-  }
+  .section-note { margin-bottom: var(--space-3); }
 }
 
 /* An unbalanced balance sheet is a defect in the books. It is stated, never hidden. */

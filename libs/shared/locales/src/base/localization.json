@@ -135,9 +135,7 @@
     "pt": "Chave de acesso da NF-e"
   },
   "localization.country_pack.tax_name.icms_iss": {
-    "es": "ICMS / ISS",
-    "en": "ICMS / ISS",
-    "pt": "ICMS / ISS"
+    "literal": "ICMS / ISS"
   },
   "localization.country_pack.tax_name.itbis": {
     "es": "ITBIS",

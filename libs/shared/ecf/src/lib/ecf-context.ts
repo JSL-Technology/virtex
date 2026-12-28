@@ -82,7 +82,7 @@ export interface EcfItemInput {
   precioUnitario: number;
   /** Discount granted on the line, in currency. */
   descuentoMonto?: number;
-  /** ITBIS rate as a fraction (0.18, 0.16, 0). */
+  /** ITBIS rate as a fraction: one of {@link EcfItbisRates}, or zero. */
   itbisTasa: number;
   /** True when the line is exempt (no right to deduct), as opposed to zero-rated. */
   exento?: boolean;
@@ -138,9 +138,21 @@ export interface EcfOtraMoneda {
 /** A discount on the whole document, against the ITBIS bucket it reduces. */
 export interface EcfDescuentoGlobal {
   monto: number;
-  /** The bucket it reduces: 1 = 18 %, 2 = 16 %, 3 = 0 %, 4 = exento. */
+  /** The bucket it reduces: 1 = the general ITBIS, 2 = the reduced one, 3 = 0 %, 4 = exento. */
   indicadorFacturacion: 1 | 2 | 3 | 4;
   descripcion?: string;
+}
+
+/**
+ * The ITBIS in force on the date the document taxes, as fractions. They decide each line's group
+ * (`IndicadorFacturacion`), so a rate that is neither is refused: a builder that knew them by heart
+ * would have sent the first sale after a change of rate as «tasa cero».
+ */
+export interface EcfItbisRates {
+  /** Group 1 (`MontoGravadoI1`, `ITBIS1`). */
+  general: number;
+  /** Group 2; null on a date with no reduced rate. */
+  reduced: number | null;
 }
 
 export interface EcfBuildContext {
@@ -166,6 +178,8 @@ export interface EcfBuildContext {
   emisor: EcfEmisor;
   comprador?: EcfComprador;
   items: EcfItemInput[];
+  /** For a note or a replacement, those of the sale it corrects or replaces: it returns what that one charged. */
+  itbis: EcfItbisRates;
   /**
    * Only for a taxpayer the DGII has AUTHORIZED to transmit late (handheld sales offline). The
    * schema accepts no other value than 1, so it is either declared or absent — never `0`.

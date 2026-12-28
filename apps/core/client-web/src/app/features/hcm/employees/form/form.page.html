@@ -77,7 +77,7 @@
             [placeholder]="documentPlaceholder()"
             [attr.aria-describedby]="isNew() ? null : 'employee-document-help'" />
           @if (!isNew()) {
-            <small id="employee-document-help" class="field__note">{{ 'hcm.employees.form.document_help' | translate }}</small>
+            <small id="employee-document-help" class="field-hint">{{ 'hcm.employees.form.document_help' | translate }}</small>
           }
         </div>
         <!--
@@ -99,8 +99,11 @@
           <lucide-icon [img]="RevealIcon" size="14"></lucide-icon>
           <span>{{ 'hcm.employees.form.show_sensitive_fields' | translate }}</span>
         </button>
+        @if (revealedRead.error(); as error) {
+          <p class="field-error" role="alert">{{ error }}</p>
+        }
         @if (revealed()) {
-          <p class="revealed">
+          <p class="section-note">
             {{ 'hcm.employees.form.document' | translate }}: <strong>{{ revealed()!.identityDocument || '—' }}</strong>
             ·
             {{ 'hcm.employees.form.bank_account' | translate }}: <strong>{{ revealed()!.bankAccountNumber || '—' }}</strong>
@@ -176,7 +179,7 @@
       </section>
     }
 
-    @if (current()) {
+    @if (current() && canSeePay) {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'hcm.employees.form.pay_history' | translate }}</h2>
         <!--
@@ -185,7 +188,7 @@
         -->
         <p class="section-note">{{ 'hcm.employees.form.pay_history_help' | translate }}</p>
 
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table">
             <thead>
               <tr>
@@ -202,13 +205,13 @@
                   <td>{{ 'hcm.employees.form.frequency_label.' + pay.payFrequency | translate }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="muted">{{ 'hcm.employees.form.no_pay' | translate }}</td></tr>
+                <tr><td colspan="3" class="text-tertiary">{{ 'hcm.employees.form.no_pay' | vxNone }}</td></tr>
               }
             </tbody>
           </table>
         </div>
 
-        @if (addingPay()) {
+        @if (canSetPay && addingPay()) {
           <div class="action-box">
             <label class="field" for="agingAsOf">
               <span>{{ 'hcm.employees.form.effective_from' | translate }}</span>
@@ -229,13 +232,16 @@
               </button>
             </div>
           </div>
-        } @else {
+        } @else if (canSetPay) {
           <button type="button" class="secondary-button" (click)="addingPay.set(true)">
             {{ 'hcm.employees.form.add_pay' | translate }}
           </button>
         }
       </section>
 
+    }
+
+    @if (current() && canCalculateSeverance) {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'hcm.employees.form.severance_calculation' | translate }}</h2>
         <p class="section-note">{{ 'hcm.employees.form.severance_help' | translate }}</p>
@@ -243,7 +249,7 @@
         <div class="form-grid">
           <label class="field" for="balanceSheetAsOf">
             <span>{{ 'hcm.employees.form.last_day' | translate }}</span>
-            <vx-date-field inputId="balanceSheetAsOf" [value]="severanceDate()" (valueChange)="severanceDate.set(($event ?? ''))" />
+            <vx-date-field inputId="balanceSheetAsOf" [value]="severanceDate()" (valueChange)="changeSeveranceDate($event)" />
           </label>
           <div class="field">
             <span>&nbsp;</span>
@@ -253,12 +259,12 @@
           </div>
         </div>
 
-        @if (severanceError()) {
-          <p class="section-note error">{{ severanceError()! | translate }}</p>
+        @if (severanceRead.error(); as error) {
+          <p class="field-error" role="alert">{{ error }}</p>
         }
 
         @if (severance(); as result) {
-          <div class="table-wrapper">
+          <div class="lines-scroll">
             <table class="lines-table">
               <tbody>
                 <tr>

@@ -20,14 +20,16 @@ import {
   isKnownMarket,
   baseCurrencyOf,
   knownMarket,
+  marketFor,
   payrollImplemented,
   requiresStatutoryPlanImport,
-  taxSchemeFor,
   taxpayerKindAffectsValidation,
   validateTaxId,
   type MarketDefinition,
 } from '../../markets';
 import { TaxType } from '../../taxes/entities/tax.entity';
+import { toPercent } from '../../common/money';
+import { statutoryTaxesOn } from '../contracts/statutory-tax-rates.contract';
 import {
   PublicCountryConfig,
   PublicIdentityDocumentType,
@@ -503,45 +505,30 @@ export class LocalizationService extends LocalizationProvisioningPort implements
     organizationId: string,
     manager?: EntityManager,
   ) {
-    const scheme = taxSchemeFor(countryCode);
-
-    if (!scheme) {
-      throw new InternalServerError('localization.no_tax_scheme_defined_country_code', { countryCode });
-    }
-
-    if (scheme.configurationRequired) {
+    const { consumption } = marketFor(countryCode).taxes;
+    if (consumption.model === 'BY_JURISDICTION') {
       // Not an error: these are the markets whose tax base is sub-national or regime-dependent, so
       // there is no correct national rate to seed. The tenant configures it during onboarding.
-      this.logger.log(
-        `${countryCode} requiere configuración de impuestos por parte del contribuyente: ${scheme.configurationNote}`,
-      );
+      this.logger.log(`${countryCode} requiere configuración de impuestos por parte del contribuyente: ${consumption.configurationNote}`);
       return;
     }
 
-    // Each seeded rate is dated from the statutory period it mirrors (audit 2026-11-07, LOC-06), so
-    // the tenant's catalogue never validates a document dated before the rate existed. The table
-    // and the scheme agree on the current rates — `statutory-tax-rates.spec.ts` asserts it. Today is
-    // the country's: a rate that changes on the 1st is the new one from that country's midnight.
-    const today = countryToday(countryCode);
-    const statutory: Array<{ rate: string; effective_from: string; effective_to: string | null }> = await (
-      manager ?? this.taxesService.manager
-    ).query(
-      `SELECT "rate", to_char("effective_from", 'YYYY-MM-DD') AS effective_from,
-              to_char("effective_to", 'YYYY-MM-DD') AS effective_to
-         FROM "statutory_tax_rates"
-        WHERE "country_code" = $1 AND "effective_from" <= $2::date AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [countryCode.toUpperCase(), today],
-    );
-    for (const tax of scheme.taxes) {
-      const period = statutory.find((row) => Number(row.rate) === tax.rate);
+    // The company starts with the taxes the law levies today, each with the period it is in force, so
+    // its list never validates a document dated before the rate existed. Today is the country's: a
+    // rate that changes on the 1st is the new one from that country's midnight.
+    const taxes = await statutoryTaxesOn(manager ?? this.taxesService.manager, countryCode, countryToday(countryCode));
+    if (!taxes?.length) {
+      throw new InternalServerError('localization.no_tax_scheme_defined_country_code', { countryCode });
+    }
+    for (const tax of taxes) {
       await this.taxesService.create(
         {
           name: tax.name,
-          rate: tax.rate,
-          type: tax.computation === 'FIXED' ? TaxType.FIXED : TaxType.PERCENTAGE,
+          rate: toPercent(tax.rate),
+          type: TaxType.PERCENTAGE,
           countryCode,
-          effectiveFrom: period?.effective_from,
-          effectiveTo: period?.effective_to ?? undefined,
+          effectiveFrom: tax.effectiveFrom,
+          effectiveTo: tax.effectiveTo ?? undefined,
         },
         organizationId,
         manager,

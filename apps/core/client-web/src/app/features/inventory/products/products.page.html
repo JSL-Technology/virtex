@@ -2,13 +2,11 @@
   titleKey="inventory.products.product_inventory"
   subtitleKey="inventory.products.manage_every_product_service_your_company"
   [count]="filteredProducts().length"
-  [loading]="isLoading()"
-  [error]="error()"
+  [read]="allProductsRead"
   [empty]="filteredProducts().length === 0"
   [searchable]="true"
   [(search)]="searchTerm"
   searchPlaceholderKey="inventory.products.search_name_sku_category"
-  (reload)="loadProducts()"
 >
   <a
     listActions
@@ -23,7 +21,7 @@
   <!-- What a selection can do, in sight (QA R3-B08): it was only in the right-click menu. -->
   @if (selection.count() > 0) {
     <div class="selection-bar card" role="region" [attr.aria-label]="'actions.selection' | translate">
-      <span class="selection-bar__count" role="status">{{ 'actions.selected_n' | translate: { n: selection.count() } }}</span>
+      <span class="selection-bar__count" role="status">{{ 'actions.selected_n' | translate: { count: selection.count() } }}</span>
       <button type="button" class="secondary-button" *appHasPermission="'products:edit'" (click)="archiveSelected()">
         {{ 'actions.archive_n' | translate: { n: selection.count() } }}
       </button>
@@ -33,7 +31,7 @@
       <button type="button" class="danger-button" *appHasPermission="'products:delete'" (click)="deleteSelected()">
         {{ 'actions.delete_n' | translate: { n: selection.count() } }}
       </button>
-      <button type="button" class="link-button" (click)="selection.clear()">{{ 'actions.clear_selection' | translate }}</button>
+      <button type="button" class="ghost-button" (click)="selection.clear()">{{ 'actions.clear_selection' | translate }}</button>
     </div>
   }
 
@@ -94,7 +92,7 @@
               <vx-badge [tone]="stockTone(product)">{{ stockLabel(product) | translate }}</vx-badge>
             </td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   [routerLink]="['/inventory/products', product.id, 'edit']"
                   class="icon-button"
@@ -105,7 +103,7 @@
                 </a>
                 <button
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   *appHasPermission="'products:delete'"
                   [attr.aria-label]="'inventory.products.delete' | translate"
                   (click)="deleteProduct(product)"

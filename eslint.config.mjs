@@ -38,18 +38,21 @@ export default [
             { sourceTag: 'scope:pos', onlyDependOnLibsWithTags: ['scope:pos', 'scope:shared'] },
             { sourceTag: 'scope:desktop', onlyDependOnLibsWithTags: ['scope:desktop', 'scope:shared'] },
 
-            // Jerarquía por tipo: los tipos no dependen de nada, la utilidad solo de tipos, la UI
-            // de ambos, y la aplicación de todo. Un ciclo entre capas es imposible por construcción.
-            { sourceTag: 'type:types', onlyDependOnLibsWithTags: ['type:types'] },
-            { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:util', 'type:types'] },
-            { sourceTag: 'type:ui', onlyDependOnLibsWithTags: ['type:ui', 'type:util', 'type:types'] },
+            // Jerarquía por tipo. Abajo, `base`: las reglas de un valor suelto (una cifra, una fecha, un
+            // código), que no dependen de nada. Los tipos son los contratos y solo usan esas reglas; la
+            // utilidad, los tipos; la UI, ambos; y la aplicación, todo. Un ciclo entre capas es
+            // imposible por construcción.
+            { sourceTag: 'type:base', onlyDependOnLibsWithTags: ['type:base'] },
+            { sourceTag: 'type:types', onlyDependOnLibsWithTags: ['type:base', 'type:types'] },
+            { sourceTag: 'type:util', onlyDependOnLibsWithTags: ['type:base', 'type:types', 'type:util'] },
+            { sourceTag: 'type:ui', onlyDependOnLibsWithTags: ['type:base', 'type:types', 'type:util', 'type:ui'] },
             {
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:ui', 'type:util', 'type:types', 'type:app'],
+              onlyDependOnLibsWithTags: ['type:base', 'type:types', 'type:util', 'type:ui', 'type:app'],
             },
             {
               sourceTag: 'type:api',
-              onlyDependOnLibsWithTags: ['type:util', 'type:types', 'type:api'],
+              onlyDependOnLibsWithTags: ['type:base', 'type:types', 'type:util', 'type:api'],
             },
           ],
         },

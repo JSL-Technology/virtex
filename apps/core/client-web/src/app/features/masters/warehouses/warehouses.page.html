@@ -1,10 +1,8 @@
 <vx-list-shell
   titleKey="masters.warehouses.warehouses"
   [count]="warehouses().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && warehouses().length === 0"
-  (reload)="load()"
+  [read]="warehousesRead"
+  [empty]="!warehousesRead.loading() && warehouses().length === 0"
 >
   <button listActions type="button" class="primary-button" appRequires="wms:manage" (click)="toggleCreate()">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -12,7 +10,7 @@
   </button>
 
   @if (creating()) {
-    <div listCreate class="inline-row card">
+    <div listCreate class="inline-row">
       <label class="field">
         <span>{{ 'masters.warehouses.name' | translate }}</span>
         <input id="warehouse-name" type="text" maxlength="120" required
@@ -44,7 +42,7 @@
   }
 
   @if (renaming(); as warehouse) {
-    <div listCreate class="inline-row card" role="group" [attr.aria-label]="'masters.warehouses.rename' | translate">
+    <div listCreate class="inline-row" role="group" [attr.aria-label]="'masters.warehouses.rename' | translate">
       <label class="field">
         <span>{{ 'masters.warehouses.name' | translate }}</span>
         <input id="warehouse-rename" type="text" maxlength="120" required
@@ -61,10 +59,7 @@
     </div>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.warehouses.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.warehouses.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="masters.warehouses.empty_title" descriptionKey="masters.warehouses.empty_help" />
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
@@ -77,7 +72,7 @@
             <th>{{ 'branches.picker.label' | translate }}</th>
           }
           <th appSortHeader="isActive" class="text-center">{{ 'masters.warehouses.status' | translate }}</th>
-          <th><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+          <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -99,14 +94,16 @@
                 {{ (warehouse.isActive ? 'masters.warehouses.active' : 'masters.warehouses.inactive') | translate }}
               </vx-badge>
             </td>
-            <td class="row-actions" *appHasPermission="'wms:manage'">
-              <button type="button" class="link-button" (click)="startRename(warehouse)">{{ 'masters.warehouses.rename' | translate }}</button>
-              @if (warehouse.isActive && !warehouse.isDefault) {
-                <button type="button" class="link-button" (click)="makeDefault(warehouse)">{{ 'masters.warehouses.make_default' | translate }}</button>
-                <button type="button" class="link-button" (click)="setActive(warehouse, false)">{{ 'masters.warehouses.close' | translate }}</button>
-              } @else if (!warehouse.isActive) {
-                <button type="button" class="link-button" (click)="setActive(warehouse, true)">{{ 'masters.warehouses.reopen' | translate }}</button>
-              }
+            <td class="actions-column" *appHasPermission="'wms:manage'">
+              <div class="row-actions">
+                <button type="button" class="text-button" (click)="startRename(warehouse)">{{ 'masters.warehouses.rename' | translate }}</button>
+                @if (warehouse.isActive && !warehouse.isDefault) {
+                  <button type="button" class="text-button" (click)="makeDefault(warehouse)">{{ 'masters.warehouses.make_default' | translate }}</button>
+                  <button type="button" class="text-button" (click)="setActive(warehouse, false)">{{ 'masters.warehouses.close' | translate }}</button>
+                } @else if (!warehouse.isActive) {
+                  <button type="button" class="text-button" (click)="setActive(warehouse, true)">{{ 'masters.warehouses.reopen' | translate }}</button>
+                }
+              </div>
             </td>
           </tr>
         }

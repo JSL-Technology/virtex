@@ -1,25 +1,38 @@
-import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import { daysBetween } from '@virtex/shared/formats';
+import type { WithholdingKind, WithholdingScope } from '@virtex/shared/types';
+import type { MarketExcise, MarketWithholdingRegime, PartyTaxRegime, WithholdingPartyType } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
 
 /**
- * Taxes across the catalogue: the consumption taxes a company starts with, and the withholding a
- * sale is subject to.
+ * Taxes across the catalogue: where a market's consumption-tax rates come from, and the withholding
+ * a sale is subject to. The national rates themselves are dated rows of `statutory_tax_rates`.
  */
 
-/** The consumption taxes a company of the market starts with; undefined where the product is not sold. */
-export function taxSchemeFor(countryCode: string | null | undefined): MarketTaxScheme | undefined {
-  return knownMarket(countryCode)?.taxes.scheme;
+/** Whether the rate of a sale is the sum of the jurisdictions it is sourced to, not a national one. */
+export function taxedByJurisdiction(countryCode: string | null | undefined): boolean {
+  return marketFor(countryCode).taxes.consumption.model === 'BY_JURISDICTION';
+}
+
+/**
+ * Whether the company states its own rates before it charges tax: where they are set by jurisdiction,
+ * and in a market the product does not know.
+ */
+export function companyStatesItsTaxRates(countryCode: string | null | undefined): boolean {
+  return !knownMarket(countryCode) || taxedByJurisdiction(countryCode);
+}
+
+/**
+ * Whether a sale into a jurisdiction the company is not registered in carries no tax by law: the
+ * United States. Anywhere else a tax that cannot be determined stops the document.
+ */
+export function untaxedWhereNotRegistered(countryCode: string | null | undefined): boolean {
+  const { consumption } = marketFor(countryCode).taxes;
+  return consumption.model === 'BY_JURISDICTION' && consumption.noRegistrationMeansNoTax === true;
 }
 
 /** The name of the market's principal consumption tax, as the ledger names its accounts. */
 export function principalTaxName(countryCode: string | null | undefined): string {
   return marketFor(countryCode).taxes.principalTaxName;
-}
-
-/** Calendar days from one `YYYY-MM-DD` to another. */
-function calendarDays(from: string, to: string): number {
-  const day = (value: string) => Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10)));
-  return Math.round((day(to) - day(from)) / 86_400_000);
 }
 
 /**
@@ -29,7 +42,7 @@ function calendarDays(from: string, to: string): number {
  */
 export function creditNoteRefundsTax(countryCode: string | null | undefined, saleDate: string, noteDate: string): boolean {
   const window = knownMarket(countryCode)?.taxes.creditNoteTaxRefundWindowDays;
-  return !window || calendarDays(saleDate, noteDate) <= window.days;
+  return !window || daysBetween(saleDate, noteDate) <= window.days;
 }
 
 /** A withholding table: the market's own, or the one a tenant configured. */

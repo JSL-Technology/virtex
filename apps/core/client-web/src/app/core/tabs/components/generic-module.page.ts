@@ -66,7 +66,7 @@ import { TAB_CONTEXT } from '../tab-context';
       height: 76px;
       margin-bottom: 1.25rem;
       border-radius: 50%;
-      color: var(--accent-primary);
+      color: var(--accent-text);
       background: var(--primary-light);
     }
 

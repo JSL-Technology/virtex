@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { TrialBalancePage } from './trial-balance.page';
 import { TrialBalanceReport } from '../../../../core/api/financial-reporting.service';
 import { environment } from '../../../../../environments/environment';
@@ -101,7 +100,7 @@ describe('TrialBalancePage', () => {
     flush({ ...report, rows: [], isBalanced: true });
 
     expect(fixture.nativeElement.querySelector('.balance-check--ok')).toBeFalsy();
-    expect(fixture.nativeElement.querySelector('.report-state')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('vx-empty-state')).toBeTruthy();
   });
 
   it('reports a failed request rather than an empty balance', () => {

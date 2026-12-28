@@ -1,16 +1,15 @@
 import * as crypto from 'crypto';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { SignedXml } from 'xml-crypto';
+import { FiscalEnvironment, FiscalRangeSecretKind, InvoiceType } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from '../../customers/entities/customer.entity';
-import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { CertificateVaultService, LoadedCertificate } from '../services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../services/fiscal-range.service';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
-import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
+import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { XmlSignatureService } from './xml-signature.service';
 import { RegimeTransportService } from './regime-transport.service';
@@ -21,6 +20,7 @@ import { SiiRegimeAdapter } from './cl/sii.adapter';
 import { NfeRegimeAdapter } from './br/nfe.adapter';
 import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The six regime adapters, end to end: build the document the authority's schema describes, seal it
@@ -69,10 +69,7 @@ describeWithDb('the six regime adapters', () => {
     });
     await dataSource.initialize();
 
-    const config = {
-      get: (key: string) =>
-        key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-pruebas-suficientemente-larga' : undefined,
-    } as unknown as ConfigService;
+    const config = environmentWith();
 
     vault = new CertificateVaultService(config);
     signatures = new XmlSignatureService();

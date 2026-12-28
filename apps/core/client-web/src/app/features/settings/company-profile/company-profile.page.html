@@ -1,20 +1,18 @@
-<div class="page-shell">
-
-
-    <form [formGroup]="profileForm">
+<div class="s-page">
+    @if (profileRead.error(); as message) {
+        <vx-error-state [detail]="message" (retry)="profileRead.load()" />
+    } @else if (profileRead.value()) {
+    <form class="form-body" [formGroup]="profileForm">
 
         <!-- Section: Información General -->
-        <div class="form-card">
-            <div class="form-card__header">
-                <h2 class="form-card__title">{{ 'settings.company_profile.general_information' | translate }}</h2>
-                <p class="form-card__subtitle">{{ 'settings.company_profile.company_legal_identification_details' | translate }}</p>
-            </div>
-            <div class="form-card__body">
+        <section class="form-section">
+            <h2 class="form-section-title">{{ 'settings.company_profile.general_information' | translate }}</h2>
+            <p class="section-note">{{ 'settings.company_profile.company_legal_identification_details' | translate }}</p>
                 <div class="form-grid">
 
                     <div class="form-field">
-                        <label for="legalName" class="form-label">
-                            {{ 'settings.company_profile.legal_name' | translate }} <span class="required">*</span></label>
+                        <label for="legalName">
+                            {{ 'settings.company_profile.legal_name' | translate }} *</label>
                         <input id="legalName"
                                type="text"
                                formControlName="legalName"
@@ -26,12 +24,12 @@
                     </div>
 
                     <div class="form-field">
-                        <label for="industry" class="form-label">{{ 'settings.company_profile.industry' | translate }}</label>
+                        <label for="industry">{{ 'settings.company_profile.industry' | translate }}</label>
                         <!-- The same list signup asks from, so the answer given there shows here. -->
                         <select id="industry" formControlName="industry">
                             <option value="">{{ 'register.select_your_industry' | translate }}</option>
                             @for (ind of industries; track ind) {
-                                <option [value]="ind">{{ 'register.industries.' + ind.toLowerCase() | translate }}</option>
+                                <option [value]="ind">{{ 'register.industries.' + ind | translate }}</option>
                             }
                             @if (industryIsCustom()) {
                                 <option [value]="profileForm.get('industry')?.value">{{ profileForm.get('industry')?.value }}</option>
@@ -40,12 +38,12 @@
                     </div>
 
                     <div class="form-field">
-                        <label for="taxId" class="form-label">
+                        <label for="taxId">
                             <!-- The label is the country's own term for its fiscal identifier (RNC,
                                  RFC, RUC), following the tenant's jurisdiction — not renamed per
                                  locale in regional.json, which made it follow the reader (A-01). The
                                  neutral base key is a fallback for before the country config loads. -->
-                            {{ taxIdLabel() || ('settings.company_profile.tax_id' | translate) }} <span class="required">*</span></label>
+                            {{ taxIdLabel() || ('settings.company_profile.tax_id' | translate) }} *</label>
                         <!--
                           The placeholder was the literal `Ej. 132-45678-9` — the shape of a
                           Dominican RNC, in Spanish, outside the catalogue — shown to a tenant in
@@ -63,7 +61,7 @@
                     </div>
 
                     <div class="form-field">
-                        <label for="website" class="form-label">{{ 'settings.company_profile.website' | translate }}</label>
+                        <label for="website">{{ 'settings.company_profile.website' | translate }}</label>
                         <input id="website"
                                type="url"
                                formControlName="website"
@@ -71,22 +69,18 @@
                     </div>
 
                 </div>
-            </div>
-        </div>
+        </section>
 
         <!-- Section: Dirección y Contacto -->
-        <div class="form-card">
-            <div class="form-card__header">
-                <h2 class="form-card__title">{{ 'settings.company_profile.address_contact' | translate }}</h2>
-                <p class="form-card__subtitle">{{ 'settings.company_profile.primary_location_contact_details' | translate }}</p>
-            </div>
-            <div class="form-card__body">
+        <section class="form-section">
+            <h2 class="form-section-title">{{ 'settings.company_profile.address_contact' | translate }}</h2>
+            <p class="section-note">{{ 'settings.company_profile.primary_location_contact_details' | translate }}</p>
                 <div class="form-grid">
 
                     <!-- Country first: it decides the labels and examples of the rest of the card. -->
-                    <div class="form-field form-field--full">
-                        <label for="country" class="form-label">
-                            {{ 'settings.company_profile.country' | translate }} <span class="required">*</span></label>
+                    <div class="form-field field--wide">
+                        <label for="country">
+                            {{ 'settings.company_profile.country' | translate }} *</label>
                         <div class="country-select">
                             <app-country-flag [country]="selectedCountry()"></app-country-flag>
                             <select id="country" formControlName="country" aria-describedby="country-hint">
@@ -110,8 +104,8 @@
                         </p>
                     </div>
 
-                    <div class="form-field form-field--full">
-                        <label for="address" class="form-label">{{ 'settings.company_profile.address' | translate }}</label>
+                    <div class="form-field field--wide">
+                        <label for="address">{{ 'settings.company_profile.address' | translate }}</label>
                         <input id="address"
                                type="text"
                                formControlName="address"
@@ -122,12 +116,12 @@
                     <!-- No example city: any one city is some country's, and the old «Santo Domingo»
                          was shown to companies everywhere (QA A-02). -->
                     <div class="form-field">
-                        <label for="city" class="form-label">{{ 'settings.company_profile.city' | translate }}</label>
+                        <label for="city">{{ 'settings.company_profile.city' | translate }}</label>
                         <input id="city" type="text" formControlName="city" autocomplete="address-level2">
                     </div>
 
                     <div class="form-field">
-                        <label for="state" class="form-label">{{ divisionLabel() || ('settings.company_profile.state' | translate) }}</label>
+                        <label for="state">{{ divisionLabel() || ('settings.company_profile.state' | translate) }}</label>
                         @if (divisions(); as list) {
                             <select id="state" formControlName="state">
                                 <option value="">{{ 'register.select' | translate }}</option>
@@ -141,12 +135,12 @@
                     </div>
 
                     <div class="form-field">
-                        <label for="postalCode" class="form-label">{{ postalCodeLabel() || ('settings.company_profile.postal_code' | translate) }}</label>
+                        <label for="postalCode">{{ postalCodeLabel() || ('settings.company_profile.postal_code' | translate) }}</label>
                         <input id="postalCode" type="text" formControlName="postalCode" autocomplete="postal-code">
                     </div>
 
                     <div class="form-field">
-                        <label for="phone" class="form-label">{{ 'settings.company_profile.phone' | translate }}</label>
+                        <label for="phone">{{ 'settings.company_profile.phone' | translate }}</label>
                         <!-- An example number OF THIS COUNTRY, from libphonenumber; it was a Dominican
                              «+1 (809)» for everybody. -->
                         <input id="phone"
@@ -157,22 +151,17 @@
                     </div>
 
                 </div>
-            </div>
-        </div>
+        </section>
 
         <!-- What the company's tax authority requires of it, drawn from what the market publishes:
              a market that asks nothing shows nothing. Documents already issued keep what they
              declared; a change applies to the ones issued after it. -->
         @if (fiscalFields().length) {
-            <div class="form-card">
-                <div class="form-card__header">
-                    <h2 class="form-card__title">{{ 'settings.company_profile.fiscal_details' | translate }}</h2>
-                    <p class="form-card__subtitle">{{ 'settings.company_profile.fiscal_details_hint' | translate: { authority: config()?.fiscalAuthority ?? '' } }}</p>
-                </div>
-                <div class="form-card__body">
+            <section class="form-section">
+            <h2 class="form-section-title">{{ 'settings.company_profile.fiscal_details' | translate }}</h2>
+            <p class="section-note">{{ 'settings.company_profile.fiscal_details_hint' | translate: { authority: config()?.fiscalAuthority ?? '' } }}</p>
                     <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" />
-                </div>
-            </div>
+            </section>
         }
 
     </form>
@@ -180,8 +169,9 @@
     @if (canEdit()) {
         <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()"
             [blockedKey]="blocked()?.key ?? null" [blockedParams]="blocked()?.params ?? {}"
-            (save)="saveProfile()" (discard)="loadCompanyData()" />
+            (save)="saveProfile()" (discard)="profileRead.load()" />
     }
-
-
+    } @else {
+        <vx-spinner />
+    }
 </div>

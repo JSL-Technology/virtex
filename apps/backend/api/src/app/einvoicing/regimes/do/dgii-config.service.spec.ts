@@ -1,6 +1,8 @@
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
-import { FiscalEnvironment } from '../../entities/fiscal-regime-settings.entity';
 import { resolveDgiiEndpoints } from './dgii-endpoints';
+import { type Variables } from '../../../config/testing/environment';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /**
  * EINV-04 (audit 2026-10-31): the DGII environment was one per process, CerteCF when unset, so a
@@ -8,19 +10,14 @@ import { resolveDgiiEndpoints } from './dgii-endpoints';
  * deployment that forgot the variable filed every tenant's e-CF where they have no validity.
  */
 describe('DgiiConfigService — the environment is the tenant’s', () => {
-  const originalNodeEnv = process.env['NODE_ENV'];
-  afterEach(() => {
-    process.env['NODE_ENV'] = originalNodeEnv;
-  });
-  function service(env: Record<string, string | undefined>, saved: Record<string, FiscalEnvironment>) {
-    process.env['NODE_ENV'] = env['NODE_ENV'];
-    const config = { get: (key: string) => env[key] };
+  const inProcess = useEnvironment();
+  function service(env: Variables, saved: Record<string, FiscalEnvironment>) {
     const settings = {
       findOne: jest.fn(async ({ where }: { where: { organizationId: string } }) =>
         saved[where.organizationId] ? { id: 'x', environment: saved[where.organizationId] } : null,
       ),
     };
-    return new DgiiConfigService(config as never, settings as never);
+    return new DgiiConfigService(inProcess(env), settings as never);
   }
   const saved = { prod: FiscalEnvironment.PRODUCTION, cert: FiscalEnvironment.CERTIFICATION };
 

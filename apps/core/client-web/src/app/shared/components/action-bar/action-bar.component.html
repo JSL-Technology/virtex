@@ -1,0 +1,21 @@
+@for (action of buttons(); track action.id) {
+  <button
+    type="button"
+    [class]="style(action)"
+    [attr.data-action]="action.id"
+    [disabled]="disabled(action)"
+    [attr.title]="action.hint ? (action.hint | translate) : null"
+    (click)="run(action)"
+  >
+    @if (action.icon; as icon) {
+      <lucide-icon [img]="icon" size="16" aria-hidden="true"></lucide-icon>
+    }
+    <span>{{ label(action).key | translate: label(action).params }}</span>
+  </button>
+}
+@if (hasMore()) {
+  <button type="button" class="secondary-button" aria-haspopup="menu" data-action="more" (click)="showMore($event)">
+    <span>{{ 'actions.more' | translate }}</span>
+    <lucide-icon [img]="MoreIcon" size="16" aria-hidden="true"></lucide-icon>
+  </button>
+}

@@ -1,17 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import * as forge from 'node-forge';
 import { SignJWT, jwtVerify } from 'jose';
+import { isTaxIdShaped } from '@virtex/shared/ecf';
 import { AtomicCacheService } from '../../../cache/atomic-cache.service';
-import { isDevLikeEnvironment } from '../../../config/environment';
+import { Environment } from '../../../config/environment';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
 import { loadTrustAnchors, verifyCertificateChain } from '../../services/certificate-trust';
 import { EcfSignerService } from './ecf-signer.service';
 import { elementTexts, withoutProlog } from './xml-scan';
+import { contentDigest, mac, sameSecret } from '../../../common/security/digests';
+import { keyLabelled } from '../../../common/security/keys';
 
 const COUNTRY = 'DO';
-const RNC = /^(\d{9}|\d{11})$/;
 
 /** How long a seed may wait for its signature. The DGII fixes no figure; its own seeds live minutes. */
 export const RECEPTOR_SEED_TTL_MS = 5 * 60_000;
@@ -75,13 +76,13 @@ export class DgiiReceptorAuthService {
   private anchors: forge.pki.Certificate[] | null = null;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly signer: EcfSignerService,
     private readonly cache: AtomicCacheService,
   ) {
-    const secret = config.getOrThrow<string>('JWT_SECRET');
-    this.seedKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'virtex:einvoicing:receptor-seed:v1', 32));
-    this.tokenKey = new Uint8Array(hkdfSync('sha256', secret, Buffer.alloc(0), 'virtex:einvoicing:receptor-token:v1', 32));
+    const secret = config.get('JWT_SECRET');
+    this.seedKey = keyLabelled(secret, 'virtex:einvoicing:receptor-seed:v1');
+    this.tokenKey = new Uint8Array(keyLabelled(secret, 'virtex:einvoicing:receptor-token:v1'));
   }
 
   /** `GET semilla`: a fresh seed for this receptor, as the XML the DGII's own service returns. */
@@ -90,7 +91,7 @@ export class DgiiReceptorAuthService {
     const random = randomBytes(RANDOM_BYTES);
     const stamp = Buffer.alloc(STAMP_BYTES);
     stamp.writeBigUInt64BE(BigInt(now));
-    const valor = Buffer.concat([random, stamp, this.mac(rnc, random, stamp)]).toString('base64');
+    const valor = Buffer.concat([random, stamp, this.sign(rnc, random, stamp)]).toString('base64');
     return (
       '<?xml version="1.0" encoding="utf-8"?>' +
       '<SemillaModel xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">' +
@@ -108,8 +109,8 @@ export class DgiiReceptorAuthService {
 
     const random = bytes.subarray(0, RANDOM_BYTES);
     const stamp = bytes.subarray(RANDOM_BYTES, RANDOM_BYTES + STAMP_BYTES);
-    const mac = bytes.subarray(RANDOM_BYTES + STAMP_BYTES);
-    if (!timingSafeEqual(mac, this.mac(rnc, random, stamp))) throw this.refused('seed_unknown');
+    const signature = bytes.subarray(RANDOM_BYTES + STAMP_BYTES);
+    if (!sameSecret(signature, this.sign(rnc, random, stamp))) throw this.refused('seed_unknown');
     const issuedAt = Number(stamp.readBigUInt64BE());
     // A seed from the future is as wrong as an old one: the stamp is ours, so either is tampering.
     if (issuedAt > now + 1_000 || now - issuedAt > RECEPTOR_SEED_TTL_MS) throw this.refused('seed_expired');
@@ -119,7 +120,7 @@ export class DgiiReceptorAuthService {
 
     // Spent last, once everything else holds: a seed refused for a bad signature can still be
     // signed properly and presented again within its five minutes.
-    const fingerprint = createHash('sha256').update(bytes).digest('hex');
+    const fingerprint = contentDigest(bytes);
     if (!(await this.cache.claimOnce(`einvoicing:receptor-seed:${fingerprint}`, RECEPTOR_SEED_TTL_MS + 60_000))) {
       throw this.refused('seed_used');
     }
@@ -162,12 +163,12 @@ export class DgiiReceptorAuthService {
 
   // ── internals ────────────────────────────────────────────────────────────────
 
-  private mac(rnc: string, random: Buffer, stamp: Buffer): Buffer {
-    return createHmac('sha256', this.seedKey).update(`${rnc}|`).update(random).update(stamp).digest();
+  private sign(rnc: string, random: Buffer, stamp: Buffer): Buffer {
+    return mac(this.seedKey, `${rnc}|`, random, stamp);
   }
 
   private assertRnc(rnc: string): void {
-    if (!RNC.test(rnc)) throw new BadRequestError('einvoicing.do.receptor_not_found');
+    if (!isTaxIdShaped(rnc)) throw new BadRequestError('einvoicing.do.receptor_not_found');
   }
 
   /** The one `valor` of a document whose root is `SemillaModel`. */
@@ -193,19 +194,19 @@ export class DgiiReceptorAuthService {
 
     const verdict = verifyCertificateChain(leaf, intermediates, this.trustAnchors(), now);
     if (!verdict.trusted) {
-      const developmentWithoutStore = verdict.reason === 'no_trust_store' && isDevLikeEnvironment();
+      const developmentWithoutStore = verdict.reason === 'no_trust_store' && this.config.devLike;
       const inForce = leaf.validity.notBefore.getTime() <= now.getTime() && now.getTime() <= leaf.validity.notAfter.getTime();
       if (!developmentWithoutStore || !inForce) throw this.refused('certificate_untrusted');
     }
     const der = Buffer.from(forge.asn1.toDer(forge.pki.certificateToAsn1(leaf)).getBytes(), 'binary');
     return {
       commonName: String(leaf.subject.getField('CN')?.value ?? '—'),
-      fingerprint: createHash('sha256').update(der).digest('hex'),
+      fingerprint: contentDigest(der),
     };
   }
 
   private trustAnchors(): forge.pki.Certificate[] {
-    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get<string>(name));
+    this.anchors ??= loadTrustAnchors(COUNTRY, (name) => this.config.get(name));
     return this.anchors;
   }
 

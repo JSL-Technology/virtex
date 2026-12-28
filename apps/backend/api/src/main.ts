@@ -1,10 +1,8 @@
 import { createServer } from 'node:net';
 import { REQUEST_ID_HEADER, requestIdFrom } from './app/shared/observability/request-id';
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
 import { RequestMethod, ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { useContainer } from 'class-validator';
 import fastifyCookie from '@fastify/cookie';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -14,10 +12,10 @@ import { Logger } from 'nestjs-pino';
 import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
 import { DevSeederService } from './app/auth/services/dev-seeder.service';
-import { isDevLikeEnvironment } from './app/config/environment';
-import { parseTrustProxy } from './app/shared/http/trust-proxy';
+import { isDevLikeEnvironment, processEnvironment } from './app/config/environment';
 import { countRequests, endGracefully } from './app/shared/process/ending';
-import { httpCorsOptions, parseCorsOrigins } from './app/shared/http/cors-origins';
+import { httpCorsOptions, corsOriginsOf } from './app/shared/http/cors-origins';
+import { redisConnectionOptions } from './app/cache/redis.config';
 import { ConfiguredIoAdapter } from './app/websockets/configured-io.adapter';
 import { REQUEST_RECEIVE_TIMEOUT_MS, registerMultipart } from './app/common/uploads/multipart-plugin';
 
@@ -27,18 +25,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { PublicApiContract } from './app/integrations/public-api/openapi.controller';
 import { caseInsensitiveRoutePaths } from './app/shared/http/case-insensitive-paths';
-
-/**
- * Compare two strings without leaking their common prefix through timing.
- *
- * Both sides are hashed to a fixed width first, so `timingSafeEqual` never sees buffers of
- * different lengths (it throws on those) and the comparison cost does not depend on the inputs.
- */
-export function timingSafeEquals(a: string, b: string): boolean {
-  // codeql[js/insufficient-password-hash] Not storage: the digests only give timingSafeEqual equal-length inputs.
-  const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
+import { sameSecret } from './app/common/security/digests';
 
 /**
  * A rejected promise nobody awaited must not be able to end the process.
@@ -70,6 +57,8 @@ function installUnhandledRejectionHandler(logger: { error: (...args: unknown[]) 
 }
 
 async function bootstrap() {
+  // Before anything is built: a process that cannot run with what it was given says so, all of it.
+  const environment = processEnvironment().assertComplete();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
@@ -77,7 +66,7 @@ async function bootstrap() {
       bodyLimit: 10 * 1024 * 1024, // 10MB
       // Node's own bound on receiving a request, which Fastify turns off (see the constant).
       requestTimeout: REQUEST_RECEIVE_TIMEOUT_MS,
-      trustProxy: parseTrustProxy(process.env['TRUST_PROXY']),
+      trustProxy: environment.get('TRUST_PROXY'),
       // One id per request across replicas, taken from the caller only when it is an id (OBS-01).
       requestIdHeader: false,
       // The electronic receptor's standard paths are matched without regard to case (DGII).
@@ -100,8 +89,6 @@ async function bootstrap() {
       reply.header(REQUEST_ID_HEADER, request.id);
       done();
     });
-  const configService = app.get(ConfigService);
-
   // Installed as soon as there is a logger to report through, and before anything below can
   // schedule work that might reject.
   installUnhandledRejectionHandler(app.get(Logger));
@@ -123,9 +110,7 @@ async function bootstrap() {
   // One rule for HTTP and for the WebSocket. `EventsGateway` used to carry its own copy, written
   // into its decorator as `http://localhost:4200`, which both blocked the real front-end in a
   // deployment and left a developer's origin on the production allow-list with `credentials: true`.
-  const { http: corsOrigins, websocket: wsOrigins } = parseCorsOrigins(
-    configService.get<string>('CORS_ORIGIN'),
-  );
+  const { http: corsOrigins, websocket: wsOrigins } = corsOriginsOf(environment.get('CORS_ORIGIN'));
 
   await app.register(fastifyHelmet, {
     // HSTS: 1 year, include subdomains, preload — applied in production only.
@@ -203,7 +188,7 @@ async function bootstrap() {
     }),
   );
 
-  const apiPrefix = configService.get<string>('API_PREFIX', 'api/v1');
+  const apiPrefix = environment.get('API_PREFIX');
   // OAuth discovery (RFC 8414, RFC 9728) lives at the origin's root, where MCP agents look for it.
   app.setGlobalPrefix(apiPrefix, { exclude: [{ path: '.well-known/{*rest}', method: RequestMethod.GET }] });
 
@@ -226,8 +211,8 @@ async function bootstrap() {
 
     // Basic-auth gate for Swagger in non-production environments.
     // Set SWAGGER_USER and SWAGGER_PASSWORD env vars; if password is unset, docs are inaccessible.
-    const swaggerUser = configService.get<string>('SWAGGER_USER', 'admin');
-    const swaggerPassword = configService.get<string>('SWAGGER_PASSWORD', '');
+    const swaggerUser = environment.get('SWAGGER_USER');
+    const swaggerPassword = environment.get('SWAGGER_PASSWORD');
     const fastifyInstance = app.getHttpAdapter().getInstance();
     fastifyInstance.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
       if (!request.url?.startsWith('/api/docs')) return;
@@ -247,7 +232,7 @@ async function bootstrap() {
       // latency leaks a prefix of the expected credential one character at a time. The rest of
       // this codebase already compares secrets with `timingSafeEqual` (SessionService, TOTP); this
       // was the one place that did not.
-      if (!timingSafeEquals(user, swaggerUser) || !timingSafeEquals(pass, swaggerPassword)) {
+      if (!sameSecret(user, swaggerUser) || !sameSecret(pass, swaggerPassword)) {
         reply
           .header('WWW-Authenticate', 'Basic realm="Swagger Docs"')
           .status(401)
@@ -270,7 +255,7 @@ async function bootstrap() {
   // gateways bind to whatever adapter is installed when they initialise, and registering it after
   // left every gateway on the default adapter, without these origins, while Nest warned on every
   // boot that the configured one would never be applied.
-  app.useWebSocketAdapter(new ConfiguredIoAdapter(app, { http: corsOrigins, websocket: wsOrigins }));
+  app.useWebSocketAdapter(new ConfiguredIoAdapter(app, { http: corsOrigins, websocket: wsOrigins }, redisConnectionOptions(environment)));
 
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
 
@@ -279,14 +264,14 @@ async function bootstrap() {
   // second API launched against a busy port announced success, started a second set of background
   // workers, and only then failed to listen (QA A8). Asking first makes that boot fail at once, with
   // the reason, before it has done anything.
-  const port = configService.get<number>('PORT', 3000);
+  const port = environment.get('PORT');
   await assertPortAvailable(port, '0.0.0.0');
 
   await app.init();
 
   endGracefully(app, {
     openRequests,
-    limitMs: configService.get<number>('SHUTDOWN_WAIT_MS', 100_000),
+    limitMs: environment.get('SHUTDOWN_WAIT_MS'),
     log: (message) => app.get(Logger).log(message),
   });
 
@@ -305,10 +290,7 @@ async function bootstrap() {
   // The opt-in gate is affirmative. It used to be `DEV_SEED !== 'false'`, which seeds unless
   // somebody remembers to say no — the default was "create a privileged account". Now nothing is
   // created unless a human wrote `DEV_SEED=true`.
-  // `DEV_SEED` is declared as a boolean in the schema, so Joi has already coerced it. Comparing
-  // against the string 'true' here would never match — the hazard the DB_SSL note in
-  // env.validation.ts documents.
-  if (isDevLikeEnvironment() && configService.get<boolean>('DEV_SEED') === true) {
+  if (isDevLikeEnvironment() && environment.get('DEV_SEED')) {
     try {
       await app.get(DevSeederService).seed();
     } catch (err) {

@@ -20,6 +20,7 @@ const input = (over: Partial<MarketExciseInput>): MarketExciseInput => ({
   unitPrice: 2500,
   unitOfMeasure: 'CAJA',
   specificRate: 632.58,
+  generalTaxRate: 0.18,
   exchangeRate: 1,
   // Before the first period of the official catalogue: the tenant's fixed tax is what applies.
   date: '2026-06-15',

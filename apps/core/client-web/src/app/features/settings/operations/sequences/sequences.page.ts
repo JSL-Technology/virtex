@@ -8,6 +8,9 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../../shell';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 interface DocumentSequenceRow {
   id: string;
@@ -31,7 +34,7 @@ interface DocumentSequenceRow {
 @Component({
   selector: 'app-sequence-settings-page',
   standalone: true,
-  imports: [TranslateModule, RouterLink, SettingsSaveBarComponent],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, NonePipe, TranslateModule, RouterLink, SettingsSaveBarComponent],
   templateUrl: './sequences.page.html',
   styleUrls: ['./sequences.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,12 +48,11 @@ export class SequenceSettingsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly url = `${environment.apiUrl}/document-sequences`;
 
-  readonly rows = signal<DocumentSequenceRow[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  protected readonly rowsRead = refreshable(() => this.http.get<DocumentSequenceRow[]>(this.url), { failed: 'settings.sequences.load_failed' });
+  readonly rows = computed<DocumentSequenceRow[]>(() => this.rowsRead.value() ?? []);
   readonly saving = signal(false);
   /** The server refused to show the numbering at all: retrying will not change that (CG-17). */
-  readonly forbidden = signal(false);
+  readonly forbidden = computed(() => (this.rowsRead.reason() as { status?: number } | null)?.status === 403);
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
   /** Edits by type, until saved. */
   readonly drafts = signal<Record<string, { prefix: string; nextNumber: number }>>({});
@@ -67,29 +69,11 @@ export class SequenceSettingsPage implements OnInit {
   };
 
   ngOnInit(): void {
-    this.load();
+    this.rowsRead.load();
     if (this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
     }
-  }
-
-  /** Reads the numbering; after a failed save, keeps the edits so nothing typed is lost. */
-  load(keepDrafts = false): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.http.get<DocumentSequenceRow[]>(this.url).subscribe({
-      next: (rows) => {
-        this.rows.set(rows);
-        if (!keepDrafts) this.drafts.set({});
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.forbidden.set((error as { status?: number })?.status === 403);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.sequences.load_failed'));
-      },
-    });
   }
 
   draftOf(row: DocumentSequenceRow): { prefix: string; nextNumber: number } {
@@ -151,7 +135,7 @@ export class SequenceSettingsPage implements OnInit {
         next: (saved) => {
           this.saving.set(false);
           const byType = new Map(saved.map((row) => [row.type, row]));
-          this.rows.update((rows) => rows.map((r) => byType.get(r.type) ?? r));
+          this.rowsRead.update((rows) => rows.map((row) => byType.get(row.type) ?? row));
           this.drafts.set({});
           this.notifications.showSuccess('settings.sequences.saved');
           resolve(true);
@@ -159,8 +143,9 @@ export class SequenceSettingsPage implements OnInit {
         error: (error: unknown) => {
           this.saving.set(false);
           this.notifications.showHttpError(error, 'settings.sequences.save_failed');
-          // Some rows may have saved before the one that failed: show what the server holds.
-          this.load(true);
+          // Some rows may have saved before the one that failed: show what the server holds. What was
+          // typed is kept, so nothing is lost.
+          this.rowsRead.load();
           resolve(false);
         },
       }),

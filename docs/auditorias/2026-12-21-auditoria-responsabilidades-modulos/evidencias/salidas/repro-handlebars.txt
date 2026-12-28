@@ -1,0 +1,15 @@
+
+
+  console.log
+    ANTES de imprimir una factura:
+      El cobro de DOP 1,200.00 no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.
+    DESPUÉS de imprimir una factura:
+      El cobro de {{amount}} no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.
+
+      at Object.<anonymous> (src/app/zz-repro-33/handlebars-global-helper.repro.spec.ts:65:13)
+
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        9.135 s, estimated 12 s
+Ran all test suites matching apps/backend/api/src/app/zz-repro-33/handlebars-global-helper.repro.spec.ts.

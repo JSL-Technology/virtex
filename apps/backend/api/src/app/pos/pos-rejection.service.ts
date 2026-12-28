@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import type { UnreceivedCause } from '@virtex/shared/types';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
-import { FiscalRejectionService, RejectedDocumentRef, UnreceivedCause, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
+import { FiscalRejectionService, RejectedDocumentRef, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalRefusal, FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';

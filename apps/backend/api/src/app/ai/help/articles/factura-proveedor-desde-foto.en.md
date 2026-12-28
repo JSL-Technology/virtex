@@ -1,6 +1,6 @@
 ---
 title: Entering a supplier bill from a photo or a PDF
-route: /accounts-payable/new
+opens: new_vendor_bill
 ---
 
 ## How to do it

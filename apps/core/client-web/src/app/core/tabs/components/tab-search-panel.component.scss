@@ -1,3 +1,5 @@
+@use 'assets/styles/design-system' as ds;
+
 // =============================================================================
 //  TAB SEARCH PANEL  (Chrome-style "Search tabs")
 // =============================================================================
@@ -12,7 +14,12 @@
   z-index: var(--z-dropdown, 1000);
 }
 
+//  En un teléfono no hay franja que dejar a la vista.
+:host-context(.dockview-container--compact) { top: 6px; }
+
 .tsp {
+  &:focus { outline: none; }
+
   display: flex;
   flex-direction: column;
   width: min(92vw, 380px);
@@ -60,7 +67,6 @@
 
 .tsp__search-kbd {
   flex-shrink: 0;
-  opacity: 0.8;
 }
 
 // ── Scroll area ────────────────────────────────────────────────────────────────
@@ -122,13 +128,18 @@
     background: var(--accent-surface);
   }
 
-  // Reveal the close button on hover / highlight.
+  // Reveal the close button on hover / highlight, and when the keyboard is on it. A finger never
+  // hovers: on a phone, where this panel is the only way to close a tab, it is always there.
   .tsp__close {
     opacity: 0;
   }
   &:hover .tsp__close,
-  &.is-highlighted .tsp__close {
+  &.is-highlighted .tsp__close,
+  .tsp__close:focus-visible {
     opacity: 1;
+  }
+  @include ds.bp-touch {
+    .tsp__close { opacity: 1; }
   }
 }
 

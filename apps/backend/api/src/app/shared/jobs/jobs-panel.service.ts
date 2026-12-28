@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
+import type { JobState } from '@virtex/shared/types';
 
 import { VISIBLE_QUEUES } from './queue-catalogue';
 
@@ -10,7 +11,7 @@ export interface TenantJob {
   queue: string;
   /** El nombre del trabajo dentro de su cola: `merge-accounts`, `post-intercompany`. */
   name: string;
-  state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'unknown';
+  state: JobState;
   /** 0–100 cuando el procesador lo informa; null cuando no. */
   progress: number | null;
   createdAt: string;

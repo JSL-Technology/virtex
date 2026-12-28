@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { HttpTestingController } from '@angular/common/http/testing';
 
 import { FavoritesService, MAX_FAVORITES } from './favorites.service';
+import { Star } from 'lucide-angular';
 import { ActiveModuleService, Destination } from '../modules/active-module.service';
 import { ModuleManifest } from '../modules/module-manifest';
 import { AuthService } from '../services/auth';
@@ -20,7 +21,7 @@ describe('FavoritesService', () => {
   const destinations = new Map<string, Destination>(
     ['/accounting/journals', '/accounting/ledgers', '/invoices', '/customers'].map((route) => [
       route,
-      { route, path: `/e/acme${route}`, labelKey: route, icon: null, module: contabilidad },
+      { route, path: `/e/acme${route}`, labelKey: route, icon: Star, module: contabilidad },
     ]),
   );
 
@@ -186,11 +187,10 @@ describe('FavoritesService', () => {
 
     user.set({ id: 'u1', organizationId: 'o2' });
     TestBed.tick();
-    late.flush({ routes: ['/invoices'] }); // contesta tarde, para la empresa anterior
-    await flush();
+    expect(late.cancelled).toBe(true); // era para la empresa anterior
     expect(routes(service)).toEqual([]);
 
-    http.expectOne(URL).flush({ routes: ['/customers'] });
+    http.expectOne((request) => request.url === URL).flush({ routes: ['/customers'] });
     await flush();
     expect(routes(service)).toEqual(['/customers']);
   });

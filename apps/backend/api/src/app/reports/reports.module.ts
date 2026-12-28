@@ -7,9 +7,8 @@ import { InvoicesModule } from '../invoices/invoices.module';
 import { AccountingModule } from '../accounting/accounting.module';
 import { CustomersModule } from '../customers/customers.module';
 import { AuthModule } from '../auth/auth.module';
-import { Invoice } from '../invoices/entities/invoice.entity';
-import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { Report } from './entities/report.entity';
+import { SalesFiguresModule } from '../sales-figures/sales-figures.module';
 
 /**
  * `AuthModule` is imported because these routes now declare permissions.
@@ -26,8 +25,9 @@ import { Report } from './entities/report.entity';
     // CustomersModule exposes CustomerPaymentsService, through which the ageing report reads how much
     // has been collected against each invoice — instead of importing CustomerPaymentLine directly.
     CustomersModule,
+    SalesFiguresModule,
     AuthModule,
-    TypeOrmModule.forFeature([Invoice, InvoiceLineItem, Report]),
+    TypeOrmModule.forFeature([Report]),
   ],
   controllers: [ReportsController],
   providers: [ReportsService, ProfitabilityService],

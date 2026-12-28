@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource, LessThanOrEqual } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
 import { StorageService } from './storage.service';
@@ -8,7 +9,7 @@ import { StorageService } from './storage.service';
 /** How many deferred deletions one sweep works through. */
 const SWEEP_BATCH = 200;
 /** The longest a deferred deletion waits between attempts. */
-const MAX_BACKOFF_MS = 24 * 60 * 60 * 1000;
+const MAX_BACKOFF_MS = DAY_MS;
 /** From this attempt on, every failure is an error a person must look at, not a warning. */
 const ALERT_AFTER_ATTEMPTS = 8;
 

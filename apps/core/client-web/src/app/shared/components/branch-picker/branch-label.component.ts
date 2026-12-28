@@ -23,6 +23,6 @@ export class VxBranchLabelComponent {
   protected readonly text = computed(() => this.branches.label(this.branchId()) ?? '');
 
   constructor() {
-    void this.branches.ensureMine();
+    this.branches.ensureMine();
   }
 }

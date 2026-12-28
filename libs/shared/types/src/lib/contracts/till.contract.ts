@@ -12,3 +12,12 @@ export const DEFAULT_TERMINAL_ID = 'main';
 export function terminalDisplayName(id: string, translate: (key: string) => string): string {
   return id === DEFAULT_TERMINAL_ID ? translate('pos.terminal_default_name') : id;
 }
+
+/** The bounds each setting is held to, by the screen, the request and the table. */
+export const OFFLINE_POLICY_LIMITS = {
+  leaseHours: { min: 1, max: 168 },
+  consumerReserve: { min: 0, max: 1000 },
+  taxpayerReserve: { min: 0, max: 500 },
+  paperReserve: { min: 0, max: 500 },
+} as const;
+export type OfflinePolicyField = keyof typeof OFFLINE_POLICY_LIMITS;

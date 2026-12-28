@@ -25,8 +25,8 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'entry_templates.form.lines' | translate }}</h2>
-      <p class="form-hint">{{ 'entry_templates.form.lines_hint' | translate }}</p>
-      <div class="table-wrapper">
+      <p class="section-note">{{ 'entry_templates.form.lines_hint' | translate }}</p>
+      <div class="lines-scroll">
         <table class="lines-table">
           <thead>
             <tr>
@@ -44,7 +44,7 @@
                 <td>
                   <vx-select [ngModel]="line.accountId || null" [ngModelOptions]="{ standalone: true }"
                              (ngModelChange)="patchLine(index, { accountId: $event ?? '' })"
-                             [search]="searchAccounts" [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                             [source]="accountChoices"
                              [ariaLabel]="'entry_templates.form.account' | translate" placeholderKey="entry_templates.form.choose_account" />
                 </td>
                 <td>

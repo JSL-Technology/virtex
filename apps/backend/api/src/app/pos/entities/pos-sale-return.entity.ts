@@ -1,9 +1,10 @@
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { PosSale } from './pos-sale.entity';
 import { PosShift } from './pos-shift.entity';
-import type { TenderMethod } from '../pos-sale-fiscal-document';
+import type { TenderMethod } from '@virtex/shared/types';
 
 /** One returned line: which line of the sale, how many, and what is refunded for it. */
 export interface PosSaleReturnItem {
@@ -16,11 +17,19 @@ export interface PosSaleReturnItem {
   quantity: number;
   /** The rate the sale charged; the refund's own tax is zero on a late return. */
   taxRate: number;
+  /**
+   * The part of the sale line's discount that goes back with these units (audit 2026-11-07,
+   * INV-04): the refund is what the customer paid for them, not their price before it.
+   */
+  discountAmount?: number;
+  /** What is refunded before tax: the units' price, net of their part of the discount. */
   lineSubtotal: number;
   lineTax: number;
   isService?: boolean;
   /** What the returned goods are worth back on the shelf, at the cost the kardex takes them in at. */
   unitCost?: number;
+  /** The lots or serial numbers that came back, in stock units, as the kardex recorded them (V4). */
+  lots?: MovedLot[];
 }
 
 /**

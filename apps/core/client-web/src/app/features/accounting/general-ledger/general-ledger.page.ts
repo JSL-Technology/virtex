@@ -7,7 +7,6 @@ import { finalize } from 'rxjs/operators';
 import { GeneralLedgerLine, GeneralLedger as GeneralLedgerData } from '../../../core/models/general-ledger.model';
 import { LedgersService } from '../../../core/api/ledgers.service';
 import { NotificationService } from '../../../core/services/notification';
-import { Observable } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
@@ -17,17 +16,16 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange, presetDays } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
-import { AccountingService } from '../../../core/api/accounting.service';
-import { Account } from '../../../core/models/account.model';
-import { ChartOfAccountsApiService } from '../data/chart-of-accounts.service';
 import { StatementExportService } from '../../../core/export/statement-export.service';
 import { ExportLanguagePreference } from '../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../shared/components/export-language';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
 
 @Component({
   selector: 'app-general-ledger-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxAmountComponent, VxDateRangeComponent, ...VX_SELECT, VxBooksViewToggleComponent],
+  imports: [VxEmptyStateComponent, VxExportLanguageComponent, LucideAngularModule, FormsModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, ...VX_FORM_A11Y, VxAmountComponent, VxDateRangeComponent, ...VX_SELECT, VxBooksViewToggleComponent],
   templateUrl: './general-ledger.page.html',
   styleUrls: ['./general-ledger.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,8 +44,6 @@ export class GeneralLedgerPage implements OnInit {
   private readonly translate = inject(TranslateService);
   /** Optional: also reachable through the router outlet, where there is no tab to rename. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
-  private readonly accounting = inject(AccountingService);
-  private readonly chartOfAccounts = inject(ChartOfAccountsApiService);
   private readonly exporter = inject(StatementExportService);
   /** The language this person exports statements in: theirs, the books', or both. */
   protected readonly exportLanguage = inject(ExportLanguagePreference);
@@ -63,11 +59,7 @@ export class GeneralLedgerPage implements OnInit {
   readonly accountId = signal<string | null>(null);
   private readonly ledger = signal<GeneralLedgerData | null>(null);
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounting.searchAccounts(query, limit);
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.chartOfAccounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountValue = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('any');
 
   selectedAccount = signal<{ code: string; name: string } | null>(null);
   ledgerLines = signal<GeneralLedgerLine[]>([]);

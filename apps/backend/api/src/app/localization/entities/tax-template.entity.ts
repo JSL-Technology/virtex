@@ -1,5 +1,4 @@
 
-import { CreateTaxDto } from "../../taxes/dto/create-tax.dto";
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, ManyToMany } from "typeorm";
 import type { LocalizationTemplate } from "./localization-template.entity";
 import { FiscalRegion } from "./fiscal-region.entity";

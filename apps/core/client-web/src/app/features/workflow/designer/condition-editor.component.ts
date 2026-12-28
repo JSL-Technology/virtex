@@ -1,22 +1,23 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { isDecimalText } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_PREDICATE_OPS, WorkflowPredicateOp, WorkflowVariableType, isUnaryOp, isWorkflowNumeric } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ListPlus } from 'lucide-angular';
-import { PREDICATE_OPS, PredicateOp, UNARY_OPS, WorkflowPredicate } from '../data/workflow.service';
+import { WorkflowPredicate } from '../data/workflow.service';
 
 /** A variable the author can compare against, with its type driving the operator and value inputs. */
 export interface ConditionVariable {
   name: string;
   label: string;
-  type: string;
+  type: WorkflowVariableType;
 }
 
 interface Leaf {
   kind: 'leaf';
   id: number;
   var: string;
-  op: PredicateOp;
+  op: WorkflowPredicateOp;
   value: string;
   /** Typing a path by hand (a nested field such as `webhook.status`) instead of picking one. */
   custom?: boolean;
@@ -31,10 +32,11 @@ interface Group {
 }
 
 const MAX_DEPTH = 3;
-const NUMERIC_OPS: PredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'not_exists'];
-const TEXT_OPS: PredicateOp[] = ['eq', 'ne', 'contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'nin', 'exists', 'not_exists'];
-const BOOL_OPS: PredicateOp[] = ['truthy', 'falsy', 'exists', 'not_exists'];
-const DATE_OPS: PredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists'];
+const NUMERIC_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'not_exists'];
+const TEXT_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'nin', 'exists', 'not_exists'];
+const CODE_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'in', 'nin', 'exists', 'not_exists'];
+const BOOL_OPS: WorkflowPredicateOp[] = ['truthy', 'falsy', 'exists', 'not_exists'];
+const DATE_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists'];
 
 let nextId = 1;
 
@@ -80,7 +82,6 @@ let nextId = 1;
               <div class="ce-leaf__row">
                 @if (item.custom) {
                   <input
-                    class="ce-leaf__var"
                     [attr.list]="listId"
                     [value]="item.var"
                     (input)="patch(item, { var: $any($event.target).value })"
@@ -89,7 +90,7 @@ let nextId = 1;
                     [disabled]="readonly()"
                   />
                 } @else {
-                  <select class="ce-leaf__var" (change)="chooseVariable(item, $any($event.target).value)" [attr.aria-label]="'workflow_engine.field.variable' | translate" [disabled]="readonly()">
+                  <select (change)="chooseVariable(item, $any($event.target).value)" [attr.aria-label]="'workflow_engine.field.variable' | translate" [disabled]="readonly()">
                     @if (!item.var) {
                       <option value="" selected disabled>{{ 'workflow_engine.condition.choose_variable' | translate }}</option>
                     }
@@ -109,7 +110,7 @@ let nextId = 1;
                 }
               </div>
               <div class="ce-leaf__row">
-                <select class="ce-leaf__op" (change)="patch(item, { op: $any($event.target).value })" [attr.aria-label]="'workflow_engine.condition.operator' | translate" [disabled]="readonly()">
+                <select (change)="patch(item, { op: $any($event.target).value })" [attr.aria-label]="'workflow_engine.condition.operator' | translate" [disabled]="readonly()">
                   @for (op of opsFor(item); track op) {
                     <option [value]="op" [selected]="op === item.op">{{ opKey(op) | translate }}</option>
                   }
@@ -117,14 +118,13 @@ let nextId = 1;
                 @if (!isUnary(item.op)) {
                   @switch (inputType(item)) {
                     @case ('boolean') {
-                      <select class="ce-leaf__value" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
+                      <select [attr.aria-label]="'workflow_engine.field.value' | translate" (change)="patch(item, { value: $any($event.target).value })" [disabled]="readonly()">
                         <option value="true" [selected]="item.value === 'true'">{{ 'workflow_engine.common.yes' | translate }}</option>
                         <option value="false" [selected]="item.value === 'false'">{{ 'workflow_engine.common.no' | translate }}</option>
                       </select>
                     }
                     @default {
                       <input
-                        class="ce-leaf__value"
                         [type]="inputType(item)"
                         [value]="item.value"
                         (input)="patch(item, { value: $any($event.target).value })"
@@ -209,22 +209,25 @@ export class ConditionEditorComponent {
     this.patch(leaf, { var: value });
   }
 
-  opKey(op: PredicateOp): string {
+  opKey(op: WorkflowPredicateOp): string {
     return composeKey('workflow_engine.op', op);
   }
 
-  isUnary(op: PredicateOp): boolean {
-    return UNARY_OPS.has(op);
+  isUnary(op: WorkflowPredicateOp): boolean {
+    return isUnaryOp(op);
   }
 
-  isList(op: PredicateOp): boolean {
+  isList(op: WorkflowPredicateOp): boolean {
     return op === 'in' || op === 'nin';
   }
 
-  opsFor(leaf: Leaf): readonly PredicateOp[] {
+  opsFor(leaf: Leaf): readonly WorkflowPredicateOp[] {
     switch (this.typeOf().get(leaf.var)) {
       case 'number':
+      case 'amount':
         return NUMERIC_OPS;
+      case 'currency':
+        return CODE_OPS;
       case 'boolean':
         return BOOL_OPS;
       case 'date':
@@ -235,14 +238,14 @@ export class ConditionEditorComponent {
       case 'user':
         return TEXT_OPS;
       default:
-        return PREDICATE_OPS;
+        return WORKFLOW_PREDICATE_OPS;
     }
   }
 
   inputType(leaf: Leaf): 'number' | 'date' | 'text' | 'boolean' {
     if (this.isList(leaf.op)) return 'text';
     const type = this.typeOf().get(leaf.var);
-    if (type === 'number') return 'number';
+    if (isWorkflowNumeric(type)) return 'number';
     if (type === 'date') return 'date';
     if (type === 'boolean') return 'boolean';
     return 'text';
@@ -329,7 +332,7 @@ function toItem(predicate: WorkflowPredicate, depth: number): Leaf | Group {
   };
 }
 
-function fromGroup(group: Group, types: Map<string, string>): WorkflowPredicate | undefined {
+function fromGroup(group: Group, types: ReadonlyMap<string, WorkflowVariableType>): WorkflowPredicate | undefined {
   const items = group.items
     .map((item) => (item.kind === 'leaf' ? fromLeaf(item, types) : fromGroup(item, types)))
     .filter((item): item is WorkflowPredicate => !!item);
@@ -338,17 +341,18 @@ function fromGroup(group: Group, types: Map<string, string>): WorkflowPredicate 
   return group.negate ? { not: combined } : combined;
 }
 
-function fromLeaf(leaf: Leaf, types: Map<string, string>): WorkflowPredicate | undefined {
+function fromLeaf(leaf: Leaf, types: ReadonlyMap<string, WorkflowVariableType>): WorkflowPredicate | undefined {
   const name = leaf.var.trim();
   if (!name) return undefined;
-  if (UNARY_OPS.has(leaf.op)) return { var: name, op: leaf.op };
+  if (isUnaryOp(leaf.op)) return { var: name, op: leaf.op };
   const type = types.get(name);
   const coerce = (raw: string): unknown => {
     const text = raw.trim();
-    if (type === 'number' || (!type && /^-?\d+(\.\d+)?$/.test(text))) {
+    if (isWorkflowNumeric(type) || (!type && isDecimalText(text))) {
       const n = Number(text.replace(',', '.'));
       return Number.isFinite(n) ? n : text;
     }
+    if (type === 'currency') return text.toUpperCase();
     if (type === 'boolean' || (!type && (text === 'true' || text === 'false'))) return text === 'true';
     return text;
   };

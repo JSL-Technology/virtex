@@ -6,11 +6,11 @@ import { FixedAssetPage } from './fixed-asset.page';
 import { FixedAsset, FixedAssetEvent, FixedAssetsService } from '../data/fixed-assets.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
+import { provideChoices } from '../../../../testing/choices';
 
 /**
  * What happens to an asset's value after it is registered, on screen (audit 2026-11-07, FINB-16):
@@ -147,7 +147,7 @@ describe('fixed-asset events', () => {
         { provide: FixedAssetsService, useValue: api },
         { provide: NotificationService, useValue: notifications },
         { provide: DialogService, useValue: dialog },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (id: string) => of({ id, code: '1', name: 'x' }) } },
+        provideChoices(),
         { provide: BranchesService, useValue: { hasBranches: () => false, branches: () => [], mine: () => ({ branches: [], defaultBranchId: null }), ensureMine: () => Promise.resolve(), load: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
         { provide: AuthService, useValue: authServiceMock({ permissions: ['fixed_assets:manage', 'fixed_assets:view'] }) },

@@ -11,12 +11,12 @@ import { Reflector } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityTarget, ObjectLiteral } from 'typeorm';
 import { Observable, from, switchMap } from 'rxjs';
+import { isUuid } from '@virtex/shared/formats';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { AuthenticatedUser } from '../../security/principal';
 import { assertDocumentInScope, loadBranchScope } from './branch.contract';
 
 const BRANCH_SCOPED = 'organizations:branch-scoped-document';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface BranchScopedTarget {
   entity: EntityTarget<ObjectLiteral>;
@@ -71,7 +71,7 @@ export class BranchScopeInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<{ user?: AuthenticatedUser; params?: Record<string, string> }>();
     const user = request.user;
     const id = target ? request.params?.[target.param] : undefined;
-    if (!target || !user?.organizationId || !id || !UUID.test(id)) return next.handle();
+    if (!target || !user?.organizationId || !id || !isUuid(id)) return next.handle();
 
     return from(this.assertInScope(target.entity, id, user)).pipe(switchMap(() => next.handle()));
   }

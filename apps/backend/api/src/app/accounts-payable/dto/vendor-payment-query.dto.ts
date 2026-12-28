@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { PaymentBatchStatus } from '../entities/payment-batch.entity';
+import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { PaymentBatchStatus } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class VendorPaymentQueryDto {
   @IsUUID()
@@ -19,11 +20,11 @@ export class VendorPaymentQueryDto {
   @IsOptional()
   status?: PaymentBatchStatus;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

@@ -1,6 +1,6 @@
+import { UserStatus } from '@virtex/shared/types';
 import { UserIdentityService } from './user-identity.service';
 import { CachedUser } from '../interfaces/cached-user.interface';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 import { TokenService } from './token.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 
@@ -68,7 +68,7 @@ describe('Tenant-scoped authorisation', () => {
     });
 
     it('scopes role NAMES on the same rule as the permissions', () => {
-      expect(UserIdentityService.roleNamesFor(cachedUser(), ORG_B).sort()).toEqual([
+      expect(UserIdentityService.rolesFor(cachedUser(), ORG_B).map((role) => role.name).sort()).toEqual([
         'Platform Support',
         'Viewer',
       ]);

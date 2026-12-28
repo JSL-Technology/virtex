@@ -1,14 +1,14 @@
+import { IdentityDocumentHolder, TaxpayerKind } from '@virtex/shared/types';
 import {
   ChecksumAlgorithm,
-  DocumentAppliesTo,
   FiscalFieldOption,
   FiscalFieldSpec,
   IdentityDocumentTypeSpec,
-  TaxpayerKind,
   TaxpayerKindValue,
 } from '../contracts';
 import { SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
 import { allMarkets, knownMarket, normalizeMarketCode } from '../registry';
+import { alphanumeric } from '../kit/check-digits';
 
 /**
  * Identity documents across the catalogue: which a market issues, how a value is checked and
@@ -102,7 +102,7 @@ export function canonicalize(form: string, value: string): string {
         .join('-');
     case 'alphanumeric':
     default:
-      return value.toUpperCase().replace(/[^0-9A-ZÑ&]/g, '');
+      return alphanumeric(value);
   }
 }
 
@@ -125,7 +125,7 @@ export function registrationDocumentsFor(countryCode: string): Array<{ label: st
 }
 
 /** Whether a document identifies the given taxpayer kind; `both` satisfies either. */
-function documentServesKind(appliesTo: DocumentAppliesTo, kind: TaxpayerKindValue): boolean {
+function documentServesKind(appliesTo: IdentityDocumentHolder, kind: TaxpayerKindValue): boolean {
   return appliesTo === 'both' || appliesTo === kind;
 }
 

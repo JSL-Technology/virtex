@@ -5,18 +5,13 @@ import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Va
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, FormatService, LocaleStore, TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-  PurchasingService,
-} from '../../../../core/api/purchasing.service';
-import { InventoryService } from '../../../../core/api/inventory.service';
-import { Product } from '../../../../core/models/product.model';
+import { PurchaseRequisition, PurchasingService } from '../../../../core/api/purchasing.service';
+import { ProductUnitsService, pricePerLineUnit } from '../../../inventory/data/product-units.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
@@ -24,9 +19,14 @@ import { VxLifecycleStripComponent } from '../../../../shared/components/lifecyc
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { SuppliersService } from '../../../../core/api/suppliers.service';
-import { Supplier } from '../../../../core/models/supplier.model';
-import { roundTyped } from '@virtex/shared/money';
+import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
+import { MenuItem } from '../../../../shared/components/context-menu';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
+import { quantityField, sameUnitPrice, type TypedLine, typedDocumentAmounts, typedLineAmounts, unitPriceField } from '@virtex/shared/money';
+import { Choices } from '../../../../shared/choices';
+import { ProductChoice, PurchaseRequisitionStatusValue } from '@virtex/shared/types';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Raising and deciding a purchase requisition.
@@ -43,7 +43,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'app-requisition-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [ActionBarComponent, VxNumberInputDirective, 
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -52,30 +52,18 @@ import { roundTyped } from '@virtex/shared/money';
     DraftShellComponent,
     ...VX_FORM_A11Y, ...VX_SELECT, VxBadgeComponent, VxLifecycleStripComponent, VxAmountComponent, VxDateFieldComponent],
   templateUrl: './form.page.html',
-  styleUrls: ['./form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RequisitionFormPage implements OnInit {
-  /**
-   * What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
-   * run, once it has loaded, and only while its own rules still allow them.
-   */
-  private readonly documentIntents = handleDocumentIntents({
-    route: () => (this.current()?.id ? `/purchasing/requisitions/${this.current()!.id}/edit` : null),
-    ready: () => !!this.current(),
-    actions: {
-      'submit': () => this.canSubmit() && this.submit(),
-      'approve': () => this.canDecide() && this.approve(),
-      'reject': () => this.canDecide() && this.startReject(),
-      'reopen': () => this.canReopen() && this.reopen(),
-      'convert': () => this.canConvert() && document.getElementById('convertSupplier')?.focus(),
-    },
-  });
 
   private readonly fb = inject(FormBuilder);
+  private readonly locale = inject(LocaleStore);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly format = inject(FormatService);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
-  private readonly inventory = inject(InventoryService);
+  /** The units each product's lines can be in (INV-14); the cost scales by the factor of the one chosen. */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   private readonly notifications = inject(NotificationService);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -88,11 +76,12 @@ export class RequisitionFormPage implements OnInit {
 
   form!: FormGroup;
   readonly saving = signal(false);
-  readonly current = signal<PurchaseRequisition | null>(null);
+  private readonly requisitionRead = refreshable(() => this.purchasing.getRequisition(this.id!), { answered: (requisition) => this.fill(requisition) });
+  readonly current = computed<PurchaseRequisition | null>(() => this.requisitionRead.value() ?? null);
   readonly problems = signal<DraftProblem[]>([]);
 
   readonly isNew = computed(() => !this.current());
-  readonly status = computed<PurchaseRequisitionStatus | null>(() => this.current()?.status ?? null);
+  readonly status = computed<PurchaseRequisitionStatusValue | null>(() => this.current()?.status ?? null);
 
   /** El mismo vocabulario que la lista de solicitudes, y ahora la misma tabla. */
   readonly statusTone = computed<VxTone>(() => {
@@ -111,22 +100,41 @@ export class RequisitionFormPage implements OnInit {
   });
 
   /** Only a draft may be edited: a document under review cannot change under its reviewer. */
-  readonly editable = computed(() => this.isNew() || this.status() === 'DRAFT');
-  readonly canSubmit = computed(() => this.status() === 'DRAFT');
-  readonly canDecide = computed(() => this.status() === 'PENDING_APPROVAL');
-  /** An approved requisition becomes an order: the step the lifecycle shows next (QA R3-M07). */
-  readonly canConvert = computed(() => this.status() === 'APPROVED');
+  readonly editableByStatus = computed(() => this.isNew() || this.status() === 'DRAFT');
+  private readonly access = injectScreenAccess();
+  readonly editable = computed(() => this.editableByStatus() && this.access.canEdit());
+
+  /** What can be done with the requisition: declared once, for its bar and for its row in the list. */
+  protected readonly actions = computed<MenuItem[]>(() => {
+    const requisition = this.current();
+    return requisition ? purchaseRequisitionActions(requisition, (action) => this.runAction(action)) : [];
+  });
+
+  constructor() {
+    // What a list row's menu asked of this document (QA R3-B08): the same methods its own buttons
+    // run, once it has loaded, and only while its own rules still allow them.
+    handleDocumentIntents({
+      route: () => (this.current()?.id ? `/purchasing/requisitions/${this.current()!.id}/edit` : null),
+      ready: () => !!this.current(),
+      actions: injectDocumentActions(() => this.actions(), () => this.form.dirty),
+    });
+  }
+
+  private runAction(action: PurchaseRequisitionAction): void {
+    const steps: Record<PurchaseRequisitionAction, () => unknown> = {
+      submit: () => this.submit(),
+      approve: () => this.approve(),
+      convert: () => this.convertToOrder(),
+      reopen: () => this.reopen(),
+      reject: () => this.reject(),
+    };
+    void steps[action]();
+  }
+
+  /** An approved requisition becomes an order (QA R3-M07), once it is known who will supply it. */
+  protected readonly choosingSupplier = computed(() => this.status() === 'APPROVED' && this.access.canEdit());
   readonly convertSupplier = new FormControl<string | null>(null, Validators.required);
-  private readonly suppliersApi = inject(SuppliersService);
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliersApi.searchSuppliers(query, limit);
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> => this.suppliersApi.getSupplierById(id);
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierIdOf = (supplier: Supplier): string => supplier.id;
-  protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
-  readonly canReopen = computed(
-    () => this.status() === 'REJECTED' || this.status() === 'PENDING_APPROVAL',
-  );
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
   readonly total = signal(0);
 
@@ -138,10 +146,7 @@ export class RequisitionFormPage implements OnInit {
     });
 
     if (this.id) {
-      this.purchasing.getRequisition(this.id).subscribe({
-        next: (requisition) => this.load(requisition),
-        error: () => this.notifications.showError('procurement.requisition_not_found'),
-      });
+      this.requisitionRead.load();
     } else {
       this.addLine();
     }
@@ -158,9 +163,12 @@ export class RequisitionFormPage implements OnInit {
       this.fb.group({
         productId: [''],
         description: ['', [Validators.required]],
-        quantity: [1, [Validators.required, Validators.min(0.000001)]],
-        estimatedUnitPrice: [0, [Validators.min(0)]],
+        quantity: [1, [Validators.required, quantityField()]],
+        estimatedUnitPrice: [0, [unitPriceField()]],
         unitOfMeasure: ['UND'],
+        //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
+        unitFactor: [1],
+        stockUnitCost: [null as number | null],
       }),
     );
   }
@@ -170,32 +178,7 @@ export class RequisitionFormPage implements OnInit {
     this.recomputeTotal();
   }
 
-  /** Busca productos en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventory
-      .searchProducts(query, limit)
-      .pipe(tap((products) => products.forEach((product) => this.remember(product))));
-
-  /** Nombra el producto que un id designa: una requisición guardada llega con líneas de catálogo. */
-  protected readonly resolveProduct = (id: string): Observable<Product> =>
-    this.inventory.getProductById(id).pipe(tap((product) => this.remember(product)));
-
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
-  protected readonly productSku = (product: Product): string | null =>
-    (product as { sku?: string }).sku ?? null;
-
-  /**
-   * Los productos que este formulario ha visto, por id.
-   *
-   * El catálogo ya no se descarga entero, pero nada aquí necesita el registro después de haber
-   * rellenado la línea: se guarda solo para no volver a pedir el mismo producto.
-   */
-  private readonly productsById = new Map<string, Product>();
-
-  private remember(product: Product): void {
-    this.productsById.set(product.id, product);
-  }
+  protected readonly productChoices = inject(Choices).products('purchase');
 
   /**
    * Picking a catalogue product fills the line in.
@@ -204,21 +187,60 @@ export class RequisitionFormPage implements OnInit {
    * then the supplier read, and "Tóner negro, el de la impresora de recepción" is more useful than
    * the catalogue's name.
    */
-  onProductChange(index: number, product: Product | null): void {
+  onProductChange(index: number, product: ProductChoice | null): void {
     //  El producto llega del campo, no de una lista cargada de antemano. Limpiarlo devuelve la
     //  línea a texto libre y deja intacto lo que el solicitante ya había escrito.
     if (!product) return;
-    this.remember(product);
     const line = this.lines.at(index);
     line.patchValue({
       description: line.value.description || product.name,
       estimatedUnitPrice: Number(product.cost) || 0,
+      stockUnitCost: Number(product.cost) || 0,
+      unitFactor: 1,
       unitOfMeasure: product.unitOfMeasure ?? 'UND',
+    });
+    //  Then the line in the product's purchase unit, at the cost of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (line.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.purchaseUnit);
     });
   }
 
-  lineTotal(line: { quantity: number; estimatedUnitPrice: number }): number {
-    return roundTyped(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const line = this.lines.at(index);
+    return this.lineUnits.options(line.get('productId')?.value, line.get('unitOfMeasure')?.value);
+  }
+
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lines.at(index).get('productId')?.value);
+  }
+
+  /**
+   * A line moved to another unit: its factor and, while the requisition still carries the catalogue's
+   * cost, the cost of one of the new unit. A cost the buyer typed is theirs and stays.
+   */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const line = this.lines.at(index);
+    const before = Number(line.get('unitFactor')?.value) || 1;
+    const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
+    const perStockUnit = line.get('stockUnitCost')?.value as number | null;
+    const current = Number(line.get('estimatedUnitPrice')?.value) || 0;
+    const followsCatalogue = perStockUnit !== null && sameUnitPrice(current, pricePerLineUnit(perStockUnit, before));
+    line.patchValue({
+      unitOfMeasure: unit,
+      unitFactor: factor,
+      ...(followsCatalogue ? { estimatedUnitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
+    });
+  }
+
+  /** An estimate, in the books' currency and before tax. */
+  lineTotal(line: EstimatedLine): number {
+    return typedLineAmounts(estimated(line), this.locale.currency()).total;
   }
 
   save(): void {
@@ -243,7 +265,7 @@ export class RequisitionFormPage implements OnInit {
         description: String(line['description']),
         quantity: Number(line['quantity']),
         estimatedUnitPrice: Number(line['estimatedUnitPrice']) || 0,
-        unitOfMeasure: String(line['unitOfMeasure'] || 'UND'),
+        unitOfMeasure: String(line['unitOfMeasure'] || '').trim() || (line['productId'] ? undefined : 'UND'),
       })),
     };
 
@@ -274,14 +296,24 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  submit(): void {
-    this.act(this.purchasing.submitRequisition(this.current()!.id));
+  async submit(): Promise<void> {
+    const { id, number } = this.current()!;
+    this.saving.set(true);
+    await this.consequences.undoable('submit_requisition', {
+      run: (consent) => this.purchasing.submitRequisition(id, consent),
+      undo: (_, consent) => this.purchasing.reopenRequisition(id, consent),
+      says: () => ({ number }),
+      changed: (requisition) => this.load(requisition),
+      failed: 'purchasing.requisitions.form.save_failed',
+    });
+    this.saving.set(false);
   }
 
   convertToOrder(): void {
     const supplierId = this.convertSupplier.value;
     if (!supplierId) {
       this.convertSupplier.markAsTouched();
+      document.getElementById('convertSupplier')?.focus();
       return;
     }
     this.saving.set(true);
@@ -294,37 +326,23 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  approve(): void {
-    this.act(this.purchasing.approveRequisition(this.current()!.id));
+  async approve(): Promise<void> {
+    const { id, number, totalAmount } = this.current()!;
+    const consent = await this.consequences.ask('approve_requisition', { number, total: this.format.money(totalAmount) });
+    if (consent) this.act(this.purchasing.approveRequisition(id, consent), 'purchasing.requisitions.form.done.approved');
   }
 
-  /**
-   * Rejecting asks for a reason first.
-   *
-   * Inline rather than through a browser prompt: a rejection with no reason leaves the requester
-   * guessing what to change, and `window.prompt` cannot be styled, translated or tested.
-   */
-  readonly rejecting = signal(false);
-  readonly rejectionReason = signal('');
-
-  startReject(): void {
-    this.rejecting.set(true);
+  /** Rejecting asks for a reason first: without one the requester is left guessing what to change. */
+  async reject(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reject_requisition', { number });
+    if (consent) this.act(this.purchasing.rejectRequisition(id, consent), 'purchasing.requisitions.form.done.rejected');
   }
 
-  cancelReject(): void {
-    this.rejecting.set(false);
-    this.rejectionReason.set('');
-  }
-
-  confirmReject(): void {
-    const reason = this.rejectionReason().trim();
-    if (reason.length < 3) return;
-    this.act(this.purchasing.rejectRequisition(this.current()!.id, reason));
-    this.cancelReject();
-  }
-
-  reopen(): void {
-    this.act(this.purchasing.reopenRequisition(this.current()!.id));
+  async reopen(): Promise<void> {
+    const { id, number } = this.current()!;
+    const consent = await this.consequences.ask('reopen_requisition', { number });
+    if (consent) this.act(this.purchasing.reopenRequisition(id, consent), 'purchasing.requisitions.form.done.reopened');
   }
 
   cancel(): void {
@@ -333,11 +351,12 @@ export class RequisitionFormPage implements OnInit {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  private act(request: ReturnType<PurchasingService['submitRequisition']>): void {
+  private act(request: Observable<PurchaseRequisition>, doneKey: string): void {
     this.saving.set(true);
     request.subscribe({
       next: (requisition) => {
         this.saving.set(false);
+        this.notifications.showSuccess(doneKey, { number: requisition.number });
         this.load(requisition);
       },
       error: (error: unknown) => this.fail(error),
@@ -350,16 +369,22 @@ export class RequisitionFormPage implements OnInit {
   }
 
   private load(requisition: PurchaseRequisition): void {
-    this.current.set(requisition);
+    this.requisitionRead.set(requisition);
+    this.fill(requisition);
+  }
+
+  private fill(requisition: PurchaseRequisition): void {
     this.lines.clear();
     for (const line of requisition.lines ?? []) {
       this.lines.push(
         this.fb.group({
           productId: [line.productId ?? ''],
           description: [line.description, [Validators.required]],
-          quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
-          estimatedUnitPrice: [Number(line.estimatedUnitPrice), [Validators.min(0)]],
+          quantity: [Number(line.quantity), [Validators.required, quantityField()]],
+          estimatedUnitPrice: [Number(line.estimatedUnitPrice), [unitPriceField()]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
+          unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],
+          stockUnitCost: [null as number | null],
         }),
       );
     }
@@ -379,10 +404,14 @@ export class RequisitionFormPage implements OnInit {
   }
 
   private recomputeTotal(): void {
-    this.total.set(
-      roundTyped(
-        this.lines.controls.reduce((sum, line) => sum + this.lineTotal(line.value), 0),
-      ),
-    );
+    const lines = (this.lines.getRawValue() as EstimatedLine[]).map(estimated);
+    this.total.set(typedDocumentAmounts(lines, this.locale.currency()).total);
   }
 }
+
+interface EstimatedLine {
+  quantity: unknown;
+  estimatedUnitPrice: unknown;
+}
+
+const estimated = (line: EstimatedLine): TypedLine => ({ quantity: line.quantity, unitPrice: line.estimatedUnitPrice });

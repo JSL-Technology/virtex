@@ -1,7 +1,8 @@
 import { DataSource } from 'typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Role } from '../../roles/entities/role.entity';
-import { User, UserStatus } from '../entities/user.entity/user.entity';
+import { User } from '../entities/user.entity/user.entity';
 import { replaceRolesInOrganization, saveIdentity } from './identity-writes';
 
 /**

@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { OpenableScreens } from '../modules/openable-screens.service';
 import { PlatformService } from '../platform/platform.service';
 import { DesktopWindowService } from '../windows/desktop-window.service';
 import {
@@ -74,6 +75,14 @@ export const SHORTCUT_PRESETS: readonly ShortcutPreset[] = [
 export class ShortcutsService {
   private readonly platform = inject(PlatformService);
   private readonly desktop = inject(DesktopWindowService);
+  private readonly screens = inject(OpenableScreens);
+
+  /**
+   * The shortcuts of this person: one that opens a screen is theirs if they can open the screen. The menu,
+   * the keys and the help list ask it here. The «create» button used to open an empty menu for whoever
+   * only consults, and the help window listed keys that did nothing (auditoría V-06).
+   */
+  private readonly own = computed(() => SHORTCUT_DEFINITIONS.filter((def) => !def.route || this.screens.canOpen(def.route)));
 
   /** The factory binding for where we run: editor-style chords in the desktop app, browser-safe ones on the web. */
   private defaultsOf(def: ShortcutDefinition): KeyChord[] {
@@ -93,18 +102,18 @@ export class ShortcutsService {
     const overrides = this.overrides();
     return SHORTCUT_GROUPS.map((group) => ({
       ...group,
-      shortcuts: SHORTCUT_DEFINITIONS.filter((def) => def.groupId === group.id).map((def) =>
-        this.viewFor(def, overrides),
-      ),
-    }));
+      shortcuts: this.own()
+        .filter((def) => def.groupId === group.id)
+        .map((def) => this.viewFor(def, overrides)),
+    })).filter((group) => group.shortcuts.length > 0);
   });
 
   /** The create shortcuts, for the quick-create menu and its handler. */
   readonly createShortcuts = computed<ShortcutView[]>(() => {
     const overrides = this.overrides();
-    return SHORTCUT_DEFINITIONS.filter((def) => def.groupId === 'create').map((def) =>
-      this.viewFor(def, overrides),
-    );
+    return this.own()
+      .filter((def) => def.groupId === 'create')
+      .map((def) => this.viewFor(def, overrides));
   });
 
   /** The create shortcuts as menu rows — route guaranteed, a single chord to show. */

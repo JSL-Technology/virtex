@@ -1,10 +1,11 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Not, Repository } from 'typeorm';
+import { InvoiceStatus } from '@virtex/shared/types';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
-import { Invoice, InvoiceStatus } from './entities/invoice.entity';
+import { Invoice } from './entities/invoice.entity';
 import { InvoiceLineItem } from './entities/invoice-line-item.entity';
 
 /** A draft is not a document; it does not belong in an exported register. */

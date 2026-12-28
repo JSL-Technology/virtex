@@ -1,17 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { RecurringEntryFormPage, lineTotals } from './recurring-entry-form.page';
 import { EntryTemplateFormPage, templateProblem } from '../entry-templates/entry-template-form.page';
 import { RecurringEntriesService, allocateTemplate } from '../data/recurring-entries.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
-import { AccountingService } from '../../../core/api/accounting.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { JournalsService } from '../../../core/api/journals.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { DimensionsService } from '../data/dimensions.service';
+import { provideChoices } from '../../../../testing/choices';
 
 describe('recurring entries and templates', () => {
   let api: Record<string, jest.Mock>;
@@ -32,7 +31,7 @@ describe('recurring entries and templates', () => {
         { provide: RecurringEntriesService, useValue: api },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn(), showError: jest.fn() } },
         { provide: DialogService, useValue: { confirm: jest.fn() } },
-        { provide: AccountingService, useValue: { searchAccounts: () => of([]) } },
+        provideChoices(),
         { provide: ChartOfAccountsApiService, useValue: { getAccountById: () => of(null) } },
         { provide: JournalsService, useValue: { getJournals: () => of([{ id: 'j-1', code: 'GENERAL', name: 'General' }]) } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },

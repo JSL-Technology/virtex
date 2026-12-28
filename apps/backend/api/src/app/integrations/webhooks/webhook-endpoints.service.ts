@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { DataSource, EntityManager } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { WebhookDisabledReason, WebhookEndpointStatus, ActivityAction, type Permission } from '@virtex/shared/types';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 import { DescribesIntegrationEvent, INTEGRATION_EVENTS, IntegrationEventType, WEBHOOK_TEST_EVENT } from '../../contracts/integration-events/integration-events.contract';
@@ -11,7 +12,7 @@ import { assertMayGrant } from '../granting';
 import { namesOf } from '../people';
 import { IntegrationEvent } from './integration-event.entity';
 import { WebhookDelivery } from './webhook-delivery.entity';
-import { WebhookDisabledReason, WebhookEndpoint, WebhookEndpointStatus } from './webhook-endpoint.entity';
+import { WebhookEndpoint } from './webhook-endpoint.entity';
 import { SaveWebhookEndpointDto } from './webhooks.dto';
 import { mintWebhookSecret } from './webhook-signature';
 
@@ -29,7 +30,7 @@ export interface WebhookEndpointView {
   id: string;
   name: string;
   url: string;
-  events: string[];
+  events: IntegrationEventType[];
   status: WebhookEndpointStatus;
   disabledReason: WebhookDisabledReason | null;
   disabledAt: Date | null;
@@ -176,7 +177,7 @@ export class WebhookEndpointsService {
     actor: AuthenticatedUser,
     ipAddress: string | undefined,
     endpoint: WebhookEndpoint,
-    action: 'CREATE' | 'UPDATE' | 'DELETE',
+    action: ActivityAction,
     before: object | null,
   ): Promise<void> {
     return this.audit.recordChangesWithin(manager, [
@@ -222,7 +223,7 @@ export function mayRead(actor: AuthenticatedUser, type: string): boolean {
   return hasPermission(actor.permissions, permissionsFor([type]));
 }
 
-function permissionsFor(events: readonly string[]): string[] {
+function permissionsFor(events: readonly string[]): Permission[] {
   return [...new Set(events.map((type) => INTEGRATION_EVENTS[type as IntegrationEventType]).filter(Boolean))];
 }
 

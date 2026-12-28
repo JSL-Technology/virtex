@@ -11,6 +11,7 @@ import {
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { ActionType } from '@virtex/shared/types';
 import { AuthService } from './auth.service';
 import { StepUpGuard } from './guards/step-up.guard';
 import { StepUp } from './decorators/step-up.decorator';
@@ -20,7 +21,6 @@ import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';

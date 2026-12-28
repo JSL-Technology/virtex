@@ -145,6 +145,17 @@ describe('ActiveModuleService', () => {
     expect(ofrecidas).not.toContain('/reports/data-quality');
   });
 
+  it('no enseña un área donde la persona no tiene nada que hacer (auditoría V-11)', () => {
+    // El rol de fábrica «Miembro». Veía «Análisis» con una única entrada, los duplicados, y al
+    // abrirla no podía decidir sobre ninguno.
+    const miembro = make('/invoices', ['invoices:view', 'products:view']);
+    expect(miembro.reachable().find((r) => r.module.id === 'analisis')?.allowed).toBe(false);
+    TestBed.resetTestingModule();
+
+    const quienDecide = make('/invoices', ['products:view', 'products:edit']);
+    expect(quienDecide.reachable().find((r) => r.module.id === 'analisis')?.target).toBe('/reports/data-quality');
+  });
+
   it('un módulo sin ninguna entrada permitida no es alcanzable', () => {
     const svc = make('/invoices', []);
 

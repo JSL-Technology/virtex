@@ -1,8 +1,9 @@
 import * as path from 'path';
 import { DataSource } from 'typeorm';
-import { FLOW_DOCUMENT_TYPES, isFlowDocumentType } from './contracts/document-flow.contracts';
+import { FlowDocumentType } from '@virtex/shared/types';
+import { isFlowDocumentType } from './contracts/document-flow.contracts';
 import { DocumentFlowCatalog } from './document-flow.catalog';
-import { EDGE_SPECS, NODE_SPECS, STATUS_MAPS, statusKindOf } from './document-flow.specs';
+import { EDGE_SPECS, NODE_SPECS, statusKindOf } from './document-flow.specs';
 
 /**
  * The registry names entities and properties as strings — that is what keeps the map from
@@ -14,9 +15,10 @@ import { EDGE_SPECS, NODE_SPECS, STATUS_MAPS, statusKindOf } from './document-fl
  */
 describe('relationship map registry', () => {
   let catalog: DocumentFlowCatalog;
+  let dataSource: DataSource;
 
   beforeAll(async () => {
-    const dataSource = new DataSource({
+    dataSource = new DataSource({
       type: 'postgres',
       entities: [
         path.join(__dirname, '..', '**', '*.entity.{js,ts}'),
@@ -30,8 +32,22 @@ describe('relationship map registry', () => {
 
   it('resolves every node and edge spec against the live entities', () => {
     expect(catalog.problems()).toEqual([]);
-    expect(catalog.nodes()).toHaveLength(FLOW_DOCUMENT_TYPES.length);
+    expect(catalog.nodes()).toHaveLength(Object.values(FlowDocumentType).length);
     expect(catalog.edges()).toHaveLength(EDGE_SPECS.length);
+  });
+
+  /**
+   * The map is typed by the list of each document that `@virtex/shared/types` declares. The accounting
+   * ones still declare theirs in the entity, and this reads it there: a hand-written copy of the lists
+   * lived here, and four statuses were missing from both (audit 2026-12-27, FU-06).
+   */
+  it('knows every status the database column admits', () => {
+    const read = catalog.nodes().flatMap(({ spec }) => {
+      const column = dataSource.getMetadata(spec.entity).columns.find((one) => one.propertyName === spec.statusProp);
+      return column?.enum && spec.statusMap ? [{ type: spec.type, admitted: column.enum.map(String).sort(), known: Object.keys(spec.statusMap).sort() }] : [];
+    });
+    expect(read.map((one) => one.type)).toEqual(expect.arrayContaining(['JOURNAL_ENTRY', 'INTERCOMPANY_TRANSACTION', 'FIXED_ASSET']));
+    for (const { type, admitted, known } of read) expect({ type, known }).toEqual({ type, known: admitted });
   });
 
   it('reads every searchable type by a number column', () => {
@@ -41,7 +57,7 @@ describe('relationship map registry', () => {
   });
 
   it('declares one spec per document type, keyed consistently', () => {
-    for (const type of FLOW_DOCUMENT_TYPES) {
+    for (const type of Object.values(FlowDocumentType)) {
       expect(NODE_SPECS[type].type).toBe(type);
       expect(NODE_SPECS[type].typeKey).toBe(`relationship_map.doc.${type.toLowerCase()}`);
     }
@@ -55,44 +71,12 @@ describe('relationship map registry', () => {
   });
 });
 
-/**
- * Every status each enum can hold, as the owning entity declares it. Kept here, not imported, for
- * the same boundary reason; when an enum gains a value the map must be told how to colour it, and
- * this list is where that decision is made visible.
- */
-const ENUM_VALUES: Record<keyof typeof STATUS_MAPS, string[]> = {
-  quote: ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED', 'INVOICED', 'CANCELLED'],
-  invoice: ['Draft', 'Pending', 'Paid', 'Partially Paid', 'Void', 'Credit Note'],
-  customerPayment: ['POSTED', 'VOID'],
-  posSale: ['PAID', 'CANCELLED'],
-  fiscalSubmission: [
-    'PENDING',
-    'NOT_CONFIGURED',
-    'SENT',
-    'CONTINGENCY',
-    'ACCEPTED',
-    'ACCEPTED_WITH_OBSERVATIONS',
-    'REJECTED',
-    'ERROR',
-  ],
-  requisition: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CONVERTED_TO_PO'],
-  purchaseOrder: ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENT', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CANCELLED'],
-  goodsReceipt: ['POSTED', 'VOID'],
-  vendorBill: ['DRAFT', 'PENDING_APPROVAL', 'OPEN', 'PARTIALLY_PAID', 'PAID', 'VOID', 'REJECTED'],
-  vendorDebitNote: ['POSTED', 'VOIDED'],
-  paymentBatch: ['PENDING', 'PROCESSING', 'PAID', 'VOID'],
-  journalEntry: ['Draft', 'Pending Approval', 'Posted', 'Modified', 'Void', 'Rejected'],
-  inventoryAdjustment: ['DRAFT', 'POSTED', 'CANCELLED'],
-  payrollRun: ['DRAFT', 'CALCULATED', 'APPROVED', 'PAID', 'CANCELLED'],
-  intercompany: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'],
-  fixedAsset: ['IN_USE', 'DISPOSED', 'SOLD'],
-  opportunity: [],
-};
-
 describe('relationship map statuses', () => {
-  it.each(Object.entries(ENUM_VALUES))('maps every %s status explicitly', (name, values) => {
-    const map = STATUS_MAPS[name as keyof typeof STATUS_MAPS] as Record<string, string>;
-    for (const value of values) expect(map[value]).toBeDefined();
+  it('says that a bill held for a mismatch and a submission of unknown fate still wait for somebody', () => {
+    expect(statusKindOf(NODE_SPECS.VENDOR_BILL, 'ON_HOLD')).toBe('pending');
+    expect(statusKindOf(NODE_SPECS.FISCAL_SUBMISSION, 'UNKNOWN')).toBe('pending');
+    expect(statusKindOf(NODE_SPECS.FISCAL_SUBMISSION, 'WITHDRAWN')).toBe('cancelled');
+    expect(statusKindOf(NODE_SPECS.PURCHASE_ORDER, 'CLOSED')).toBe('closed');
   });
 
   it('keeps a partially received order and a partially paid invoice open', () => {

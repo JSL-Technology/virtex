@@ -19,31 +19,9 @@ import { numericTransformer, numericTransformerNotNull, numericTransformerWithDe
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { ADJUSTMENT_REASONS, type AdjustmentReason } from '../../markets';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, InvoiceConsideration, InvoiceStatus, InvoiceType } from '@virtex/shared/types';
+import { oneOf } from '../../common/database/one-of';
 
-export enum InvoiceStatus {
-  /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
-  DRAFT = 'Draft',
-  /** Issued: fiscal number assigned, posted, awaiting collection. */
-  PENDING = 'Pending',
-  PAID = 'Paid',
-  PARTIALLY_PAID = 'Partially Paid',
-  /** Annulled by a full credit note, or voided before issuance. */
-  VOID = 'Void',
-  /** The document itself is a credit note. */
-  CREDIT_NOTE = 'Credit Note',
-}
-
-/**
- * What the customer gives for what the document delivers.
- *
- * `GRATUITOUS` is a delivery free of charge — a sample, a gift — that the market's law still treats
- * as a transfer (`MarketDocuments.gratuitousTransfer`): the document states the goods' value and
- * the consumption tax owed on it, the company bears both, and nobody owes it anything. Not a sale
- * at price zero: a zero price states no value, and the tax the law charges on that value would be
- * left undeclared (audit 2026-12-13, F-07).
- */
-export const INVOICE_CONSIDERATIONS = ['ONEROUS', 'GRATUITOUS'] as const;
-export type InvoiceConsideration = (typeof INVOICE_CONSIDERATIONS)[number];
 
 /** How a VOID document came to be void. */
 export enum CancellationMode {
@@ -74,36 +52,13 @@ export function neverFiled(mode: CancellationMode | null | undefined): boolean {
   return !!mode && NEVER_FILED_CANCELLATIONS.includes(mode);
 }
 
-export enum InvoiceType {
-  INVOICE = 'INVOICE',
-  CREDIT_NOTE = 'CREDIT_NOTE',
-  DEBIT_NOTE = 'DEBIT_NOTE',
-}
-
-/**
- * How the document is settled. The two-letter values are the product's own; the DGII code they map
- * to lives in `einvoicing/regimes/do/dgii-catalogues.ts`, because the same commercial concept carries
- * different codes in different regimes.
- */
-export enum PaymentMethod {
-  CASH = 'CASH',
-  CHECK = 'CHECK',
-  CREDIT_CARD = 'CREDIT_CARD',
-  DEBIT_CARD = 'DEBIT_CARD',
-  CREDIT = 'CREDIT',
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  GIFT_CARD = 'GIFT_CARD',
-  SWAP = 'SWAP',
-  OTHER = 'OTHER',
-}
-
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
 @Check('CHK_invoices_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'invoices' })
 @Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
   'CHK_invoices_adjustment_reason',
-  `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
+  `"adjustment_reason" IS NULL OR ${oneOf('adjustment_reason', ADJUSTMENT_REASONS)}`,
 )
 @Check('CHK_invoices_document_discount_rate', `"document_discount_rate" >= 0 AND "document_discount_rate" < 1`)
 @Check('CHK_invoices_service_charge_rate', `"service_charge_rate" >= 0 AND "service_charge_rate" <= 0.5`)
@@ -134,6 +89,7 @@ export enum PaymentMethod {
 @Index('IDX_invoices_org_external_reference', ['organizationId', 'externalReference'], { where: '"external_reference" IS NOT NULL' })
 @Index('IDX_invoices_org_status', ['organizationId', 'status'])
 @Index('IDX_invoices_org_customer', ['organizationId', 'customerId'])
+@Index('IDX_invoices_org_original', ['organizationId', 'originalInvoiceId'], { where: '"original_invoice_id" IS NOT NULL' })
 // One fiscal number per tenant, enforced by the database rather than by hope. Re-provisioning a
 // range used to reset the counter and silently reissue numbers already on customers' invoices; the
 // overlap check in FiscalRangeService.register prevents it, and this index is what makes the
@@ -532,10 +488,10 @@ export class Invoice {
   @Column({
     name: 'payment_method',
     type: 'enum',
-    enum: PaymentMethod,
-    default: PaymentMethod.CASH,
+    enum: PAYMENT_SETTLEMENT_KINDS,
+    default: 'CASH',
   })
-  paymentMethod: PaymentMethod;
+  paymentMethod: PaymentSettlementKind;
 
   /**
    * Which of the company's payment methods (`payment_methods.code`) it was paid with — «ZELLE»,

@@ -1,20 +1,15 @@
 import axios from 'axios';
 import { availabilityOf, DgiiServiceStatusService } from './dgii-service-status.service';
+import { environmentWith } from '../../../config/testing/environment';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /** The DGII's status portal before retrying (lesson L-11; Estándares de Comportamiento §5). */
 describe('DgiiServiceStatusService', () => {
-  const previous = process.env['EXTERNAL_EFFECTS'];
   let get: jest.SpyInstance;
   const dgiiConfig = { environmentFor: jest.fn(async () => 'Produccion') };
-  const service = (key?: string) => new DgiiServiceStatusService({ get: () => key } as never, dgiiConfig as never);
+  const service = (key?: string) => new DgiiServiceStatusService(environmentWith({ EINVOICE_DO_STATUS_API_KEY: key }), dgiiConfig as never);
 
-  beforeAll(() => {
-    process.env['EXTERNAL_EFFECTS'] = 'all';
-  });
-  afterAll(() => {
-    if (previous === undefined) delete process.env['EXTERNAL_EFFECTS'];
-    else process.env['EXTERNAL_EFFECTS'] = previous;
-  });
+  useEnvironment({ EXTERNAL_EFFECTS: 'all' });
   beforeEach(() => {
     // Never calls through: an unanswered call is a refusal, not a request to the real portal (A-08).
     get = jest.spyOn(axios, 'get').mockRejectedValue(new Error('no network in tests'));

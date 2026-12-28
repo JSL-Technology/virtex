@@ -1,12 +1,14 @@
-import { ecfStampUrl, tagOf } from '@virtex/shared/ecf';
+import { comparable, isUuid } from '@virtex/shared/formats';
+import { ecfStampUrl, tagOf, ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { DgiiServiceStatusService } from './dgii-service-status.service';
 import { EntityManager } from 'typeorm';
+import { InvoiceType, TaxTreatment, FiscalEnvironment, isKeyOf } from '@virtex/shared/types';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { adjustmentCodeFor, citedAuthorityMessages } from '../../../markets';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { BuyerIdentity, dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
@@ -15,7 +17,7 @@ import { DgiiConfigService, fiscalEnvironmentOf } from './dgii-config.service';
 import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
 import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
-import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
+import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED, saysNotFound } from './dgii-transport.service';
 import { DgiiTransportError, deliveryOf } from './dgii-delivery';
 import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
@@ -31,10 +33,11 @@ import {
 } from './ecf-xml-builder.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { ecfSchemaName, isEcfType } from './dgii-xsd';
-import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-catalogues';
+import { declaredIncomeType, unitOfMeasureCode } from './dgii-catalogues';
 import { ecfIssuerOf } from './dgii-issuer';
 import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
-import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
+import { toIsoDate } from '../../../common/dates';
+import { itbisRatesOn } from './itbis-rates';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { certificateExpiredError } from '../../services/certificate-inspector';
 import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
@@ -117,7 +120,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
 
   /** The DGII's TrackId is a GUID. */
   isAuthorityHandle(handle: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(handle);
+    return isUuid(handle);
   }
 
   /**
@@ -129,7 +132,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
   }
 
   /** Where this process actually sends the company's documents (audit 2026-12-13, T-02). */
-  async effectiveEnvironment(organizationId: string): Promise<string> {
+  async effectiveEnvironment(organizationId: string): Promise<FiscalEnvironment> {
     return fiscalEnvironmentOf(await this.dgiiConfig.environmentFor(organizationId));
   }
 
@@ -154,10 +157,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     let payload: string;
     try {
       const declared = this.builder.declaredAmounts(ctx);
-      // The ITBIS rates are the ones in force on the document's own date (SP-03).
-      const [day, month, year] = ctx.fechaEmision.split('-');
-      const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-      this.validator.assertValid(ctx, declared, rates);
+      this.validator.assertValid(ctx, declared);
       assertDeclaresTheSale(declared, context.invoice);
       payload = this.builder.build(ctx);
     } catch (error) {
@@ -449,7 +449,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
     const notFound =
-      status.estado === CONSUMO_SUMMARY_NOT_FOUND || NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '));
+      status.estado === CONSUMO_SUMMARY_NOT_FOUND || saysNotFound([status.estado ?? '', ...(status.mensajes ?? [])].join(' '));
     if (notFound) return { evidence: { lookup: { ...evidence.lookup, notFound: true } } };
     // An answer without a verdict and without «not found» decides nothing: asked again later.
     return {
@@ -526,7 +526,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     const status = await session.call((token) => this.transport.queryStatus(context.organizationId, token, trackingId));
     // A handle the DGII does not know is not a rejection of the document: it goes to a person, who
     // may have recorded the wrong one (audit 2026-12-13, H-02).
-    if (dgiiVerdict(status.estado) === 'PENDING' && NOT_FOUND_TEXT.test([status.estado ?? '', ...(status.mensajes ?? [])].join(' '))) {
+    if (dgiiVerdict(status.estado) === 'PENDING' && saysNotFound([status.estado ?? '', ...(status.mensajes ?? [])].join(' '))) {
       return this.unknown(context.invoice.fiscalNumber ?? trackingId, 'einvoicing.do.tracking_id_not_found', {
         requiresReview: true,
         delivery: FiscalDelivery.DELIVERED,
@@ -751,7 +751,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       status: 'CONTINGENCY',
       // Nothing reached the DGII, so it said nothing: why the document is owed is ours to say.
       messages: [],
-      notice: { messageKey: /^einvoicing\.[a-z_.]+$/.test(message) ? message : 'einvoicing.transport.authority_unreachable' },
+      notice: { messageKey: isKeyOf('einvoicing', message) ? message : 'einvoicing.transport.authority_unreachable' },
       raw: null,
       delivery: FiscalDelivery.NOT_DELIVERED,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
@@ -808,8 +808,14 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     // A delivery free of charge is TipoPago 3 (Formato e-CF v1.0): no form of payment, no term —
     // nobody pays it (F-07). A note on one carries the same, like the delivery it corrects.
     const isGratuitous = invoice.consideration === 'GRATUITOUS';
-    const isCredit = !isGratuitous && invoice.paymentMethod === PaymentMethod.CREDIT;
+    const isCredit = !isGratuitous && invoice.paymentMethod === 'CREDIT';
     const baseCurrency = await organizationBaseCurrency(manager, invoice.organizationId);
+
+    // The sale a note corrects, whichever document the note cites below.
+    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
+    // A note gives back the ITBIS of the sale it corrects and a replacement states that of the paper
+    // it replaces: a rate changed in between is not theirs.
+    const taxedOn = original?.issueDate ?? context.modifies?.issuedOn ?? context.replaces?.issuedOn ?? invoice.issueDate;
 
     const ctx: EcfBuildContext = {
       tipoECF,
@@ -822,7 +828,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       formasPago: isCredit || isGratuitous
         ? undefined
         : context.settlement?.length
-          ? context.settlement.map((part) => ({ forma: paymentFormCode(part.method), monto: part.amount }))
+          ? context.settlement.map((part) => ({ forma: ECF_PAYMENT_FORMS[part.method], monto: part.amount }))
           : formasPago(invoice),
       fechaLimitePago: isCredit ? toDgiiDate(invoice.dueDate) : undefined,
       fechaEmision: toDgiiDate(invoice.issueDate),
@@ -846,6 +852,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         contacto: buyerContact(invoice.customer?.contactPerson, invoice.customer?.phone),
       },
       items,
+      itbis: await itbisRatesOn(manager, toIsoDate(taxedOn)),
       // No `descuentosGlobales`: the document discount is already inside each item's
       // `descuentoMonto` above, and declaring it again would subtract it from the base twice.
       montoPropinaLegal: Number(invoice.serviceCharge) || 0,
@@ -864,8 +871,6 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
 
-    // The sale a note corrects, whichever document the note cites below.
-    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
     if (context.modifies) {
       ctx.corrige = { numero: context.modifies.fiscalNumber, montoTotal: context.modifies.total };
     } else if (original?.fiscalNumber) {
@@ -1019,7 +1024,7 @@ export function assertDeclaresTheSale(declared: EcfDeclaredAmounts, invoice: Pic
 
 /** How the document was settled, as the DGII's `TablaFormasPago` expects it. */
 function formasPago(invoice: Invoice): EcfFormaPago[] {
-  return [{ forma: paymentFormCode(invoice.paymentMethod), monto: Number(invoice.total) || 0 }];
+  return [{ forma: ECF_PAYMENT_FORMS[invoice.paymentMethod], monto: Number(invoice.total) || 0 }];
 }
 
 /**
@@ -1082,10 +1087,7 @@ export function receivedVerdict(codigo: number | null, estado: string | null): R
  */
 export function decisiveTrackId<T extends { estado?: string }>(entries: readonly T[]): T | undefined {
   const rank = (estado: string | undefined): number => {
-    const value = (estado ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
+    const value = comparable(estado ?? '');
     if (/condicional/.test(value)) return 1;
     if (/aceptad/.test(value)) return 0;
     if (/proceso/.test(value)) return 2;
@@ -1103,9 +1105,6 @@ export function buyerContact(person: string | null | undefined, phone: string | 
   const parts = [person?.trim(), phone?.trim()].filter((part): part is string => !!part);
   return parts.length > 0 ? parts.join(' / ') : undefined;
 }
-
-/** «Not found» in the words a DGII lookup answers it with. */
-const NOT_FOUND_TEXT = /no\s+(?:fue\s+)?encontrad/i;
 
 /** A failure, as evidence: what kind, the HTTP status and the DGII's words — never a credential. */
 function describeFailure(error: unknown): Record<string, unknown> {

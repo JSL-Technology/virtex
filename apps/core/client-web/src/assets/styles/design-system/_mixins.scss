@@ -71,6 +71,12 @@
   box-shadow: var(--shadow-sm);
 }
 
+//  Una tarjeta teñida que flota sobre otra cosa (un lienzo, un mapa). En oscuro los tintes de estado son
+//  translúcidos, y sobre el gris del lienzo su texto se quedaba en 3,7:1: aquí llevan base propia.
+@mixin surface-tinted($tint, $base: var(--surface-base)) {
+  background: linear-gradient($tint, $tint), $base;
+}
+
 @mixin surface-overlay {
   background-color: var(--surface-overlay);
   border: 1px solid var(--border-default);
@@ -280,14 +286,15 @@
   border-spacing: 0;
   font-size: var(--text-sm);
 
-  th,
-  td {
+  //  Un campo de fecha en una celda abre un calendario, que es una tabla: esa es suya, no esta.
+  th:where(:not(.vx-control *)),
+  td:where(:not(.vx-control *)) {
     padding: var(--space-3) var(--space-4);
     text-align: left;
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  th {
+  th:where(:not(.vx-control *)) {
     position: sticky;
     top: 0;
     z-index: var(--z-sticky);
@@ -302,12 +309,38 @@
     border-bottom-color: var(--border-default);
   }
 
-  tbody tr {
+  //  El nombre de su fila, no una cabecera más: se lee como un dato.
+  th[scope='row']:where(:not(.vx-control *)) {
+    position: static;
+    background-color: transparent;
+    color: var(--content-primary);
+    font-weight: var(--font-medium);
+    white-space: normal;
+    border-bottom-color: var(--border-subtle);
+  }
+
+  tbody tr:where(:not(.vx-control *)) {
     @include transition(background-color);
 
     &:hover { background-color: var(--surface-hover); }
     &[aria-selected='true'] { background-color: var(--surface-selected); }
     &:last-child td { border-bottom: none; }
+  }
+
+  th.text-center,
+  td.text-center { text-align: center; }
+
+  //  Las acciones terminan la fila: estrechas, sin envolver y a la derecha.
+  .actions-column {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  //  La fila de totales cierra la tabla: se distingue de una más.
+  .totals-row td {
+    font-weight: var(--font-semibold);
+    border-top: 1px solid var(--border-strong);
   }
 
   //  Importes: monoespaciado tabular y alineación a la derecha. En contabilidad
@@ -358,41 +391,6 @@
     border-color: var(--#{$variant}-border);
     color: var(--#{$variant}-text);
   }
-}
-
-// -----------------------------------------------------------------------------
-//  DIÁLOGOS
-// -----------------------------------------------------------------------------
-@mixin modal-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-scrim);
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  background-color: var(--scrim);
-
-  //  El desenfoque es caro de componer; solo se aplica donde el navegador lo
-  //  soporta de verdad, para no degradar el rendimiento de scroll.
-  @supports (backdrop-filter: blur(4px)) {
-    backdrop-filter: blur(4px);
-  }
-}
-
-@mixin modal-panel($width: 32rem) {
-  position: relative;
-  z-index: var(--z-modal);
-
-  width: 100%;
-  max-width: $width;
-  max-height: calc(100vh - var(--space-16));
-
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  @include surface-overlay;
-  box-shadow: var(--shadow-xl);
 }
 
 // -----------------------------------------------------------------------------
@@ -461,43 +459,24 @@
 // -----------------------------------------------------------------------------
 //  DISPOSICIÓN DE PÁGINA
 // -----------------------------------------------------------------------------
-@mixin page-shell {
+//  La cabecera de una ventana: qué es a la izquierda, qué se puede hacer a la derecha. La comparten
+//  los cinco armazones; cada uno la escribía por su cuenta y ninguno acotaba el título.
+@mixin window-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  height: 100%;
-  padding: var(--space-6);
-  overflow-y: auto;
-  background-color: var(--surface-canvas);
-
-  @include bp.down('md') {
-    padding: var(--space-4);
-    gap: var(--space-4);
-  }
-}
-
-@mixin page-header {
-  display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  flex-wrap: wrap;
+}
 
-  .page-title {
-    @include heading('2xl');
-  }
+//  El título y su frase. Cede el sitio a las acciones hasta 24rem y solo entonces ellas bajan: antes
+//  bajaban en cuanto la frase era larga, y el mismo botón «Guardar» estaba a la derecha en una
+//  pantalla y bajo el título en la de al lado (auditoría V-16). En el teléfono manda lo que ocupe.
+@mixin window-lead {
+  flex: 1 1 24rem;
+  min-width: 0;
 
-  .page-subtitle {
-    margin-top: var(--space-1);
-    font-size: var(--text-md);
-    color: var(--content-secondary);
-  }
-
-  .page-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
+  @include bp.down('md') { flex-basis: auto; }
 }
 
 // -----------------------------------------------------------------------------

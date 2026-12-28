@@ -3,23 +3,29 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  DUPLICATE_DECISIONS,
+  DUPLICATE_ENTITY_TYPES,
+  DUPLICATE_STATUSES,
+  DuplicateDecision,
+  DuplicateEntityType,
+  DuplicateStatus,
+} from '@virtex/shared/types';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { ForbiddenError } from '../../i18n/localized.exception';
-import type { DuplicateEntityType } from '../../contracts/data-quality/duplicate-sources.contract';
-import type { DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
 import { DataQualityService } from './data-quality.service';
 import { InModule } from '../../shared/product-scope/product-scope';
 
 export class DuplicateListQueryDto {
   @IsOptional()
-  @IsIn(['CUSTOMER', 'SUPPLIER', 'PRODUCT'], { message: 'validation.constraints.is_in' })
+  @IsIn(DUPLICATE_ENTITY_TYPES, { message: 'validation.constraints.is_in' })
   type?: DuplicateEntityType;
 
   @IsOptional()
-  @IsIn(['OPEN', 'SAME', 'NOT_DUPLICATE', 'STALE'], { message: 'validation.constraints.is_in' })
+  @IsIn(DUPLICATE_STATUSES, { message: 'validation.constraints.is_in' })
   status?: DuplicateStatus;
 
   @IsOptional()
@@ -37,8 +43,8 @@ export class DuplicateListQueryDto {
 }
 
 export class DuplicateDecisionDto {
-  @IsIn(['SAME', 'NOT_DUPLICATE', 'OPEN'], { message: 'validation.constraints.is_in' })
-  decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN';
+  @IsIn(DUPLICATE_DECISIONS, { message: 'validation.constraints.is_in' })
+  decision: DuplicateDecision;
 }
 
 /**
@@ -68,8 +74,10 @@ export class DataQualityController {
   @Throttle({ default: { limit: 2, ttl: 60_000 } })
   @ApiOperation({ summary: 'Look for duplicates again now (also done every week).' })
   async scan(@CurrentUser() user: AuthenticatedUser) {
-    if (!this.quality.visibleTypes(user).length) throw new ForbiddenError('ai.data_quality.cannot_view');
-    return this.quality.scan(user.organizationId);
+    // Looking again proposes pairs and retires others: it is for who decides on them, type by type.
+    const types = this.quality.decidableTypes(user);
+    if (!types.length) throw new ForbiddenError('ai.data_quality.cannot_decide');
+    return this.quality.scan(user.organizationId, types);
   }
 
   @Post('duplicates/:id/decision')

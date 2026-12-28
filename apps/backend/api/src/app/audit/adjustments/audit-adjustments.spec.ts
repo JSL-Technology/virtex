@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ExchangeRateResolver } from '../../currencies/exchange-rate-resolver.service';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 import { testExchangeRateResolver } from '../../currencies/exchange-rate-resolver.testing';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
@@ -31,7 +31,6 @@ import { AuditAdjustmentsService } from './audit-adjustments.service';
 import { CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
 import { AuditAdjustmentApprovalHandler } from './audit-adjustment-approval.handler';
 import { ApprovalHandlerRegistry } from '../../workflows/approval-handler.registry';
-import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
 import { toIsoDate } from '../../common/dates';
 
 /**

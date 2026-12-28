@@ -1,10 +1,12 @@
 import { DataSource } from 'typeorm';
+import { InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { Product } from '../inventory/entities/product.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { CancellationMode, Invoice } from '../invoices/entities/invoice.entity';
 import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
+import { testSalesFigures } from '../sales-figures.testing';
 import { ProfitabilityService } from './profitability.service';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
@@ -43,10 +45,7 @@ describeWithDb('profitability', () => {
     });
     await dataSource.initialize();
 
-    profitability = new ProfitabilityService(
-      dataSource.getRepository(InvoiceLineItem),
-      dataSource.getRepository(Invoice),
-    );
+    profitability = new ProfitabilityService(dataSource, testSalesFigures());
   });
 
   afterAll(async () => {
@@ -114,6 +113,8 @@ describeWithDb('profitability', () => {
     product?: string | null;
     exchangeRate?: number;
     currencyCode?: string;
+    cancellationMode?: CancellationMode;
+    documentDiscount?: number;
   }): Promise<Invoice> {
     invoiceCounter += 1;
     // The document and its line in one transaction, as the application issues them: the database
@@ -133,9 +134,11 @@ describeWithDb('profitability', () => {
           balance: 0,
           status: options.status ?? InvoiceStatus.PENDING,
           type: options.type ?? InvoiceType.INVOICE,
+          cancellationMode: options.cancellationMode ?? null,
           currencyCode: options.currencyCode ?? 'DOP',
           exchangeRate: options.exchangeRate ?? 1,
           totalInBaseCurrency: options.lineSubtotal * (options.exchangeRate ?? 1),
+          costOfSale: options.quantity * (options.unitCost ?? 0),
         }),
       );
 
@@ -146,6 +149,8 @@ describeWithDb('profitability', () => {
       line.quantity = options.quantity;
       line.price = options.lineSubtotal / options.quantity;
       line.lineSubtotal = options.lineSubtotal;
+      line.documentDiscountAmount = options.documentDiscount ?? 0;
+      line.taxableBase = options.lineSubtotal - line.documentDiscountAmount;
       // `unitCost` is declared non-nullable on the entity but the column is nullable: a line sold
       // before its product had a cost genuinely has none, and that is what the report reports.
       line.unitCost = options.unitCost as number;
@@ -225,6 +230,21 @@ describeWithDb('profitability', () => {
     expect(report.rows[0].grossProfit).toBe(2_400);
   });
 
+  /**
+   * Crediting an invoice in full voids it, and it is still the sale its note corrects. The report
+   * left it out for being void and subtracted the note as well: a sale returned whole read as a
+   * loss of the same size.
+   */
+  it('leaves a sale credited in full at zero, not at minus the sale', async () => {
+    const sale = { issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 };
+    await issue({ ...sale, status: InvoiceStatus.VOID, cancellationMode: CancellationMode.CREDIT_NOTE });
+    await issue({ ...sale, issueDate: '2026-03-20', type: InvoiceType.CREDIT_NOTE, status: InvoiceStatus.CREDIT_NOTE });
+
+    const report = await profitability.byProduct(organizationId, RANGE);
+    expect(report.totals.totalRevenue).toBe(0);
+    expect(report.rows[0].unitsSold).toBe(0);
+  });
+
   it('counts only the documents inside the period', async () => {
     await issue({ issueDate: '2025-12-31', quantity: 5, lineSubtotal: 5_000, unitCost: 600 });
     await issue({ issueDate: '2026-03-10', quantity: 10, lineSubtotal: 10_000, unitCost: 600 });
@@ -244,7 +264,8 @@ describeWithDb('profitability', () => {
       issueDate: '2026-04-10',
       quantity: 2,
       lineSubtotal: 100,
-      unitCost: 40,
+      // What the stock ledger says it cost: already in pesos, whatever the invoice is in.
+      unitCost: 2_400,
       currencyCode: 'USD',
       exchangeRate: 60,
     });
@@ -253,7 +274,7 @@ describeWithDb('profitability', () => {
 
     // 10,000 DOP plus 100 USD at 60 = 6,000 DOP.
     expect(report.rows[0].totalRevenue).toBe(16_000);
-    // 10 × 600 plus 2 × 40 × 60 = 6,000 + 4,800.
+    // 10 × 600 plus 2 × 2,400, never times the rate: it is what the ledger posted.
     expect(report.rows[0].totalCost).toBe(10_800);
   });
 

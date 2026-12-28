@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     state: '01',
     phone: '8095550103',
     email: `qa-contabilidad${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
@@ -344,7 +344,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
     state: '01',
     phone: '8095550104',
     email: `qa-divisas${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
@@ -411,8 +411,9 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
     Boolean(settings.unrealized) && settings.unrealized !== settings.realized,
   );
 
-  // A dollar bank account: its ledger account is locked to dollars and marked as money.
-  const ledgerAccount = await chart.create(draft('1198', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT, bank.parentId), orgId);
+  // A dollar bank account: its ledger account is locked to dollars and marked as money. Numbered beside
+  // «Bancos» (1120), as a second bank is opened: another current asset is not where money is kept.
+  const ledgerAccount = await chart.create(draft('1121', AccountType.ASSET, AccountCategory.CURRENT_ASSET, AccountNature.DEBIT, bank.parentId), orgId);
   await treasury.createBankAccount(
     { name: 'QA Banco en dólares', accountType: BankAccountType.CHECKING, currencyCode: 'USD', glAccountId: ledgerAccount.id } as never,
     orgId,

@@ -1,22 +1,22 @@
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
+import { VxEmptyStateComponent, VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { SettingsActionsDirective, SettingsShellService } from '../../shell';
 import { RouterLink } from '@angular/router';
 import { roleLabel } from '../../../../shared/pipes/role-name.pipe';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
-import { environment } from '../../../../../environments/environment';
+import { ApprovalPoliciesService } from '../../data/approval-policies.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
-import { DialogService } from '../../../../core/services/dialog.service';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { RolesService, Role } from '../../data/roles.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { DocumentTypeForApproval, DocumentTypeForApprovalValue } from '@virtex/shared/types';
+import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
-export const APPROVAL_DOCUMENT_TYPES = ['VENDOR_BILL', 'PAYMENT_BATCH', 'JOURNAL_ENTRY', 'PERIOD_REOPENING', 'AUDIT_ADJUSTMENT'] as const;
-type ApprovalDocumentType = (typeof APPROVAL_DOCUMENT_TYPES)[number];
 
 interface PolicyStep {
   order: number;
@@ -27,14 +27,14 @@ interface PolicyStep {
 interface ApprovalPolicy {
   id: string;
   name: string;
-  documentType: ApprovalDocumentType;
+  documentType: DocumentTypeForApprovalValue;
   steps: PolicyStep[];
 }
 
 interface PolicyDraft {
   id: string | null;
   name: string;
-  documentType: ApprovalDocumentType;
+  documentType: DocumentTypeForApprovalValue;
   steps: PolicyStep[];
 }
 
@@ -51,7 +51,7 @@ interface PolicyDraft {
 @Component({
   selector: 'app-approval-policies-page',
   standalone: true,
-  imports: [VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, RouterLink, ...VX_SELECT, ...FORMAT_PIPES],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, CanOpenDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, RouterLink, ...VX_SELECT, ...FORMAT_PIPES],
   templateUrl: './approvals.page.html',
   styleUrls: ['./approvals.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,18 +60,22 @@ export class ApprovalPoliciesPage implements OnInit {
   /** Whether this person may change the section; read-only otherwise (from the settings shell). */
   protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
 
-  private readonly http = inject(HttpClient);
+  private readonly policiesApi = inject(ApprovalPoliciesService);
   private readonly roles = inject(RolesService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly translate = inject(TranslateService);
-  private readonly url = `${environment.apiUrl}/workflows/policies`;
 
-  protected readonly documentTypes = APPROVAL_DOCUMENT_TYPES;
-  readonly policies = signal<ApprovalPolicy[]>([]);
-  readonly roleList = signal<Role[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  protected readonly documentTypes = Object.values(DocumentTypeForApproval);
+  /** The rules, and the roles they name: a rule without its roles' names says nobody. */
+  protected readonly rulesRead = refreshable(
+    () => forkJoin({ policies: this.policiesApi.list<ApprovalPolicy>(), roles: this.roles.getRoles() }),
+    { failed: 'settings.approvals.load_failed' },
+  );
+  readonly policies = computed<ApprovalPolicy[]>(() =>
+    (this.rulesRead.value()?.policies ?? []).map((policy) => ({ ...policy, steps: [...policy.steps].sort((a, b) => a.order - b.order) })),
+  );
+  readonly roleList = computed<Role[]>(() => this.rulesRead.value()?.roles ?? []);
   readonly saving = signal(false);
   readonly draft = signal<PolicyDraft | null>(null);
 
@@ -80,34 +84,18 @@ export class ApprovalPoliciesPage implements OnInit {
   /** One policy per document type: the types still free, for a new one. */
   readonly freeTypes = computed(() => {
     const used = new Set(this.policies().map((policy) => policy.documentType));
-    return APPROVAL_DOCUMENT_TYPES.filter((type) => !used.has(type));
+    return Object.values(DocumentTypeForApproval).filter((type) => !used.has(type));
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    forkJoin({ policies: this.http.get<ApprovalPolicy[]>(this.url), roles: this.roles.getRoles() }).subscribe({
-      next: ({ policies, roles }) => {
-        this.policies.set(policies.map((policy) => ({ ...policy, steps: [...policy.steps].sort((a, b) => a.order - b.order) })));
-        this.roleList.set(roles);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.approvals.load_failed'));
-      },
-    });
+    this.rulesRead.load();
   }
 
   readonly roleLabel = (role: Role): string => roleLabel(this.translate, role.name);
   readonly roleValue = (role: Role): string => role.id;
-  readonly typeLabel = (type: ApprovalDocumentType): string => this.translate.instant(this.typeKey(type));
+  readonly typeLabel = (type: DocumentTypeForApprovalValue): string => this.translate.instant(this.typeKey(type));
 
-  typeKey(type: ApprovalDocumentType): string {
+  typeKey(type: DocumentTypeForApprovalValue): string {
     return `approvals.document_type.${type.toLowerCase()}`;
   }
 
@@ -173,15 +161,15 @@ export class ApprovalPoliciesPage implements OnInit {
     }
     const steps = draft.steps.map((step, i) => ({ order: i + 1, minAmount: Number(step.minAmount), roleId: step.roleId }));
     const request = draft.id
-      ? this.http.patch(`${this.url}/${draft.id}`, { name: draft.name.trim(), steps })
-      : this.http.post(this.url, { name: draft.name.trim(), documentType: draft.documentType, steps });
+      ? this.policiesApi.update(draft.id, { name: draft.name.trim(), steps })
+      : this.policiesApi.create({ name: draft.name.trim(), documentType: draft.documentType, steps });
     this.saving.set(true);
     request.subscribe({
       next: () => {
         this.saving.set(false);
         this.draft.set(null);
         this.notifications.showSuccess('settings.approvals.saved');
-        this.load();
+        this.rulesRead.load();
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -191,18 +179,12 @@ export class ApprovalPoliciesPage implements OnInit {
   }
 
   async remove(policy: ApprovalPolicy): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.approvals.delete_title',
-      message: 'settings.approvals.delete_message',
-      messageParams: { name: policy.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.http.delete(`${this.url}/${policy.id}`).subscribe({
+    const consent = await this.consequences.ask('delete_approval_policy', { name: policy.name });
+    if (!consent) return;
+    this.policiesApi.remove(policy.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('settings.approvals.deleted');
-        this.load();
+        this.rulesRead.load();
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'settings.approvals.delete_failed'),
     });

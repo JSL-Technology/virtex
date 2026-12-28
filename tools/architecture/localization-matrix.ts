@@ -11,9 +11,10 @@
  *     npm run architecture:localization-matrix -- --write   rewrite the table in the document
  *     npm run architecture:localization-matrix -- --check   fail when the document differs
  */
+import type { CoverageLevel } from '@virtex/shared/types';
 import { allMarkets } from '../../apps/backend/api/src/app/markets/registry';
 import { coverageFor } from '../../apps/backend/api/src/app/markets/queries/coverage';
-import type { CoverageCapability, CoverageLevel } from '../../apps/backend/api/src/app/markets/contracts';
+import type { CoverageCapability } from '../../apps/backend/api/src/app/markets/contracts';
 import { syncBlocks } from './generated-block';
 
 /** The columns, in the reading order of the disclosure. */

@@ -78,7 +78,8 @@ variable "backup" {
 variable "secret_versions" {
   description = <<-EOT
     Raising a number creates new values for that group of secrets (README.md says what each one brings).
-    The keys that encrypt data are not here: another value would leave what they encrypted unreadable.
+    The keys that encrypt data are not here: a new value has to live beside the one before for a while, and
+    a number would lose that one (docs/operacion/rotacion-del-secreto-de-cifrado.md).
   EOT
   type = object({
     sessions = optional(number, 1)

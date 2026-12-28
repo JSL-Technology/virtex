@@ -15,9 +15,9 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+import { FiscalContingencyScope, REPLACEMENT_STATES, ReplacementState } from '@virtex/shared/types';
 import { IsListPosition } from '../../common/validators/is-list-position.validator';
-import { MAX_BATCH, MAX_PAGE, REPLACEMENT_STATES, ReplacementState } from '../services/contingency-paper-documents';
-import { FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
+import { MAX_BATCH, MAX_PAGE } from '../services/contingency-paper-documents';
 
 /** A contingency declared to the authority (Decreto 587-24, art. 40.2), as the company records it. */
 export class DeclareFiscalContingencyDto {

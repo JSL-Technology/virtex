@@ -1,8 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
-
 :host {
-  @include list.list-page;
-
   .customer-name {
     display: inline-flex;
     align-items: center;
@@ -16,14 +12,5 @@
     font-size: var(--text-xs);
     color: var(--content-tertiary);
     font-variant-numeric: tabular-nums;
-  }
-
-  .nowrap {
-    white-space: nowrap;
-  }
-
-  .action-buttons {
-    display: inline-flex;
-    gap: var(--space-1);
   }
 }

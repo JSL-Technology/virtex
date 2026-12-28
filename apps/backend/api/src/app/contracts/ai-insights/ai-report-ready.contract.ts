@@ -1,10 +1,13 @@
+import type { Permission } from '@virtex/shared/types';
+import { domainEvent } from '../../common/events/domain-event';
+
 /**
  * A written report is ready to read — the manager's monthly report, generated in the background.
  *
  * Emitted by the AI module once the report is stored; the notifications module decides who is
  * told (those who may read it). Neither imports the other.
  */
-export const AI_REPORT_READY = 'ai.report.ready';
+export const AI_REPORT_READY = domainEvent<AiReportReadyEvent>('ai.report.ready');
 
 export interface AiReportReadyEvent {
   organizationId: string;
@@ -16,6 +19,6 @@ export interface AiReportReadyEvent {
   sourceRunId?: string | null;
   /** Who may read it — the notice goes to those people only (see `canReadReport`). */
   audience: 'REQUESTER' | 'ORGANIZATION';
-  requiredPermissions: string[];
+  requiredPermissions: Permission[];
   requestedByUserId: string | null;
 }

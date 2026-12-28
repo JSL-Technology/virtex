@@ -1,4 +1,4 @@
-import { SAAS_PLANS, minorUnitFactor } from './saas.config';
+import { SAAS_PLANS } from './saas.config';
 import { SaasResource } from './enums/saas-resource.enum';
 import { SaasService } from './saas.service';
 
@@ -110,16 +110,6 @@ describe('SaaS plan entitlements', () => {
         const currency = SaasService.currencyForCountry('CL');
         expect(SaasService.priceFor(plan.slug, currency)).toBeGreaterThan(0);
       }
-    });
-  });
-
-  describe('minor units', () => {
-    it('treats CLP and PYG as zero-decimal, and the rest as hundredths', () => {
-      expect(minorUnitFactor('CLP')).toBe(1);
-      expect(minorUnitFactor('PYG')).toBe(1);
-      expect(minorUnitFactor('USD')).toBe(100);
-      expect(minorUnitFactor('COP')).toBe(100);
-      expect(minorUnitFactor('mxn')).toBe(100);
     });
   });
 });

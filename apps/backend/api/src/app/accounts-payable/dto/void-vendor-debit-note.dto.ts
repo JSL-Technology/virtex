@@ -1,4 +1,5 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /** Voiding a posted debit note: why, and on which date the reversal is booked. */
 export class VoidVendorDebitNoteDto {
@@ -9,7 +10,7 @@ export class VoidVendorDebitNoteDto {
   reason: string;
 
   /** The reversal's booking date (YYYY-MM-DD). Today when omitted; see `VoidVendorBillDto`. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   reversalDate?: string;
 }

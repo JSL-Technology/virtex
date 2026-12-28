@@ -1,7 +1,10 @@
+import { isUuid } from '@virtex/shared/formats';
+import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { RecordDestinationType, CopilotRecordType } from '@virtex/shared/types';
 
 /**
  * The copilot's tools, contributed by the modules that own the data.
@@ -40,34 +43,22 @@ export function toolAllowed(tool: Pick<CopilotToolBase, 'permissions' | 'branchS
   return !(tool.branchScope === 'unscoped' && user.branches !== null);
 }
 
-/** A kind of record a tool returns, so an answer can link to the records it rests on. */
-export type CopilotRecordType = 'invoice' | 'quote' | 'purchase_order' | 'customer' | 'supplier' | 'product' | 'vendor_bill';
-
-/** Where each kind of record opens in the client. */
-export const COPILOT_RECORD_LINKS: Record<CopilotRecordType, (id: string) => string> = {
-  invoice: (id) => `/invoices/${id}`,
-  quote: (id) => `/quotes/${id}/edit`,
-  purchase_order: (id) => `/purchasing/orders/${id}/edit`,
-  customer: (id) => `/contacts/customers/${id}/edit`,
-  supplier: (id) => `/contacts/suppliers/${id}/edit`,
-  product: (id) => `/inventory/products/${id}/edit`,
-  vendor_bill: (id) => `/accounts-payable/${id}`,
-};
-
+/** One of them: what it is and how it is called. The client knows where it opens (`Destination`). */
 export interface CopilotRecordRef {
   tool: string;
   type: CopilotRecordType;
   id: string;
   label: string;
-  link: string;
 }
 
-const RECORD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RECORD_LABELS = ['number', 'invoiceNumber', 'fiscalNumber', 'supplierFiscalNumber', 'quoteNumber', 'orderNumber', 'name', 'companyName', 'sku'];
 
 /**
  * The records in a tool's result: every object (to a few levels deep) with a uuid `id`, labelled
  * by its number or name. What an answer can link to, instead of naming the tool.
+ *
+ * What hangs from a record —an invoice's customer, its lines— is not another record of the same
+ * kind: read as one, the answer linked the customer as an invoice, and opened «Page not found».
  */
 export function recordsIn(tool: string, type: CopilotRecordType, value: unknown, max = 20): CopilotRecordRef[] {
   const found = new Map<string, CopilotRecordRef>();
@@ -79,9 +70,10 @@ export function recordsIn(tool: string, type: CopilotRecordType, value: unknown,
     }
     const record = node as Record<string, unknown>;
     const id = record['id'];
-    if (typeof id === 'string' && RECORD_UUID.test(id) && !found.has(id)) {
+    if (typeof id === 'string' && isUuid(id)) {
       const labelKey = RECORD_LABELS.find((key) => typeof record[key] === 'string' && (record[key] as string).trim());
-      found.set(id, { tool, type, id, label: labelKey ? String(record[labelKey]).slice(0, 80) : id.slice(0, 8), link: COPILOT_RECORD_LINKS[type](id) });
+      if (!found.has(id)) found.set(id, { tool, type, id, label: labelKey ? String(record[labelKey]).slice(0, 80) : id.slice(0, 8) });
+      return;
     }
     for (const child of Object.values(record)) if (child && typeof child === 'object') visit(child, depth + 1);
   };
@@ -119,7 +111,7 @@ interface CopilotToolBase {
   description: string;
   inputSchema: CopilotSchema;
   /** Every one is required (as `@HasPermission` with several arguments). */
-  permissions: string[];
+  permissions: Permission[];
   /** Plan feature that must be enabled, if any (e.g. `ai_forecasting`). */
   feature?: string;
   branchScope: CopilotBranchScope;
@@ -155,10 +147,8 @@ export interface CopilotDraftProposal {
 export interface CopilotDraftResult {
   /** The created draft. */
   id: string;
-  /** What it is (`invoice`, `quote`…): the confirmed draft records that the assistant proposed it. */
-  entityType: string;
-  /** Client route to open it. */
-  link: string;
+  /** What it is (`invoice`, `quote`…): how the client opens it, and what its provenance is recorded under. */
+  entityType: RecordDestinationType;
   label: string;
 }
 
@@ -181,6 +171,7 @@ export class CopilotToolRegistry {
 
   register(...tools: CopilotTool[]): void {
     for (const tool of tools) {
+      // text-decision-allow: the name of a tool is its identifier for the model, written in the code
       if (!/^[a-z][a-z0-9_]{2,63}$/.test(tool.name)) {
         throw new Error(`Copilot tool name "${tool.name}" must be snake_case`);
       }

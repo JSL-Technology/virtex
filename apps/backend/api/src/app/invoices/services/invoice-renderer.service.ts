@@ -4,11 +4,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
 import * as puppeteer from 'puppeteer';
-import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { FiscalSubmission, FiscalSubmissionStatus, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
-import { minorUnitsFor } from '../../currencies/currency-catalogue';
-import { fromMinorUnits, toMinorUnits } from '../../common/money';
+import { FiscalSubmission, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
+import { currencyDecimals, fromMinorUnits, toMinorUnits } from '../../common/money';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
   DEFAULT_LANGUAGE,
@@ -21,6 +20,8 @@ import {
   normaliseRegionalFormat,
   withDateFormat,
   withNumberSymbols,
+  InvoiceStatus,
+  InvoiceType,
 } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { StorageService } from '../../storage/storage.service';
@@ -131,6 +132,16 @@ export function resolveDocumentTemplate(file: string): string {
 @Injectable()
 export class InvoiceRendererService implements OnModuleDestroy {
   private readonly logger = new Logger(InvoiceRendererService.name);
+  /**
+   * The printed document's own Handlebars environment, never the module's global instance.
+   *
+   * The e-mail templates have theirs (`MailRenderer`). When both used the global one, this renderer
+   * registered its own `t` at the first print and replaced the e-mail one, which spreads `params=`
+   * and passes the recipient's locale: from then until a restart every billing notice went out
+   * reading «El cobro de {{amount}} no se pudo completar» (audit 2026-12-21, H-01). Two template
+   * families, two environments: neither can see, or overwrite, the other's helpers.
+   */
+  private readonly handlebars = handlebars.create();
   private template?: HandlebarsTemplateDelegate;
   private browserPromise?: Promise<puppeteer.Browser>;
   /** Concurrency gate: rendering is memory-hungry and unbounded parallelism is what kills the box. */
@@ -184,7 +195,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const { language, locale } = this.readerOf(context);
     const { invoice } = context;
     const house = normaliseRegionalFormat(context.regionalFormat);
-    const decimals = minorUnitsFor(invoice.currencyCode);
+    const decimals = currencyDecimals(invoice.currencyCode);
     const money = (amount: number): string => {
       try {
         const formatter = new Intl.NumberFormat(locale, {
@@ -241,7 +252,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
       submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl, organization.country) : Promise.resolve(null),
       this.logoDataUri(organization),
     ]);
-    const decimals = minorUnitsFor(invoice.currencyCode);
+    const decimals = currencyDecimals(invoice.currencyCode);
 
     /*
      * A fiscal document is written in the language of its RECIPIENT.
@@ -453,25 +464,26 @@ export class InvoiceRendererService implements OnModuleDestroy {
     }
 
     /*
-     * The template's own helpers, registered once alongside the compilation.
+     * The template's own helpers, registered once alongside the compilation, in this renderer's
+     * own environment (see `handlebars` above).
      *
      * `t` reads the language off the render context, so one template serves every market — the
      * alternative was one `.hbs` per language, which for a document this precise means three
      * copies of the DGII layout drifting apart.
      */
-    handlebars.registerHelper('t', (key: unknown, options: handlebars.HelperOptions) => {
+    this.handlebars.registerHelper('t', (key: unknown, options: handlebars.HelperOptions) => {
       if (typeof key !== 'string') return '';
       const root = options?.data?.root as { language?: unknown } | undefined;
       const language = isLanguageCode(root?.language) ? root.language : DEFAULT_LANGUAGE;
       return this.i18n.translate(key, language, { ...(options?.hash ?? {}) });
     });
 
-    handlebars.registerHelper('dir', (options: handlebars.HelperOptions) => {
+    this.handlebars.registerHelper('dir', (options: handlebars.HelperOptions) => {
       const root = options?.data?.root as { language?: unknown } | undefined;
       return LANGUAGE_DIRECTION[isLanguageCode(root?.language) ? root.language : DEFAULT_LANGUAGE];
     });
 
-    this.template = handlebars.compile(source);
+    this.template = this.handlebars.compile(source);
     return this.template;
   }
 

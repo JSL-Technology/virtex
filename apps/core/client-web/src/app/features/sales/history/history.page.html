@@ -2,10 +2,8 @@
   titleKey="page_titles.pos_tickets"
   subtitleKey="sales.history.review_filter_manage_every_recorded_transaction"
   [count]="sales().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && sales().length === 0"
-  (reload)="load()"
+  [read]="salesRead"
+  [empty]="!salesRead.loading() && sales().length === 0"
 >
   <button listActions type="button" class="secondary-button"
     [disabled]="sales().length === 0 || exports.exporting() === 'pos_sales'"
@@ -13,7 +11,8 @@
     <lucide-icon [img]="FileDownIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'sales.history.export' | translate }}</span>
   </button>
-  <a listActions [href]="posUrl" target="_blank" rel="noopener" class="primary-button">
+  <!-- La caja es otra aplicación: no hay ruta a la que preguntar si se puede entrar. -->
+  <a listActions appRequires="pos:operate" [href]="posUrl" target="_blank" rel="noopener" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'sales.history.new_sale' | translate }}</span>
   </a>
@@ -26,10 +25,7 @@
     (ngModelChange)="setBranch($event)"
   />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'sales.history.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'sales.history.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="sales.history.empty_title" descriptionKey="sales.history.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="salesMenu" [appSort]="table.sort" class="data-table">
@@ -54,7 +50,7 @@
               @if (sale.fiscalNumber) {
                 <span class="fiscal-number">{{ sale.fiscalNumber }}</span><br>
               }
-              <code class="muted">{{ sale.id.slice(0, 8).toUpperCase() }}</code>
+              <code class="text-tertiary">{{ sale.id.slice(0, 8).toUpperCase() }}</code>
             </td>
             <td>{{ sale.createdAt | vxDate: 'dateTime' }}</td>
             <td>{{ sale.customerName || ('sales.history.walk_in' | translate) }}</td>

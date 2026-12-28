@@ -1,18 +1,28 @@
+import { isUuid } from '@virtex/shared/formats';
 import {
-  UNARY_PREDICATE_OPS,
-  WORKFLOW_LIMITS,
-  WORKFLOW_NODE_TYPES,
   WORKFLOW_PREDICATE_OPS,
   WORKFLOW_VARIABLE_TYPES,
+  WorkflowIssueSeverity,
+  WorkflowNodeType,
+  WorkflowParamType,
+  WorkflowVariable,
+  defaultWorkflowOutcomes,
+  isUnaryOp,
+  isOneOf,
+  WORKFLOW_ENGINE_VARIABLES,
+  isWorkflowStepName,
+  isWorkflowVariableName,
+} from '@virtex/shared/types';
+import {
+  WORKFLOW_LIMITS,
   WorkflowGraph,
   WorkflowGraphEdge,
   WorkflowGraphNode,
-  WorkflowNodeType,
   WorkflowPredicate,
   WorkflowTrigger,
-  WorkflowVariable,
 } from '../contracts/workflow-graph';
 import { predicateVariables } from '../contracts/workflow-predicate';
+import { leadsInside } from '../../common/net/outbound-address';
 
 /**
  * One problem with a workflow design, located on the node or connection it concerns.
@@ -23,7 +33,7 @@ import { predicateVariables } from '../contracts/workflow-predicate';
  */
 export interface WorkflowIssue {
   code: string;
-  severity: 'error' | 'warning';
+  severity: WorkflowIssueSeverity;
   nodeId?: string;
   edgeId?: string;
   params?: Record<string, string | number>;
@@ -33,7 +43,7 @@ export interface WorkflowIssue {
 export interface WorkflowActionParam {
   name: string;
   labelKey: string;
-  type: 'string' | 'text' | 'number' | 'boolean' | 'url' | 'user' | 'select' | 'json' | 'process' | 'variable';
+  type: WorkflowParamType;
   /** For `select`: catalogue keys for each option's label (`option` → key). */
   optionLabelKeys?: Record<string, string>;
   /** A default the designer pre-fills. */
@@ -55,10 +65,10 @@ export interface WorkflowValidationContext {
   /** Outcomes an action may return (`webhook` → ok/error). Absent: the action returns none. */
   actionOutcomes?: (key: string) => readonly string[] | undefined;
   /**
-   * The variables a catalogued event delivers. `undefined` for an event whose payload is not known
+   * What a catalogued event delivers. `undefined` for an event whose payload is not known
    * in advance (a `custom.*` integration event): then an undeclared variable can only be a warning.
    */
-  eventFields?: (event: string) => readonly string[] | undefined;
+  eventFields?: (event: string) => readonly WorkflowVariable[] | undefined;
   /** Variables an action writes into the context when it runs (`set_variable` → its target name). */
   actionWrites?: (key: string, params: Record<string, unknown>) => readonly string[];
   /**
@@ -78,7 +88,7 @@ export interface WorkflowValidationContext {
  * other structural problem — a malformed variable, an over-long text — is reported TOGETHER with
  * the semantic ones, so fixing one issue never reveals three more that were there all along.
  */
-const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
+export const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
   'graph_malformed',
   'too_many_nodes',
   'too_many_edges',
@@ -92,22 +102,6 @@ const FATAL_STRUCTURAL: ReadonlySet<string> = new Set([
   'config_malformed',
 ]);
 
-/** Variables the engine itself writes into every instance context. */
-export const ENGINE_VARIABLES: readonly string[] = [
-  'lastOutcome',
-  'lastComment',
-  'lastActorUserId',
-  'event',
-  'webhook',
-  'subprocess',
-  'document',
-  'parentInstanceId',
-];
-
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,4}$/;
-const OUTCOME = /^[A-Za-z0-9_-]{1,64}$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const HUMAN: ReadonlySet<WorkflowNodeType> = new Set([WorkflowNodeType.TASK, WorkflowNodeType.APPROVAL]);
 /** Nodes that park a token: a loop containing one of these is a legitimate rework cycle. */
@@ -152,7 +146,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
     if (!Array.isArray(g.groups) || g.groups.length > WORKFLOW_LIMITS.maxGroups) add('groups_malformed');
     else
       for (const group of g.groups) {
-        if (!group || typeof group.id !== 'string' || !ID.test(group.id) || groupIds.has(group.id)) {
+        if (!group || typeof group.id !== 'string' || !isWorkflowStepName(group.id) || groupIds.has(group.id)) {
           add('groups_malformed');
           continue;
         }
@@ -177,13 +171,13 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
       add('node_malformed');
       continue;
     }
-    if (typeof node.id !== 'string' || !ID.test(node.id)) {
+    if (typeof node.id !== 'string' || !isWorkflowStepName(node.id)) {
       add('node_bad_id');
       continue;
     }
     if (ids.has(node.id)) add('duplicate_node_id', { nodeId: node.id });
     ids.add(node.id);
-    if (!WORKFLOW_NODE_TYPES.includes(node.type)) add('node_bad_type', { nodeId: node.id });
+    if (!isOneOf(Object.values(WorkflowNodeType), node.type)) add('node_bad_type', { nodeId: node.id });
     if (node.name !== undefined && !isText(node.name, WORKFLOW_LIMITS.maxNameLength))
       add('node_name_too_long', { nodeId: node.id, params: { max: WORKFLOW_LIMITS.maxNameLength } });
     if (node.description !== undefined && !isText(node.description, WORKFLOW_LIMITS.maxTextLength))
@@ -196,7 +190,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
   const pairs = new Set<string>();
   const edgeIds = new Set<string>();
   for (const edge of g.edges as WorkflowGraphEdge[]) {
-    if (!edge || typeof edge !== 'object' || typeof edge.id !== 'string' || !ID.test(edge.id)) {
+    if (!edge || typeof edge !== 'object' || typeof edge.id !== 'string' || !isWorkflowStepName(edge.id)) {
       add('edge_malformed');
       continue;
     }
@@ -211,7 +205,7 @@ export function structuralIssues(graph: unknown, trigger?: unknown): WorkflowIss
     if (pairs.has(pair)) add('edge_duplicate', { edgeId: edge.id, nodeId: edge.from });
     pairs.add(pair);
     if (edge.label !== undefined && !isText(edge.label, WORKFLOW_LIMITS.maxNameLength)) add('edge_malformed', { edgeId: edge.id });
-    if (edge.outcome !== undefined && edge.outcome !== '' && !(typeof edge.outcome === 'string' && OUTCOME.test(edge.outcome)))
+    if (edge.outcome !== undefined && edge.outcome !== '' && !(typeof edge.outcome === 'string' && isWorkflowStepName(edge.outcome)))
       add('edge_bad_outcome', { edgeId: edge.id });
     if (edge.default !== undefined && typeof edge.default !== 'boolean') add('edge_malformed', { edgeId: edge.id });
     if (edge.condition !== undefined && edge.condition !== null) {
@@ -253,11 +247,11 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
     return issues;
   }
 
-  if (config.assigneeUserId !== undefined && config.assigneeUserId !== '' && !UUID.test(String(config.assigneeUserId)))
+  if (config.assigneeUserId !== undefined && config.assigneeUserId !== '' && !isUuid(String(config.assigneeUserId)))
     add('assignee_user_invalid');
-  if (config.assigneeRoleId !== undefined && config.assigneeRoleId !== '' && !UUID.test(String(config.assigneeRoleId)))
+  if (config.assigneeRoleId !== undefined && config.assigneeRoleId !== '' && !isUuid(String(config.assigneeRoleId)))
     add('assignee_role_invalid');
-  if (config.escalateToUserId !== undefined && config.escalateToUserId !== '' && !UUID.test(String(config.escalateToUserId)))
+  if (config.escalateToUserId !== undefined && config.escalateToUserId !== '' && !isUuid(String(config.escalateToUserId)))
     add('assignee_user_invalid');
 
   if (config.excludeStarter !== undefined && typeof config.excludeStarter !== 'boolean') add('config_malformed');
@@ -265,7 +259,7 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
   if (config.outcomes !== undefined) {
     if (!Array.isArray(config.outcomes) || config.outcomes.length > WORKFLOW_LIMITS.maxOutcomes) add('outcomes_invalid');
     else {
-      if (config.outcomes.some((outcome) => typeof outcome !== 'string' || !OUTCOME.test(outcome))) add('outcomes_invalid');
+      if (config.outcomes.some((outcome) => typeof outcome !== 'string' || !isWorkflowStepName(outcome))) add('outcomes_invalid');
       if (new Set(config.outcomes).size !== config.outcomes.length) add('outcomes_duplicate');
     }
   }
@@ -292,7 +286,7 @@ function configIssues(node: WorkflowGraphNode): WorkflowIssue[] {
     if (!isFiniteNumber(config.timerMinutes) || config.timerMinutes <= 0 || config.timerMinutes > WORKFLOW_LIMITS.maxTimerMinutes)
       add('timer_minutes_invalid', { max: WORKFLOW_LIMITS.maxTimerMinutes });
   }
-  if (config.timerUntilVar !== undefined && config.timerUntilVar !== '' && !VARIABLE_NAME.test(String(config.timerUntilVar)))
+  if (config.timerUntilVar !== undefined && config.timerUntilVar !== '' && !isWorkflowVariableName(String(config.timerUntilVar)))
     add('variable_name_invalid');
   if (config.action !== undefined && config.action !== '' && !(typeof config.action === 'string' && config.action.length <= 64))
     add('config_malformed');
@@ -309,7 +303,7 @@ function variableIssues(variables: WorkflowVariable[], scope: 'variable' | 'form
   const names = new Set<string>();
   const code = scope === 'form' ? 'form_invalid' : 'variables_malformed';
   for (const variable of variables) {
-    if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string' || !VARIABLE_NAME.test(variable.name)) {
+    if (!variable || typeof variable !== 'object' || typeof variable.name !== 'string' || !isWorkflowVariableName(variable.name)) {
       issues.push({ code: 'variable_name_invalid', severity: 'error' });
       continue;
     }
@@ -322,9 +316,14 @@ function variableIssues(variables: WorkflowVariable[], scope: 'variable' | 'form
     if (variable.max !== undefined && !isFiniteNumber(variable.max)) issues.push({ code, severity: 'error' });
     if (isFiniteNumber(variable.min) && isFiniteNumber(variable.max) && variable.min > variable.max)
       issues.push({ code: 'variable_range_invalid', severity: 'error', params: { name: variable.name } });
+    const isAmount = variable.type === 'amount';
+    if (variable.currencyVariable !== undefined && !(isAmount && isWorkflowVariableName(variable.currencyVariable))) issues.push({ code, severity: 'error' });
+    // Only the process's own data is decided on: what a step asks for is an answer, not a request.
+    if (variable.decisionAmount !== undefined && !(isAmount && scope === 'variable' && typeof variable.decisionAmount === 'boolean')) issues.push({ code, severity: 'error' });
     if (variable.type === 'select' && !(Array.isArray(variable.options) && variable.options.length > 0 && variable.options.every((o) => isText(o, 120))))
       issues.push({ code: 'select_needs_options', severity: 'error', params: { name: variable.name } });
   }
+  if (variables.filter((variable) => variable?.decisionAmount).length > 1) issues.push({ code: 'decision_amount_repeated', severity: 'error' });
   return issues;
 }
 
@@ -347,9 +346,9 @@ export function predicateProblem(predicate: unknown): string | null {
     if ('not' in p) return walk(p['not'], depth + 1);
     leaves += 1;
     if (leaves > WORKFLOW_LIMITS.maxPredicateLeaves) return 'condition_too_large';
-    if (typeof p['var'] !== 'string' || !VARIABLE_NAME.test(p['var'])) return 'condition_bad_variable';
+    if (typeof p['var'] !== 'string' || !isWorkflowVariableName(p['var'])) return 'condition_bad_variable';
     if (!WORKFLOW_PREDICATE_OPS.includes(p['op'] as never)) return 'condition_bad_operator';
-    if (!UNARY_PREDICATE_OPS.has(p['op'] as never) && (p['value'] === undefined || p['value'] === '')) return 'condition_missing_value';
+    if (!isUnaryOp(p['op']) && (p['value'] === undefined || p['value'] === '')) return 'condition_missing_value';
     if ((p['op'] === 'in' || p['op'] === 'nin') && !Array.isArray(p['value'])) return 'condition_needs_list';
     return null;
   };
@@ -494,7 +493,7 @@ export function semanticIssues(
           if (empty) continue;
           if (param.type === 'url') {
             if (!isHttpUrl(value)) err('action_param_url', { nodeId: node.id, params: { node: name, param: param.name } });
-            else if (isPrivateUrl(String(value))) err('action_param_url_private', { nodeId: node.id, params: { node: name } });
+            else if (leadsInside(new URL(String(value)))) err('action_param_url_private', { nodeId: node.id, params: { node: name } });
             else if (!ctx.allowHttpWebhooks && String(value).toLowerCase().startsWith('http:'))
               err('action_param_url_https', { nodeId: node.id, params: { node: name } });
           }
@@ -552,13 +551,13 @@ export function semanticIssues(
     ...(graph.variables ?? []).map((variable) => variable.name),
     ...nodes.flatMap((node) => (node.config?.form ?? []).map((field) => field.name)),
     ...nodes.map((node) => node.id),
-    ...(eventFields ?? []),
+    ...(eventFields ?? []).map((field) => field.name),
     ...nodes.flatMap((node) =>
       node.type === WorkflowNodeType.ACTION && node.config?.action
         ? [...(ctx.actionWrites?.(node.config.action, node.config.actionParams ?? {}) ?? [])]
         : [],
     ),
-    ...ENGINE_VARIABLES,
+    ...WORKFLOW_ENGINE_VARIABLES,
   ]);
   const isDeclared = (path: string) => declared.has(path) || declared.has(path.split('.')[0]);
   const undeclared = (variable: string, extra: Partial<WorkflowIssue>) =>
@@ -578,6 +577,24 @@ export function semanticIssues(
     }
   }
 
+  // ── Money ──────────────────────────────────────────────────────────────────
+  // Whoever approves is shown a figure in the currency it is in. A currency that is never written, or
+  // an approval whose amounts nobody pointed at, leaves them deciding without it.
+  const process = graph.variables ?? [];
+  const asked = nodes.flatMap((node) => (node.config?.form ?? []).map((field) => ({ field, nodeId: node.id })));
+  const everything = [...process, ...asked.map(({ field }) => field), ...(eventFields ?? [])];
+  const currencies = new Set(everything.filter((variable) => variable.type === 'currency').map((variable) => variable.name));
+  for (const { field, nodeId } of [...process.map((variable) => ({ field: variable, nodeId: undefined })), ...asked]) {
+    if (field.currencyVariable && !currencies.has(field.currencyVariable))
+      (dataKnown ? err : warn)('amount_currency_unknown', { nodeId, params: { name: field.label || field.name, currency: field.currencyVariable } });
+  }
+  if (
+    nodes.some((node) => node.type === WorkflowNodeType.APPROVAL) &&
+    everything.some((variable) => variable.type === 'amount') &&
+    ![...process, ...(eventFields ?? [])].some((variable) => variable.decisionAmount)
+  )
+    warn('decision_amount_missing');
+
   // ── Trigger ───────────────────────────────────────────────────────────────
   if (trigger.mode === 'event') {
     if (!trigger.event?.trim()) err('trigger_needs_event');
@@ -591,7 +608,7 @@ export function semanticIssues(
 export function effectiveOutcomes(node: WorkflowGraphNode): string[] {
   const own = node.config?.outcomes?.filter(Boolean) ?? [];
   if (own.length) return own;
-  return node.type === WorkflowNodeType.APPROVAL ? ['approve', 'reject'] : ['done'];
+  return defaultWorkflowOutcomes(node.type === WorkflowNodeType.APPROVAL ? node.type : WorkflowNodeType.TASK);
 }
 
 export function isHumanNode(node: WorkflowGraphNode): boolean {
@@ -673,23 +690,6 @@ function isPoint(value: unknown): boolean {
     Math.abs(point.x) < 1e6 &&
     Math.abs(point.y) < 1e6
   );
-}
-
-/** A literal loopback/private/link-local address or a local host name — never reachable safely. */
-export function isPrivateUrl(value: string): boolean {
-  let host: string;
-  try {
-    host = new URL(value).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  } catch {
-    return false;
-  }
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true;
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a, b] = host.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  if (host.includes(':')) return host === '::1' || host === '::' || /^f[cd]/.test(host) || /^fe[89ab]/.test(host);
-  return false;
 }
 
 function isHttpUrl(value: unknown): boolean {

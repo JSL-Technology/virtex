@@ -1,3 +1,5 @@
+import { PLAN_LIMIT_NEAR, PLAN_LIMIT_REACHED, type PlanLimitEvent } from './events/billing.events';
+import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { DataSource, EntityManager } from 'typeorm';
 import { SaasService } from './saas.service';
 import { SaasResource } from './enums/saas-resource.enum';
@@ -24,6 +26,7 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
   let organizationId: string;
   let planId: string;
   const cache = new Map<string, unknown>();
+  const told: Array<{ name: string } & PlanLimitEvent> = [];
 
   /** A unit of work as the application runs it: its role, the tenant stamped on the transaction. */
   const asTenant = <T>(work: (manager: EntityManager) => Promise<T>): Promise<T> =>
@@ -62,13 +65,15 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
       set: async (key: string, value: unknown) => void cache.set(key, value),
       del: async (key: string) => void cache.delete(key),
     };
+    const afterCommit = new AfterCommitService(ds);
+    afterCommit.onModuleInit();
     saas = new SaasService(
       {} as never, {} as never, {} as never,
-      ds.getRepository(Organization), {} as never,
-      {} as never, { emit: jest.fn() } as never, {} as never,
+      ds.getRepository(Organization), {} as never, { emit: (name: string, usage: PlanLimitEvent) => told.push({ name, ...usage }) } as never, {} as never,
       ds, cacheManager as never,
       { limitHitCounter: { labels: () => ({ inc: jest.fn() }) } } as never,
       {} as never,
+      afterCommit,
     );
   }, 60_000);
 
@@ -123,6 +128,48 @@ describeWithDb('a lifetime quota counts what exists, in the tenant, one decision
       [organizationId],
     );
     await expect(saas.checkLimit(organizationId, SaasResource.CUSTOMERS, 1)).resolves.toBe(true);
+  });
+
+  /**
+   * «Se alcanzó el límite» went out, e-mail included, every time an operation was refused: a person who
+   * tried ten times wrote ten e-mails to their company's administrators (FU-05).
+   */
+  describe('who runs the company is told', () => {
+    const removeAll = () => ds.query(`DELETE FROM customers WHERE organization_id = $1`, [organizationId]);
+    beforeEach(async () => {
+      await removeAll();
+      cache.clear();
+      told.length = 0;
+    });
+
+    it('once a day that the limit was reached, however many times it is refused', async () => {
+      await createCustomer();
+      await createCustomer();
+      told.length = 0;
+      for (let attempt = 0; attempt < 3; attempt += 1) await expect(createCustomer()).rejects.toBeInstanceOf(SaasLimitReachedException);
+      expect(told).toEqual([{ name: PLAN_LIMIT_REACHED.name, organizationId, resource: 'customers', currentUsage: 2, limit: 2 }]);
+    });
+
+    it('that it is near, once the customer is really there', async () => {
+      await createCustomer();
+      expect(told).toEqual([]);
+      await asTenant(async (manager) => {
+        await saas.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
+        await manager.query(`INSERT INTO customers (organization_id) VALUES ($1)`, [organizationId]);
+        expect(told).toEqual([]);
+      });
+      expect(told).toEqual([{ name: PLAN_LIMIT_NEAR.name, organizationId, resource: 'customers', currentUsage: 2, limit: 2 }]);
+    });
+
+    it('nothing, when what would have used it is rolled back', async () => {
+      await createCustomer();
+      const preview = asTenant(async (manager) => {
+        await saas.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
+        throw new Error('vista previa');
+      });
+      await expect(preview).rejects.toThrow('vista previa');
+      expect(told).toEqual([]);
+    });
   });
 
   it('leaves no counter behind for a lifetime quota', async () => {

@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import * as xmlbuilder from 'xmlbuilder';
+import { TaxpayerKind, TaxpayerType } from '@virtex/shared/types';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
@@ -7,7 +8,7 @@ import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalNumber, issuedDocumentType } from '../fiscal-number';
 import { buyerRegimeDocumentCode } from '../buyer-document';
-import { TaxpayerKind, TaxpayerType, regimeDocumentCode } from '../../../markets';
+import { regimeDocumentCode } from '../../../markets';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 
 /**
@@ -107,6 +108,7 @@ export class DianBuilder {
       input.environment,
     ];
 
+    // cryptography-allow: the authority fixes it: the CUFE is a SHA-384 (see the header).
     return crypto.createHash('sha384').update(parts.join(''), 'utf8').digest('hex');
   }
 

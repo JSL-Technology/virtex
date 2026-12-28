@@ -1,11 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormArray } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { ChartOfAccountsApiService, AccountSegmentDefinition } from '../../../../core/api/chart-of-accounts.service';
-import { LucideAngularModule, Save, Plus, Trash2, ArrowLeft, RotateCcw } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2, RotateCcw } from 'lucide-angular';
 import { NotificationService } from '../../../../core/services/notification';
 import { take } from 'rxjs/operators';
 import { TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
@@ -18,10 +17,8 @@ import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/co
   standalone: true,
   imports: [VxNumberInputDirective, CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxSpinnerComponent, VxEmptyStateComponent],
   templateUrl: './segment-configuration.page.html',
-  styleUrls: ['./segment-configuration.page.scss'],
 })
 export class SegmentConfigurationPage implements OnInit {
-  private readonly translate = inject(TranslateService);
   private readonly dialog = inject(DialogService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);

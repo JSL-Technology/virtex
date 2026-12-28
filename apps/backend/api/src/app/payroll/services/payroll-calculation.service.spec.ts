@@ -1,9 +1,7 @@
+import { ConceptCalculation, ConceptType, PayslipLineKind, ContributionBase } from '@virtex/shared/types';
 import { PayrollCalculationService, RunPeriod } from './payroll-calculation.service';
 import { DO_CONTRIBUTION as C, DominicanPayrollEngine } from '../../markets/do/payroll/index';
 import { ResolvedParameters } from '../../markets/contracts';
-import { ConceptCalculation, ConceptType } from '../entities/payroll-concept.entity';
-import { PayslipLineKind } from '../entities/payslip-line.entity';
-import { ContributionBase } from '../entities/statutory-contribution.entity';
 import type { ComputedPayslip } from './payroll-calculation.service';
 
 /** One fund's employee share on a computed payslip, by code. */

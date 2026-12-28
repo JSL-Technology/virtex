@@ -10,10 +10,10 @@ import { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { AtomicCacheService } from '../../../cache/atomic-cache.service';
-import { CryptoUtil } from '../../../shared/utils/crypto.util';
 import { DgiiCredentialsRefusedError, dgiiMessages, isHtmlBody } from './dgii-error-message';
 import { DGII_HTTPS_AGENT } from './dgii-http';
-import { createHash } from 'node:crypto';
+import { contentDigest } from '../../../common/security/digests';
+import { SealedValues } from '../../../common/security/sealed-values';
 
 interface CachedToken {
   token: string;
@@ -76,7 +76,7 @@ export class DgiiAuthService {
     private readonly signer: EcfSignerService,
     @Inject(CACHE_MANAGER) private readonly sharedCache: Cache,
     private readonly atomic: AtomicCacheService,
-    private readonly crypto: CryptoUtil,
+    private readonly sealed: SealedValues,
   ) {}
 
   /** One token per tenant and environment: a token of CerteCF is no token for Produccion. */
@@ -122,7 +122,7 @@ export class DgiiAuthService {
 
   /** The certificate's fingerprint: refusals are per certificate, a new one is tried afresh. */
   private static fingerprint(cert: LoadedCertificate): string {
-    return createHash('sha256').update(cert.certificatePem ?? '').digest('hex').slice(0, 32);
+    return contentDigest(cert.certificatePem ?? '').slice(0, 32);
   }
 
   private static refusalKey(key: string): string {
@@ -225,7 +225,7 @@ export class DgiiAuthService {
     try {
       const stored = await this.sharedCache.get<string>(DgiiAuthService.sharedKey(key));
       if (!stored) return null;
-      const token = JSON.parse(this.crypto.decrypt(stored)) as CachedToken;
+      const token = JSON.parse(this.sealed.open('account-secret', stored)) as CachedToken;
       return typeof token?.token === 'string' && Number.isFinite(token.expiresAt) && this.usable(token) ? token : null;
     } catch (error) {
       this.logger.warn({ event: 'dgii_token_cache_error' }, `No se pudo leer el token compartido: ${(error as Error).message}`);
@@ -237,7 +237,7 @@ export class DgiiAuthService {
     const ttl = token.expiresAt - DgiiAuthService.EXPIRY_SKEW_MS - this.now();
     if (ttl <= 0) return;
     try {
-      await this.sharedCache.set(DgiiAuthService.sharedKey(key), this.crypto.encrypt(JSON.stringify(token)), ttl);
+      await this.sharedCache.set(DgiiAuthService.sharedKey(key), this.sealed.seal('account-secret', JSON.stringify(token)), ttl);
     } catch (error) {
       this.logger.warn({ event: 'dgii_token_cache_error' }, `No se pudo guardar el token compartido: ${(error as Error).message}`);
     }

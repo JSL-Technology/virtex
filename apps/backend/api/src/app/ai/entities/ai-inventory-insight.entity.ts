@@ -1,21 +1,11 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { AiInventoryStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import type { AiModelRun } from './ai-model-run.entity';
-
-/**
- * Where a series stands, and what to do about it.
- *
- *   - `STOCKOUT_RISK`: projected to run out before a reorder placed today would arrive.
- *   - `REORDER`: at or below its reorder point, with time to act.
- *   - `OVERSTOCK`: holding more than the cover target at the P90 of demand.
- *   - `DEAD_STOCK`: stock on hand and no demand in the history or the forecast.
- *   - `OK`: none of the above.
- */
-export type AiInventoryStatus = 'STOCKOUT_RISK' | 'REORDER' | 'OVERSTOCK' | 'DEAD_STOCK' | 'OK';
 
 /**
  * The decision-ready summary of one product in one warehouse, from the latest forecast run.

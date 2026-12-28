@@ -50,7 +50,7 @@ export class InvoicesSearchSource implements SearchSource, OnModuleInit {
       amount: Number(invoice.total),
       currency: invoice.currencyCode,
       status: invoice.status,
-      link: `/invoices/${invoice.id}`,
+      destination: { type: 'invoice', id: invoice.id },
     }));
   }
 }

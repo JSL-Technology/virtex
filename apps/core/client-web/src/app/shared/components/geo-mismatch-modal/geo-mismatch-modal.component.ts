@@ -25,7 +25,7 @@ export class GeoMismatchModalComponent {
   }
 
   close() {
-    this.geoLocationService.mismatchSignal.set(null);
+    this.geoLocationService.settle();
   }
 
   switchCountry(targetCountryCode: string) {

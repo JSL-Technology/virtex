@@ -68,7 +68,7 @@
 
       <section class="doc-card" aria-labelledby="aa-detail-lines">
         <h2 class="form-section-title" id="aa-detail-lines">{{ 'audit_adjustments.lines' | translate }}</h2>
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table">
             <thead>
               <tr>
@@ -81,7 +81,7 @@
             <tbody>
               @for (line of doc.lines; track $index) {
                 <tr>
-                  <td>{{ accountNames()[line.accountId] ?? '…' }}</td>
+                  <td>{{ accountName(line.accountId) }}</td>
                   <td>{{ line.description }}</td>
                   <td class="numeric">{{ line.debit ? (line.debit | vxMoney) : '' }}</td>
                   <td class="numeric">{{ line.credit ? (line.credit | vxMoney) : '' }}</td>
@@ -107,12 +107,12 @@
               <li>
                 <lucide-icon [img]="EvidenceIcon" size="14" aria-hidden="true"></lucide-icon>
                 <span class="aa-evidence__name">{{ file.fileName }}</span>
-                <span class="muted">{{ file.fileSize | vxNumber: '1.0-0' }} B · {{ file.createdAt | vxDate: 'dateTime' }}</span>
+                <span class="text-tertiary">{{ file.fileSize | vxNumber: '1.0-0' }} B · {{ file.createdAt | vxDate: 'dateTime' }}</span>
               </li>
             }
           </ul>
         } @else {
-          <p class="form-hint">{{ (canAttach() ? 'audit_adjustments.no_evidence_pending' : 'audit_adjustments.no_evidence') | translate }}</p>
+          <p class="section-note">{{ (canAttach() ? 'audit_adjustments.no_evidence_pending' : 'audit_adjustments.no_evidence') | translate }}</p>
         }
       </section>
     </div>

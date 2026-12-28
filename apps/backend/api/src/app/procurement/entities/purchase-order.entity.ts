@@ -1,26 +1,11 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Check } from 'typeorm';
+import { PurchaseOrderStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { PurchaseOrderLine } from './purchase-order-line.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum PurchaseOrderStatus {
-  DRAFT = 'DRAFT',
-  PENDING_APPROVAL = 'PENDING_APPROVAL',
-  APPROVED = 'APPROVED',
-  /** Sent to the supplier. From here on it is a commitment they have seen. */
-  SENT = 'SENT',
-  PARTIALLY_RECEIVED = 'PARTIALLY_RECEIVED',
-  RECEIVED = 'RECEIVED',
-  /**
-   * Closed short (audit 2026-11-07, CMP-15): the outstanding balance will not be delivered. What
-   * was received stays received and can still be billed; nothing more can be received.
-   */
-  CLOSED = 'CLOSED',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * An order placed with a supplier.

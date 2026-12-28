@@ -1,0 +1,6 @@
+
+Test Suites: 2 passed, 2 total
+Tests:       13 passed, 13 total
+Snapshots:   0 total
+Time:        1.691 s
+Ran all test suites matching apps/core/client-web/src/app/features/documents/|apps/core/client-web/src/app/core/modules/can-open.directive.spec.ts.

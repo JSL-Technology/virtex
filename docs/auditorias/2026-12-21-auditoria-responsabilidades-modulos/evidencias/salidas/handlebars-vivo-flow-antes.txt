@@ -1,0 +1,3 @@
+1. Aviso de cobro fallido, antes de imprimir ninguna factura → El cobro de DOP&nbsp;1,200.00 no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.
+2. Factura emitida e impresa en el mismo proceso → rango HTTP 201, cliente HTTP 201, factura HTTP 201/201, impresión HTTP 200
+3. El mismo aviso, después de imprimir la factura → El cobro de {{amount}} no se pudo completar. Actualiza tu método de pago en Configuración → Facturación.

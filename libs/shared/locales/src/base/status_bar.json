@@ -2,7 +2,7 @@
   "status_bar.offline": {
     "es": "Sin conexión",
     "en": "Offline",
-    "pt": "Sem ligação"
+    "pt": "Sem conexão"
   },
   "status_bar.online": {
     "es": "Conectado",

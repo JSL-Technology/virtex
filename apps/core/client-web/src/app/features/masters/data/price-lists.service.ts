@@ -2,6 +2,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { PriceList, PricedLine, ResolvePricesRequest } from '../../../core/models/price-list.model';
 
@@ -44,7 +45,7 @@ export class PriceListsService {
     });
   }
 
-  deletePriceList(id: string): Observable<void> {
+  deletePriceList(id: string, consent: Consent<'delete_price_list'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

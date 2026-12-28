@@ -1,9 +1,5 @@
-@use '../../../../assets/styles/form-page' as form;
-@use '../../../../assets/styles/design-system' as ds;
 
 :host {
-  @include form.form-page;
-
   //  Ochenta y cinco líneas del archivo anterior eran versiones comentadas de
   //  estas mismas reglas —tres intentos superpuestos del mismo formulario— y el
   //  resto usaba tokens que no existen: `--text-color-secondary`,
@@ -38,25 +34,6 @@
   }
 
   .form-field.full-width { grid-column: 1 / -1; }
-
-  .group-label {
-    @include ds.field-label;
-    margin-bottom: 0;
-  }
-
-  .checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6);
-  }
-
-  .checkbox-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-
-    label { cursor: pointer; }
-  }
 
   //  El aviso de configuración es un bloqueo, no una nota: sin estructura de
   //  segmentos no se puede crear una cuenta, así que se lee como error y lleva

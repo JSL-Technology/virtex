@@ -13,6 +13,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'vx-export-language',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [TranslateModule],
   template: `

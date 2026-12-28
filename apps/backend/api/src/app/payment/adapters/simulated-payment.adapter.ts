@@ -1,7 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
+import { DAY_MS } from '@virtex/shared/formats';
+import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
   BillingInvoice,
   BillingOverview,
@@ -15,12 +17,12 @@ import {
 } from '../payment-gateway.port';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { SaasService } from '../../saas/saas.service';
-import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
-import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
+import { PlanChangeReason } from '../../saas/plan-change';
 import { BadRequestError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { BillingStateService } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { mac, sameSecret } from '../../common/security/digests';
 
 /** What a simulated checkout session carries. Signed, so a client cannot mint or alter one. */
 interface SimulatedSessionClaims {
@@ -41,15 +43,14 @@ interface SimulatedSessionClaims {
 
 const SESSION_PREFIX = 'sim_cs_';
 /** A simulated session is only valid as long as a real Checkout session would plausibly be. */
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = DAY_MS;
 const DEFAULT_PERIOD_DAYS = 30;
 
 /**
  * A payment gateway that completes every checkout without charging anything.
  *
- * Development and test only: `resolvePaymentProvider` never selects it outside those
- * environments, `env.validation.ts` rejects `PAYMENT_PROVIDER=simulated` in a deployment, and the
- * adapter itself refuses to work if it is ever constructed elsewhere.
+ * Development and test only: the declaration of `PAYMENT_PROVIDER` refuses `simulated` in a
+ * deployment, and the adapter itself refuses to work if it is ever constructed elsewhere.
  *
  * It follows the same contract as `StripePaymentAdapter`, so the code under it — pending
  * registration, `register-confirm`, the transaction cookie that binds the checkout to one browser,
@@ -58,7 +59,7 @@ const DEFAULT_PERIOD_DAYS = 30;
  * re-pointed at another registration or organization.
  */
 @Injectable()
-export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
+export class SimulatedPaymentAdapter implements PaymentGateway {
   private readonly logger = new Logger(SimulatedPaymentAdapter.name);
   /** Per-process key. Sessions do not survive a restart, which is the right lifetime for a fake. */
   private readonly signingKey = randomBytes(32);
@@ -69,14 +70,6 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     private readonly billingState: BillingStateService,
     private readonly dataSource: DataSource,
   ) {}
-
-  onModuleInit(): void {
-    if (!isDevLikeEnvironment()) return;
-    this.logger.warn(
-      { event: 'payment_provider_simulated' },
-      'Payment provider: simulated. Checkouts complete without charging. Set PAYMENT_PROVIDER=stripe and the STRIPE_* variables to use Stripe.',
-    );
-  }
 
   priceIdFor(plan: { slug: string }, period: BillingPeriod): string | null {
     return `sim_price_${plan.slug}_${period}`;
@@ -147,7 +140,7 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
       customerId: this.customerIdFor(claims.pendingRegistrationId ?? claims.organizationId ?? claims.email),
       subscriptionId: `sim_sub_${claims.pendingRegistrationId ?? claims.organizationId}`,
       subscriptionStatus: claims.trialPeriodDays ? 'trialing' : 'active',
-      currentPeriodEnd: new Date(claims.issuedAt + days * 24 * 60 * 60 * 1000),
+      currentPeriodEnd: new Date(claims.issuedAt + days * DAY_MS),
       pendingRegistrationId: claims.pendingRegistrationId,
       planSlug: claims.planSlug,
     };
@@ -257,12 +250,12 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
   }
 
   private customerIdFor(owner: string): string {
-    return `sim_cus_${createHmac('sha256', this.signingKey).update(owner.toLowerCase()).digest('hex').slice(0, 16)}`;
+    return `sim_cus_${mac(this.signingKey, owner.toLowerCase()).toString('hex').slice(0, 16)}`;
   }
 
   private sign(claims: SimulatedSessionClaims): string {
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
-    const signature = createHmac('sha256', this.signingKey).update(payload).digest('base64url');
+    const signature = mac(this.signingKey, payload).toString('base64url');
     return `${SESSION_PREFIX}${payload}.${signature}`;
   }
 
@@ -274,9 +267,7 @@ export class SimulatedPaymentAdapter implements PaymentGateway, OnModuleInit {
     if (!payload || !signature) {
       throw new BadRequestError('auth.invalid_registration_session');
     }
-    const expected = createHmac('sha256', this.signingKey).update(payload).digest();
-    const given = Buffer.from(signature, 'base64url');
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    if (!sameSecret(signature, mac(this.signingKey, payload).toString('base64url'))) {
       throw new BadRequestError('auth.invalid_registration_session');
     }
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as SimulatedSessionClaims;

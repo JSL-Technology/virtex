@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { PercentInputDirective, toFraction, toPercent } from './percent-input.directive';
+import { PercentInputDirective } from './percent-input.directive';
 
 /** QA M-05: typing 18 in a field that wanted 0.18 charged 99,000 of tax on 5,500. */
 describe('PercentInputDirective', () => {
@@ -36,16 +36,22 @@ describe('PercentInputDirective', () => {
     expect(host.rate.hasError('max')).toBe(true);
   });
 
-  it('reads an emptied field as no value, and a comma as a decimal point', () => {
+  it('reads an emptied field as no value', () => {
     const { input, host } = render();
     input.value = '';
     input.dispatchEvent(new Event('input'));
     expect(host.rate.value).toBeNull();
-    expect(toFraction(Number('12,5'.replace(',', '.')))).toBe(0.125);
   });
 
-  it('converts without floating-point residue', () => {
-    expect(toPercent(0.07)).toBe(7);
-    expect(toFraction(7)).toBe(0.07);
+  it('keeps the exact fraction, and leaves what no rate could be to the limit of the control', () => {
+    const { input, host } = render();
+    const type = (text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      return host.rate.value;
+    };
+    expect(type('0.35')).toBe(0.0035);
+    expect(type('99999999999999')).toBeGreaterThan(1);
+    expect(host.rate.hasError('max')).toBe(true);
   });
 });

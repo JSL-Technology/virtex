@@ -1,31 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Ban, CheckCircle, FileText, LucideAngularModule, Mail, PackageCheck, PlusCircle, RotateCw, Send, XCircle } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of, startWith, switchMap } from 'rxjs';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import {
-  PurchaseOrder,
-  PurchaseOrderStatus,
-  PurchasingService,
-} from '../../../core/api/purchasing.service';
+import { PurchaseOrder, PurchasingService } from '../../../core/api/purchasing.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { PurchaseOrderStatusValue } from '@virtex/shared/types';
+import { rowSections } from '../../../shared/components/action-bar';
+import { purchaseOrderActions } from '../data/purchase-order.actions';
 
 /** Which badge colour each status carries. Green means the goods are in. */
 /** Lo que significa cada estado de un pedido. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<PurchaseOrderStatus, VxTone> = {
+const STATUS_TONE: Record<PurchaseOrderStatusValue, VxTone> = {
   DRAFT: 'draft',
   PENDING_APPROVAL: 'warning',
   APPROVED: 'info',
@@ -51,7 +49,6 @@ const STATUS_TONE: Record<PurchaseOrderStatus, VxTone> = {
   standalone: true,
   imports: [...VX_CONTEXT_MENU, ...VX_SORT, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './orders.page.html',
-  styleUrls: ['./orders.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrdersPage {
@@ -64,26 +61,13 @@ export class OrdersPage {
     row: (ctx) => {
       const order = ctx.entity as PurchaseOrder;
       const path = `/purchasing/orders/${order.id}/edit`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
+      const actions = purchaseOrderActions(order, (action) => {
+        if (action === 'receive') this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview');
+        else this.menuIntents.request(path, action);
+      });
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'submit', label: 'purchasing.orders.form.submit', icon: Send, permission: 'procurement:manage', visible: () => order.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.orders.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'send', label: 'purchasing.orders.form.send', icon: Mail, permission: 'procurement:manage', visible: () => order.status === 'APPROVED', run: () => ask('send') },
-            { id: 'receive', label: 'purchasing.orders.form.receive', icon: PackageCheck, permission: 'procurement:manage', visible: () => ['SENT', 'PARTIALLY_RECEIVED'].includes(order.status), run: () => this.menuNavigation.open(`/purchasing/receipts/new?orderId=${order.id}`, 'preview') },
-            { id: 'create-bill', label: 'purchasing.orders.form.create_bill', icon: FileText, permission: 'accounts_payable:create', visible: () => ['SENT', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(order.status), run: () => ask('create-bill') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'reject', label: 'purchasing.orders.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => order.status === 'PENDING_APPROVAL', run: () => ask('reject') },
-            { id: 'cancel', label: 'purchasing.orders.form.cancel_order', icon: Ban, danger: true, permission: 'procurement:approve', visible: () => !['RECEIVED', 'CANCELLED'].includes(order.status), run: () => ask('cancel') },
-          ],
-        },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
+        ...rowSections(actions),
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.ordersRead.load() }] },
       ];
     },
   };
@@ -99,34 +83,17 @@ export class OrdersPage {
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
 
-  /**
-   * Undefined while loading and null on failure, so an empty list and a pending request look
-   * different to the reader. Asked again whenever the branch filter changes.
-   */
-  /** Bumped to ask again with the same filter — the row menu's «Refrescar». */
-  private readonly refreshTick = signal(0);
+  protected readonly ordersRead = refreshable(() => this.purchasing.listOrders(1, 50, this.branchFilter()));
+  readonly orders = computed<PurchaseOrder[]>(() => this.ordersRead.value()?.rows ?? []);
 
-  refresh(): void {
-    this.refreshTick.update((tick) => tick + 1);
+  constructor() {
+    effect(() => {
+      this.branchFilter();
+      this.ordersRead.load();
+    });
   }
 
-  private readonly page = toSignal(
-    toObservable(computed(() => ({ branchId: this.branchFilter(), tick: this.refreshTick() }))).pipe(
-      switchMap(({ branchId }) =>
-        this.purchasing.listOrders(1, 50, branchId).pipe(
-          catchError(() => of(null)),
-          startWith(undefined),
-        ),
-      ),
-    ),
-    { initialValue: undefined },
-  );
-
-  readonly orders = computed<PurchaseOrder[]>(() => this.page()?.rows ?? []);
-  readonly loading = computed(() => this.page() === undefined);
-  readonly failed = computed(() => this.page() === null);
-
-  statusTone(status: PurchaseOrderStatus): VxTone {
+  statusTone(status: PurchaseOrderStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 }

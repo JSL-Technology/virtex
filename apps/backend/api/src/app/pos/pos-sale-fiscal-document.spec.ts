@@ -1,10 +1,11 @@
+import { DOMINICAN_TAX_ROWS } from '../localization/contracts/statutory-tax-rates.testing';
 import { EntityManager } from 'typeorm';
-import { PaymentMethod } from '../invoices/entities/invoice.entity';
+import { PosSaleStatus } from '@virtex/shared/types';
 import { DgiiRegimeAdapter } from '../einvoicing/regimes/do/dgii.adapter';
 import { EcfXmlBuilderService } from '../einvoicing/regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../einvoicing/regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from '../einvoicing/regimes/do/dgii-schema-validator.service';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { PosSale } from './entities/pos-sale.entity';
 import { posReturnAsInvoice, posSaleAsInvoice, settlementOf } from './pos-sale-fiscal-document';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 
@@ -49,8 +50,8 @@ describe('a till sale as its e-CF', () => {
 
   it('settles each tender net of change, and dates the sale in the tenant’s zone', () => {
     expect(settlementOf(sale())).toEqual([
-      { method: PaymentMethod.CASH, amount: 498 },
-      { method: PaymentMethod.CREDIT_CARD, amount: 300 },
+      { method: 'CASH', amount: 498 },
+      { method: 'CREDIT_CARD', amount: 300 },
     ]);
     const invoice = posSaleAsInvoice(sale(), 'America/Santo_Domingo');
     expect(invoice.issueDate).toBe('2026-12-10');
@@ -80,11 +81,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [
-        { rate: '18.00', in_force: true },
-        { rate: '16.00', in_force: true },
-        { rate: '0.00', in_force: true },
-      ]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never,
@@ -116,6 +113,67 @@ describe('a till sale as its e-CF', () => {
     expect(xml).toContain('<MontoTotal>798.00</MontoTotal>');
   });
 
+  // Audit 2026-11-07, INV-04: a discount granted at the till travels as the line's discount, so the
+  // item's amount and the ITBIS the DGII recomputes from it are what the ticket charged.
+  it('carries a line discount as DescuentoMonto, and the XSD accepts it', async () => {
+    const organization = {
+      id: 'org-1',
+      legalName: 'Colmado La Esquina SRL',
+      taxId: '131190316',
+      address: 'Calle Duarte 12',
+      timezone: 'America/Santo_Domingo',
+      country: 'DO',
+      fiscalProfile: { tipoIngreso: '01' },
+    };
+    const manager = {
+      findOne: jest.fn(async (entity: unknown) => {
+        const name = typeof entity === 'function' ? entity.name : String(entity);
+        if (name === 'Organization') return organization;
+        if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
+        return null;
+      }),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
+    } as unknown as EntityManager;
+    const adapter = new DgiiRegimeAdapter(
+      {} as never,
+      {} as never,
+      new EcfXmlBuilderService(),
+      new EcfValidatorService(),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      new DgiiSchemaValidatorService(),
+    );
+    // Two bags of coffee at 250.00 with 50.00 off: 450.00 taxed, 81.00 of ITBIS.
+    const discounted = sale({
+      items: [
+        { productId: 'p1', productName: 'Café molido 1 lb', price: 250, quantity: 2, taxRate: 0.18, discountAmount: 50, lineSubtotal: 450, lineTax: 81 },
+        { productId: 'p2', productName: 'Plátano', price: 15, quantity: 6, taxRate: 0, lineSubtotal: 90, lineTax: 0 },
+      ],
+      subtotal: 540,
+      discountTotal: 50,
+      tax: 81,
+      total: 621,
+      payments: [{ method: 'cash', amount: 621 }],
+      amountTendered: 621,
+      changeDue: 0,
+    } as Partial<PosSale>);
+
+    const invoice = posSaleAsInvoice(discounted, 'America/Santo_Domingo');
+    expect(invoice.lineItems.map((line) => line.discountAmount)).toEqual([50, 0]);
+
+    const built = await adapter.build({ invoice, settlement: settlementOf(discounted), organizationId: 'org-1', manager, attempt: 1 });
+    const xml = built.payload;
+    expect(xml).toContain('<DescuentoMonto>50.00</DescuentoMonto>');
+    expect(xml).toMatch(/<TipoSubDescuento>\$<\/TipoSubDescuento>\s*<MontoSubDescuento>50\.00<\/MontoSubDescuento>/);
+    expect(xml).toContain('<MontoItem>450.00</MontoItem>');
+    expect(xml).toContain('<MontoGravadoTotal>450.00</MontoGravadoTotal>');
+    expect(xml).toContain('<TotalITBIS>81.00</TotalITBIS>');
+    expect(xml).toContain('<MontoTotal>621.00</MontoTotal>');
+  });
+
   /**
    * QA-06 (QA 19-dic-2026): the till's E310000000003, to Comercial Alfa SRL, was refused on every
    * attempt — «the range has no expiry date» — although its range had one: the sale never stored
@@ -133,7 +191,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [{ rate: '18.00', in_force: true }, { rate: '16.00', in_force: true }, { rate: '0.00', in_force: true }]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never, {} as never, new EcfXmlBuilderService(), new EcfValidatorService(),
@@ -178,11 +236,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [
-        { rate: '18.00', in_force: true },
-        { rate: '16.00', in_force: true },
-        { rate: '0.00', in_force: true },
-      ]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = () =>
       new DgiiRegimeAdapter(
@@ -271,6 +325,35 @@ describe('a till sale as its e-CF', () => {
       expect(xml).toContain('<IndicadorNotaCredito>1</IndicadorNotaCredito>');
       expect(xml).not.toContain('<TotalITBIS>');
       expect(xml).toContain('<MontoTotal>250.00</MontoTotal>');
+    });
+
+    it('a return of discounted units credits what was paid for them, with their part of the discount (INV-04)', async () => {
+      const built = await adapter().build({
+        invoice: posReturnAsInvoice(
+          saleReturn({
+            items: [
+              {
+                lineIndex: 0, productId: 'p1', productName: 'Café molido 1 lb', price: 250, quantity: 1, taxRate: 0.18,
+                discountAmount: 25, lineSubtotal: 225, lineTax: 40.5,
+              },
+            ],
+            subtotal: 225,
+            tax: 40.5,
+            total: 265.5,
+          }),
+          sale(),
+          'America/Santo_Domingo',
+        ),
+        modifies,
+        organizationId: 'org-1',
+        manager,
+        attempt: 1,
+      });
+      const xml = built.payload;
+      expect(xml).toContain('<DescuentoMonto>25.00</DescuentoMonto>');
+      expect(xml).toContain('<MontoItem>225.00</MontoItem>');
+      expect(xml).toContain('<TotalITBIS>40.50</TotalITBIS>');
+      expect(xml).toContain('<MontoTotal>265.50</MontoTotal>');
     });
 
     it('a whole return annuls the E32 (CodigoModificacion 1)', async () => {

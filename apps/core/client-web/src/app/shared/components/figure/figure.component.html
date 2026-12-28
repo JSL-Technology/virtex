@@ -1,0 +1,44 @@
+<div class="fg" [class.fg--bare]="bare()">
+  @if (!valueOnly()) {
+    <a class="fg__label" [appRecordLink]="link()">{{ labelKey() | translate }}</a>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <span class="fg__skeleton" role="status">
+        <span class="sr-only">{{ 'common.loading' | translate }}</span>
+      </span>
+    }
+    @case ('failed') {
+      <p class="fg__note">{{ 'window_reads.unknown_short' | translate }}</p>
+    }
+    @default {
+      <p class="fg__value">
+        @if (value()) {
+          {{ value() }}
+        } @else {
+          <span aria-hidden="true">—</span>
+          <span class="sr-only">{{ 'common.figure_unavailable' | translate }}</span>
+        }
+      </p>
+      @if (note()) {
+        <p class="fg__note">{{ note() }}</p>
+      }
+      @if (change() !== null && changeKey(); as versus) {
+        <p class="fg__change" [class.fg__change--down]="!rises()">
+          <lucide-icon [img]="rises() ? UpIcon : DownIcon" size="14" aria-hidden="true"></lucide-icon>
+          <span>{{ change() | vxPercent: '1.0-1' }} {{ versus | translate }}</span>
+        </p>
+      }
+      @if (warningKey(); as warning) {
+        <p class="fg__warning">
+          <lucide-icon [img]="WarningIcon" size="14" aria-hidden="true"></lucide-icon>
+          <span>{{ warning | translate }}</span>
+        </p>
+      }
+    }
+  }
+  @if (!valueOnly() && descriptionKey(); as description) {
+    <p class="fg__description">{{ description | translate }}</p>
+  }
+</div>

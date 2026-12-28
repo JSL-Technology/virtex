@@ -3,31 +3,28 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
-  ValidateNested,
-} from 'class-validator';
-import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
+  ValidateNested } from 'class-validator';
+import { IsIsoDate, IsIsoMonth } from '../../common/validators/formats';
+import { IsPriceLevel } from '../price-level';
 
 /** One month of an index, as a person or a file states it. */
 export class PriceIndexEntryDto {
   /** `2026-03`. */
-  @Matches(ISO_MONTH_PATTERN, { message: 'validation.price_indices.period_format' })
+  @IsIsoMonth()
   period: string;
 
   /**
    * The level as published, as decimal TEXT (`"7694.0072"`): a JSON number cannot carry every
    * digit of a long-running index, and the coefficient it divides into must be exact.
    */
-  @IsString({ message: 'validation.price_indices.value_format' })
-  @Matches(/^(?:0|[1-9]\d{0,19})(?:\.\d{1,10})?$/, { message: 'validation.price_indices.value_format' })
+  @IsPriceLevel()
   value: string;
 
   @IsOptional()
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   publishedOn?: string;
 
   /** The publication it was read from. */
@@ -48,9 +45,9 @@ export class RecordPriceIndexValuesDto {
 }
 
 export class PriceIndexRangeQueryDto {
-  @Matches(ISO_MONTH_PATTERN, { message: 'validation.price_indices.period_format' })
+  @IsIsoMonth()
   from: string;
 
-  @Matches(ISO_MONTH_PATTERN, { message: 'validation.price_indices.period_format' })
+  @IsIsoMonth()
   to: string;
 }

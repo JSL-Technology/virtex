@@ -19,7 +19,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     withheldOn: '2026-08-20',
     incomeTaxWithheld: 0,
     taxWithheld: 54,
-    method: 'TRANSFER',
+    method: 'BANK_TRANSFER',
     reference: null,
     bankName: null,
     ...overrides,
@@ -46,6 +46,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => withholdings,
+    generalTaxRate: async () => 0.18,
   });
 
   const line = (overrides: Partial<ReturnSalesLine> = {}): ReturnSalesLine => ({

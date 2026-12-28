@@ -1,6 +1,6 @@
 ---
 title: Bills and orders that arrive by e-mail
-route: /settings/integrations
+opens: settings_integrations
 ---
 
 ## The addresses

@@ -1,23 +1,18 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { KeyValuePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, RefreshCw, Sparkles, FlaskConical } from 'lucide-angular';
-import { Subscription, timer } from 'rxjs';
 import { FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, CashflowItemKind, CashflowItemSort } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { CashflowChartComponent } from './cashflow-chart.component';
-import {
-  AiReport,
-  CashflowDocument,
-  CashflowOverview,
-  CashflowScenarioInput,
-  CashflowScenarioResult,
-  CashflowService,
-} from './cashflow.service';
+import { AiReport, CashflowDocument, CashflowOverview, CashflowScenarioInput, CashflowScenarioResult, CashflowService, CashflowMetrics, CashflowProjection } from './cashflow.service';
 import { AiService } from '../data/ai.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const POLL_MS = 5000;
 const pending = (status: string | undefined | null) => status === 'QUEUED' || status === 'RUNNING';
@@ -34,7 +29,7 @@ const pending = (status: string | undefined | null) => status === 'QUEUED' || st
 @Component({
   selector: 'app-cashflow-page',
   standalone: true,
-  imports: [VxNumberInputDirective, FormsModule, KeyValuePipe, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, CashflowChartComponent],
+  imports: [PageShellComponent, NonePipe, VxNumberInputDirective, FormsModule, KeyValuePipe, TranslatePipe, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, CashflowChartComponent],
   templateUrl: './cashflow.page.html',
   styleUrl: './cashflow.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,37 +37,59 @@ const pending = (status: string | undefined | null) => status === 'QUEUED' || st
 export class CashflowPage implements OnInit {
   private readonly api = inject(CashflowService);
   private readonly notifications = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly RefreshIcon = RefreshCw;
   protected readonly PlanIcon = Sparkles;
   protected readonly ScenarioIcon = FlaskConical;
   protected readonly k = composeKey;
 
-  readonly overview = signal<CashflowOverview | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  /** While anything is being computed or written, each read looks again every few seconds. */
+  protected readonly overviewRead = refreshable(() => this.api.overview(), {
+    failed: 'ai.cashflow.load_failed',
+    answered: ({ projection }) => {
+      if (projection) this.documentsRead.load();
+    },
+    again: (): number | false => this.runInProgress() && POLL_MS,
+  });
+  readonly overview = computed<CashflowOverview | null>(() => this.overviewRead.value() ?? null);
   readonly refreshing = signal(false);
 
-  readonly docKind = signal<'RECEIVABLE' | 'PAYABLE'>('RECEIVABLE');
-  readonly docSort = signal<'risk' | 'amount' | 'expected'>('risk');
-  readonly documents = signal<CashflowDocument[]>([]);
-  readonly documentsTotal = signal(0);
+  readonly docKind = signal<CashflowItemKind>('RECEIVABLE');
+  readonly docSort = signal<CashflowItemSort>('risk');
+  protected readonly documentsRead = refreshable(() => this.api.documents(this.docKind(), this.docSort(), 25));
+  readonly documents = computed<CashflowDocument[]>(() => this.documentsRead.value()?.items ?? []);
+  readonly documentsTotal = computed(() => this.documentsRead.value()?.total ?? 0);
 
-  readonly plan = signal<AiReport | null>(null);
+  protected readonly planRead = refreshable(() => this.api.plan(), { again: (plan) => pending(plan?.status) && POLL_MS });
+  readonly plan = computed<AiReport | null>(() => this.planRead.value() ?? null);
 
   readonly scenarioInput = signal<CashflowScenarioInput>({ salesChange: 0, collectionDelayDays: 0, extraMonthlyExpense: 0, oneOffAmount: 0, oneOffDay: 0 });
-  readonly scenarioResult = signal<CashflowScenarioResult | null>(null);
-  readonly scenarioRunning = signal(false);
+  private readonly scenarioRun = signal<string | null>(null);
+  private readonly scenarioRead = refreshable(() => this.api.scenario(this.scenarioRun()!), {
+    answered: ({ run }) => {
+      if (run.status === 'FAILED') this.notifications.showError('ai.cashflow.scenario_failed');
+    },
+    again: ({ run }) => pending(run.status) && POLL_MS,
+  });
+  readonly scenarioResult = computed<CashflowScenarioResult | null>(() => this.scenarioRead.value() ?? null);
+  private readonly scenarioSending = signal(false);
+  readonly scenarioRunning = computed<boolean>(() => this.scenarioSending() || pending(this.scenarioResult()?.run.status));
   /** The scenario against the projection, in words; asked for once the scenario has run. */
-  readonly scenarioNarrative = signal<AiReport | null>(null);
+  private readonly narrativeRead = refreshable(() => this.api.scenarioNarrative(this.scenarioRun()!), {
+    again: (report) => pending(report?.status) && POLL_MS,
+  });
+  readonly scenarioNarrative = computed<AiReport | null>(() => this.narrativeRead.value() ?? null);
 
-  readonly projection = computed(() => this.overview()?.projection ?? null);
-  readonly metrics = computed(() => this.projection()?.metrics ?? null);
+  readonly projection = computed<CashflowProjection | null>(() => this.overview()?.projection ?? null);
+  readonly metrics = computed<CashflowMetrics | null>(() => this.projection()?.metrics ?? null);
   readonly currency = computed(() => this.projection()?.baseCurrency ?? null);
+  protected readonly engineOnlineRead = refreshable(() => this.aiStatus.status());
   /** False when the analytics engine is stopped: a queued projection will not move (QA R3-M08). */
-  readonly engineOnline = signal(true);
-  readonly runInProgress = computed(() => this.engineOnline() && pending(this.overview()?.latest?.status));
+  readonly engineOnline = computed(() => {
+    const status = this.engineOnlineRead.value();
+    return status === undefined ? true : status.engine?.online !== false;
+  });
+  readonly runInProgress = computed<boolean>(() => this.engineOnline() && pending(this.overview()?.latest?.status));
   private readonly aiStatus = inject(AiService);
   readonly risk = computed<'high' | 'medium' | 'low'>(() => {
     const p = this.metrics()?.shortfallProbability ?? 0;
@@ -80,29 +97,10 @@ export class CashflowPage implements OnInit {
   });
   readonly scenarioMetrics = computed(() => this.scenarioResult()?.scenario?.metrics ?? null);
 
-  private polling: Subscription | null = null;
-
   ngOnInit(): void {
-    this.load();
-    this.loadPlan();
-    this.aiStatus.status().subscribe({ next: (status) => this.engineOnline.set(status.engine?.online !== false), error: () => undefined });
-    this.destroyRef.onDestroy(() => this.polling?.unsubscribe());
-  }
-
-  load(): void {
-    this.api.overview().subscribe({
-      next: (overview) => {
-        this.overview.set(overview);
-        this.loading.set(false);
-        this.error.set(null);
-        if (overview.projection) this.loadDocuments();
-        this.schedulePoll();
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.error.set(this.notifications.httpErrorMessage(err, 'ai.cashflow.load_failed'));
-      },
-    });
+    this.overviewRead.load();
+    this.planRead.load();
+    this.engineOnlineRead.load();
   }
 
   refresh(): void {
@@ -110,8 +108,7 @@ export class CashflowPage implements OnInit {
     this.api.refresh(this.metrics()?.threshold ?? 0).subscribe({
       next: (run) => {
         this.refreshing.set(false);
-        this.overview.update((overview) => ({ latest: run, projection: overview?.projection ?? null }));
-        this.schedulePoll();
+        this.overviewRead.set({ latest: run, projection: this.projection() });
       },
       error: (err) => {
         this.refreshing.set(false);
@@ -120,31 +117,20 @@ export class CashflowPage implements OnInit {
     });
   }
 
-  setDocKind(kind: 'RECEIVABLE' | 'PAYABLE'): void {
+  setDocKind(kind: CashflowItemKind): void {
     this.docKind.set(kind);
-    this.loadDocuments();
+    this.documentsRead.load();
   }
 
-  setDocSort(sort: 'risk' | 'amount' | 'expected'): void {
+  setDocSort(sort: CashflowItemSort): void {
     this.docSort.set(sort);
-    this.loadDocuments();
-  }
-
-  loadDocuments(): void {
-    this.api.documents(this.docKind(), this.docSort(), 25).subscribe({
-      next: (page) => {
-        this.documents.set(page.items);
-        this.documentsTotal.set(page.total);
-      },
-      error: () => this.documents.set([]),
-    });
+    this.documentsRead.load();
   }
 
   requestPlan(): void {
     this.api.requestPlan().subscribe({
       next: (report) => {
-        this.plan.set(report);
-        this.schedulePoll();
+        this.planRead.set(report);
       },
       error: (err) => this.notifications.showHttpError(err, 'ai.cashflow.plan_failed'),
     });
@@ -159,15 +145,16 @@ export class CashflowPage implements OnInit {
     const input = this.scenarioInput();
     // The form asks for a percentage; the API takes a fraction.
     const payload: CashflowScenarioInput = { ...input, salesChange: (input.salesChange ?? 0) / 100 };
-    this.scenarioRunning.set(true);
+    this.scenarioSending.set(true);
     this.api.runScenario(payload, this.metrics()?.threshold ?? 0).subscribe({
       next: (run) => {
-        this.scenarioResult.set({ run, scenario: null, baseline: this.projection() });
-        this.scenarioNarrative.set(null);
-        this.schedulePoll();
+        this.scenarioSending.set(false);
+        this.scenarioRun.set(run.id);
+        this.scenarioRead.set({ run, scenario: null, baseline: this.projection() });
+        this.narrativeRead.clear();
       },
       error: (err) => {
-        this.scenarioRunning.set(false);
+        this.scenarioSending.set(false);
         this.notifications.showHttpError(err, 'ai.cashflow.scenario_failed');
       },
     });
@@ -178,8 +165,7 @@ export class CashflowPage implements OnInit {
     if (!run || run.status !== 'SUCCEEDED') return;
     this.api.requestScenarioNarrative(run.id).subscribe({
       next: (report) => {
-        this.scenarioNarrative.set(report);
-        this.schedulePoll();
+        this.narrativeRead.set(report);
       },
       error: (err) => this.notifications.showHttpError(err, 'ai.cashflow.scenario.explain_failed'),
     });
@@ -187,53 +173,5 @@ export class CashflowPage implements OnInit {
 
   delta(scenario: number | undefined, baseline: number | undefined): number | null {
     return scenario === undefined || baseline === undefined ? null : scenario - baseline;
-  }
-
-  private loadPlan(): void {
-    this.api.plan().subscribe({
-      next: (report) => {
-        this.plan.set(report);
-        this.schedulePoll();
-      },
-      error: () => this.plan.set(null),
-    });
-  }
-
-  /** While anything is being computed or written, look again every few seconds; stop when done. */
-  private schedulePoll(): void {
-    const waiting =
-      this.runInProgress() ||
-      pending(this.plan()?.status) ||
-      pending(this.scenarioResult()?.run.status) ||
-      pending(this.scenarioNarrative()?.status);
-    this.polling?.unsubscribe();
-    if (!waiting) return;
-    this.polling = timer(POLL_MS).subscribe(() => {
-      if (this.runInProgress()) this.load();
-      if (pending(this.plan()?.status)) this.loadPlan();
-      const narrative = this.scenarioNarrative();
-      const scenarioRun = this.scenarioResult()?.run;
-      if (narrative && scenarioRun && pending(narrative.status)) {
-        this.api.scenarioNarrative(scenarioRun.id).subscribe({
-          next: (report) => {
-            this.scenarioNarrative.set(report);
-            this.schedulePoll();
-          },
-          error: () => undefined,
-        });
-      }
-      const scenario = this.scenarioResult();
-      if (scenario && pending(scenario.run.status)) {
-        this.api.scenario(scenario.run.id).subscribe({
-          next: (result) => {
-            this.scenarioResult.set(result);
-            this.scenarioRunning.set(pending(result.run.status));
-            if (result.run.status === 'FAILED') this.notifications.showError('ai.cashflow.scenario_failed');
-            this.schedulePoll();
-          },
-          error: () => this.scenarioRunning.set(false),
-        });
-      }
-    });
   }
 }

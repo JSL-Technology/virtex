@@ -34,7 +34,6 @@ type PageSlot = number | typeof GAP;
   templateUrl: './pager.component.html',
   styleUrls: ['./pager.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-pager' },
 })
 export class VxPagerComponent {
   /** One-based, like the page number a person says out loud. */

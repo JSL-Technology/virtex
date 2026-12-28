@@ -9,6 +9,9 @@ import {
   MaxLength,
 } from 'class-validator';
 
+/** A month of a busy account; each match may have an entry of its own to reverse. */
+const MAX_UNMATCHED_AT_ONCE = 2000;
+
 /**
  * Clear a group of statement lines against a group of ledger lines.
  *
@@ -38,4 +41,13 @@ export class ConfirmMatchDto {
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   notes?: string;
+}
+
+/** The matches one action made, to take back that action and nothing else. */
+export class UnmatchManyDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'validation.constraints.array_min_size|{"min":1}' })
+  @ArrayMaxSize(MAX_UNMATCHED_AT_ONCE, { message: `validation.constraints.array_max_size|{"max":${MAX_UNMATCHED_AT_ONCE}}` })
+  @IsUUID('4', { each: true })
+  matchIds: string[];
 }

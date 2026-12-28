@@ -1,4 +1,4 @@
-import type { BillingPeriod } from '../saas/enums/billing-period.enum';
+import type { BillingManager, BillingPeriod } from '@virtex/shared/types';
 
 /** What a person asked for when they chose a plan inside the product. */
 export interface StartPlanChangeRequest {
@@ -83,13 +83,6 @@ export interface BillingPaymentMethod {
   expYear: number;
 }
 
-/**
- * Who manages a subscription: the payment provider; the platform itself (a plan granted, a trial,
- * a subscription recorded before the provider was connected), with no card to change; or the
- * parent company it is billed through, whose billing this company can see but not manage.
- */
-export type BillingManager = 'provider' | 'platform' | 'parent_organization';
-
 export interface BillingSubscription {
   status: string;
   currentPeriodEnd: string | null;
@@ -104,7 +97,7 @@ export interface BillingOverview {
     monthlyPrice: number | null;
     /** ISO 4217 the tenant is actually billed in. */
     currency: string;
-    /** Minor units per unit of `currency` (1 for CLP/PYG, 100 otherwise). */
+    /** How many of the units of the price make one of `currency` (`billed-units.ts`). */
     minorUnits: number;
   } | null;
   subscription: BillingSubscription | null;
@@ -119,8 +112,10 @@ export interface BillingInvoice {
   date: string;
   /** The provider's own line description; `null` when it has none, and the screen words one. */
   description: string | null;
+  /** In the provider's units: `minorUnits` of them make one of `currency`. */
   amount: number;
   currency: string;
+  minorUnits: number;
   status: string;
   pdfUrl: string | null;
   hostedUrl: string | null;
@@ -154,7 +149,10 @@ export abstract class PaymentGateway {
 
   abstract getBillingOverview(organizationId: string): Promise<BillingOverview>;
 
-  /** Record a checkout the browser came back from, without waiting for the webhook. */
+  /**
+   * Record a checkout the browser came back from, without waiting for the webhook. Refuses one the
+   * provider has not settled: its answer means the plan bought is in force.
+   */
   abstract confirmOrganizationCheckout(organizationId: string, sessionId: string): Promise<BillingOverview>;
 
   /**

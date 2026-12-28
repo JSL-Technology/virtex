@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { ChoicesQueryDto } from '../common/dto/choices-query.dto';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
@@ -25,10 +26,9 @@ import { WorkflowInstancesService } from './workflow-instances.service';
 import { WorkflowTasksService } from './workflow-tasks.service';
 import { WorkflowTriggerService } from './workflow-trigger.service';
 import { WorkflowActionRegistry } from './workflow-action.registry';
-import { WorkflowDirectoryService } from './workflow-directory.service';
+import { WorkflowDirectoryService, roleHolds } from './workflow-directory.service';
 import { CUSTOM_EVENT_PREFIX, WORKFLOW_EVENT_CATALOGUE } from './events/workflow-event.catalogue';
 import {
-  AssigneeQueryDto,
   CancelInstanceDto,
   CompleteTaskDto,
   CreateWorkflowDefinitionDto,
@@ -186,44 +186,35 @@ export class WorkflowEngineController {
     };
   }
 
-  @Get('assignees')
+  @Get('assignable-roles')
   @HasPermission(PERMISSIONS.WORKFLOW_DESIGN)
-  @ApiOperation({ summary: 'Las personas y los roles de la empresa a los que se puede asignar una tarea.' })
-  async assignees(@Query() query: AssigneeQueryDto, @CurrentUser() user: AuthenticatedUser) {
-    const [users, roles, actingRoles, actingUsers, members] = await Promise.all([
-      this.directory.users(user.organizationId, query.search, query.ids),
-      this.directory.roles(user.organizationId),
-      this.directory.rolesWithPermission(user.organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
-      this.directory.userIdsWithPermission(user.organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
-      this.directory.roleMemberCounts(user.organizationId),
-    ]);
-    const acting = new Set(actingUsers);
-    // Who can actually answer a task travels with each option, so the picker can say «this role
-    // cannot answer tasks» at the moment of choosing rather than after the run stalls.
-    return {
-      users: users.map(({ id, name, email }) => ({ id, name, email, canAct: acting.has(id) })),
-      roles: roles.map((role) => ({ ...role, canAct: actingRoles.has(role.id), members: members.get(role.id) ?? 0 })),
-    };
+  @ApiOperation({ summary: 'Los roles de la empresa a los que se puede asignar una tarea, y si pueden responderla.' })
+  async assignableRoles(@CurrentUser() user: AuthenticatedUser) {
+    const roles = await this.directory.roles(user.organizationId);
+    return roles.map((role) => ({
+      id: role.id,
+      name: role.name,
+      isSystem: role.isSystem,
+      canAct: roleHolds(role, PERMISSIONS.WORKFLOW_TASK_ACT),
+      members: role.members,
+    }));
   }
 
   /**
-   * The company's people, for a «person» field in a start form or a task form.
-   *
-   * Starting a run or answering a task can ask for a person (who receives the goods, who signs
-   * off next), and the people filling those forms hold RUN or ACT, not DESIGN — so the full
-   * assignee catalogue, which also lists roles, stays a designer's tool and this narrower read
-   * accepts any workflow grant. Only active members of the caller's own company, name and email.
+   * The company's people, for a field that asks for one: whoever a task is assigned to in the
+   * designer, or the «person» field of a start or task form (who receives the goods, who signs off
+   * next). The people filling those forms hold RUN or ACT, not DESIGN, so any workflow grant may
+   * read it. Only active members of the caller's own company.
    */
-  @Get('people')
+  @Get('people/choices')
   @AuthenticatedOnly('Any workflow grant may read; checked in the handler because grants are any-of here.')
   @ApiOperation({ summary: 'Personas de la empresa, para un campo «persona» de un formulario de proceso.' })
-  async people(@Query() query: AssigneeQueryDto, @CurrentUser() user: AuthenticatedUser) {
+  async people(@Query() query: ChoicesQueryDto, @CurrentUser() user: AuthenticatedUser) {
     const grants = [PERMISSIONS.WORKFLOW_VIEW, PERMISSIONS.WORKFLOW_RUN, PERMISSIONS.WORKFLOW_TASK_ACT, PERMISSIONS.WORKFLOW_DESIGN];
     if (!grants.some((grant) => hasPermission(user.permissions ?? [], [grant]))) {
       throw new ForbiddenError('workflow_engine.no_access');
     }
-    const users = await this.directory.users(user.organizationId, query.search, query.ids);
-    return users.map(({ id, name, email }) => ({ id, name, email }));
+    return this.directory.people(user.organizationId, query);
   }
 
   // ── Instances ────────────────────────────────────────────────────────────────

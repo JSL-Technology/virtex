@@ -6,22 +6,20 @@ import {
     IsSupportedCountry,
     IsTaxIdValidForCountry,
 } from '../../common/validators/fiscal-profile.validator';
-import { TaxpayerKind } from '../../markets';
-import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
+import { IsE164PhoneNumber, IsEmailAddress } from '../../common/validators/formats';
 import {
-    IsString,
-    IsNotEmpty,
-    IsEmail,
-    IsEnum,
-    MinLength,
-    MaxLength,
-    Matches,
-    IsOptional,
-    IsUUID,
+  IsString,
+  IsNotEmpty,
+  IsEnum,
+  MinLength,
+  MaxLength,
+  IsOptional,
+  IsUUID,
 } from 'class-validator';
-import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_POLICY_REGEX, PASSWORD_POLICY_MESSAGE } from './password-policy';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { IsNewPassword } from '../../common/validators/passwords.validator';
+import { AsIndustry } from '../../common/transformers/industry.transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { CompanySize, Industry, TaxpayerKind } from '@virtex/shared/types';
 
 export class RegisterUserDto {
 
@@ -121,34 +119,28 @@ export class RegisterUserDto {
 
     @ApiProperty({ example: 'john.doe@example.com', description: 'User Email' })
     // Canonicalised (trim + lowercase) so the address stored here is the same one login,
-    // recovery and the "already a customer, add a company" reuse path look up — see NormalizeEmail.
-    @NormalizeEmail()
-    @IsEmail({}, { message: 'validation.register_user.email_address_not_valid' })
+    // recovery and the "already a customer, add a company" reuse path look up — see IsEmailAddress.
+    @IsEmailAddress()
     @IsNotEmpty({ message: 'validation.register_user.email_address_cannot_empty' })
-    @MaxLength(254, { message: 'validation.register_user.email_cannot_longer_than_254_characters' })
     email: string;
 
-    @ApiProperty({ example: 'StrongP@ssw0rd', description: 'User Password' })
-    @IsNotEmpty({ message: 'validation.register_user.password_cannot_empty' })
-    @IsString({ message: 'validation.register_user.password_must_text' })
-    @MinLength(PASSWORD_MIN_LENGTH, { message: `La contraseña debe tener al menos ${PASSWORD_MIN_LENGTH} caracteres.` })
-    @MaxLength(PASSWORD_MAX_LENGTH, { message: `La contraseña no puede tener más de ${PASSWORD_MAX_LENGTH} caracteres.` })
-    @Matches(PASSWORD_POLICY_REGEX, { message: PASSWORD_POLICY_MESSAGE })
+    @IsNewPassword()
     password: string;
 
     @IsRecaptchaToken()
     recaptchaToken: string;
 
     // Added fields for provisioning
-    @ApiProperty({ example: 'technology', description: 'Industry', required: false })
-    @IsString()
+    @ApiProperty({ enum: Industry, required: false })
+    @AsIndustry()
+    @IsEnum(Industry)
     @IsOptional()
-    industry?: string;
+    industry?: Industry;
 
-    @ApiProperty({ example: '1-10', description: 'Company Size', required: false })
-    @IsString()
+    @ApiProperty({ enum: CompanySize, required: false })
+    @IsEnum(CompanySize)
     @IsOptional()
-    companySize?: string;
+    companySize?: CompanySize;
 
     /**
      * The fiscal address, structured.
@@ -197,7 +189,6 @@ export class RegisterUserDto {
     @ApiProperty({ example: '+18090000000', description: 'User phone in E.164 format', required: false })
     @IsOptional()
     @IsString()
-    @NormalizePhone()
     @IsE164PhoneNumber({ message: 'validation.register_user.phone_must_international_164_format_example' })
     phone?: string;
 

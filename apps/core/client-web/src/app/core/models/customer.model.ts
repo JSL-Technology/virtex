@@ -1,3 +1,5 @@
+import type { CustomerStatusValue } from '@virtex/shared/types';
+
 // app/core/models/customer.model.ts
 export interface Customer {
   id: string;
@@ -5,7 +7,7 @@ export interface Customer {
   /** The company's «Consumidor final»: seeded with the company, never deleted. */
   isFinalConsumer?: boolean;
   /** `INACTIVE` is what a customer documents still name becomes instead of being deleted (QA A-08). */
-  status?: 'LEAD' | 'ACTIVE' | 'INACTIVE' | 'ON_HOLD';
+  status?: CustomerStatusValue;
   contactPerson?: string;
   email: string;
   phone: string;
@@ -48,7 +50,6 @@ export interface Customer {
   priceListId?: string | null;
   /** Whether the company's automatic payment reminders go to this customer. */
   automaticReminders?: boolean;
-  totalBilled: number;
   createdAt: Date;
   updatedAt: Date;
   organizationId: string;

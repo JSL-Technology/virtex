@@ -1,3 +1,4 @@
+import type { LucideIconData } from 'lucide-angular';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
@@ -14,7 +15,7 @@ import { pathWithoutOrganization } from '../tenancy/organization-url';
 export interface PanelEntry {
   readonly path: string;
   readonly labelKey: string;
-  readonly icon: unknown;
+  readonly icon: LucideIconData;
 }
 
 /** One of the four fixed groups, with the entries this seat may actually open. */

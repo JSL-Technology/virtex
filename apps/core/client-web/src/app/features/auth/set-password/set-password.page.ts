@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../core/services/auth';
 import { NotificationService } from '../../../core/services/notification';
@@ -16,16 +16,9 @@ import { AuthInputComponent } from '../components/auth-input/auth-input.componen
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 import { BrandLogo } from '../../../shared/components/brand-logo/brand-logo';
-// H4 FIX: single source of truth for password rules, mirrored from the backend policy
-// (min 12 / max 72 / upper + lower + (digit OR symbol)). Removes the divergent local validator.
-import { strongPasswordValidator } from '../../../shared/validators/password.validator';
+import { passwordErrorKey, samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-
-const passwordMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const password = group.get('password')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return password && confirm && password !== confirm ? { passwordMismatch: true } : null;
-};
+import { Arrival } from '../../../core/navigation/arrival';
 
 @Component({
   selector: 'app-set-password',
@@ -54,7 +47,7 @@ export class SetPasswordPage implements OnInit {
   private readonly translate = inject(TranslateService);
   private fb = inject(FormBuilder);
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  private readonly arrival = inject(Arrival);
   private authService = inject(AuthService);
   private recaptchaV3Service = inject(ReCaptchaV3Service);
   private readonly notifications = inject(NotificationService);
@@ -68,20 +61,12 @@ export class SetPasswordPage implements OnInit {
   token: string | null = null;
 
   ngOnInit(): void {
-    // H-02 FIX: Read invitation token from URL fragment (#token=...) — fragments are
-    // never sent to the server or logged by reverse proxies (RFC 3986 §3.5; CWE-598).
-    const hash = window.location.hash;
-    this.token = hash.startsWith('#token=') ? decodeURIComponent(hash.slice('#token='.length)) : null;
-
-    if (this.token) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-    }
-    
+    this.token = this.arrival.takeToken();
     this.setPasswordForm = this.fb.group({
       passwordGroup: this.fb.group({
         password: ['', [Validators.required, strongPasswordValidator()]],
         confirmPassword: ['', Validators.required],
-      }, { validators: passwordMatchValidator })
+      }, { validators: samePasswordValidator('password', 'confirmPassword') })
     });
 
     if (this.token) {
@@ -95,17 +80,7 @@ export class SetPasswordPage implements OnInit {
   }
 
   getErrorMessage(controlName: string): string {
-     const control = this.setPasswordForm.get(controlName);
-     if (control?.touched && control.errors) {
-         if (control.errors['required']) return 'register.errors.required';
-         if (control.errors['minlength']) return 'register.errors.password_length';
-         // The strong-password rule's own codes were never mapped, so a weak password left the
-         // button disabled with nothing on screen saying why (QA M-02). The checklist below the
-         // field names each rule; this line says that one of them is not met yet.
-         const unmet = ['minLength', 'maxLength', 'missingUppercase', 'missingLowercase', 'missingNumberOrSpecial', 'strongPassword'];
-         if (unmet.some((code) => control.errors?.[code])) return 'auth.set_password.password_requirements_unmet';
-     }
-     return '';
+    return passwordErrorKey(this.setPasswordForm.get(controlName));
   }
 
   onSubmit() {

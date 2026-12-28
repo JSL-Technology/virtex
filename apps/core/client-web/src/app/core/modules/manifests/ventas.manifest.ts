@@ -84,6 +84,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       path: 'quotes/:id/edit',
       kind: WindowKind.DRAFT,
       permission: 'invoices:view',
+      editPermission: 'invoices:create',
       titleKey: 'page_titles.quote',
       icon: 'FileText',
       entityKeyFn: (p) => `ventas:quote:${p['id']}`,
@@ -96,6 +97,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       path: 'collections',
       kind: WindowKind.LIST,
       permission: 'collections:view',
+      alsoNeeds: ['accounts_receivable:view'],
       titleKey: 'page_titles.collections',
       icon: 'PhoneCall',
       entityKeyFn: () => 'ventas:collections',
@@ -143,7 +145,8 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'contacts/customers/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'customers:edit',
+      permission: 'customers:view',
+      editPermission: 'customers:edit',
       titleKey: 'page_titles.customer_edit',
       icon: 'UserCog',
       entityKeyFn: (p) => `ventas:customer:${p['id']}`,
@@ -171,7 +174,8 @@ export const VENTAS_MODULE: ModuleManifest = {
     {
       path: 'masters/price-lists/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'price_lists:edit',
+      permission: 'price_lists:view',
+      editPermission: 'price_lists:edit',
       titleKey: 'page_titles.price_list_edit',
       icon: 'Tag',
       entityKeyFn: (p) => `ventas:price-list:${p['id']}`,
@@ -196,7 +200,7 @@ export const VENTAS_MODULE: ModuleManifest = {
       //  sesión. Se queda en `sales/pos` para que el menú, los marcadores y las pestañas guardadas
       //  sigan llevando a algún sitio.
       path: 'sales/pos',
-      kind: WindowKind.OVERVIEW,
+      kind: WindowKind.NOTICE,
       permission: 'pos:view',
       titleKey: 'page_titles.point_of_sale',
       icon: 'Store',

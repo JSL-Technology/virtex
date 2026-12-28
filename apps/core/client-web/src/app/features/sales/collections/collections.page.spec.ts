@@ -1,3 +1,4 @@
+import { DialogService } from '../../../core/services/dialog.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -5,6 +6,7 @@ import { CollectionsPage } from './collections.page';
 import { CollectionActivity, CollectionsApiService, CollectionsWorklist, CollectionsWorklistItem } from './collections.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
+import { agreedTo, answering } from '../../../../testing/consequences';
 
 const item = (overrides: Partial<CollectionsWorklistItem> = {}): CollectionsWorklistItem => ({
   invoiceId: 'i1',
@@ -46,6 +48,7 @@ const list = (items: CollectionsWorklistItem[]): CollectionsWorklist => ({
 });
 
 describe('CollectionsPage', () => {
+  const dialog = answering();
   let fixture: ComponentFixture<CollectionsPage>;
   let page: CollectionsPage;
   let api: Record<string, jest.Mock>;
@@ -69,7 +72,8 @@ describe('CollectionsPage', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(draft ? { draft } : {}) } } },
         { provide: CollectionsApiService, useValue: api },
         { provide: NotificationService, useValue: notifications },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['collections:act']), hasPermissions: () => true, hasFeature: () => true } },
+        { provide: DialogService, useValue: dialog },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['collections:act']), hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CollectionsPage);
@@ -106,8 +110,14 @@ describe('CollectionsPage', () => {
     expect(api['compose']).toHaveBeenCalledWith('i1', 'firm');
     expect(page.message()).toContain('48,000.00');
 
-    page.send();
-    expect(api['send']).toHaveBeenCalledWith('i1', expect.objectContaining({ tone: 'firm', to: 'pagos@tardio.do', message: expect.stringContaining('48,000.00') }));
+    dialog.confirm.mockResolvedValueOnce(false);
+    await page.send();
+    expect(api['send']).not.toHaveBeenCalled();
+
+    // The question says to whom it goes before it goes.
+    await page.send();
+    expect(dialog.confirm).toHaveBeenLastCalledWith(expect.objectContaining({ messageParams: expect.objectContaining({ recipient: 'pagos@tardio.do' }) }));
+    expect(api['send']).toHaveBeenCalledWith('i1', expect.objectContaining({ tone: 'firm', to: 'pagos@tardio.do', message: expect.stringContaining('48,000.00') }), agreedTo('send_payment_reminder'));
     expect(notifications['showSuccess']).toHaveBeenCalledWith('collections.reminder_sent', { to: 'pagos@tardio.do' });
   });
 
@@ -126,8 +136,8 @@ describe('CollectionsPage', () => {
     expect(page.tone()).toBe('cordial');
     expect(page.to()).toBe('cxp@tardio.do');
 
-    page.send();
-    expect(api['send']).toHaveBeenCalledWith('i1', expect.objectContaining({ draftId: 'd1' }));
+    await page.send();
+    expect(api['send']).toHaveBeenCalledWith('i1', expect.objectContaining({ draftId: 'd1' }), agreedTo('send_payment_reminder'));
   });
 
   it('a draft to an address no longer on the customer starts from the customer’s own (TES-21)', async () => {

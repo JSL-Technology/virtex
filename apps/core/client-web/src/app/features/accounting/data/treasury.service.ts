@@ -1,8 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import type { Page } from '../../../core/api/page';
+import { StepUpShown, authorizing } from '../../../core/services/step-up-actions';
 
 /** Mirrors `BankAccountType` on the server. */
 export type BankAccountType = 'CHECKING' | 'SAVINGS' | 'CASH' | 'CREDIT_CARD';
@@ -187,11 +189,11 @@ export class TreasuryService {
 
   /** A changed name or BIC is carried by the server onto every account held at the bank. */
   updateBank(id: string, body: SaveBank): Observable<Bank> {
-    return this.http.patch<Bank>(`${this.apiUrl}/banks/${id}`, body);
+    return this.http.patch<Bank>(`${this.apiUrl}/banks/${id}`, body, authorizing('edit_bank', { bank: body.name }));
   }
 
   /** Refused while an account is held at the bank; deactivating is the alternative. */
-  removeBank(id: string): Observable<void> {
+  removeBank(id: string, consent: Consent<'delete_bank'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/banks/${id}`);
   }
 
@@ -204,7 +206,7 @@ export class TreasuryService {
   }
 
   createBankAccount(body: CreateBankAccount): Observable<BankAccount> {
-    return this.http.post<BankAccount>(`${this.apiUrl}/bank-accounts`, body);
+    return this.http.post<BankAccount>(`${this.apiUrl}/bank-accounts`, body, authorizing('create_bank_account', { own_account: body.name, account_number: body.accountNumber }));
   }
 
   /**
@@ -214,7 +216,7 @@ export class TreasuryService {
    * against both; sending them anyway would just make the form appear to accept an edit it cannot.
    */
   updateBankAccount(id: string, body: UpdateBankAccount): Observable<BankAccount> {
-    return this.http.patch<BankAccount>(`${this.apiUrl}/bank-accounts/${id}`, body);
+    return this.http.patch<BankAccount>(`${this.apiUrl}/bank-accounts/${id}`, body, authorizing('edit_bank_account', { own_account: body.name, account_number: body.accountNumber }));
   }
 
   cashPosition(asOfDate?: string): Observable<CashPosition> {
@@ -235,7 +237,7 @@ export class TreasuryService {
     return this.http.get<Page<BankTransfer>>(`${this.apiUrl}/bank-transfers`, { params });
   }
 
-  createTransfer(body: CreateBankTransfer): Observable<BankTransfer> {
-    return this.http.post<BankTransfer>(`${this.apiUrl}/bank-transfers`, body);
+  createTransfer(body: CreateBankTransfer, shown: StepUpShown<'transfer_funds'>): Observable<BankTransfer> {
+    return this.http.post<BankTransfer>(`${this.apiUrl}/bank-transfers`, body, authorizing('transfer_funds', shown));
   }
 }

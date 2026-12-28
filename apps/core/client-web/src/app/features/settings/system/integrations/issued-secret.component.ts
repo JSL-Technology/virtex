@@ -8,7 +8,7 @@ import { NotificationService } from '../../../../core/services/notification';
   standalone: true,
   imports: [TranslateModule],
   template: `
-    <p class="integration-note" role="note">{{ noteKey() | translate }}</p>
+    <p class="banner-info" role="note">{{ noteKey() | translate }}</p>
     <div class="field">
       <label [for]="inputId()">{{ labelKey() | translate }}</label>
       <div class="issued">
@@ -19,7 +19,6 @@ import { NotificationService } from '../../../../core/services/notification';
   `,
   styleUrls: ['./integrations-ui.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'integration-dialog' },
 })
 export class IssuedSecretComponent {
   private readonly notifications = inject(NotificationService);

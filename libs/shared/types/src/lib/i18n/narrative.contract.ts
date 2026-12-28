@@ -1,3 +1,4 @@
+import { isMessageKey } from './key.contract';
 import { isLocalizedName, type LocalizedName } from './localized-name.contract';
 
 /**
@@ -30,9 +31,6 @@ export interface NarrativeRef {
 
 export type NarrativeValue = string | number | boolean | null | NarrativeRef | LocalizedName;
 
-/** The shape of a catalogue key, `ledger.sales.invoice`: the one the server's messages use too. */
-export const MESSAGE_KEY_SHAPE = /^[a-z0-9][a-z0-9_]*(?:\.[a-z0-9_]+)+$/;
-
 /** How deep one narrative may nest another — a reversal of a line with a note is three. */
 export const NARRATIVE_MAX_DEPTH = 5;
 
@@ -43,8 +41,7 @@ export function isNarrativeRef(value: unknown): value is NarrativeRef {
   const params = record['params'];
   return (
     Object.keys(record).length === 2 &&
-    typeof record['key'] === 'string' &&
-    MESSAGE_KEY_SHAPE.test(record['key']) &&
+    isMessageKey(record['key']) &&
     params !== null &&
     typeof params === 'object' &&
     !Array.isArray(params)
@@ -74,7 +71,7 @@ export function renderNarrative(ref: NarrativeRef, renderer: NarrativeRenderer, 
       values[name] = nested;
     } else if (isLocalizedName(value)) {
       values[name] = renderer.name(value);
-    } else if (typeof value === 'string' && MESSAGE_KEY_SHAPE.test(value)) {
+    } else if (isMessageKey(value)) {
       values[name] = renderer.message(value, {}) ?? value;
     } else {
       values[name] = value;

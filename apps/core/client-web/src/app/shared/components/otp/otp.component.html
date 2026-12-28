@@ -1,11 +1,13 @@
 <div class="otp-container">
+    @if (showHeader) {
     <div class="otp-header">
         <h1>
-            <lucide-icon [img]="ShieldIcon" class="w-6 h-6"></lucide-icon>
+            <lucide-icon [img]="ShieldIcon"></lucide-icon>
             {{ title || ('shared.otp.title' | translate) }}
         </h1>
         <p>{{ description || ('shared.otp.description' | translate) }}</p>
     </div>
+    }
 
     <div class="otp-length-selector" *ngIf="showLengthSelector">
         <span *ngFor="let opt of selectableLengths"
@@ -30,6 +32,7 @@
                [class.success]="status()?.type === 'success'"
                [class.disabled]="inputsDisabled()"
                [disabled]="inputsDisabled()"
+               [attr.cdkFocusInitial]="i === 0 ? '' : null"
                [id]="'otp-input-' + i"
                [attr.aria-label]="'shared.otp.digit_label' | translate: { position: i + 1, total: otpValues().length }"
                [attr.aria-invalid]="inputError() || status()?.type === 'error'"
@@ -61,11 +64,11 @@
     </div>
 
     <div class="otp-buttons">
-        <button class="btn btn-secondary" type="button" (click)="clear()">
+        <button class="otp-clear" type="button" (click)="clear()">
             <lucide-icon [img]="EraserIcon" size="18"></lucide-icon>
             {{ 'shared.otp.clear' | translate }}
         </button>
-        <button class="btn btn-primary"
+        <button class="otp-verify"
                 type="button"
                 [disabled]="!canVerify()"
                 (click)="onVerify()">

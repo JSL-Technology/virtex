@@ -2,9 +2,8 @@
   titleKey="contacts.suppliers.suppliers"
   subtitleKey="contacts.suppliers.manage_your_suppliers_information"
   [count]="suppliers().length"
-  [loading]="isLoading()"
+  [read]="suppliersRead"
   [empty]="suppliers().length === 0"
-  (reload)="loadSuppliers()"
 >
   <a listActions routerLink="/contacts/suppliers/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -37,7 +36,7 @@
             <td>{{ supplier.email }}</td>
             <td>{{ supplier.phone }}</td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   *appHasPermission="'accounting:view'"
                   [routerLink]="['/accounting/partner-ledger']"
@@ -48,16 +47,16 @@
                 >
                   <lucide-icon [img]="StatementIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <a
+                <a *appHasPermission="'suppliers:edit'"
                   [routerLink]="['/contacts/suppliers', supplier.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'contacts.suppliers.edit' | translate"
                 >
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <button
+                <button *appHasPermission="'suppliers:delete'"
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   [attr.aria-label]="'contacts.suppliers.delete' | translate"
                   (click)="deleteSupplier(supplier)"
                 >

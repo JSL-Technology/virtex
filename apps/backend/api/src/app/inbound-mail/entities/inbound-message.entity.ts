@@ -1,10 +1,8 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { InboundMailPurpose, InboundMessageStatus, MailboxRefusal } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { InboundMailPurpose, InboundMailOutcome, InboundMailReview } from '../../contracts/inbound-mail/inbound-mail.contract';
-import type { UploadRefusal } from '../../common/uploads/upload-inspector';
+import type { InboundMailOutcome, InboundMailReview } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { InboundMailbox } from './inbound-mailbox.entity';
-
-export type InboundMessageStatus = 'RECEIVED' | 'PROCESSING' | 'PROCESSED' | 'NEEDS_REVIEW' | 'REJECTED' | 'FAILED' | 'DISMISSED';
 
 /** An attachment the mailbox kept: named and typed by what its bytes are, as stored. */
 export interface StoredInboundAttachment {
@@ -23,7 +21,7 @@ export interface StoredInboundAttachment {
  */
 export interface SkippedInboundAttachment {
   fileName: string;
-  reason: UploadRefusal | 'count';
+  reason: MailboxRefusal;
 }
 
 /** A message received at a company's address, and what became of it. */
@@ -78,6 +76,10 @@ export class InboundMessage {
 
   @Column({ type: 'varchar', length: 16, default: 'RECEIVED' })
   status: InboundMessageStatus;
+
+  /** What it was when somebody archived it: what undoing that returns it to. */
+  @Column({ name: 'status_before_dismissal', type: 'varchar', length: 16, nullable: true })
+  statusBeforeDismissal: InboundMessageStatus | null;
 
   /** Why it was not processed, as an i18n key. */
   @Column({ type: 'varchar', length: 120, nullable: true })

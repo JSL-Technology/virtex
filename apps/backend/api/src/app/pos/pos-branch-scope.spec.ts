@@ -2,7 +2,8 @@ import { DataSource } from 'typeorm';
 import { Reflector } from '@nestjs/core';
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, of } from 'rxjs';
-import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
+import { PosShiftStatus } from '@virtex/shared/types';
+import { PosShift } from './entities/pos-shift.entity';
 import { PosController } from './pos.controller';
 import { BranchScopeInterceptor } from '../organizations/contracts/branch-scope.interceptor';
 

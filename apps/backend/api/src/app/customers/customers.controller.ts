@@ -8,18 +8,17 @@ import {
   Param,
   Delete,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
 import { AuthenticatedUser } from '../security/principal';
-import { clampLimit } from '../common/database/search-term';
+import { PartyChoicesQueryDto } from '../common/dto/party-choices.dto';
+import { CustomerChoicesService } from './customer-choices.service';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -29,7 +28,10 @@ import { InModule } from '../shared/product-scope/product-scope';
  * Customers. The permissions existed in the catalogue and were declared on no route here.
  */
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(
+    private readonly customersService: CustomersService,
+    private readonly choices: CustomerChoicesService,
+  ) {}
 
   @Post()
   @HasPermission(PERMISSIONS.CUSTOMERS_CREATE)
@@ -39,27 +41,18 @@ export class CustomersController {
     });
   }
 
-  /**
-   * The tenant's customers, narrowed by `search` and capped by `limit`.
-   *
-   * Both parameters are optional and omitting them is the behaviour this route has always had, so
-   * the callers that want the whole list keep it. They exist for the entity pickers, which have no
-   * business downloading twenty thousand rows to show ten of them.
-   *
-   * `limit` is clamped rather than trusted: a client asking for a million rows is asking the
-   * database to do something no screen can use.
-   */
+  /** The tenant's customers. */
   @Get()
   @HasPermission(PERMISSIONS.CUSTOMERS_VIEW)
-  findAll(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('search') search?: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.customersService.findAll(user.organizationId, {
-      search,
-      limit: clampLimit(limit),
-    });
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.customersService.findAll(user.organizationId);
+  }
+
+  /** The customers a field offers, for what the customer is wanted for. */
+  @Get('choices')
+  @HasPermission(PERMISSIONS.CUSTOMERS_VIEW)
+  chooseFrom(@Query() asked: PartyChoicesQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.choices.page(user.organizationId, asked);
   }
 
   @Get(':id')

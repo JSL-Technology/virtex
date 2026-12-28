@@ -8,6 +8,9 @@ import { provideTestCountryPack } from '../../../core/api/country-pack.service.t
 import type { VendorBill } from '../../../core/services/accounts-payable';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
+import { notificationMock } from '../../../../testing/service-mocks';
+import { offerOf } from '../../../../testing/document-actions';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { VendorBillDetailPage } from './detail.page';
 
 describe('VendorBillDetailPage', () => {
@@ -15,20 +18,31 @@ describe('VendorBillDetailPage', () => {
   let httpMock: HttpTestingController;
   let address: ReplaySubject<ParamMap>;
   const dialog = { prompt: jest.fn(), confirm: jest.fn() };
-  const notifications = { showSuccess: jest.fn(), showHttpError: jest.fn(), showError: jest.fn() };
+  const notifications = notificationMock();
   const AP = `${environment.apiUrl}/accounts-payable`;
 
   const show = (over: Partial<VendorBill> = {}) => {
-    const bill = {
+    const bill: VendorBill = {
       id: 'b1',
+      vendorId: 's1',
       vendor: { id: 's1', name: 'Plomero' },
       date: '2026-12-01',
       dueDate: '2026-12-31',
       status: 'OPEN',
       currencyCode: 'DOP',
-      subtotal: 100,
+      exchangeRate: 1,
+      goodsAmount: 100,
+      servicesAmount: 0,
       taxAmount: 18,
+      taxWithheld: 0,
+      incomeTaxWithheld: 0,
+      taxToCost: 0,
+      taxProportional: 0,
+      exciseAmount: 0,
+      otherTaxes: 0,
+      serviceCharge: 0,
       total: 118,
+      totalInBaseCurrency: 118,
       balance: 118,
       supplierFiscalNumber: null,
       selfIssuedDocumentType: null,
@@ -41,6 +55,8 @@ describe('VendorBillDetailPage', () => {
     });
     fixture.detectChanges();
   };
+  /** The actions of the bill's own bar, by whether they are there for it. */
+  const offered = (id: string) => !offerOf((fixture.componentInstance as unknown as { actions: () => Parameters<typeof offerOf>[0] }).actions()).absent.includes(id);
   const settle = async () => {
     for (let turn = 0; turn < 4; turn++) await Promise.resolve();
   };
@@ -66,26 +82,42 @@ describe('VendorBillDetailPage', () => {
     fixture.detectChanges();
   });
 
+  // V-14: a bill posted at once, for want of any approval policy, answered «se envió a aprobación».
+  it.each([
+    ['OPEN', 'showSuccess', 'accounts_payable.detail.submitted.open'],
+    ['PENDING_APPROVAL', 'showSuccess', 'accounts_payable.detail.submitted.pending_approval'],
+    ['ON_HOLD', 'showWarning', 'accounts_payable.detail.submitted.on_hold'],
+  ] as const)('says what became of a submitted bill: %s', async (status, tone, key) => {
+    show({ status: 'DRAFT' });
+    jest.spyOn(TestBed.inject(ConsequencesService), 'ask').mockResolvedValue({} as never);
+    void fixture.componentInstance.submitForApproval();
+    await settle();
+    httpMock.expectOne(`${AP}/b1/submit-for-approval`).flush({ id: 'b1', status });
+    expect(notifications[tone]).toHaveBeenCalledWith(key);
+  });
+
   it('reads the bill once however many times it was read before, and another after one that failed', () => {
     show();
-    fixture.componentInstance.reload();
-    fixture.componentInstance.reload();
+    fixture.componentInstance['billRead'].load();
+    fixture.componentInstance['billRead'].load();
     address.next(convertToParamMap({ id: 'b2' }));
+    TestBed.tick();
     const second = httpMock.match(`${AP}/b2`);
     expect(second.length).toBe(1);
     second[0].flush({}, { status: 500, statusText: 'Server Error' });
-    expect(fixture.componentInstance.errorKey()).toBe('accounts_payable.detail.supplier_bill_could_not_loaded');
+    expect(fixture.componentInstance['billRead'].error()).toBe('accounts_payable.detail.supplier_bill_could_not_loaded');
     address.next(convertToParamMap({ id: 'b3' }));
+    TestBed.tick();
     expect(httpMock.match(`${AP}/b3`).length).toBe(1);
   });
 
   it('waits for a supplier\'s number only on a bill the supplier documents', () => {
     show();
-    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(true);
+    expect(offered('record-supplier-document')).toBe(true);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).toBeNull();
-    fixture.componentInstance.bill.update((bill) => ({ ...(bill as VendorBill), selfIssuedDocumentType: 'E41' }));
+    fixture.componentInstance['billRead'].update((shown) => ({ ...shown, bill: { ...shown.bill, selfIssuedDocumentType: 'E41' } }));
     fixture.detectChanges();
-    expect(fixture.componentInstance.canRecordSupplierDocument()).toBe(false);
+    expect(offered('record-supplier-document')).toBe(false);
     expect(fixture.nativeElement.querySelector('app-self-issued-document')).not.toBeNull();
   });
 

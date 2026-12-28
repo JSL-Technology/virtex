@@ -1,0 +1,16 @@
+
+── Frontera entre módulos ──
+     428  private-import
+     232  private-import:spec
+     199  forbidden-dependency
+      96  cross-module-transaction
+      91  forbidden-dependency:spec
+      29  forward-ref
+      14  foreign-entity-registration
+       5  module-cycle
+    1094  TOTAL   (baseline: 1095)
+
+✓ 1 par(es) mejoraron. Fija el avance con:  npm run verify:boundaries -- --update
+
+✓ Sin regresiones de frontera.
+

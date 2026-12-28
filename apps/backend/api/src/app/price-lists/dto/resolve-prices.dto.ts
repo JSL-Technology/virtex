@@ -1,12 +1,13 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsNumber, IsOptional, IsUUID, Matches, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsUUID, ValidateNested } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 class PriceQueryDto {
   @IsUUID()
   productId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0)
+  @IsQuantity('from-none')
   quantity: number;
 }
 
@@ -18,12 +19,12 @@ export class ResolvePricesDto {
 
   /** The document's currency; the organization's base currency when omitted. */
   @IsOptional()
-  @Matches(/^[A-Za-z]{3}$/, { message: 'validation.currency_code' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /** The document's issue date; today when omitted. */
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date?: string;
 
   @IsArray()

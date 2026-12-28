@@ -86,9 +86,10 @@ export abstract class AiAssistPort {
  */
 export function redactSampleCell(value: string): string {
   return value
+    // formats-allow: it does not say what an address is, it hides whatever looks like one, badly written or not.
     .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, 'x@x.xx')
     .replace(/\d[\d\s-]{6,}\d/g, (run) => {
-      // A date written with hyphens is a date, whatever its digit count.
+      // formats-allow: a date written with hyphens is a date here, real or not, whatever its digit count.
       if (/^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}-\d{1,2}-\d{2,4}$/.test(run)) return run;
       const digits = run.replace(/\D/g, '');
       return digits.length >= 8 ? `•••${digits.slice(-4)}` : run;

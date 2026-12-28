@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEY_PATTERN, PLURAL_SUFFIXES, normaliseSegment } from './lib/keys.mjs';
+import { valuesIn } from './lib/declared-values.mjs';
 import { LANGUAGES, OUTPUTS, loadRefusals, loadSource, loadRegional, loadTargets, shippedTo, valueFor } from './build-catalogues.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,7 +45,39 @@ const targets = loadTargets();
 const refusals = loadRefusals(source);
 const composedFile = JSON.parse(fs.readFileSync(`${SOURCE}/composed-keys.json`, 'utf8'));
 // Without a prototype, like `source`: `prefix in composed` must not find `constructor` or `toString`.
-const composed = Object.assign(Object.create(null), composedFile.families);
+const composed = Object.create(null);
+const declarationsOf = new Map();
+/*
+ * A family says its values, or where they are declared: `{ "from": "path#Name" }`. Read there, a new
+ * status that has no text fails here instead of reaching the screen as a code between brackets.
+ */
+function valuesOf(prefix, family) {
+  if (Array.isArray(family)) return family;
+  const declared = [family.from].flat().flatMap((origin) => {
+    const [file, name] = origin.split('#');
+    if (!fs.existsSync(`${ROOT}/${file}`)) {
+      fail('composed family from nowhere', `composed-keys.json reads ${prefix} from ${file}, which does not exist`);
+      return [];
+    }
+    if (!declarationsOf.has(file)) declarationsOf.set(file, valuesIn(`${ROOT}/${file}`));
+    const values = declarationsOf.get(file).get(name);
+    if (!values) fail('composed family from nowhere', `composed-keys.json reads ${prefix} from ${origin}, and nothing by that name declares fixed values there`);
+    return values ?? [];
+  });
+  const without = Object.entries(family.without ?? {});
+  for (const [value, why] of without) {
+    if (!declared.includes(value)) fail('composed family exception out of date', `${prefix} leaves out ${value}, which ${family.from} no longer declares`);
+    if (!why) fail('composed family exception out of date', `${prefix} leaves out ${value} without saying why`);
+  }
+  for (const value of family.and ?? []) {
+    if (declared.includes(value)) fail('composed family exception out of date', `${prefix} adds ${value}, which ${family.from} already declares`);
+  }
+  //  `composeKey` makes one segment of a value whatever its spelling: «invoice.created» is `invoice_created`.
+  const values = [...declared, ...(family.and ?? [])].filter((value) => !without.some(([left]) => left === value)).map(normaliseSegment);
+  //  An empty list means an open domain: a family whose type could not be read must not pass for one.
+  return values.length ? values : ['?'];
+}
+for (const [prefix, family] of Object.entries(composedFile.families)) composed[prefix] = valuesOf(prefix, family);
 /** Prefixes that look like keys and are not — see `not_keys_note` in that file. */
 const NOT_KEY_PREFIXES = new Set(composedFile.not_keys ?? []);
 
@@ -220,6 +253,8 @@ const FORMAL_IMPERATIVES = [
   '(?:actíve|desactíve|aplíque|redúzca|divída|emíta|devuélva|reábra|respónda|indíque|márque|elíja|escríba|vuélva|inténte|quíte|págue|retíre|reenvíe|decláre|pída|descárgue|agrégue|contácte)(?:lo|la|los|las|le|les|se|nos|me)',
 ];
 const FORMAL = B(FORMAL_IMPERATIVES.join('|'));
+/** «Si os pertenece, retirad su registro»: el plural de España, que en América no se usa. */
+const PENINSULAR = B("os|vosotr[oa]s|vuestr[oa]s?|[a-záéíóúñ]+(?:áis|éis)");
 
 for (const [key, entry] of Object.entries(source)) {
   if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
@@ -230,6 +265,47 @@ for (const [key, entry] of Object.entries(source)) {
       `${key}: the Spanish value addresses the reader as "usted" ("${match[0]}"). This product uses ` +
         `"tú" throughout — "${entry.es.slice(0, 60)}"`,
     );
+  }
+}
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined || typeof entry.es !== 'string') continue;
+  const match = PENINSULAR.exec(entry.es.replace(/\{\{[^}]*\}\}/g, ' '));
+  if (match) fail('peninsular plural', `${key}: "${match[0]}" is the plural of Spain; the readers are in the Americas — say "tú", "tu empresa"`);
+}
+
+// ---------------------------------------------------------------------------
+// 4b ter. The same sentence in two languages.
+// ---------------------------------------------------------------------------
+/**
+ * «Missing OAuth state parameter.» was what the Spanish catalogue said: seven messages of signing
+ * in with another account, and a button named «Revoke session» (V-14). A catalogue that has the three
+ * languages filled in passes every check of completeness.
+ *
+ * Two words or more, the same in English and in another language, are a sentence nobody translated. What
+ * is the same everywhere because it is a name — «Open Food Facts» — says so by being a `literal`.
+ */
+const wordsOf = (text) => text.replace(/\{\{[^}]*\}\}/g, ' ').match(/\p{L}{3,}/gu) ?? [];
+
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const language of ['es', 'pt']) {
+    if (typeof entry[language] !== 'string' || entry[language] !== entry.en || wordsOf(entry.en).length < 2) continue;
+    fail('untranslated', `${key} (${language}) says the same as in English: "${entry.en.slice(0, 70)}" — translate it, or make it a \`literal\` if it is a name`);
+  }
+}
+
+/**
+ * And a text in the wrong column: a Brazilian company's refusal was Portuguese for a reader of Spanish.
+ * The two share most of their words and none of these letters. A word quoted from the other language —
+ * the name of a document, «Nota de Saída» — goes between «» and is not the reader's language.
+ */
+const FOREIGN_LETTERS = { es: /[ãõçêôâà]/i, pt: /[ñ¿¡]/i, en: /[ñ¿¡ãõ]/i };
+for (const [key, entry] of Object.entries(source)) {
+  if (entry.literal !== undefined) continue;
+  for (const [language, letters] of Object.entries(FOREIGN_LETTERS)) {
+    const text = String(entry[language] ?? '').replace(/\{\{[^}]*\}\}|«[^»]*»|"[^"]*"/g, ' ');
+    if (letters.test(text)) fail('wrong language', `${key} (${language}) is written in another language: "${entry[language].slice(0, 80)}"`);
   }
 }
 
@@ -288,6 +364,24 @@ const OTHER_VARIETY = {
     [B('equipas?'), 'equipe'],
     [B('comprovativos?'), 'comprovante'],
     [B('(?:está|estão|estamos) a (?:ser|\\p{L}+[aei]r)'), 'gerúndio («está sendo»)'],
+    // «A guardar…», «Pedido: a processar»: what the Brazilian reader reads as an instruction.
+    [/(?:^|[.:] )A (?!partir|receber|pagar)\p{L}+[aei]r\b(?=.*…)/u, 'gerúndio («salvando…»)'],
+    [B('\\p{L}+ámos|detetámos'), '-amos'],
+    [B('montantes?'), 'valor'],
+    [B('predefinid[oa]s?|por (?:omissão|defeito)'), 'padrão'],
+    [B('percentagens?'), 'porcentagem'],
+    [B('contabilístic[oa]s?'), 'contábil'],
+    [B('noutr[oa]s?'), 'em outro'],
+    [B('demasiad[oa]s?'), 'demais'],
+    [B('(?:iniciar|inicie|inicia|terminar|termine) sessão'), 'entrar / sair'],
+    [B('introduz(?:a|ir)?'), 'digite'],
+    [B('separadores|separador (?:nov|do navegador)\\p{L}*'), 'aba'],
+    [B('pronto pagamento'), 'à vista'],
+    [B('cifrad[oa]s?'), 'criptografado'],
+    // The reader is «você». «Tu» slipped in as a possessive and as an imperative at the head of a
+    // sentence — «Verifica os dados», «A tua conta» — in almost every sign-in error.
+    [B('teus?|tuas?|contigo|tens'), 'seu / você tem'],
+    [/(?:^|[.:;] )(?:Tenta|Solicita|Aguarda um|Arrasta|Carrega em|Adiciona|Contacta|Pede um|Verifica (?:[oa]s?|se)|Introduz)(?!\p{L})/u, 'imperativo de você'],
   ],
 };
 
@@ -366,6 +460,55 @@ for (const language of LANGUAGES) {
         }
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4f. A number agrees with its noun.
+// ---------------------------------------------------------------------------
+/**
+ * «1 factura(s) vencida(s)» leaves the reader to finish the sentence, and «1 facturas» is wrong. Both
+ * sides choose the singular by themselves (`pluralKey` in shared/types) when the message has one: the
+ * text with `{{count}}` is the plural, and beside it goes `<key>_one`. Where the sentence is long, the
+ * number goes as a figure and not as its subject: «Hay compras sin clasificar ({{count}}): …».
+ */
+const BRACKETED_PLURAL = /(?<!http)(?<=\p{L})\((?:s|es|as|os|is|ões|ies)\)/iu;
+const COUNTED_NOUN = /\{\{\s*count\s*\}\}[\s-]+(\p{L}{3,}s)(?!\p{L})/gu;
+/** Words that end in «s» without being a plural noun. */
+const NOT_PLURAL = /^(?:más|menos|mais|has|was|this|deles)$/i;
+/** Quantities that are never one, and why. */
+const NEVER_ONE = {
+  'invoices.detail.regime.notice_repeated': 'only shown for a notice that came more than once',
+  'manufacturing.order_bom_ambiguous': 'raised when there is more than one to choose from',
+  'data_transfer.too_many_rows': 'raised above the maximum rows of a file',
+  'relationship_map.truncated.nodes': 'the limit of documents the map draws',
+  'dialog.prompt.reason_too_short': 'the least characters a reason takes',
+  'reports.count_accounts_requested_maximum_per_report': 'raised above the maximum accounts of a report',
+};
+/** Accounting's own texts, being corrected on their branch: this number only goes down. */
+const ACCOUNTING_TEXT = /^(?:accounting|journal_entries|fixed_assets|dimensions|recurring_entries|fiscal_returns|audit_adjustments|inflation_adjustment|ledger)\./;
+const ACCOUNTING_PENDING = 38;
+let accountingPending = 0;
+
+for (const [key, entry] of Object.entries(source)) {
+  const texts = LANGUAGES.map((language) => String(entry[language] ?? ''));
+  const wrong = texts.some((text) => BRACKETED_PLURAL.test(text))
+    ? 'writes the plural in brackets'
+    : !/_(?:one|other)$/.test(key) && !(`${key}_one` in source) && texts.some((text) => [...text.matchAll(COUNTED_NOUN)].some(([, noun]) => !NOT_PLURAL.test(noun)))
+      ? 'counts something and has no singular'
+      : null;
+  if (key in NEVER_ONE) {
+    if (!wrong) fail('plural', `${key}: NEVER_ONE excuses it and it no longer needs it — remove it`);
+  } else if (wrong && ACCOUNTING_TEXT.test(key)) accountingPending += 1;
+  else if (wrong) fail('plural', `${key}: ${wrong} — add "${key}_one", or write the number as a figure: "… ({{count}})"`);
+}
+for (const key of Object.keys(NEVER_ONE)) if (!(key in source)) fail('plural', `${key}: NEVER_ONE names a key that does not exist`);
+if (accountingPending > ACCOUNTING_PENDING) {
+  fail('plural', `accounting has ${accountingPending} texts whose number does not agree with its noun, and ${ACCOUNTING_PENDING} are declared — write the singular of the new ones`);
+} else if (accountingPending < ACCOUNTING_PENDING) notes.push(`accounting: ${accountingPending} texts left whose number does not agree — lower ACCOUNTING_PENDING`);
+for (const [locale, patch] of Object.entries(regional)) {
+  for (const key of Object.keys(patch)) {
+    if (`${key}_one` in source && !(`${key}_one` in patch)) fail('plural', `${locale} rewords ${key} and not "${key}_one", which would say it the other way`);
   }
 }
 
@@ -539,7 +682,7 @@ for (const [prefix, values] of Object.entries(composed)) {
     if (!(key in source)) {
       fail(
         'composed key missing',
-        `composed-keys.json declares ${prefix}.${value}, which resolves to ${key} and is not defined`,
+        `${prefix}.${value} resolves to ${key}, which is not defined (${Array.isArray(composedFile.families[prefix]) ? 'listed in composed-keys.json' : `declared by ${[composedFile.families[prefix].from].flat().join(', ')}`})`,
       );
     }
   }
@@ -607,6 +750,83 @@ for (const file of walk(APP_ROOTS.api, /\.ts$/)) {
       'error raised with a key the API does not ship',
       `${path.relative(ROOT, file)} raises ${key}, which ${key in source ? "targets.json does not give the API" : 'no base catalogue defines'}: the reader would see the key itself`,
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6f. Every key a browser screen translates by its shape must exist.
+// ---------------------------------------------------------------------------
+/*
+ * The same blind spot as 6d and 6e, in the browser applications. Check 6a lets an undefined dotted
+ * string through because most of them are not keys — but three shapes always are:
+ *
+ * - a literal piped straight into the translate pipe: `{{ 'inventory.lots.title' | translate }}`;
+ * - a static template attribute whose name ends in `Key` or `key`: `titleKey="inventory.lots.title"`
+ *   — the shell components (`vx-page`, `vx-document-shell`) translate those inputs themselves;
+ * - a TypeScript property whose name ends in `Key` holding a literal: `{ titleKey: 'page_titles.x' }`.
+ *
+ * A key in one of those shapes that the application's catalogue lacks is printed on the screen as
+ * `[[the.key]]` (V4: the stock-lot list shipped its title and subtitle that way, unnoticed by every
+ * check until a live screenshot showed them).
+ */
+const PIPED_KEY = /['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\|\s*translate\b/g;
+const ATTRIBUTE_KEY = /\s[a-zA-Z]*[kK]ey="([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)"/g;
+const PROPERTY_KEY = /\b[a-zA-Z]*Key\s*:\s*['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]/g;
+for (const app of ['client-web', 'pos']) {
+  const catalogue = emitted[app];
+  if (!catalogue) continue;
+  for (const file of walk(APP_ROOTS[app], /\.(ts|html)$/)) {
+    if (/\.spec\.ts$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+    const shapes = file.endsWith('.html') ? [PIPED_KEY, ATTRIBUTE_KEY] : [PIPED_KEY, PROPERTY_KEY];
+    for (const shape of shapes) {
+      for (const match of text.matchAll(shape)) {
+        const key = match[1];
+        if (catalogue.has(key)) continue;
+        if (PLURAL_SUFFIXES.some((suffix) => catalogue.has(`${key}_${suffix}`))) continue;
+        fail(
+          'screen translates a key its catalogue lacks',
+          `${path.relative(ROOT, file)} translates ${key}, which ${key in source ? `targets.json does not ship to ${app}` : 'no base catalogue defines'}: the screen would print [[${key}]]`,
+        );
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6g. A message with a placeholder is asked for with its value.
+// ---------------------------------------------------------------------------
+/**
+ * Asked for without parameters, «No encontramos {{name}}» reaches the reader with its braces. It
+ * passes every check above: the key exists, it is used, and the three languages agree on the
+ * placeholder. Three toasts shipped so, among them the one that says a product was deactivated.
+ *
+ * Only the calls whose whole argument is the literal key are read: `showSuccess('x.saved')`,
+ * `instant('x.saved')`, `'x.saved' | translate`. One given a variable, or a second argument, is
+ * somebody else's to fill.
+ */
+const TRANSLATED_ALONE = [
+  /\b(?:showError|showSuccess|showWarning|showInfo|instant|stream|get)\(\s*['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\)/g,
+  /['"`]([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)['"`]\s*\|\s*translate\b(?!\s*:)/g,
+];
+/** Texts that show a placeholder on purpose: they teach the reader how one is written. */
+const SHOWS_PLACEHOLDERS = new Set(['workflow_engine.designer.templated_hint']);
+
+for (const [app, root] of Object.entries({ ...APP_ROOTS, shared: SHARED_ROOTS[0] })) {
+  for (const file of walk(root, /\.(ts|html)$/)) {
+    if (/\.spec\.ts$/.test(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const pattern of TRANSLATED_ALONE) {
+      for (const [, key] of text.matchAll(pattern)) {
+        const written = String(source[key]?.es ?? source[key]?.literal ?? '');
+        const [, placeholder] = /\{\{\s*([\w.]+)\s*\}\}/.exec(written) ?? [];
+        if (!placeholder || SHOWS_PLACEHOLDERS.has(key)) continue;
+        fail(
+          'placeholder without a value',
+          `${app} shows ${key} (${path.relative(ROOT, file)}) without parameters: the reader sees «{{${placeholder}}}»`,
+        );
+      }
+    }
   }
 }
 

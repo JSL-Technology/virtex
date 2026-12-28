@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
+import { FiscalEnvironment } from '@virtex/shared/types';
+import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalRangeService } from './fiscal-range.service';

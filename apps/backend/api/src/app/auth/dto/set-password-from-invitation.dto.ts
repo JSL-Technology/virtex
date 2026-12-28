@@ -1,6 +1,7 @@
 
 
-import { IsNotEmpty, IsString, MinLength, MaxLength, Matches } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNewPassword } from '../../common/validators/passwords.validator';
 import { IsRecaptchaToken } from './recaptcha-token.decorator';
 
 export class SetPasswordFromInvitationDto {
@@ -8,13 +9,7 @@ export class SetPasswordFromInvitationDto {
     @IsNotEmpty()
     token: string;
 
-    @IsString()
-    @IsNotEmpty()
-    @MinLength(8, { message: 'validation.set_password_from_invitation.password_must_least_characters_long' })
-    @MaxLength(128, { message: 'validation.set_password_from_invitation.password_cannot_exceed_128_characters' })
-    @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
-        message: 'validation.set_password_from_invitation.password_must_contain_uppercase_letter_lowercase',
-    })
+    @IsNewPassword()
     password: string;
 
     /**

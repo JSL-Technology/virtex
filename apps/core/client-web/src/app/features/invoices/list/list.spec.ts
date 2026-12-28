@@ -2,10 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { InvoicesListPage } from './list.page';
 import { Invoice, InvoicesService, PaginatedInvoices } from '../../../core/services/invoices';
-import { CountryService } from '../../../core/services/country.service';
+import { provideTestCountryPack } from '../../../core/api/country-pack.service.testing';
+import { notificationMock } from '../../../../testing/service-mocks';
 import { NotificationService } from '../../../core/services/notification';
 
 /**
@@ -18,7 +18,6 @@ describe('InvoicesListPage', () => {
   let component: InvoicesListPage;
   let fixture: ComponentFixture<InvoicesListPage>;
   let invoicesService: { getInvoices: jest.Mock };
-  let notifications: { showError: jest.Mock; showSuccess: jest.Mock };
 
   const page = (overrides: Partial<PaginatedInvoices> = {}): PaginatedInvoices => ({
     items: [],
@@ -31,13 +30,13 @@ describe('InvoicesListPage', () => {
 
   beforeEach(async () => {
     invoicesService = { getInvoices: jest.fn().mockReturnValue(of(page())) };
-    notifications = { showError: jest.fn(), showSuccess: jest.fn() };
 
     await TestBed.configureTestingModule({
       imports: [InvoicesListPage],
       providers: [
         { provide: InvoicesService, useValue: invoicesService },
-        { provide: NotificationService, useValue: notifications },
+        { provide: NotificationService, useValue: notificationMock() },
+        provideTestCountryPack(),
         provideRouter([]),
       ],
     }).compileComponents();
@@ -83,7 +82,7 @@ describe('InvoicesListPage', () => {
 
   it('returns to the first page when a filter changes', () => {
     invoicesService.getInvoices.mockReturnValue(of(page({ total: 200, pages: 4 })));
-    component.loadInvoices();
+    component['invoicesRead'].load();
     //  El paginador compartido pide una página CONCRETA, no un desplazamiento: sabe a cuál quiere
     //  ir porque puede numerarlas.
     component.goToPage(2);
@@ -96,7 +95,7 @@ describe('InvoicesListPage', () => {
 
   it('does not page past the end', () => {
     invoicesService.getInvoices.mockReturnValue(of(page({ total: 10, pages: 1 })));
-    component.loadInvoices();
+    component['invoicesRead'].load();
 
     //  Una sola página: ni la 2 ni la 0 existen, y pedirlas no mueve nada.
     component.goToPage(2);
@@ -109,12 +108,12 @@ describe('InvoicesListPage', () => {
     invoicesService.getInvoices.mockReturnValue(
       of(page({ items: new Array(50).fill(null).map((_, i) => ({ id: String(i) })) as never, total: 120, pages: 3 })),
     );
-    component.loadInvoices();
+    component['invoicesRead'].load();
     expect(component.rangeLabel()).toBe('1–50 de 120');
   });
 
   it('says there are none rather than describing an empty range', () => {
-    component.loadInvoices();
+    component['invoicesRead'].load();
     expect(component.rangeLabel()).toBe('Sin facturas');
   });
 
@@ -163,12 +162,11 @@ describe('InvoicesListPage', () => {
         },
         true,
       );
-      TestBed.inject(CountryService).currentCountry.set({ fiscalAuthority: 'DGII' } as never);
     });
 
     it('reads «Sin validez fiscal» in the register, not «Por cobrar», and says why on hover', () => {
       invoicesService.getInvoices.mockReturnValue(of(page({ items: [rejected], total: 1 })));
-      component.loadInvoices();
+      component['invoicesRead'].load();
       fixture.detectChanges();
       const badge = (fixture.nativeElement as HTMLElement).querySelector('vx-badge') as HTMLElement;
       expect(badge.textContent?.trim()).toBe('Sin validez fiscal');
@@ -205,10 +203,13 @@ describe('InvoicesListPage', () => {
 
   it('surfaces a load failure instead of showing an empty list', () => {
     invoicesService.getInvoices.mockReturnValue(throwError(() => new Error('boom')));
-    component.loadInvoices();
+    component.statusFilter.set('Paid');
+    component.applyFilters();
 
-    expect(component.error()).toBeTruthy();
-    expect(notifications.showError).toHaveBeenCalled();
-    expect(component.isLoading()).toBe(false);
+    fixture.detectChanges();
+
+    const screen = fixture.nativeElement as HTMLElement;
+    expect(screen.querySelector('vx-error-state')?.textContent).toContain('invoices.list.load_failed');
+    expect(screen.querySelector('vx-empty-state')).toBeNull();
   });
 });

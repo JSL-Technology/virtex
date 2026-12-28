@@ -2,7 +2,7 @@ import { IncomingMessage, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, LookupFunction } from 'node:net';
 import type { OutboundFailure } from '@virtex/shared/types';
-import { guardedLookup, isBlockedAddress } from './outbound-address';
+import { guardedLookup, hostOf, isBlockedAddress } from './outbound-address';
 
 /** Why no answer came back. */
 export type { OutboundFailure };
@@ -43,7 +43,7 @@ export interface OutboundAnswer {
  */
 export function requestPublicAddress(url: URL, sent: OutboundRequest, lookup: LookupFunction = guardedLookup as LookupFunction): Promise<OutboundAnswer> {
   return new Promise((resolve, reject) => {
-    const host = url.hostname.replace(/^\[|\]$/g, '');
+    const host = hostOf(url);
     // An address written as such is connected to without a lookup, so it is checked here.
     if (isIP(host) && lookup === (guardedLookup as LookupFunction) && isBlockedAddress(host)) return reject(new OutboundRequestError('private_address'));
 

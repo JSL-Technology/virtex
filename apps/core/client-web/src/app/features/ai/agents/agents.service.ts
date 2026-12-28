@@ -1,21 +1,23 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent, AgentRunStatus, AgentRunTrigger, CopilotVerdict } from '@virtex/shared/types';
+import type { Destination } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface AgentProposal {
   kind: string;
   id: string;
   label: string;
-  link: string | null;
+  destination: Destination | null;
   state: string;
 }
 
 export interface AgentRun {
   id: string;
   agent: string;
-  trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW';
-  status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO';
+  trigger: AgentRunTrigger;
+  status: AgentRunStatus;
   summary: Record<string, number | string | null>;
   proposals: AgentProposal[];
   notes: Array<{ key: string; params?: Record<string, unknown> }>;
@@ -30,12 +32,12 @@ export interface CopilotProposalEntry {
   status: string;
   createdAt: string;
   decidedAt: string | null;
-  link: string | null;
+  destination: Destination | null;
 }
 
 export interface CopilotFeedbackReport {
   last30Days: { up: number; down: number; reported: number };
-  items: Array<{ id: string; verdict: 'UP' | 'DOWN' | 'REPORT'; comment: string | null; createdAt: string; toolsUsed: string[] }>;
+  items: Array<{ id: string; verdict: CopilotVerdict; comment: string | null; createdAt: string; toolsUsed: string[] }>;
 }
 
 export interface ReplenishmentSettings {
@@ -71,7 +73,7 @@ export class AgentsApiService {
     return this.http.patch<ReplenishmentSettings>(`${this.api}/procurement/replenishment-agent/settings`, changes);
   }
 
-  runReplenishment(): Observable<{ runId: string | null; orders: AgentProposal[] }> {
+  runReplenishment(consent: Consent<'run_replenishment'>): Observable<{ runId: string | null; orders: AgentProposal[] }> {
     return this.http.post<{ runId: string | null; orders: AgentProposal[] }>(`${this.api}/procurement/replenishment-agent/run`, {});
   }
 }

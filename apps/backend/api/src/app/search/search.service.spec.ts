@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import type { SearchGroup, Permission } from '@virtex/shared/types';
 import { SearchService } from './search.service';
 import { SearchQueryDto } from './dto/search-query.dto';
 import { SearchContext, SearchSource, SearchSourceRegistry } from '../contracts/search/search-source.contract';
@@ -16,7 +17,7 @@ import { SearchContext, SearchSource, SearchSourceRegistry } from '../contracts/
  */
 describe('SearchService', () => {
   /** A source as a module registers one: its own type, its own permission, its own query. */
-  const source = (type: string, viewPermission: string, sortOrder: number, found: object[]): SearchSource & { find: jest.Mock } => ({
+  const source = (type: SearchGroup, viewPermission: Permission, sortOrder: number, found: object[]): SearchSource & { find: jest.Mock } => ({
     type,
     viewPermission,
     sortOrder,

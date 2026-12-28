@@ -1,4 +1,3 @@
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 
 /**
  * Sending what was owed while the authority could not be reached, the way the authority asks (R-09).
@@ -29,6 +28,9 @@ import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
  * document issued while others are owed waits behind them (`RunOptions.inQueueOrder`).
  */
 
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
+import { processEnvironment } from '../../config/environment';
+
 /** How many of the oldest owed documents are sent before the authority has decided on one. */
 export const RECOVERY_PROBES = 3;
 
@@ -39,10 +41,7 @@ export const RECOVERY_PROBES = 3;
 export const PROBE_PATIENCE_MINUTES = 30;
 
 /** Owed documents sent per company and market in one pass while draining: a pace, not a burst. */
-export function recoveryPerPass(raw = process.env.FISCAL_RECOVERY_PER_PASS): number {
-  const parsed = Number.parseInt(raw ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 2000) : 200;
-}
+export const recoveryPerPass = (): number => processEnvironment().get('FISCAL_RECOVERY_PER_PASS');
 
 /**
  * Where a document stands in its company's queue: the order it was issued in. `queuedAt` is the

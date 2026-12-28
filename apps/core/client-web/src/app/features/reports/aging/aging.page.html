@@ -1,34 +1,28 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ titleKey | translate }}</h1>
-    <div class="header-actions">
-      <vx-branch-picker
-        mode="filter"
-        inputId="aging-branch"
-        [ngModel]="branchFilter()"
-        (ngModelChange)="onBranchChange($event)"
-      />
-      <label class="date-picker" for="agingAsOf">
-        <lucide-icon [img]="CalendarIcon" size="16"></lucide-icon>
-        <vx-date-field inputId="agingAsOf" [value]="asOfDate()" (valueChange)="onDateChange(($event ?? ''))" [attr.aria-label]="'reports.common.to' | translate" />
-      </label>
-      <button class="primary-button" type="button" (click)="load()">
-        <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.refresh' | translate }}</span>
-      </button>
-    </div>
-  </div>
+<vx-page-shell
+  [titleKey]="titleKey"
+  [read]="reportRead"
+>
+  <ng-container pageControls>
+    <vx-branch-picker
+      mode="filter"
+      inputId="aging-branch"
+      [ngModel]="branchFilter()"
+      (ngModelChange)="onBranchChange($event)"
+    />
+    <label class="field" for="agingAsOf">
+      <span>{{ 'reports.balance_sheet.as_of' | translate }}</span>
+      <vx-date-field inputId="agingAsOf" [value]="asOfDate()" (valueChange)="onDateChange($event ?? '')" />
+    </label>
+  </ng-container>
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'reports.common.report_could_not_loaded' | translate }}
-      <button class="secondary-button" type="button" (click)="load()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (report(); as data) {
+  <ng-container pageActions>
+    <button class="secondary-button" type="button" (click)="reportRead.load()">
+      <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.refresh' | translate }}</span>
+    </button>
+  </ng-container>
+
+  @if (report(); as data) {
     <!--
       The tie-out to the control account, and the caveat about documents that could not be
       restated. Both belong on the page rather than in a footnote somewhere: the first is what
@@ -43,6 +37,12 @@
             <dt>{{ 'reports.aging.subledger_total' | translate }}</dt>
             <dd><vx-amount [value]="data.totals.total" [currency]="data.currencyCode" /></dd>
           </div>
+          @if (data.totals.inFavour) {
+            <div>
+              <dt>{{ inFavourKey | translate }}</dt>
+              <dd><vx-amount [value]="-data.totals.inFavour" [currency]="data.currencyCode" /></dd>
+            </div>
+          }
           <div>
             <dt>{{ 'reports.aging.general_ledger_balance' | translate }}</dt>
             <dd><vx-amount [value]="data.controlAccountBalance" [currency]="data.currencyCode" /></dd>
@@ -83,9 +83,9 @@
     }
 
     @if (data.rows.length === 0) {
-      <p class="report-state">{{ 'reports.aging.nothing_outstanding_date' | translate }}</p>
+      <vx-empty-state titleKey="reports.aging.nothing_outstanding_date" />
     } @else {
-      <div class="table-wrapper card">
+      <div class="table-container card">
         <table [appSort]="table.sort" class="aging-table">
           <thead>
             <tr>
@@ -95,6 +95,9 @@
                 <th class="numeric" [appSortHeader]="'bucket:' + bucket.label">{{ bucket.key | translate }}</th>
               }
               <th appSortHeader="total" class="numeric">{{ 'reports.aging.total' | translate }}</th>
+              @if (data.totals.inFavour) {
+                <th appSortHeader="inFavour" class="numeric">{{ inFavourKey | translate }}</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -108,6 +111,9 @@
                   </td>
                 }
                 <td class="numeric total"><vx-amount [value]="row.total" /></td>
+                @if (data.totals.inFavour) {
+                  <td class="numeric"><vx-amount [value]="row.inFavour" /></td>
+                }
               </tr>
             }
           </tbody>
@@ -119,10 +125,13 @@
                 <td class="numeric"><vx-amount [value]="bucketAmount(data.totals.buckets, bucket.label)" /></td>
               }
               <td class="numeric total"><vx-amount [value]="data.totals.total" /></td>
+              @if (data.totals.inFavour) {
+                <td class="numeric"><vx-amount [value]="data.totals.inFavour" /></td>
+              }
             </tr>
           </tfoot>
         </table>
       </div>
     }
   }
-</div>
+</vx-page-shell>

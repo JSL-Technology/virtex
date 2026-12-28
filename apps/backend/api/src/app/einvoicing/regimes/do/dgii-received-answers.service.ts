@@ -1,9 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { CounterpartyDeliveryStatus, FiscalSubmissionStatus } from '@virtex/shared/types';
 import { CounterpartyVerdict, FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
-import { CounterpartyDeliveryStatus } from '../../entities/fiscal-counterparty-delivery.entity';
-import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import {
   ReceivedFiscalDocument,
   ReceivedFiscalDocumentKind,

@@ -38,12 +38,11 @@ describe('the receivables ageing has one implementation', () => {
     expect(customerPayments.aging).toHaveBeenCalledWith('org-1', '2026-11-15', { branchId: 'branch-1', actorUserId: 'user-1' });
   });
 
-  it('ages to today when no cut-off is given', async () => {
+  it('leaves the day to the ageing when no cut-off is given: today is the company\'s, not the server\'s', async () => {
     const customerPayments = { aging: jest.fn(async () => ({})) };
     const service = new ReportsService({} as never, customerPayments as never);
 
     await service.receivablesAging('org-1', {}, 'user-1');
-    const [, asOf] = customerPayments.aging.mock.calls[0] as unknown as [string, Date];
-    expect(asOf).toBeInstanceOf(Date);
+    expect(customerPayments.aging).toHaveBeenCalledWith('org-1', undefined, { branchId: undefined, actorUserId: 'user-1' });
   });
 });

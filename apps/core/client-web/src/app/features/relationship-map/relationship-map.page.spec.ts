@@ -3,11 +3,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { TranslateModule, FormatService } from '@virtex/shared/ui-i18n';
+import { FormatService } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../core/services/notification';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { DocumentFlowMap, FlowNode, RelationshipMapService } from './data/relationship-map.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { RelationshipMapPage } from './relationship-map.page';
+import { anyoneWhoCan } from '../../../testing/screen-access';
 
 const node = (key: string, extra: Partial<FlowNode> = {}): FlowNode => {
   const [type, id] = key.split(':');
@@ -64,17 +66,26 @@ describe('RelationshipMapPage', () => {
     search: jest.fn(() => of([])),
   };
 
-  function create() {
+  /** Whether the window is a phone's. */
+  let compact = false;
+
+  function configure() {
     TestBed.configureTestingModule({
       imports: [RelationshipMapPage],
       providers: [
+        anyoneWhoCan(),
         provideRouter([]),
         { provide: RelationshipMapService, useValue: api },
+        { provide: ViewportService, useValue: { compact: () => compact } },
         { provide: FormatService, useValue: { money: (n: number) => `RD$${n}`, date: (d: string) => d } },
         { provide: NotificationService, useValue: { httpErrorMessage: () => 'failed' } },
-        { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme/${p}` } },
+        { provide: ActiveOrganizationService, useValue: { urlFor: (p: string) => `/acme${p}`, currentUrl: () => '/' } },
       ],
     });
+  }
+
+  function create() {
+    configure();
     const fixture = TestBed.createComponent(RelationshipMapPage);
     fixture.componentRef.setInput('type', 'SALES_INVOICE');
     fixture.componentRef.setInput('id', '2');
@@ -83,6 +94,7 @@ describe('RelationshipMapPage', () => {
   }
 
   beforeEach(() => {
+    compact = false;
     // The list view: the diagram needs a real layout engine the test DOM does not have.
     localStorage.setItem('vx-relationship-map.prefs.v1', JSON.stringify({ view: 'list', showPostings: true, depth: 4 }));
     mapResponse = () => of(MAP);
@@ -129,7 +141,7 @@ describe('RelationshipMapPage', () => {
     fixture.componentInstance.open(MAP.nodes[2]);
     expect(navigate).not.toHaveBeenCalled();
     fixture.componentInstance.open(MAP.nodes[1]);
-    expect(navigate).toHaveBeenCalledWith('/acme/quotes/1/edit');
+    expect(String(navigate.mock.lastCall?.[0])).toBe('/acme/quotes/1/edit');
   });
 
   it('widens the depth the server said it stopped at', () => {
@@ -153,5 +165,21 @@ describe('RelationshipMapPage', () => {
     mapResponse = () => throwError(() => new HttpErrorResponse({ status: 503 }));
     const page = create().componentInstance;
     expect(page.retryable()).toBe(true);
+  });
+
+  /**
+   * At 320 px the diagram was three documents nobody could read. What the person chose wins on any
+   * screen; the diagram itself is not drawn here, only decided.
+   */
+  it.each([
+    ['a phone, nothing chosen', null, true, 'list'],
+    ['a desk, nothing chosen', null, false, 'diagram'],
+    ['a phone, the diagram chosen', 'diagram', true, 'diagram'],
+    ['a desk, the list chosen', 'list', false, 'list'],
+  ])('opens on %s as it should', (_case, chosen, phone, expected) => {
+    localStorage.setItem('vx-relationship-map.prefs.v1', JSON.stringify({ view: chosen, showPostings: true, depth: 4 }));
+    compact = phone;
+    configure();
+    expect(TestBed.runInInjectionContext(() => new RelationshipMapPage()).view()).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 ---
 title: Collections
-route: /collections
+opens: collections
 ---
 
 ## What it shows

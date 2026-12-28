@@ -12,10 +12,13 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
-import { roundTyped } from '@virtex/shared/money';
+import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
+import type { DocumentLot } from '../../inventory/data/stock.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { exceedsQuantity, quantityField, quantityLeft, typedQuantity } from '@virtex/shared/money';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
-const QUANTITY_EPSILON = 0.000001;
-const round6 = (value: number): number => roundTyped(value, 6);
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -25,6 +28,9 @@ interface ReceiptLineValue {
   ordered: number;
   outstanding: number;
   quantity: number | null;
+  productId: string | null;
+  /** The lots that arrived, for a product tracked by lot or serial (V4). */
+  lots: DocumentLot[];
 }
 
 /**
@@ -38,9 +44,8 @@ interface ReceiptLineValue {
 @Component({
   selector: 'app-goods-receipt-new-page',
   standalone: true,
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent],
+  imports: [VxErrorStateComponent, NonePipe, VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, LotLinesEditorComponent],
   templateUrl: './receipt-new.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoodsReceiptNewPage implements OnInit {
@@ -63,12 +68,18 @@ export class GoodsReceiptNewPage implements OnInit {
     lines: this.fb.array([]),
   });
 
-  readonly orders = signal<PurchaseOrder[]>([]);
-  readonly order = signal<PurchaseOrder | null>(null);
-  readonly warehouses = signal<Warehouse[]>([]);
+  protected readonly ordersRead = refreshable(() => this.purchasing.listOrders(1, 200, null, { receivable: true }));
+  readonly orders = computed<PurchaseOrder[]>(() => this.ordersRead.value()?.rows ?? []);
+  private readonly selected = signal<string>('');
+  protected readonly orderRead = refreshable(() => this.purchasing.getOrder(this.selected()), {
+    failed: 'purchasing.receipts.order_load_failed',
+    answered: (order) => this.outstandingOf(order),
+  });
+  readonly order = computed<PurchaseOrder | null>(() => this.orderRead.value() ?? null);
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => (this.warehousesRead.value() ?? []).filter((warehouse) => warehouse.isActive));
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
-  readonly loadingOrder = signal(false);
 
   readonly hasLines = computed(() => (this.order()?.lines.length ?? 0) > 0);
 
@@ -82,15 +93,9 @@ export class GoodsReceiptNewPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows.filter((warehouse) => warehouse.isActive)),
-      error: () => this.warehouses.set([]),
-    });
+    this.warehousesRead.load();
     // The orders goods can still arrive against: sent, or partly received.
-    this.purchasing.listOrders(1, 200, null, { receivable: true }).subscribe({
-      next: (page) => this.orders.set(page.rows),
-      error: () => this.orders.set([]),
-    });
+    this.ordersRead.load();
     this.form.get('orderId')?.valueChanges.subscribe((id: string) => this.selectOrder(id));
     const preset = this.orderId();
     if (preset) this.form.patchValue({ orderId: preset });
@@ -107,7 +112,11 @@ export class GoodsReceiptNewPage implements OnInit {
     const raw = this.form.getRawValue();
     const lines = (raw.lines as ReceiptLineValue[])
       .filter((line) => Number(line.quantity) > 0)
-      .map((line) => ({ lineId: line.lineId, quantity: round6(Number(line.quantity)) }));
+      .map((line) => ({
+        lineId: line.lineId,
+        quantity: typedQuantity(line.quantity),
+        ...(line.lots?.length ? { lots: line.lots } : {}),
+      }));
     this.saving.set(true);
     this.purchasing
       .createReceipt({
@@ -140,39 +149,35 @@ export class GoodsReceiptNewPage implements OnInit {
 
   private selectOrder(id: string): void {
     this.lines.clear();
-    this.order.set(null);
-    if (!id) return;
-    this.loadingOrder.set(true);
-    this.purchasing.getOrder(id).subscribe({
-      next: (order) => {
-        this.loadingOrder.set(false);
-        this.order.set(order);
-        for (const line of order.lines) {
-          const outstanding = round6(Number(line.quantity) - Number(line.receivedQuantity ?? 0));
-          if (!line.id || outstanding <= QUANTITY_EPSILON) continue;
-          this.lines.push(
-            this.fb.group({
-              lineId: [line.id],
-              description: [line.description],
-              ordered: [Number(line.quantity)],
-              outstanding: [outstanding],
-              quantity: [outstanding, [Validators.min(0), Validators.max(outstanding)]],
-            }),
-          );
-        }
-      },
-      error: (error: unknown) => {
-        this.loadingOrder.set(false);
-        this.notifications.showHttpError(error, 'purchasing.receipts.order_load_failed');
-      },
-    });
+    this.selected.set(id);
+    if (id) this.orderRead.load();
+    else this.orderRead.clear();
+  }
+
+  private outstandingOf(order: PurchaseOrder): void {
+    this.lines.clear();
+    for (const line of order.lines) {
+      const outstanding = quantityLeft(Number(line.quantity), Number(line.receivedQuantity ?? 0));
+      if (!line.id || outstanding === 0) continue;
+      this.lines.push(
+        this.fb.group({
+          lineId: [line.id],
+          description: [line.description],
+          ordered: [Number(line.quantity)],
+          outstanding: [outstanding],
+          quantity: [outstanding, [quantityField('from-none'), Validators.max(outstanding)]],
+          productId: [line.productId ?? null],
+          lots: [[] as DocumentLot[]],
+        }),
+      );
+    }
   }
 
   private validate(): boolean {
     const lineProblems: DraftProblem[] = [];
     const values = this.lines.getRawValue() as ReceiptLineValue[];
     values.forEach((line) => {
-      if (Number(line.quantity) - line.outstanding > QUANTITY_EPSILON) {
+      if (exceedsQuantity(typedQuantity(line.quantity), line.outstanding)) {
         lineProblems.push({ message: 'purchasing.receipts.exceeds_outstanding', params: { description: line.description } });
       }
     });

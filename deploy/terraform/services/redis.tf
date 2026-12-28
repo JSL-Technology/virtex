@@ -1,14 +1,19 @@
 # Sessions, limits, queues and cache. Two nodes in two zones; it also waits in the region that does not
 # serve, because creating it takes longer than everything else together.
 
+locals {
+  redis_version = jsondecode(file("${path.module}/../../versions.json")).elasticacheForRedis
+  redis_family  = "redis${split(".", local.redis_version)[0]}"
+}
+
 resource "aws_elasticache_subnet_group" "this" {
   name       = local.name
   subnet_ids = local.foundation.data_subnet_ids
 }
 
 resource "aws_elasticache_parameter_group" "this" {
-  name   = "${local.name}-redis7"
-  family = "redis7"
+  name   = "${local.name}-${local.redis_family}"
+  family = local.redis_family
   # The queues live here: a Redis that throws keys away when it fills up would lose work in silence.
   parameter {
     name  = "maxmemory-policy"
@@ -25,7 +30,7 @@ resource "aws_elasticache_replication_group" "this" {
   replication_group_id       = local.name
   description                = "Sessions, limits, queues and cache"
   engine                     = "redis"
-  engine_version             = "7.1"
+  engine_version             = local.redis_version
   node_type                  = var.redis_node_type
   parameter_group_name       = aws_elasticache_parameter_group.this.name
   subnet_group_name          = aws_elasticache_subnet_group.this.name

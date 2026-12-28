@@ -15,7 +15,7 @@
       <!--
         Sin cuenta bancaria no hay extracto que importar. Es una precondición, no un campo mal.
       -->
-      <p class="import-state">{{ 'treasury.no_bank_accounts_have_registered' | translate }}</p>
+      <p class="section-note">{{ 'treasury.no_bank_accounts_have_registered' | translate }}</p>
     } @else {
       <section class="form-section">
         <div class="form-grid">
@@ -34,9 +34,9 @@
           <span>{{ 'accounting.reconciliation.import.statement_file' | translate }} *</span>
           <vx-file-input accept=".csv,.txt,.ofx,.qfx,.xml,text/csv,application/xml,text/xml" (changed)="onFileSelected($event)" />
           @if (detecting()) {
-            <span class="field__note" aria-live="polite">{{ 'accounting.reconciliation.import.detecting' | translate }}</span>
+            <p class="field-hint" aria-live="polite">{{ 'accounting.reconciliation.import.detecting' | translate }}</p>
           } @else if (structured()) {
-            <span class="field__note" aria-live="polite">{{ 'accounting.reconciliation.import.structured_file.' + format() | translate }}</span>
+            <p class="field-hint" aria-live="polite">{{ 'accounting.reconciliation.import.structured_file.' + format() | translate }}</p>
           }
         </div>
 
@@ -57,13 +57,13 @@
       @if (structured()) {
         <p class="section-note">{{ 'accounting.reconciliation.import.structured_file_note' | translate }}</p>
       } @else {
-      <h4 class="section-heading">{{ 'accounting.reconciliation.import.column_mapping' | translate }}</h4>
+      <h2 class="form-section-title">{{ 'accounting.reconciliation.import.column_mapping' | translate }}</h2>
       @switch (proposal()?.source) {
         @case ('headers') {
           <p class="section-note">{{ 'accounting.reconciliation.import.mapping_from_headers' | translate }}</p>
         }
         @case ('ai') {
-          <p class="section-note section-note--ai">{{ 'accounting.reconciliation.import.mapping_from_ai' | translate }}</p>
+          <p class="section-note">{{ 'accounting.reconciliation.import.mapping_from_ai' | translate }}</p>
         }
         @case ('incomplete') {
           <p class="section-note">{{ 'accounting.reconciliation.import.mapping_incomplete' | translate }}</p>
@@ -93,7 +93,7 @@
       </div>
 
       @if (!hasAmountMapping()) {
-        <p class="field__error">{{ 'accounting.reconciliation.import.give_amount_column_money_money_out' | translate }}</p>
+        <p class="field-error" role="alert">{{ 'accounting.reconciliation.import.give_amount_column_money_money_out' | translate }}</p>
       }
 
       <div class="form-grid">
@@ -120,16 +120,16 @@
           </select>
         </label>
 
-        <label class="field field--checkbox">
+        <label class="checkbox-field">
           <input type="checkbox" formControlName="positiveAmountIsMoneyIn" />
           <span>{{ 'accounting.reconciliation.import.positive_amount_money_arriving' | translate }}</span>
         </label>
       </div>
 
       @if (sampleRows().length) {
-        <h4 class="section-heading">{{ 'accounting.reconciliation.import.sample' | translate }}</h4>
-        <div class="sample-wrap">
-          <table class="sample">
+        <h2 class="form-section-title">{{ 'accounting.reconciliation.import.sample' | translate }}</h2>
+        <div class="lines-scroll">
+          <table class="lines-table">
             <thead>
               <tr>
                 @for (header of headers(); track header) {

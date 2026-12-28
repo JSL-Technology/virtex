@@ -1,24 +1,25 @@
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
 import { CountryConfig, CountryService } from '../../../core/services/country.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Lock } from 'lucide-angular';
 import { OrganizationProfile, OrganizationService } from '../../../shared/service/organization.service';
 import { NotificationService } from '../../../core/services/notification';
+import { Industry, TaxpayerKindValue } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../shared/components/country-flag/country-flag.component';
 import { exampleNationalNumber } from '../../../shared/utils/phone.util';
 import { formatTaxId } from '../../../shared/utils/tax-id-format';
-import { TaxpayerKind } from '../../../core/services/country.service';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
-/** The industries signup offers, by stored code. The same list, so the profile can show the answer. */
-const INDUSTRIES = ['TECHNOLOGY', 'RETAIL', 'MANUFACTURING', 'SERVICES', 'HEALTHCARE', 'CONSTRUCTION', 'OTHER'] as const;
+/** What signup offers, so the profile can show the answer. */
+const INDUSTRIES: readonly string[] = Object.values(Industry);
 
 /** Optional text fields: an emptied field is sent as `null`, which the API stores as "not set". */
 const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', 'phone', 'website'] as const;
@@ -47,7 +48,7 @@ const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', '
 @Component({
   selector: 'app-company-profile-page',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, CountryFlagComponent, SettingsSaveBarComponent, VxFiscalFieldsComponent, ...VX_FORM_A11Y],
+  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, TranslateModule, CountryFlagComponent, SettingsSaveBarComponent, VxErrorStateComponent, VxFiscalFieldsComponent, VxSpinnerComponent, ...VX_FORM_A11Y],
   templateUrl: './company-profile.page.html',
   styleUrls: ['./company-profile.page.scss']
 })
@@ -62,7 +63,10 @@ export class CompanyProfilePage implements OnInit {
   protected readonly industries = INDUSTRIES;
 
   profileForm!: FormGroup;
-  isLoading = false;
+  protected readonly profileRead = refreshable(() => this.organizationService.getProfile(), {
+    failed: 'settings.company_profile.error_loading_company_profile',
+    answered: (profile) => this.fill(profile),
+  });
 
   private readonly shell = inject(SettingsShellService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -79,15 +83,17 @@ export class CompanyProfilePage implements OnInit {
   private readonly changes: SettingsChanges = {
     dirty: this.dirty,
     save: () => this.saveAsync(),
-    discard: () => this.loadCompanyData(),
+    discard: () => this.profileRead.load(),
   };
 
   /** Whether the country can still be changed; the server says. */
   readonly countryLocked = signal(false);
 
+  private readonly configRead = refreshable(() => this.countryService.configOf(this.selectedCountry()), {
+    answered: (config) => this.applyConfig(config),
+  });
   /** The selected country's configuration, or null while loading / for a country with none. */
-  readonly config = signal<CountryConfig | null>(null);
-  private readonly configs = new Map<string, CountryConfig | null>();
+  readonly config = computed<CountryConfig | null>(() => this.configRead.value() ?? null);
 
   /** Every country, in the reader's language. */
   readonly countryOptions = this.countryNames.options;
@@ -109,7 +115,7 @@ export class CompanyProfilePage implements OnInit {
    * before a field was asked — could never give it, and the documents that declare it could not be
    * issued (audit 2026-12-13, F-06).
    */
-  readonly taxpayerKind = signal<TaxpayerKind | null>(null);
+  readonly taxpayerKind = signal<TaxpayerKindValue | null>(null);
   readonly fiscalFields = computed(() => fiscalFieldsFor(this.config()?.fiscalFields ?? [], this.taxpayerKind()));
   /** The stored answers, kept until the country's fields are known and their controls exist. */
   private storedFiscalProfile: Record<string, string | string[]> = {};
@@ -142,7 +148,7 @@ export class CompanyProfilePage implements OnInit {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
     }
-    this.loadCompanyData();
+    this.profileRead.load();
   }
 
   /** Dirty, and if it cannot be saved, why. */
@@ -168,68 +174,47 @@ export class CompanyProfilePage implements OnInit {
     return new Promise((resolve) => this.saveProfile(resolve));
   }
 
-  /** Load (once per country) the configuration that labels and validates the form. */
+  /** The country names the identifier and the divisions, and asks for its own fiscal fields. */
   protected onCountryChanged(countryCode: string | null | undefined): void {
-    const country = (countryCode ?? '').trim().toUpperCase();
-    this.selectedCountry.set(country);
-    if (!country) {
-      this.config.set(null);
-      return;
-    }
-    if (this.configs.has(country)) {
-      this.applyConfig(this.configs.get(country) ?? null);
-      return;
-    }
-    this.countryService
-      .getCountryConfig(country)
-      .pipe(catchError(() => of(null)))
-      .subscribe((config) => {
-        this.configs.set(country, config);
-        if (this.selectedCountry() === country) this.applyConfig(config);
-      });
+    this.selectedCountry.set((countryCode ?? '').trim().toUpperCase());
+    if (this.selectedCountry()) this.configRead.load();
+    else this.configRead.clear();
+    // Until the new country's are known, none of the last one's may be sent as this one's.
+    if (!this.config()) this.syncFiscalProfile();
   }
 
-  private applyConfig(config: CountryConfig | null): void {
-    this.config.set(config);
+  private applyConfig(config: CountryConfig): void {
     this.syncFiscalProfile();
     const taxId = this.profileForm.get('taxId');
-    if (config && taxId && !taxId.dirty) {
+    if (taxId && !taxId.dirty) {
       // The stored canonical value, written with the country's separators.
       taxId.setValue(formatTaxId(taxId.value, config.taxIdExample), { emitEvent: false });
     }
   }
 
-  loadCompanyData(): void {
-    this.isLoading = true;
-    this.organizationService.getProfile().subscribe({
-      next: (data) => {
-        this.countryLocked.set(!!data.countryLocked);
-        this.taxpayerKind.set(data.taxpayerKind === 'company' || data.taxpayerKind === 'individual' ? data.taxpayerKind : null);
-        this.storedFiscalProfile = data.fiscalProfile ?? {};
-        this.syncFiscalProfile();
-        this.profileForm.patchValue({
-          legalName: data.legalName ?? '',
-          industry: data.industry ?? '',
-          taxId: data.taxId ?? '',
-          address: data.address ?? '',
-          city: data.city ?? '',
-          state: data.state ?? '',
-          postalCode: data.postalCode ?? '',
-          country: (data.country ?? '').toUpperCase(),
-          phone: data.phone ?? '',
-          website: data.website ?? '',
-        });
-        if (data.countryLocked) this.profileForm.get('country')?.disable({ emitEvent: false });
-        if (!this.canEdit()) this.profileForm.disable({ emitEvent: false });
-        this.profileForm.markAsPristine();
-        this.refreshState();
-        this.isLoading = false;
-      },
-      error: (error) => {
-        this.notificationService.showHttpError(error, 'settings.company_profile.error_loading_company_profile');
-        this.isLoading = false;
-      }
+  private fill(profile: OrganizationProfile): void {
+    this.countryLocked.set(!!profile.countryLocked);
+    this.taxpayerKind.set(profile.taxpayerKind === 'company' || profile.taxpayerKind === 'individual' ? profile.taxpayerKind : null);
+    this.storedFiscalProfile = profile.fiscalProfile ?? {};
+    // What was typed is being replaced, the country's own fields too.
+    this.profileForm.markAsPristine();
+    this.syncFiscalProfile();
+    this.profileForm.patchValue({
+      legalName: profile.legalName ?? '',
+      industry: profile.industry ?? '',
+      taxId: profile.taxId ?? '',
+      address: profile.address ?? '',
+      city: profile.city ?? '',
+      state: profile.state ?? '',
+      postalCode: profile.postalCode ?? '',
+      country: (profile.country ?? '').toUpperCase(),
+      phone: profile.phone ?? '',
+      website: profile.website ?? '',
     });
+    if (profile.countryLocked) this.profileForm.get('country')?.disable({ emitEvent: false });
+    if (!this.canEdit()) this.profileForm.disable({ emitEvent: false });
+    this.profileForm.markAsPristine();
+    this.refreshState();
   }
 
   /**
@@ -254,7 +239,7 @@ export class CompanyProfilePage implements OnInit {
   /** An industry stored outside the signup list is still shown, as itself. */
   protected industryIsCustom(): boolean {
     const value = this.profileForm.get('industry')?.value as string;
-    return !!value && !(INDUSTRIES as readonly string[]).includes(value);
+    return !!value && !INDUSTRIES.includes(value);
   }
 
   saveProfile(done: (ok: boolean) => void = () => undefined): void {
@@ -264,7 +249,6 @@ export class CompanyProfilePage implements OnInit {
       this.refreshState();
       return done(false);
     }
-    this.isLoading = true;
     this.saving.set(true);
 
     // Only what changed, so an untouched tax id is not re-validated, and a locked country never
@@ -291,13 +275,11 @@ export class CompanyProfilePage implements OnInit {
         }
         this.profileForm.markAsPristine();
         this.refreshState();
-        this.isLoading = false;
         this.saving.set(false);
         done(true);
       },
       error: (error) => {
         this.notificationService.showHttpError(error, 'settings.company_profile.error_updating_profile');
-        this.isLoading = false;
         this.saving.set(false);
         done(false);
       }

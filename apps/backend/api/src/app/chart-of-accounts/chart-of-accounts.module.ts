@@ -5,6 +5,7 @@ import { JournalEntriesModule } from '../journal-entries/journal-entries.module'
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { Account } from './entities/account.entity';
+import { AccountChoicesService } from './account-choices.service';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
 import { ChartOfAccountsController } from './chart-of-accounts.controller';
 import { AccountHistoryController } from './account-history.controller';
@@ -12,6 +13,7 @@ import { AccountSegment } from './entities/account-segment.entity';
 import { AuditModule } from '../audit/audit.module';
 import { AccountHistory } from './entities/account-history.entity';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
+import { AccountCodeStructure } from '../contracts/accounting/account-code-structure.contract';
 import { AccountSegmentsService } from './account-segments.service';
 import { AccountSegmentsController } from './account-segments.controller';
 import { AccountJobsProcessor } from './account-jobs.processor';
@@ -47,12 +49,14 @@ import { AccountBalancesService } from './account-balances.service';
   ],
   providers: [
     ChartOfAccountsService,
+    AccountChoicesService,
     AccountBalancesService,
     AccountSegmentsService,
+    { provide: AccountCodeStructure, useExisting: AccountSegmentsService },
     AccountJobsProcessor,
     // «Exportar» in the chart of accounts (QA A-13).
     ChartOfAccountsDataTransferProvider,
   ],
-  exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService],
+  exports: [ChartOfAccountsService, AccountBalancesService, AccountCodeStructure],
 })
 export class ChartOfAccountsModule {}

@@ -5,6 +5,8 @@ import { canAccess } from '../../../core/modules/route-access';
 import { MODULES, buildMenu } from '../../../core/modules/module-registry';
 import { AuthService } from '../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export interface ReportGroup {
   moduleTitleKey: string;
@@ -21,7 +23,7 @@ export interface ReportGroup {
 @Component({
   selector: 'app-reports-hub-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule],
+  imports: [PageShellComponent, VxEmptyStateComponent, RouterLink, TranslateModule],
   templateUrl: './reports-hub.page.html',
   styleUrls: ['./reports-hub.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

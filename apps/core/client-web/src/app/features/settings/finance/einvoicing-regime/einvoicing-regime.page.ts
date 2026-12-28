@@ -1,3 +1,4 @@
+import { SettingsShellService } from '../../shell/settings-shell.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,19 +20,23 @@ import {
   TransmissionSettings,
   TransmissionSettingsInput,
 } from '../../data/fiscal-settings.service';
-import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
+import { InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
 import {
   EmissionModeCardComponent,
-  FiscalRangeSecretKind,
   FiscalRangesCardComponent,
   SigningCertificateCardComponent,
   AuthorityConductCardComponent,
 } from '../../fiscal/shared';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { NotificationService } from '../../../../core/services/notification';
+import { httpsField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { RouterLink } from '@angular/router';
+import type { CredentialScheme, FiscalRangeSecretKindValue } from '@virtex/shared/types';
+import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Which configuration fields a market's regime actually needs.
@@ -62,6 +67,7 @@ import { RouterLink } from '@angular/router';
   selector: 'app-einvoicing-regime-page',
   standalone: true,
   imports: [
+    NonePipe,
     RouterLink,
     CommonModule,
     ReactiveFormsModule,
@@ -71,9 +77,9 @@ import { RouterLink } from '@angular/router';
     FiscalRangesCardComponent,
     SigningCertificateCardComponent,
     AuthorityConductCardComponent,
+    VxBadgeComponent,
   ],
   templateUrl: './einvoicing-regime.page.html',
-  styleUrls: ['./einvoicing-regime.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EinvoicingRegimePage implements OnInit {
@@ -84,22 +90,29 @@ export class EinvoicingRegimePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly countryPack = inject(CountryPackService);
 
-  readonly coverage = signal<MarketCoverage | null>(null);
+  /** Whether this person may change the regime's set-up (`taxes:edit`); read only otherwise. */
+  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+
+  protected readonly coverageRead = refreshable(() => this.api.coverage());
+  readonly coverage = computed<MarketCoverage | null>(() => this.coverageRead.value() ?? null);
   readonly savingSettings = signal(false);
 
+  protected readonly invoicingRead = refreshable(() => this.invoices.context());
   /**
    * What the invoice form will offer and what stands in the way, as the server computes it — the
    * same answer for this market as for the Dominican one: the emission-mode card and the
    * certificate card read it.
    */
-  readonly invoicing = signal<InvoicingContext | null>(null);
-  readonly emissionMode = signal<FiscalEmissionMode>('BOTH');
+  readonly invoicing = computed<InvoicingContext | null>(() => this.invoicingRead.value() ?? null);
 
+  protected readonly documentTypesRead = refreshable(() => this.api.documentTypes(), {
+    failed: 'settings.fiscal.document_types_load_failed',
+  });
   /**
    * The market's comprobante types, from the catalogue: what a range can be registered for. It was
    * a free-text box, so a tenant had to know that a Chilean factura afecta is `33`.
    */
-  readonly documentTypes = signal<FiscalDocumentTypeView[]>([]);
+  readonly documentTypes = computed<FiscalDocumentTypeView[]>(() => this.documentTypesRead.value() ?? []);
 
   /** The tenant's market, from the coverage statement the server sends. */
   readonly countryCode = computed(() => this.coverage()?.countryCode ?? '');
@@ -111,8 +124,8 @@ export class EinvoicingRegimePage implements OnInit {
   readonly fields = computed<readonly string[]>(() => this.regime()?.settingsFields ?? []);
 
   /** Whether this market's ranges carry authority-issued material. */
-  readonly secretKind = computed<FiscalRangeSecretKind | null>(
-    () => (this.regime()?.rangeSecret as FiscalRangeSecretKind | null) ?? null,
+  readonly secretKind = computed<FiscalRangeSecretKindValue | null>(
+    () => (this.regime()?.rangeSecret as FiscalRangeSecretKindValue | null) ?? null,
   );
 
   /** Whether the market has a regime whose channel this screen configures at all. */
@@ -137,75 +150,43 @@ export class EinvoicingRegimePage implements OnInit {
     originCity: [''],
   });
 
+  protected readonly transmissionRead = refreshable(() => this.api.transmissionSettings(), {
+    answered: (settings) =>
+      this.transmissionForm.patchValue({
+        transmissionEndpoint: settings.transmissionEndpoint ?? '',
+        statusEndpoint: settings.statusEndpoint ?? '',
+        soapAction: settings.soapAction ?? '',
+        credentialScheme: settings.credentialScheme ?? 'BEARER',
+        credential: '',
+      }),
+  });
   /**
    * The tenant's own channel to its authority or PAC (FAC-EINV-04). The credential field is
    * write-only: it starts empty, a blank leaves the stored one in place, and the server never
    * sends it back — only whether one is stored.
    */
-  readonly transmission = signal<TransmissionSettings | null>(null);
+  readonly transmission = computed<TransmissionSettings | null>(() => this.transmissionRead.value() ?? null);
   readonly savingTransmission = signal(false);
   readonly transmissionForm = this.fb.group({
-    transmissionEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
-    statusEndpoint: ['', [Validators.pattern(/^https:\/\/\S+$/), Validators.maxLength(512)]],
+    transmissionEndpoint: ['', [httpsField, Validators.maxLength(512)]],
+    statusEndpoint: ['', [httpsField, Validators.maxLength(512)]],
     soapAction: ['', Validators.maxLength(256)],
-    credentialScheme: ['BEARER' as 'BEARER' | 'BASIC'],
+    credentialScheme: ['BEARER' as CredentialScheme],
     credential: ['', Validators.maxLength(4096)],
   });
 
   ngOnInit(): void {
-    this.api
-      .coverage()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (coverage) => this.coverage.set(coverage),
-        error: () => this.coverage.set(null),
-      });
+    this.coverageRead.load();
 
-    this.api
-      .documentTypes()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (types) => this.documentTypes.set(types),
-        error: () => this.notifications.showError('settings.fiscal.document_types_load_failed'),
-      });
+    this.documentTypesRead.load();
 
-    this.loadSettings();
-    this.loadTransmission();
-    this.loadInvoicingState();
-  }
-
-  /** Something the issue readiness depends on changed — a range, the certificate, the mode. */
-  loadInvoicingState(): void {
-    this.invoices
-      .context()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (context) => this.invoicing.set(context),
-        error: () => this.invoicing.set(null),
-      });
+    this.settingsRead.load();
+    this.transmissionRead.load();
+    this.invoicingRead.load();
   }
 
   needs(field: string): boolean {
     return this.fields().includes(field);
-  }
-
-  private loadTransmission(): void {
-    this.api
-      .transmissionSettings()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (settings) => {
-          this.transmission.set(settings);
-          this.transmissionForm.patchValue({
-            transmissionEndpoint: settings.transmissionEndpoint ?? '',
-            statusEndpoint: settings.statusEndpoint ?? '',
-            soapAction: settings.soapAction ?? '',
-            credentialScheme: settings.credentialScheme ?? 'BEARER',
-            credential: '',
-          });
-        },
-        error: () => this.transmission.set(null),
-      });
   }
 
   saveTransmission(removeCredential = false): void {
@@ -229,10 +210,10 @@ export class EinvoicingRegimePage implements OnInit {
       .subscribe({
         next: (settings) => {
           this.savingTransmission.set(false);
-          this.transmission.set(settings);
+          this.transmissionRead.set(settings);
           this.transmissionForm.patchValue({ credential: '' });
           this.notifications.showSuccess('settings.pages.einvoicing.transmission.saved');
-          this.loadInvoicingState();
+          this.invoicingRead.load();
         },
         error: (error) => {
           this.savingTransmission.set(false);
@@ -241,17 +222,11 @@ export class EinvoicingRegimePage implements OnInit {
       });
   }
 
-  private loadSettings(): void {
-    this.api
-      .regimeSettings()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (settings) => {
-          if (settings) this.settingsForm.patchValue(this.formValueOf(settings));
-        },
-        error: () => this.notifications.showError('settings.pages.einvoicing.load_failed'),
-      });
-  }
+  private readonly settingsRead = refreshable(() => this.api.regimeSettings(), {
+    answered: (settings) => {
+      if (settings) this.settingsForm.patchValue(this.formValueOf(settings));
+    },
+  });
 
   /** Nulls become empty strings: a form control holding null renders the string "null". */
   private formValueOf(settings: FiscalRegimeSettings): Record<string, string> {

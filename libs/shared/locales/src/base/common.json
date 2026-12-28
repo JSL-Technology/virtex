@@ -187,12 +187,12 @@
   "common.dependents.locations": {
     "es": "ubicaciones de almacén",
     "en": "warehouse locations",
-    "pt": "localizações de armazém"
+    "pt": "localizações de depósito"
   },
   "common.dependents.locations_one": {
     "es": "ubicación de almacén",
     "en": "warehouse location",
-    "pt": "localização de armazém"
+    "pt": "localização de depósito"
   },
   "common.dependents.opportunities": {
     "es": "oportunidades",
@@ -359,6 +359,11 @@
     "en": "There is nothing here yet.",
     "pt": "Ainda não há nada aqui."
   },
+  "common.figure_unavailable": {
+    "es": "Sin cifra: no hay con qué calcularla",
+    "en": "No figure: there is nothing to work it out from",
+    "pt": "Sem valor: não há com que o calcular"
+  },
   "common.file_tab_blocked": {
     "es": "El navegador no permitió abrir el archivo en una pestaña, así que se descargó.",
     "en": "The browser did not let the file open in a tab, so it was downloaded instead.",
@@ -470,14 +475,24 @@
     "pt": "Página anterior"
   },
   "common.rate_limited": {
-    "es": "Demasiadas solicitudes seguidas. Inténtalo de nuevo en {{seconds}} segundos.",
-    "en": "Too many requests in a row. Try again in {{seconds}} seconds.",
-    "pt": "Muitas solicitações seguidas. Tente novamente em {{seconds}} segundos."
+    "es": "Demasiadas solicitudes seguidas. Inténtalo de nuevo en {{count}} segundos.",
+    "en": "Too many requests in a row. Try again in {{count}} seconds.",
+    "pt": "Muitas solicitações seguidas. Tente novamente em {{count}} segundos."
+  },
+  "common.rate_limited_one": {
+    "es": "Demasiadas solicitudes seguidas. Inténtalo de nuevo en un segundo.",
+    "en": "Too many requests in a row. Try again in one second.",
+    "pt": "Muitas solicitações seguidas. Tente novamente em um segundo."
   },
   "common.record_deactivated": {
     "es": "«{{name}}» quedó desactivado.",
     "en": "“{{name}}” was deactivated.",
     "pt": "“{{name}}” foi desativado."
+  },
+  "common.record_in_use": {
+    "es": "«{{name}}» aparece en {{summary}}. Esos documentos se conservan, así que el registro también.",
+    "en": "“{{name}}” appears on {{summary}}. Those documents are kept, so the record is too.",
+    "pt": "“{{name}}” aparece em {{summary}}. Esses documentos são mantidos, então o registro também."
   },
   "common.referenced_record_not_found": {
     "es": "Uno de los registros indicados no existe o no está disponible en esta empresa.",
@@ -488,6 +503,11 @@
     "es": "Actualizar",
     "en": "Refresh",
     "pt": "Atualizar"
+  },
+  "common.refreshing": {
+    "es": "Actualizando…",
+    "en": "Refreshing…",
+    "pt": "Atualizando…"
   },
   "common.retry": {
     "es": "Reintentar",
@@ -568,5 +588,40 @@
     "es": "Advertencia",
     "en": "Warning",
     "pt": "Aviso"
+  },
+  "common.undo": {
+    "es": "Deshacer",
+    "en": "Undo",
+    "pt": "Desfazer"
+  },
+  "common.undo_failed": {
+    "es": "No se pudo deshacer. Revisa cómo quedó antes de seguir.",
+    "en": "It could not be undone. Check how it was left before you continue.",
+    "pt": "Não foi possível desfazer. Verifique como ficou antes de continuar."
+  },
+  "common.go_back": {
+    "es": "Volver",
+    "en": "Go back",
+    "pt": "Voltar"
+  },
+  "common.show_password": {
+    "es": "Mostrar contraseña",
+    "en": "Show password",
+    "pt": "Mostrar senha"
+  },
+  "common.hide_password": {
+    "es": "Ocultar contraseña",
+    "en": "Hide password",
+    "pt": "Ocultar senha"
+  },
+  "common.use_light_theme": {
+    "es": "Usar el tema claro",
+    "en": "Use the light theme",
+    "pt": "Usar o tema claro"
+  },
+  "common.use_dark_theme": {
+    "es": "Usar el tema oscuro",
+    "en": "Use the dark theme",
+    "pt": "Usar o tema escuro"
   }
 }

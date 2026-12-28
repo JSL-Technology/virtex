@@ -1,11 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../../core/services/auth';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LanguageService } from '../../../../core/services/language';
+import { NotificationService } from '../../../../core/services/notification';
 import { LucideAngularModule, Lock, AlertCircle, CheckCircle } from 'lucide-angular';
 
 // Shared
@@ -13,16 +14,9 @@ import { AuthInputComponent } from '../../components/auth-input/auth-input.compo
 import { AuthButtonComponent } from '../../components/auth-button/auth-button.component';
 import { PasswordStrengthComponent } from '../../../../shared/components/password-strength/password-strength.component';
 import { BrandLogo } from '../../../../shared/components/brand-logo/brand-logo';
-// H4 FIX: use the shared validator (single source of truth, mirrored from the backend policy)
-// instead of a divergent local copy.
-import { strongPasswordValidator } from '../../../../shared/validators/password.validator';
+import { passwordErrorKey, samePasswordValidator, strongPasswordValidator } from '../../../../shared/validators/password.validator';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-
-const passwordMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const password = group.get('password')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return password && confirm && password !== confirm ? { passwordMismatch: true } : null;
-};
+import { Arrival } from '../../../../core/navigation/arrival';
 
 @Component({
   selector: 'app-reset-password-page',
@@ -46,13 +40,16 @@ export class ResetPasswordPage implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
-  private route = inject(ActivatedRoute);
+  private readonly arrival = inject(Arrival);
+  private readonly translate = inject(TranslateService);
+  private readonly notifications = inject(NotificationService);
   public languageService = inject(LanguageService);
 
   readonly icons = { Lock, AlertCircle, CheckCircle };
 
   resetPasswordForm!: FormGroup;
   isLoading = false;
+  /** A sentence, never a key: the page prints it as it is. */
   errorMessage: string | null = null;
   successMessage: string | null = null;
   token: string | null = null;
@@ -68,16 +65,9 @@ export class ResetPasswordPage implements OnInit {
   requiresTwoFactor = false;
 
   ngOnInit(): void {
-    // H4/H-12 FIX: Read token exclusively from the URL fragment (#token=...) so it is never
-    // sent to the server or stored in browser history/logs/Referer (RFC 3986 §3.5; CWE-598).
-    // Clear the fragment from the address bar immediately. No ?token= query fallback.
-    const fragment = this.route.snapshot.fragment ?? '';
-    const match = fragment.match(/(?:^|&)token=([^&]+)/);
-    this.token = match ? decodeURIComponent(match[1]) : null;
-    if (this.token) {
-      history.replaceState(null, '', location.pathname + location.search);
-    } else {
-      this.errorMessage = 'Invalid token';
+    this.token = this.arrival.takeToken();
+    if (!this.token) {
+      this.errorMessage = this.translate.instant('reset_password.errors.invalid_token');
     }
 
     this.resetPasswordForm = this.fb.group({
@@ -86,7 +76,7 @@ export class ResetPasswordPage implements OnInit {
           password: ['', [Validators.required, strongPasswordValidator()]],
           confirmPassword: ['', Validators.required],
         },
-        { validators: passwordMatchValidator }
+        { validators: samePasswordValidator('password', 'confirmPassword') }
       ),
       // Revealed by `requiresTwoFactor`. No validator until then, so the form is not blocked by a
       // field the account may not need; `requireTwoFactor()` adds it when the server asks.
@@ -95,13 +85,7 @@ export class ResetPasswordPage implements OnInit {
   }
 
   getErrorMessage(controlName: string): string {
-     // Implement simple error mapping if needed, handled mostly in template
-     const control = this.resetPasswordForm.get(controlName);
-     if (control?.touched && control.errors) {
-         if (control.errors['required']) return 'register.errors.required';
-         if (control.errors['minlength']) return 'register.errors.password_length';
-     }
-     return '';
+    return passwordErrorKey(this.resetPasswordForm.get(controlName));
   }
 
   /** Reveal the second-factor field and make it required, once the server has asked for it. */
@@ -139,18 +123,16 @@ export class ResetPasswordPage implements OnInit {
         // access alone — so this is a prompt, not a failure.
         if (err?.messageKey === 'auth.2_fa_verification_required' && !this.requiresTwoFactor) {
           this.requireTwoFactor();
-          this.errorMessage = 'reset_password.two_factor_required';
+          this.errorMessage = this.translate.instant('reset_password.two_factor_required');
           return;
         }
 
         if (err?.messageKey === 'auth.invalid_2_fa_code') {
-          this.errorMessage = 'reset_password.two_factor_invalid';
+          this.errorMessage = this.translate.instant('reset_password.two_factor_invalid');
           return;
         }
 
-        // `customMessage` never existed on AppError, so this fallback was the only branch that
-        // ever ran. `message` is the sentence the error handler already resolved.
-        this.errorMessage = err.message || 'reset_password.errors.invalid_token';
+        this.errorMessage = this.notifications.httpErrorMessage(err, 'reset_password.errors.invalid_token');
       }
     });
   }

@@ -1,3 +1,4 @@
+import { countryCodeOf } from '@virtex/shared/formats';
 import type { Customer } from '../customers/entities/customer.entity';
 import type { Invoice } from './entities/invoice.entity';
 
@@ -24,7 +25,7 @@ export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
     customerTaxId: taxId,
     customerTaxIdType: documented ? (customer.identityDocumentTypeCode as string) : null,
     customerTaxIdCountry: documented ? (customer.identityDocumentCountry as string).toUpperCase() : null,
-    customerCountry: isoCountry(customer.country),
+    customerCountry: countryCodeOf(customer.country),
   };
 }
 
@@ -38,10 +39,4 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
     customerTaxIdCountry: document.customerTaxIdCountry ?? null,
     customerCountry: document.customerCountry ?? null,
   };
-}
-
-/** A two-letter ISO 3166-1 code, or null: the customer's `country` is free text. */
-export function isoCountry(value: string | null | undefined): string | null {
-  const code = (value ?? '').trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? code : null;
 }

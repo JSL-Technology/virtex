@@ -1,7 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { catchError, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/services/auth';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 export type PeriodStatus = 'OPEN' | 'CLOSED' | string;
 
@@ -15,29 +16,28 @@ export interface CurrentPeriod {
 /**
  * The state of the world the status bar reports.
  *
- * Fetched once when the shell mounts and refreshed when something that could change it happens —
- * closing a period, switching company — rather than polled. A status bar that polls is a status bar
- * that costs a request per user per interval for a fact that changes monthly.
+ * Asked once per company rather than polled. A status bar that polls is a status bar that costs a
+ * request per user per interval for a fact that changes monthly.
  */
 @Injectable({ providedIn: 'root' })
 export class StatusBarService {
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
 
-  private readonly _period = signal<CurrentPeriod | null>(null);
-  private readonly _loaded = signal(false);
+  private readonly periodRead = refreshable(
+    () => this.http.get<{ period: CurrentPeriod | null }>(`${environment.apiUrl}/accounting/current-period`),
+    { about: () => this.auth.currentUser()?.organizationId },
+  );
 
-  readonly period = this._period.asReadonly();
-  readonly loaded = this._loaded.asReadonly();
+  /**
+   * Null while it is not known. A company without a calendar yet is a normal state, and the bar is
+   * meant to reassure: it leaves the period out instead of showing an error.
+   */
+  readonly period = computed<CurrentPeriod | null>(() => this.periodRead.value()?.period ?? null);
 
   refresh(): void {
-    this.http
-      .get<{ period: CurrentPeriod | null }>(`${environment.apiUrl}/accounting/current-period`)
-      // A tenant without permission to see accounting, or without a calendar yet, is a normal
-      // state — not a reason to show an error in a bar that is meant to reassure.
-      .pipe(catchError(() => of({ period: null })))
-      .subscribe((response) => {
-        this._period.set(response.period);
-        this._loaded.set(true);
-      });
+    // Whoever does not see accounting was refused this on every start of the day (auditoría V-21).
+    if (this.auth.hasPermissions(['accounting:view'])) this.periodRead.load();
+    else this.periodRead.clear();
   }
 }

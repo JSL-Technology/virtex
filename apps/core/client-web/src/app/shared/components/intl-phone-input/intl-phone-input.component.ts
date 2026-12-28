@@ -1,5 +1,5 @@
-import { visitorRegion } from '../../../core/i18n/visitor-region';
-import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
+import { countryCodeOf } from '@virtex/shared/formats';
+import { FormatService, TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +11,6 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   ControlValueAccessor,
@@ -21,7 +20,8 @@ import {
   Validator,
 } from '@angular/forms';
 
-import { CountryService, SupportedCountry } from '../../../core/services/country.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { CountryService } from '../../../core/services/country.service';
 import { callingCodeForRegion, exampleNationalNumber, formatNational, isValidPhone, regionForE164, toE164 } from '../../utils/phone.util';
 import { CountryNamesService } from '../../../core/i18n/countries';
 
@@ -44,6 +44,7 @@ import { CountryNamesService } from '../../../core/i18n/countries';
  */
 @Component({
   selector: 'app-intl-phone-input',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [CommonModule, TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,8 +73,8 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
    * field picked its own default before the signup's country had loaded and never looked again.
    */
   @Input() set defaultRegion(value: string | null | undefined) {
-    const code = (value ?? '').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return;
+    const code = countryCodeOf(value);
+    if (!code) return;
     this.suggestedRegion = code;
     if (!this.regionChosen && !this.national().trim()) {
       this.region.set(code);
@@ -87,12 +88,15 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
 
   private readonly countryService = inject(CountryService);
   private readonly localeStore = inject(LocaleStore);
+  private readonly format = inject(FormatService);
   private readonly countryNames = inject(CountryNamesService);
 
-  /** The markets the product serves, each with its ISO code and calling code. */
-  readonly countries = toSignal(this.countryService.getSupportedCountries(), {
-    initialValue: [] as SupportedCountry[],
-  });
+  /**
+   * The markets the product serves, each with its ISO code and calling code. Without the list the
+   * field still works: the country it is on needs nothing from the server.
+   */
+  readonly countries = computed(() => this.countriesRead.value() ?? []);
+  private readonly countriesRead = refreshable(() => this.countryService.getSupportedCountries());
 
   /** The selected ISO region (`DO`, `MX`, …) and the national number the user is typing. */
   readonly region = signal<string>('');
@@ -103,12 +107,20 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
   /**
    * The served countries named in the READER'S language and sorted as it sorts (QA A-12). The API
    * names them in one language for everybody, so an English page listed «República Dominicana».
+   *
+   * The country on the field is always one of them. A number of a country the product does not
+   * serve —a buyer in Spain— had none selected, and the browser showed the first of the list by it.
    */
   readonly countryOptions = computed(() => {
-    const collator = new Intl.Collator(this.localeStore.locale(), { sensitivity: 'base' });
-    return this.countries()
-      .map((c) => ({ code: c.countryCode, callingCode: c.callingCode, name: this.countryNames.nameOf(c.countryCode) || c.name }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+    const byName = this.format.comparator();
+    const options = this.countries().map((c) => ({ code: c.countryCode, callingCode: c.callingCode, name: this.countryNames.nameOf(c.countryCode) || c.name }));
+    const region = this.region();
+    const dialCode = callingCodeForRegion(region);
+    if (dialCode && !options.some((option) => option.code === region)) {
+      options.push({ code: region, callingCode: dialCode, name: this.countryNames.nameOf(region) || region });
+    }
+    return options
+      .sort((a, b) => byName(a.name, b.name));
   });
 
   /** The selected country's example number, for the placeholder. */
@@ -130,11 +142,12 @@ export class IntlPhoneInputComponent implements ControlValueAccessor, Validator,
   private onValidatorChange: () => void = () => undefined;
 
   ngOnInit(): void {
+    this.countriesRead.load();
     // Default to the company's country, else the one detected for this visitor, else the one their
     // browser's language suggests — so most users never touch the selector, wherever they are.
     const tenant = this.localeStore.tenantContext()?.countryCode;
     const detected =
-      this.suggestedRegion || tenant || this.countryService.currentCountryCode() || visitorRegion() || '';
+      this.suggestedRegion || tenant || this.countryService.chosenCode();
     if (!this.region()) this.region.set(detected.toUpperCase());
   }
 

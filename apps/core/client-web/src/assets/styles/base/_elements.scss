@@ -304,23 +304,6 @@ lucide-angular {
 }
 
 // -----------------------------------------------------------------------------
-//  MOVIMIENTO REDUCIDO
-// -----------------------------------------------------------------------------
-//  Los tokens de duración ya se neutralizan en `_scales.scss`, pero una
-//  animación en BUCLE con duración 0.01 ms no se detiene: se acelera hasta
-//  parpadear, que es peor que el movimiento original. Las de bucle se paran
-//  aquí de raíz.
-@media (prefers-reduced-motion: reduce) {
-  [class*='vx-aurora'],
-  .aurora-veil,
-  .aurora-silk,
-  .vx-float,
-  .vx-halo {
-    animation: none !important;
-  }
-}
-
-// -----------------------------------------------------------------------------
 //  TERCEROS
 // -----------------------------------------------------------------------------
 //  La insignia de reCAPTCHA se oculta; el aviso legal exigido por Google se

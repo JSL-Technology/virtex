@@ -9,10 +9,11 @@ import { PushSubscription } from '../push-notifications/entities/push-subscripti
 import { ApprovalNotificationsListener } from './listeners/approval-notifications.listener';
 import { AiNotificationsListener } from './listeners/ai-notifications.listener';
 import { OperationsNotificationsListener } from './listeners/operations-notifications.listener';
+import { SecurityNotificationsListener } from './listeners/security-notifications.listener';
 import { IntegrationNotificationsListener } from './listeners/integration-notifications.listener';
 import { BudgetNotificationsListener } from './listeners/budget-notifications.listener';
 import { CustomerAnswerNotificationsListener } from './listeners/customer-answer-notifications.listener';
-import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
+import { MemberNotices } from './contracts/member-notices.contract';
 
 @Module({
   imports: [
@@ -23,14 +24,15 @@ import { OverdueInvoicesNotifier } from './overdue-invoices.notifier';
   controllers: [NotificationsController],
   providers: [
     NotificationsService,
+    { provide: MemberNotices, useExisting: NotificationsService },
     ApprovalNotificationsListener,
     AiNotificationsListener,
     OperationsNotificationsListener,
+    SecurityNotificationsListener,
     IntegrationNotificationsListener,
     BudgetNotificationsListener,
     CustomerAnswerNotificationsListener,
-    OverdueInvoicesNotifier,
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, MemberNotices],
 })
 export class NotificationsModule {}

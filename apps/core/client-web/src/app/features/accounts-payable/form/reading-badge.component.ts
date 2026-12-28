@@ -14,18 +14,18 @@ import type { BillCaptureSuggestion } from '../../../core/services/accounts-paya
   template: `
     @if (confidence(); as c) {
       @if (source() === 'ELECTRONIC_DOCUMENT') {
-        <span class="badge badge--document" [title]="'accounts_payable.capture.document_badge_hint' | translate">{{
+        <span class="reading reading--document" [title]="'accounts_payable.capture.document_badge_hint' | translate">{{
           'accounts_payable.capture.document_badge' | translate
         }}</span>
       } @else {
-        <span class="badge" [title]="'ai.photo.suggested_hint' | translate">{{
+        <span class="reading" [title]="'ai.photo.suggested_hint' | translate">{{
           'ai.photo.suggested_badge' | translate: { confidence: (c | vxPercent) }
         }}</span>
       }
     }
   `,
   styles: `
-    .badge {
+    .reading {
       display: inline-flex;
       align-items: center;
       margin-inline-start: var(--space-1);
@@ -38,7 +38,7 @@ import type { BillCaptureSuggestion } from '../../../core/services/accounts-paya
       font-weight: var(--font-medium);
     }
 
-    .badge--document {
+    .reading--document {
       border-color: var(--success-border);
       background: var(--success-surface);
       color: var(--success-text);

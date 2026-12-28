@@ -1,4 +1,5 @@
 <vx-list-shell
+  [read]="runsRead"
   titleKey="payroll.runs.title"
   [count]="runs().length"
   [empty]="isEmpty()"
@@ -10,11 +11,11 @@
   </button>
 
   @if (creating()) {
-    <div listCreate class="inline-row card">
+    <div listCreate class="inline-row">
       <!-- One month picker instead of a year box and a month box that took 13 (QA R3-M15). -->
       <label class="field">
         <span>{{ 'payroll.runs.period' | translate }}</span>
-        <input type="month" required [value]="newPeriod()" (input)="setPeriod($any($event.target).value)" />
+        <input type="month" required [value]="newPeriod()" (input)="newPeriod.set($any($event.target).value)" />
       </label>
       <label class="field">
         <span>{{ 'payroll.runs.type' | translate }}</span>
@@ -33,9 +34,6 @@
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appTableMenu]="runsMenu" [appSort]="table.sort" class="data-table">
       <thead>
@@ -71,5 +69,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

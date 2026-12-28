@@ -1,6 +1,6 @@
 ---
 title: Relatório do gestor
-route: /reports/manager-report
+opens: manager_reports
 ---
 
 ## O que é

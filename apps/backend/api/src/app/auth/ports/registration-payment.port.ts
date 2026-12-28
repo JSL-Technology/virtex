@@ -1,4 +1,4 @@
-import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
+import type { BillingPeriod } from '@virtex/shared/types';
 import type {
   CheckoutSessionInfo,
   CheckoutSessionResult,

@@ -1,4 +1,4 @@
-import { BillFormValue, estimatedTotals, quoteRequestOf, statedFigures, taxIsTyped, uniformRateOf } from './bill-figures';
+import { BillFormValue, estimatedTotals, quoteRequestOf, statedFigures, taxGap, taxIsTyped, uniformRateOf } from './bill-figures';
 
 const bill = (over: Partial<BillFormValue> = {}): BillFormValue => ({
   vendorId: 's1',
@@ -74,9 +74,21 @@ describe('the figures a supplier bill states', () => {
 
   it('finds the one rate that explains a document\'s tax, and none for a mix', () => {
     const rates = [0.18, 0.16, 0];
-    expect(uniformRateOf([1_000, 500], 270, rates)).toBe(0.18);
-    expect(uniformRateOf([1_000, 500], 0, rates)).toBe(0);
-    expect(uniformRateOf([1_000, 500], 180, rates)).toBeNull();
-    expect(uniformRateOf([], 180, rates)).toBeNull();
+    const lines = [{ quantity: 1, unitPrice: 1_000 }, { quantity: 2, unitPrice: 250 }];
+    expect(uniformRateOf(lines, 270, rates, 'DOP')).toBe(0.18);
+    expect(uniformRateOf(lines, 0, rates, 'DOP')).toBe(0);
+    expect(uniformRateOf(lines, 180, rates, 'DOP')).toBeNull();
+    expect(uniformRateOf([], 180, rates, 'DOP')).toBeNull();
+    // 19 % of 990 is 188.1: the supplier printed 188, because its currency has no cents.
+    expect(uniformRateOf([{ quantity: 1, unitPrice: 990 }], 188, [0.19, 0], 'CLP')).toBe(0.19);
+  });
+
+  it('tells a tax rounded line by line from another tax', () => {
+    const lines = [0.05, 0.05].map((unitPrice) => ({ quantity: 1, unitPrice, taxRate: 0.18 }));
+    expect(taxGap(lines, 0.02, 'DOP')).toEqual({ exact: true, withinRounding: true });
+    // The supplier rounded the sum, 0.018, and not each line.
+    expect(taxGap([...lines, ...lines], 0.04, 'DOP')).toEqual({ exact: true, withinRounding: true });
+    expect(taxGap([...lines, ...lines], 0.03, 'DOP')).toEqual({ exact: false, withinRounding: true });
+    expect(taxGap(lines, 1, 'DOP')).toEqual({ exact: false, withinRounding: false });
   });
 });

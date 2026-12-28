@@ -1,6 +1,19 @@
+import type { Destination } from '@virtex/shared/types';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom } from 'rxjs';
+import {
+  Consent,
+  CopilotChartType,
+  CopilotProposalChannel,
+  CopilotRole,
+  CopilotSourceUnavailable,
+  CopilotVerdict,
+  CopilotProposalStatus,
+  CopilotRecordType,
+  CSRF_HEADER,
+} from '@virtex/shared/types';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../environments/environment';
 import { readCsrfCookie } from '../../../core/auth/csrf-token';
 
@@ -11,8 +24,6 @@ export interface CopilotConversation {
   updatedAt: string;
 }
 
-export type CopilotProposalStatus = 'PROPOSED' | 'CONFIRMED' | 'REJECTED' | 'FAILED' | 'EXPIRED';
-
 /** A draft the copilot prepared. Nothing exists in the ERP until the person confirms it. */
 export interface CopilotProposal {
   id: string;
@@ -22,16 +33,14 @@ export interface CopilotProposal {
   /** Proposed after the assistant read text written outside the company: worth a closer look. */
   afterExternalText?: boolean;
   /** Proposed in the assistant, or by an external agent over MCP. */
-  channel?: 'COPILOT' | 'MCP';
+  channel?: CopilotProposalChannel;
   status: CopilotProposalStatus;
   /** The draft that was created, once confirmed. */
-  result: { id: string; link: string; label: string } | null;
+  result: { destination: Destination; label: string } | null;
   error: string | null;
   createdAt?: string;
   decidedAt?: string | null;
 }
-
-export type CopilotChartType = 'line' | 'area' | 'column' | 'bar' | 'pie';
 
 /** What a chart shows, read by the server from a tool's own result. */
 export interface CopilotChartData {
@@ -51,24 +60,21 @@ export interface CopilotChart {
   /** Null when a pinned chart cannot be drawn now (see `unavailable`). */
   data: CopilotChartData | null;
   pinned: boolean;
-  unavailable?: 'not_allowed' | 'failed';
+  unavailable?: CopilotSourceUnavailable;
   createdAt: string;
 }
 
 /** A record an answer rests on, to open and check. */
 export interface CopilotSource {
   tool: string;
-  type: string;
+  type: CopilotRecordType;
   id: string;
   label: string;
-  link: string;
 }
-
-export type CopilotVerdict = 'UP' | 'DOWN' | 'REPORT';
 
 export interface CopilotEntry {
   seq: number;
-  role: 'user' | 'assistant';
+  role: CopilotRole;
   text: string;
   /** The tools an answer consulted: where its figures came from. */
   toolsUsed: string[];
@@ -134,6 +140,7 @@ export class CopilotRequestError extends Error {
 @Injectable({ providedIn: 'root' })
 export class CopilotApiService {
   private readonly http = inject(HttpClient);
+  private readonly locale = inject(LocaleStore);
   private readonly url = `${environment.apiUrl}/ai/copilot`;
 
   conversations(): Observable<CopilotConversation[]> {
@@ -152,7 +159,7 @@ export class CopilotApiService {
     return this.http.get<CopilotTranscript>(`${this.url}/conversations/${id}`);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_ai_conversation'>): Observable<void> {
     return this.http.delete<void>(`${this.url}/conversations/${id}`);
   }
 
@@ -162,7 +169,7 @@ export class CopilotApiService {
   }
 
   /** Deletes all of the caller's conversations; proposals stay as the record of what was decided. */
-  deleteMyData(): Observable<{ deleted: number }> {
+  deleteMyData(consent: Consent<'delete_ai_data'>): Observable<{ deleted: number }> {
     return this.http.delete<{ deleted: number }>(`${this.url}/my-data`);
   }
 
@@ -209,6 +216,7 @@ export class CopilotApiService {
         let response = await this.post(conversationId, text, abort.signal);
         if (response.status === 401) {
           // Renew the session the way every other call does, then try once more.
+          // screen-reads-allow: what it answers is not used.
           await firstValueFrom(this.capabilities()).catch(() => undefined);
           response = await this.post(conversationId, text, abort.signal);
         }
@@ -234,9 +242,14 @@ export class CopilotApiService {
   }
 
   private post(conversationId: string, text: string, signal: AbortSignal): Promise<Response> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      // `fetch` goes around the interceptors, this one included.
+      'Accept-Language': this.locale.language(),
+    };
     const csrf = readCsrfCookie();
-    if (csrf) headers['X-XSRF-TOKEN'] = csrf;
+    if (csrf) headers[CSRF_HEADER] = csrf;
     return fetch(`${this.url}/conversations/${conversationId}/messages`, {
       method: 'POST',
       credentials: 'include',

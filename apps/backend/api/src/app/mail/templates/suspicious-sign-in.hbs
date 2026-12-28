@@ -1,0 +1,12 @@
+{{#> shell title=(t 'mail.suspicious_sign_in.title' appName=appName) preheader=(t 'mail.suspicious_sign_in.preheader' place=(place place))}}
+<h1 class="ink" style="margin:0 0 18px; font:600 24px/1.28 {{brand 'font'}}; letter-spacing:-0.02em; color:{{brand 'ink'}};">{{t 'mail.suspicious_sign_in.heading'}}</h1>
+<p class="ink2" style="margin:0 0 16px; font:400 16px/1.65 {{brand 'font'}}; color:{{brand 'ink2'}};">{{t 'mail.common.hello_name' name=name}}</p>
+<p class="ink2" style="margin:0 0 16px; font:400 16px/1.65 {{brand 'font'}}; color:{{brand 'ink2'}};">{{t 'mail.suspicious_sign_in.body' appName=appName place=(place place) when=(moment at) previousPlace=(place previousPlace)}}</p>
+<p class="ink2" style="margin:0 0 16px; font:400 16px/1.65 {{brand 'font'}}; color:{{brand 'ink2'}};">{{t 'mail.suspicious_sign_in.if_it_was_you'}}</p>
+
+{{> button href=sessionsUrl label=(t 'mail.suspicious_sign_in.review_sessions')}}
+
+{{> link-fallback href=sessionsUrl label=(t 'mail.common.if_button_does_not_work_copy')}}
+
+{{#> note}}{{t 'mail.suspicious_sign_in.if_it_was_not_you'}} <a href="{{resetPasswordUrl}}" style="text-decoration:none; color:{{brand 'accentText'}};">{{t 'mail.common.reset_password_link'}}</a>{{/note}}
+{{/shell}}

@@ -1,53 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { AgingReport } from '@virtex/shared/types';
+
 import { environment } from '../../../../environments/environment';
-
-export interface AgingBucket {
-  /** `'1-30'`, `'31-60'`, `'61-90'`, `'90+'` — days past due, oldest bucket open-ended. */
-  label: string;
-  from: number;
-  to: number | null;
-  amount: number;
-}
-
-export interface AgingRow {
-  partyId: string;
-  partyName: string;
-  /** Not yet due. */
-  current: number;
-  buckets: AgingBucket[];
-  total: number;
-}
-
-export interface AgingReport {
-  asOfDate: string;
-  /** The currency every figure in the report is stated in: the books'. */
-  currencyCode: string;
-  rows: AgingRow[];
-  totals: { current: number; buckets: AgingBucket[]; total: number };
-  /**
-   * What the general ledger's control account says is owed on the same date.
-   *
-   * Tying a subledger to its control account is the first substantiation an auditor applies to
-   * this report, and the two can genuinely disagree — a document written outside the module, a
-   * posting that failed after the document was saved. The server states both figures so the
-   * reader sees the difference on the page instead of exporting two reports and subtracting.
-   */
-  controlAccountBalance: number;
-  /** `totals.total − controlAccountBalance`. Anything but zero needs investigating. */
-  controlAccountDifference: number;
-  /**
-   * False when the report covers only some branches. The ledger has no branch dimension, so the
-   * tie-out to the control account only applies to the whole company.
-   */
-  coversWholeCompany: boolean;
-  /**
-   * Documents whose currency has no rate on file for the reporting date, and which are therefore
-   * held at the rate they were booked at rather than restated to the closing rate.
-   */
-  unconvertedDocuments: number;
-}
 
 /**
  * What is owed, and for how long — on both sides.

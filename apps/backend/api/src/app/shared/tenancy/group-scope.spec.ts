@@ -118,7 +118,7 @@ describe('GroupScope', () => {
 
     it('holds the permission to what the person has there: a tenant wildcard is not a platform right', async () => {
       const { groupScope } = scope(async (organizationId) => ({ organizationId, permissions: ['*'] }));
-      await expect(groupScope.authorize(actor, [member], ['platform:extensions_publish'])).rejects.toMatchObject({
+      await expect(groupScope.authorize(actor, [member], ['platform:extensions_publish' as never])).rejects.toMatchObject({
         messageKey: 'auth.group_member_not_permitted',
       });
     });

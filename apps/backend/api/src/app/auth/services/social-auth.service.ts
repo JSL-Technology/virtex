@@ -1,15 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import * as crypto from 'crypto';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { Environment } from '../../config/environment';
+import { ActionType, UserStatus } from '@virtex/shared/types';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
 import { UsersService } from '../../users/users.service';
-import { SecurityAnalysisService } from './security-analysis.service';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { ConflictError, UnauthorizedError } from '../../i18n/localized.exception';
+import { fingerprint } from '../../common/security/personal-traces';
 
 @Injectable()
 export class SocialAuthService {
@@ -18,16 +17,10 @@ export class SocialAuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly auditService: AuditTrailService,
-    private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly tokenService: TokenService,
   ) {}
-
-  // L-10: Hash PII (email/IP/UA) to a short, non-reversible digest before persisting in logs/audit.
-  private hashPii(value: string): string {
-    return crypto.createHash('sha256').update((value || '').toLowerCase().trim()).digest('hex').slice(0, 12);
-  }
 
   async validateOAuthLogin(
     socialUser: SocialUser,
@@ -88,8 +81,6 @@ export class SocialAuthService {
         throw new UnauthorizedError('auth.user_inactive_blocked');
       }
 
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
-
       // L-10 / H-13 FIX: Do not store raw PII (email/IP/UA) in the audit trail. Mirror the
       // hashing used elsewhere (mfa-orchestrator / session.service) for privacy/GDPR
       // minimization (OWASP Logging Cheat Sheet; CWE-532).
@@ -99,10 +90,10 @@ export class SocialAuthService {
         user.id,
         ActionType.LOGIN,
         {
-          emailHash: this.hashPii(user.email),
+          emailHash: fingerprint(user.email),
           provider: socialUser.provider,
-          ipHash: ipAddress ? this.hashPii(ipAddress) : undefined,
-          uaHash: userAgent ? this.hashPii(userAgent) : undefined,
+          ipHash: fingerprint(ipAddress),
+          uaHash: fingerprint(userAgent),
         },
         undefined,
       );
@@ -131,7 +122,7 @@ export class SocialAuthService {
         type: 'social-register'
       },
       {
-        secret: this.configService.getOrThrow('JWT_SOCIAL_REGISTER_SECRET'),
+        secret: this.config.get('JWT_SOCIAL_REGISTER_SECRET'),
         expiresIn: '10m'
       }
     );
@@ -143,7 +134,7 @@ export class SocialAuthService {
       // provider returned, across the one redirect between the callback and the signup form. There
       // is no account behind it yet, so there is no session to revoke.
       const payload = this.jwtService.verify(token, {
-        secret: this.configService.getOrThrow('JWT_SOCIAL_REGISTER_SECRET'),
+        secret: this.config.get('JWT_SOCIAL_REGISTER_SECRET'),
       });
 
       if (payload.type !== 'social-register') {

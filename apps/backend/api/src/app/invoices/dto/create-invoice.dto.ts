@@ -4,7 +4,6 @@ import {
   ValidateNested,
   IsString,
   IsNumber,
-  IsDateString,
   IsOptional,
   IsBoolean,
   IsEnum,
@@ -13,14 +12,15 @@ import {
   Length,
   ArrayMinSize,
   MaxLength,
-  Matches,
   IsObject,
   IsIn,
-} from 'class-validator';
+  ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
-import { TaxTreatment } from '../entities/invoice-line-item.entity';
-import { INVOICE_CONSIDERATIONS, InvoiceConsideration, PaymentMethod } from '../entities/invoice.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, INVOICE_CONSIDERATIONS, InvoiceConsideration, TaxTreatment } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate, IsFiscalDocumentType } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class InvoiceLineDto {
   /**
@@ -40,13 +40,11 @@ export class InvoiceLineDto {
   description?: string;
 
   /** Fractional quantities are the ordinary case: hours, kilos, litres, partial packs. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
 
   /** Overrides the catalogue price. Absent, the item's own price is used. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   unitPrice?: number;
 
@@ -81,6 +79,18 @@ export class InvoiceLineDto {
   @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
   unitOfMeasure?: string;
 
+  /**
+   * The lots or serial numbers the line sells, in its unit, adding up to its quantity (V4).
+   * Omitted, the lots that expire first leave at issuance — except a product tracked by serial
+   * number, whose line always names its serials.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
+
   /** Overrides the catalogue's goods/service classification for this line. */
   @IsBoolean()
   @IsOptional()
@@ -96,10 +106,10 @@ export class CreateInvoiceDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   issueDate: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   dueDate: string;
 
   @IsArray()
@@ -113,9 +123,8 @@ export class CreateInvoiceDto {
   @MaxLength(2000, { message: 'validation.constraints.max_length|{"max":2000}' })
   notes?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /** Discount on the whole document, as a fraction of the post-line-discount subtotal. */
@@ -169,9 +178,9 @@ export class CreateInvoiceDto {
   @IsOptional()
   withholdingOverrideReason?: string;
 
-  @IsEnum(PaymentMethod)
+  @IsIn(PAYMENT_SETTLEMENT_KINDS, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentSettlementKind;
 
   /**
    * `GRATUITOUS` for a delivery free of charge — a sample, a gift — where the company's market
@@ -184,7 +193,7 @@ export class CreateInvoiceDto {
 
   /**
    * One of the company's payment methods (`ACH`, `ZELLE`, `01`), by code. When present it decides
-   * the settlement kind as well — see `InvoicesService.resolvePaymentMethod`.
+   * the settlement kind as well — see `statedPayment`.
    */
   @IsString()
   @IsOptional()
@@ -204,8 +213,7 @@ export class CreateInvoiceDto {
    * that owns the market is the only thing that can say whether a code belongs to it.
    */
   @IsString()
-  @MaxLength(8, { message: 'validation.constraints.max_length|{"max":8}' })
-  @Matches(/^[A-Za-z0-9]+$/, { message: 'invoices.document_type_may_contain_only_letters' })
+  @IsFiscalDocumentType()
   @IsOptional()
   fiscalDocumentType?: string;
 

@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { DAY_MS } from '@virtex/shared/formats';
 import type { OfflineDocumentTypes } from '@virtex/shared/offline-signing';
 import type { FiscalStamp, OfflineRinging, PosPayment, PosSale, ProcessSalePayload } from '../core/pos-api.service';
-import { CartLine, lineSubtotal, lineTax } from './cart';
-import { round2 } from './money';
+import type { PricedLine } from './cart';
+import { sumInCurrency } from '@virtex/shared/money';
 
 /** A comprobante the server reserved for this terminal, to print on a sale rung offline. */
 export interface OfflineNumber {
@@ -36,7 +37,6 @@ export interface OfflineHolding {
   contingencyTermDays?: number | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** What the server refuses a pre-printed comprobante with when no declared contingency covers it. */
 const CONTINGENCY_NOT_DECLARED = 'einvoicing.paper_document_requires_contingency';
 
@@ -219,9 +219,12 @@ export function offlineTicket(input: {
   terminalId: string;
   shiftId: string;
   cashierId: string | null;
-  lines: readonly CartLine[];
-  totals: { subtotal: number; tax: number; total: number };
+  /** The ticket's lines as they were charged, discounts included (`priceLines`). */
+  lines: readonly PricedLine[];
+  totals: { subtotal: number; tax: number; total: number; discount?: number };
   payments: PosPayment[];
+  currency: string | null;
+  changeDue: number;
   customerName: string | null;
   customerTaxId?: string | null;
   number: OfflineNumber;
@@ -229,30 +232,31 @@ export function offlineTicket(input: {
   /** What an electronic one prints; null on a pre-printed one. */
   stamp?: FiscalStamp | null;
 }): PosSale {
-  const tendered = input.payments.reduce((sum, payment) => sum + payment.amount, 0);
   return {
     id: input.id,
     terminalId: input.terminalId,
     shiftId: input.shiftId,
     cashierId: input.cashierId,
-    items: input.lines.map((line) => ({
+    items: input.lines.map(({ line, discount, subtotal, tax }) => ({
       productId: line.productId,
       productName: line.name,
       price: line.price,
       quantity: line.quantity,
       taxRate: line.taxRate,
-      lineSubtotal: lineSubtotal(line),
-      lineTax: lineTax(line),
+      ...(discount > 0 ? { discountAmount: discount } : {}),
+      lineSubtotal: subtotal,
+      lineTax: tax,
     })),
     subtotal: input.totals.subtotal,
+    discountTotal: input.totals.discount ?? 0,
     tax: input.totals.tax,
     total: input.totals.total,
     paymentMethod: input.payments.length === 1 ? input.payments[0].method : input.payments.length ? 'mixed' : null,
     customerName: input.customerName,
     customerTaxId: input.customerTaxId ?? null,
     payments: input.payments,
-    amountTendered: round2(tendered),
-    changeDue: Math.max(0, round2(tendered - input.totals.total)),
+    amountTendered: sumInCurrency(input.payments.map((payment) => payment.amount), input.currency),
+    changeDue: input.changeDue,
     status: 'PAID',
     fiscalNumber: input.number.fiscalNumber,
     fiscalDocumentType: input.number.documentType,

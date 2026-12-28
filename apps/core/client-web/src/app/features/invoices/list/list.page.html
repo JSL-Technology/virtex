@@ -2,13 +2,11 @@
   titleKey="invoices.list.invoices"
   subtitleKey="invoices.list.full_invoicing_management_document_tracking"
   [count]="total()"
-  [loading]="isLoading()"
-  [error]="error()"
-  [empty]="!isLoading() && invoices().length === 0"
+  [read]="invoicesRead"
+  [empty]="invoices().length === 0"
   [searchable]="true"
   [(search)]="searchTerm"
   searchPlaceholderKey="invoices.list.search_customer_invoice_number"
-  (reload)="loadInvoices()"
 >
   <button listActions class="secondary-button" type="button" (click)="exportToCsv()">
     <lucide-icon [img]="SpreadsheetIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -80,9 +78,7 @@
             <td>{{ invoice.customerName }}</td>
             <td>{{ invoice.issueDate | vxDate: 'date' }}</td>
             <td>
-              <span [class.text-danger]="invoice.status === 'Pending' && invoice.dueDate < today">
-                {{ invoice.dueDate | vxDate: 'date' }}
-              </span>
+              <vx-due-date [date]="invoice.dueDate" [owed]="canCollect(invoice)" />
             </td>
             <td class="text-right font-semibold">
               {{ invoice.total | vxMoney: invoice.currencyCode }}
@@ -104,7 +100,7 @@
             <td class="actions-column">
               @if (canCollect(invoice)) {
                 <!-- QA C-03: cobrar desde la fila, sin abrir la factura ni buscar la página de recibos. -->
-                <a
+                <a *appHasPermission="'accounts_receivable:collect'"
                   class="row-action"
                   [routerLink]="['/customer-receipts/new']"
                   [queryParams]="{ customerId: invoice.customerId, invoiceId: invoice.id }"
@@ -134,7 +130,7 @@
     [page]="page()"
     [pageSize]="limit()"
     [total]="total()"
-    [disabled]="isLoading()"
+    [disabled]="invoicesRead.refreshing()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

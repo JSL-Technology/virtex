@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
+import type { CredentialScheme } from '@virtex/shared/types';
 import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
-import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /** What a transport needs to talk to a tenant's authority or authorised agent. */
 export interface TransmissionTarget {
@@ -24,7 +25,7 @@ export interface TransmissionSettingsView {
   transmissionEndpoint: string | null;
   statusEndpoint: string | null;
   soapAction: string | null;
-  credentialScheme: 'BEARER' | 'BASIC' | null;
+  credentialScheme: CredentialScheme | null;
   hasCredential: boolean;
   credentialUpdatedAt: Date | null;
   configured: boolean;
@@ -34,7 +35,7 @@ export interface TransmissionSettingsInput {
   transmissionEndpoint?: string | null;
   statusEndpoint?: string | null;
   soapAction?: string | null;
-  credentialScheme?: 'BEARER' | 'BASIC' | null;
+  credentialScheme?: CredentialScheme | null;
   /** A token (BEARER), or `user:password` (BASIC). Write-only. `null` removes it. */
   credential?: string | null;
 }
@@ -47,7 +48,7 @@ export interface TransmissionSettingsInput {
  * document is stamped for the taxpayer that owns the account) and a confidentiality failure. Now:
  *
  *  - the configuration lives on the tenant's `fiscal_regime_settings` row;
- *  - the credential is encrypted with the application's single at-rest cipher (`CryptoUtil`) and
+ *  - the credential is encrypted with the application's single at-rest cipher (`SealedValues`) and
  *    the column is `select: false`, so only this service, asking for it by name, can read it;
  *  - the endpoint must be HTTPS on a public address — checked when saved and again, by the
  *    transport's agent, at every connection (a name can be re-pointed after it was checked);
@@ -63,15 +64,15 @@ export class TransmissionConfigService {
 
   constructor(
     @InjectRepository(FiscalRegimeSettings) private readonly settings: Repository<FiscalRegimeSettings>,
-    private readonly crypto: CryptoUtil,
-    private readonly config: ConfigService,
+    private readonly sealed: SealedValues,
+    private readonly config: Environment,
   ) {}
 
   /** The target for a tenant's documents in a market, or `null` when it has not configured one. */
   async resolve(organizationId: string, countryCode: string, manager?: EntityManager): Promise<TransmissionTarget | null> {
     const row = await this.loadWithSecret(organizationId, countryCode, manager);
     if (row?.transmissionEndpoint && row.credentialScheme && row.credentialCiphertext) {
-      const secret = this.crypto.decrypt(row.credentialCiphertext);
+      const secret = this.sealed.open('account-secret', row.credentialCiphertext);
       return {
         endpoint: row.transmissionEndpoint,
         statusEndpoint: row.statusEndpoint || row.transmissionEndpoint,
@@ -128,7 +129,7 @@ export class TransmissionConfigService {
     if (input.soapAction !== undefined) row.soapAction = input.soapAction?.trim() || null;
     if (input.credentialScheme !== undefined) row.credentialScheme = input.credentialScheme;
     if (input.credential !== undefined) {
-      row.credentialCiphertext = input.credential ? this.crypto.encrypt(input.credential) : null;
+      row.credentialCiphertext = input.credential ? this.sealed.seal('account-secret', input.credential) : null;
       row.credentialUpdatedAt = new Date();
       if (!input.credential) row.credentialScheme = null;
     }
@@ -149,23 +150,23 @@ export class TransmissionConfigService {
 
   /** The legacy, process-wide configuration — only for a deployment that opts in. */
   private processTarget(countryCode: string): TransmissionTarget | null {
-    if (this.config.get<string>('EINVOICE_PROCESS_CREDENTIALS') !== 'allow') return null;
-    const prefix = `EINVOICE_${countryCode.toUpperCase()}`;
-    const endpoint = this.config.get<string>(`${prefix}_ENDPOINT`);
-    const token = this.config.get<string>(`${prefix}_TOKEN`);
-    const user = this.config.get<string>(`${prefix}_USERNAME`);
-    const password = this.config.get<string>(`${prefix}_PASSWORD`);
+    if (this.config.get('EINVOICE_PROCESS_CREDENTIALS') !== 'allow') return null;
+    const prefix = `EINVOICE_${countryCode.toUpperCase()}` as const;
+    const endpoint = this.config.get(`${prefix}_ENDPOINT`);
+    const token = this.config.get(`${prefix}_TOKEN`);
+    const user = this.config.get(`${prefix}_USERNAME`);
+    const password = this.config.get(`${prefix}_PASSWORD`);
     if (!endpoint || !(token || (user && password))) return null;
     return {
       endpoint,
-      statusEndpoint: this.config.get<string>(`${prefix}_STATUS_ENDPOINT`) || endpoint,
-      soapAction: this.config.get<string>(`${prefix}_SOAP_ACTION`) ?? null,
+      statusEndpoint: this.config.get(`${prefix}_STATUS_ENDPOINT`) || endpoint,
+      soapAction: this.config.get(`${prefix}_SOAP_ACTION`) ?? null,
       authorization: token ? authorizationHeader('BEARER', token) : authorizationHeader('BASIC', `${user}:${password}`),
       source: 'PROCESS',
     };
   }
 }
 
-function authorizationHeader(scheme: 'BEARER' | 'BASIC', secret: string): string {
+function authorizationHeader(scheme: CredentialScheme, secret: string): string {
   return scheme === 'BEARER' ? `Bearer ${secret}` : `Basic ${Buffer.from(secret, 'utf8').toString('base64')}`;
 }

@@ -1,4 +1,4 @@
-export type ToastType = 'success' | 'error' | 'info' | 'warning';
+import type { Destination, MessageKind } from '@virtex/shared/types';
 
 /**
  * The one thing a toast can ask the reader to do next.
@@ -16,25 +16,24 @@ export interface ToastAction {
   label: string;
   /**
    * Router commands for a normal navigation, e.g. `['/invoices', id]`. Left unset when the action
-   * only opens the settings overlay (see `fragment`) or only runs `handler`.
+   * names its `destination` or only runs `handler`.
    */
   commands?: unknown[];
   /** Query params to carry on a `commands` navigation. */
   queryParams?: Record<string, unknown>;
   /**
-   * The URL fragment to set on the current page, which is how the settings modal is opened
-   * (`settings/fiscal` opens Settings › Electronic invoicing). Setting only the fragment keeps the
-   * reader on their current screen, so closing the overlay returns them to where the toast found
-   * them.
+   * The record, screen or settings section it opens, by its name (`destinations.contract.ts`).
+   * Settings open over the current screen, so closing them returns the reader to where the toast
+   * found them.
    */
-  fragment?: string;
+  destination?: Destination;
   /** An arbitrary callback, run before any navigation. For actions a route cannot express. */
   handler?: () => void;
 }
 
 export interface Toast {
   id: string;
-  type: ToastType;
+  type: MessageKind;
   message: string; // This can be a translation key or a plain string
   /**
    * How long it stays, in milliseconds. `0` means it stays until the reader dismisses it.

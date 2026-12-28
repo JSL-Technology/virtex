@@ -1,7 +1,8 @@
 <vx-list-shell
+  [read]="registerRead"
   titleKey="hcm.employees.title"
   [count]="visible().length"
-  [empty]="!loading() && visible().length === 0"
+  [empty]="!registerRead.loading() && visible().length === 0"
   [searchable]="true"
   [search]="search()"
   (searchChange)="search.set($event)"
@@ -18,9 +19,6 @@
     <span>{{ 'hcm.employees.include_people_who_have_left' | translate }}</span>
   </label>
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appTableMenu]="employeesMenu" [appSort]="table.sort" class="data-table">
       <thead>
@@ -39,7 +37,7 @@
               <a [routerLink]="['/hcm/employees', employee.id, 'edit']" class="table-link">
                 {{ employee.lastName }}, {{ employee.firstName }}
               </a>
-              <div class="muted">{{ employee.email }}</div>
+              <div class="text-tertiary">{{ employee.email }}</div>
             </td>
             <td>{{ employee.jobTitle || '—' }}</td>
             <td>{{ departmentOf(employee) }}</td>
@@ -54,5 +52,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

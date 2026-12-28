@@ -1,7 +1,5 @@
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
@@ -39,8 +37,6 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
   private readonly builder = new CfdiBuilder();
 
   constructor(
-    @InjectRepository(SigningCertificate)
-    private readonly certificates: Repository<SigningCertificate>,
     private readonly vault: CertificateVaultService,
     private readonly signatures: XmlSignatureService,
     private readonly pac: PacProvider,

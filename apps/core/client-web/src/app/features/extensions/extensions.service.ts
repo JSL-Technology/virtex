@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent, PluginPublisher, PluginStatusValue, ExtensionRunStatus } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { authorizing } from '../../core/services/step-up-actions';
 
 /**
  * One version, as the CATALOGUE describes it.
@@ -27,14 +29,14 @@ export interface ExtensionVersionSummary {
 export interface ExtensionSummary {
   id: string;
   name: string;
-  status: 'ACTIVE' | 'DISABLED' | 'REVOKED';
+  status: PluginStatusValue;
   description: string | null;
   author: string | null;
   /**
    * Who published it. The publisher's organization id is deliberately not exposed — it would
    * enumerate tenant ids across the platform.
    */
-  publisher: 'platform' | 'organization' | 'third_party';
+  publisher: PluginPublisher;
   versionCount: number;
   /** Present on the detail response only. */
   versions?: ExtensionVersionSummary[];
@@ -92,7 +94,7 @@ export interface ExecuteExtensionRequest {
 }
 
 export interface ExecuteExtensionResult {
-  status: 'success' | 'execution_failed';
+  status: ExtensionRunStatus;
   logs: string[];
   error?: string;
   executionTimeMs?: number;
@@ -131,13 +133,14 @@ export class ExtensionsService {
     return this.http.post<{ status: string; id: string; message: string }>(this.apiUrl, {
       sbom: ExtensionsService.emptySbom(),
       ...req,
-    });
+    }, authorizing('register_extension', { extension: `${req.name} ${req.version}` }));
   }
 
-  revoke(name: string): Observable<{ status: string; plugin: string }> {
+  revoke(name: string, consent: Consent<'revoke_extension'>): Observable<{ status: string; plugin: string }> {
     return this.http.post<{ status: string; plugin: string }>(
       `${this.apiUrl}/${encodeURIComponent(name)}/revoke`,
       {},
+      authorizing('revoke_extension', { extension: name }),
     );
   }
 

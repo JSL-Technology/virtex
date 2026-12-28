@@ -17,6 +17,7 @@ import { BillCaptureService, BillCaptureSuggestion, SupplierDocument } from '../
 import { AccountsPayableService } from '../accounts-payable.service';
 import { CreateVendorBillDto } from '../dto/create-vendor-bill.dto';
 import { matchPurchaseOrder, OpenOrder, OrderMatch } from './purchase-order-match';
+import { lineAmount, quantityLeft } from '../../common/money';
 
 /** Why a read bill was left for a person instead of becoming a draft. */
 export type BillReviewReason =
@@ -114,7 +115,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
       try {
         const bill = await withTenant(this.dataSource, organizationId, () => this.bills.create(draftFrom(suggestion, purchaseOrder), organizationId, null));
         document.billId = bill.id;
-        records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name, link: `/accounts-payable/${bill.id}` });
+        records.push({ type: 'vendor_bill', id: bill.id, label: bill.supplierFiscalNumber ?? suggestion.supplier.match!.name });
       } catch (error) {
         // The bill's own rules refused it (a closed period, a fiscal check): a person decides.
         this.logger.log(`Mailed bill left for review: ${(error as Error)?.message}`);
@@ -158,9 +159,9 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
 
   private purchaseOrderFor(organizationId: string, suggestion: BillCaptureSuggestion): Promise<OrderMatch | null> {
     return withTenant(this.dataSource, organizationId, async () => {
-      const rows: Array<{ id: string; number: string; total: string; line_id: string | null; product_id: string | null; quantity: string | null; billed_quantity: string | null; unit_price: string | null }> =
+      const rows: Array<{ id: string; number: string; total: string; line_id: string | null; product_id: string | null; quantity: string | null; billed_quantity: string | null; unit_price: string | null; currency_code: string }> =
         await this.dataSource.query(
-          `SELECT o."id", o."number", o."total", l."id" AS "line_id", l."product_id", l."quantity", l."billed_quantity", l."unit_price"
+          `SELECT o."id", o."number", o."total", o."currency_code", l."id" AS "line_id", l."product_id", l."quantity", l."billed_quantity", l."unit_price"
              FROM "purchase_orders" o
              LEFT JOIN "purchase_order_lines" l ON l."order_id" = o."id"
             WHERE o."organization_id" = $1 AND o."supplier_id" = $2 AND o."cancelled_at" IS NULL
@@ -176,7 +177,7 @@ export class BillMailHandler implements InboundMailHandler, OnModuleInit {
           const quantity = Number(row.quantity ?? 0);
           const billed = Number(row.billed_quantity ?? 0);
           order.lines.push({ id: row.line_id, productId: row.product_id, quantity, billedQuantity: billed });
-          order.unbilled += Math.max(quantity - billed, 0) * Number(row.unit_price ?? 0);
+          order.unbilled += lineAmount(quantityLeft(quantity, billed), Number(row.unit_price ?? 0), row.currency_code);
         }
         orders.set(row.id, order);
       }

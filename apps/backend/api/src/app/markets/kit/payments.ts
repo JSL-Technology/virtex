@@ -1,4 +1,5 @@
-import type { PaymentMethodSeed, PaymentSettlementKind } from '../contracts';
+import type { PaymentSettlementKind } from '@virtex/shared/types';
+import type { PaymentMethodSeed } from '../contracts';
 
 /** A payment method seed. */
 export const paymentMethod = (

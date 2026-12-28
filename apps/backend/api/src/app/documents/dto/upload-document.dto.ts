@@ -1,5 +1,5 @@
 import { IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { DocumentTemplateType } from '../entities/document-node.entity';
+import { DocumentTemplateType } from '@virtex/shared/types';
 
 /**
  * The text fields of the multipart upload. `UploadInterceptor` takes the file part out and hands

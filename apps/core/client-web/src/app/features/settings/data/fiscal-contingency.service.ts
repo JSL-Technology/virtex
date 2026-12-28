@@ -1,11 +1,10 @@
+import { Consent, FiscalContingencyScopeValue, FiscalSubmissionStatusValue, PaperDocumentKind, ReplacementState, UnreceivedCauseValue } from '@virtex/shared/types';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { AuthorityMessageView } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import type { FiscalNoticeView, FiscalSubmissionStatus } from '../../../core/services/einvoicing';
-
-export type ContingencyScope = 'TOTAL' | 'PARTIAL';
+import type { FiscalNoticeView } from '../../../core/services/einvoicing';
 
 export interface ContingencyBranch {
   id: string;
@@ -16,7 +15,7 @@ export interface ContingencyBranch {
 /** A contingency of electronic invoicing the company declared to its authority (R-03). */
 export interface Contingency {
   id: string;
-  scope: ContingencyScope;
+  scope: FiscalContingencyScopeValue;
   /** The branches a partial one covers; empty for the whole company. */
   branches: ContingencyBranch[];
   reason: string;
@@ -50,12 +49,10 @@ export interface ContingencyOverview {
   contingencies: Contingency[];
 }
 
-export type ReplacementState = 'PENDING' | 'IN_PROCESS' | 'ATTENTION' | 'REPLACED';
-
 /** A document issued on paper under a contingency, and the electronic one that replaces it. */
 export interface PaperDocument {
   contingencyId: string;
-  kind: 'INVOICE' | 'POS_SALE' | 'POS_RETURN' | 'PURCHASE';
+  kind: PaperDocumentKind;
   invoiceId: string | null;
   posSaleId: string | null;
   posSaleReturnId: string | null;
@@ -73,9 +70,9 @@ export interface PaperDocument {
   replacement: {
     submissionId: string;
     fiscalNumber: string | null;
-    status: FiscalSubmissionStatus;
+    status: FiscalSubmissionStatusValue;
     /** Why the authority holds nothing valid under it; null where it may hold something. */
-    cause: 'REJECTED' | 'NEVER_DELIVERED' | null;
+    cause: UnreceivedCauseValue | null;
     authorityMessages: AuthorityMessageView[];
     notice: FiscalNoticeView | null;
     /** Why its market's rules refused it before it was sent. */
@@ -109,11 +106,11 @@ export class FiscalContingencyService {
     return this.http.get<ContingencyOverview>(this.base);
   }
 
-  declare(input: { scope: ContingencyScope; branchIds?: string[]; reason: string; authorityReference?: string; startedAt: string }): Observable<Contingency> {
+  declare(input: { scope: FiscalContingencyScopeValue; branchIds?: string[]; reason: string; authorityReference?: string; startedAt: string }): Observable<Contingency> {
     return this.http.post<Contingency>(this.base, input);
   }
 
-  end(id: string, input: { endedAt: string; note?: string }): Observable<Contingency> {
+  end(id: string, input: { endedAt: string; note?: string }, _asked: Consent<'end_contingency'>): Observable<Contingency> {
     return this.http.post<Contingency>(`${this.base}/${id}/end`, input);
   }
 
@@ -124,19 +121,22 @@ export class FiscalContingencyService {
   }
 
   /** Issues the electronic document that replaces one, and sends it to the authority. */
-  replace(document: PaperDocument): Observable<{ fiscalNumber: string | null }> {
+  replace(document: PaperDocument, _asked: Consent<'replace_paper_document'>): Observable<{ fiscalNumber: string | null }> {
     const { invoiceId, posSaleId, posSaleReturnId, vendorBillId } = document;
     const ref = Object.fromEntries(Object.entries({ invoiceId, posSaleId, posSaleReturnId, vendorBillId }).filter(([, id]) => id));
     return this.http.post<{ fiscalNumber: string | null }>(`${this.base}/replacements`, ref);
   }
 
-  /** Some of the pending ones, in the order they were issued; `after` is the previous answer's `next`. */
-  replaceSome(contingencyId: string, limit: number, after: string | null): Observable<ReplacementBatch> {
+  /**
+   * Some of the pending ones, in the order they were issued; `after` is the previous answer's `next`.
+   * One consent covers every batch: what was asked is whether to replace them all.
+   */
+  replaceSome(contingencyId: string, limit: number, after: string | null, _asked: Consent<'replace_paper_documents'>): Observable<ReplacementBatch> {
     return this.http.post<ReplacementBatch>(`${this.base}/${contingencyId}/replacements`, { limit, ...(after ? { after } : {}) });
   }
 
   /** Sends again, corrected, a replacement the authority rejected or never received. */
-  reissue(submissionId: string, reason: string): Observable<{ fiscalNumber: string | null }> {
-    return this.http.post<{ fiscalNumber: string | null }>(`${this.base}/replacements/${submissionId}/reissue`, { reason });
+  reissue(submissionId: string, consent: Consent<'reissue_paper_replacement'>): Observable<{ fiscalNumber: string | null }> {
+    return this.http.post<{ fiscalNumber: string | null }>(`${this.base}/replacements/${submissionId}/reissue`, { reason: consent.reason });
   }
 }

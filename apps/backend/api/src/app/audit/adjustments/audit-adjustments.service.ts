@@ -1,10 +1,10 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 import { ProposedAdjustment, AdjustmentStatus } from '../entities/proposed-adjustment.entity';
 import { CreateProposedAdjustmentDto } from '../dto/proposed-adjustment.dto';
 import { WorkflowsService } from '../../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
 import { StorageService } from '../../storage/storage.service';
 import { ProposedAdjustmentEvidence } from '../entities/proposed-adjustment-evidence.entity';
 import { AdjustmentsService } from '../../journal-entries/adjustments.service';

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 export interface Currency {
@@ -42,7 +43,7 @@ export class CurrenciesService {
     return this.http.patch<Currency>(`${this.apiUrl}/${id}`, input);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_currency'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

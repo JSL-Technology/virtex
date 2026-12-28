@@ -1,12 +1,13 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { ConfigService } from '@nestjs/config';
 import { Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { LocalStorageStrategy } from './local-storage.strategy';
 import { isObjectKey } from '../object-keys';
+import { STORAGE_UNAVAILABLE } from '../storage.service';
 import type { InspectedFile } from '../../common/uploads/upload-inspector';
 import { inspectedFile } from '../../common/uploads/testing/inspected-file';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The filesystem driver, for development and tests: objects stay inside its directory, whatever key
@@ -17,8 +18,7 @@ describe('LocalStorageStrategy', () => {
   let root: string;
   let checkout: string;
 
-  const config = (dir: string | undefined): ConfigService =>
-    ({ get: (name: string) => (name === 'STORAGE_LOCAL_DIR' ? dir : undefined) }) as unknown as ConfigService;
+  const config = (dir: string | undefined, nodeEnv = 'test') => environmentWith({ NODE_ENV: nodeEnv, STORAGE_LOCAL_DIR: dir });
 
   const read = async (stream: NodeJS.ReadableStream): Promise<string> => {
     const chunks: Buffer[] = [];
@@ -98,7 +98,7 @@ describe('LocalStorageStrategy', () => {
     const error = await storage.getStream(storageKey).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as { messageKey?: string }).messageKey).toBe('storage.temporarily_unavailable');
+    expect(error).toMatchObject({ code: STORAGE_UNAVAILABLE, messageKey: 'errors.storage_unavailable' });
     expect(logged).toHaveBeenCalled();
   });
 
@@ -156,14 +156,8 @@ describe('LocalStorageStrategy', () => {
   });
 
   it('cannot be built outside development and tests', () => {
-    const previous = process.env['NODE_ENV'];
-    try {
-      for (const environment of ['production', 'staging', '']) {
-        process.env['NODE_ENV'] = environment;
-        expect(() => new LocalStorageStrategy(config(root))).toThrow('STORAGE_DRIVER=s3');
-      }
-    } finally {
-      process.env['NODE_ENV'] = previous;
+    for (const nodeEnv of ['production', 'staging', '']) {
+      expect(() => new LocalStorageStrategy(config(root, nodeEnv))).toThrow('STORAGE_DRIVER=s3');
     }
   });
 });

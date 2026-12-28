@@ -1,15 +1,24 @@
+import { AfterCommitService } from '../shared/after-commit/after-commit.service';
+import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
+import {
+  PurchaseAgreementStatus,
+  PurchaseOrderStatus,
+  PurchaseRequisitionStatus,
+  RfqStatus,
+  SupplierQuoteStatus,
+  SupplierStatus,
+} from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { RfqsService } from './rfqs.service';
 import { PurchaseAgreementsService } from './purchase-agreements.service';
-import { RfqStatus } from './entities/purchase-rfq.entity';
-import { SupplierQuoteStatus } from './entities/supplier-quote.entity';
-import { PurchaseAgreementStatus } from './entities/purchase-agreement.entity';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
@@ -33,7 +42,7 @@ describeWithDb('quotations and agreements', () => {
   let agreements: PurchaseAgreementsService;
   const goodsReceipts = {
     holdGoods: jest.fn(async () => undefined),
-    receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), warehouseId: null })),
+    receiveGoods: jest.fn(async (_m: unknown, _o: string, receipt: { lines: readonly unknown[] }) => ({ journalEntryId: null, stocked: receipt.lines.map(() => false), lots: receipt.lines.map(() => []), warehouseId: null })),
     returnGoods: jest.fn(async () => null),
     absorbReceivedCostDifferences: jest.fn(async (_m: unknown, _o: string, asked: readonly unknown[]) => asked.map(() => ({ absorbed: 0, units: 0 }))),
   };
@@ -61,8 +70,10 @@ describeWithDb('quotations and agreements', () => {
       entities: [`${__dirname}/../**/*.entity.{js,ts}`],
     });
     await dataSource.initialize();
-    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource);
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts);
+    requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource), new EventEmitter2());
+    const afterCommit = new AfterCommitService(dataSource);
+    afterCommit.onModuleInit();
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource), testExchangeRateResolver(dataSource), new EventEmitter2(), afterCommit);
     rfqs = new RfqsService(dataSource, orders, requisitions);
     agreements = new PurchaseAgreementsService(dataSource, orders);
   });
@@ -105,6 +116,12 @@ describeWithDb('quotations and agreements', () => {
   };
 
   describe('requests for quotation', () => {
+    it('says who was asked by name, without another read of the suppliers', async () => {
+      const { rfq } = await sentRfq();
+      const read = await rfqs.findOne(rfq.id, organizationId);
+      expect(read.suppliers.map((one) => one.supplierName).sort()).toEqual(['Papelera Este', 'Papelera Norte', 'Papelera Sur']);
+    });
+
     it('takes its lines from an approved requisition, and refuses one that is not approved', async () => {
       const { rfq } = await sentRfq();
       expect(rfq.number).toMatch(/^RFQ-\d{4}-\d{6}$/);
@@ -194,7 +211,7 @@ describeWithDb('quotations and agreements', () => {
       await expect(rfqs.award(rfq.id, { quoteId: expired.id, reason: 'barata' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.quote_expired' });
       await expect(rfqs.award(rfq.id, { quoteId: dearer.id }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.award_not_cheapest_needs_reason' });
       await dataSource.getRepository(Supplier).update({ id: supplierB }, { status: SupplierStatus.BLOCKED });
-      await expect(rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'procurement.quote_supplier_blocked' });
+      await expect(rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER)).rejects.toMatchObject({ messageKey: 'suppliers.blocked' });
       await dataSource.getRepository(Supplier).update({ id: supplierB }, { status: SupplierStatus.ACTIVE });
 
       const order = await rfqs.award(rfq.id, { quoteId: dearer.id, reason: 'Entrega en 1 día' }, organizationId, APPROVER);
@@ -224,6 +241,12 @@ describeWithDb('quotations and agreements', () => {
       // A company of one person: there is nobody else to activate it.
       return agreements.activate(agreement.id, organizationId, BUYER);
     };
+
+    it('says whom it is with, by name, in the list and on its own', async () => {
+      const agreement = await activeAgreement();
+      expect(agreement.supplierName).toBe('Papelera Norte');
+      expect((await agreements.list(organizationId)).map((one) => [one.number, one.supplierName])).toEqual([[agreement.number, 'Papelera Norte']]);
+    });
 
     it('releases orders at the agreed prices, and holds the line ceiling across releases', async () => {
       const agreement = await activeAgreement();

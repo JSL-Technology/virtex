@@ -2,13 +2,14 @@ import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { OfflineSigningKit, deviceVerificationCode } from '@virtex/shared/offline-signing';
 import { DataSource, EntityManager } from 'typeorm';
+import { PosShiftStatus, SigningDeviceStatus } from '@virtex/shared/types';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { OfflineSigningKitService } from '../einvoicing/services/offline-signing-kit.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 import type { OfflineSigningKitDto, RequestSigningDeviceDto } from './dto/offline-signing.dto';
-import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
-import { PosSigningDevice, PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
+import { PosShift } from './entities/pos-shift.entity';
+import { PosSigningDevice } from './entities/pos-signing-device.entity';
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
 import { PosOfflineNumbersService } from './pos-offline-numbers.service';
 import { PosOfflinePolicyService } from './pos-offline-policy.service';
@@ -22,7 +23,7 @@ export interface SigningDeviceView {
   terminalId: string;
   label: string | null;
   branch: { id: string; code: string; name: string } | null;
-  status: PosSigningDeviceStatus;
+  status: SigningDeviceStatus;
   fingerprint: string;
   /** What both screens show, to compare before authorising. */
   verificationCode: string;
@@ -100,7 +101,7 @@ export class PosSigningDevicesService {
     await this.dataSource.transaction(async (manager) => {
       await this.assertAvailable(manager, organizationId);
       const known = await manager.findOne(PosSigningDevice, { where: { organizationId, keyFingerprint: key.fingerprint } });
-      if (known?.status === PosSigningDeviceStatus.REVOKED) throw new ConflictError('pos.offline_signing.device_revoked');
+      if (known?.status === SigningDeviceStatus.REVOKED) throw new ConflictError('pos.offline_signing.device_revoked');
       if (known && known.terminalId !== dto.terminalId) throw new ConflictError('pos.offline_signing.device_of_another_terminal', { terminal: known.terminalId });
       if (known) return;
 
@@ -113,9 +114,9 @@ export class PosSigningDevicesService {
         requestedBy: actorUserId,
         requestedAt: new Date(),
       };
-      const pending = await this.lockDevice(manager, organizationId, { terminalId: dto.terminalId, status: PosSigningDeviceStatus.PENDING });
+      const pending = await this.lockDevice(manager, organizationId, { terminalId: dto.terminalId, status: SigningDeviceStatus.PENDING });
       const device = await manager.save(
-        pending ? Object.assign(pending, asked) : manager.create(PosSigningDevice, { organizationId, terminalId: dto.terminalId, status: PosSigningDeviceStatus.PENDING, ...asked }),
+        pending ? Object.assign(pending, asked) : manager.create(PosSigningDevice, { organizationId, terminalId: dto.terminalId, status: SigningDeviceStatus.PENDING, ...asked }),
       );
       await this.record(manager, device, actorUserId, pending ? 'UPDATE' : 'CREATE', 'requested');
     });
@@ -125,18 +126,18 @@ export class PosSigningDevicesService {
   /** The company's devices: those waiting, those authorised, and the last ones revoked. */
   async list(organizationId: string): Promise<SigningDeviceView[]> {
     const { manager } = this.dataSource;
-    const find = (status: PosSigningDeviceStatus, take?: number) =>
+    const find = (status: SigningDeviceStatus, take?: number) =>
       manager.find(PosSigningDevice, {
         where: { organizationId, status },
         relations: { branch: true },
-        order: status === PosSigningDeviceStatus.REVOKED ? { revokedAt: 'DESC' } : { terminalId: 'ASC' },
+        order: status === SigningDeviceStatus.REVOKED ? { revokedAt: 'DESC' } : { terminalId: 'ASC' },
         take,
       });
     const devices = (
       await Promise.all([
-        find(PosSigningDeviceStatus.PENDING),
-        find(PosSigningDeviceStatus.AUTHORIZED),
-        find(PosSigningDeviceStatus.REVOKED, REVOKED_SHOWN),
+        find(SigningDeviceStatus.PENDING),
+        find(SigningDeviceStatus.AUTHORIZED),
+        find(SigningDeviceStatus.REVOKED, REVOKED_SHOWN),
       ])
     ).flat();
     return this.viewsOf(manager, organizationId, devices);
@@ -152,11 +153,11 @@ export class PosSigningDevicesService {
       const device = await this.lockDevice(manager, organizationId, { id });
       if (!device) throw new NotFoundError('pos.offline_signing.device_not_found');
       if (device.keyFingerprint !== fingerprint) throw new ConflictError('pos.offline_signing.device_changed');
-      if (device.status === PosSigningDeviceStatus.REVOKED) throw new ConflictError('pos.offline_signing.device_revoked');
-      if (device.status === PosSigningDeviceStatus.PENDING) {
-        const previous = await this.lockDevice(manager, organizationId, { terminalId: device.terminalId, status: PosSigningDeviceStatus.AUTHORIZED });
+      if (device.status === SigningDeviceStatus.REVOKED) throw new ConflictError('pos.offline_signing.device_revoked');
+      if (device.status === SigningDeviceStatus.PENDING) {
+        const previous = await this.lockDevice(manager, organizationId, { terminalId: device.terminalId, status: SigningDeviceStatus.AUTHORIZED });
         if (previous) await this.withdraw(manager, previous, actorUserId, null);
-        device.status = PosSigningDeviceStatus.AUTHORIZED;
+        device.status = SigningDeviceStatus.AUTHORIZED;
         device.authorizedBy = actorUserId;
         device.authorizedAt = new Date();
         await manager.save(device);
@@ -171,7 +172,7 @@ export class PosSigningDevicesService {
     return this.dataSource.transaction(async (manager) => {
       const device = await this.lockDevice(manager, organizationId, { id });
       if (!device) throw new NotFoundError('pos.offline_signing.device_not_found');
-      if (device.status !== PosSigningDeviceStatus.REVOKED) await this.withdraw(manager, device, actorUserId, reason.trim());
+      if (device.status !== SigningDeviceStatus.REVOKED) await this.withdraw(manager, device, actorUserId, reason.trim());
       return this.viewOf(manager, organizationId, id);
     });
   }
@@ -243,7 +244,7 @@ export class PosSigningDevicesService {
   }
 
   private authorizedDevice(manager: EntityManager, organizationId: string, terminalId: string, id: string): Promise<PosSigningDevice | null> {
-    return manager.findOne(PosSigningDevice, { where: { id, organizationId, terminalId, status: PosSigningDeviceStatus.AUTHORIZED } });
+    return manager.findOne(PosSigningDevice, { where: { id, organizationId, terminalId, status: SigningDeviceStatus.AUTHORIZED } });
   }
 
   private async assertAvailable(manager: EntityManager, organizationId: string) {
@@ -254,7 +255,7 @@ export class PosSigningDevicesService {
   }
 
   private async withdraw(manager: EntityManager, device: PosSigningDevice, actorUserId: string, reason: string | null): Promise<void> {
-    device.status = PosSigningDeviceStatus.REVOKED;
+    device.status = SigningDeviceStatus.REVOKED;
     device.revokedBy = actorUserId;
     device.revokedAt = new Date();
     device.revokeReason = reason;
@@ -285,7 +286,7 @@ export class PosSigningDevicesService {
   private lockDevice(
     manager: EntityManager,
     organizationId: string,
-    where: { id?: string; terminalId?: string; status?: PosSigningDeviceStatus },
+    where: { id?: string; terminalId?: string; status?: SigningDeviceStatus },
   ): Promise<PosSigningDevice | null> {
     return manager.findOne(PosSigningDevice, { where: { organizationId, ...where }, lock: { mode: 'pessimistic_write' } });
   }
@@ -346,5 +347,5 @@ export class PosSigningDevicesService {
 
 /** A revoked device whose last lease has ended can sign nothing new. */
 function mayRetire(device: PosSigningDevice, leaseEnd: Date | null): boolean {
-  return device.status === PosSigningDeviceStatus.REVOKED && (!leaseEnd || leaseEnd.getTime() <= Date.now());
+  return device.status === SigningDeviceStatus.REVOKED && (!leaseEnd || leaseEnd.getTime() <= Date.now());
 }

@@ -1,6 +1,6 @@
 ---
 title: Manager's report
-route: /reports/manager-report
+opens: manager_reports
 ---
 
 ## What it is

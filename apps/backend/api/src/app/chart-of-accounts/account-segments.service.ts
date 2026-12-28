@@ -5,11 +5,12 @@ import { Repository, DataSource, EntityManager } from 'typeorm';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
 import { ConfigureAccountSegmentsDto } from './dto/account-segment-definition.dto';
 import { Account } from './entities/account.entity';
+import type { AccountCodeStructure } from '../contracts/accounting/account-code-structure.contract';
 import { coaSegmentsFor } from '../localization/fiscal/coa-builder';
 import { BadRequestError } from '../i18n/localized.exception';
 
 @Injectable()
-export class AccountSegmentsService {
+export class AccountSegmentsService implements AccountCodeStructure {
   private readonly logger = new Logger(AccountSegmentsService.name);
 
   constructor(
@@ -58,6 +59,10 @@ export class AccountSegmentsService {
 
       return repo.save(definitions);
     });
+  }
+
+  establish(organizationId: string, countryCode: string, manager: EntityManager): Promise<AccountSegmentDefinition[]> {
+    return this.initializeDefault(organizationId, manager, coaSegmentsFor(countryCode));
   }
 
   /**

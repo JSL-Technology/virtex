@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { AuthService } from '../../../../core/services/auth';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { FiscalSettingsService, ReceptorServices } from '../../data/fiscal-settings.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The company as an electronic receptor: the addresses its suppliers and customers send documents
@@ -28,22 +30,15 @@ export class ReceptorServicesCardComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly readonly = input(false);
-  readonly services = signal<ReceptorServices | null>(null);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the declaration is `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
+  protected readonly servicesRead = refreshable(() => this.api.receptorServices());
+  readonly services = computed<ReceptorServices | null>(() => this.servicesRead.value() ?? null);
   readonly saving = signal(false);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.api
-      .receptorServices()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (services) => this.services.set(services),
-        error: () => this.services.set(null),
-      });
+    this.servicesRead.load();
   }
 
   setAuthentication(required: boolean): void {
@@ -55,12 +50,12 @@ export class ReceptorServicesCardComponent implements OnInit {
         next: () => {
           this.saving.set(false);
           this.notifications.showSuccess('settings.fiscal.receptor.saved');
-          this.load();
+          this.servicesRead.load();
         },
         error: (error) => {
           this.saving.set(false);
           this.notifications.showHttpError(error, 'settings.fiscal.receptor.save_failed');
-          this.load();
+          this.servicesRead.load();
         },
       });
   }

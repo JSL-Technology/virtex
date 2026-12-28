@@ -6,8 +6,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { IntlPhoneInputComponent } from '../../../../../shared/components/intl-phone-input/intl-phone-input.component';
 import { PasswordStrengthComponent } from '../../../../../shared/components/password-strength/password-strength.component';
-import { HttpClient } from '@angular/common/http';
-import { AsyncValidators } from '../../../../../shared/validators/async.validators';
+import { passwordErrorKey } from '../../../../../shared/validators/password.validator';
 import { LucideAngularModule, User, Mail, Lock, Phone, AlertCircle } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
@@ -29,11 +28,10 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 })
 export class StepAccountInfo implements OnInit {
   @Input() group!: FormGroup;
-  private http = inject(HttpClient);
   private readonly countryService = inject(CountryService);
 
   /** The country being signed up in: the phone field starts there (QA A-12). */
-  readonly signupCountry = computed(() => this.countryService.currentCountry()?.countryCode ?? null);
+  readonly signupCountry = computed(() => this.countryService.chosen()?.countryCode ?? null);
 
   readonly UserIcon = User;
   readonly MailIcon = Mail;
@@ -58,9 +56,7 @@ export class StepAccountInfo implements OnInit {
       if (control.errors['required']) return 'register.errors.required';
       if (control.errors['email']) return 'register.errors.email_invalid';
       if (control.errors['emailExists']) return 'register.errors.email_exists';
-      if (control.errors['minlength']) return 'register.errors.password_length';
-      if (control.errors['strongPassword']) return 'register.errors.password_weak';
-      if (control.errors['passwordMismatch']) return 'register.errors.password_mismatch';
+      return passwordErrorKey(control);
     }
     return '';
   }

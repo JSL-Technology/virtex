@@ -1,17 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles } from 'lucide-angular';
+import { isEmailAddress } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, Consent, MESSAGE_TONES, MessageTone } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
-import { InvoicesService, MessageTone } from '../../../../core/services/invoices';
+import { InvoicesService } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
 import { AiService } from '../../../ai/data/ai.service';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, map, of } from 'rxjs';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MAX_NOTE_CHARS = 1000;
 
 /**
@@ -24,12 +24,12 @@ export const MAX_NOTE_CHARS = 1000;
 @Component({
   selector: 'app-invoice-email-dialog',
   standalone: true,
-  imports: [FormsModule, TranslatePipe, LucideAngularModule, VxDialogComponent, ...VX_FORM_A11Y],
+  imports: [ConsentDirective, FormsModule, TranslatePipe, LucideAngularModule, VxDialogComponent, ...VX_FORM_A11Y],
   templateUrl: './invoice-email-dialog.component.html',
   styleUrl: './invoice-email-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class InvoiceEmailDialogComponent {
+export class InvoiceEmailDialogComponent implements OnInit {
   private readonly invoices = inject(InvoicesService);
   private readonly notifications = inject(NotificationService);
   private readonly ai = inject(AiService);
@@ -41,12 +41,12 @@ export class InvoiceEmailDialogComponent {
   readonly canCompose = input(false);
   readonly busy = input(false);
 
-  readonly sent = output<{ to?: string; message?: string }>();
+  readonly sent = output<{ to?: string; message?: string; consent: Consent<'email_invoice'> }>();
   readonly dismissed = output<void>();
 
   protected readonly ComposeIcon = Sparkles;
   protected readonly MAX_NOTE_CHARS = MAX_NOTE_CHARS;
-  protected readonly TONES: MessageTone[] = ['cordial', 'formal', 'firm'];
+  protected readonly TONES: readonly MessageTone[] = MESSAGE_TONES;
   protected readonly k = composeKey;
 
   readonly to = signal('');
@@ -59,20 +59,18 @@ export class InvoiceEmailDialogComponent {
    * no provider configured and answered every press with an error (QA R3-M08); it now shows only
    * when the permission, the plan and a reachable model all allow it.
    */
-  private readonly modelAvailable = toSignal(
-    this.ai.status().pipe(
-      map((status) => status.languageModel?.available ?? false),
-      catchError(() => of(false)),
-    ),
-    { initialValue: false },
-  );
-  readonly composeAvailable = computed(() => this.canCompose() && this.modelAvailable());
+  private readonly aiRead = refreshable(() => this.ai.status());
+  readonly composeAvailable = computed(() => this.canCompose() && !!this.aiRead.value()?.languageModel?.available);
 
   readonly addressInvalid = computed(() => {
     const address = this.to().trim();
-    return !!address && !EMAIL.test(address);
+    return !!address && !isEmailAddress(address);
   });
   readonly canSend = computed(() => !this.busy() && !this.composing() && !this.addressInvalid() && this.message().length <= MAX_NOTE_CHARS);
+
+  ngOnInit(): void {
+    this.aiRead.load();
+  }
 
   compose(): void {
     if (this.composing()) return;
@@ -89,10 +87,10 @@ export class InvoiceEmailDialogComponent {
     });
   }
 
-  send(): void {
+  send(consent: Consent<'email_invoice'>): void {
     if (!this.canSend()) return;
     const to = this.to().trim();
     const message = this.message().trim();
-    this.sent.emit({ to: to || undefined, message: message || undefined });
+    this.sent.emit({ to: to || undefined, message: message || undefined, consent });
   }
 }

@@ -1,5 +1,5 @@
+import { InvoiceType } from '@virtex/shared/types';
 import { InvoicePostingService } from './invoice-posting.service';
-import { InvoiceType } from '../entities/invoice.entity';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 
 /**

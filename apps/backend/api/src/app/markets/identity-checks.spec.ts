@@ -1,6 +1,7 @@
 // Each market's check-digit functions live in its own package (`markets/<cc>/identity.ts`); the
 // catalogue-level answers (`validateTaxId`, `canonicalizeTaxId`, …) are derived from what the
 // packages declare, never from a per-country map.
+import { TaxpayerKind } from '@virtex/shared/types';
 import { isValidArgentineCuit } from './ar/identity';
 import { isValidBrazilianCnpj } from './br/identity';
 import { isValidChileanRut } from './cl/identity';
@@ -13,7 +14,6 @@ import { isValidPeruvianRuc } from './pe/identity';
 import { isValidUruguayanRut } from './uy/identity';
 import { isValidUsEin } from './us/identity';
 import { isValidVenezuelanRif } from './ve/identity';
-import { TaxpayerKind } from './contracts';
 import { TAX_ID_VALIDATORS, canonicalizeTaxId, isSupportedFiscalCountry, validateTaxId } from './queries/identity';
 
 /**

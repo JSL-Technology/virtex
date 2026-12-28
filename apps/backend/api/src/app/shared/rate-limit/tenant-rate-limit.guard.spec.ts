@@ -31,7 +31,7 @@ describe('TenantRateLimitGuard', () => {
     const luis = { id: 'u-luis', organizationId: 'org-1' };
     await expect(guard.canActivate(context(ana))).resolves.toBe(true);
     await expect(guard.canActivate(context(ana))).resolves.toBe(true);
-    await expect(guard.canActivate(context(ana))).rejects.toMatchObject({ messageKey: 'common.rate_limited', params: { seconds: 42 } });
+    await expect(guard.canActivate(context(ana))).rejects.toMatchObject({ messageKey: 'common.rate_limited', params: { count: 42 } });
     // Ana's refused request did not count against the company: Luis has exactly one left there.
     await expect(guard.canActivate(context(luis))).resolves.toBe(true);
     await expect(guard.canActivate(context(luis))).rejects.toMatchObject({ messageKey: 'common.rate_limited' });

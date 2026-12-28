@@ -194,32 +194,6 @@
   color: var(--content-secondary);
 }
 
-.cp__lines {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-
-  td { padding: var(--space-1) 0; border-block-end: 1px solid var(--border-subtle); }
-}
-
-.cp__num {
-  padding-inline-start: var(--space-2);
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.cp__totals {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--font-semibold);
-
-  dd { margin: 0; font-variant-numeric: tabular-nums; }
-}
-
 .cp__proposal-actions {
   display: flex;
   flex-wrap: wrap;

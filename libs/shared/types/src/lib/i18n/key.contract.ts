@@ -1,3 +1,5 @@
+import { snakeName } from '@virtex/shared/formats';
+
 /**
  * What a catalogue key looks like, and the one place a key gets normalised.
  *
@@ -33,6 +35,28 @@ export const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'] as
 
 export type PluralSuffix = (typeof PLURAL_SUFFIXES)[number];
 
+/** Whether a text has a form of its own for some count: `invoices.due_one` beside `invoices.due`. */
+export function hasPluralForms(key: string, has: (key: string) => boolean): boolean {
+  return PLURAL_SUFFIXES.some((suffix) => has(`${key}_${suffix}`));
+}
+
+/**
+ * The entry that says a message for a count: `invoices.due_one` for one, `invoices.due` otherwise.
+ *
+ * Which counts are «one» is the language's business and CLDR knows it: in Portuguese, zero and 1.5
+ * are; in Spanish and English they are not. The number is always the parameter called `count`, on the
+ * server and in the browser: the browser never looked at it, so the same notice read «1 factura» in
+ * the e-mail and «1 facturas» on the screen (V-14).
+ */
+export function pluralKey(key: string, count: unknown, language: string, has: (key: string) => boolean): string {
+  //  A figure already written for its reader is still a count: «1». «1,234» is not one in any language.
+  const number = typeof count === 'string' && /^\d+$/.test(count) ? Number(count) : count;
+  if (typeof number !== 'number' || !Number.isFinite(number)) return key;
+  const exact = `${key}_${new Intl.PluralRules(language).select(number)}`;
+  if (has(exact)) return exact;
+  return has(key) ? key : `${key}_other`;
+}
+
 /**
  * A valid key.
  *
@@ -52,14 +76,19 @@ export function isCatalogueKey(value: unknown): value is string {
  * `execution_failed` → `execution_failed`, `B01` → `b01`.
  */
 export function normalizeKeySegment(segment: string): string {
-  return String(segment)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .replace(/[^A-Za-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .toLowerCase();
+  return snakeName(String(segment));
+}
+
+/** Whether a text is a key of one part of the catalogue: `isKeyOf('einvoicing', 'einvoicing.delivery.refused')`. */
+export function isKeyOf(namespace: string, value: string): boolean;
+export function isKeyOf(namespace: string, value: unknown): value is string;
+export function isKeyOf(namespace: string, value: unknown): value is string {
+  return isCatalogueKey(value) && value.startsWith(`${namespace}.`);
+}
+
+/** A key with its namespace, as messages travel: `ledger.sales.invoice`. A single word may be any text. */
+export function isMessageKey(value: unknown): value is string {
+  return isCatalogueKey(value) && value.includes('.');
 }
 
 /**

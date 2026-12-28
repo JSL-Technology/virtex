@@ -43,6 +43,21 @@ contextBridge.exposeInMainWorld('virtexDesktop', {
       return () => ipcRenderer.removeListener('virtex:window-maximized', listener);
     },
   },
+  /**
+   * The till's devices (apps/pos/src/app/devices/byte-channel.ts, `DesktopDevicesBridge`).
+   *
+   * Only the point-of-sale origin is served; the main process refuses every other sender. Bytes go
+   * to a printer on the shop's network (private address, ports 9100–9109, at most 256 KiB), and
+   * nothing comes back but whether it went — see device-policy.js.
+   */
+  devices: {
+    printRaw: async (host, port, data) => {
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(0);
+      const result = await ipcRenderer.invoke('virtex:devices-print-raw', String(host ?? ''), Number(port), bytes);
+      if (!result || result.ok !== true) throw new Error(result?.reason || 'print_refused');
+    },
+    openCustomerDisplay: () => ipcRenderer.invoke('virtex:devices-open-customer-display'),
+  },
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,

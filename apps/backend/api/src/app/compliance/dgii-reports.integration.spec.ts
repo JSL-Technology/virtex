@@ -333,14 +333,18 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
          VALUES ($1, 'QA Reservas', 'Banco de Reservas', 'DOP', $2) RETURNING id`,
         [org, gl],
       );
-      const receipt = (date: string, status: string) =>
+      const receipt = (date: string, status: string, method: string, reference: string) =>
         one(
           `INSERT INTO customer_payments (organization_id, customer_id, payment_date, bank_account_id, total_amount, payment_method, reference, status, currency_code)
-           VALUES ($1, $2, $3, $4, 10760, 'BANK_TRANSFER', 'TRF-778899', $5::customer_payments_status_enum, 'DOP') RETURNING id`,
-          [org, ministry, date, bank, status],
+           VALUES ($1, $2, $3, $4, 10760, $6, $7, $5::customer_payments_status_enum, 'DOP') RETURNING id`,
+          [org, ministry, date, bank, status, method, reference],
         );
-      for (const [date, status] of [['2026-12-02', 'POSTED'], ['2026-12-03', 'VOID']] as const) {
-        const id = await receipt(date, status);
+      for (const [date, status, method, reference] of [
+        ['2026-12-02', 'POSTED', 'BANK_TRANSFER', 'TRF-778899'],
+        ['2026-12-03', 'VOID', 'BANK_TRANSFER', 'TRF-778899'],
+        ['2026-12-04', 'POSTED', 'CHECK', '000451'],
+      ] as const) {
+        const id = await receipt(date, status, method, reference);
         await ds.query(
           `INSERT INTO customer_payment_lines (payment_id, invoice_id, amount, tax_withheld, income_tax_withheld) VALUES ($1, $2, 10760, 540, 500)`,
           [id, invoice],
@@ -351,11 +355,15 @@ describeWithDb('DGII 607 / 608 against the real schema', () => {
     it('declares the State’s income-tax withholding of the year, dated by its receipt — not a company’s, not a voided one', async () => {
       const generated = await returns.generate(organizationId, '623', { year: 2026, month: 12 });
       expect(generated.fileName).toMatch(/^DGII_623_\d{9,11}_202612\.txt$/);
-      expect(generated.records).toBe(1);
-      const [header, line, end] = generated.body.split('\r\n');
-      expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000001' + '0000000000500.00');
+      expect(generated.records).toBe(2);
+      const [header, line, byCheque, end] = generated.body.split('\r\n');
+      expect(header).toBe('623' + '130000001  ' + '2026' + '3112' + '000000000002' + '0000000001000.00');
       expect(line).toBe(
         STATE_RNC + '202612' + '20261202' + '0000000000000500.00' + '0000000000TRF778899' + '      Transferencia' + ' '.repeat(23) + 'BANCO DE RESERVAS',
+      );
+      // FU-34: the receipt called it something else, and the State's withholding could not be declared.
+      expect(byCheque).toBe(
+        STATE_RNC + '202612' + '20261204' + '0000000000000500.00' + '0000000000000000451'.slice(-19) + 'Cheque'.padStart(19) + ' '.repeat(23) + 'BANCO DE RESERVAS',
       );
       expect(end).toBe('');
     });

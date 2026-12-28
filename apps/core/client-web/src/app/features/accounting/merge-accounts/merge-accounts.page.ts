@@ -2,16 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Observable } from 'rxjs';
-import { LucideAngularModule, AlertTriangle, ArrowRight, Ban, GitMerge } from 'lucide-angular';
+import { LucideAngularModule, AlertTriangle, ArrowRight, Ban } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxAmountComponent } from '../../../shared/components/amount';
-import { Account } from '../../../core/models/account.model';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ChartOfAccountsApiService, MergePreview } from '../data/chart-of-accounts.service';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { Choices } from '../../../shared/choices';
 
 /**
  * Merging one account into another.
@@ -37,7 +37,7 @@ import { ChartOfAccountsApiService, MergePreview } from '../data/chart-of-accoun
 @Component({
   selector: 'app-merge-accounts-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxAmountComponent],
+  imports: [PageShellComponent, FormsModule, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, VxAmountComponent],
   templateUrl: './merge-accounts.page.html',
   styleUrls: ['./merge-accounts.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,7 +49,6 @@ export class MergeAccountsPage {
   private readonly dialog = inject(DialogService);
   private readonly notifications = inject(NotificationService);
 
-  protected readonly MergeIcon = GitMerge;
   protected readonly ArrowIcon = ArrowRight;
   protected readonly WarningIcon = AlertTriangle;
   protected readonly BlockedIcon = Ban;
@@ -72,11 +71,7 @@ export class MergeAccountsPage {
     return !!preview && preview.blockers.length === 0 && this.reason().trim().length >= 3 && !this.merging();
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.chart.searchAccounts(query, limit);
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.chart.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountValue = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('any');
   protected readonly nameOf = (name: Parameters<LocaleStore['nameOf']>[0]): string => this.locale.nameOf(name);
 
   selectSource(id: string | null): void {

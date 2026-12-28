@@ -9,36 +9,16 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { numericTransformerNotNull } from '../../../common/database/numeric.transformer';
-
-/** The level a rate is levied at. Their sum is what a buyer pays. */
-export enum JurisdictionLevel {
-  STATE = 'STATE',
-  COUNTY = 'COUNTY',
-  CITY = 'CITY',
-  /** Transit authorities, stadium districts, special purpose districts. */
-  SPECIAL = 'SPECIAL',
-}
-
-/**
- * Which address decides the rate.
- *
- * Most US states are destination-sourced: the rate is the buyer's. A minority are origin-sourced
- * for intrastate sales, where it is the seller's. Getting this wrong does not produce an error —
- * it produces a return that is wrong by the difference between two towns, every month.
- */
-export enum SourcingRule {
-  DESTINATION = 'DESTINATION',
-  ORIGIN = 'ORIGIN',
-}
 
 /**
  * A rate the tenant is registered to collect, in one jurisdiction, over one period.
  *
  * ## Why this table exists
  *
- * `COUNTRY_TAX_SCHEMES` marks the United States and Brazil `configurationRequired` and
+ * The packs of the United States and Brazil say `consumption: BY_JURISDICTION`, and
  * `allowedTaxFractions` therefore returned null for them — which meant **the client set the rate
  * on the request and nothing checked it**. For a product sold in the United States that is not a
  * gap in a feature: there was no jurisdiction determination, no destination sourcing, no record of

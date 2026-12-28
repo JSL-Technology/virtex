@@ -1,5 +1,6 @@
-import { composeKey } from '@virtex/shared/types';
-import { TranslateModule, VxDatePipe, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
+import { comparable, slugOf } from '@virtex/shared/formats';
+import { Consent, composeKey, WorkflowNodeType, WorkflowNodeTypeValue } from '@virtex/shared/types';
+import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -13,8 +14,7 @@ import {
   input,
   signal,
   untracked,
-  viewChild,
-} from '@angular/core';
+  viewChild, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   F_A11Y_CONFIG,
@@ -61,6 +61,7 @@ import { firstValueFrom } from 'rxjs';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { TabEvent } from '../../../core/tabs/tab-event-bus.service';
@@ -75,13 +76,11 @@ import {
   issueMessage,
   nodeTypeKey,
   outcomeLabel,
-  pluralKey,
 } from '../data/workflow-labels';
 import {
   WorkflowDefinition,
   WorkflowGraphNode,
   WorkflowIssue,
-  WorkflowNodeType,
   WorkflowService,
   WorkflowVersionSummary,
 } from '../data/workflow.service';
@@ -105,6 +104,9 @@ import {
   DEFAULT_CANVAS_PREFS,
   WorkflowCanvasComponent,
 } from './workflow-canvas.component';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
 type ControlScheme = 'default' | 'select' | 'scroll';
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
@@ -124,6 +126,9 @@ interface StoredPrefs extends CanvasPrefs {
 /** In-memory clipboard shared by every designer tab, for when the system clipboard is unavailable. */
 let sessionClipboard: DesignerClipboard | null = null;
 
+/** What a version is published by, whether or not it is the one on screen. */
+type Publishable = Pick<WorkflowDefinition, 'id' | 'name' | 'version'>;
+
 /**
  * The Business Workflow designer.
  *
@@ -142,8 +147,9 @@ let sessionClipboard: DesignerClipboard | null = null;
   selector: 'app-workflow-designer-page',
   standalone: true,
   imports: [
+    VxErrorStateComponent,
+    NonePipe,
     VxDatePipe,
-    VxPluralKeyPipe,
     TranslateModule,
     LucideAngularModule,
     VxBadgeComponent,
@@ -220,6 +226,7 @@ export class WorkflowDesignerPage {
   private readonly service = inject(WorkflowService);
   private readonly translate = inject(TranslateService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
@@ -237,9 +244,13 @@ export class WorkflowDesignerPage {
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly importInput = viewChild<ElementRef<HTMLInputElement>>('importInput');
 
-  readonly definition = signal<WorkflowDefinition | null>(null);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  /** The version on screen: the one in the address, until another is opened in this same tab. */
+  private readonly shownId = linkedSignal(() => this.id());
+  protected readonly definitionRead = refreshable(() => this.service.getDefinition(this.shownId()), {
+    failed: 'workflow_engine.load_failed',
+    answered: (definition) => this.adopt(definition),
+  });
+  readonly definition = computed<WorkflowDefinition | null>(() => this.definitionRead.value() ?? null);
   readonly saveState = signal<SaveState>('saved');
   readonly lastSavedAt = signal<Date | null>(null);
   readonly publishing = signal(false);
@@ -254,17 +265,20 @@ export class WorkflowDesignerPage {
   readonly searchOpen = signal(false);
   readonly searchQuery = signal('');
   readonly searchCursor = signal(0);
-  readonly typeFilter = signal<Set<WorkflowNodeType>>(new Set());
+  readonly typeFilter = signal<Set<WorkflowNodeTypeValue>>(new Set());
 
   readonly prefs = signal<StoredPrefs>(loadPrefs());
   readonly layoutMenuOpen = signal(false);
   readonly versionsOpen = signal(false);
-  readonly versions = signal<WorkflowVersionSummary[] | null>(null);
+  protected readonly versionsRead = refreshable(() => this.service.catalogue(), { failed: 'workflow_engine.load_failed' });
+  /** This process in the catalogue: its versions, and which one is live. */
+  private readonly catalogued = computed(() => this.versionsRead.value()?.find((item) => item.key === this.definition()?.key));
+  readonly versions = computed<WorkflowVersionSummary[] | null>(() => (this.versionsRead.value() ? (this.catalogued()?.versions ?? []) : null));
   /** Warnings the server wants acknowledged before publishing; the dialog is open while set. */
   readonly publishWarnings = signal<WorkflowIssue[] | null>(null);
   /** Whether the process has a live version other than this one (an archived one can be reactivated when not). */
-  readonly hasLiveVersion = signal(true);
-  private pendingRollback = false;
+  readonly hasLiveVersion = computed(() => !this.versionsRead.value() || !!this.catalogued()?.published);
+  private pendingPublish: { what: Publishable; consent: Consent<'publish_process'>; rollback: boolean } | null = null;
 
   readonly canDesign = computed(() => this.auth.hasPermissions(['workflow_engine:design']));
   readonly readOnly = computed(() => {
@@ -288,13 +302,13 @@ export class WorkflowDesignerPage {
 
   /** Steps matching the search box and the type filter; null when neither is active. */
   readonly matches = computed<Set<string> | null>(() => {
-    const query = normalize(this.searchQuery());
+    const query = comparable(this.searchQuery());
     const types = this.typeFilter();
     if (!query && !types.size) return null;
     const out = new Set<string>();
     for (const node of this.store.nodes()) {
       if (types.size && !types.has(node.type)) continue;
-      if (query && !normalize(`${this.nodeName(node)} ${node.description ?? ''} ${this.nodeMeta(node)}`).includes(query)) continue;
+      if (query && !comparable(`${this.nodeName(node)} ${node.description ?? ''} ${this.nodeMeta(node)}`).includes(query)) continue;
       out.add(node.id);
     }
     return out;
@@ -390,7 +404,7 @@ export class WorkflowDesignerPage {
     return s.groups.length === 1 && !s.nodes.length && !s.edges.length ? this.store.selectedGroups()[0] ?? null : null;
   });
 
-  protected readonly nodeTypes: WorkflowNodeType[] = ['start', 'task', 'approval', 'condition', 'action', 'timer', 'end'];
+  protected readonly nodeTypes: WorkflowNodeTypeValue[] = Object.values(WorkflowNodeType);
   protected readonly shortcuts: Array<{ chord: KeyChord; labelKey: string }> = [
     { chord: { mod: true, key: 'S' }, labelKey: 'workflow_engine.shortcut.save' },
     { chord: { mod: true, key: 'Z' }, labelKey: 'workflow_engine.shortcut.undo' },
@@ -451,8 +465,7 @@ export class WorkflowDesignerPage {
     this.applyScheme(this.prefs().scheme);
 
     effect(() => {
-      const id = this.id();
-      if (id) untracked(() => this.load(id));
+      if (this.shownId()) this.definitionRead.load();
     });
 
     // The tab's «unsaved changes» follows the store, never the DOM events of the inspector.
@@ -494,20 +507,7 @@ export class WorkflowDesignerPage {
 
   // ── Loading ─────────────────────────────────────────────────────────────────
 
-  private load(id: string): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.service.getDefinition(id).subscribe({
-      next: (definition) => this.apply(definition),
-      error: (err: unknown) => {
-        this.loadError.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  private apply(definition: WorkflowDefinition): void {
-    this.definition.set(definition);
+  private adopt(definition: WorkflowDefinition): void {
     const graph = definition.graph ?? { nodes: [], edges: [] };
     this.store.load({
       name: definition.name,
@@ -519,14 +519,13 @@ export class WorkflowDesignerPage {
       settings: graph.settings ?? {},
       trigger: definition.trigger ?? { mode: 'manual' },
     });
-    this.catalogs.resolvePeople(referencedPeople(graph.nodes ?? []));
+    this.catalogs.people.bring(referencedPeople(graph.nodes ?? []));
     this.saveState.set('saved');
     this.lastSavedAt.set(new Date(definition.updatedAt));
-    this.loading.set(false);
     this.tab?.setTitle(definition.name);
     this.tab?.markClean();
     this.validateNow();
-    if (definition.status === 'ARCHIVED') this.refreshVersions();
+    if (definition.status === 'ARCHIVED') this.versionsRead.load();
   }
 
   /**
@@ -550,8 +549,7 @@ export class WorkflowDesignerPage {
   }
 
   reload(): void {
-    const id = this.id();
-    if (id) this.load(id);
+    if (this.shownId()) this.definitionRead.load();
   }
 
   // ── Saving ──────────────────────────────────────────────────────────────────
@@ -595,7 +593,7 @@ export class WorkflowDesignerPage {
       }),
     )
       .then((saved) => {
-        this.definition.set(saved);
+        this.definitionRead.set(saved);
         this.store.markSaved(revision);
         this.saveState.set(this.store.dirty() ? 'dirty' : 'saved');
         this.lastSavedAt.set(new Date());
@@ -703,23 +701,30 @@ export class WorkflowDesignerPage {
 
   // ── Publishing and versions ─────────────────────────────────────────────────
 
-  async publish(rollback = false, acknowledgeWarnings = false): Promise<void> {
+  async publish(): Promise<void> {
     const definition = this.definition();
     if (!definition || this.publishing()) return;
     if (this.store.dirty() && !(await this.save({ silent: true }))) return;
-    if (!rollback && this.errorCount() > 0) {
+    if (this.errorCount() > 0) {
       this.inspectorTab.set('issues');
       this.setPref('inspector', true);
-      this.notifications.showError(pluralKey(this.translate, 'workflow_engine.designer.fix_before_publish', this.errorCount()), { count: this.errorCount() });
+      this.notifications.showError('workflow_engine.designer.fix_before_publish', { count: this.errorCount() });
       return;
     }
+    const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version });
+    if (consent) this.publishWith(definition, consent);
+  }
+
+  /** The yes holds while the author reads the warnings the server found: it is one decision, not two. */
+  private publishWith(what: Publishable, consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): void {
+    if (this.publishing()) return;
     this.publishing.set(true);
-    this.service.publish(definition.id, rollback, acknowledgeWarnings).subscribe({
+    this.service.publish(what.id, consent, rollback, acknowledgeWarnings).subscribe({
       next: (published) => {
         this.publishing.set(false);
         this.publishWarnings.set(null);
-        this.definition.set(published);
-        this.hasLiveVersion.set(true);
+        this.definitionRead.set(published);
+        this.versionsRead.reload();
         this.store.clearSelection();
         this.notifications.showSuccess('workflow_engine.published', { version: published.version });
         this.tab?.emit({ type: TabEvent.RECORD_SAVED, entity: 'workflow_definition', id: published.id });
@@ -731,20 +736,13 @@ export class WorkflowDesignerPage {
           // The server found warnings: the author reads each one and decides, in one dialog,
           // instead of publishing past a yellow badge they may never have opened (QA C-01).
           const warnings = paramsOf(err)['issues'];
-          this.pendingRollback = rollback;
+          this.pendingPublish = { what, consent, rollback };
           this.publishWarnings.set(Array.isArray(warnings) ? (warnings as WorkflowIssue[]) : []);
           return;
         }
         if (key === 'workflow_engine.stale_version') {
-          const params = paramsOf(err);
-          const confirmed = await this.dialog.confirm({
-            title: 'workflow_engine.rollback.title',
-            message: 'workflow_engine.rollback.message',
-            messageParams: params,
-            confirmText: 'workflow_engine.rollback.confirm',
-            variant: 'warning',
-          });
-          if (confirmed) void this.publish(true, acknowledgeWarnings);
+          const again = await this.consequences.ask('publish_process', { name: what.name, version: what.version }, 'restore');
+          if (again) this.publishWith(what, again, true, acknowledgeWarnings);
           return;
         }
         const issues = paramsOf(err)['issues'];
@@ -760,20 +758,17 @@ export class WorkflowDesignerPage {
 
   confirmPublishWithWarnings(): void {
     this.publishWarnings.set(null);
-    void this.publish(this.pendingRollback, true);
+    const pending = this.pendingPublish;
+    this.pendingPublish = null;
+    if (pending) this.publishWith(pending.what, pending.consent, pending.rollback, true);
   }
 
   /** An archived version with nothing live in its place: make it live again (QA A-07). */
   async reactivate(): Promise<void> {
     const definition = this.definition();
     if (!definition) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.reactivate.title',
-      message: 'workflow_engine.reactivate.message',
-      messageParams: { name: definition.name, version: definition.version },
-      confirmText: 'workflow_engine.reactivate.confirm',
-    });
-    if (confirmed) void this.publish(true);
+    const consent = await this.consequences.ask('publish_process', { name: definition.name, version: definition.version }, 'reactivate');
+    if (consent) this.publishWith(definition, consent, true);
   }
 
   // ── Versions ────────────────────────────────────────────────────────────────
@@ -781,21 +776,7 @@ export class WorkflowDesignerPage {
   openVersions(): void {
     this.closePopovers();
     this.versionsOpen.set(true);
-    this.refreshVersions();
-  }
-
-  private refreshVersions(): void {
-    const definition = this.definition();
-    if (!definition) return;
-    this.versions.set(null);
-    this.service.catalogue().subscribe({
-      next: (catalogue) => {
-        const entry = catalogue.find((item) => item.key === definition.key);
-        this.versions.set(entry?.versions ?? []);
-        this.hasLiveVersion.set(!!entry?.published);
-      },
-      error: () => this.versions.set([]),
-    });
+    this.versionsRead.load();
   }
 
   openVersion(id: string): void {
@@ -803,45 +784,31 @@ export class WorkflowDesignerPage {
     const definition = this.definition();
     if (this.tab) this.tab.replaceRoute(`/workflows/${id}/edit`, { title: definition?.name ?? '' });
     else void this.router.navigateByUrl(this.tenancy.urlFor(`workflows/${id}/edit`));
-    if (id !== this.id()) this.load(id);
+    this.shownId.set(id);
   }
 
   /** Make an earlier version live again. It is validated like any publish; warnings are shown. */
   async restoreVersion(id: string): Promise<void> {
     const version = this.versions()?.find((v) => v.id === id);
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.versions.restore_title',
-      message: 'workflow_engine.versions.restore_message',
-      messageParams: { version: version?.version ?? '' },
-      confirmText: 'workflow_engine.versions.restore',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
+    if (!version) return;
+    const what: Publishable = { id, name: this.definition()?.name ?? '', version: version.version };
+    const consent = await this.consequences.ask('publish_process', { name: what.name, version: what.version }, 'restore');
+    if (!consent) return;
     this.openVersion(id);
-    // The version loads read-only; publishing it as a rollback is the restore.
-    const wait = setInterval(() => {
-      if (this.definition()?.id === id && !this.loading()) {
-        clearInterval(wait);
-        void this.publish(true);
-      }
-    }, 100);
-    setTimeout(() => clearInterval(wait), 10_000);
+    // The version opens read-only; publishing it as a rollback is the restore.
+    this.publishWith(what, consent, true);
   }
 
   async unpublish(): Promise<void> {
     const definition = this.definition();
     if (!definition) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.unpublish.title',
-      message: 'workflow_engine.unpublish.message',
-      messageParams: { name: definition.name },
-      confirmText: 'workflow_engine.unpublish.confirm',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    this.service.unpublish(definition.id).subscribe({
+    const consent = await this.consequences.ask('unpublish_process', { name: definition.name });
+    if (!consent) return;
+    this.service.unpublish(definition.id, consent).subscribe({
       next: (updated) => {
-        this.definition.set(updated);
+        this.definitionRead.set(updated);
+        // Whether something is live in its place is what tells what can be done with it now.
+        this.versionsRead.load();
         this.notifications.showSuccess('workflow_engine.unpublished');
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),
@@ -856,7 +823,7 @@ export class WorkflowDesignerPage {
         // The tab's route is the page's own, without the company prefix; the router's is the full URL.
         if (this.tab) this.tab.replaceRoute(`/workflows/${draft.id}/edit`, { title: draft.name });
         else void this.router.navigateByUrl(this.tenancy.urlFor(`workflows/${draft.id}/edit`));
-        if (draft.id !== this.id()) this.load(draft.id);
+        this.shownId.set(draft.id);
         this.notifications.showSuccess('workflow_engine.draft_ready', { version: draft.version });
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),
@@ -988,7 +955,7 @@ export class WorkflowDesignerPage {
       /* the in-memory copy still works within the app */
     }
     if (cut && !this.readOnly()) this.store.deleteItems();
-    this.notifications.showInfo(pluralKey(this.translate, cut ? 'workflow_engine.designer.cut_done' : 'workflow_engine.designer.copied', fragment.nodes.length), { count: fragment.nodes.length });
+    this.notifications.showInfo(cut ? 'workflow_engine.designer.cut_done' : 'workflow_engine.designer.copied', { count: fragment.nodes.length });
   }
 
   async paste(): Promise<void> {
@@ -1023,7 +990,7 @@ export class WorkflowDesignerPage {
     saveFile({
       blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
       // Named after what the author calls the process now, not the key minted from its first name.
-      fileName: `${fileSlug(doc.name) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`,
+      fileName: `${slugOf(doc.name, '-', 80) || definition?.key || 'workflow'}-v${definition?.version ?? 1}.json`,
     });
   }
 
@@ -1069,7 +1036,7 @@ export class WorkflowDesignerPage {
       trigger: imported.trigger ?? d.trigger,
     }));
     this.store.clearSelection();
-    this.catalogs.resolvePeople(referencedPeople(imported.graph.nodes));
+    this.catalogs.people.bring(referencedPeople(imported.graph.nodes));
     requestAnimationFrame(() => requestAnimationFrame(() => this.fit()));
     this.notifications.showSuccess('workflow_engine.import.done');
   }
@@ -1110,7 +1077,7 @@ export class WorkflowDesignerPage {
     this.searchCursor.set(0);
   }
 
-  toggleType(type: WorkflowNodeType): void {
+  toggleType(type: WorkflowNodeTypeValue): void {
     this.typeFilter.update((set) => {
       const next = new Set(set);
       if (next.has(type)) next.delete(type);
@@ -1205,7 +1172,7 @@ export class WorkflowDesignerPage {
         return cfg.timerMinutes ? formatMinutes(this.translate, cfg.timerMinutes) : '';
       case 'condition': {
         const count = this.store.edges().filter((e) => e.from === node.id).length;
-        return this.translate.instant(pluralKey(this.translate, 'workflow_engine.designer.branch_count', count), { count });
+        return this.translate.instant('workflow_engine.designer.branch_count', { count });
       }
       default:
         return '';
@@ -1228,7 +1195,7 @@ export class WorkflowDesignerPage {
     return definitionStatusTone(definition.status);
   }
 
-  typeKey(type: WorkflowNodeType): string {
+  typeKey(type: WorkflowNodeTypeValue): string {
     return nodeTypeKey(type);
   }
 
@@ -1283,17 +1250,6 @@ function uniqueName(nodes: WorkflowGraphNode[], base: string): string {
   for (let n = 2; ; n += 1) if (!taken.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
 }
 
-function fileSlug(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .slice(0, 80);
-}
-
 function groupIssues(issues: WorkflowIssue[], key: 'nodeId' | 'edgeId'): Map<string, WorkflowIssue[]> {
   const out = new Map<string, WorkflowIssue[]>();
   for (const issue of issues) {
@@ -1345,10 +1301,6 @@ function isEditable(target: EventTarget | null): boolean {
     return !['checkbox', 'radio', 'button', 'submit', 'range', 'color'].includes(type);
   }
   return false;
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
 function formatHours(translate: TranslateService, hours: number): string {

@@ -1,9 +1,9 @@
 import { DataSource } from 'typeorm';
+import { UnreceivedCause } from '@virtex/shared/types';
 import { FiscalSubmissionService, visibleSubmission } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRejectionService } from './fiscal-rejection.service';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
-import { UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { DgiiCredentialsRefusedError } from '../regimes/do/dgii-error-message';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';

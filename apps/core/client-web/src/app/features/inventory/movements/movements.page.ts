@@ -2,31 +2,24 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, i
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
-import { NotificationService } from '../../../core/services/notification';
-import { InventoryService } from '../../../core/api/inventory.service';
 import { Product } from '../../../core/models/product.model';
-import { STOCK_MOVEMENT_TYPES, StockMovementRow, StockMovementSort, StockMovementType, StockService } from '../data/stock.service';
+import { StockMovementRow, StockService } from '../data/stock.service';
+import { StockSourcePipe } from '../data/stock-source';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { TableSort, VX_SORT } from '../../../shared/components/sort';
 import { Warehouse, WarehousesService } from '../../masters/data/warehouses.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { STOCK_MOVEMENT_TYPES, StockMovementSort, StockMovementType } from '@virtex/shared/types';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Where a movement's source document opens, when it has a screen of its own. */
-const SOURCE_ROUTES: Record<string, (id: string) => string> = {
-  invoice: (id) => `/invoices/${id}`,
-  credit_note: (id) => `/invoices/${id}`,
-  vendor_bill: (id) => `/accounts-payable/${id}`,
-  vendor_bill_void: (id) => `/accounts-payable/${id}`,
-  inventory_adjustment: (id) => `/inventory/adjustments/${id}`,
-  stock_transfer: (id) => `/inventory/transfers/${id}`,
-  product_opening: (id) => `/inventory/products/${id}/edit`,
-};
-
 /**
  * The kardex: every movement of stock, with the balance after each one.
  *
@@ -38,31 +31,50 @@ const SOURCE_ROUTES: Record<string, (id: string) => string> = {
 @Component({
   selector: 'app-stock-movements-page',
   standalone: true,
-  imports: [...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, StockSourcePipe, ...VX_SORT, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ...VX_SELECT, ListShellComponent, VxPagerComponent, VxDateRangeComponent],
   templateUrl: './movements.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './movements.page.scss'],
+  styleUrls: ['./movements.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StockMovementsPage implements OnInit {
   private readonly stock = inject(StockService);
-  private readonly products = inject(InventoryService);
   private readonly warehousesApi = inject(WarehousesService);
-  private readonly notifications = inject(NotificationService);
 
   /** From the URL: the stock register and the product form open the kardex already filtered. */
   readonly productId = input<string>();
   readonly warehouseId = input<string>();
+  /** One lot's movements only (V4), from a lot's trace. */
+  readonly lotId = input<string>();
 
   protected readonly types = STOCK_MOVEMENT_TYPES;
 
-  readonly rows = signal<StockMovementRow[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly total = signal(0);
+  protected readonly rowsRead = refreshable(
+    () =>
+      this.stock.movements({
+        productId: this.productFilter(),
+        warehouseId: this.warehouseFilter() || null,
+        type: this.typeFilter() || null,
+        lotId: this.lotId() || null,
+        from: this.from(),
+        to: this.to(),
+        page: this.page(),
+        limit: this.limit(),
+        sort: this.sort.state().key,
+        direction: this.sort.state().key ? this.sort.state().direction : null,
+      }),
+    {
+      failed: 'inventory.movements.load_failed',
+    },
+  );
+  readonly rows = computed<StockMovementRow[]>(() => this.rowsRead.value()?.items ?? []);
+  /** A lot column, while any row moved a lot or serial number (V4). */
+  readonly hasLots = computed(() => Boolean(this.lotId()) || this.rows().some((row) => row.lotCode));
+  protected readonly warehousesRead = refreshable(() => this.warehousesApi.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
+  readonly total = computed(() => this.rowsRead.latest()?.total ?? 0);
   readonly page = signal(1);
   readonly limit = signal(100);
-  readonly openingBalance = signal<number | null>(null);
+  readonly openingBalance = computed<number | null>(() => this.rowsRead.value()?.openingBalance ?? null);
 
   readonly productFilter = signal<string | null>(null);
   readonly warehouseFilter = signal<string>('');
@@ -93,23 +105,17 @@ export class StockMovementsPage implements OnInit {
     });
   }
 
-  readonly empty = computed(() => !this.loading() && !this.error() && this.rows().length === 0);
+  readonly empty = computed(() => !this.rowsRead.loading() && !this.rowsRead.error() && this.rows().length === 0);
   /** The balance column means something only for one product. */
   readonly showsBalance = computed(() => !!this.productFilter());
 
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.products.searchProducts(query, limit);
-  protected readonly resolveProduct = (id: string): Observable<Product> => this.products.getProductById(id);
+  protected readonly productChoices = inject(Choices).products('any');
   protected readonly productName = (product: Product): string => product.name;
-  protected readonly productValue = (product: Product): string => product.id;
 
   ngOnInit(): void {
     this.productFilter.set(this.productId() ?? null);
     this.warehouseFilter.set(this.warehouseId() ?? '');
-    this.warehousesApi.list().subscribe({
-      next: (rows) => this.warehouses.set(rows),
-      error: () => this.warehouses.set([]),
-    });
+    this.warehousesRead.load();
     this.load();
   }
 
@@ -117,32 +123,7 @@ export class StockMovementsPage implements OnInit {
     //  An inverted period matches nothing: the list stays as it was rather than turning into an
     //  empty kardex that reads as «no movements» — whichever filter asked.
     if (!orderedRange({ from: this.from(), to: this.to() })) return;
-    this.loading.set(true);
-    this.error.set(null);
-    this.stock
-      .movements({
-        productId: this.productFilter(),
-        warehouseId: this.warehouseFilter() || null,
-        type: this.typeFilter() || null,
-        from: this.from(),
-        to: this.to(),
-        page: this.page(),
-        limit: this.limit(),
-        sort: this.sort.state().key,
-        direction: this.sort.state().key ? this.sort.state().direction : null,
-      })
-      .subscribe({
-        next: (result) => {
-          this.rows.set(result.items);
-          this.total.set(result.total);
-          this.openingBalance.set(result.openingBalance);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(this.notifications.httpErrorMessage(error, 'inventory.movements.load_failed'));
-          this.loading.set(false);
-        },
-      });
+    this.rowsRead.load();
   }
 
   applyFilters(): void {
@@ -170,11 +151,5 @@ export class StockMovementsPage implements OnInit {
 
   protected typeKey(type: string): string {
     return `inventory.movements.type.${type.toLowerCase()}`;
-  }
-
-  protected sourceLink(row: StockMovementRow): string | null {
-    if (!row.sourceId || !row.sourceType) return null;
-    const route = SOURCE_ROUTES[row.sourceType];
-    return route ? route(row.sourceId) : null;
   }
 }

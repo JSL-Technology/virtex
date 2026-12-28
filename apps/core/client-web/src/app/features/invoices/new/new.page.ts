@@ -1,4 +1,13 @@
+import { AuthService } from '../../../core/services/auth';
+import type { InvoiceSection } from '../data/invoice-section';
+import { addDays } from '@virtex/shared/formats';
+import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice, SalesTaxRates, TaxTreatmentValue } from '@virtex/shared/types';
+import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { VxDialogComponent } from '../../../shared/components/dialog';
+import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
+import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
+import type { DocumentLot } from '../../inventory/data/stock.service';
 import {
   Component,
   DestroyRef,
@@ -10,7 +19,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subject, catchError, debounceTime, merge, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, merge, of, map } from 'rxjs';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
@@ -24,15 +33,11 @@ import {
   Invoice,
   InvoicePreview,
   InvoicingContext,
-  TaxTreatment,
 } from '../../../core/services/invoices';
-import { CustomersService } from '../../../core/api/customers.service';
-import { InventoryService } from '../../../core/api/inventory.service';
+import { ProductUnitsService, pricePerLineUnit, quantityInStockUnits } from '../../inventory/data/product-units.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { Customer } from '../../../core/models/customer.model';
-import { Product } from '../../../core/models/product.model';
 import { NotificationService } from '../../../core/services/notification';
-import { InvoiceToolbarComponent } from '../components/invoice-toolbar/invoice-toolbar.component';
 import { InvoiceSelectionDialogComponent } from '../components/invoice-selection-dialog/invoice-selection-dialog.component';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -46,8 +51,16 @@ import { VxTabsComponent, VxTab } from '../../../shared/components/tabs';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { PercentInputDirective } from '../../../shared/directives/percent-input.directive';
 import { CountryPackService } from '../../../core/api/country-pack.service';
-import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { VxPaymentMethodComponent, paymentChoices } from '../../../shared/components/payment-method';
 import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { FileUp, LucideAngularModule, Trash2 } from 'lucide-angular';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { OpensDirective } from '../../../shared/components/record-link';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { quantityField, unitPriceField } from '@virtex/shared/money';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 /**
  * Issuing a sales document.
@@ -67,11 +80,16 @@ import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls 
 @Component({
   selector: 'app-new-invoice-page',
   standalone: true,
-  imports: [VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
+  imports: [
+VxTaxRateComponent,     VxDialogComponent,
+    HasPermissionDirective,
+    TransitionPreviewComponent,
+    CanOpenDirective,
+    LucideAngularModule,NonePipe, LotLinesEditorComponent, VxNumberInputDirective, PercentInputDirective, VxFiscalFieldsComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
-    InvoiceToolbarComponent,
+    OpensDirective,
     InvoiceSelectionDialogComponent,
     TranslateModule,
     ...FORMAT_PIPES,
@@ -79,12 +97,14 @@ import { VxFiscalFieldsComponent, answeredFiscalFields, syncFiscalFieldControls 
     VxBranchPickerComponent,
     ...VX_SELECT,
     CustomerQuickCreateComponent,
-    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent],
+    ...VX_FORM_A11Y, VxAmountComponent, VxTabsComponent, VxDateFieldComponent, VxPaymentMethodComponent],
   templateUrl: './new.page.html',
   styleUrls: ['./new.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewInvoicePage implements OnInit {
+  protected readonly CopyFromIcon = FileUp;
+  protected readonly RemoveIcon = Trash2;
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly translate = inject(TranslateService);
@@ -95,15 +115,45 @@ export class NewInvoicePage implements OnInit {
   private invoicesService = inject(InvoicesService);
   /** One per form opened: every attempt to create THIS invoice shares the idempotency key. */
   private readonly draftKey = crypto.randomUUID();
-  private customersService = inject(CustomersService);
-  private inventoryService = inject(InventoryService);
+  /**
+   * The units each product's lines can be in (INV-14): the line's unit select offers
+   * them, and the catalogue's price — per stock unit — scales by the factor of the one chosen.
+   */
+  readonly lineUnits = inject(ProductUnitsService).forForm();
   private currenciesService = inject(CurrenciesService);
   private notificationService = inject(NotificationService);
   private readonly countryPack = inject(CountryPackService);
-  private readonly paymentMethodsService = inject(PaymentMethodsService);
+  /** What the document can say it is paid with: the company's own methods, or the kinds of payment. */
+  protected readonly payments = paymentChoices();
   private readonly priceListsApi = inject(PriceListsService);
-  /** Lines whose price follows the price list; see `repriceLines`. */
-  private readonly repriceRequests = new Subject<void>();
+  /** What the customer's list says for the lines whose price follows it; the rest are left alone. */
+  private readonly pricesRead = refreshable(
+    () => {
+      const { customerId, currencyCode, issueDate } = this.invoiceForm.getRawValue();
+      const targets = this.lineItems.controls.filter((line) => line.get('productId')?.value && line.get('autoPrice')?.value);
+      if (targets.length === 0) return of(null);
+      //  Las listas tarifan por unidad de inventario: diez cajas de 24 alcanzan el tramo de 240.
+      const lines = targets.map((line) => ({
+        productId: line.get('productId')!.value as string,
+        quantity: quantityInStockUnits(Number(line.get('quantity')!.value) || 1, line.get('unitFactor')!.value),
+      }));
+      return this.priceListsApi.resolvePrices({ customerId, currencyCode, date: issueDate, lines }).pipe(map((priced) => ({ targets, priced })));
+    },
+    {
+      answered: (answer) =>
+        answer?.priced.forEach((priced, k) => {
+          const line = answer.targets[k];
+          //  La línea pudo cambiar de producto, o alguien pudo escribir su precio, mientras tanto.
+          if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
+          line.patchValue({
+            ...(priced.price !== null
+              ? { unitPrice: pricePerLineUnit(priced.price, line.get('unitFactor')!.value), stockUnitPrice: priced.price }
+              : {}),
+            priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
+          });
+        }),
+    },
+  );
 
   invoiceForm: FormGroup;
 
@@ -121,9 +171,6 @@ export class NewInvoicePage implements OnInit {
   readonly fiscalNumbering = this.countryPack.fiscalNumbering;
   /** The market has no authority numbering at all: the document is numbered internally, and that is complete. */
   readonly numberedInternally = computed(() => this.countryPack.pack()?.documents.fiscalNumbering === false);
-  /** The company keeps its own payment methods (ACH, Zelle…) rather than the authority's fixed list. */
-  readonly ownPaymentMethods = computed(() => this.countryPack.pack()?.paymentMethods.catalogue === 'EDITABLE');
-  readonly paymentMethods = signal<PaymentMethodRow[]>([]);
   /** The rate is determined from the buyer's state, not chosen per line (US sales tax). */
   readonly taxByDestination = computed(() => this.context()?.taxModel === 'BY_JURISDICTION');
   readonly registeredJurisdictions = computed(() => this.context()?.registeredJurisdictions ?? []);
@@ -139,44 +186,54 @@ export class NewInvoicePage implements OnInit {
    */
   readonly taxColumnHeader = computed(() => this.countryPack.pack()?.taxes.principalName ?? null);
 
-  /** Debounces the preview requests; see `requestPreview`. */
-  private readonly previewRequests = new Subject<CreateInvoiceDto>();
-  /**
-   * Los productos que este formulario ha visto, por id.
-   *
-   * Mismo motivo que con los clientes: el catálogo ya no se descarga entero, pero las líneas
-   * siguen necesitando el REGISTRO y no solo el id —el aviso de existencias insuficientes lee el
-   * stock—. Así que en vez de una lista de todos, se recuerdan los que han pasado por delante.
-   */
-  private readonly productsById = new Map<string, Product>();
+  /** El catálogo. Las líneas leen de aquí el REGISTRO y no solo el id: el aviso de existencias mira el stock. */
+  protected readonly productChoices = inject(Choices).products('sale');
+  protected readonly currenciesRead = refreshable(() => this.currenciesService.getCurrencies());
+  currencies = computed<Currency[]>(() => this.currenciesRead.value() ?? []);
+  protected readonly contextRead = refreshable(() => this.invoicesService.context(), {
+    failed: 'invoices.new.invoicing_configuration_could_not_loaded',
+    answered: (context) => {
+      syncFiscalFieldControls(this.fiscalAttributesGroup, context.documentFiscalFields ?? [], this.fb, { required: false });
+      // The tenant's today, not the browser's: see `InvoicingContext.today`. A date the person
+      // already picked is left alone.
+      const issueDate = this.invoiceForm.get('issueDate');
+      if (issueDate && context.today && !issueDate.dirty) {
+        issueDate.setValue(context.today, { emitEvent: false });
+        this.applyPaymentTerms();
+      }
+      this.invoiceForm.patchValue(
+        {
+          currencyCode: context.baseCurrency ?? '',
+          fiscalDocumentType: '',
+          // The legal service charge is opt-in per document; it defaults to off, and the market's
+          // rate is offered rather than a number the client invented.
+          serviceChargeRate: 0,
+        },
+        { emitEvent: false },
+      );
+      this.applyTaxRates(context);
+      // A tenant that cannot issue yet is told so by the banner at the top of the form, which
+      // lists each gap and links to where it is fixed. It used to be told twice: the same
+      // sentence also came up as a red «Error» toast that covered the title (QA U52). Nothing
+      // failed — it is the company's state — so the page states it once, where it stays.
+      //  El borrador va DESPUÉS de los valores por defecto del contexto, que si no lo pisarían.
+      if (this.pendingDraft) this.applyDraft();
+    },
+  });
+  context = computed<InvoicingContext | null>(() => this.contextRead.value() ?? null);
 
-  /** Busca productos en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchProducts = (query: string, limit: number): Observable<Product[]> =>
-    this.inventoryService
-      .searchProducts(query, limit)
-      .pipe(tap((products) => products.forEach((product) => this.rememberProduct(product))));
+  /** What the lines may bear on the document's date: today's from the context, another day's from the server. */
+  private readonly salesTax = signal<SalesTaxRates | null>(null);
+  private readonly taxRatesRead = refreshable(() => this.invoicesService.taxRates(this.invoiceForm.getRawValue().issueDate), {
+    failed: 'invoices.new.tax_rates_of_date_could_not_loaded',
+    answered: (rates) => {
+      this.applyTaxRates(rates);
+      this.requestPreview();
+    },
+  });
 
-  /** Nombra el producto que un id designa: una factura copiada llega con líneas de catálogo. */
-  protected readonly resolveProduct = (id: string): Observable<Product> =>
-    this.inventoryService.getProductById(id).pipe(tap((product) => this.rememberProduct(product)));
-
-  protected readonly productName = (product: Product): string => product.name;
-  protected readonly productId = (product: Product): string => product.id;
-  protected readonly productSku = (product: Product): string | null =>
-    (product as { sku?: string }).sku ?? null;
-
-  private rememberProduct(product: Product): void {
-    this.productsById.set(product.id, product);
-  }
-
-  /** Una línea que vuelve a texto libre deja de tener existencias que vigilar. */
-  private forgetProduct(id: string | null | undefined): void {
-    if (id) this.productsById.delete(id);
-  }
-  currencies = signal<Currency[]>([]);
-  context = signal<InvoicingContext | null>(null);
   isSaving = signal(false);
-  activeTab = signal<'content' | 'logistics' | 'finance'>('content');
+  activeTab = signal<InvoiceSection>('content');
 
   /** Las secciones del documento. Declaradas como datos porque `vx-tabs` las dibuja. */
   protected readonly TABS: VxTab[] = [
@@ -258,7 +315,7 @@ export class NewInvoicePage implements OnInit {
   }
 
   /** Tax rates the market levies, for the per-line selector. */
-  taxRates = computed(() => this.context()?.taxRates ?? []);
+  taxRates = computed(() => this.salesTax()?.taxRates ?? []);
 
   /** Whether the tenant can issue at all, and what is missing when it cannot. */
   blockers = computed(() => this.context()?.missing ?? []);
@@ -288,9 +345,7 @@ export class NewInvoicePage implements OnInit {
       // empty answer declares the company's (audit 2026-12-13, F-06).
       fiscalAttributes: this.fb.group({}),
       gratuitous: [false],
-      paymentMethod: ['CASH'],
-      // The company's own method, by code, in a market where it keeps its own list.
-      paymentMethodCode: [''],
+      payment: [{ kind: 'CASH', code: null } as PaymentStatement],
       documentDiscountRate: [0, [Validators.min(0), Validators.max(0.99)]],
       serviceChargeRate: [0, [Validators.min(0), Validators.max(0.5)]],
       taxWithholdingRate: [0, [Validators.min(0), Validators.max(1)]],
@@ -316,12 +371,11 @@ export class NewInvoicePage implements OnInit {
       .get('gratuitous')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value: boolean) => this.applyGratuitous(Boolean(value)));
-    this.loadContext();
-    this.loadPaymentMethods();
+    this.contextRead.load();
     //  Los clientes ya NO se descargan enteros al abrir: el campo los busca en el servidor. Ver
     //  `searchCustomers` más abajo.
-    this.currenciesService.getCurrencies().subscribe((data) => this.currencies.set(data));
-    if (this.editingId) this.loadDraft(this.editingId);
+    this.currenciesRead.load();
+    if (this.editingId) this.draftRead.load();
     else this.checkCopyFrom();
 
     //  El vencimiento sale de las condiciones del cliente, no del día de hoy.
@@ -339,50 +393,18 @@ export class NewInvoicePage implements OnInit {
 
     //  El precio de cada línea sigue la lista de precios del cliente (FAC-PL-01): se recalcula al
     //  cambiar de cliente, de moneda, de fecha o de cantidad, salvo en las líneas cuyo precio
-    //  alguien escribió a mano. `switchMap`: la respuesta a una pregunta ya superada no pisa la
-    //  de la vigente.
+    //  alguien escribió a mano.
     merge(
       this.invoiceForm.get('customerId')!.valueChanges,
       this.invoiceForm.get('currencyCode')!.valueChanges,
       this.invoiceForm.get('issueDate')!.valueChanges,
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.repriceRequests.next());
-    this.repriceRequests
-      .pipe(
-        debounceTime(250),
-        switchMap(() => {
-          const { customerId, currencyCode, issueDate } = this.invoiceForm.getRawValue();
-          const targets = this.lineItems.controls.filter(
-            (line) => line.get('productId')?.value && line.get('autoPrice')?.value,
-          );
-          if (targets.length === 0) return of(null);
-          const lines = targets.map((line) => ({
-            productId: line.get('productId')!.value as string,
-            quantity: Number(line.get('quantity')!.value) || 1,
-          }));
-          return this.priceListsApi
-            .resolvePrices({ customerId, currencyCode, date: issueDate, lines })
-            .pipe(
-              catchError(() => of(null)),
-              switchMap((priced) => of(priced && { targets, priced })),
-            );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((answer) => {
-        if (!answer) return;
-        answer.priced.forEach((priced, k) => {
-          const line = answer.targets[k];
-          //  La línea pudo cambiar de producto, o alguien pudo escribir su precio, mientras tanto.
-          if (!line.get('autoPrice')?.value || line.get('productId')?.value !== priced.productId) return;
-          line.patchValue({
-            ...(priced.price !== null ? { unitPrice: priced.price } : {}),
-            priceListName: priced.source === 'PRICE_LIST' ? priced.priceListName : '',
-          });
-        });
-      });
-
+      .subscribe(() => this.pricesRead.loadSoon());
+    this.invoiceForm
+      .get('issueDate')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.followTaxDate());
     this.invoiceForm
       .get('dueDate')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
@@ -391,144 +413,23 @@ export class NewInvoicePage implements OnInit {
         this.syncPaymentMethod();
       });
 
-    // `switchMap` drops the answer to a superseded question: a slow response to an older form
-    // state must never overwrite the figures for a newer one.
-    this.previewRequests
-      .pipe(
-        debounceTime(300),
-        switchMap((payload) => this.invoicesService.preview(payload)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (preview) => {
-          this.totals.set(preview);
-          this.totalsPending.set(false);
-        },
-        error: () => {
-          // A form the server will not price — an unknown product, a rate the market does not
-          // levy — shows no figures rather than stale ones. The refusal itself surfaces on save,
-          // with its own message.
-          this.totals.set(EMPTY_TOTALS);
-          this.totalsPending.set(false);
-        },
-      });
-
     this.invoiceForm.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.requestPreview());
     this.requestPreview();
   }
 
-  private loadContext(): void {
-    this.invoicesService.context().subscribe({
-      next: (context) => {
-        this.context.set(context);
-        syncFiscalFieldControls(this.fiscalAttributesGroup, context.documentFiscalFields ?? [], this.fb, { required: false });
-        // The tenant's today, not the browser's: see `InvoicingContext.today`. A date the person
-        // already picked is left alone.
-        const issueDate = this.invoiceForm.get('issueDate');
-        if (issueDate && context.today && !issueDate.dirty) {
-          issueDate.setValue(context.today, { emitEvent: false });
-          this.applyPaymentTerms();
-        }
-        this.invoiceForm.patchValue(
-          {
-            currencyCode: context.baseCurrency ?? '',
-            fiscalDocumentType: '',
-            // The legal service charge is opt-in per document; it defaults to off, and the market's
-            // rate is offered rather than a number the client invented.
-            serviceChargeRate: 0,
-          },
-          { emitEvent: false },
-        );
-        // Line defaults follow the market's standard rate.
-        this.lineItems.controls.forEach((control) =>
-          control.patchValue({ taxRate: context.taxRates[0] ?? 0 }, { emitEvent: false }),
-        );
-        // A tenant that cannot issue yet is told so by the banner at the top of the form, which
-        // lists each gap and links to where it is fixed. It used to be told twice: the same
-        // sentence also came up as a red «Error» toast that covered the title (QA U52). Nothing
-        // failed — it is the company's state — so the page states it once, where it stays.
-        //  El borrador va DESPUÉS de los valores por defecto del contexto, que si no lo pisarían.
-        if (this.pendingDraft) this.applyDraft();
-      },
-      error: () =>
-        this.notificationService.showError('invoices.new.invoicing_configuration_could_not_loaded'),
-    });
-  }
-
-  /**
-   * The company's active payment methods, for a market where it keeps its own.
-   *
-   * Choosing one also sets the settlement kind (`paymentMethod`) the server and the e-invoicing
-   * adapters read, so the two controls cannot disagree.
-   */
-  private loadPaymentMethods(): void {
-    this.paymentMethodsService.active().subscribe({
-      next: (methods) => {
-        this.paymentMethods.set(methods);
-        this.syncPaymentMethod();
-      },
-      error: () => this.paymentMethods.set([]),
-    });
-    this.invoiceForm
-      .get('paymentMethodCode')!
-      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((code: string) => {
-        const method = this.paymentMethods().find((row) => row.code === code);
-        if (method) this.invoiceForm.get('paymentMethod')!.setValue(method.kind, { emitEvent: false });
-      });
-  }
-
-  /** Whether the list of the company's own methods drives the payment-method field. */
-  protected usesOwnPaymentMethods(): boolean {
-    return this.ownPaymentMethods() && this.paymentMethods().length > 0;
-  }
-
   // ── El cliente ─────────────────────────────────────────────────────────────
-  /**
-   * The customers this form has seen, by id.
-   *
-   * The page used to hold the tenant's whole customer book in a signal, because a native `<select>`
-   * needs every option in the DOM. It does not any more — the field asks the server — but the form
-   * still needs the RECORD and not just the id: the due date comes from the buyer's credit terms.
-   * So instead of a list of everyone, this remembers the ones that have actually gone past: search
-   * results, the one resolved from a copied invoice, the one just created.
-   */
-  private readonly customersById = new Map<string, Customer>();
-
-  /**
-   * Search the tenant's customers, server-side.
-   *
-   * An arrow-function FIELD and not a method: it is handed to `vx-select` as an input and a method
-   * reference would arrive without `this`. Declaring it this way also keeps the identity stable
-   * across change-detection cycles, so the field does not treat it as a new search on every tick.
-   */
-  protected readonly searchCustomers = (query: string, limit: number): Observable<Customer[]> =>
-    this.customersService
-      .searchCustomers(query, limit)
-      .pipe(tap((customers) => customers.forEach((customer) => this.remember(customer))));
-
-  /**
-   * Name the customer an id refers to.
-   *
-   * Needed because a `customerId` can arrive without anyone having picked it — "copy from invoice"
-   * does exactly that. Without this the field would sit empty over a control that is not empty.
-   */
-  protected readonly resolveCustomer = (id: string): Observable<Customer> =>
-    this.customersService.getCustomerById(id).pipe(tap((customer) => this.remember(customer)));
-
-  protected readonly customerName = (customer: Customer): string => customer.companyName;
-  protected readonly customerId = (customer: Customer): string => customer.id;
-  /** La segunda línea de cada fila: el documento fiscal, que es como se distinguen dos homónimos. */
-  protected readonly customerTaxId = (customer: Customer): string | null =>
-    customer.taxId ?? null;
+  /** The customers. The form reads the RECORD from here and not just the id: the due date comes from its credit terms. */
+  protected readonly customerChoices = inject(Choices).customers('document');
 
   /** Lo tecleado cuando se pidió crear, para que el diálogo arranque con ello. */
   protected readonly newCustomerName = signal('');
+  /** «Crear cliente» from the field: only for whoever may register customers. */
+  protected readonly canCreateCustomer = inject(AuthService).hasPermissions(['customers:create']);
   protected readonly creatingCustomer = signal(false);
   /** Por dónde le responde el diálogo al campo. Ver `createCustomer`. */
-  private customerCreation: Subject<Customer | null> | null = null;
+  private customerCreation: Subject<PartyChoice | null> | null = null;
 
   /**
    * Open the inline creation dialog and hand the field back whatever comes of it.
@@ -538,9 +439,9 @@ export class NewInvoicePage implements OnInit {
    * selects what arrives and returns focus to itself, so the operator resumes the invoice exactly
    * where they left it.
    */
-  protected readonly createCustomer = (query: string): Observable<Customer | null> => {
+  protected readonly createCustomer = (query: string): Observable<PartyChoice | null> => {
     this.customerCreation?.complete();
-    const answer = new Subject<Customer | null>();
+    const answer = new Subject<PartyChoice | null>();
     this.customerCreation = answer;
     this.newCustomerName.set(query);
     this.creatingCustomer.set(true);
@@ -550,22 +451,11 @@ export class NewInvoicePage implements OnInit {
   /** El diálogo terminó, de una manera o de la otra. */
   protected onCustomerCreationResolved(customer: Customer | null): void {
     this.creatingCustomer.set(false);
-    if (customer) this.remember(customer);
-    this.customerCreation?.next(customer);
+    const chosen = customer && { id: customer.id, name: customer.companyName, taxId: customer.taxId ?? null, paymentTermDays: customer.paymentTermDays ?? null };
+    if (chosen) this.customerChoices.learn([chosen]);
+    this.customerCreation?.next(chosen);
     this.customerCreation?.complete();
     this.customerCreation = null;
-  }
-
-  /**
-   * File a customer away, and re-date the document if it is the one on the form.
-   *
-   * The second half matters for the copied invoice: the id is patched in before the record it
-   * names has arrived, so the terms cannot be applied at that moment. When the record lands, this
-   * is the moment they can be.
-   */
-  private remember(customer: Customer): void {
-    this.customersById.set(customer.id, customer);
-    if (this.invoiceForm.get('customerId')?.value === customer.id) this.applyPaymentTerms();
   }
 
   /**
@@ -575,16 +465,19 @@ export class NewInvoicePage implements OnInit {
    * which the invoicing context carries. Zero days — due on receipt — is a real answer and is why
    * `null` and `0` are not treated alike.
    *
+   * Asked for when a customer is chosen and when the field finishes reading one it was given: in a
+   * copied invoice the id is there before the record it names, and the terms cannot be applied yet.
+   *
    * Never overrides a date the user typed: once they have set one by hand, this stops.
    */
-  private applyPaymentTerms(): void {
+  protected applyPaymentTerms(): void {
     if (this.dueDateTouched) return;
 
     const value = this.invoiceForm.getRawValue();
     const issueDate = value.issueDate as string;
     if (!issueDate) return;
 
-    const customer = this.customersById.get(value.customerId);
+    const customer = this.customerChoices.get(value.customerId);
     const days = customer?.paymentTermDays ?? this.context()?.defaultPaymentTermDays ?? 0;
 
     this.settingDueDate = true;
@@ -601,24 +494,13 @@ export class NewInvoicePage implements OnInit {
    * it; until then it says what the due date says.
    */
   private syncPaymentMethod(): void {
-    const control = this.invoiceForm.get('paymentMethod');
-    if (!control || control.dirty || this.paymentMethodChosen) return;
-    const { issueDate, dueDate, paymentMethod } = this.invoiceForm.getRawValue();
-    const method = dueDate && issueDate && dueDate > issueDate ? 'CREDIT' : 'CASH';
-
-    // With the company's own methods, the same rule picks the first of the right kind («On account»
-    // for a credit sale, «Cash» for one paid on the spot) until the person chooses.
-    const codeControl = this.invoiceForm.get('paymentMethodCode');
-    if (this.usesOwnPaymentMethods() && codeControl && !codeControl.dirty && !this.paymentMethodChosen) {
-      const current = this.paymentMethods().find((row) => row.code === codeControl.value);
-      if (current && current.kind !== 'CASH' && current.kind !== 'CREDIT') return;
-      const match = this.paymentMethods().find((row) => row.kind === method);
-      if (match && match.code !== codeControl.value) codeControl.setValue(match.code);
-      return;
-    }
-
-    if (paymentMethod !== 'CASH' && paymentMethod !== 'CREDIT') return;
-    if (method !== paymentMethod) control.setValue(method, { emitEvent: false });
+    const control = this.invoiceForm.get('payment')!;
+    if (control.dirty || this.paymentMethodChosen) return;
+    const { issueDate, dueDate, payment } = this.invoiceForm.getRawValue();
+    // A copied invoice keeps a method its dates do not imply.
+    if (payment.kind !== 'CASH' && payment.kind !== 'CREDIT') return;
+    const kind = dueDate && issueDate && dueDate > issueDate ? 'CREDIT' : 'CASH';
+    if (kind !== payment.kind) control.setValue({ kind, code: null }, { emitEvent: false });
   }
 
   /** A draft being edited already carries the method someone chose; the dates no longer pick it. */
@@ -638,31 +520,29 @@ export class NewInvoicePage implements OnInit {
    */
   readonly editingId = this.route.snapshot.paramMap.get('id');
   /** Loaded, waiting for the invoicing context, whose defaults would otherwise overwrite it. */
+  private readonly draftRead = refreshable(() => this.invoicesService.getInvoiceById(this.editingId!), {
+    answered: (invoice) => {
+      if (invoice.status !== 'Draft') {
+        //  Un documento emitido no se edita: se corrige con una nota de crédito.
+        this.notificationService.showError('invoices.new.only_drafts_can_be_edited');
+        void this.router.navigate(['/invoices', invoice.id]);
+        return;
+      }
+      this.pendingDraft = invoice;
+      if (this.context()) this.applyDraft();
+    },
+    refused: (reason) => {
+      this.notificationService.showHttpError(reason, 'invoices.new.draft_could_not_be_loaded');
+      void this.router.navigate(['/invoices']);
+    },
+  });
+  /** It waits for the market's own defaults, which would otherwise be written over it. */
   private pendingDraft: Invoice | null = null;
 
   /** Whether the form states a withholding rate of its own, which the server checks against the regime. */
   statesWithholding(): boolean {
     const { taxWithholdingRate, incomeTaxWithholdingRate } = this.invoiceForm.getRawValue();
     return Boolean(numberOrUndefined(taxWithholdingRate) || numberOrUndefined(incomeTaxWithholdingRate));
-  }
-
-  private loadDraft(id: string): void {
-    this.invoicesService.getInvoiceById(id).subscribe({
-      next: (invoice) => {
-        if (invoice.status !== 'Draft') {
-          //  Un documento emitido no se edita: se corrige con una nota de crédito.
-          this.notificationService.showError('invoices.new.only_drafts_can_be_edited');
-          void this.router.navigate(['/invoices', id]);
-          return;
-        }
-        this.pendingDraft = invoice;
-        if (this.context()) this.applyDraft();
-      },
-      error: (err) => {
-        this.notificationService.showHttpError(err, 'invoices.new.draft_could_not_be_loaded');
-        void this.router.navigate(['/invoices']);
-      },
-    });
   }
 
   /** Puts the draft's stated contents in the form, exactly as they will be sent back. */
@@ -683,8 +563,7 @@ export class NewInvoicePage implements OnInit {
         dueDate: invoice.dueDate.slice(0, 10),
         currencyCode: invoice.currencyCode,
         branchId: invoice.branchId ?? null,
-        paymentMethod: invoice.paymentMethod,
-        paymentMethodCode: invoice.paymentMethodCode ?? '',
+        payment: { kind: invoice.paymentMethod, code: invoice.paymentMethodCode ?? null },
         documentDiscountRate: invoice.documentDiscountRate ?? 0,
         serviceChargeRate: invoice.serviceChargeRate ?? 0,
         //  Sin excepción, la retención es la del régimen: no se envía tasa y el servidor la resuelve.
@@ -701,6 +580,9 @@ export class NewInvoicePage implements OnInit {
       if (control && declared) control.setValue(declared, { emitEvent: false });
     }
     this.fillLines(invoice);
+    //  Las líneas del borrador se quedan en la tasa con que se guardaron: solo cambian si alguien mueve la fecha.
+    this.salesTax.set(null);
+    this.followTaxDate();
     //  Al final, porque `applyGratuitous` limpia lo que una entrega gratuita no puede llevar.
     this.invoiceForm.get('gratuitous')!.setValue(invoice.consideration === 'GRATUITOUS');
 
@@ -726,10 +608,14 @@ export class NewInvoicePage implements OnInit {
           taxTreatment: item.taxTreatment,
           taxRate: item.taxRate,
           autoPrice: false,
+          unitOfMeasure: item.unitOfMeasure ?? '',
+          unitFactor: Number(item.stockFactor) || 1,
+          lots: item.lots ?? [],
         },
         { emitEvent: false },
       );
       this.lineItems.push(group, { emitEvent: false });
+      this.lineUnits.load(item.productId);
     }
     if (this.lineItems.length === 0) this.lineItems.push(this.createLineItem(), { emitEvent: false });
   }
@@ -776,15 +662,20 @@ export class NewInvoicePage implements OnInit {
   }
 
   private copyFromInvoice(copyFromId: string): void {
-    this.invoicesService.getInvoiceById(copyFromId).subscribe((invoice) => {
+    this.copiedId.set(copyFromId);
+    this.copiedRead.load();
+  }
+
+  private readonly copiedId = signal('');
+  private readonly copiedRead = refreshable(() => this.invoicesService.getInvoiceById(this.copiedId()), {
+    answered: (invoice) => {
       const note = this.translate.instant('invoices.new.copied_from_note', {
         number: invoice.fiscalNumber ?? invoice.invoiceNumber,
       });
       this.invoiceForm.patchValue({
         customerId: invoice.customerId,
         currencyCode: invoice.currencyCode,
-        paymentMethod: invoice.paymentMethod,
-        paymentMethodCode: invoice.paymentMethodCode ?? '',
+        payment: { kind: invoice.paymentMethod, code: invoice.paymentMethodCode ?? null },
         notes: `${note} ${invoice.notes ?? ''}`.trim(),
       });
       // What the copied document declared, where it differs from what the company declares now:
@@ -800,11 +691,31 @@ export class NewInvoicePage implements OnInit {
       this.invoiceForm.markAsDirty();
       this.requestPreview();
       this.notificationService.showInfo('invoices.new.data_loaded_from_invoice_number', { invoiceNumber: invoice.invoiceNumber });
-    });
-  }
+    },
+  });
 
   get lineItems(): FormArray {
     return this.invoiceForm.get('lineItems') as FormArray;
+  }
+
+  /** The rates are those of the day of the invoice, so moving its date asks for them again. */
+  private followTaxDate(): void {
+    const context = this.context();
+    const issueDate = this.invoiceForm.get('issueDate')!.value as string | null;
+    if (!context || !issueDate) return;
+    if (issueDate !== context.today) return this.taxRatesRead.loadSoon();
+    this.taxRatesRead.clear();
+    this.applyTaxRates(context);
+  }
+
+  /** The lines at the general rate follow it, and those added before it was known take it; one at a rate of its own keeps it. */
+  private applyTaxRates(rates: SalesTaxRates): void {
+    const before = this.salesTax()?.standardTaxRate ?? null;
+    this.salesTax.set(rates);
+    for (const line of this.lineItems.controls) {
+      const rate = line.get('taxRate')!;
+      if (rate.value === before) rate.setValue(rates.standardTaxRate, { emitEvent: false });
+    }
   }
 
   createLineItem(): FormGroup {
@@ -812,21 +723,28 @@ export class NewInvoicePage implements OnInit {
       productId: [''],
       description: [''],
       // Fractional quantities: hours, kilos, litres, partial packs.
-      quantity: [1, [Validators.required, Validators.min(0.000001)]],
-      unitPrice: [0, [Validators.required, Validators.min(0)]],
+      quantity: [1, [Validators.required, quantityField()]],
+      unitPrice: [0, [Validators.required, unitPriceField()]],
       discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
-      taxTreatment: ['TAXED' as TaxTreatment],
-      taxRate: [this.context()?.taxRates[0] ?? 0, [Validators.min(0), Validators.max(1)]],
+      taxTreatment: ['TAXED' as TaxTreatmentValue],
+      taxRate: [this.salesTax()?.standardTaxRate ?? null, [Validators.min(0), Validators.max(1)]],
       //  De la página, no del documento (no se envían): si el precio sigue a la lista de precios y
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
       autoPrice: [false],
       priceListName: [''],
+      //  La unidad de la línea (INV-14): vacía, la de venta del producto. Se envía; el factor y el
+      //  precio por unidad de inventario son de la página: escalan el precio al cambiar de unidad.
+      unitOfMeasure: [''],
+      unitFactor: [1],
+      stockUnitPrice: [null as number | null],
+      //  Lotes o series que toma la línea (V4); vacío, el servidor toma los que vencen primero.
+      lots: [[] as DocumentLot[]],
     });
     group
       .get('quantity')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (group.get('autoPrice')?.value) this.repriceRequests.next();
+        if (group.get('autoPrice')?.value) this.pricesRead.loadSoon();
       });
     return group;
   }
@@ -845,61 +763,75 @@ export class NewInvoicePage implements OnInit {
   }
 
   /** Selecting a catalogue item fills the line from the catalogue, including its tax treatment. */
-  onProductSelect(index: number, product: Product | null): void {
+  onProductSelect(index: number, product: ProductChoice | null): void {
+    //  Limpiar el campo devuelve la línea a texto libre y deja lo tecleado.
+    if (!product) return;
     const control = this.lineItems.at(index);
-    //  El producto llega del campo, no de una lista que la página tuviera cargada: el catálogo ya
-    //  no se descarga entero. Limpiarlo devuelve la línea a texto libre y deja lo tecleado.
-    if (!product) {
-      this.forgetProduct(control.get('productId')?.value);
-      return;
-    }
-    this.rememberProduct(product);
-
-    const treatment = (product as { taxTreatment?: TaxTreatment }).taxTreatment ?? 'TAXED';
 
     control.patchValue({
       description: product.name,
       //  The catalogue price at once, then the list's when the server answers.
       unitPrice: product.price,
+      stockUnitPrice: product.price,
+      unitOfMeasure: product.salesUnitOfMeasure || product.unitOfMeasure || '',
+      unitFactor: 1,
       autoPrice: true,
       priceListName: '',
-      taxTreatment: treatment,
-      taxRate: this.rateForProduct(product as { taxRate?: number }, treatment),
+      //  La tasa que la venta va a llevar, resuelta por el servidor: un producto gravado al que
+      //  nadie le puso tasa lleva la del mercado, y no el 0 % con el que nace la columna.
+      taxTreatment: product.taxTreatment,
+      taxRate: product.taxRate,
     });
-    this.repriceRequests.next();
+    //  Its units, then the line in its sales unit at the price of one of it (INV-14).
+    this.lineUnits.load(product.id, (units) => {
+      if (control.get('productId')?.value !== product.id) return;
+      this.applyUnit(index, units.salesUnit);
+    });
+    this.pricesRead.loadSoon();
   }
 
-  /**
-   * The rate a catalogue line should carry.
-   *
-   * `products.tax_rate` defaults to 0 while `products.tax_treatment` defaults to `TAXED`, and the
-   * product form has no control for either — so every product in the catalogue arrives as "taxed
-   * at zero per cent", which is not a tax position, it is an unconfigured column. The line used to
-   * take that 0 through `??`, which only falls back on null and undefined: picking any product
-   * silently moved the line from the tenant's 18 % to 0 %, the document was stored with the whole
-   * amount in `exemptTotal`, and the invoice went out under-declaring ITBIS while the line still
-   * read "Taxed" on screen.
-   *
-   * Zero-rating is expressed by the TREATMENT (`ZERO_RATED`, `EXEMPT`), which is respected here
-   * untouched. A rate of zero under `TAXED` means nobody set one, so the tenant's own first rate
-   * applies — the same value the line carries before a product is chosen.
-   */
-  private rateForProduct(product: { taxRate?: number }, treatment: TaxTreatment): number {
-    if (treatment !== 'TAXED') return 0;
-    const configured = product.taxRate;
-    return configured && configured > 0 ? configured : (this.taxRates()[0] ?? 0);
+  /** The units a line's product can be in; the line's own alone while they load. */
+  unitOptionsFor(index: number): string[] {
+    const control = this.lineItems.at(index);
+    return this.lineUnits.options(control.get('productId')?.value, control.get('unitOfMeasure')?.value);
+  }
+
+  /** The stock unit of a line's product, for the «= 24 UND c/u» beside a line in boxes. */
+  stockUnitOf(index: number): string | null {
+    return this.lineUnits.stockUnit(this.lineItems.at(index).get('productId')?.value);
+  }
+
+  /** A line moved to another unit: its factor, and — unless its price was typed — its price. */
+  onUnitChange(index: number, unit: string): void {
+    this.applyUnit(index, unit);
+    this.pricesRead.loadSoon();
+    this.requestPreview();
+  }
+
+  private applyUnit(index: number, unit: string): void {
+    const control = this.lineItems.at(index);
+    const factor = this.lineUnits.factor(control.get('productId')?.value, unit);
+    const perStockUnit = control.get('stockUnitPrice')?.value as number | null;
+    control.patchValue(
+      {
+        unitOfMeasure: unit,
+        unitFactor: factor,
+        ...(control.get('autoPrice')?.value && perStockUnit !== null ? { unitPrice: pricePerLineUnit(perStockUnit, factor) } : {}),
+      },
+      { emitEvent: false },
+    );
   }
 
   /** A line billing a stocked good beyond what is on hand. Shown, never silently accepted. */
   stockShortfall(index: number): number {
     const control = this.lineItems.at(index);
-    const product = this.productsById.get(control.get('productId')?.value);
+    const product = this.productChoices.get(control.get('productId')?.value);
     // A service is not stocked, so it can never be short: the line used to warn that billing one
     // hour of delivery was "1 units short of the stock on hand".
-    if (!product || (product as { kind?: string }).kind === 'SERVICE') return 0;
-    const quantity = Number(control.get('quantity')?.value) || 0;
-    const available = Number((product as { stock?: number }).stock ?? 0);
-    return quantity > available ? quantity - available : 0;
+    if (!product || product.kind === 'SERVICE') return 0;
+    //  En unidades de inventario: dos cajas de 24 piden 48 piezas (INV-14).
+    const quantity = quantityInStockUnits(Number(control.get('quantity')?.value) || 0, control.get('unitFactor')?.value);
+    return Math.max(quantity - product.stock, 0);
   }
 
   hasStockShortfall(): boolean {
@@ -927,10 +859,14 @@ export class NewInvoicePage implements OnInit {
    * The form now asks. `POST /invoices/preview` runs the same code that will issue the document
    * and writes nothing, so what is on screen is what will be on the comprobante.
    */
-  readonly totals = signal<InvoicePreview>(EMPTY_TOTALS);
-
-  /** True while a preview is in flight, so the panel can say the figures are being recomputed. */
-  readonly totalsPending = signal(false);
+  private readonly priced = signal<CreateInvoiceDto | null>(null);
+  protected readonly totalsRead = refreshable(() => this.invoicesService.preview(this.priced()!));
+  /**
+   * The last ones stay, marked, while the new ones are worked out. A form the server will not price
+   * — an unknown product, a rate the market does not levy — shows none: the refusal surfaces on save,
+   * with its own message.
+   */
+  readonly totals = computed<InvoicePreview>(() => this.totalsRead.latest() ?? EMPTY_TOTALS);
 
   /**
    * The form is enough to price.
@@ -955,34 +891,32 @@ export class NewInvoicePage implements OnInit {
   }
 
   /**
-   * Ask the server to price the document as it stands.
-   *
-   * Debounced through a subject rather than called per keystroke: the figures are worth a request,
-   * a request per character is not. `switchMap` drops the answer to a superseded question, so a
-   * slow response cannot overwrite a newer one.
+   * Ask the server to price the document as it stands, once the person stops typing: the figures
+   * are worth a request, a request per character is not.
    */
   private requestPreview(): void {
-    if (!this.canPreview()) {
-      this.totals.set(EMPTY_TOTALS);
-      this.totalsPending.set(false);
-      return;
-    }
-    this.totalsPending.set(true);
-    this.previewRequests.next(this.buildPayload(false));
+    if (!this.canPreview()) return this.totalsRead.clear();
+    this.priced.set(this.buildPayload());
+    this.totalsRead.loadSoon();
   }
 
-  /** Save without issuing: no fiscal number is consumed and nothing is posted. */
   /** Qué falta antes de guardar o emitir. Entra en las líneas y nombra la que falla. */
   readonly problems = signal<DraftProblem[]>([]);
 
+  /** Save without issuing: no fiscal number is consumed and nothing is posted. */
   saveDraft(): void {
     this.submit(false);
   }
 
-  /** Issue: assigns the fiscal number, posts the ledger entry and transmits the e-CF. */
+  /** Issue: the draft is saved, and what issuing it would do is shown for the person to agree to. */
   issue(): void {
     this.submit(true);
   }
+
+  /** What issuing the document just saved would do, waiting for the answer. */
+  readonly issuePreview = signal<TransitionPreview | null>(null);
+  /** The draft that preview is about. */
+  private saved: Invoice | null = null;
 
   /**
    * The request body, built once and used both to preview and to save.
@@ -990,9 +924,10 @@ export class NewInvoicePage implements OnInit {
    * It carries quantities, prices and intent — never amounts. The totals come back from the
    * server, which is the only place the document arithmetic exists.
    */
-  private buildPayload(issue: boolean): CreateInvoiceDto {
+  private buildPayload(): CreateInvoiceDto {
     const value = this.invoiceForm.getRawValue();
     const gratuitous = this.gratuitous();
+    const payment = this.payments.stated(value.payment);
     return {
       customerId: value.customerId,
       issueDate: value.issueDate,
@@ -1006,8 +941,8 @@ export class NewInvoicePage implements OnInit {
       // A delivery free of charge states no payment, discount, charge or withholding: the server
       // refuses each by name rather than drop it.
       consideration: gratuitous ? 'GRATUITOUS' : undefined,
-      paymentMethod: (!gratuitous && value.paymentMethod) || undefined,
-      paymentMethodCode: (!gratuitous && this.usesOwnPaymentMethods() && value.paymentMethodCode) || undefined,
+      paymentMethod: gratuitous ? undefined : payment.kind,
+      paymentMethodCode: (!gratuitous && payment.code) || undefined,
       // A market with no authority numbering has no document type to choose.
       fiscalDocumentType: (!this.numberedInternally() && value.fiscalDocumentType) || undefined,
       fiscalAttributes: nonEmpty(answeredFiscalFields(value.fiscalAttributes)),
@@ -1022,7 +957,6 @@ export class NewInvoicePage implements OnInit {
       withholdingOverrideReason: gratuitous || this.withholdingAbsent()
         ? undefined
         : (value.withholdingOverrideReason as string)?.trim() || undefined,
-      issue,
       lineItems: (value.lineItems as Array<Record<string, unknown>>).map(
         (line): CreateInvoiceLine => ({
           productId: (line['productId'] as string) || undefined,
@@ -1030,8 +964,10 @@ export class NewInvoicePage implements OnInit {
           quantity: Number(line['quantity']),
           unitPrice: numberOrUndefined(line['unitPrice']),
           discountRate: gratuitous ? undefined : numberOrUndefined(line['discountRate']),
-          taxTreatment: line['taxTreatment'] as TaxTreatment,
+          taxTreatment: line['taxTreatment'] as TaxTreatmentValue,
           taxRate: numberOrUndefined(line['taxRate']),
+          unitOfMeasure: (line['unitOfMeasure'] as string) || undefined,
+          lots: (line['lots'] as DocumentLot[] | undefined)?.length ? (line['lots'] as DocumentLot[]) : undefined,
         }),
       ),
     };
@@ -1053,27 +989,22 @@ export class NewInvoicePage implements OnInit {
 
     this.problems.set([]);
 
-    const payload = this.buildPayload(issue);
+    const payload = this.buildPayload();
+    const editing = this.editingId;
 
     this.isSaving.set(true);
-    if (this.editingId) {
-      this.submitEdit(this.editingId, payload);
-      return;
-    }
-    this.invoicesService.createInvoice(payload, this.draftKey).subscribe({
+    const request = editing
+      ? this.invoicesService.updateDraft(editing, payload)
+      : this.invoicesService.createInvoice(payload, this.draftKey);
+    request.subscribe({
       next: (invoice) => {
-        //  Estaban compuestos con literales en español dentro del componente, donde ninguna
-        //  revisión de plantillas los habría encontrado.
-        this.notificationService.showSuccess(
-          this.translate.instant(
-            issue ? 'invoices.new.invoice_number_issued' : 'invoices.new.draft_number_saved',
-            { number: issue ? (invoice.fiscalNumber ?? invoice.invoiceNumber) : invoice.invoiceNumber },
-          ),
-        );
-        //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
-        //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
-        //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
-        void this.router.navigate(['/invoices', invoice.id]).then(() => this.tab?.close());
+        this.invoiceForm.markAsPristine();
+        if (issue) {
+          this.previewIssue(invoice);
+          return;
+        }
+        this.sayDraftSaved(invoice);
+        this.openAndClose(invoice);
       },
       error: (err) => {
         this.notificationService.showHttpError(err, 'errors.save_document');
@@ -1083,62 +1014,84 @@ export class NewInvoicePage implements OnInit {
   }
 
   /**
-   * Save a draft being edited, and issue it if that was asked.
-   *
-   * Two requests, because they are two operations with their own permission, plan limit and
-   * idempotency key on the server. If the issue is refused, the edit is already saved: the person
-   * is told why it was not issued and stays on the draft they just saved, with nothing lost.
+   * Saving and issuing are two requests, because they are two operations with their own permission,
+   * plan limit and idempotency key on the server — and because the person reads the entry between
+   * them. Whatever stops the second, the draft is saved and nothing is lost.
    */
-  private submitEdit(id: string, payload: CreateInvoiceDto): void {
-    const { issue, ...contents } = payload;
-    this.invoicesService.updateDraft(id, contents).subscribe({
-      next: (saved) => {
-        this.invoiceForm.markAsPristine();
-        if (!issue) {
-          this.notificationService.showSuccess(
-            this.translate.instant('invoices.new.draft_number_saved', { number: saved.invoiceNumber }),
-          );
-          void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
-          return;
-        }
-        this.invoicesService.issue(id, payload.fiscalDocumentType).subscribe({
-          next: (issued) => {
-            this.notificationService.showSuccess(
-              this.translate.instant('invoices.new.invoice_number_issued', {
-                number: issued.fiscalNumber ?? issued.invoiceNumber,
-              }),
-            );
-            void this.router.navigate(['/invoices', id]).then(() => this.tab?.close());
-          },
-          error: (err) => {
-            this.notificationService.showHttpError(err, 'invoices.new.draft_saved_not_issued');
-            this.isSaving.set(false);
-          },
-        });
-      },
-      error: (err) => {
-        this.notificationService.showHttpError(err, 'errors.save_document');
+  private previewIssue(invoice: Invoice): void {
+    this.saved = invoice;
+    this.invoicesService.previewIssue(invoice.id, this.documentType()).subscribe({
+      next: (preview) => {
         this.isSaving.set(false);
+        this.issuePreview.set(preview);
       },
+      error: (err) => this.notIssued(err),
     });
+  }
+
+  issueSaved(consent: Consent<'issue_invoice'>): void {
+    const invoice = this.saved;
+    if (!invoice || this.isSaving()) return;
+    this.isSaving.set(true);
+    this.invoicesService.issue(invoice.id, consent, this.documentType()).subscribe({
+      next: (issued) => {
+        this.issuePreview.set(null);
+        this.notificationService.showSuccess('invoices.new.invoice_number_issued', { number: issued.fiscalNumber ?? issued.invoiceNumber });
+        this.openAndClose(issued);
+      },
+      error: (err) => this.notIssued(err),
+    });
+  }
+
+  /** They read what issuing would do and went back: it stays saved, and they stay on it. */
+  keepAsDraft(): void {
+    const invoice = this.saved;
+    this.issuePreview.set(null);
+    if (!invoice) return;
+    this.sayDraftSaved(invoice);
+    this.stayOnDraft(invoice);
+  }
+
+  private notIssued(err: unknown): void {
+    this.issuePreview.set(null);
+    this.isSaving.set(false);
+    this.notificationService.showHttpError(err, 'invoices.new.draft_saved_not_issued');
+    if (this.saved) this.stayOnDraft(this.saved);
+  }
+
+  /**
+   * A new document that was saved is no longer new: the window becomes the draft's, so saving again
+   * changes that draft instead of creating a second one.
+   */
+  private stayOnDraft(invoice: Invoice): void {
+    this.saved = null;
+    if (this.editingId) return;
+    const route = `/invoices/${invoice.id}/edit`;
+    if (this.tab) this.tab.replaceRoute(route, { title: invoice.invoiceNumber });
+    else void this.router.navigateByUrl(route);
+  }
+
+  private sayDraftSaved(invoice: Invoice): void {
+    this.notificationService.showSuccess('invoices.new.draft_number_saved', { number: invoice.invoiceNumber });
+  }
+
+  /**
+   * This window did its job: the record exists and the page goes to it. Left open it would keep
+   * announcing itself as «the new form», and the next «New» would bring it back with the finished
+   * document inside. See `TabContext.close`.
+   */
+  private openAndClose(invoice: Invoice): void {
+    void this.router.navigate(['/invoices', invoice.id]).then(() => this.tab?.close());
+  }
+
+  /** The type chosen, for the markets whose authority numbers the documents. */
+  private documentType(): string | undefined {
+    return this.buildPayload().fiscalDocumentType;
   }
 }
 
 function today(): string {
   return tenantToday();
-}
-
-/**
- * `YYYY-MM-DD` plus a number of days, as a calendar date.
- *
- * Built in UTC on purpose: an issue date has no time and no zone, and constructing it in local
- * time is what turns `2026-01-31` into the 30th for every tenant west of Greenwich.
- */
-function addDays(isoDate: string, days: number): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().split('T')[0];
 }
 
 function numberOrUndefined(value: unknown): number | undefined {

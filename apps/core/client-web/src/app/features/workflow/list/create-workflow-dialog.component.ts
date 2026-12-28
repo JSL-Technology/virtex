@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { BadgeCheck, CircleDashed, FileInput, LucideAngularModule, ReceiptText, ShieldCheck, UserPlus } from 'lucide-angular';
+import { type LucideIconData, BadgeCheck, CircleDashed, FileInput, LucideAngularModule, ReceiptText, ShieldCheck, UserPlus } from 'lucide-angular';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { NotificationService } from '../../../core/services/notification';
 import { eventLabel } from '../data/workflow-labels';
 import { WORKFLOW_TEMPLATES, WorkflowTemplate, applyTemplate } from '../data/workflow-templates';
 import { WorkflowDefinition, WorkflowGraph, WorkflowService, WorkflowTrigger } from '../data/workflow.service';
 
-const ICONS: Record<WorkflowTemplate['icon'], unknown> = {
+const ICONS: Record<WorkflowTemplate['icon'], LucideIconData> = {
   blank: CircleDashed,
   approval: ShieldCheck,
   invoice: ReceiptText,
@@ -198,7 +198,7 @@ export class CreateWorkflowDialogComponent {
 
   readonly template = computed(() => WORKFLOW_TEMPLATES.find((t) => t.id === this.selected()) ?? WORKFLOW_TEMPLATES[0]);
 
-  icon(template: WorkflowTemplate): unknown {
+  icon(template: WorkflowTemplate): LucideIconData {
     return ICONS[template.icon];
   }
 

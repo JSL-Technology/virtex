@@ -9,8 +9,7 @@ import {
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Mail, CheckCircle, AlertCircle, Loader } from 'lucide-angular';
 import { ReCaptchaV3Service, RecaptchaV3Module } from 'ng-recaptcha-19';
 import { recaptchaToken$ } from '../../../../../core/auth/recaptcha-token';
@@ -45,7 +44,7 @@ export class StepEmailVerify implements OnInit {
 
   private authService = inject(AuthService);
   private recaptchaV3Service = inject(ReCaptchaV3Service, { optional: true });
-  private translate = inject(TranslateService);
+  private readonly locale = inject(LocaleStore);
 
   readonly MailIcon = Mail;
   readonly CheckCircleIcon = CheckCircle;
@@ -77,7 +76,7 @@ export class StepEmailVerify implements OnInit {
           firstName: this.firstName,
           //  El idioma que el lector eligió, no el del servidor: decide el idioma del correo y el
           //  segmento de idioma del enlace mágico que lleva dentro.
-          language: this.translate.getCurrentLang(),
+          language: this.locale.language(),
           country: this.country,
         })
       )

@@ -59,7 +59,7 @@ export class StatementExportService {
    * switched for it, and its own catalogue is never reloaded.
    */
   private async reading(language: StatementLanguage): Promise<Reading> {
-    const reader = this.translate.getCurrentLang() || this.translate.getFallbackLang() || 'es';
+    const reader = this.names.language();
     const books = this.names.booksLanguage();
     const languages = language === 'reader' || books === reader ? [reader] : language === 'books' ? [books] : [books, reader];
     for (const lang of languages) await this.ensureLoaded(lang);
@@ -161,7 +161,7 @@ export class StatementExportService {
     downloadCsv(
       reportFilename('balance-general', report.asOfDate),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: this.preamble(
           r,
           r.t('reports.balance_sheet.balance_general'),
@@ -203,7 +203,7 @@ export class StatementExportService {
     downloadCsv(
       reportFilename('estado-de-resultados', report.period.startDate, report.period.endDate),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: this.preamble(
           r,
           r.t('reports.income_statement.income_statement'),
@@ -254,7 +254,7 @@ export class StatementExportService {
     downloadCsv(
       reportFilename('balance-de-comprobacion', report.period.startDate, report.period.endDate),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: this.preamble(
           r,
           r.t('reports.trial_balance.trial_balance'),
@@ -318,7 +318,7 @@ export class StatementExportService {
     downloadCsv(
       reportFilename('flujo-de-efectivo', report.period.startDate, report.period.endDate),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: this.preamble(
           r,
           r.t('reports.cash_flow.statement_cash_flows'),
@@ -380,7 +380,7 @@ export class StatementExportService {
         report.period.endDate,
       ),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: [
           [
             r.t(
@@ -429,7 +429,7 @@ export class StatementExportService {
     downloadCsv(
       reportFilename('libro-mayor', ledger.account.code, from, to),
       toCsv(rows, {
-        locale: r.language,
+        locale: this.names.locale(),
         preamble: [
           [r.t('accounting.general_ledger.general_ledger')],
           [r.t('accounting.general_ledger.account'), account],

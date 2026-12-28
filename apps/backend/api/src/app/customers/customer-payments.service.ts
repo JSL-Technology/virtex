@@ -1,12 +1,10 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, EntityManager, FindOperator } from 'typeorm';
-import {
-  CustomerPayment,
-  CustomerPaymentStatus,
-} from './entities/customer-payment.entity';
+import { Repository, DataSource, In, EntityManager } from 'typeorm';
+import { CustomerPayment } from './entities/customer-payment.entity';
 import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
 import { publishPaymentEvent } from './public-api/customer-payment-events';
 import {
@@ -14,7 +12,7 @@ import {
   VoidCustomerPaymentDto,
 } from './dto/create-customer-payment.dto';
 import { Customer } from './entities/customer.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
 import {
   JournalEntryNumberingService,
@@ -33,7 +31,6 @@ import {
 } from '../journal-entries/dto/create-journal-entry.dto';
 import {
   BadRequestError,
-  ConflictError,
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
@@ -42,10 +39,16 @@ import {
   AccountBalancesService,
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import type { AgingReport } from '../shared/statements/aging-report';
+import { agingOn } from '../shared/statements/aging-on';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { applyBranchScope, assertDocumentInScope, branchesInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { bringsMoney, isOwedInvoice, CustomerPaymentStatus } from '@virtex/shared/types';
+import { statedPayment } from '../treasury/contracts/payment-method.contract';
+import { restateInvoiceBalance } from '../invoices/contracts/invoice-balance.contract';
+import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Collections from customers.
@@ -84,7 +87,7 @@ export class CustomerPaymentsService {
     private readonly balances: AccountBalancesService,
     /** The ledger's narrative, in the language the books are kept in. */
     private readonly narrative: LedgerNarrativeService,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -207,6 +210,12 @@ export class CustomerPaymentsService {
         manager,
       );
 
+      // A receipt lands in a bank account, so a transfer is what one that says nothing was.
+      const paidWith = await statedPayment(manager, organizationId, dto, 'BANK_TRANSFER');
+      if (!bringsMoney(paidWith.kind)) {
+        throw new BadRequestError('customers.receipt_method_brings_no_money', { code: paidWith.code ?? paidWith.kind });
+      }
+
       const lines = dto.lines ?? [];
       // The invoices being settled, locked in id order before their balances are read. Without the
       // lock, four concurrent receipts of 118 against one invoice of 118 all read "118 due" and all
@@ -236,7 +245,8 @@ export class CustomerPaymentsService {
           paymentDate: toIsoDate(dto.paymentDate) as unknown as Date,
           bankAccountId: dto.bankAccountId,
           reference: dto.reference ?? null,
-          paymentMethod: dto.paymentMethod,
+          paymentMethod: paidWith.kind,
+          paymentMethodCode: paidWith.code,
           currencyCode,
           exchangeRate: receiptRate,
           totalAmount: dto.amountReceived,
@@ -262,10 +272,7 @@ export class CustomerPaymentsService {
         if (!invoice) {
           throw new BadRequestError('customers.one_more_invoices_invalid_do_not');
         }
-        if (
-          invoice.status !== InvoiceStatus.PENDING &&
-          invoice.status !== InvoiceStatus.PARTIALLY_PAID
-        ) {
+        if (!isOwedInvoice(invoice)) {
           throw new BadRequestError('customers.invoice_invoice_number_status_cannot_take', {
             invoiceNumber: invoice.invoiceNumber,
             status: invoice.status,
@@ -326,13 +333,6 @@ export class CustomerPaymentsService {
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
         appliedInReceiptCurrency = roundAmount(appliedInReceiptCurrency + line.amount);
 
-        invoice.balance = roundAmount(invoice.balance - relieved);
-        invoice.status =
-          toCents(invoice.balance) === 0
-            ? InvoiceStatus.PAID
-            : InvoiceStatus.PARTIALLY_PAID;
-        await manager.save(invoice);
-
         await manager.save(
           manager.create(CustomerPaymentLine, {
             paymentId: payment.id,
@@ -344,6 +344,8 @@ export class CustomerPaymentsService {
             exchangeDifference: difference,
           }),
         );
+        await restateInvoiceBalance(manager, invoice);
+        await manager.save(invoice);
       }
 
       // Drawing on an advance only makes sense against the currency it was received in: the money
@@ -557,14 +559,14 @@ export class CustomerPaymentsService {
       );
       return saved;
     });
-    this.events?.emit(BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED, {
+    announce(this.events, BUSINESS_EVENTS.CUSTOMER_PAYMENT_RECEIVED, {
       organizationId,
       actorUserId,
       paymentId: received.id,
       receiptNumber: received.receiptNumber,
       total: Number(received.totalAmount ?? 0),
       currencyCode: received.currencyCode,
-      customerId: received.customerId ?? null,
+      customerId: received.customerId,
     });
     return received;
   }
@@ -620,36 +622,12 @@ export class CustomerPaymentsService {
         }
       }
 
-      for (const line of payment.lines) {
-        const invoice = await manager.findOneBy(Invoice, {
-          id: line.invoiceId,
-          organizationId,
-        });
-        if (!invoice) continue;
-        const restored = roundAmount(invoice.balance + line.amount);
-        // Giving an amount back can never leave an invoice owing more than it was issued for. If it
-        // would, the applications are already inconsistent and writing the sum would compound it
-        // (FLOW-05 reproduced 10 197,55 owing 17 481,51): refuse and let it be investigated.
-        const ceiling = invoice.netReceivable ?? invoice.total;
-        if (ceiling !== null && ceiling !== undefined && toCents(restored) > toCents(Number(ceiling))) {
-          throw new ConflictError('customers.receipt_void_exceeds_invoice_total', {
-            invoice: invoice.fiscalNumber ?? invoice.invoiceNumber ?? invoice.id,
-          });
-        }
-        invoice.balance = restored;
-        invoice.status =
-          toCents(invoice.balance) >= toCents(invoice.netReceivable ?? invoice.balance)
-            ? InvoiceStatus.PENDING
-            : InvoiceStatus.PARTIALLY_PAID;
-        await manager.save(invoice);
-      }
-
       if (payment.journalEntryId) {
         const reversal = await this.posting.createSystemReversal(
           payment.journalEntryId,
           organizationId,
           {
-            reversalDate: toIsoDate(dto.reversalDate ?? new Date()),
+            reversalDate: toIsoDate(dto.reversalDate ?? (await organizationToday(manager, organizationId))),
             reason: `Anulación de cobro: ${dto.reason}`,
           },
           manager,
@@ -662,6 +640,17 @@ export class CustomerPaymentsService {
       payment.voidReason = dto.reason;
       payment.voidedAt = new Date();
       const saved = await manager.save(payment);
+
+      // Once it no longer counts, each invoice owes what the rest of its documents leave.
+      for (const line of payment.lines) {
+        const invoice = await manager.findOneBy(Invoice, {
+          id: line.invoiceId,
+          organizationId,
+        });
+        if (!invoice) continue;
+        await restateInvoiceBalance(manager, invoice);
+        await manager.save(invoice);
+      }
       await publishPaymentEvent(manager, 'customer_payment.voided', saved);
 
       this.logger.log(`Cobro ${payment.receiptNumber} anulado: ${dto.reason}`);
@@ -702,106 +691,32 @@ export class CustomerPaymentsService {
     return payment;
   }
 
-  /** The branches an ageing report covers: one asked for, the reader's own, or all (`{}`). */
-  private async agingBranchFilter(
-    organizationId: string,
-    options: { branchId?: string; actorUserId?: string },
-  ): Promise<{ branchId?: string | FindOperator<string> }> {
-    if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
-    if (options.branchId) {
-      assertDocumentInScope(scope, options.branchId);
-      return { branchId: options.branchId };
-    }
-    return scope.allowed ? { branchId: In(scope.allowed) } : {};
-  }
-
-  /** What customers owe, by customer and by how overdue it is. */
+  /** What customers owed on a day, by customer and by how overdue it was. */
   async aging(
     organizationId: string,
-    asOf: Date | string = new Date(),
+    asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = toIsoDate(asOf);
-    // A slice by branch is a view of the same report; the whole-company figure is still the one
-    // that ties to the control account. A person limited to some branches only ever sees theirs.
-    const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.dataSource.manager.findOneBy(OrganizationSettings, { organizationId });
+    const manager = this.dataSource.manager;
+    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
     if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
-    const baseCurrency = settings.baseCurrency;
-
-    const invoices = await this.dataSource.getRepository(Invoice).find({
-      where: {
+    // A person limited to some branches only ever sees theirs.
+    const scope = await loadBranchScope(manager, organizationId, options.actorUserId ?? null);
+    return agingOn(
+      manager,
+      RECEIVABLES,
+      {
         organizationId,
-        status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-        ...branchFilter,
+        date: asOf ? toIsoDate(asOf) : await organizationToday(manager, organizationId),
+        timeZone: await organizationTimeZoneOf(manager, organizationId),
+        branches: branchesInScope(scope, options.branchId),
       },
-      relations: ['customer'],
-    });
-
-    // At the rate AS OF the reporting date. The receivable control account is restated to the
-    // closing rate by the period-end revaluation, so ageing at each document's booked rate drifted
-    // from it after every close, with nothing to report the gap — and tying a subledger to its
-    // control account is the substantiation an auditor asks for first.
-    const currencies = [
-      ...new Set(
-        invoices
-          .map((invoice) => (invoice.currencyCode ?? baseCurrency).toUpperCase())
-          .filter((code) => code !== baseCurrency),
-      ),
-    ];
-    const closingRates = new Map<string, number>();
-    let unconvertedDocuments = 0;
-    for (const currency of currencies) {
-      try {
-        closingRates.set(
-          currency,
-          await this.exchangeRates.rateFor(currency, baseCurrency, asOfDate),
-        );
-      } catch {
-        this.logger.warn(
-          `Sin tasa ${currency}→${baseCurrency} al ${asOfDate}; esos documentos se antigüedad ` +
-            'a la tasa de registro.',
-        );
-      }
-    }
-
-    const byCustomer = new Map<string, AgingRow>();
-
-    for (const invoice of invoices) {
-      if (toCents(invoice.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate ?? invoice.issueDate), asOfDate);
-
-      const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
-      const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
-      if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = convert(invoice.balance, closingRate ?? (Number(invoice.exchangeRate) || 1));
-
-      const row =
-        byCustomer.get(invoice.customerId) ??
-        emptyAgingRow(invoice.customerId, invoice.customer?.companyName ?? invoice.customerName ?? invoice.customerId);
-      addToAgingRow(row, daysOverdue, amount);
-      byCustomer.set(invoice.customerId, row);
-    }
-
-    const { rows, totals } = agingRowsAndTotals(byCustomer.values());
-    const controlAccountBalance = await this.receivablesControlBalance(
-      organizationId,
-      settings,
-      asOfDate,
+      {
+        currency: settings.baseCurrency,
+        rates: this.exchangeRates,
+        controlBalance: (date) => this.receivablesControlBalance(organizationId, settings, date),
+      },
     );
-
-    return {
-      asOfDate,
-      currencyCode: baseCurrency,
-      controlAccountBalance,
-      // Signed: positive means the subledger claims more is collectible than the ledger records.
-      controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
-      unconvertedDocuments,
-      rows,
-      totals,
-    };
   }
 
   // ───────────────────────────────────────────────────────────────────────────

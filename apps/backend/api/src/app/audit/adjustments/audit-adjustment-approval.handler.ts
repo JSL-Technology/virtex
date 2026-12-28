@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { DocumentTypeForApproval } from '../../workflows/entities/approval-policy.entity';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 import {
   ApprovalHandler,
   ApprovalHandlerRegistry,

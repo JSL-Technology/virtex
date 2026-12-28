@@ -1,55 +1,49 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ 'reports.profitability_by_customer.profitability_by_customer' | translate }}</h1>
-    <div class="header-actions">
-      <vx-branch-picker
-        mode="filter"
-        inputId="profitability-customer-branch"
-        [ngModel]="branchFilter()"
-        (ngModelChange)="onBranchChange($event)"
-      />
-      <!--
-        Ninguno de los dos extremos acotaba al otro y nadie comprobaba el orden: un rango invertido
-        devolvía un informe vacío y ningún mensaje.
-      -->
-      <vx-date-range
-        class="report-range"
-        [from]="startDate()"
-        [to]="endDate()"
-        fromLabelKey="reports.common.from"
-        toLabelKey="reports.common.to"
-        [required]="true"
-        [presets]="periodPresets"
-        (rangeChange)="onPeriodChange($event)"
-      />
-      <vx-export-language />
-      <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
-        <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.export' | translate }}</span>
-      </button>
-      <button class="primary-button" type="button" (click)="load()">
-        <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.refresh' | translate }}</span>
-      </button>
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="reports.profitability_by_customer.profitability_by_customer"
+  [read]="reportRead"
+  [error]="reportRead.error() ? 'reports.common.report_could_not_loaded' : null"
+>
+  <ng-container pageControls>
+    <vx-branch-picker
+      mode="filter"
+      inputId="profitability-customer-branch"
+      [ngModel]="branchFilter()"
+      (ngModelChange)="onBranchChange($event)"
+    />
+    <!--
+      Ninguno de los dos extremos acotaba al otro y nadie comprobaba el orden: un rango invertido
+      devolvía un informe vacío y ningún mensaje.
+    -->
+    <vx-date-range
+      [from]="startDate()"
+      [to]="endDate()"
+      fromLabelKey="reports.common.from"
+      toLabelKey="reports.common.to"
+      [required]="true"
+      [presets]="periodPresets"
+      (rangeChange)="onPeriodChange($event)"
+    />
+  </ng-container>
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'reports.common.report_could_not_loaded' | translate }}
-      <button class="secondary-button" type="button" (click)="load()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (report(); as data) {
+  <ng-container pageActions>
+    <vx-export-language />
+    <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
+      <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.export' | translate }}</span>
+    </button>
+    <button class="secondary-button" type="button" (click)="reportRead.load()">
+      <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.refresh' | translate }}</span>
+    </button>
+  </ng-container>
+
+  @if (report(); as data) {
     <!--
       Shown, not hidden. A line sold before its cost was recorded reads as a 100 % margin, and a
       reader who is not told will act on it.
     -->
     @if (data.linesWithoutCost > 0) {
-      <p class="report-state report-state--warning">
+      <p class="banner-warning" role="status">
         <lucide-icon [img]="WarningIcon" size="16"></lucide-icon>
         {{
           'reports.common.count_line_earned_revenue_with_no'
@@ -102,8 +96,7 @@
             <tr>
               <td colspan="6" class="empty-state">
                 {{
-                  'reports.profitability_by_customer.no_profitability_data_available_for_selected'
-                    | translate
+                  'reports.profitability_by_customer.no_profitability_data_available_for_selected' | vxNone
                 }}
               </td>
             </tr>
@@ -132,4 +125,4 @@
       </table>
     </div>
   }
-</div>
+</vx-page-shell>

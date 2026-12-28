@@ -1,3 +1,5 @@
+import { isIsoDate } from '@virtex/shared/formats';
+import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -26,7 +28,7 @@ export interface ReturnFilingView {
   extension: string;
   tracked: boolean;
   /** A permission the reader needs beyond the right to read returns, where the filing names one. */
-  permission: string | null;
+  permission: Permission | null;
   /**
    * Why the authority does not ask this company for it, as the company is set up today; null when
    * it is owed. A period that is built is decided again from its own comprobantes.
@@ -225,7 +227,7 @@ export class ReturnsService {
           values: (option.values ?? []).join(', '),
         });
       }
-      if (option.kind === 'DATE' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      if (option.kind === 'DATE' && !isIsoDate(value)) {
         throw new BadRequestError('compliance.return_option_date_expected', { option: label, value });
       }
       if (option.kind === 'AMOUNT') {

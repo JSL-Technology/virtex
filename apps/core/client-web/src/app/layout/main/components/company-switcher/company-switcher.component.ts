@@ -1,5 +1,5 @@
 import { RoleNamePipe } from '../../../../shared/pipes/role-name.pipe';
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, ElementRef, OnInit, inject, signal, computed, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Building, Check, ChevronsUpDown, Plus, Settings, Search, Mail, X } from 'lucide-angular';
@@ -9,6 +9,7 @@ import { Organization } from '../../../../shared/interfaces/user.interface';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { Router } from '@angular/router';
 import { OrganizationInvitationsService, ReceivedInvitation } from '../../../../core/services/organization-invitations.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
 
 @Component({
@@ -16,9 +17,11 @@ import { StorageUrlPipe } from '../../../../shared/pipes/storage-url.pipe';
   standalone: true,
   imports: [RoleNamePipe, CommonModule, TranslateModule, LucideAngularModule, ClickOutsideDirective, StorageUrlPipe],
   templateUrl: './company-switcher.component.html',
-  styleUrls: ['./company-switcher.component.scss']
+  styleUrls: ['./company-switcher.component.scss'],
+  host: { '(keydown.escape)': 'escape($event)' },
 })
 export class CompanySwitcherComponent implements OnInit {
+  private readonly consequences = inject(ConsequencesService);
   private authService = inject(AuthService);
   private tenancy = inject(ActiveOrganizationService);
   private router = inject(Router);
@@ -29,6 +32,8 @@ export class CompanySwitcherComponent implements OnInit {
   /** The invitation whose answer is in flight, so its buttons cannot be pressed twice. */
   answering = signal<string | null>(null);
   invitationError = signal<string | null>(null);
+
+  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   isOpen = signal(false);
   searchQuery = signal('');
@@ -76,7 +81,7 @@ export class CompanySwitcherComponent implements OnInit {
 
   ngOnInit(): void {
     // A failure here only hides the section; the switcher itself must keep working.
-    this.invitations.refresh().subscribe({ error: () => undefined });
+    this.invitations.read.load();
   }
 
   /**
@@ -98,17 +103,19 @@ export class CompanySwitcherComponent implements OnInit {
       error: () => {
         this.answering.set(null);
         this.invitationError.set('main.company_switcher.invitation_answer_failed');
-        this.invitations.refresh().subscribe({ error: () => undefined });
+        this.invitations.read.load();
       },
     });
   }
 
-  declineInvitation(invitation: ReceivedInvitation, event: Event): void {
+  async declineInvitation(invitation: ReceivedInvitation, event: Event): Promise<void> {
     event.stopPropagation();
     if (this.answering()) return;
+    const consent = await this.consequences.ask('decline_invitation', { company: invitation.organizationName });
+    if (!consent) return;
     this.answering.set(invitation.id);
     this.invitationError.set(null);
-    this.invitations.decline(invitation.id).subscribe({
+    this.invitations.decline(invitation.id, consent).subscribe({
       next: () => this.answering.set(null),
       error: () => {
         this.answering.set(null);
@@ -128,6 +135,15 @@ export class CompanySwitcherComponent implements OnInit {
     // Never while a switch is in flight: closing would hide the only place the failure is shown.
     if (this.switching()) return;
     this.isOpen.set(false);
+  }
+
+  /** Escape closes this list, and not the drawer it is in on a phone; the focus returns to its button. */
+  escape(event: Event): void {
+    if (!this.isOpen()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeDropdown();
+    this.trigger().nativeElement.focus();
   }
 
   /**
@@ -195,7 +211,7 @@ export class CompanySwitcherComponent implements OnInit {
    */
   openMyCompanies(adding: boolean): void {
     this.isOpen.set(false);
-    void this.router.navigate([], { fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
+    void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: adding ? 'settings/organizations/new' : 'settings/organizations' });
   }
 
   onSearch(event: Event) {

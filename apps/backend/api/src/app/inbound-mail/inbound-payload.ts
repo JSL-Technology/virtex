@@ -1,6 +1,6 @@
-import { createHmac, timingSafeEqual } from 'crypto';
-import { safeFileName } from '../common/uploads/file-names';
+import { fileNameOf } from '@virtex/shared/formats';
 import type { SkippedInboundAttachment } from './entities/inbound-message.entity';
+import { mac, sameSecret } from '../common/security/digests';
 
 /**
  * The webhook's wire format, and how it is authenticated.
@@ -28,7 +28,7 @@ export const MAX_EXAMINED_ATTACHMENTS = 30;
 export const MAX_TEXT_CHARS = 20_000;
 
 export function signPayload(secret: string, timestamp: number, rawBody: Buffer | string): string {
-  return createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest('hex');
+  return mac(secret, `${timestamp}.`, rawBody).toString('hex');
 }
 
 /** Whether the header proves the body came from our receiver, now. */
@@ -39,9 +39,7 @@ export function verifySignature(secret: string, header: string | undefined, rawB
   const given = parts['v1'];
   if (!Number.isFinite(timestamp) || !given || !/^[0-9a-f]{64}$/i.test(given)) return false;
   if (Math.abs(nowSeconds - timestamp) > SIGNATURE_TOLERANCE_SECONDS) return false;
-  const expected = Buffer.from(signPayload(secret, timestamp, rawBody), 'hex');
-  const actual = Buffer.from(given, 'hex');
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
+  return sameSecret(given.toLowerCase(), signPayload(secret, timestamp, rawBody));
 }
 
 /**
@@ -139,13 +137,13 @@ export function parseInboundMail(body: unknown): ParsedInboundMail {
     (item): item is Record<string, unknown> => !!item && typeof item === 'object',
   );
   for (const entry of entries.slice(0, MAX_EXAMINED_ATTACHMENTS)) {
-    const fileName = safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined);
+    const fileName = fileNameOf(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined, 'last');
     const content = typeof entry['contentBase64'] === 'string' ? entry['contentBase64'] : '';
     attachments.push({ fileName, buffer: Buffer.from(content, 'base64') });
   }
   // Named, as far as a list a person reads goes; never decoded.
   for (const entry of entries.slice(MAX_EXAMINED_ATTACHMENTS, 2 * MAX_EXAMINED_ATTACHMENTS)) {
-    skipped.push({ fileName: safeFileName(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined), reason: 'count' });
+    skipped.push({ fileName: fileNameOf(typeof entry['fileName'] === 'string' ? entry['fileName'] : undefined, 'last'), reason: 'count' });
   }
   return {
     recipients,

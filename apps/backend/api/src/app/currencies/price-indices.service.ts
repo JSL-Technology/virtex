@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
+import { isIsoDate, isIsoMonth } from '@virtex/shared/formats';
 import { PRICE_INDEX_SERIES, priceIndexSeries, type PriceIndexSeriesDefinition } from '../markets';
 import { UnprocessableEntityError } from '../i18n/localized.exception';
 import { toIsoMonth, todayIso, type IsoMonth } from '../common/dates';
+import { PRICE_LEVEL } from './price-level';
 
 /**
  * General price indices: the series each market prescribes for restating its statements (IAS 29),
@@ -56,9 +57,6 @@ export interface PriceIndexEntry {
   publishedOn?: string | null;
   reference?: string | null;
 }
-
-/** A level the column holds: positive, at most 20 integer and 10 decimal digits. */
-const LEVEL = /^(?:0|[1-9]\d{0,19})(?:\.\d{1,10})?$/;
 
 /** `2026-03` → `2026-03-01`, the date a month is stored under. */
 export function monthStart(period: IsoMonth): string {
@@ -239,14 +237,14 @@ export class PriceIndicesService {
       if (entry.period > currentMonth) {
         throw new UnprocessableEntityError('price_indices.period_in_future', { period: entry.period, current: currentMonth });
       }
-      if (typeof entry.value !== 'string' || !LEVEL.test(entry.value) || !/[1-9]/.test(entry.value)) {
+      if (typeof entry.value !== 'string' || !PRICE_LEVEL.test(entry.value) || !/[1-9]/.test(entry.value)) {
         throw new UnprocessableEntityError('price_indices.value_invalid', { period: entry.period, value: String(entry.value) });
       }
       if (seen.has(entry.period)) {
         throw new UnprocessableEntityError('price_indices.period_repeated', { period: entry.period });
       }
       seen.add(entry.period);
-      if (entry.publishedOn && !/^\d{4}-\d{2}-\d{2}$/.test(entry.publishedOn)) {
+      if (entry.publishedOn && !isIsoDate(entry.publishedOn)) {
         throw new UnprocessableEntityError('price_indices.published_on_invalid', { period: entry.period });
       }
     }
@@ -319,7 +317,7 @@ export class PriceIndicesService {
 }
 
 function assertMonth(period: string): void {
-  if (typeof period !== 'string' || !ISO_MONTH_PATTERN.test(period)) {
+  if (!isIsoMonth(period)) {
     throw new UnprocessableEntityError('price_indices.period_invalid', { period: String(period) });
   }
 }

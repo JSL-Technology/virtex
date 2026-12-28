@@ -1,3 +1,4 @@
+import type { QuotaPeriod } from '@virtex/shared/types';
 import { SaasResource } from '../enums/saas-resource.enum';
 import type { SaasFeatureKey } from '../saas.config';
 
@@ -41,5 +42,5 @@ export interface ResourceQuota {
   /** `null` when unlimited. */
   limit: number | null;
   unlimited: boolean;
-  period: string;
+  period: QuotaPeriod;
 }

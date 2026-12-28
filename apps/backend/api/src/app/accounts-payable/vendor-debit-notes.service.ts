@@ -1,11 +1,12 @@
 
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { supplierDocumentRefused } from './supplier-document-refusal';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager } from 'typeorm';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { CreateVendorDebitNoteDto } from './dto/create-vendor-debit-note.dto';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { UpdateVendorDebitNoteDto } from './dto/update-vendor-debit-note.dto';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
@@ -24,11 +25,12 @@ import { roundAmount, toCents } from '../common/money';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
-import { assertPostableAccount, isInventoryAccount, resolvePurchaseTaxAccount } from './payables-accounts';
-import { checkReceivedDocument, fiscalAuthorityOf } from '../markets';
+import { resolvePurchaseTaxAccount } from './payables-accounts';
+import { checkReceivedDocument } from '../markets';
 import { VendorDebitNoteQueryDto } from './dto/vendor-debit-note-query.dto';
-import { billPayable } from './vendor-bill-balance';
+import { restateBillBalance } from './vendor-bill-balance';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
+import { isOwedBill, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 
 /** One page of a list. */
 export interface Paged<T> {
@@ -107,7 +109,7 @@ export class VendorDebitNotesService {
       }
       // A restricted person raises notes only on the bills of branches they can open.
       assertDocumentInScope(await loadBranchScope(manager, organizationId, actorUserId), vendorBill.branchId);
-      if (vendorBill.status !== VendorBillStatus.OPEN && vendorBill.status !== VendorBillStatus.PARTIALLY_PAID) {
+      if (!isOwedBill(vendorBill)) {
         throw new BadRequestError('accounts_payable.debit_notes_can_only_applied_open');
       }
       if (toCents(amount) > toCents(vendorBill.balance)) {
@@ -129,21 +131,15 @@ export class VendorDebitNotesService {
           throw new BadRequestError('accounts_payable.debit_note_tax_exceeds_bill_tax', { available });
         }
       }
-      await assertPostableAccount(manager, organizationId, dto.expenseAccountId);
+      // The inventory control account is not one of them: the note moves no stock, so the books'
+      // inventory fell below the warehouse's by the note's amount (QA R3-A10). Goods going back are an
+      // inventory adjustment (stock out); the note then credits the adjustment account, and together
+      // they post exactly «payable against inventory».
+      await assertAccountServes(manager, organizationId, dto.expenseAccountId, 'supplier_credit');
 
       const settings = await this.orgSettings.getForOrg(organizationId, manager);
       if (!settings || !settings.defaultAccountsPayableId) {
         throw new BadRequestError('accounts_payable.default_payable_account_not_configured');
-      }
-      // The inventory control account is not a counterpart a note can credit: the note moves no
-      // stock, so the books' inventory fell below the warehouse's by the note's amount (QA R3-A10).
-      // Goods going back are an inventory adjustment (stock out); the note then credits the
-      // adjustment account, and together they post exactly «payable against inventory».
-      if (
-        dto.expenseAccountId === settings.defaultInventoryId ||
-        (await isInventoryAccount(manager, organizationId, dto.expenseAccountId))
-      ) {
-        throw new BadRequestError('accounts_payable.debit_note_counterpart_cannot_be_inventory');
       }
       const taxAccountId =
         toCents(taxAmount) > 0
@@ -182,10 +178,7 @@ export class VendorDebitNotesService {
         }),
       );
 
-      vendorBill.balance = roundAmount(Number(vendorBill.balance) - amount);
-      // A note that takes the balance to zero settles the bill. It used to stay OPEN at zero, so
-      // it kept appearing among the bills to pay and in the ageing, owing nothing.
-      if (toCents(vendorBill.balance) <= 0) vendorBill.status = VendorBillStatus.PAID;
+      await restateBillBalance(manager, vendorBill);
       await manager.save(vendorBill);
 
       const words = await this.narrative.describeAll(manager, organizationId, {
@@ -374,30 +367,22 @@ export class VendorDebitNotesService {
         note.journalEntryId,
         organizationId,
         {
-          reversalDate: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
+          reversalDate: (dto.reversalDate ?? (await organizationToday(manager, organizationId))).slice(0, 10),
           reason: `Anulación de nota de débito: ${reason}`,
         },
         manager,
         { actorUserId, module: ModuleSlug.AP, systemReason: 'vendor-debit-note-void' },
       );
 
-      bill.balance = roundAmount(Number(bill.balance) + Number(note.amount));
-      if (toCents(bill.balance) > 0) {
-        // Owing again: in full if nothing else has reduced it, in part if a payment has. «In full»
-        // is what the bill made payable — its total less what was withheld from the supplier — not
-        // its total, or a bill with withholding never returns to OPEN.
-        bill.status =
-          toCents(bill.balance) >= toCents(billPayable(bill)) ? VendorBillStatus.OPEN : VendorBillStatus.PARTIALLY_PAID;
-        bill.paidAt = null;
-      }
-      await manager.save(bill);
-
       note.status = VendorDebitNoteStatus.VOIDED;
       note.reversalJournalEntryId = reversal.id;
       note.voidReason = reason;
       note.voidedAt = new Date();
       note.voidedByUserId = actorUserId;
-      return manager.save(note);
+      const saved = await manager.save(note);
+      await restateBillBalance(manager, bill);
+      await manager.save(bill);
+      return saved;
     });
   }
 

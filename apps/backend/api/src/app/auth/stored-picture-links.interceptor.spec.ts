@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { lastValueFrom, of } from 'rxjs';
@@ -7,6 +6,7 @@ import { StoredPictureLinksInterceptor } from './stored-picture-links.intercepto
 import { OrganizationResponseDto, UserResponseDto } from './dto/user-response.dto';
 import { OrganizationProfileResponseDto } from '../organizations/dto/organization-profile-response.dto';
 import { StorageLinks } from '../storage/storage-links';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Every person's photo and every company's logo in a response is a link made when it is read, from
@@ -22,11 +22,9 @@ describe('StoredPictureLinksInterceptor', () => {
   const LOGO_B = `logos/${ORG_B}/1780000000001-fedcba9876543210fedcba9876543210.webp`;
   const IDP_PHOTO = 'https://lh3.googleusercontent.com/a/photo';
 
-  const links = new StorageLinks({
-    get: () => undefined,
-    getOrThrow: (name: string) =>
-      ({ ENCRYPTION_SECRET: 'qa-only-secret-for-picture-links-0123456789', API_PUBLIC_URL: 'https://api.virtex.test/api/v1' })[name],
-  } as unknown as ConfigService);
+  const links = new StorageLinks(
+    environmentWith({ ENCRYPTION_SECRET: 'qa-only-secret-for-picture-links-0123456789', API_PUBLIC_URL: 'https://api.virtex.test/api/v1' }),
+  );
   const interceptor = new StoredPictureLinksInterceptor(links);
 
   /** A user serialised the way the twenty call sites do it: from the entity, extraneous values dropped. */

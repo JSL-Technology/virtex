@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
 import { IdentityDocumentsService } from '../../../core/api/identity-documents.service';
 import { SuppliersService } from '../../../core/api/suppliers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { SupplierForm } from './supplier-form';
+import { provideChoices } from '../../../../testing/choices';
 
 /** A supplier's tax regime decides what is withheld from it, whatever kind of taxpayer it is (R-11). */
 describe('SupplierForm · the tax regime of the supplier', () => {
@@ -29,7 +29,7 @@ describe('SupplierForm · the tax regime of the supplier', () => {
         { provide: ActivatedRoute, useValue: { snapshot: params } },
         { provide: SuppliersService, useValue: suppliers },
         { provide: NotificationService, useValue: { showError: jest.fn(), showSuccess: jest.fn(), showHttpError: jest.fn() } },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: () => of({}) } },
+        provideChoices(),
         { provide: IdentityDocumentsService, useValue: { list: () => of([]), label: () => '' } },
       ],
     }).compileComponents();

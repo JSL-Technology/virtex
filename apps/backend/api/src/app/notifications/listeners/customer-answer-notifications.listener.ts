@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../contracts/business-events/customer-answer.events';
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { membersWithPermission } from '../recipients';
+import { membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * A customer refused a document the company issued to it (QA-16): the refusal was kept and nobody
@@ -24,7 +24,7 @@ export class CustomerAnswerNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(CUSTOMER_REFUSED_DOCUMENT, { async: true })
+  @OnDomainEvent(CUSTOMER_REFUSED_DOCUMENT)
   async onRefused(event: CustomerRefusedDocumentEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, () => this.announce(event));
@@ -43,7 +43,7 @@ export class CustomerAnswerNotificationsListener {
         titleKey: 'notifications.customer_refused_document.title',
         bodyKey: event.reason ? 'notifications.customer_refused_document.body_with_reason' : 'notifications.customer_refused_document.body',
         params: { customer: event.customerName ?? event.customerTaxId, document: event.documentNumber, reason: event.reason ?? '' },
-        link: event.invoiceId ? `/invoices/${event.invoiceId}` : '/invoices',
+        destination: event.invoiceId ? { type: 'invoice', id: event.invoiceId } : { type: 'invoices' },
         organizationId: event.organizationId,
       });
     }

@@ -1,19 +1,25 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { DAY_MS, isIsoDate, isIsoInstant } from '@virtex/shared/formats';
+import { Consent, WorkflowTaskView } from '@virtex/shared/types';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { Destinations } from '../../../core/navigation/destinations.service';
 import { TranslateService } from '@ngx-translate/core';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { ExternalLink, LucideAngularModule, MessageSquareText } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_UI } from '../../../shared/components';
 import { InboxItem, InboxSection, InboxShellComponent } from '../../../shared/components/gestures';
 import { outcomeLabel, outcomeTone } from '../data/workflow-labels';
-import { WorkflowService, WorkflowTask } from '../data/workflow.service';
+import { WorkflowService, WorkflowInboxTask } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from '../shared/workflow-fields.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
-const DUE_SOON_MS = 24 * 60 * 60 * 1000;
+const DUE_SOON_MS = DAY_MS;
 const REFRESH_MS = 60000;
 
 /**
@@ -29,7 +35,7 @@ const REFRESH_MS = 60000;
 @Component({
   selector: 'app-workflow-tasks-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, InboxShellComponent, WorkflowFieldsComponent],
+  imports: [ConsentDirective, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, InboxShellComponent, WorkflowFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-tasks.page.scss',
   template: `
@@ -37,16 +43,14 @@ const REFRESH_MS = 60000;
       titleKey="workflow_engine.nav.tasks"
       [subtitleKey]="view() === 'open' ? 'workflow_engine.inbox.subtitle_open' : 'workflow_engine.inbox.subtitle_done'"
       [sections]="sections()"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="tasksRead"
       [itemActions]="actions"
-      (reload)="load()"
     >
-      <div inboxActions class="wft__views" role="group" [attr.aria-label]="'workflow_engine.inbox.view' | translate">
-        <button type="button" class="chip" [class.chip--active]="view() === 'open'" [attr.aria-pressed]="view() === 'open'" (click)="setView('open')">
+      <div inboxActions class="segmented" role="group" [attr.aria-label]="'workflow_engine.inbox.view' | translate">
+        <button type="button" [attr.aria-pressed]="view() === 'open'" (click)="setView('open')">
           {{ 'workflow_engine.inbox.pending' | translate }}
         </button>
-        <button type="button" class="chip" [class.chip--active]="view() === 'done'" [attr.aria-pressed]="view() === 'done'" (click)="setView('done')">
+        <button type="button" [attr.aria-pressed]="view() === 'done'" (click)="setView('done')">
           {{ 'workflow_engine.inbox.done' | translate }}
         </button>
       </div>
@@ -83,10 +87,8 @@ const REFRESH_MS = 60000;
             <span>{{ task.definitionName }} · {{ 'workflow_engine.version' | translate: { version: task.definitionVersion } }}</span>
             @if (task.subject?.label) {
               <span>
-                @if (task.subject?.route) {
-                  <a [href]="link(task.subject!.route!)" (click)="$event.preventDefault(); leaveTo(task.subject!.route!)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
-                } @else {
-                  {{ task.subject?.label }}
+                @if (subjectLink(); as address) {
+                  <a [href]="address" (click)="$event.preventDefault(); leaveTo(address)">{{ task.subject?.label }} <lucide-icon [img]="OpenIcon" [size]="12" aria-hidden="true" /></a>
                 }
               </span>
             }
@@ -105,12 +107,18 @@ const REFRESH_MS = 60000;
             </section>
           }
 
-          @if (task.facts?.length) {
+          @if (task.decisionAmount || task.facts.length) {
             <section class="wft-detail__section">
               <h3>{{ 'workflow_engine.inbox.facts' | translate }}</h3>
               <dl class="wft-detail__facts">
+                @if (task.decisionAmount; as decided) {
+                  <div class="wft-detail__decided">
+                    <dt>{{ decided.label || ('workflow_engine.inbox.decision_amount' | translate) }}</dt>
+                    <dd><vx-amount [value]="decided.amount" [currency]="decided.currencyCode" /></dd>
+                  </div>
+                }
                 @for (fact of task.facts; track fact.name) {
-                  <div><dt>{{ fact.label || fact.name }}</dt><dd>{{ factValue(fact.value) }}</dd></div>
+                  <div><dt>{{ fact.label || fact.name }}</dt><dd>{{ factValue(fact.value, task.amounts[fact.name]) }}</dd></div>
                 }
               </dl>
             </section>
@@ -120,7 +128,7 @@ const REFRESH_MS = 60000;
             @if (task.form?.length) {
               <section class="wft-detail__section">
                 <h3>{{ 'workflow_engine.inbox.form' | translate }}</h3>
-                <app-workflow-fields [fields]="task.form!" [value]="formData()" [submitted]="submitted()" idPrefix="wft-form"
+                <app-workflow-fields [fields]="task.form!" [value]="formData()" [submitted]="submitted()" [amounts]="task.amounts" idPrefix="wft-form"
                   [relaxRequired]="refusing(task)" (valueChange)="formData.set($event)" />
               </section>
             }
@@ -163,7 +171,7 @@ const REFRESH_MS = 60000;
           @if (task.status === 'OPEN') {
             @for (outcome of task.outcomes; track outcome) {
               <button type="button" [class]="tone(outcome) === 'danger' ? 'secondary-button wft__danger' : tone(outcome) === 'primary' ? 'primary-button' : 'secondary-button'"
-                [disabled]="pending().has(task.id)" (click)="submit(task, outcome)">
+                [disabled]="pending().has(task.id)" vxConsent="complete_process_task" (given)="submit(task, outcome, $event)">
                 {{ label(task, outcome) }}
               </button>
             }
@@ -176,10 +184,12 @@ const REFRESH_MS = 60000;
 export class WorkflowTasksPage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly router = inject(Router);
+  private readonly destinations = inject(Destinations);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -187,12 +197,20 @@ export class WorkflowTasksPage {
   /** `?task=<id>` from a notification or a run's «open task» link. */
   readonly task = input<string>('');
 
-  readonly view = signal<'open' | 'done'>('open');
-  readonly tasks = signal<WorkflowTask[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  readonly view = signal<WorkflowTaskView>('open');
+  protected readonly tasksRead = refreshable(() => this.service.myTasks(this.view()), {
+    failed: 'workflow_engine.load_failed',
+    again: () => this.view() === 'open' && REFRESH_MS,
+  });
+  readonly tasks = computed<WorkflowInboxTask[]>(() => this.tasksRead.value() ?? []);
+  /** The one a link names and is not on the list: already answered, or another view. */
+  private readonly linked = signal('');
+  private readonly linkedRead = refreshable(() => this.service.getTask(this.linked()), {
+    answered: (task) => this.open(task),
+    refused: (reason) => this.notifications.showHttpError(reason, 'workflow_engine.inbox.task_unavailable'),
+  });
   readonly pending = signal<Set<string>>(new Set());
-  readonly active = signal<WorkflowTask | null>(null);
+  readonly active = signal<WorkflowInboxTask | null>(null);
   readonly formData = signal<Record<string, unknown>>({});
   readonly comment = signal('');
   readonly chosen = signal<string | null>(null);
@@ -228,65 +246,43 @@ export class WorkflowTasksPage {
   private deepLinkHandled = '';
 
   constructor() {
-    this.load();
+    this.tasksRead.load();
 
     effect(() => {
       const id = this.task() || this.tab?.query?.['task'] || '';
       if (id && id !== this.deepLinkHandled) untracked(() => this.openById(id));
     });
-
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && !this.active() && this.view() === 'open') this.load(true);
-    }, REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  load(quiet = false): void {
-    if (!quiet) {
-      this.loading.set(true);
-      this.error.set(null);
-    }
-    this.service.myTasks(this.view()).subscribe({
-      next: (tasks) => {
-        this.tasks.set(tasks);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        if (!quiet) this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  setView(view: 'open' | 'done'): void {
+  setView(view: WorkflowTaskView): void {
     if (this.view() === view) return;
     this.view.set(view);
-    this.load();
+    this.tasksRead.load();
   }
 
   link(path: string): string {
     return this.tenancy.urlFor(path);
   }
 
-  taskOf(id: string): WorkflowTask | undefined {
+  taskOf(id: string): WorkflowInboxTask | undefined {
     return this.byId().get(id);
   }
 
   /** Answerable from the row: no form to fill and no comment demanded by any outcome. */
-  quickDecision(task: WorkflowTask): boolean {
+  quickDecision(task: WorkflowInboxTask): boolean {
     return !task.form?.length && !(task.commentRequiredFor ?? []).length && !task.instructions;
   }
 
-  commentRequired(task: WorkflowTask): boolean {
+  commentRequired(task: WorkflowInboxTask): boolean {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
 
-  requiredFor(task: WorkflowTask): string {
+  requiredFor(task: WorkflowInboxTask): string {
     return (task.commentRequiredFor ?? []).map((o) => this.label(task, o)).join(', ');
   }
 
-  label(task: WorkflowTask, outcome: string): string {
+  label(task: WorkflowInboxTask, outcome: string): string {
     return outcomeLabel(this.translate, outcome, task.outcomeLabels);
   }
 
@@ -294,19 +290,19 @@ export class WorkflowTasksPage {
     return outcomeTone(outcome);
   }
 
-  /** A fact as the run view shows it: the person's number and date format, yes/no in words. */
-  factValue(value: unknown): string {
+  /** A fact as the run view shows it: money in its currency, the person's number and date format, yes/no in words. */
+  factValue(value: unknown, currency?: string | null): string {
     if (value === null || value === undefined || value === '') return '—';
     if (typeof value === 'boolean') return this.translate.instant(value ? 'workflow_engine.yes' : 'workflow_engine.no');
-    if (typeof value === 'number') return this.format.number(value);
-    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?/.test(value) && !Number.isNaN(Date.parse(value))) {
-      return this.format.date(value, value.length > 10 ? 'dateTime' : 'date');
+    if (typeof value === 'number') return currency === undefined ? this.format.number(value) : this.format.money(value, currency);
+    if (typeof value === 'string' && (isIsoDate(value) || isIsoInstant(value))) {
+      return this.format.date(value, isIsoDate(value) ? 'date' : 'dateTime');
     }
     if (Array.isArray(value)) return value.map((item) => this.factValue(item)).join(', ');
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
 
-  open(task: WorkflowTask): void {
+  open(task: WorkflowInboxTask): void {
     this.active.set(task);
     this.formData.set({ ...(task.formData ?? {}) });
     this.comment.set('');
@@ -326,22 +322,27 @@ export class WorkflowTasksPage {
     this.deepLinkHandled = id;
     const known = this.byId().get(id);
     if (known) return this.open(known);
-    this.service.getTask(id).subscribe({
-      next: (task) => this.open(task),
-      error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.inbox.task_unavailable'),
-    });
+    this.linked.set(id);
+    this.linkedRead.load();
   }
 
   /** From the row: a plain decision. */
-  complete(task: WorkflowTask, outcome: string): void {
-    this.send(task, { outcome });
+  async complete(task: WorkflowInboxTask, outcome: string): Promise<void> {
+    const consent = await this.consequences.ask('answer_process_task', { task: task.name, outcome: this.label(task, outcome) });
+    if (consent) this.send(task, { outcome }, consent);
   }
 
   /** The chosen answer is a refusal: it asks for a reason and waives the form's required fields. */
-  refusing(task: WorkflowTask): boolean {
+  refusing(task: WorkflowInboxTask): boolean {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
+
+  /** Where the document the open task is about opens, for whoever can open it. */
+  protected readonly subjectLink = computed(() => {
+    const subject = this.active()?.subject;
+    return this.destinations.canOpen(subject) ? (this.destinations.link(subject)?.toString() ?? null) : null;
+  });
 
   /**
    * Leave the dialog for another page. The dialog is closed and rendered closed first: the page we
@@ -358,29 +359,33 @@ export class WorkflowTasksPage {
   }
 
   /** From the dialog: checks the form and the comment first. */
-  submit(task: WorkflowTask, outcome: string): void {
+  submit(task: WorkflowInboxTask, outcome: string, consent: Consent<'complete_process_task'>): void {
     this.chosen.set(outcome);
     this.submitted.set(true);
     if (task.form?.length && Object.keys(fieldProblems(task.form, this.formData(), { relaxRequired: this.refusing(task) })).length) return;
     if ((task.commentRequiredFor ?? []).includes(outcome) && !this.comment().trim()) return;
-    this.send(task, { outcome, formData: task.form?.length ? this.formData() : undefined, comment: this.comment().trim() || undefined });
+    this.send(task, { outcome, formData: task.form?.length ? this.formData() : undefined, comment: this.comment().trim() || undefined }, consent);
   }
 
-  private send(task: WorkflowTask, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }): void {
+  private send(
+    task: WorkflowInboxTask,
+    body: { outcome: string; formData?: Record<string, unknown>; comment?: string },
+    consent: Consent<'complete_process_task' | 'answer_process_task'>,
+  ): void {
     if (this.pending().has(task.id)) return;
     this.pending.update((set) => new Set(set).add(task.id));
-    this.service.completeTask(task.id, body).subscribe({
+    this.service.completeTask(task.id, body, consent).subscribe({
       next: () => {
         this.done(task.id);
         this.notifications.showSuccess('workflow_engine.task_completed', { outcome: this.label(task, body.outcome) });
         if (this.active()?.id === task.id) this.close();
-        this.tasks.update((list) => list.filter((t) => t.id !== task.id));
+        this.tasksRead.update((list) => list.filter((t) => t.id !== task.id));
       },
       error: (err: unknown) => {
         this.done(task.id);
         this.notifications.showHttpError(err, 'workflow_engine.task_failed');
         // Already answered elsewhere, or reassigned: the list is stale.
-        this.load(true);
+        this.tasksRead.load();
       },
     });
   }
@@ -393,7 +398,7 @@ export class WorkflowTasksPage {
     });
   }
 
-  private item(task: WorkflowTask): InboxItem {
+  private item(task: WorkflowInboxTask): InboxItem {
     const subject = task.subject?.label;
     const parts = [subject, task.definitionName, task.startedByName ? this.translate.instant('workflow_engine.inbox.started_by', { name: task.startedByName }) : null];
     if (this.view() === 'done') {
@@ -401,7 +406,7 @@ export class WorkflowTasksPage {
         id: task.id,
         title: task.name,
         detail: [this.label(task, task.outcome ?? ''), task.comment ? `«${task.comment}»` : null, task.definitionName].filter(Boolean).join(' · '),
-        when: task.completedAt ? new Date(task.completedAt).toLocaleString(this.translate.getCurrentLang()) : undefined,
+        when: task.completedAt ? this.format.date(task.completedAt, 'dateTime') : undefined,
         link: null,
       };
     }
@@ -409,13 +414,14 @@ export class WorkflowTasksPage {
       id: task.id,
       title: task.name,
       detail: parts.filter(Boolean).join(' · '),
+      amount: task.decisionAmount ? this.format.money(task.decisionAmount.amount, task.decisionAmount.currencyCode) : undefined,
       when: task.dueAt ? this.dueText(task) : undefined,
       overdue: !!task.overdue,
       link: null,
     };
   }
 
-  private dueText(task: WorkflowTask): string {
+  private dueText(task: WorkflowInboxTask): string {
     const due = new Date(task.dueAt as string).getTime();
     const diff = due - Date.now();
     const hours = Math.round(Math.abs(diff) / 3600000);

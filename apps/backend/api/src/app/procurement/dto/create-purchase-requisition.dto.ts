@@ -2,16 +2,15 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
-  Min,
   ValidateNested,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class PurchaseRequisitionLineDto {
   @IsUUID()
@@ -23,13 +22,11 @@ export class PurchaseRequisitionLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 
   /** What the requester expects it to cost. An estimate: nobody has quoted yet. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   estimatedUnitPrice?: number;
 
@@ -49,7 +46,7 @@ export class PurchaseRequisitionLineDto {
  * is a number an approver signs that means nothing.
  */
 export class CreatePurchaseRequisitionDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   requiredDate?: string;
 

@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from './document-shell.component';
 
 /**
@@ -111,7 +110,7 @@ describe('DocumentShellComponent', () => {
     // sobre datos que no se tienen.
     expect(el.querySelector('.history')).toBeNull();
 
-    (el.querySelector('.ds__retry') as HTMLButtonElement).click();
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(host.reloads).toBe(1);
   });
 

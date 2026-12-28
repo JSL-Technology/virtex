@@ -12,7 +12,7 @@
   top: 0;
   bottom: 0;
   width: 6px;
-  z-index: 110;
+  z-index: calc(var(--z-drawer) + 1);
   cursor: col-resize;
   //  Un arrastre táctil sobre la asa redimensiona; no desplaza la página.
   touch-action: none;

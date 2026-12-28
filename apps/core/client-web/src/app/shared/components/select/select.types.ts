@@ -1,3 +1,4 @@
+import type { ChoicePage } from '@virtex/shared/types';
 import { Observable } from 'rxjs';
 
 /**
@@ -30,30 +31,30 @@ export type VxSelectDisabledFn<TOption> = (option: TOption) => boolean;
 export type VxSelectSearchTextFn<TOption> = (option: TOption) => string;
 
 /**
- * Ask the server for the options matching `query`.
+ * Where the options of a field come from when they are too many to hand over: the server.
  *
- * Supplying this puts the component in SERVER mode: the query is debounced, every keystroke past
- * the debounce is a request, and a response to a superseded query is dropped. `limit` is the page
- * size the caller configured, passed through so the endpoint can cap the answer.
- *
- * An empty query is a real query — it means "show me the first page" — so it is sent rather than
- * being treated as "search nothing".
+ * It is one object, and not a function to search and three more to read what comes back, because
+ * the four always go together: thirty-three fields wrote them again, and the ones for accounts
+ * threw rows away after the server had cut the page (audit 2026-12-27, FU-47). The one
+ * implementation is `RecordChoices`; the lists of the company are in `shared/choices`.
  */
-export type VxSelectSearchFn<TOption> = (
-  query: string,
-  limit: number,
-) => Observable<readonly TOption[]>;
-
-/**
- * Turn a value that arrived from outside into the option it names.
- *
- * In server mode the component has no list to look a value up in, so a form that is patched with
- * an id — reopening a draft, copying a document, deep-linking — would show an empty field over a
- * control that is not empty. This is how the field learns what it is already holding.
- */
-export type VxSelectResolveFn<TOption, TValue> = (
-  value: TValue,
-) => Observable<TOption | null | undefined>;
+export interface VxSelectSource<TOption, TValue> {
+  /**
+   * The first options that match `query`, and whether others match too.
+   *
+   * An empty query is a real one — «show me the first page» — so it is asked rather than treated
+   * as «search nothing».
+   */
+  page(query: string, limit: number): Observable<ChoicePage<TOption>>;
+  /**
+   * The option a value names: how a field patched with an id learns what it is holding. `null`
+   * when there is none; an error when it could not be read.
+   */
+  one(value: TValue): Observable<TOption | null>;
+  label(option: TOption): string;
+  detail(option: TOption): string | null;
+  value(option: TOption): TValue;
+}
 
 /**
  * Create a new option from what the user typed, without leaving the form.

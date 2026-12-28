@@ -1,26 +1,13 @@
+import type { DocumentLot } from '../../inventory/contracts/stock-lots.contract';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
+import { TaxTreatment } from '@virtex/shared/types';
 import type { Invoice } from './invoice.entity';
 import { Product } from '../../inventory/entities/product.entity';
-import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
-
-/**
- * How a line is treated for consumption tax. The distinction is not cosmetic: the DGII's
- * `IndicadorFacturacion` has separate codes for "taxed at the standard rate", "taxed at the reduced
- * rate", "zero-rated" (exports, which carry the right to deduct input tax) and "exempt" (which does
- * not), and the 606/607 reports separate them too. Collapsing all of them onto a 0 % rate — which
- * is what a single `taxRate` field forces — misstates the return.
- */
-export enum TaxTreatment {
-  /** Levied at the market's standard or reduced rate; the rate is on the line. */
-  TAXED = 'TAXED',
-  /** Rate of zero WITH right to deduct input tax: exports, certain basic goods. */
-  ZERO_RATED = 'ZERO_RATED',
-  /** Outside the scope of the tax: no output tax, no right to deduct. */
-  EXEMPT = 'EXEMPT',
-}
+import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 
 @Entity({ name: 'invoice_line_item' })
 @Check('CHK_invoice_line_item_excise_unit_amount', '"excise_unit_amount" >= 0')
+@Check('CHK_invoice_line_item_stock_factor', '"stock_factor" > 0')
 @Check(
   'CHK_invoice_line_item_excise_details',
   `"excise_details" IS NULL OR (jsonb_typeof("excise_details") = 'object' AND jsonb_typeof("excise_details" -> 'excises') = 'array')`,
@@ -85,6 +72,22 @@ export class InvoiceLineItem {
   /** Unit of measure, as a code. Mapped to the fiscal authority's catalogue when transmitting. */
   @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, nullable: true })
   unitOfMeasure?: string | null;
+
+  /**
+   * Stock units one unit of this line holds — 24 for a box of 24 of a product stocked by the piece
+   * (INV-14). Resolved when the line is written and frozen: a packaging changed later does not
+   * change what the document moves. 1 for a line in the stock unit, and for every line written
+   * before conversions existed, which moved one-for-one.
+   */
+  @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
+  stockFactor: number;
+
+  /**
+   * The lots or serial numbers the line sells, in its unit, as the draft named them (V4). Null, the
+   * lots that expire first left at issuance; the kardex records the ones that did, in any case.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  lots?: DocumentLot[] | null;
 
   /** Unit price before discount, at six decimals: fuel and pharma routinely need more than two. */
   @Column('decimal', {

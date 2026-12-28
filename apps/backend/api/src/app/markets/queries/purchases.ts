@@ -1,3 +1,4 @@
+import type { ReceivedDocumentKind } from '@virtex/shared/types';
 import type { FiscalFieldSpec, MarketSelfIssuedPurchaseDocument, ReceivedDocumentCheck, ReceivedDocumentReading } from '../contracts';
 import {
   canonicalize,
@@ -124,7 +125,7 @@ export interface PurchaseCaptureProfile {
   fiscalAuthority: string | null;
   /** The issuer identifiers the market prints, e.g. `RNC (131-12345-7)`, `EIN (12-3456789)`. */
   issuerIdentifiers: Array<{ label: string; example: string | null }>;
-  documentKind: string;
+  documentKind: ReceivedDocumentKind;
   /** What the supplier's document number is, in English, for a reader of the document. */
   documentNumberDescription: string;
   /** A number of that shape, for a form's placeholder; null where the market publishes none. */

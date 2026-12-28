@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
-import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
+import { InvoiceStatus, InvoiceType, PosSaleStatus, PosShiftStatus } from '@virtex/shared/types';
+import { PosShift } from './entities/pos-shift.entity';
+import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn, PosSaleReturnItem } from './entities/pos-sale-return.entity';
 import { PosPostingService } from './pos-posting.service';
 import { posSaleAsInvoice } from './pos-sale-fiscal-document';
@@ -12,7 +13,7 @@ import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { isStockedProduct } from '../inventory/contracts/sellable-product.contract';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import { noteEmissionOf } from '../invoices/adapters/note-emission';
-import { Invoice, InvoiceStatus, InvoiceType } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { issuedDocumentFiscalAttributes, organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
@@ -22,29 +23,35 @@ import { FiscalContingencyService } from '../einvoicing/services/fiscal-continge
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { creditNoteRefundsTax, marketFor } from '../markets';
 import { fiscalDate } from '../shared/fiscal-clock';
-import { roundAmount, sumAmounts } from '../common/money';
+import {
+  quantityLeft,
+  refundOf,
+  returnedAltogether,
+  returnedPart,
+  roundAmount,
+  sameQuantity,
+  soldLine,
+  sumAmounts,
+  sumInCurrency,
+} from '../common/money';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { AuthenticatedUser } from '../security/principal';
-
-/** Below this, two quantities are the same: quantities carry six decimals. */
-const QUANTITY_EPSILON = 1e-7;
 
 /** A return, as the till and the back office read it: with what its credit note prints. */
 export type PosSaleReturnView = PosSaleReturn & { fiscalStamp: PrintedFiscalStamp | null };
 
 
 /**
- * The lines a return refunds, priced from the sale itself.
- *
- * Each line is charged back at the sale's own unit price and rate, rounded as the sale rounded it,
- * and never beyond what is still unreturned of that line, in quantity, price or tax: two partial
- * returns cannot refund a cent more than the line took. A late return refunds no tax.
+ * The lines a return refunds, priced from the sale itself: `refundOf` says what each gives back, the
+ * same the till told the customer before asking for it. Here is what it cannot know: that a line is
+ * the sale's, asked for once, and how to refuse what is not left.
  */
 export function returnLines(
   sale: Pick<PosSale, 'items'>,
   previous: ReadonlyArray<Pick<PosSaleReturn, 'items'>>,
   requested: ReadonlyArray<{ lineIndex: number; quantity: number }>,
   late: boolean,
+  currency: string,
 ): PosSaleReturnItem[] {
   const items = sale.items ?? [];
   const seen = new Set<number>();
@@ -55,29 +62,25 @@ export function returnLines(
     if (!sold) throw new BadRequestError('pos.return_line_not_on_sale', { line: lineIndex + 1 });
 
     const already = previous.flatMap((r) => r.items ?? []).filter((item) => item.lineIndex === lineIndex);
-    const returnedQuantity = already.reduce((total, item) => total + Number(item.quantity), 0);
-    const remaining = Number(sold.quantity) - returnedQuantity;
-    if (quantity - remaining > QUANTITY_EPSILON) {
+    const before = returnedAltogether(already.map(returnedPart), currency);
+    const line = soldLine(sold);
+    const refund = refundOf(line, before, quantity, !late, currency);
+    if (!refund) {
       throw new BadRequestError('pos.return_exceeds_sold', {
         product: sold.productName,
-        remaining: Math.max(0, roundAmount(remaining * 1_000_000) / 1_000_000),
+        remaining: quantityLeft(line.quantity, before.quantity),
       });
     }
-    const subtotalLeft = roundAmount(Number(sold.lineSubtotal) - sumAmounts(already.map((item) => Number(item.lineSubtotal))));
-    const taxLeft = roundAmount(Number(sold.lineTax) - sumAmounts(already.map((item) => Number(item.lineTax))));
-    const whole = Math.abs(quantity - remaining) <= QUANTITY_EPSILON;
-    // The rest of the line refunds exactly what is left of it; a part, its price at the sale's rate.
-    const lineSubtotal = whole ? subtotalLeft : Math.min(subtotalLeft, roundAmount(Number(sold.price) * quantity));
-    const lineTax = late ? 0 : whole ? taxLeft : Math.min(taxLeft, roundAmount(lineSubtotal * Number(sold.taxRate)));
     return {
       lineIndex,
       productId: sold.productId,
       productName: sold.productName,
-      price: Number(sold.price),
-      quantity: whole ? remaining : quantity,
-      taxRate: Number(sold.taxRate),
-      lineSubtotal: Math.max(0, lineSubtotal),
-      lineTax: Math.max(0, lineTax),
+      price: line.unitPrice,
+      quantity: refund.quantity,
+      taxRate: line.taxRate,
+      ...(refund.discount > 0 ? { discountAmount: refund.discount } : {}),
+      lineSubtotal: refund.subtotal,
+      lineTax: refund.tax,
       isService: sold.isService === true,
     };
   });
@@ -140,16 +143,16 @@ export class PosReturnsService {
       const late = !creditNoteRefundsTax(identity?.country ?? null, fiscalDate(timeZone, sale.createdAt), today);
 
       const previous = await manager.find(PosSaleReturn, { where: { organizationId, posSaleId: sale.id } });
-      const items = returnLines(sale, previous, dto.lines, late);
-      const subtotal = sumAmounts(items.map((item) => item.lineSubtotal));
-      const tax = sumAmounts(items.map((item) => item.lineTax));
-      const total = sumAmounts([subtotal, tax]);
+      const currency = await organizationBaseCurrency(manager, organizationId);
+      const items = returnLines(sale, previous, dto.lines, late, currency);
+      const { subtotal, tax } = returnedAltogether(items.map(returnedPart), currency);
+      const total = sumInCurrency([subtotal, tax], currency);
       if (!(total > 0)) throw new BadRequestError('pos.return_has_nothing_to_refund');
       const fullReturn =
         previous.length === 0 &&
         (sale.items ?? []).every((sold, index) => {
           const line = items.find((item) => item.lineIndex === index);
-          return line !== undefined && Math.abs(Number(line.quantity) - Number(sold.quantity)) <= QUANTITY_EPSILON;
+          return line !== undefined && sameQuantity(Number(line.quantity), Number(sold.quantity));
         });
 
       const saleReturn = manager.create(PosSaleReturn, {
@@ -205,14 +208,18 @@ export class PosReturnsService {
       let cost = 0;
       for (const item of items) {
         if (item.isService || !(await isStockedProduct(manager, organizationId, item.productId))) continue;
-        const { unitCost } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
+        const { unitCost, lots } = await this.inventory.increaseStock(item.productId, Number(item.quantity), manager, organizationId, {
           place: { branchId: saleReturn.branchId },
           type: 'SALE_RETURN',
           reference: `POS return ${dto.terminalId}`,
           sourceType: 'pos_sale_return',
           sourceId: saleReturn.id,
+          // The lots the customer brought back when named; else the very lots the sale took (V4).
+          lots: dto.lines.find((line) => line.lineIndex === item.lineIndex)?.lots,
+          reverseOf: { sourceType: 'pos_sale', sourceId: sale.id },
         });
         item.unitCost = unitCost;
+        if (lots.length) item.lots = lots;
         cost = sumAmounts([cost, roundAmount(unitCost * Number(item.quantity))]);
       }
       saleReturn.costOfReturn = cost;
@@ -226,6 +233,8 @@ export class PosReturnsService {
           nonCash: roundAmount(total - cash),
           goodsRevenue: sumAmounts(items.filter((item) => !item.isService).map((item) => item.lineSubtotal)),
           servicesRevenue: sumAmounts(items.filter((item) => item.isService).map((item) => item.lineSubtotal)),
+          goodsDiscount: sumAmounts(items.filter((item) => !item.isService).map((item) => item.discountAmount ?? 0)),
+          servicesDiscount: sumAmounts(items.filter((item) => item.isService).map((item) => item.discountAmount ?? 0)),
           tax,
           cost,
         },

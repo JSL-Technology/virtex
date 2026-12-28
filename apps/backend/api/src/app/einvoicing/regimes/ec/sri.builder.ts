@@ -1,4 +1,5 @@
 import * as xmlbuilder from 'xmlbuilder';
+import type { InvoiceTypeValue } from '@virtex/shared/types';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
@@ -361,7 +362,7 @@ const DOCUMENTS: Readonly<
       root: string;
       info: string;
       version: string;
-      kind: 'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE';
+      kind: InvoiceTypeValue;
       /** `codigoPrincipal` in the factura 2.1.0, `codigoInterno` in the nota de crédito 1.1.0. */
       itemCode: string;
     }

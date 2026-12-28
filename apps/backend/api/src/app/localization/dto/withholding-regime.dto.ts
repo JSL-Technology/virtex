@@ -3,7 +3,6 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsIn,
   IsNumber,
@@ -13,7 +12,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { TaxpayerType } from '../../markets';
+import { TaxpayerType, WITHHOLDING_KINDS, WITHHOLDING_SCOPES, WithholdingKind, WithholdingScope } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * A withholding regime the tenant configures.
@@ -32,8 +32,8 @@ export class CreateWithholdingRegimeDto {
   label: string;
 
   /** `VAT` withholds a share of the output tax; `INCOME` a share of the taxable base. */
-  @IsIn(['VAT', 'INCOME'])
-  kind: 'VAT' | 'INCOME';
+  @IsIn(WITHHOLDING_KINDS)
+  kind: WithholdingKind;
 
   /** As a fraction: `0.30` is 30 %. */
   @IsNumber({ maxDecimalPlaces: 6 })
@@ -53,9 +53,9 @@ export class CreateWithholdingRegimeDto {
   @IsOptional()
   payees?: TaxpayerType[];
 
-  @IsIn(['SERVICES', 'GOODS', 'ANY'])
+  @IsIn(WITHHOLDING_SCOPES)
   @IsOptional()
-  scope?: 'SERVICES' | 'GOODS' | 'ANY';
+  scope?: WithholdingScope;
 
   /** The instrument that establishes it, so an advisor can confirm it in one lookup. */
   @IsString()
@@ -63,12 +63,12 @@ export class CreateWithholdingRegimeDto {
   legalBasis: string;
 
   /** First day the regime applies (CMP-05). Omitted: no lower bound. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveFrom?: string | null;
 
   /** Last day it applies: a regime a decree changes is ended here and a new one added. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveTo?: string | null;
 

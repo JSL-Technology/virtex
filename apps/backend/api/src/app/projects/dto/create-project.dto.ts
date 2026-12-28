@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -9,6 +8,7 @@ import {
   Min,
 } from 'class-validator';
 import { ProjectStatus } from '../entities/project.entity';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class CreateProjectDto {
   @IsString()
@@ -27,11 +27,11 @@ export class CreateProjectDto {
   @IsOptional()
   status?: ProjectStatus;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   startDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   endDate?: string;
 

@@ -1,13 +1,13 @@
-import { ConfigService } from '@nestjs/config';
 import { Counter, Gauge, Registry } from 'prom-client';
 import { MetricsService } from './metrics.service';
+import { environmentWith, type Variables } from '../config/testing/environment';
 
 /** Audit 2026-12-18, R-04: during a rollout, or after a way back, which replica runs which version. */
 describe('MetricsService, virtex_build_info', () => {
-  async function published(settings: Record<string, string>): Promise<string> {
+  async function published(settings: Variables): Promise<string> {
     const registry = new Registry();
     const build = new Gauge({ name: 'virtex_build_info', help: 'x', labelNames: ['version', 'commit'], registers: [registry] });
-    new MetricsService({} as Counter<string>, {} as Counter<string>, {} as Gauge<string>, build, new ConfigService(settings));
+    new MetricsService({} as Counter<string>, {} as Counter<string>, {} as Gauge<string>, build, environmentWith(settings));
     return registry.metrics();
   }
 

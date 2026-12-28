@@ -1,6 +1,6 @@
 import { Controller, Get, Req } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { FastifyRequest } from 'fastify';
 import { Public } from '../../security/decorators/public.decorator';
 import { apiBase, oauthMetadata, publicOrigin } from './mcp-urls';
@@ -15,7 +15,7 @@ import { InModule } from '../../shared/product-scope/product-scope';
 @InModule('inteligencia')
 @Controller('.well-known')
 export class McpWellKnownController {
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   private metadata(request: FastifyRequest) {
     return oauthMetadata(apiBase(this.config, request), publicOrigin(this.config, request));

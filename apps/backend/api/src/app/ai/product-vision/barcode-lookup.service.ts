@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
+import { DAY_MS, isHttpsAddress } from '@virtex/shared/formats';
+import type { GtinCheck } from '@virtex/shared/types';
 import { ProductCatalogPort, ProductMatch } from '../../inventory/contracts/product-catalog.contract';
-import { checkGtin, GtinCheck } from './gtin';
+import { checkGtin } from './gtin';
+import { barcodeOf } from '@virtex/shared/types';
 
 /** What a public product database says about a barcode. Shown as a reference, never saved as-is. */
 export interface ExternalProductReference {
@@ -22,7 +25,7 @@ export interface BarcodeLookup {
 }
 
 const LOOKUP_TIMEOUT_MS = 3_000;
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = DAY_MS;
 const CACHE_MAX = 5_000;
 
 /**
@@ -40,12 +43,12 @@ export class BarcodeLookupService {
   private readonly cache = new Map<string, { at: number; value: ExternalProductReference | null }>();
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly catalog: ProductCatalogPort,
   ) {}
 
   async lookup(organizationId: string, raw: string): Promise<BarcodeLookup> {
-    const code = (raw ?? '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 64);
+    const code = barcodeOf(raw ?? '').slice(0, 64);
     const check = checkGtin(code);
     const existing = code
       ? (await this.catalog.findLikelyDuplicates(organizationId, { barcode: code })).filter((m) => m.reason === 'barcode')
@@ -55,11 +58,11 @@ export class BarcodeLookupService {
   }
 
   async external(code: string): Promise<ExternalProductReference | null> {
-    if (this.config.get<boolean>('AI_OPEN_FOOD_FACTS_ENABLED') !== true || checkGtin(code) !== 'valid') return null;
+    if (!this.config.get('AI_OPEN_FOOD_FACTS_ENABLED') || checkGtin(code) !== 'valid') return null;
     const hit = this.cache.get(code);
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
-    const base = (this.config.get<string>('AI_OPEN_FOOD_FACTS_URL') ?? 'https://world.openfoodfacts.org').replace(/\/$/, '');
+    const base = this.config.get('AI_OPEN_FOOD_FACTS_URL').replace(/\/$/, '');
     let value: ExternalProductReference | null = null;
     try {
       const response = await fetch(
@@ -94,7 +97,7 @@ function toReference(code: string, product: Record<string, unknown>, base: strin
     name,
     brand,
     quantity: str(product['quantity'], 60),
-    imageUrl: image && /^https:\/\//.test(image) ? image : null,
+    imageUrl: isHttpsAddress(image) ? image : null,
     url: `${base}/product/${encodeURIComponent(code)}`,
   };
 }

@@ -1,0 +1,36 @@
+<ul class="il">
+  @for (item of items(); track item.id) {
+    <!-- data-context-item: its right-click menu offers its link and its own actions (QA R3-B08). -->
+    <li class="il__item" data-context-item [class.il__item--overdue]="item.overdue">
+      <div class="il__item-main">
+        <a [appRecordLink]="item.link" class="il__item-title">{{ item.title }}</a>
+        @if (item.detail) {
+          <p class="il__item-detail">{{ item.detail }}</p>
+        }
+      </div>
+
+      <div class="il__item-meta">
+        @if (item.amount) {
+          <span class="il__item-amount">{{ item.amount }}</span>
+        }
+        @if (item.when) {
+          <span class="il__item-when">
+            @if (item.overdue) {
+              <lucide-icon [img]="OverdueIcon" size="14" aria-hidden="true"></lucide-icon>
+              <span class="sr-only">{{ 'shell.inbox_overdue' | translate }}</span>
+            }
+            {{ item.when }}
+          </span>
+        }
+        @if (item.action; as action) {
+          <a class="il__action" [appOpens]="action.destination">{{ action.labelKey | translate }}</a>
+        }
+        @if (itemActions(); as actions) {
+          <div class="il__item-actions">
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: item }"></ng-container>
+          </div>
+        }
+      </div>
+    </li>
+  }
+</ul>

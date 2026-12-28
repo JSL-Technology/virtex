@@ -1,6 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { ExchangeRateType } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
-import { ExchangeRateType } from './exchange-rate.entity';
 
 /**
  * A rate one tenant recorded for itself: the official rate its own tax authority mandates, entered

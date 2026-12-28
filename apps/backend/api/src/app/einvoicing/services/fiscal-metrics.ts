@@ -82,9 +82,6 @@ gauge(
   ['country'],
 );
 
-/** Statuses that mean the authority does not hold, or has not decided on, the document. */
-export const UNSETTLED_STATUSES = ['PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ERROR', 'UNKNOWN'] as const;
-
 /**
  * Deliveries of filed documents to the buyers' receptors that are not done, by market and status
  * (audit 2026-12-12, N-01). `FAILED` and `NOT_RECEIVED` need a person; `PENDING` is the queue.

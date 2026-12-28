@@ -34,7 +34,7 @@ def load(conn: psycopg.Connection, organization_id: str, params: model.Params, t
         """SELECT id::text AS document_id, customer_id::text AS party_id, customer_name AS party_name,
                   invoice_number AS number, due_date, balance_in_base_currency::float AS amount
              FROM ai_src_issued_invoices
-            WHERE organization_id = %s AND type <> 'CREDIT_NOTE' AND balance > 0.005""",
+            WHERE organization_id = %s AND owed""",
         (org,),
     )
     payables = frame(
@@ -42,7 +42,7 @@ def load(conn: psycopg.Connection, organization_id: str, params: model.Params, t
         """SELECT id::text AS document_id, vendor_id::text AS party_id, vendor_name AS party_name,
                   supplier_fiscal_number AS number, due_date, balance_in_base_currency::float AS amount
              FROM ai_src_posted_bills
-            WHERE organization_id = %s AND balance > 0.005""",
+            WHERE organization_id = %s AND owed""",
         (org,),
     )
     receipt_history = frame(

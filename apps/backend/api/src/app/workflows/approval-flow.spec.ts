@@ -1,8 +1,9 @@
 import { DataSource, EntityManager } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DocumentTypeForApproval, WorkflowDefinitionStatus, WorkflowInstanceStatus, WorkflowTaskStatus } from '@virtex/shared/types';
 import { WorkflowsService, ApprovalActor } from './workflows.service';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
-import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
+import { ApprovalPolicy } from './entities/approval-policy.entity';
 import { ApprovalPolicyStep } from './entities/approval-policy-step.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
@@ -13,17 +14,15 @@ import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-ap
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
-import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
-import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { WorkflowActionRegistry } from '../workflow-engine/workflow-action.registry';
 import { WorkflowDefinitionsService } from '../workflow-engine/workflow-definitions.service';
 import { WorkflowEngineService } from '../workflow-engine/workflow-engine.service';
 import { WorkflowInstancesService } from '../workflow-engine/workflow-instances.service';
 import { WorkflowTasksService } from '../workflow-engine/workflow-tasks.service';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from '../workflow-engine/entities/workflow-definition.entity';
-import { WorkflowInstance, WorkflowInstanceStatus } from '../workflow-engine/entities/workflow-instance.entity';
-import { WorkflowTask, WorkflowTaskStatus } from '../workflow-engine/entities/workflow-task.entity';
+import { WorkflowDefinition } from '../workflow-engine/entities/workflow-definition.entity';
+import { WorkflowInstance } from '../workflow-engine/entities/workflow-instance.entity';
+import { WorkflowTask } from '../workflow-engine/entities/workflow-task.entity';
 import { WorkflowTransition } from '../workflow-engine/entities/workflow-transition.entity';
 
 /**

@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { normalizeCode } from '../contracts/payment-method.contract';
 import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
 import { marketFor } from '../../markets';
 import { translationsAfterEdit } from '../../organizations/contracts/books-language.contract';
@@ -103,9 +104,4 @@ export class PaymentMethodsService {
     );
     return Number(row?.next ?? 10);
   }
-}
-
-/** `ach` and ` Ach ` are the same code. */
-export function normalizeCode(code: string): string {
-  return code.trim().toUpperCase();
 }

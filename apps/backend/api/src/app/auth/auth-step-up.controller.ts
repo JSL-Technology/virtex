@@ -10,7 +10,6 @@ import {
   Header,
   HttpCode,
   HttpStatus,
-  UnauthorizedException,
   Logger,
 } from '@nestjs/common';
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
@@ -40,6 +39,7 @@ import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-com
 import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
+import { pkceChallenge } from '../common/security/tokens';
 
 /**
  * Step-up re-authentication and impersonation.
@@ -160,7 +160,7 @@ export class AuthStepUpController {
       user.organizationId,
       returnTo,
     );
-    const codeChallenge = this.oauthStateService.codeChallengeS256(tx.codeVerifier);
+    const codeChallenge = pkceChallenge(tx.codeVerifier);
     const authorizationUrl = await this.oidcProviderService.buildAuthorizationUrl(
       {
         ...federated.config,

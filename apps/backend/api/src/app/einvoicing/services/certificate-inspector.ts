@@ -1,6 +1,7 @@
 import * as forge from 'node-forge';
+import { CertificateHolderKind, TaxpayerKind } from '@virtex/shared/types';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { TaxpayerKind, fiscalIdentifierLabel, validateTaxId } from '../../markets';
+import { fiscalIdentifierLabel, validateTaxId } from '../../markets';
 import { CertificatePolicy } from '../contracts/certificate-policy';
 import { fiscalDate, organizationTimeZone } from '../../shared/fiscal-clock';
 
@@ -43,7 +44,7 @@ export interface CertificateAssessment {
    * company itself when it is one, or the representative it authorised before its tax authority in
    * a market that signs that way (see `CertificatePolicy.representativeAllowed`).
    */
-  holderKind: 'company' | 'person';
+  holderKind: CertificateHolderKind;
   /** Self-signed and accepted only because this is a development process that allows it. */
   test: boolean;
 }

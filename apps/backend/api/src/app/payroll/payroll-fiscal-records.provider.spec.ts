@@ -1,6 +1,5 @@
+import { PayrollRunStatus, PayrollRunType, PayslipLineKind } from '@virtex/shared/types';
 import { PayrollFiscalRecordsProvider } from './payroll-fiscal-records.provider';
-import { PayrollRunStatus, PayrollRunType } from './entities/payroll-run.entity';
-import { PayslipLineKind } from './entities/payslip-line.entity';
 
 /**
  * What payroll tells a social-security filing: the figures the TSS's files need beyond the

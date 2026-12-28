@@ -1,7 +1,6 @@
-import { IsString, IsNotEmpty, IsUUID, Length, MaxLength, IsEmail, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsUUID, Length, MaxLength, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
-import { IsE164PhoneNumber, NormalizePhone } from '../../common/validators/is-e164-phone-number.validator';
+import { IsE164PhoneNumber, IsEmailAddress } from '../../common/validators/formats';
 
 // Fase 2.3: explicit DTOs for endpoints that previously used `@Body('field')` primitives or
 // inline-typed `@Body() body: { ... }`. Plain TS types carry no validation metadata, so the
@@ -26,7 +25,6 @@ export class VerifyEmailCodeDto {
 export class SendPhoneOtpDto {
   @ApiProperty({ description: 'Destination phone number in E.164 format', example: '+18091234567' })
   @IsString()
-  @NormalizePhone()
   @IsE164PhoneNumber()
   phoneNumber!: string;
 }
@@ -39,7 +37,6 @@ export class VerifyPhoneOtpDto {
 
   @ApiProperty({ description: 'Phone number the OTP was sent to (E.164)', example: '+18091234567' })
   @IsString()
-  @NormalizePhone()
   @IsE164PhoneNumber()
   phoneNumber!: string;
 }
@@ -57,8 +54,6 @@ export class ConfirmEmailMagicLinkDto {
 export class WebAuthnLoginOptionsDto {
   @ApiPropertyOptional({ description: 'Optional email to scope passkey discovery' })
   @IsOptional()
-  @NormalizeEmail()
-  @IsEmail()
-  @MaxLength(320, { message: 'validation.constraints.max_length|{"max":320}' })
+  @IsEmailAddress()
   email?: string;
 }

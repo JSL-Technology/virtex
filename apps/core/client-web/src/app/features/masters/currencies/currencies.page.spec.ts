@@ -57,12 +57,12 @@ describe('Currencies', () => {
     http.expectOne(API).flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.error()).toBeTruthy();
-    expect(component.loading()).toBe(false);
+    expect(component['currenciesRead'].error()).toBeTruthy();
+    expect(component['currenciesRead'].loading()).toBe(false);
 
-    component.load();
+    component['currenciesRead'].load();
     flushList();
-    expect(component.error()).toBeNull();
+    expect(component['currenciesRead'].error()).toBeNull();
     expect(component.currencies().length).toBe(2);
   });
 

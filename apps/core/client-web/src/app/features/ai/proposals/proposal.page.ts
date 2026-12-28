@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, TriangleAlert } from 'lucide-angular';
-import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
 import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.service';
+import { DraftFiguresComponent } from './draft-figures.component';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * A draft proposed for the person — by an external agent over MCP, or in the assistant — to review
@@ -16,7 +18,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
 @Component({
   selector: 'app-proposal-page',
   standalone: true,
-  imports: [TranslatePipe, LucideAngularModule, RouterLink, DocumentShellComponent, ...FORMAT_PIPES],
+  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, DocumentShellComponent, DraftFiguresComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- A document window like every other: its header, its state, its loading and its error. -->
@@ -25,9 +27,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
       [subtitle]="proposal()?.summary ?? null"
       [statusKey]="proposal() ? k('ai.copilot.proposal_status', proposal()!.status) : null"
       [statusTone]="tone()"
-      [loading]="!proposal() && !missing()"
-      [error]="missing() ? 'ai.copilot.proposal_not_found' : null"
-      (reload)="load()"
+      [read]="proposalRead"
     >
     <section class="proposal card">
       @if (proposal(); as p) {
@@ -37,18 +37,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
             {{ (p.channel === 'MCP' ? 'ai.mcp.proposal_from_agent' : 'ai.copilot.after_external_text') | translate }}
           </p>
         }
-        @if (lines(p).length) {
-          <table class="data-table">
-            <tbody>
-              @for (line of lines(p); track $index) {
-                <tr><td>{{ line.description }}</td><td class="text-right">{{ line.quantity | vxNumber }}</td><td class="text-right">{{ line.amount | vxMoney }}</td></tr>
-              }
-            </tbody>
-          </table>
-        }
-        @if (p.preview['total'] !== undefined) {
-          <p><strong>{{ 'ai.copilot.total' | translate }}:</strong> {{ $any(p.preview['total']) | vxMoney }}</p>
-        }
+        <app-draft-figures [preview]="p.preview" />
         @switch (p.status) {
           @case ('PROPOSED') {
             <div class="proposal__actions">
@@ -58,7 +47,7 @@ import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.servi
           }
           @case ('CONFIRMED') {
             @if (p.result; as created) {
-              <a [routerLink]="created.link">{{ 'ai.copilot.open_draft' | translate: { number: created.label } }}</a>
+              <a [appRecordLink]="created.destination">{{ 'ai.copilot.open_draft' | translate: { number: created.label } }}</a>
             }
           }
           @default {
@@ -80,8 +69,10 @@ export class ProposalPage implements OnInit {
   private readonly api = inject(CopilotApiService);
   private readonly notifications = inject(NotificationService);
 
-  readonly proposal = signal<CopilotProposal | null>(null);
-  readonly missing = signal(false);
+  protected readonly proposalRead = refreshable(() => this.api.proposal(this.route.snapshot.paramMap.get('id') ?? ''), {
+    failed: 'ai.copilot.proposal_not_found',
+  });
+  readonly proposal = computed<CopilotProposal | null>(() => this.proposalRead.value() ?? null);
   readonly busy = signal(false);
   protected readonly WarnIcon = TriangleAlert;
   protected readonly k = composeKey;
@@ -93,23 +84,7 @@ export class ProposalPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    const id = this.route.snapshot.paramMap.get('id') ?? '';
-    this.missing.set(false);
-    this.api.proposal(id).subscribe({ next: (proposal) => this.proposal.set(proposal), error: () => this.missing.set(true) });
-  }
-
-  lines(proposal: CopilotProposal): Array<{ description: string; quantity: number; amount: number | null }> {
-    const lines = proposal.preview['lines'];
-    if (!Array.isArray(lines)) return [];
-    return lines.map((line: Record<string, unknown>) => ({
-      description: String(line['description'] ?? ''),
-      quantity: Number(line['quantity'] ?? 0),
-      amount: line['subtotal'] != null ? Number(line['subtotal']) : line['unitPrice'] != null ? Number(line['unitPrice']) * Number(line['quantity'] ?? 0) : null,
-    }));
+    this.proposalRead.load();
   }
 
   decide(decision: 'confirm' | 'reject'): void {
@@ -119,7 +94,7 @@ export class ProposalPage implements OnInit {
     (decision === 'confirm' ? this.api.confirm(current.id) : this.api.reject(current.id)).subscribe({
       next: (updated) => {
         this.busy.set(false);
-        this.proposal.set(updated);
+        this.proposalRead.set(updated);
       },
       error: (err) => {
         this.busy.set(false);

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional } from 'class-validator';
+import { RfqStatus } from '@virtex/shared/types';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
@@ -10,7 +11,6 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { RfqsService } from './rfqs.service';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { RejectDto } from './dto/purchase-order.dto';
-import { RfqStatus } from './entities/purchase-rfq.entity';
 import { InModule } from '../shared/product-scope/product-scope';
 
 export class RfqQueryDto {

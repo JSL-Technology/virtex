@@ -2,15 +2,12 @@ import { AuthSessionsRevokedEvent } from '../events/auth.events';
 import { SessionRevocationRelay } from './session-revocation.relay';
 
 describe('SessionRevocationRelay', () => {
-  it('publishes every revoked session of the user on the cross-replica channel', async () => {
-    const publish = jest.fn().mockResolvedValue(undefined);
-    const relay = new SessionRevocationRelay({ publish } as never);
-    const sessionIds = ['sess-1', 'sess-2'];
+  it('tells the live channel whose sessions are over, and why when somebody else ended them', () => {
+    const endSessions = jest.fn();
+    const relay = new SessionRevocationRelay({ endSessions } as never);
 
-    await relay.relay(new AuthSessionsRevokedEvent('user-1', sessionIds));
+    relay.relay(new AuthSessionsRevokedEvent('user-1', ['sess-1', 'sess-2'], 'blocked_by_administrator'));
 
-    expect(publish).toHaveBeenCalledWith({ userId: 'user-1', sessionIds: ['sess-1', 'sess-2'] });
-    // A copy: the broadcaster serialises what it is given, and must not alias the event's array.
-    expect(publish.mock.calls[0][0].sessionIds).not.toBe(sessionIds);
+    expect(endSessions).toHaveBeenCalledWith({ userId: 'user-1', sessionIds: ['sess-1', 'sess-2'], cause: 'blocked_by_administrator' });
   });
 });

@@ -1,6 +1,6 @@
 import { IsBoolean, IsIn, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { PartialType } from '@nestjs/swagger';
-import { IsBic } from '../../common/validators/bank-identifiers.validator';
+import { IsBic } from '../../common/validators/formats';
 import { BANK_KINDS, type BankKind } from '../entities/bank.entity';
 
 export class CreateBankDto {
@@ -32,7 +32,7 @@ export class CreateBankDto {
   @IsString()
   @IsOptional()
   @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
-  @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.country_code' })
+  @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.is_country_code' })
   countryCode?: string;
 
   @IsString()

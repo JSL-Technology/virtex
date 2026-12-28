@@ -2,12 +2,10 @@
   titleKey="inventory.categories.categories"
   subtitleKey="inventory.categories.organize_your_products_into_categories"
   [count]="categories().length"
-  [loading]="loading()"
-  [error]="failed() ? 'common.load_failed' : null"
+  [read]="categoriesRead"
   [empty]="isEmpty()"
-  (reload)="reload()"
 >
-  <button
+  <button appEditOnly
     listActions
     type="button"
     class="primary-button"
@@ -18,14 +16,12 @@
     <span>{{ 'inventory.categories.new_category' | translate }}</span>
   </button>
 
-  <label listFilters class="inline-toggle">
+  <label listFilters class="checkbox-field">
     <input type="checkbox" [checked]="includeInactive()" (change)="toggleInactive()" />
     <span>{{ 'inventory.categories.show_inactive' | translate }}</span>
   </label>
 
-  <ng-container listEmpty>
-    <p class="ls__state-title">{{ 'inventory.categories.empty' | translate }}</p>
-  </ng-container>
+  <vx-empty-state listEmpty titleKey="inventory.categories.empty" />
 
   <div class="table-container card">
     <table class="data-table">
@@ -34,38 +30,34 @@
           <th>{{ 'inventory.categories.name' | translate }}</th>
           <th>{{ 'inventory.categories.code' | translate }}</th>
           <th>{{ 'inventory.categories.status' | translate }}</th>
-          <th class="text-right">{{ 'common.actions' | translate }}</th>
+          <th appEditOnly class="actions-column">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.category.id) {
-          @if (editing() === row.category.id) {
+          @if (access.canEdit() && editing() === row.category.id) {
             <tr>
               <td colspan="4">
-                <div class="inline-editor">
-                  <input
-                    #editName
-                    type="text"
-                    maxlength="100"
-                    [value]="row.category.name"
-                    [attr.aria-label]="'inventory.categories.name' | translate"
-                  />
-                  <input
-                    #editCode
-                    type="text"
-                    maxlength="32"
-                    [value]="row.category.code ?? ''"
-                    [placeholder]="'inventory.categories.code' | translate"
-                    [attr.aria-label]="'inventory.categories.code' | translate"
-                  />
-                  <select #editParent [attr.aria-label]="'inventory.categories.parent' | translate">
-                    <option value="">{{ 'inventory.categories.no_parent' | translate }}</option>
-                    @for (option of parentOptions(); track option.id) {
-                      <option [value]="option.id" [selected]="option.id === row.category.parentId">
-                        {{ option.name }}
-                      </option>
-                    }
-                  </select>
+                <div class="inline-row">
+                  <label class="field">
+                    <span>{{ 'inventory.categories.name' | translate }} *</span>
+                    <input #editName type="text" maxlength="100" [value]="row.category.name" />
+                  </label>
+                  <label class="field">
+                    <span>{{ 'inventory.categories.code' | translate }}</span>
+                    <input #editCode type="text" maxlength="32" [value]="row.category.code ?? ''" />
+                  </label>
+                  <label class="field">
+                    <span>{{ 'inventory.categories.parent' | translate }}</span>
+                    <select #editParent>
+                      <option value="">{{ 'inventory.categories.no_parent' | translate }}</option>
+                      @for (option of parentOptions(); track option.id) {
+                        <option [value]="option.id" [selected]="option.id === row.category.parentId">
+                          {{ option.name }}
+                        </option>
+                      }
+                    </select>
+                  </label>
                   <button
                     type="button"
                     class="primary-button"
@@ -81,7 +73,7 @@
               </td>
             </tr>
           } @else {
-            <tr [class.is-inactive]="!row.category.isActive">
+            <tr [class.is-retired]="!row.category.isActive">
               <td>
                 <!-- Indented by depth: a child far from its parent is a structure the reader has
                      to rebuild in their head. -->
@@ -100,38 +92,40 @@
                   }}
                 </vx-badge>
               </td>
-              <td class="text-right row-actions">
-                <button
-                  type="button"
-                  class="icon-button"
-                  [disabled]="busy()"
-                  (click)="editing.set(row.category.id)"
-                  [attr.aria-label]="'common.edit' | translate"
-                >
-                  <lucide-icon [img]="EditIcon" size="15" aria-hidden="true"></lucide-icon>
-                </button>
-                <button
-                  type="button"
-                  class="secondary-button"
-                  [disabled]="busy()"
-                  (click)="setActive(row.category, !row.category.isActive)"
-                >
-                  {{
-                    (row.category.isActive
-                      ? 'inventory.categories.deactivate'
-                      : 'inventory.categories.reactivate'
-                    ) | translate
-                  }}
-                </button>
-                <button
-                  type="button"
-                  class="icon-button"
-                  [disabled]="busy()"
-                  (click)="remove(row.category)"
-                  [attr.aria-label]="'common.delete' | translate"
-                >
-                  <lucide-icon [img]="DeleteIcon" size="15" aria-hidden="true"></lucide-icon>
-                </button>
+              <td appEditOnly class="actions-column">
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="icon-button"
+                    [disabled]="busy()"
+                    (click)="editing.set(row.category.id)"
+                    [attr.aria-label]="'common.edit' | translate"
+                  >
+                    <lucide-icon [img]="EditIcon" size="15" aria-hidden="true"></lucide-icon>
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary-button is-small"
+                    [disabled]="busy()"
+                    (click)="setActive(row.category, !row.category.isActive)"
+                  >
+                    {{
+                      (row.category.isActive
+                        ? 'inventory.categories.deactivate'
+                        : 'inventory.categories.reactivate'
+                      ) | translate
+                    }}
+                  </button>
+                  <button
+                    type="button"
+                    class="icon-button"
+                    [disabled]="busy()"
+                    (click)="remove(row.category)"
+                    [attr.aria-label]="'common.delete' | translate"
+                  >
+                    <lucide-icon [img]="DeleteIcon" size="15" aria-hidden="true"></lucide-icon>
+                  </button>
+                </div>
               </td>
             </tr>
           }
@@ -144,28 +138,25 @@
     The creation row goes in the footer, outside the list's four states: a tenant with no
     categories at all is exactly who needs it, and the empty state replaces the body.
   -->
-  @if (creating()) {
-    <div listFooter class="inline-editor card">
-      <input
-        #newName
-        type="text"
-        maxlength="100"
-        [placeholder]="'inventory.categories.name' | translate"
-        [attr.aria-label]="'inventory.categories.name' | translate"
-      />
-      <input
-        #newCode
-        type="text"
-        maxlength="32"
-        [placeholder]="'inventory.categories.code' | translate"
-        [attr.aria-label]="'inventory.categories.code' | translate"
-      />
-      <select #newParent [attr.aria-label]="'inventory.categories.parent' | translate">
-        <option value="">{{ 'inventory.categories.no_parent' | translate }}</option>
-        @for (option of categories(); track option.id) {
-          <option [value]="option.id">{{ option.name }}</option>
-        }
-      </select>
+  @if (access.canEdit() && creating()) {
+    <div listFooter class="inline-row">
+      <label class="field">
+        <span>{{ 'inventory.categories.name' | translate }} *</span>
+        <input #newName type="text" maxlength="100" />
+      </label>
+      <label class="field">
+        <span>{{ 'inventory.categories.code' | translate }}</span>
+        <input #newCode type="text" maxlength="32" />
+      </label>
+      <label class="field">
+        <span>{{ 'inventory.categories.parent' | translate }}</span>
+        <select #newParent>
+          <option value="">{{ 'inventory.categories.no_parent' | translate }}</option>
+          @for (option of categories(); track option.id) {
+            <option [value]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </label>
       <button
         type="button"
         class="primary-button"

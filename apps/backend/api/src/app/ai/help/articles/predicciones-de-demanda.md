@@ -1,6 +1,6 @@
 ---
 title: Predicciones de demanda y riesgo de quiebre
-route: /predictions
+opens: stock_forecast
 ---
 
 ## Qué muestra

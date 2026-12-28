@@ -1,5 +1,7 @@
-import { Injectable, signal } from '@angular/core';
-import { Toast, ToastAction, ToastType } from '../interfaces/toast.interface';
+import { Injectable, inject, signal } from '@angular/core';
+import type { MessageKind } from '@virtex/shared/types';
+import { ViewportService } from '../../core/services/viewport.service';
+import { Toast, ToastAction } from '../interfaces/toast.interface';
 
 /**
  * How long each kind of message stays on screen.
@@ -22,7 +24,7 @@ import { Toast, ToastAction, ToastType } from '../interfaces/toast.interface';
  * A success is the opposite of an instruction: the work is done, the toast is a receipt, and
  * leaving it on screen makes the reader dismiss something they have already acted on.
  */
-const DURATION: Record<ToastType, number> = {
+const DURATION: Record<MessageKind, number> = {
   success: 4_000,
   info: 6_000,
   // Long enough to read twice; a warning is usually about something the reader may want to note.
@@ -48,6 +50,8 @@ const ACTION_MIN_DURATION = 12_000;
  * the viewport, and the close buttons of the ones that matter go with them.
  */
 const MAX_VISIBLE = 4;
+/** On a phone four of them are most of the screen. */
+const MAX_VISIBLE_COMPACT = 2;
 
 /** A live countdown, tracked so it can be paused and resumed without losing the time already spent. */
 interface Countdown {
@@ -62,6 +66,8 @@ interface Countdown {
   providedIn: 'root'
 })
 export class ToastService {
+  private readonly viewport = inject(ViewportService);
+
   /**
    * List of active toasts managed as an Angular Signal.
    */
@@ -79,7 +85,7 @@ export class ToastService {
    */
   public show(
     message: string,
-    type: ToastType = 'info',
+    type: MessageKind = 'info',
     duration?: number,
     action?: ToastAction,
     translation?: Toast['translation'],
@@ -100,7 +106,7 @@ export class ToastService {
       const next = [...current, newToast];
       // Drop from the front: the oldest has been readable the longest, and a reader chasing a
       // message that is scrolling off the top is worse than losing the one they have already seen.
-      const overflow = next.length - MAX_VISIBLE;
+      const overflow = next.length - (this.viewport.compact() ? MAX_VISIBLE_COMPACT : MAX_VISIBLE);
       if (overflow > 0) {
         for (const dropped of next.slice(0, overflow)) this.clearTimer(dropped.id);
         return next.slice(overflow);
@@ -173,7 +179,7 @@ export class ToastService {
   /** Time banked on toasts the reader is currently engaged with. */
   private readonly paused = new Map<string, number>();
 
-  private resolveDuration(type: ToastType, duration: number | undefined, action?: ToastAction): number {
+  private resolveDuration(type: MessageKind, duration: number | undefined, action?: ToastAction): number {
     // An explicit duration always wins — including `0`, the caller's way of pinning a toast.
     if (duration !== undefined) return duration;
     const base = DURATION[type];

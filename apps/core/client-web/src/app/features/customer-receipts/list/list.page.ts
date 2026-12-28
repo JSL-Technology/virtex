@@ -1,6 +1,4 @@
-import { DialogService } from '../../../core/services/dialog.service';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
-import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { FormsModule } from '@angular/forms';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
@@ -16,6 +14,7 @@ import {
 } from '../../../core/services/customer-receipts';
 import { CustomersService } from '../../../core/api/customers.service';
 import { Customer } from '../../../core/models/customer.model';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
@@ -23,6 +22,8 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Collections received from customers.
@@ -36,13 +37,11 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 @Component({
   selector: 'app-customer-receipts-list-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './list.page.html',
-  styleUrls: ['./list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomerReceiptsListPage implements OnInit {
-  private readonly menuIntents = inject(DocumentIntentService);
   private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly receiptsMenu: ListMenuConfig<CustomerReceipt> = {
@@ -76,7 +75,7 @@ export class CustomerReceiptsListPage implements OnInit {
   protected readonly PlusCircleIcon = PlusCircle;
 
   private readonly receipts = inject(CustomerReceiptsService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   /**
    * Void a receipt from its row (QA R3-B08). The API and its client could do it and no screen
@@ -84,17 +83,9 @@ export class CustomerReceiptsListPage implements OnInit {
    * asked for, as the API requires; the reversal is dated today in the company's calendar.
    */
   async voidReceipt(receipt: CustomerReceipt): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'customer_receipts.void_title',
-      message: 'customer_receipts.void_message',
-      messageParams: { number: receipt.receiptNumber ?? '' },
-      confirmText: 'customer_receipts.void',
-      variant: 'danger',
-      minLength: 3,
-      tooShort: 'customer_receipts.void_reason_required',
-    });
-    if (!reason) return;
-    this.receipts.void(receipt.id, reason.trim(), tenantToday()).subscribe({
+    const consent = await this.consequences.ask('void_customer_receipt', { number: receipt.receiptNumber ?? '' });
+    if (!consent) return;
+    this.receipts.void(receipt.id, consent, tenantToday()).subscribe({
       next: () => {
         this.notifications.showSuccess('customer_receipts.voided', { number: receipt.receiptNumber ?? '' });
         this.load();
@@ -105,12 +96,15 @@ export class CustomerReceiptsListPage implements OnInit {
   private readonly customers = inject(CustomersService);
   private readonly notifications = inject(NotificationService);
 
-  readonly items = signal<CustomerReceipt[]>([]);
+  protected readonly itemsRead = refreshable(() => this.receipts.list(undefined, this.branchFilter()), {
+    failed: 'customer_receipts.list.could_not_load_customer_receipts',
+  });
+  readonly items = computed<CustomerReceipt[]>(() => this.itemsRead.value() ?? []);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
-  readonly customerList = signal<Customer[]>([]);
-  readonly isLoading = signal(true);
+  protected readonly customerListRead = refreshable(() => this.customers.getCustomers());
+  readonly customerList = computed<Customer[]>(() => this.customerListRead.value() ?? []);
 
   private readonly customersById = computed(
     () => new Map(this.customerList().map((customer) => [customer.id, customer])),
@@ -126,23 +120,8 @@ export class CustomerReceiptsListPage implements OnInit {
   }
 
   load(): void {
-    this.isLoading.set(true);
-    this.receipts.list(undefined, this.branchFilter()).subscribe({
-      next: (data) => {
-        this.items.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notifications.showError(
-          'customer_receipts.list.could_not_load_customer_receipts',
-        );
-        this.isLoading.set(false);
-      },
-    });
-    this.customers.getCustomers().subscribe({
-      next: (data) => this.customerList.set(data),
-      error: () => this.customerList.set([]),
-    });
+    this.itemsRead.load();
+    this.customerListRead.load();
   }
 
   customerName(customerId: string): string {

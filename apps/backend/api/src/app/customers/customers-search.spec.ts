@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CustomersService } from './customers.service';
 
 /**
@@ -43,6 +44,7 @@ describe('CustomersService.findAll', () => {
       {} as never,
       {} as never,
       {} as never,
+      new EventEmitter2(),
     );
     return { service, calls, taken };
   }

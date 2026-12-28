@@ -1,21 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { DataTransferKind, DataTransferStatus, DataTransferFormat } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum DataTransferKind {
-  EXPORT = 'EXPORT',
-  IMPORT = 'IMPORT',
-}
-
-export enum DataTransferStatus {
-  /** Every row written (import) or the file produced (export). */
-  COMPLETED = 'COMPLETED',
-  /** Checked only — `mode=validate` — and nothing was written. */
-  VALIDATED = 'VALIDATED',
-  /** Refused before writing anything: at least one row did not pass. */
-  FAILED = 'FAILED',
-  /** Writing stopped part-way (a row passed the checks and was then refused). */
-  PARTIAL = 'PARTIAL',
-}
 
 /** A row-level problem, in the API's error contract so the client renders it like a form error. */
 export interface DataTransferProblem {
@@ -50,7 +35,7 @@ export class DataTransferRun {
   dataset: string;
 
   @Column({ type: 'varchar', length: 8 })
-  format: string;
+  format: DataTransferFormat;
 
   @Column({ name: 'file_name', type: 'varchar', length: 255, nullable: true })
   fileName: string | null;

@@ -1,5 +1,5 @@
+import { ConceptCalculation } from '@virtex/shared/types';
 import { assertInputFitsConcept } from './payroll-input.service';
-import { ConceptCalculation } from '../entities/payroll-concept.entity';
 
 /**
  * A run input carries what its concept reads, within the concept's own limits (audit 2026-11-07,

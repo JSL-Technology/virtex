@@ -1,10 +1,7 @@
 import { InitialCompensationDto } from './create-compensation.dto';
 import { Type } from 'class-transformer';
 import {
-  IsDateString,
-  IsEmail,
   IsEnum,
-  IsISO31661Alpha2,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -13,7 +10,8 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
-import { ContractType, EmploymentStatus } from '../entities/employee.entity';
+import { ContractType, EmploymentStatus } from '@virtex/shared/types';
+import { IsCountryCode, IsEmailAddress, IsIsoDate } from '../../common/validators/formats';
 
 export class CreateEmployeeDto {
   @IsString()
@@ -24,7 +22,7 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   lastName: string;
 
-  @IsEmail()
+  @IsEmailAddress()
   email: string;
 
   @IsString()
@@ -35,7 +33,7 @@ export class CreateEmployeeDto {
   @IsOptional()
   departmentId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   hireDate?: string;
 
@@ -91,7 +89,7 @@ export class CreateEmployeeDto {
    * issued elsewhere — a passport in particular belongs to the traveller's state, which is why the
    * catalogue files it under `XX` rather than duplicating it per market.
    */
-  @IsISO31661Alpha2()
+  @IsCountryCode()
   @IsOptional()
   identityDocumentCountry?: string;
 
@@ -152,7 +150,7 @@ export class CreateEmployeeDto {
   @IsOptional()
   contractType?: ContractType;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   terminationDate?: string;
 }

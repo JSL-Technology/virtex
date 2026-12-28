@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -5,10 +6,12 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { EinvoicingService, FiscalCertificateView } from '../../../../core/services/einvoicing';
 import { InvoicingContext } from '../../../../core/services/invoices';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxFileInputComponent } from '../../../../shared/components/file-input/file-input.component';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The certificate that signs the company's electronic documents — in any market whose regime signs
@@ -39,15 +42,23 @@ import { VX_SORT, sortable } from '../../../../shared/components/sort';
 export class SigningCertificateCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly einvoicing = inject(EinvoicingService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
 
   readonly context = input<InvoicingContext | null>(null);
-  /** Shown, not changeable: the reader may see the fiscal set-up without `taxes:edit`. */
-  readonly readonly = input(false);
+  /**
+   * The company's private key: its routes ask for `settings:edit_company` even to list it. Without it
+   * the card is not drawn and nothing is asked; it used to be, and the answer was a refusal.
+   */
+  private readonly auth = inject(AuthService);
+  readonly allowed = computed(() => this.auth.hasPermissions(['settings:edit_company']));
   /** A certificate was loaded or switched off: readiness should be read again. */
   readonly changed = output<void>();
 
-  readonly certificates = signal<FiscalCertificateView[]>([]);
+  protected readonly certificatesRead = refreshable(() => this.einvoicing.listCertificates(), {
+    failed: 'settings.fiscal.certificates_could_not_loaded',
+  });
+  readonly certificates = computed<FiscalCertificateView[]>(() => this.certificatesRead.value() ?? []);
   readonly uploading = signal(false);
   readonly selectedFile = signal<File | null>(null);
 
@@ -77,16 +88,9 @@ export class SigningCertificateCardComponent {
   private loaded = false;
   constructor() {
     effect(() => {
-      if (!this.required() || this.loaded) return;
+      if (!this.required() || !this.allowed() || this.loaded) return;
       this.loaded = true;
-      untracked(() => this.load());
-    });
-  }
-
-  private load(): void {
-    this.einvoicing.listCertificates().subscribe({
-      next: (rows) => this.certificates.set(rows),
-      error: () => this.notifications.showError('settings.fiscal.certificates_could_not_loaded'),
+      untracked(() => this.certificatesRead.load());
     });
   }
 
@@ -113,7 +117,7 @@ export class SigningCertificateCardComponent {
         this.form.reset();
         this.selectedFile.set(null);
         this.uploading.set(false);
-        this.load();
+        this.certificatesRead.load();
         this.changed.emit();
       },
       error: (err) => {
@@ -123,14 +127,16 @@ export class SigningCertificateCardComponent {
     });
   }
 
-  deactivate(id: string): void {
-    this.einvoicing.deactivateCertificate(id).subscribe({
+  async deactivate(certificate: FiscalCertificateView): Promise<void> {
+    const consent = await this.consequences.ask('deactivate_certificate', { name: certificate.alias });
+    if (!consent) return;
+    this.einvoicing.deactivateCertificate(certificate, consent).subscribe({
       next: () => {
         this.notifications.showInfo('settings.fiscal.certificate_deactivated');
-        this.load();
+        this.certificatesRead.load();
         this.changed.emit();
       },
-      error: () => this.notifications.showError('settings.fiscal.certificate_could_not_deactivated'),
+      error: (error: unknown) => this.notifications.showHttpError(error, 'settings.fiscal.certificate_could_not_deactivated'),
     });
   }
 }

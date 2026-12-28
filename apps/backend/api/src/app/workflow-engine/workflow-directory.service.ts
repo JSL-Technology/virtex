@@ -1,8 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { isUuid } from '@virtex/shared/formats';
+import { type ChoicePage, LanguageCode, matchLanguage, type PersonChoice, type Permission } from '@virtex/shared/types';
 import { hasPermission } from '@virtex/shared/util-auth';
+import {
+  CompanyMember,
+  CompanyRole,
+  loadCompanyRoles,
+  loadMembers,
+  membersWithPermission,
+  membersWithRole,
+} from '../roles/contracts/member-access.contract';
+import type { ChoicesQueryDto } from '../common/dto/choices-query.dto';
+import { PERMISSIONS } from '../shared/permissions';
 
 export interface DirectoryUser {
   id: string;
@@ -11,138 +22,67 @@ export interface DirectoryUser {
   language: LanguageCode;
 }
 
-export interface DirectoryRole {
-  id: string;
-  name: string;
-  isSystem: boolean;
-}
-
 const DEFAULT_LANGUAGE = 'es' as LanguageCode;
 
 /**
  * Who exists in the company, from the workflow's point of view: the people and roles a task can be
  * assigned to, and the language each person reads.
  *
- * It reads the identity tables through the shared `DataSource` rather than importing the users
- * module, the same way the approval notifications do — the engine needs names and ids, not the
- * identity domain's behaviour, and depending on its internals would couple two modules that the
- * boundary rules keep apart. Every query is scoped by membership in the company, so a user of
- * another tenant is never offered, validated or notified.
+ * Who is a member and what they hold here is `roles/contracts`' answer, the same one the session
+ * gives; this only puts it in the engine's words. It used to ask the identity tables itself, and
+ * counted a role held in ANOTHER company as a permission in this one (FU-31).
  */
 @Injectable()
 export class WorkflowDirectoryService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async users(organizationId: string, search?: string, ids?: readonly string[]): Promise<DirectoryUser[]> {
-    const params: unknown[] = [organizationId];
-    let filter = '';
-    if (search?.trim()) {
-      params.push(`%${search.trim().toLowerCase().replace(/[%_\\]/g, (c) => `\\${c}`)}%`);
-      filter += ` AND (lower(u."firstName" || ' ' || u."lastName") LIKE $${params.length} OR lower(u.email) LIKE $${params.length})`;
-    }
-    if (ids) {
-      if (ids.length === 0) return [];
-      params.push(ids);
-      filter += ` AND u.id = ANY($${params.length}::uuid[])`;
-    }
-    const rows: Array<{ id: string; first: string; last: string; email: string; language: string | null }> =
-      await this.dataSource.query(
-        `SELECT u.id, u."firstName" AS first, u."lastName" AS last, u.email, u.preferred_language AS language
-           FROM users u
-           JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-          WHERE u.status = 'ACTIVE'${filter}
-          ORDER BY u."firstName", u."lastName"
-          LIMIT 200`,
-        params,
-      );
-    return rows.map((row) => ({
-      id: row.id,
-      name: `${row.first ?? ''} ${row.last ?? ''}`.trim() || row.email,
-      email: row.email,
-      language: matchLanguage(row.language) ?? DEFAULT_LANGUAGE,
-    }));
+  /** These people, the ones who are still members. */
+  async users(organizationId: string, ids: readonly string[]): Promise<DirectoryUser[]> {
+    return (await loadMembers(this.dataSource, organizationId, { ids })).map(asDirectoryUser);
   }
 
-  async roles(organizationId: string): Promise<DirectoryRole[]> {
-    const rows: Array<{ id: string; name: string; is_system_role: boolean }> = await this.dataSource.query(
-      `SELECT r.id, r.name, r.is_system_role
-         FROM roles r
-        WHERE r.organization_id = $1
-        ORDER BY r.is_system_role DESC, r.name`,
-      [organizationId],
-    );
-    return rows.map((row) => ({ id: row.id, name: row.name, isSystem: row.is_system_role }));
+  /**
+   * The people a field offers. Who can answer a task travels with each one, so the field says «this
+   * person cannot answer tasks» at the moment of choosing rather than after the run stalls.
+   */
+  async people(organizationId: string, asked: Pick<ChoicesQueryDto, 'ids' | 'search' | 'limit'>): Promise<ChoicePage<PersonChoice>> {
+    const found = await loadMembers(this.dataSource, organizationId, asked.ids ? { ids: asked.ids } : { search: asked.search, limit: asked.limit + 1 });
+    const page = asked.ids ? found : found.slice(0, asked.limit);
+    return {
+      rows: page.map((member) => ({
+        id: member.id,
+        name: asDirectoryUser(member).name,
+        email: member.email,
+        canAct: hasPermission(member.permissions, [PERMISSIONS.WORKFLOW_TASK_ACT]),
+      })),
+      more: found.length > page.length,
+    };
+  }
+
+  /** The company's own roles, with what each holds and how many people hold it. */
+  roles(organizationId: string): Promise<CompanyRole[]> {
+    return loadCompanyRoles(this.dataSource, organizationId);
   }
 
   /** Active members holding a role, for notifying everyone a role-assigned task waits on. */
   async usersInRole(organizationId: string, roleId: string): Promise<DirectoryUser[]> {
-    const rows: Array<{ id: string; first: string; last: string; email: string; language: string | null }> =
-      await this.dataSource.query(
-        `SELECT u.id, u."firstName" AS first, u."lastName" AS last, u.email, u.preferred_language AS language
-           FROM users u
-           JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-           JOIN user_roles ur ON ur.user_id = u.id AND ur.role_id = $2
-          WHERE u.status = 'ACTIVE'
-          LIMIT 500`,
-        [organizationId, roleId],
-      );
-    return rows.map((row) => ({
-      id: row.id,
-      name: `${row.first ?? ''} ${row.last ?? ''}`.trim() || row.email,
-      email: row.email,
-      language: matchLanguage(row.language) ?? DEFAULT_LANGUAGE,
-    }));
+    return (await membersWithRole(this.dataSource, organizationId, roleId)).map(asDirectoryUser);
   }
 
   /** Display names for a set of user ids (inbox, timeline). Unknown ids are simply absent. */
   async names(organizationId: string, ids: Iterable<string | null | undefined>): Promise<Map<string, string>> {
     const unique = [...new Set([...ids].filter((id): id is string => !!id))];
-    const users = await this.users(organizationId, undefined, unique);
+    const users = await this.users(organizationId, unique);
     return new Map(users.map((user) => [user.id, user.name]));
   }
 
   async userIdSet(organizationId: string, ids: Iterable<string>): Promise<Set<string>> {
-    const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
-    return new Set((await this.users(organizationId, undefined, unique)).map((user) => user.id));
+    const unique = [...new Set(ids)].filter(isUuid);
+    return new Set((await this.users(organizationId, unique)).map((user) => user.id));
   }
 
-  async roleIdSet(organizationId: string): Promise<Set<string>> {
-    return new Set((await this.roles(organizationId)).map((role) => role.id));
-  }
-
-  async userIdsWithPermission(organizationId: string, permission: string): Promise<string[]> {
-    const rows: Array<{ id: string; permissions: string | null }> = await this.dataSource.query(
-      `SELECT DISTINCT u.id, r.permissions
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-         JOIN user_roles ur ON ur.user_id = u.id
-         JOIN roles r ON r.id = ur.role_id
-        WHERE u.status = 'ACTIVE'`,
-      [organizationId],
-    );
-    return [...new Set(rows.filter((row) => hasPermission(splitPermissions(row.permissions), [permission])).map((row) => row.id))];
-  }
-
-  /**
-   * The company's roles that hold a permission, each with how many active members it has.
-   *
-   * Uses the same matcher as the request guard (`*`, `module:*` wildcards), so «can this role
-   * answer a task» is answered here exactly as the API will answer it when the person tries.
-   */
-  async rolesWithPermission(organizationId: string, permission: string): Promise<Map<string, number>> {
-    const rows: Array<{ id: string; permissions: string | null; members: number }> = await this.dataSource.query(
-      `SELECT r.id, r.permissions,
-              (SELECT COUNT(*)::int FROM user_roles ur
-                 JOIN users u ON u.id = ur.user_id AND u.status = 'ACTIVE'
-                 JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-                WHERE ur.role_id = r.id) AS members
-         FROM roles r
-        WHERE r.organization_id = $1`,
-      [organizationId],
-    );
-    return new Map(
-      rows.filter((row) => hasPermission(splitPermissions(row.permissions), [permission])).map((row) => [row.id, Number(row.members)]),
-    );
+  async userIdsWithPermission(organizationId: string, permission: Permission): Promise<string[]> {
+    return (await membersWithPermission(this.dataSource, organizationId, permission)).map((member) => member.id);
   }
 
   /** A member's identity as the services see it: roles and effective permissions in this company. */
@@ -150,42 +90,24 @@ export class WorkflowDirectoryService {
     organizationId: string,
     userId: string,
   ): Promise<{ id: string; name: string; roleIds: string[]; permissions: string[] } | null> {
-    const [user] = await this.users(organizationId, undefined, [userId]);
-    if (!user) return null;
-    const rows: Array<{ id: string; permissions: string | null }> = await this.dataSource.query(
-      `SELECT r.id, r.permissions FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-        WHERE ur.user_id = $1 AND r.organization_id = $2`,
-      [userId, organizationId],
-    );
-    return {
-      id: user.id,
-      name: user.name,
-      roleIds: rows.map((row) => row.id),
-      permissions: [...new Set(rows.flatMap((row) => splitPermissions(row.permissions)))],
-    };
-  }
-
-  /** Active members per role, for every role of the company. */
-  async roleMemberCounts(organizationId: string): Promise<Map<string, number>> {
-    const rows: Array<{ id: string; members: number }> = await this.dataSource.query(
-      `SELECT r.id,
-              (SELECT COUNT(*)::int FROM user_roles ur
-                 JOIN users u ON u.id = ur.user_id AND u.status = 'ACTIVE'
-                 JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-                WHERE ur.role_id = r.id) AS members
-         FROM roles r
-        WHERE r.organization_id = $1`,
-      [organizationId],
-    );
-    return new Map(rows.map((row) => [row.id, Number(row.members)]));
+    const [member] = await loadMembers(this.dataSource, organizationId, { ids: [userId] });
+    if (!member) return null;
+    return { id: member.id, name: asDirectoryUser(member).name, roleIds: member.roleIds, permissions: member.permissions };
   }
 }
 
-function splitPermissions(raw: string | null): string[] {
-  return String(raw ?? '')
-    .split(',')
-    .map((permission) => permission.trim())
-    .filter(Boolean);
+/** Whether a role may do something, on the matcher the request guard uses (`*`, `module:*`). */
+export function roleHolds(role: Pick<CompanyRole, 'permissions'>, permission: Permission): boolean {
+  return hasPermission(role.permissions, [permission]);
+}
+
+function asDirectoryUser(member: CompanyMember): DirectoryUser {
+  return {
+    id: member.id,
+    name: `${member.firstName} ${member.lastName}`.trim() || member.email,
+    email: member.email,
+    language: matchLanguage(member.language) ?? DEFAULT_LANGUAGE,
+  };
 }
 
 /**

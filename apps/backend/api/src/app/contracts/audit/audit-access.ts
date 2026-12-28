@@ -1,5 +1,6 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor, SetMetadata, UseInterceptors, applyDecorators } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { AuditedRecord } from '@virtex/shared/types';
 import { Observable, concatMap, from, map } from 'rxjs';
 import { AccessAuditPort } from './access-audit.contract';
 
@@ -7,7 +8,7 @@ const AUDIT_ACCESS_KEY = 'virtex:audit-access';
 
 export interface AuditAccessOptions {
   /** What was looked at, as the audit trail names it: `general_ledger`, `report_606`, `payroll`. */
-  entity: string;
+  entity: AuditedRecord;
   /** `READ` for looking at it in the product; `EXPORT` for taking a copy away. */
   action: 'READ' | 'EXPORT';
   /**

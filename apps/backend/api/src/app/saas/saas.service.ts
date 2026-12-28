@@ -10,35 +10,45 @@ import { PlanLimit, LimitType } from './entities/plan-limit.entity';
 import { PlanFeature } from './entities/plan-feature.entity';
 import { UsageMetric } from './entities/usage-metric.entity';
 import { Organization } from '../organizations/entities/organization.entity';
-import { ConfigService } from '@nestjs/config';
 import { SaasResource } from './enums/saas-resource.enum';
-import { QuotaPeriod } from './enums/quota-period.enum';
-import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, saasBaseCurrency, type PlanConfig, type SaasFeatureKey } from './saas.config';
-import type { BillingPeriod } from './enums/billing-period.enum';
+import { processEnvironment } from '../config/environment';
+import { SAAS_FEATURE_KEYS, SAAS_PLANS, type PlanConfig, type SaasFeatureKey } from './saas.config';
 import {
   SaasLimitReachedException,
   SaasFeatureNotEnabledException,
   SaasNoPlanException,
 } from './exceptions/saas-exception';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, type DomainEvent } from '../common/events/domain-event';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import { PLAN_LIMIT_NEAR, PLAN_LIMIT_REACHED, type PlanLimitEvent } from './events/billing.events';
+import { DAY_MS } from '@virtex/shared/formats';
+import { BillingPeriod, QuotaPeriod } from '@virtex/shared/types';
 import { UsageMetricRepository } from './repositories/usage-metric.repository';
 import { MetricsService } from '../metrics/metrics.service';
 import { SaasCacheKeyFactory } from './utils/saas-cache-key.factory';
 import { knownMarket } from '../markets';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import type { ResourceQuota } from './contracts/entitlements.contract';
+import { withTenant } from '../shared/tenancy/tenant-job';
+import { unitsPerOne } from './contracts/billed-units';
 
 /** One row of the usage report: a metered quota, or a capability the plan includes or not. */
 export type UsageRow =
   | { resource: string; type: 'numeric'; used: number; limit: number; isUnlimited: boolean; period: QuotaPeriod }
   | { resource: string; type: 'boolean'; isEnabled: boolean; used: null; limit: null };
 
+/** From this share of a limit on, whoever manages the subscription is warned. */
+const NEAR_THE_LIMIT = 0.8;
+
+const LIMIT_NOTICE_EVERY_MS = DAY_MS;
+
 @Injectable()
 export class SaasService implements OnModuleInit {
   private readonly logger = new Logger(SaasService.name);
 
   /** Effectively "never" for the monotonically increasing cache-generation counter. */
-  private static readonly CACHE_GENERATION_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+  private static readonly CACHE_GENERATION_TTL_MS = 10 * 365 * DAY_MS;
 
   constructor(
     @InjectRepository(Plan) private planRepository: Repository<Plan>,
@@ -46,13 +56,13 @@ export class SaasService implements OnModuleInit {
     @InjectRepository(PlanFeature) private featureRepository: Repository<PlanFeature>,
     @InjectRepository(Organization) private orgRepository: Repository<Organization>,
     @InjectRepository(UsageMetric) private usageRepository: Repository<UsageMetric>,
-    private configService: ConfigService,
     private eventEmitter: EventEmitter2,
     private usageMetricRepository: UsageMetricRepository,
     private dataSource: DataSource,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private metricsService: MetricsService,
     private userCacheService: UserCacheService,
+    private afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -89,12 +99,13 @@ export class SaasService implements OnModuleInit {
       );
     }
 
+    const environment = processEnvironment();
     for (const pConfig of SAAS_PLANS) {
-        const monthlyPriceId = process.env[pConfig.monthlyPriceIdVar];
+        const monthlyPriceId = environment.get(pConfig.monthlyPriceIdVar);
         // Annual billing is offered only where a Stripe Price exists for it. Absent, the plan is
         // monthly-only and the client never shows the option — rather than showing a toggle that
         // fails at checkout.
-        const annualPriceId = process.env[pConfig.annualPriceIdVar];
+        const annualPriceId = environment.get(pConfig.annualPriceIdVar);
 
         // 10/10 Improvement: Use upsert for atomic plan creation/update
         await this.planRepository.upsert(
@@ -233,7 +244,7 @@ export class SaasService implements OnModuleInit {
         // currency and billing in dollars.
         annualPrice: plan.annualPriceId ? (annualPrice ?? null) : null,
         annualBillingAvailable: Boolean(plan.annualPriceId && annualPrice !== undefined),
-        minorUnits: minorUnitFactor(currency),
+        minorUnits: unitsPerOne(currency),
       };
     });
   }
@@ -260,7 +271,7 @@ export class SaasService implements OnModuleInit {
 
   /** The platform's base currency: what a market with no local price is quoted and charged in. */
   static baseCurrency(): string {
-    return saasBaseCurrency();
+    return processEnvironment().get('SAAS_BASE_CURRENCY');
   }
 
   /** The configured amount for a plan in a currency, in that currency's minor units. */
@@ -453,9 +464,9 @@ export class SaasService implements OnModuleInit {
             this.logger.warn(`Could not invalidate the limit cache: ${(e as Error).message}`);
         }
         if (!isUnlimited && limitDef.limit > 0) {
-            const percentage = result.count / limitDef.limit;
-            if (percentage >= 0.8 && percentage < 1.0) {
-                this.emitLimitWarningEvent(organizationId, resource, result.count, limitDef.limit, percentage);
+            const share = result.count / limitDef.limit;
+            if (share >= NEAR_THE_LIMIT && share < 1.0) {
+                await this.tellAfterCommit(manager, PLAN_LIMIT_NEAR, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
             }
         }
     }
@@ -464,11 +475,12 @@ export class SaasService implements OnModuleInit {
         // Ensure cache is blocked
         await this.cacheManager.set(cacheKey, false, 5 * 60 * 1000);
         this.metricsService.limitHitCounter.labels(resource).inc();
-        this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+        // Now, not after a commit: what was refused never commits.
+        await this.tellOfLimit(PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
         throw new SaasLimitReachedException(resource);
     } else {
         if (allowOverage && !isUnlimited && result.count > limitDef.limit) {
-            this.emitLimitReachedEvent(organizationId, resource, result.count, limitDef.limit);
+            await this.tellAfterCommit(manager, PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: result.count, limit: limitDef.limit });
         }
     }
   }
@@ -490,6 +502,12 @@ export class SaasService implements OnModuleInit {
    * rather than at TTL expiry. Keyed without it, an upgrade left the customer refused for up to a
    * minute after paying. One entry per company rather than one per feature: the session needs all
    * of them on every load.
+   *
+   * Read with `withTenant`: the session is described after its handler answered
+   * (`PlanFeaturesInterceptor`), when the request's connection is already back in the pool. Read
+   * through that connection the lookup failed whenever the answer was not cached, so a minute after
+   * signing in a reload named no feature at all: the company's paid windows left its menu and their
+   * addresses answered «access denied», to its own owner.
    */
   async features(organizationId: string): Promise<SaasFeatureKey[]> {
     const version = (await this.cacheManager.get<number>(SaasCacheKeyFactory.limitVersion(organizationId))) || 0;
@@ -497,10 +515,12 @@ export class SaasService implements OnModuleInit {
     const cached = await this.cacheManager.get<SaasFeatureKey[]>(cacheKey);
     if (Array.isArray(cached)) return cached;
 
-    const org = await this.orgRepository.findOne({
-      where: { id: organizationId },
-      relations: ['plan', 'plan.features'],
-    });
+    const org = await withTenant(this.dataSource, organizationId, () =>
+      this.orgRepository.findOne({
+        where: { id: organizationId },
+        relations: ['plan', 'plan.features'],
+      }),
+    );
     const granted = new Set((org?.plan?.features ?? []).filter((feature) => feature.isEnabled).map((feature) => feature.featureKey));
     const features = SAAS_FEATURE_KEYS.filter((key) => granted.has(key));
 
@@ -552,17 +572,23 @@ export class SaasService implements OnModuleInit {
 
     const after = existing + increment;
     if (after > limitDef.limit) {
-      this.emitLimitReachedEvent(organizationId, resource, existing, limitDef.limit);
       if (!limitDef.allowOverage) {
         this.metricsService.limitHitCounter.labels(resource).inc();
+        // Now, not after a commit: what was refused never commits.
+        await this.tellOfLimit(PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: existing, limit: limitDef.limit });
         throw new SaasLimitReachedException(resource);
       }
+      await this.tellAfterCommit(manager, PLAN_LIMIT_REACHED, { organizationId, resource, currentUsage: after, limit: limitDef.limit });
       return;
     }
-    const percentage = after / limitDef.limit;
-    if (percentage >= 0.8) {
-      this.emitLimitWarningEvent(organizationId, resource, after, limitDef.limit, percentage);
+    if (after / limitDef.limit >= NEAR_THE_LIMIT) {
+      await this.tellAfterCommit(manager, PLAN_LIMIT_NEAR, { organizationId, resource, currentUsage: after, limit: limitDef.limit });
     }
+  }
+
+  /** Once the operation that used it is in the database: a preview, always rolled back, uses nothing. */
+  private tellAfterCommit(manager: EntityManager, event: DomainEvent<PlanLimitEvent>, usage: PlanLimitEvent): Promise<void> {
+    return this.afterCommit.runAfterCommit(manager, event.name, () => this.tellOfLimit(event, usage));
   }
 
   /** How many of a lifetime resource exist, counted on `runner`; `null` when there is no source. */
@@ -690,7 +716,7 @@ export class SaasService implements OnModuleInit {
   async quota(organizationId: string, resource: SaasResource): Promise<ResourceQuota | null> {
     const row = (await this.getUsage(organizationId)).find(
       (entry) => entry.resource === resource && entry.type === 'numeric',
-    ) as { used: number; limit: number; isUnlimited: boolean; period: string } | undefined;
+    ) as { used: number; limit: number; isUnlimited: boolean; period: QuotaPeriod } | undefined;
     if (!row) return null;
     return {
       used: Number(row.used ?? 0),
@@ -765,34 +791,21 @@ export class SaasService implements OnModuleInit {
     return canProceed;
   }
 
-  private emitLimitReachedEvent(organizationId: string, resource: SaasResource, currentUsage: number, limit: number) {
-      this.eventEmitter.emit('saas.limit_reached', {
-          organizationId,
-          resource,
-          currentUsage,
-          limit,
-          timestamp: new Date()
-      });
-  }
-
-  private emitLimitWarningEvent(organizationId: string, resource: SaasResource, currentUsage: number, limit: number, percentage: number) {
-      const cacheKey = SaasCacheKeyFactory.warningDebounce(organizationId, resource);
-      this.cacheManager.get(cacheKey).then(lastWarning => {
-          if (!lastWarning) {
-              this.eventEmitter.emit('saas.limit_warning', {
-                  organizationId,
-                  resource,
-                  currentUsage,
-                  limit,
-                  percentage,
-                  timestamp: new Date()
-              });
-              this.cacheManager.set(cacheKey, '1', 24 * 60 * 60 * 1000).catch(err =>
-                  this.logger.error(`Failed to set debounce cache for warning: ${err.message}`)
-              );
-          }
-      }).catch(err => {
-          this.logger.error(`Error checking debounce cache for warning: ${err.message}`);
-      });
+  /**
+   * Tells whoever manages the subscription, once a day for each limit.
+   *
+   * Only the warning was held back. «You have reached the limit» went out, with its e-mail, for every
+   * operation refused and for every one charged beyond the limit: a busy till sent dozens a day.
+   */
+  private async tellOfLimit(event: DomainEvent<PlanLimitEvent>, usage: PlanLimitEvent): Promise<void> {
+      const key = SaasCacheKeyFactory.limitNotice(event.name, usage.organizationId, usage.resource, usage.limit);
+      try {
+          if (await this.cacheManager.get(key)) return;
+          await this.cacheManager.set(key, '1', LIMIT_NOTICE_EVERY_MS);
+      } catch (error) {
+          // Told twice rather than not at all.
+          this.logger.warn(`Could not hold back a repeated limit notice: ${(error as Error).message}`);
+      }
+      announce(this.eventEmitter, event, usage);
   }
 }

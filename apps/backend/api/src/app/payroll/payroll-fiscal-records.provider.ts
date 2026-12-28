@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Repository } from 'typeorm';
+import { PayrollRunStatus, PayrollRunType, PayslipLineKind } from '@virtex/shared/types';
 import {
   PayrollFiscalEvent,
   PayrollFiscalPayslip,
@@ -11,9 +12,8 @@ import {
 import { PayrollFiscalRecordsRegistry } from '../contracts/fiscal-records/payroll-fiscal-records.registry';
 import { Employee } from '../hcm/entities/employee.entity';
 import { EmployeeCompensation } from '../hcm/entities/employee-compensation.entity';
-import { PayrollRun, PayrollRunStatus, PayrollRunType } from './entities/payroll-run.entity';
+import { PayrollRun } from './entities/payroll-run.entity';
 import { Payslip } from './entities/payslip.entity';
-import { PayslipLineKind } from './entities/payslip-line.entity';
 import { PayrollConcept } from './entities/payroll-concept.entity';
 import { roundAmount } from '../common/money';
 

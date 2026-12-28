@@ -479,11 +479,6 @@
     "en": "The year could not be checked.",
     "pt": "Não foi possível verificar o exercício."
   },
-  "accounting.annual_close.loading": {
-    "es": "Comprobando el ejercicio…",
-    "en": "Checking the year…",
-    "pt": "Verificando o exercício…"
-  },
   "accounting.annual_close.no_years": {
     "es": "Aún no hay ejercicios fiscales. Se crean al configurar el calendario contable.",
     "en": "There are no fiscal years yet. They are created when the accounting calendar is set up.",
@@ -1468,7 +1463,7 @@
   "accounting.journal_entry_form.entry_created": {
     "es": "Asiento contable creado.",
     "en": "Journal entry created.",
-    "pt": "Lançamento contabilístico criado."
+    "pt": "Lançamento contábil criado."
   },
   "accounting.journal_entry_form.entry_modified_original_reversed_new_one": {
     "es": "Asiento modificado: se reversó el original y se contabilizó el nuevo.",
@@ -1508,7 +1503,7 @@
   "accounting.journal_entry_form.ledgers_load_failed": {
     "es": "No pudimos cargar los libros contables.",
     "en": "We could not load the ledgers.",
-    "pt": "Não foi possível carregar os livros contabilísticos."
+    "pt": "Não foi possível carregar os livros contábeis."
   },
   "accounting.journal_entry_form.line_both_sides": {
     "es": "Cada línea lleva un débito o un crédito, no ambos. Revisa la(s) línea(s) {{lines}}.",
@@ -2400,6 +2395,11 @@
     "en": "Bank reconciliation",
     "pt": "Conciliação bancária"
   },
+  "accounting.reconciliation.blocked_reconciled": {
+    "es": "El estado de cuenta ya está conciliado. Reábrelo primero.",
+    "en": "The statement is already reconciled. Reopen it first.",
+    "pt": "O extrato já está conciliado. Reabra-o primeiro."
+  },
   "accounting.reconciliation.calibration": {
     "es": "Umbral calibrado: {{score}}. Se mantuvo el {{precision}} de {{samples}} conciliaciones automáticas.",
     "en": "Calibrated threshold: {{score}}. {{precision}} of {{samples}} automatic matches were kept.",
@@ -2424,6 +2424,26 @@
     "es": "Selecciona una cuenta bancaria",
     "en": "Choose a bank account",
     "pt": "Escolha uma conta bancária"
+  },
+  "accounting.reconciliation.close_needs_balance": {
+    "es": "El banco y los libros todavía no cuadran.",
+    "en": "The bank and the books do not agree yet.",
+    "pt": "O banco e os livros ainda não conferem."
+  },
+  "accounting.reconciliation.close_needs_consistent": {
+    "es": "Los movimientos del estado de cuenta no suman su saldo final.",
+    "en": "The statement’s movements do not add up to its closing balance.",
+    "pt": "Os movimentos do extrato não somam o seu saldo final."
+  },
+  "accounting.reconciliation.close_needs_matches": {
+    "es": "Movimientos sin conciliar ni apartar: {{count}}.",
+    "en": "Movements neither matched nor set aside: {{count}}.",
+    "pt": "Movimentos sem conciliar nem separar: {{count}}."
+  },
+  "accounting.reconciliation.close_needs_summary": {
+    "es": "Todavía no se ha calculado el cuadre.",
+    "en": "The balance has not been calculated yet.",
+    "pt": "A conferência ainda não foi calculada."
   },
   "accounting.reconciliation.close_reconciliation": {
     "es": "Cerrar conciliación",
@@ -2683,7 +2703,7 @@
   "accounting.reconciliation.paused_hint": {
     "es": "Se deshicieron demasiadas conciliaciones automáticas de esta cuenta; ahora todo espera a una persona.",
     "en": "Too many automatic matches on this account were undone; everything now waits for a person.",
-    "pt": "Foram desfeitas demasiadas conciliações automáticas desta conta; agora tudo espera por uma pessoa."
+    "pt": "Foram desfeitas conciliações automáticas demais desta conta; agora tudo espera por uma pessoa."
   },
   "accounting.reconciliation.proof": {
     "es": "Cuadre",
@@ -2719,11 +2739,6 @@
     "es": "Reanudar",
     "en": "Resume",
     "pt": "Retomar"
-  },
-  "accounting.reconciliation.safe_applied": {
-    "es": "Se confirmaron {{count}} emparejamientos seguros. Cada uno se puede deshacer.",
-    "en": "{{count}} safe matches confirmed. Each one can be undone.",
-    "pt": "{{count}} conciliações seguras confirmadas. Cada uma pode ser desfeita."
   },
   "accounting.reconciliation.score": {
     "es": "Puntuación",

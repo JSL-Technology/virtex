@@ -7,7 +7,6 @@ import {
   Body,
   Patch,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
   Query,
@@ -15,17 +14,17 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
+import { AccountChoicesService } from './account-choices.service';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
+import { AccountChoicesQueryDto } from './dto/account-choices.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { BatchDeactivateAccountsDto } from './dto/batch-operations.dto';
 import { MergeAccountsDto, MergePreviewQueryDto } from './dto/merge-accounts.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
-import { clampLimit } from '../common/database/search-term';
 import { InModule } from '../shared/product-scope/product-scope';
 
 @InModule('contabilidad')
@@ -33,6 +32,7 @@ import { InModule } from '../shared/product-scope/product-scope';
 export class ChartOfAccountsController {
   constructor(
     private readonly chartOfAccountsService: ChartOfAccountsService,
+    private readonly choices: AccountChoicesService,
   ) {}
 
   @HasPermission(PERMISSIONS.CHART_OF_ACCOUNTS_CREATE)
@@ -47,18 +47,18 @@ export class ChartOfAccountsController {
     );
   }
 
-  /** El plan contable, acotado por `search` y limitado por `limit`. Ambos opcionales. */
+  /** El plan contable. */
   @HasPermission(PERMISSIONS.CHART_OF_ACCOUNTS_VIEW)
   @Get()
-  findAll(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('search') search?: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.chartOfAccountsService.findAllForOrg(user.organizationId, {
-      search,
-      limit: clampLimit(limit),
-    });
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.chartOfAccountsService.findAllForOrg(user.organizationId);
+  }
+
+  /** The accounts a field offers, for what the account is wanted for. */
+  @HasPermission(PERMISSIONS.CHART_OF_ACCOUNTS_VIEW)
+  @Get('choices')
+  chooseFrom(@Query() asked: AccountChoicesQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.choices.page(user.organizationId, asked);
   }
 
   @HasPermission(PERMISSIONS.CHART_OF_ACCOUNTS_VIEW)

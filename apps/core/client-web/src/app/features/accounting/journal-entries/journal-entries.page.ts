@@ -1,7 +1,5 @@
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
-import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -45,12 +43,9 @@ const PAGE_SIZE = 50;
   standalone: true,
   imports: [...VX_CONTEXT_MENU, ...VX_SORT, RowLinkDirective, CanOpenDirective, CommonModule, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxPagerComponent, VxBooksViewToggleComponent],
   templateUrl: './journal-entries.page.html',
-  styleUrls: ['./journal-entries.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalEntriesPage {
-  private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly entriesMenu: ListMenuConfig<JournalEntry> = {
     resource: 'journal-entries',

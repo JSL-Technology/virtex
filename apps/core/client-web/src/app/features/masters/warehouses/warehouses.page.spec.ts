@@ -65,11 +65,11 @@ describe('Warehouses', () => {
     http.expectOne(API).flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.error()).toBeTruthy();
+    expect(component['warehousesRead'].error()).toBeTruthy();
 
-    component.load();
+    component['warehousesRead'].load();
     flushList();
-    expect(component.error()).toBeNull();
+    expect(component['warehousesRead'].error()).toBeNull();
   });
 
   it('posts a new warehouse and reloads', () => {

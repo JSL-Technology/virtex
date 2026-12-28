@@ -44,7 +44,6 @@ export type VxTone = 'neutral' | 'draft' | 'ok' | 'warning' | 'danger' | 'info' 
   styleUrls: ['./badge.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-badge',
     '[class]': 'classes()',
     '[attr.title]': 'title() || null',
   },

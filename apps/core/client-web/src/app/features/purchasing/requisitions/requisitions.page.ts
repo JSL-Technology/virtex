@@ -1,26 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CheckCircle, LucideAngularModule, PlusCircle, RotateCcw, RotateCw, Send, ShoppingCart, XCircle } from 'lucide-angular';
+import { LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of, startWith, switchMap } from 'rxjs';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-  PurchasingService,
-} from '../../../core/api/purchasing.service';
+import { PurchaseRequisition, PurchasingService } from '../../../core/api/purchasing.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { rowSections } from '../../../shared/components/action-bar';
+import { purchaseRequisitionActions } from '../data/purchase-requisition.actions';
 
 /** Lo que significa cada estado de una solicitud. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<PurchaseRequisitionStatus, VxTone> = {
+const STATUS_TONE: Record<PurchaseRequisitionStatusValue, VxTone> = {
   DRAFT: 'draft',
   PENDING_APPROVAL: 'warning',
   APPROVED: 'ok',
@@ -42,12 +39,10 @@ const STATUS_TONE: Record<PurchaseRequisitionStatus, VxTone> = {
   standalone: true,
   imports: [...VX_CONTEXT_MENU, ...VX_SORT, RowLinkDirective, CanOpenDirective, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
   templateUrl: './requisitions.page.html',
-  styleUrls: ['./requisitions.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RequisitionsPage {
+export class RequisitionsPage implements OnInit {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly requisitionsMenu: ListMenuConfig<PurchaseRequisition> = {
     resource: 'purchase-requisitions',
@@ -55,24 +50,9 @@ export class RequisitionsPage {
     row: (ctx) => {
       const req = ctx.entity as PurchaseRequisition;
       const path = `/purchasing/requisitions/${req.id}/edit`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'submit', label: 'purchasing.requisitions.form.submit', icon: Send, permission: 'procurement:manage', visible: () => req.status === 'DRAFT', run: () => ask('submit') },
-            { id: 'approve', label: 'purchasing.requisitions.form.approve', icon: CheckCircle, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('approve') },
-            { id: 'convert', label: 'purchasing.requisitions.form.convert_to_order', icon: ShoppingCart, permission: 'procurement:manage', visible: () => req.status === 'APPROVED', run: () => ask('convert') },
-            { id: 'reopen', label: 'purchasing.requisitions.form.reopen', icon: RotateCcw, permission: 'procurement:manage', visible: () => ['REJECTED', 'PENDING_APPROVAL'].includes(req.status), run: () => ask('reopen') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'reject', label: 'purchasing.requisitions.form.reject', icon: XCircle, danger: true, permission: 'procurement:approve', visible: () => req.status === 'PENDING_APPROVAL', run: () => ask('reject') },
-          ],
-        },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.refresh() }] },
+        ...rowSections(purchaseRequisitionActions(req, (action) => this.menuIntents.request(path, action))),
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.requisitionsRead.load() }] },
       ];
     },
   };
@@ -84,25 +64,14 @@ export class RequisitionsPage {
 
   protected readonly PlusCircleIcon = PlusCircle;
 
-  /** Bumped to ask again — the row menu's «Refrescar». */
-  private readonly refreshTick = signal(0);
+  protected readonly requisitionsRead = refreshable(() => this.purchasing.listRequisitions());
+  readonly requisitions = computed<PurchaseRequisition[]>(() => this.requisitionsRead.value()?.rows ?? []);
 
-  refresh(): void {
-    this.refreshTick.update((tick) => tick + 1);
+  ngOnInit(): void {
+    this.requisitionsRead.load();
   }
 
-  private readonly page = toSignal(
-    toObservable(this.refreshTick).pipe(
-      switchMap(() => this.purchasing.listRequisitions().pipe(catchError(() => of(null)), startWith(undefined))),
-    ),
-    { initialValue: undefined },
-  );
-
-  readonly requisitions = computed<PurchaseRequisition[]>(() => this.page()?.rows ?? []);
-  readonly loading = computed(() => this.page() === undefined);
-  readonly failed = computed(() => this.page() === null);
-
-  statusTone(status: PurchaseRequisitionStatus): VxTone {
+  statusTone(status: PurchaseRequisitionStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 

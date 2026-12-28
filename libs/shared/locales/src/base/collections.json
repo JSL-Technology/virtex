@@ -115,9 +115,14 @@
     "pt": "Redigindo…"
   },
   "collections.days_overdue": {
-    "es": "{{days}} días vencida",
-    "en": "{{days}} days overdue",
-    "pt": "{{days}} dias vencida"
+    "es": "{{count}} días vencida",
+    "en": "{{count}} days overdue",
+    "pt": "{{count}} dias vencida"
+  },
+  "collections.days_overdue_one": {
+    "es": "{{count}} día vencida",
+    "en": "{{count}} day overdue",
+    "pt": "{{count}} dia vencida"
   },
   "collections.detail_label": {
     "es": "Cobranza de la factura {{number}}",
@@ -213,6 +218,11 @@
     "es": "Por cobrar ({{count}} facturas)",
     "en": "Receivable ({{count}} invoices)",
     "pt": "A receber ({{count}} faturas)"
+  },
+  "collections.kpi.open_one": {
+    "es": "Por cobrar (una factura)",
+    "en": "Receivable (one invoice)",
+    "pt": "A receber (uma fatura)"
   },
   "collections.kpi.overdue": {
     "es": "Vencido",

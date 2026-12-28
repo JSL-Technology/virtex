@@ -86,7 +86,7 @@ Angular client-web ─►│ ai/  ai-gateway · forecasting · anomalies · prod
 
 Es el **único** punto del sistema que llama a un LLM o a un servicio de embeddings.
 
-- **SDK oficial `@anthropic-ai/sdk`.** La clave `ANTHROPIC_API_KEY` se valida en `config/env.validation.ts` y es obligatoria en producción si la IA está activa. Nunca llega al navegador.
+- **SDK oficial `@anthropic-ai/sdk`.** La clave `ANTHROPIC_API_KEY` se valida en `config/variables/ai.variables.ts` y es obligatoria en producción si la IA está activa. Nunca llega al navegador.
 - **Ruteo por función.** `ai/gateway/ai-models.ts` define para cada función su modelo, su `effort`, su `max_tokens`, su timeout y su fallback. Cambiar de modelo es configuración, no código.
 - **Resiliencia:**
   - reintentos del SDK con backoff y circuit breaker con `opossum` (ya instalado);
@@ -267,7 +267,7 @@ La gobernanza (auditoría, presupuestos, modo degradado, evaluaciones) se constr
    - `embeddings/` (Voyage + pgvector);
    - `product-vision/` (endpoint `POST /ai/products/from-image`);
    - `forecasting/` y `anomalies/` (encolado, lectura de resultados, feedback);
-   - registro en `app.module.ts`, `queue-catalogue.ts`, `SAAS_FEATURE_KEYS`, `env.validation.ts` y `.env.example`.
+   - registro en `app.module.ts`, `queue-catalogue.ts`, `SAAS_FEATURE_KEYS`, `config/variables/` (de donde sale `.env.example`).
 3. `apps/ai-engine/` (Python 3.12, `uv`, Dockerfile, pytest):
    - `worker.py` (consumidor BullMQ);
    - `db.py` (sesión por empresa con `SET LOCAL`);

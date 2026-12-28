@@ -6,7 +6,6 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -43,6 +42,8 @@ import {
   UpsertReferenceDto,
 } from './dto/upsert-parameters.dto';
 import { InModule } from '../shared/product-scope/product-scope';
+import { PayrollParametersQueryDto } from './dto/payroll-parameters-query.dto';
+import { CountryQueryDto } from '../common/dto/country.dto';
 
 /**
  * The payroll HTTP surface.
@@ -242,8 +243,7 @@ export class PayrollController {
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
   async resolvedParameters(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('country') country?: string,
-    @Query('on') on?: string,
+    @Query() { country, on }: PayrollParametersQueryDto,
   ) {
     const resolved = country ?? (await this.tenantCountry.resolve(user.organizationId));
     // In force on the country's today: a statutory change on the 1st applies from its midnight, not the server's.
@@ -254,7 +254,7 @@ export class PayrollController {
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
   async listContributions(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('country') country?: string,
+    @Query() { country }: CountryQueryDto,
   ) {
     return this.parametersAdmin.listContributions(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
@@ -265,7 +265,7 @@ export class PayrollController {
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
   async listContributionConcepts(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('country') country?: string,
+    @Query() { country }: CountryQueryDto,
   ) {
     return this.parametersAdmin.listConcepts(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
@@ -276,7 +276,7 @@ export class PayrollController {
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
   async listReferences(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('country') country?: string,
+    @Query() { country }: CountryQueryDto,
   ) {
     return this.parametersAdmin.listReferences(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),
@@ -287,7 +287,7 @@ export class PayrollController {
   @HasPermission(PERMISSIONS.PAYROLL_VIEW)
   async listBrackets(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('country') country?: string,
+    @Query() { country }: CountryQueryDto,
   ) {
     return this.parametersAdmin.listBrackets(
       country ?? (await this.tenantCountry.resolve(user.organizationId)),

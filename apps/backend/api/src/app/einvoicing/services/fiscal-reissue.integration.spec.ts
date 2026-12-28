@@ -1,8 +1,9 @@
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionService, visibleSubmission } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalRejectionService } from './fiscal-rejection.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { REISSUED_COUNTS } from '../../database/migrations/support/fiscal-attempts-1790132650000';

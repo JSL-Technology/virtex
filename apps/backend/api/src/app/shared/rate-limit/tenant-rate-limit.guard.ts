@@ -49,7 +49,7 @@ export class TenantRateLimitGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<{ user?: { id?: string; organizationId?: string } }>();
     const userId = request.user?.id;
     const organizationId = request.user?.organizationId;
-    if (!userId || !organizationId) throw new TooManyRequestsError('common.rate_limited', { seconds: 60 });
+    if (!userId || !organizationId) throw new TooManyRequestsError('common.rate_limited', { count: 60 });
 
     const checks: Array<[string, RateWindow]> = [
       [`tenant-rl:${options.bucket}:user:${organizationId}:${userId}`, options.perUser],
@@ -58,7 +58,7 @@ export class TenantRateLimitGuard implements CanActivate {
     for (const [key, window] of checks) {
       const record = await this.storage.increment(key, window.ttl, window.limit, 0, options.bucket);
       if (record.totalHits > window.limit) {
-        throw new TooManyRequestsError('common.rate_limited', { seconds: Math.max(1, Math.ceil(record.timeToExpire)) });
+        throw new TooManyRequestsError('common.rate_limited', { count: Math.max(1, Math.ceil(record.timeToExpire)) });
       }
     }
     return true;

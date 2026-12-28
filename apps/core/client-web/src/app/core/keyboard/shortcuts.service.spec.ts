@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ShortcutsService } from './shortcuts.service';
+import { OpenableScreens } from '../modules/openable-screens.service';
 import { PlatformService } from '../platform/platform.service';
 import { KeyChord, SHORTCUT_DEFINITIONS } from './keyboard-shortcuts';
 import { DesktopWindowService } from '../windows/desktop-window.service';
@@ -16,17 +17,42 @@ function keydown(init: Partial<KeyboardEvent> & { code: string }): KeyboardEvent
   } as KeyboardEvent;
 }
 
+/** A person who can open every screen: what these cases are about is the keys. */
+const everyScreen = { provide: OpenableScreens, useValue: { canOpen: () => true } };
+
 describe('ShortcutsService', () => {
   let service: ShortcutsService;
+  let canOpen: jest.Mock;
 
   beforeEach(() => {
+    canOpen = jest.fn(() => true);
     localStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       // Pin the platform so the test is deterministic: off a Mac, `mod` is Ctrl.
-      providers: [{ provide: PlatformService, useValue: { isMac: () => false } }],
+      providers: [
+        { provide: PlatformService, useValue: { isMac: () => false } },
+        { provide: OpenableScreens, useValue: { canOpen: (route: string) => canOpen(route) } },
+      ],
     });
     service = TestBed.inject(ShortcutsService);
+  });
+
+  // The «create» button opened an empty menu for whoever only consults (auditoría V-06).
+  it('offers nothing to create, and answers to no such key, when the person can open none of those screens', () => {
+    canOpen.mockReturnValue(false);
+    expect(service.createMenu()).toEqual([]);
+    expect(service.matchCreate(keydown({ altKey: true, shiftKey: true, code: 'KeyI' }))).toBeNull();
+    const groups = service.groups();
+    expect(groups.map((group) => group.id)).not.toContain('create');
+    expect(groups.length).toBeGreaterThan(0);
+  });
+
+  it('offers the ones they can', () => {
+    canOpen.mockImplementation((route: string) => route === '/quotes/new');
+    expect(service.createMenu().map((item) => item.route)).toEqual(['/quotes/new']);
+    expect(service.matchCreate(keydown({ altKey: true, shiftKey: true, code: 'KeyQ' }))?.id).toBe('create.quote');
+    expect(service.matchCreate(keydown({ altKey: true, shiftKey: true, code: 'KeyI' }))).toBeNull();
   });
 
   it('rebinds an editable shortcut, and the new chord is what matches', () => {
@@ -67,7 +93,7 @@ describe('ShortcutsService', () => {
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: PlatformService, useValue: { isMac: () => false } }],
+      providers: [everyScreen, { provide: PlatformService, useValue: { isMac: () => false } }],
     });
     const revived = TestBed.inject(ShortcutsService);
     expect(revived.matches(keydown({ ctrlKey: true, shiftKey: true, code: 'KeyK' }), 'tabs.close')).toBe(true);
@@ -87,6 +113,7 @@ describe('ShortcutsService — atajos seguros en el navegador', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        everyScreen,
         { provide: PlatformService, useValue: { isMac: () => false } },
         { provide: DesktopWindowService, useValue: { isDesktop: () => isDesktop } },
       ],

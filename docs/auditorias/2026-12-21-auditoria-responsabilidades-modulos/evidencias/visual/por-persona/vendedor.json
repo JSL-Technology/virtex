@@ -1,0 +1,163 @@
+{
+ "resumen": {
+  "pantallas_abiertas": 5,
+  "pantallas_con_error": 0,
+  "acciones_buscadas": 12,
+  "vistas_y_habilitadas": 7,
+  "pantallas_sin_documento_qa": [
+   "/invoices/:id/edit"
+  ]
+ },
+ "resultados": [
+  {
+   "ruta": "/inventory/categories",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Nueva categoría",
+     "llamada": "creating.set(!creating())",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Nueva categoría"
+    },
+    {
+     "etiqueta": "Editar",
+     "llamada": "editing.set(row.category.id)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Editar"
+    },
+    {
+     "etiqueta": "Retirar",
+     "llamada": "setActive(row.category, !row.category.isActive)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Retirar"
+    },
+    {
+     "etiqueta": "Eliminar",
+     "llamada": "remove(row.category)",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Eliminar"
+    }
+   ]
+  },
+  {
+   "ruta": "/inventory/products",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "",
+     "llamada": "/inventory/products/:x/edit",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "QA-33 Café molido 500 g"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 1,
+     "habilitadas": 1,
+     "texto": "Registrar cobro"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices/:id",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "(collectRequested)",
+     "llamada": "collect(inv)",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Anular por rechazo",
+     "llamada": "annulRejected(inv)",
+     "necesita": [
+      "invoices:void"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Registrar Track ID",
+     "llamada": "recordAuthorityHandle()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "Autorizar reenvío",
+     "llamada": "authorizeRetransmission()",
+     "necesita": [
+      "taxes:edit"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    }
+   ]
+  },
+  {
+   "ruta": "/overview",
+   "abierta": true,
+   "acciones": [
+    {
+     "etiqueta": "Registrar cobro",
+     "llamada": "/customer-receipts/new",
+     "necesita": [
+      "accounts_receivable:collect"
+     ],
+     "visibles": 0,
+     "habilitadas": 0,
+     "texto": ""
+    },
+    {
+     "etiqueta": "",
+     "llamada": "/inventory/products/:x/edit",
+     "necesita": [
+      "products:edit"
+     ],
+     "visibles": 2,
+     "habilitadas": 2,
+     "texto": "Producto «QA-33 Café molido 500 g» añadido al catálogo hace "
+    }
+   ]
+  }
+ ]
+}

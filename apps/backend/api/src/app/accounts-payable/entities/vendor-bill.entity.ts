@@ -9,6 +9,7 @@ import {
   VersionColumn,
   CreateDateColumn,
   UpdateDateColumn, Index, Check } from 'typeorm';
+import { BillMatchExceptionKind, VendorBillStatus } from '@virtex/shared/types';
 import { VendorBillLine } from './vendor-bill-line.entity';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
 import { Currency } from '../../currencies/entities/currency.entity';
@@ -18,25 +19,9 @@ import { numericTransformer, numericTransformerNotNull, numericTransformerWithDe
 import { PurchaseOrder } from '../../procurement/entities/purchase-order.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 
-export enum VendorBillStatus {
-  DRAFT = 'DRAFT',
-  PENDING_APPROVAL = 'PENDING_APPROVAL',
-  /**
-   * Held by the three-way match (audit 2026-11-07, CMP-01): it bills more than was received, or a
-   * price outside the tolerance of the order. Not posted and not payable until someone other than
-   * the submitter releases it with a reason.
-   */
-  ON_HOLD = 'ON_HOLD',
-  OPEN = 'OPEN',
-  PARTIALLY_PAID = 'PARTIALLY_PAID',
-  PAID = 'PAID',
-  VOID = 'VOID',
-  REJECTED = 'REJECTED',
-}
-
 /** One discrepancy between a bill line and its purchase-order line (CMP-01). */
 export interface MatchException {
-  kind: 'QUANTITY' | 'PRICE';
+  kind: BillMatchExceptionKind;
   purchaseOrderLineId: string;
   description: string;
   /** QUANTITY: billed vs received-and-not-yet-billed. PRICE: billed unit price vs the order's. */
@@ -46,6 +31,7 @@ export interface MatchException {
 
 @Index('IDX_vendor_bills_org_branch', ['organizationId', 'branchId'])
 @Index('IDX_vendor_bills_org_date', ['organizationId', 'date'])
+@Index('IDX_vendor_bills_org_status', ['organizationId', 'status'])
 // One live bill per supplier document number, in every country (AP-03). Voided and rejected bills
 // leave the index, so a document entered by mistake can be entered again correctly.
 @Index('UQ_vendor_bills_supplier_invoice', ['organizationId', 'vendorId', 'supplierInvoiceKey'], {

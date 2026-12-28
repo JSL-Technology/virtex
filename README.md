@@ -29,7 +29,7 @@ arranca sin `.env` y sin credenciales de terceros.
 ```bash
 # 1. Infraestructura (o usa tus propias instancias)
 docker run -d --name virtex-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
-docker run -d --name virtex-redis -p 6379:6379 redis:7
+docker run -d --name virtex-redis -p 6379:6379 redis:7.0
 docker exec virtex-db psql -U postgres -c 'CREATE DATABASE erp'
 
 # 2. Esquema (obligatorio: la API aborta al arrancar si las tablas no existen)
@@ -74,6 +74,8 @@ módulo a módulo del merge en [docs/MODULE_ANALYSIS.md](docs/MODULE_ANALYSIS.md
 Los valores por defecto de desarrollo coinciden exactamente con esos contenedores
 (`localhost:5432`, usuario y contraseña `postgres`, base `erp`). Si usas otros, ponlos en `.env`
 —`cp .env.example .env`— o expórtalos; cualquier variable definida gana sobre el valor por defecto.
+`.env.example` tiene todas las que existen, con para qué sirve cada una y su valor por defecto: sale de
+`apps/backend/api/src/app/config/variables/` con `npm run docs:environment`.
 
 **Si la consola del navegador muestra `ERR_CONNECTION_REFUSED` contra `localhost:3000`**, la API no
 está corriendo. El cliente en `:4200` la espera en `:3000` (`environment.apiUrl`); arráncala con
@@ -87,6 +89,7 @@ Qué queda desactivado sin credenciales, y cómo se nota:
 | --- | --- |
 | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_*` | El alta de pago responde `Este plan no está disponible para contratación en este momento.` en el paso de checkout. Login, sesiones, validación fiscal y el resto del ERP funcionan. |
 | `AWS_*`, `STORAGE_*` | Se usa `LocalStorageStrategy`: los archivos van a `tmp/storage` (o `STORAGE_LOCAL_DIR`), fuera de `public/` e ignorado por git, y nada sirve esa carpeta; fotos, logos y adjuntos se ven por enlaces que firma la API (`/storage/objects?key=…&expires=…&signature=…`). `AWS_S3_BUCKET_NAME` y `AWS_REGION` solo hacen falta con `STORAGE_DRIVER=s3`; fuera de desarrollo y pruebas el único driver es `s3` ([docs/DEPLOYMENT.md §4c](docs/DEPLOYMENT.md)). |
+| `MALWARE_SCANNER`, `CLAMD_*` | `MALWARE_SCANNER` vale `none` por defecto en desarrollo y pruebas: los archivos que se suben no se escanean, el registro de arranque lo advierte y `upload_scans_total` los cuenta como `not_scanned`. Para probar el escaneo real, levanta clamd (`docker compose -f docker-compose.test.yml --profile scanner up -d clamav`) y define `MALWARE_SCANNER=clamav` y `CLAMD_HOST=localhost`. Fuera de desarrollo y pruebas el escáner es obligatorio ([docs/DEPLOYMENT.md §4d](docs/DEPLOYMENT.md)). |
 | `RECAPTCHA_V3_SECRET_KEY` | `RECAPTCHA_DISABLED` vale `true` por defecto en desarrollo: el guard se salta y los DTO dejan de exigir `recaptchaToken`. Ponlo a `false` para probar el flujo real. |
 | `MAIL_*` | Los correos transaccionales se encolan igual y el worker reintenta hasta agotar los 5 intentos; el trabajo queda en la cola fallida de BullMQ, no se pierde, y ningún flujo de usuario se rompe por ello. |
 
@@ -94,7 +97,7 @@ En producción no hay nada de esto: con `NODE_ENV=production` el esquema de conf
 todos los secretos y credenciales al arrancar, y el proceso no acepta tráfico si falta alguno. Los
 valores generados de desarrollo son inalcanzables fuera de `development` y `test` —cualquier otro
 valor, incluido `staging` o `NODE_ENV` mal escrito, falla en el arranque—. Las dos reglas están
-fijadas en `apps/backend/api/src/app/config/env.validation.spec.ts`.
+fijadas en `apps/backend/api/src/app/config/variables.spec.ts`.
 
 ## Verificación
 

@@ -1,6 +1,8 @@
-import { normaliseRegionalFormat } from '@virtex/shared/types';
+import { isEmailAddress } from '@virtex/shared/formats';
+import { normaliseRegionalFormat, UserStatus, isOneOf } from '@virtex/shared/types';
+import { USER_SORT_COLUMNS } from './dto/list-users-query.dto';
 
-import { Injectable, Inject, forwardRef, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { AuthError } from '../auth/enums/auth-error.enum';
 import { UserProfilePort } from './ports/user-profile.port';
 import { SessionInvalidatorPort } from '../auth/ports/session-invalidator.port';
@@ -8,7 +10,6 @@ import { PasswordVerifierPort } from '../auth/ports/password-verifier.port';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { User } from './entities/user.entity/user.entity';
-import { UserStatus } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { InviteUserDto } from './entities/user.entity/invite-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -17,23 +18,23 @@ import { RequestEmailChangeDto, ConfirmEmailChangeDto } from './dto/email-change
 import { MailService } from '../mail/mail.service';
 import { RolesService } from '../roles/roles.service';
 import { Role } from '../roles/entities/role.entity';
-import * as crypto from 'crypto';
+import { companyAdministrators, isAdministrator } from '../roles/contracts/member-access.contract';
+import { permissionsIn, roleCountsHere, rolesIn } from '../roles/contracts/role-scope.contract';
 import { UserCacheService } from '../auth/modules/user-cache.service';
-import { PasswordService } from '../auth/services/password.service';
 import { UserSecurity } from './entities/user-security.entity';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { MembershipService } from '../organizations/services/membership.service';
 import { UserOrganization } from '../organizations/entities/user-organization.entity';
 import { AuthenticatedUser } from '../security/principal';
-import { hasPermission } from '@virtex/shared/util-auth';
-import { SessionService } from '../auth/services/session.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { saveIdentity, replaceRolesInOrganization } from './persistence/identity-writes';
-import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
+import { OrganizationInvitationsService, ORGANIZATION_INVITATION_TTL_MS } from './invitations/organization-invitations.service';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../i18n/localized.exception';
 import { LocalizedMessage } from '../i18n/localized-message';
+import { parseDuration } from '../config/duration';
+import { newToken, tokenDigest } from '../common/security/tokens';
+import { sameSecret } from '../common/security/digests';
 
 /** One row of a user's activity, as the administration screen renders it. */
 export interface UserActivityEntry {
@@ -45,6 +46,11 @@ export interface UserActivityEntry {
   ipAddress: string | null;
   details: Record<string, unknown> | null;
 }
+
+/** How long the link somebody receives because an administrator reset their password works: they were not waiting for it. */
+const RESET_BY_ADMINISTRATOR_LIFETIME = parseDuration('1h');
+/** How long the link that confirms a new e-mail address works. */
+const EMAIL_CHANGE_LIFETIME = parseDuration('15m');
 
 @Injectable()
 export class UsersService extends UserProfilePort {
@@ -59,7 +65,6 @@ export class UsersService extends UserProfilePort {
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     private readonly passwordService: PasswordVerifierPort,
-    private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
     private readonly dataSource: DataSource,
     private readonly sessionService: SessionInvalidatorPort,
@@ -216,7 +221,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .skip((page - 1) * pageSize)
@@ -244,14 +249,7 @@ export class UsersService extends UserProfilePort {
     }
 
     if (sortColumn && sortDirection) {
-      const allowedColumns = [
-        'firstName',
-        'lastName',
-        'email',
-        'status',
-        'createdAt',
-      ];
-      if (allowedColumns.includes(sortColumn)) {
+      if (isOneOf(USER_SORT_COLUMNS, sortColumn)) {
         queryBuilder.orderBy(`user.${sortColumn}`, sortDirection);
       }
     } else {
@@ -316,8 +314,8 @@ export class UsersService extends UserProfilePort {
       this.rolesService.assertCanAssignRole(actor, role);
 
       // Changing the role can strip administrative standing; make sure someone is left holding it.
-      const wasAdministrator = UsersService.isAdministrator(user);
-      const willBeAdministrator = UsersService.isAdministrator({ roles: [role] });
+      const wasAdministrator = isAdministrator(permissionsIn(user.roles, organizationId));
+      const willBeAdministrator = isAdministrator(role.permissions ?? []);
       if (wasAdministrator && !willBeAdministrator) {
         await this.assertOrganizationRetainsAdministrator(organizationId, id);
       }
@@ -340,19 +338,6 @@ export class UsersService extends UserProfilePort {
   }
 
   /**
-   * Permissions that together constitute administrative control of an organization: the ability
-   * to manage members and to rewrite the authorization graph.
-   */
-  private static readonly ADMIN_CAPABILITIES = ['users:edit', 'roles:edit'];
-
-  private static isAdministrator(user: Pick<User, 'roles'>): boolean {
-    const permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
-    return UsersService.ADMIN_CAPABILITIES.every((capability) =>
-      hasPermission(permissions, [capability]),
-    );
-  }
-
-  /**
    * Refuse any change that would leave an organization with no administrator.
    *
    * Nothing prevented this before: the last administrator could be deleted, blocked, or demoted
@@ -366,34 +351,8 @@ export class UsersService extends UserProfilePort {
     organizationId: string,
     excludeUserId: string,
   ): Promise<void> {
-    // Candidates are the tenant's MEMBERS, and only their roles IN this tenant count. Reading
-    // `users.organization_id` missed every administrator who had joined by invitation from
-    // another tenant, so the "last administrator" guard could refuse a legitimate change — or,
-    // worse, let the real last administrator be demoted because someone else's role in a
-    // different organization looked like administrative standing here.
-    const candidates = await this.userRepository
-      .createQueryBuilder('user')
-      .innerJoin(
-        UserOrganization,
-        'membership',
-        // A suspended member holds no standing here, so cannot be the administrator who is left.
-        'membership.user_id = user.id AND membership.organization_id = :organizationId AND membership.suspended_at IS NULL',
-        { organizationId },
-      )
-      .leftJoinAndSelect(
-        'user.roles',
-        'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
-        { organizationId },
-      )
-      .where('user.status = :status', { status: UserStatus.ACTIVE })
-      .getMany();
-
-    const remainingAdmins = candidates.filter(
-      (candidate) => candidate.id !== excludeUserId && UsersService.isAdministrator(candidate),
-    );
-
-    if (remainingAdmins.length === 0) {
+    const left = await companyAdministrators(this.userRepository.manager, organizationId, excludeUserId);
+    if (left.length === 0) {
       throw new ForbiddenError('users.would_leave_no_active_administrator');
     }
   }
@@ -447,7 +406,7 @@ export class UsersService extends UserProfilePort {
       throw new ForbiddenError('users.user_holding_system_role_cannot_deleted');
     }
 
-    if (UsersService.isAdministrator(user)) {
+    if (isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
@@ -511,7 +470,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -523,7 +482,7 @@ export class UsersService extends UserProfilePort {
 
     // The organization shown is the one the request is acting in, not the user's home tenant.
     user.organization = (await this.orgRepository.findOneBy({ id: organizationId })) ?? undefined;
-    user.permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
+    user.permissions = permissionsIn(user.roles, organizationId);
 
     return user;
   }
@@ -552,7 +511,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
+        roleCountsHere('role'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -561,7 +520,7 @@ export class UsersService extends UserProfilePort {
     if (!user) {
       throw new NotFoundError('users.user_id_not_found_your_organization', { id });
     }
-    user.permissions = [...new Set((user.roles ?? []).flatMap((role) => role.permissions ?? []))];
+    user.permissions = permissionsIn(user.roles, organizationId);
     await this.applyMembershipStatus([user], organizationId);
     return user;
   }
@@ -580,7 +539,7 @@ export class UsersService extends UserProfilePort {
       .leftJoinAndSelect(
         'user.roles',
         'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
+        roleCountsHere('roles'),
         { organizationId },
       )
       .where('user.id = :id', { id })
@@ -628,7 +587,7 @@ export class UsersService extends UserProfilePort {
     }
 
     // Losing ACTIVE means losing administrative standing.
-    if (status !== UserStatus.ACTIVE && UsersService.isAdministrator(user)) {
+    if (status !== UserStatus.ACTIVE && isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, id);
     }
 
@@ -670,17 +629,16 @@ export class UsersService extends UserProfilePort {
         user.security = new UserSecurity();
     }
 
-    const rawToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const { token: rawToken, digest: tokenHash } = newToken();
 
     user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + 3600000);
+    user.security.passwordResetExpires = new Date(Date.now() + RESET_BY_ADMINISTRATOR_LIFETIME);
 
     await saveIdentity(this.userRepository.manager, user);
     await this.userCacheService.clearUserSession(id);
 
     try {
-      await this.mailService.sendPasswordResetEmail(user, rawToken, '1h');
+      await this.mailService.sendPasswordResetEmail(user, rawToken, RESET_BY_ADMINISTRATOR_LIFETIME);
     } catch (error) {
       // H14 FIX: Do not log email in plain. Use structured logging without PII.
       this.logger.error(
@@ -745,13 +703,13 @@ export class UsersService extends UserProfilePort {
       throw new BadRequestError('users.email_change_could_not_completed');
     }
 
-    const raw = crypto.randomBytes(32).toString('hex');
-    user.security.emailChangeToken = crypto.createHash('sha256').update(raw).digest('hex');
+    const { token, digest } = newToken();
+    user.security.emailChangeToken = digest;
     user.security.emailChangeTarget = dto.newEmail;
-    user.security.emailChangeExpires = new Date(Date.now() + 15 * 60_000); // 15 min TTL
+    user.security.emailChangeExpires = new Date(Date.now() + EMAIL_CHANGE_LIFETIME);
     await saveIdentity(this.userRepository.manager, user);
 
-    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, raw, user.firstName);
+    await this.mailService.sendEmailChangeConfirmation(dto.newEmail, token, user.firstName, EMAIL_CHANGE_LIFETIME);
   }
 
   async confirmEmailChange(userId: string, dto: ConfirmEmailChangeDto): Promise<void> {
@@ -773,10 +731,7 @@ export class UsersService extends UserProfilePort {
       throw new BadRequestError('users.confirmation_link_has_expired_request_new');
     }
 
-    const tokenHash = crypto.createHash('sha256').update(dto.token).digest('hex');
-    const stored = Buffer.from(user.security.emailChangeToken);
-    const supplied = Buffer.from(tokenHash);
-    if (stored.length !== supplied.length || !crypto.timingSafeEqual(stored, supplied)) {
+    if (!sameSecret(tokenDigest(dto.token), user.security.emailChangeToken)) {
       throw new BadRequestError('users.invalid_confirmation_token');
     }
 
@@ -852,19 +807,18 @@ export class UsersService extends UserProfilePort {
       throw new ConflictError('users.invitation_not_pending', { email: user.email });
     }
     // Re-sending re-delegates the roles the invitation carries: the same limit as inviting.
-    for (const role of user.roles ?? []) this.rolesService.assertCanAssignRole(actor, role);
+    for (const role of rolesIn(user.roles, organizationId)) this.rolesService.assertCanAssignRole(actor, role);
 
-    const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7);
+    const { token, digest } = newToken();
+    const expiresAt = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
     await this.userRepository.update(
       { id: user.id, organizationId, status: UserStatus.PENDING },
       {
-        invitationToken: crypto.createHash('sha256').update(rawInvitationToken).digest('hex'),
+        invitationToken: digest,
         invitationTokenExpires: expiresAt,
       },
     );
-    await this.mailService.sendUserInvitation(user, rawInvitationToken);
+    await this.mailService.sendUserInvitation(user, token);
     return { email: user.email, expiresAt };
   }
 
@@ -945,10 +899,8 @@ export class UsersService extends UserProfilePort {
     // M-03 FIX: Persist only a SHA-256 hash of the invitation token (same approach as the
     // password-reset token). The raw token travels by email; a DB leak no longer allows
     // activating/taking over PENDING accounts.
-    const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
-    const invitationTokenHash = crypto.createHash('sha256').update(rawInvitationToken).digest('hex');
-    const tokenExpires = new Date();
-    tokenExpires.setDate(tokenExpires.getDate() + 7);
+    const { token: rawInvitationToken, digest: invitationTokenHash } = newToken();
+    const tokenExpires = new Date(Date.now() + ORGANIZATION_INVITATION_TTL_MS);
 
     const newUser = this.userRepository.create({
       firstName,
@@ -1057,8 +1009,7 @@ export class UsersService extends UserProfilePort {
     organizationId: string,
     actor: AuthenticatedUser,
   ): Promise<void> {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!newEmail || !emailRegex.test(newEmail)) {
+    if (!isEmailAddress(newEmail)) {
       throw new BadRequestError('users.invalid_email_format');
     }
 
@@ -1089,8 +1040,6 @@ export class UsersService extends UserProfilePort {
         `Could not notify the previous address of an administrative email change: ${(error as Error).message}`,
       );
     }
-
-    this.eventEmitter.emit('user.admin.email-changed', { userId, oldEmail, newEmail: normalized, organizationId });
   }
 
   /**
@@ -1106,12 +1055,7 @@ export class UsersService extends UserProfilePort {
     this.assertHomeOrganization(user, organizationId);
     this.assertActorOutranks(actor, user);
 
-    await this.sessionService.terminateAllSessions(userId);
-
-    this.eventEmitter.emit('user.force-logout', {
-      userId,
-      reason: 'Su sesión ha sido cerrada por un administrador.',
-    });
+    await this.sessionService.terminateAllSessions(userId, 'closed_by_administrator');
 
     return { messageKey: 'users.user_session_has_closed' };
   }
@@ -1127,7 +1071,7 @@ export class UsersService extends UserProfilePort {
     const user = await this.findMemberWithSecurity(userId, organizationId);
     this.assertActorOutranks(actor, user);
 
-    if (UsersService.isAdministrator(user)) {
+    if (isAdministrator(permissionsIn(user.roles, organizationId))) {
       await this.assertOrganizationRetainsAdministrator(organizationId, userId);
     }
 
@@ -1138,27 +1082,9 @@ export class UsersService extends UserProfilePort {
 
     user.status = UserStatus.BLOCKED;
     await saveIdentity(this.userRepository.manager, user);
-    await this.sessionService.terminateAllSessions(userId);
-
-    this.eventEmitter.emit('user.force-logout', {
-      userId,
-      reason:
-        'Su cuenta ha sido bloqueada y su sesión ha sido cerrada por un administrador.',
-    });
+    await this.sessionService.terminateAllSessions(userId, 'blocked_by_administrator');
 
     return { messageKey: 'users.user_has_blocked_their_session_closed' };
-  }
-
-  async setOnlineStatus(userId: string, isOnline: boolean): Promise<User> {
-    const user = await this.userRepository.findOneBy({ id: userId });
-    if (!user) {
-      throw new NotFoundError('users.user_not_found');
-    }
-    user.isOnline = isOnline;
-    await this.userRepository.update({ id: userId }, { isOnline });
-    const updatedUser = user;
-    this.eventEmitter.emit('user.status.changed', { userId, isOnline });
-    return updatedUser;
   }
 
   // --- Auth Abstraction Methods ---

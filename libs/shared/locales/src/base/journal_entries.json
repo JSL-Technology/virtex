@@ -297,7 +297,7 @@
   "journal_entries.line_currency_side_mismatch": {
     "es": "Una línea en {{currency}} tiene el importe en divisa del lado contrario a su importe contable.",
     "en": "A line in {{currency}} has its currency amount on the opposite side to its ledger amount.",
-    "pt": "Uma linha em {{currency}} tem o valor em divisa do lado oposto ao seu valor contabilístico."
+    "pt": "Uma linha em {{currency}} tem o valor em divisa do lado oposto ao seu valor contábil."
   },
   "journal_entries.line_line_carries_both_debit_credit": {
     "es": "La línea {{line}} tiene débito y crédito a la vez. Una línea afecta un solo lado.",

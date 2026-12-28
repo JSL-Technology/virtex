@@ -1,3 +1,4 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CustomersService } from './customers.service';
 
 /**
@@ -15,7 +16,7 @@ describe('CustomersService: who may assign a price list', () => {
     const save = jest.fn(async (value: object) => value);
     // The list is the tenant's: the ownership check counts one row. The edit is one transaction.
     const dataSource = { manager: { query: jest.fn(async () => [{ n: 1 }]) }, transaction: (work: (manager: object) => unknown) => work({ save, query: async () => [] }) };
-    const service = new CustomersService(repository as never, dataSource as never, {} as never, {} as never, {} as never);
+    const service = new CustomersService(repository as never, dataSource as never, {} as never, {} as never, {} as never, new EventEmitter2());
     return { service, save };
   };
 

@@ -1,5 +1,13 @@
 import { IsObject, IsOptional as IsOptionalField } from 'class-validator';
 import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  DATA_TRANSFER_FORMATS,
+  DATA_TRANSFER_MODES,
+  DataTransferFormat,
+  DataTransferKind,
+  DataTransferKindValue,
+  DataTransferMode,
+} from '@virtex/shared/types';
 import { JsonFormField } from '../../common/transformers/json-form-field.transformer';
 
 const DATASET_ID = /^[a-z][a-z0-9_-]{1,63}$/;
@@ -9,8 +17,8 @@ export class ExportRequestDto {
   @Matches(DATASET_ID)
   dataset: string;
 
-  @IsIn(['csv', 'xlsx'])
-  format: 'csv' | 'xlsx';
+  @IsIn(DATA_TRANSFER_FORMATS)
+  format: DataTransferFormat;
 }
 
 export class ImportQueryDto {
@@ -20,14 +28,14 @@ export class ImportQueryDto {
 
   /** `validate` runs every check and writes nothing. */
   @IsOptional()
-  @IsIn(['validate', 'commit'])
-  mode?: 'validate' | 'commit';
+  @IsIn(DATA_TRANSFER_MODES)
+  mode?: DataTransferMode;
 }
 
 export class RunsQueryDto {
   @IsOptional()
-  @IsIn(['EXPORT', 'IMPORT'])
-  kind?: 'EXPORT' | 'IMPORT';
+  @IsIn(Object.values(DataTransferKind))
+  kind?: DataTransferKindValue;
 }
 
 export class TemplateParamsDto {

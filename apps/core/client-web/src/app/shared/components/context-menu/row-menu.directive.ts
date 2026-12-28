@@ -1,4 +1,6 @@
-import { Directive, ElementRef, inject, input } from '@angular/core';
+import { Directive, ElementRef, computed, inject, input } from '@angular/core';
+import { AuthService } from '../../../core/services/auth';
+import { isOffered } from './menu-offer';
 import { ContextMenuService } from './context-menu.service';
 import { rowLinkOf, rowNavigationSections } from './row-navigation';
 import { screenActionSections } from './row-actions';
@@ -8,6 +10,9 @@ import { NavigationActionsService } from '../../../core/navigation/navigation-ac
 import { ListSelectionService } from './list-selection.service';
 import { TableMenuDirective } from './table-menu.directive';
 import { MenuContext, MenuSection } from './context-menu.types';
+
+/** The row is asked what it offers before anyone clicks: there is no event yet. */
+const ASKED_BY_NOBODY = new MouseEvent('contextmenu');
 
 /**
  * Da menú contextual a una fila `<tr appRowMenu="producto">`. Compañera de `appRowLink`.
@@ -39,15 +44,29 @@ export class RowMenuDirective<E = unknown> {
   private readonly menu = inject(ContextMenuService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly navigation = inject(NavigationActionsService, { optional: true });
+  private readonly auth = inject(AuthService);
+
+  /**
+   * Whether this row has anything of its own for the person looking. A row's ⋮ is drawn only then:
+   * whoever may only read the list was given a button that opened nothing (auditoría V-06).
+   */
+  readonly offers = computed(() => {
+    const entity = this.entity();
+    const context: MenuContext<E> = { kind: 'row', entity, selection: [entity], event: ASKED_BY_NOBODY };
+    return (this.table.config().row?.(context) ?? [])
+      .filter((section) => section.id !== 'list')
+      .some((section) => section.items.some((item) => isOffered(item, context, this.auth)));
+  });
 
   onPointer(event: MouseEvent): void {
     event.stopPropagation();
     this.open(event);
   }
 
-  onKeyboard(event: KeyboardEvent): void {
+  /** Angular types a key event with a modifier (`keydown.shift.F10`) as a plain `Event`. */
+  onKeyboard(event: Event): void {
     event.stopPropagation();
-    this.open(event);
+    this.open(event as KeyboardEvent);
   }
 
   open(event: MouseEvent | KeyboardEvent): void {

@@ -1,24 +1,25 @@
 
 import { Type } from 'class-transformer';
-import { VendorBillLineNature } from '../entities/vendor-bill-line.entity';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   IsObject,
   MaxLength,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { VendorBillLineNature } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 class CreateVendorBillLineDto {
   @IsString()
@@ -26,12 +27,31 @@ class CreateVendorBillLineDto {
   product: string; 
 
   /** Up to six decimals, as they are stored: a supplier bills 1.375 gallons at 293.60. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsQuantity()
   quantity: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  /**
+   * The unit the supplier billed in — a box, for a product stocked by the piece (INV-14). Omitted:
+   * the order line's unit for a line against an order, else the product's purchase unit, else its
+   * stock unit. A line against an order line is in that line's unit.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure?: string;
+
+  /**
+   * The lots or serial numbers of goods the bill brings in itself, in the line's unit — required
+   * at approval for a product tracked by lot or serial that no order receipt brought in (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
+
+  @IsUnitPrice()
   unitPrice: number;
 
   /** Accepted for the callers that send it; the line's total is computed. */
@@ -101,11 +121,11 @@ export class CreateVendorBillDto {
    * could not record a single purchase. `CreateInvoiceDto` already declares its dates as strings,
    * which is why sales never hit this.
    */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   /** Omitted: the bill date plus the supplier's payment terms (CMP-17). */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   dueDate?: string;
 
@@ -124,9 +144,8 @@ export class CreateVendorBillDto {
   @IsOptional()
   total?: number;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   /**

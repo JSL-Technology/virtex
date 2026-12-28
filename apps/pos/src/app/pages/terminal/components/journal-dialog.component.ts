@@ -7,6 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer, Ban, Search, Undo2, RefreshCw } from 'lucide-angular';
+import { Consent, isFiscalNumber } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -16,9 +18,6 @@ import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 import { ReturnDialogComponent } from './return-dialog.component';
 import { fiscalStandingOf } from '../../../domain/fiscal-standing';
-
-/** A comprobante as printed on a ticket: B02…, E32…, or another market's prefixed number. */
-const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
 
 /**
  * The shift's sales: find a ticket, reprint it, and — as a supervisor — void it with a reason, or
@@ -32,6 +31,7 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
   selector: 'pos-journal-dialog',
   standalone: true,
   imports: [
+    ConsentDirective,
     LucideAngularModule,
     TranslateModule,
     DialogComponent,
@@ -187,7 +187,8 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     <td colspan="6">
                       <form
                         class="void-form"
-                        (submit)="$event.preventDefault(); confirmReissue()"
+                        vxConsent="reissue_till_sale"
+                        (given)="confirmReissue($event)"
                       >
                         <label class="field">
                           {{ 'pos.reissue.reason' | translate }}
@@ -224,7 +225,8 @@ const FISCAL_NUMBER = /^[A-Z][A-Z0-9]{1,18}$/;
                     <td colspan="6">
                       <form
                         class="void-form"
-                        (submit)="$event.preventDefault(); confirmVoid()"
+                        vxConsent="void_till_sale"
+                        (given)="confirmVoid($event)"
                       >
                         <label class="field">
                           {{ 'pos.void.reason' | translate }}
@@ -431,7 +433,8 @@ export class JournalDialogComponent {
   /** The query read as a comprobante, when it looks like one. */
   protected readonly lookupNumber = computed(() => {
     const candidate = this.query().trim().toUpperCase();
-    return FISCAL_NUMBER.test(candidate) && candidate.length >= 11 ? candidate : null;
+    // Not eleven digits alone, which is somebody's identity number: every printed number begins with a letter.
+    return isFiscalNumber(candidate) && /^[A-Z]/.test(candidate) && candidate.length >= 11 ? candidate : null;
   });
   /** A comprobante typed that no sale of this shift carries: it may be an earlier shift's. */
   protected readonly lookupAvailable = computed(
@@ -491,12 +494,12 @@ export class JournalDialogComponent {
    * new. Whether it was rejected or never got there (its own rules refused it before it left), the
    * correction is the same; the server decides whether the number can be kept.
    */
-  protected confirmReissue(): void {
+  protected confirmReissue(consent: Consent<'reissue_till_sale'>): void {
     const sale = this.reissuing();
     const reason = this.reason().trim();
     if (!sale || reason.length < 3 || this.busy()) return;
     this.busy.set(true);
-    this.till.reissueRejectedSale(sale, reason).subscribe({
+    this.till.reissueRejectedSale(sale, reason, consent).subscribe({
       next: (reissued) => {
         this.busy.set(false);
         this.reissuing.set(null);
@@ -512,12 +515,12 @@ export class JournalDialogComponent {
     });
   }
 
-  protected confirmVoid(): void {
+  protected confirmVoid(consent: Consent<'void_till_sale'>): void {
     const sale = this.voiding();
     const reason = this.reason().trim();
     if (!sale || reason.length < 3 || this.busy()) return;
     this.busy.set(true);
-    this.till.voidSale(sale, reason).subscribe({
+    this.till.voidSale(sale, reason, consent).subscribe({
       next: (voided) => {
         this.busy.set(false);
         this.voiding.set(null);

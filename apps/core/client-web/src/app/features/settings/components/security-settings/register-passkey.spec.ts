@@ -3,7 +3,8 @@ import { Observable } from 'rxjs';
 import { SecuritySettingsComponent } from './security-settings.component';
 import { AuthService } from '../../../../core/services/auth';
 import { SecurityService } from '../../../../core/api/security.service';
-import { StepUpService, StepUpScope } from '../../../../core/services/step-up.service';
+import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateService } from '@ngx-translate/core';
 
@@ -29,8 +30,8 @@ describe('SecuritySettingsComponent · registerPasskey', () => {
 
     // Mirror the real service: the action runs only once the proof is in hand.
     const requireStepUp = jest.fn(
-      (scope: StepUpScope, _host: unknown, action: () => Observable<unknown>) => {
-        order.push(`stepup:${scope}`);
+      (subject: StepUpSubject, _host: unknown, action: () => Observable<unknown>) => {
+        order.push(`stepup:${subject.action}`);
         return action();
       },
     );
@@ -52,7 +53,7 @@ describe('SecuritySettingsComponent · registerPasskey', () => {
     await fixture.componentInstance.registerPasskey();
 
     expect(requireStepUp).toHaveBeenCalledWith(
-      StepUpScope.REGISTER_PASSKEY,
+      authorization('register_passkey'),
       expect.anything(),
       expect.any(Function),
     );

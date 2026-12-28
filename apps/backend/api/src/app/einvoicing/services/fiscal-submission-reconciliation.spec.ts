@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalDelivery } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import { createTestOrganization, describeWithDb, dropTestOrganization, newId, openTestDataSource, purgeFiscalRecords } from '../../common/database/testing/integration-db';

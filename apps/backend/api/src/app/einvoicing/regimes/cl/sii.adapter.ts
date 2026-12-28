@@ -1,12 +1,12 @@
 import { escapeXmlText } from '../xml-text';
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { Injectable } from '@nestjs/common';
+import { FiscalRangeSecretKind } from '@virtex/shared/types';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { XmlSignatureService } from '../xml-signature.service';
 import { RegimeTransportService } from '../regime-transport.service';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { modifiedDocumentOf } from '../modified-document';
-import { FiscalRangeSecretKind } from '../../entities/fiscal-document-range.entity';
 import {
   FiscalRegimeAdapter,
   FiscalRegimeContext,

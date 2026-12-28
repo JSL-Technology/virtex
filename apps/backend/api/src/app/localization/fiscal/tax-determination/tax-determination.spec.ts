@@ -1,18 +1,15 @@
 import { DataSource } from 'typeorm';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-  TaxJurisdiction,
-} from '../entities/tax-jurisdiction.entity';
+import { TaxJurisdiction } from '../entities/tax-jurisdiction.entity';
 import { TenantJurisdictionProvider } from './tenant-jurisdiction.provider';
 import { TaxDeterminationService } from './tax-determination.service';
 
 /**
  * Sales tax where there is no national rate.
  *
- * `COUNTRY_TAX_SCHEMES` marks the United States and Brazil `configurationRequired` because their
- * base is sub-national, and `allowedTaxFractions` therefore constrained nothing for them — so the
+ * The packs of the United States and Brazil say `consumption: BY_JURISDICTION`, because their base
+ * is sub-national, and `allowedTaxFractions` therefore constrained nothing for them — so the
  * rate arrived on the request and nothing checked it. For a product sold in the United States that
  * is not a missing feature: there was no jurisdiction determination, no destination sourcing, no
  * record of where the tenant has nexus, and no way for the tenant to state any of it.

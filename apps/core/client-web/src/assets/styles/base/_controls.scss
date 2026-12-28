@@ -35,10 +35,22 @@
   text-decoration: none;
 }
 
-.ghost-button,
-.link-button {
+.ghost-button {
   @include ds.button-ghost;
   text-decoration: none;
+}
+
+//  En un teléfono, un rótulo largo —«Agregar bancos de República Dominicana (43)»— ocupa dos líneas en
+//  vez de salirse. En una fila de tabla no: la tabla ya se desplaza.
+@include ds.bp-down('md') {
+  :is(.primary-button, .secondary-button, .danger-button, .ghost-button):where(:not(td *)) {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--control-height-md);
+    padding-block: var(--space-1);
+    line-height: var(--leading-snug);
+    white-space: normal;
+  }
 }
 
 //  A link drawn as a button stays a button on hover. `a:hover` (one element and one pseudo-class)
@@ -48,7 +60,6 @@ a.primary-button,
 a.secondary-button,
 a.danger-button,
 a.ghost-button,
-a.link-button,
 a.icon-button {
   &:hover,
   &:focus-visible {
@@ -60,4 +71,132 @@ a.icon-button {
 //  botón que solo dibuja un icono es invisible para un lector de pantalla.
 .icon-button {
   @include ds.button-icon;
+}
+
+//  Un botón que enciende algo —el asistente— se ve encendido mientras lo está.
+.icon-button[aria-pressed='true'] {
+  background-color: var(--surface-selected);
+  color: var(--accent-text);
+}
+
+//  Quitar algo: gris como los demás y rojo al ir a pulsarlo, que es cuando importa saberlo.
+.icon-button--danger:is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--error-surface);
+  color: var(--error-text);
+}
+
+//  En una fila o junto a un campo: el mismo botón, más bajo.
+:is(.primary-button, .secondary-button, .danger-button, .ghost-button).is-small {
+  height: var(--control-height-sm);
+  font-size: var(--text-sm);
+}
+
+//  Una acción dentro de un texto o al lado de un dato —«Copiar», «Quitar»—: se lee como un enlace.
+//  Cinco hojas la reescribían y otras tantas pantallas usaban en su lugar un botón sin borde. 24 px
+//  de alto, que es la diana mínima (WCAG 2.5.8).
+.text-button {
+  @include ds.button-link;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+
+  &:disabled { color: var(--content-disabled); cursor: not-allowed; text-decoration: none; }
+}
+
+.text-button--danger { color: var(--error-text); }
+
+//  Elegir una de unas pocas opciones, todas a la vista: un filtro de estado, claro u oscuro. Lo
+//  elegido lo dice el atributo que lee un lector de pantalla, así que no puede verse una cosa y
+//  anunciarse otra.
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-sunken);
+
+  > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    flex: 1 0 auto;
+    min-height: calc(var(--control-height-md) - 6px);
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: calc(var(--radius-md) - 2px);
+    background: transparent;
+    color: var(--content-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: var(--font-medium);
+    white-space: nowrap;
+    cursor: pointer;
+
+    @include ds.transition(background-color, color);
+    @include ds.focus-ring;
+
+    &:hover { color: var(--content-primary); }
+
+    &:is([aria-pressed='true'], [aria-checked='true'], [aria-selected='true']) {
+      background-color: var(--surface-raised);
+      box-shadow: var(--shadow-sm);
+      color: var(--content-primary);
+      font-weight: var(--font-semibold);
+    }
+
+    &:disabled { color: var(--content-disabled); cursor: not-allowed; }
+  }
+}
+
+//  Filtrar una lista por un dato que tiene muchos valores —el estado, el tipo—, cada uno con su
+//  recuento si lo hay. Con dos o tres opciones fijas, `.segmented`.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 2px var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-full);
+  background-color: var(--surface-base);
+  color: var(--content-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  @include ds.transition(background-color, border-color, color);
+  @include ds.focus-ring(2px);
+
+  &:hover { border-color: var(--border-strong); color: var(--content-primary); }
+
+  &[aria-pressed='true'] {
+    border-color: var(--accent-solid);
+    background-color: var(--accent-surface);
+    color: var(--accent-text);
+    font-weight: var(--font-semibold);
+  }
+}
+
+.chip__count { font-variant-numeric: tabular-nums; }
+
+//  Lo que se puede hacer con una fila, dentro de su `.actions-column`. Es un bloque y no la celda:
+//  una celda `flex` deja de ser celda y rompe la regla de la fila (CG-26).
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+
+  .text-button + .text-button { margin-inline-start: var(--space-2); }
 }

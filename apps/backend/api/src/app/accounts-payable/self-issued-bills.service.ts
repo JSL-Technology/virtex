@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { VendorBillLineNature, VendorBillStatus } from '@virtex/shared/types';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { FiscalNumberStretch, IssuedFiscalNumbersSource } from '../contracts/fiscal-records/issued-fiscal-numbers.contract';
 import { IssuedFiscalNumbersRegistry } from '../contracts/fiscal-records/issued-fiscal-numbers.registry';
@@ -16,9 +17,9 @@ import {
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor, type PaymentSettlementKind } from '../markets';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor } from '../markets';
+import { settlementKindOf } from '../treasury/contracts/payment-method.contract';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
 
 /** The states of a bill that is in the books, and so whose document exists. */
@@ -161,7 +162,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     if (!bill || !documentType) return null;
     const supplier = bill.vendor;
     // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
-    const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);
+    const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines, bill.currencyCode);
     if (issuedAs) {
       assertSelfIssuedBill(await countryOf(manager, organizationId), { ...factsOf(bill), lines, documentType, statedNumber: null }, supplier);
     }
@@ -178,7 +179,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
       dueDate: toIsoDate(bill.dueDate),
       currencyCode: bill.currencyCode,
       exchangeRate: Number(bill.exchangeRate) > 0 ? Number(bill.exchangeRate) : 1,
-      paymentKind: await paymentKindOf(manager, organizationId, bill.paymentMethodCode),
+      paymentKind: await settlementKindOf(manager, organizationId, bill.paymentMethodCode),
       counterparty: {
         name: supplier.name,
         taxId: supplier.taxId ?? null,
@@ -264,6 +265,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 /** What of a bill decides whether a document of the company's own can declare it. */
 function factsOf(bill: VendorBill): Omit<SelfIssuedBillFacts, 'documentType' | 'statedNumber'> {
   return {
+    currencyCode: bill.currencyCode,
     modifiedNumber: bill.modifiedSupplierFiscalNumber,
     lines: bill.lines ?? [],
     taxAmount: Number(bill.taxAmount ?? 0),
@@ -298,17 +300,4 @@ function stamp(bill: VendorBill, issued: SelfIssuedNumber): void {
 async function countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
   const [organization]: Array<{ country: string | null }> = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
   return (organization?.country ?? '').toUpperCase() || null;
-}
-
-/**
- * How the method the bill names settles (`payment_methods.kind`), or null where it names none. By
- * SQL, scoped to the tenant: the catalogue is Treasury's table (see `PurchaseFiscalRecordsProvider`).
- */
-async function paymentKindOf(manager: EntityManager, organizationId: string, code: string | null | undefined): Promise<PaymentSettlementKind | null> {
-  if (!code) return null;
-  const [method]: Array<{ kind: PaymentSettlementKind }> = await manager.query(
-    `SELECT "kind" FROM "payment_methods" WHERE "organization_id" = $1 AND "code" = $2`,
-    [organizationId, code],
-  );
-  return method?.kind ?? null;
 }

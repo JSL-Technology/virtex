@@ -54,6 +54,11 @@
     "en": "It cannot be deleted: {{count}} bank accounts are held at this bank. Deactivate it instead.",
     "pt": "Não é possível excluir: {{count}} contas bancárias estão neste banco. Desative-o em vez disso."
   },
+  "treasury.bank_in_use_one": {
+    "es": "No se puede eliminar: una cuenta bancaria está en este banco. Desactívalo en su lugar.",
+    "en": "Cannot delete: one bank account is held at this bank. Deactivate it instead.",
+    "pt": "Não é possível excluir: uma conta bancária está neste banco. Desative-o em vez disso."
+  },
   "treasury.bank_inactive": {
     "es": "El banco está inactivo. Actívalo antes de abrir cuentas en él.",
     "en": "The bank is inactive. Activate it before opening accounts there.",
@@ -78,11 +83,6 @@
     "es": "Posición de efectivo",
     "en": "Cash position",
     "pt": "Posição de caixa"
-  },
-  "treasury.counterpart_account_does_not_exist_organisation": {
-    "es": "La cuenta de contrapartida no existe en el catálogo de esta organización.",
-    "en": "The counterpart account does not exist in this organization's chart of accounts.",
-    "pt": "A conta de contrapartida não existe no plano de contas desta organização."
   },
   "treasury.currency": {
     "es": "Moneda",
@@ -237,11 +237,6 @@
     "en": "Posted as an opening journal entry against the account you name.",
     "pt": "Lançado como um lançamento de abertura contra a conta que indicar."
   },
-  "treasury.form.select": {
-    "es": "Selecciona…",
-    "en": "Select…",
-    "pt": "Selecione…"
-  },
   "treasury.form.swift_bic": {
     "literal": "SWIFT / BIC"
   },
@@ -255,25 +250,10 @@
     "en": "Ledger account {{code}} is in {{accountCurrency}}: it cannot carry a bank account in {{currency}}.",
     "pt": "A conta contábil {{code}} é em {{accountCurrency}}: não pode levar um banco em {{currency}}."
   },
-  "treasury.ledger_account_given_does_not_exist": {
-    "es": "La cuenta contable indicada no existe en esta organización.",
-    "en": "The ledger account given does not exist in this organization.",
-    "pt": "A conta contábil indicada não existe nesta organização."
-  },
-  "treasury.ledger_account_given_summary_account_cannot": {
-    "es": "La cuenta contable indicada es de agrupación y no admite movimientos.",
-    "en": "The ledger account given is a summary account and cannot take movements.",
-    "pt": "A conta contábil indicada é de agrupamento e não admite movimentos."
-  },
   "treasury.ledger_account_holds_other_currencies": {
     "es": "La cuenta contable {{code}} tiene movimientos en otras monedas: un banco en {{currency}} necesita su propia cuenta contable.",
     "en": "Ledger account {{code}} has lines in other currencies: a bank account in {{currency}} needs its own ledger account.",
     "pt": "A conta contábil {{code}} tem lançamentos em outras moedas: um banco em {{currency}} precisa de sua própria conta contábil."
-  },
-  "treasury.ledger_account_not_money_account": {
-    "es": "La cuenta contable de un banco debe ser de efectivo o bancos, no de otro activo.",
-    "en": "A bank account’s ledger account must be a cash or bank account, not another asset.",
-    "pt": "A conta contábil de um banco deve ser de caixa ou bancos, não de outro ativo."
   },
   "treasury.ledger_account_shared_across_currencies": {
     "es": "La cuenta contable {{code}} ya lleva un banco en {{currency}}: cada moneda necesita su propia cuenta contable.",
@@ -355,6 +335,11 @@
     "en": "The payment method does not exist.",
     "pt": "A forma de pagamento não existe."
   },
+  "treasury.payment_method_unknown": {
+    "es": "La forma de pago {{code}} no existe o está retirada.",
+    "en": "Payment method {{code}} does not exist or has been retired.",
+    "pt": "A forma de pagamento {{code}} não existe ou foi desativada."
+  },
   "treasury.payment_methods_fixed_in_market": {
     "es": "En tu país las formas de pago las fija la {{authority}}: no se añaden ni se modifican.",
     "en": "In your country the {{authority}} sets the payment methods: they cannot be added or changed.",
@@ -370,6 +355,51 @@
     "en": "Sent",
     "pt": "Enviado"
   },
+  "treasury.settlement_kind.bank_transfer": {
+    "es": "Transferencia bancaria",
+    "en": "Bank transfer",
+    "pt": "Transferência bancária"
+  },
+  "treasury.settlement_kind.cash": {
+    "es": "Efectivo",
+    "en": "Cash",
+    "pt": "Dinheiro"
+  },
+  "treasury.settlement_kind.check": {
+    "es": "Cheque",
+    "en": "Check",
+    "pt": "Cheque"
+  },
+  "treasury.settlement_kind.credit": {
+    "es": "A crédito",
+    "en": "On credit",
+    "pt": "A prazo"
+  },
+  "treasury.settlement_kind.credit_card": {
+    "es": "Tarjeta de crédito",
+    "en": "Credit card",
+    "pt": "Cartão de crédito"
+  },
+  "treasury.settlement_kind.debit_card": {
+    "es": "Tarjeta de débito",
+    "en": "Debit card",
+    "pt": "Cartão de débito"
+  },
+  "treasury.settlement_kind.gift_card": {
+    "es": "Bono o certificado de regalo",
+    "en": "Voucher or gift certificate",
+    "pt": "Vale ou cartão-presente"
+  },
+  "treasury.settlement_kind.other": {
+    "es": "Otra forma de pago",
+    "en": "Other method",
+    "pt": "Outra forma de pagamento"
+  },
+  "treasury.settlement_kind.swap": {
+    "es": "Permuta",
+    "en": "Barter",
+    "pt": "Permuta"
+  },
   "treasury.several_bank_accounts_share_ledger_account": {
     "es": "Varias cuentas bancarias comparten esta cuenta contable; el total la considera una sola vez.",
     "en": "Several bank accounts share this ledger account; the total counts it once.",
@@ -379,6 +409,11 @@
     "es": "Se muestran las más recientes; quedan {{count}} transferencias más.",
     "en": "Showing the most recent; {{count}} more transfers exist.",
     "pt": "Mostrando as mais recentes; restam mais {{count}} transferências."
+  },
+  "treasury.showing_most_recent_count_more_transfers_one": {
+    "es": "Se muestran las más recientes; queda una transferencia más.",
+    "en": "Showing the most recent; one more transfer remains.",
+    "pt": "Mostrando as mais recentes; resta mais uma transferência."
   },
   "treasury.source_destination_accounts_cannot_same": {
     "es": "Las cuentas de origen y destino no pueden ser la misma.",

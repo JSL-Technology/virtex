@@ -3,21 +3,19 @@ import {
   IsArray,
   IsBoolean,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Min,
   ValidateNested,
 } from 'class-validator';
+import { IsQuantity } from '../../common/validators/quantity';
 
 export class BillOfMaterialItemDto {
   @IsUUID()
   @IsNotEmpty()
   componentProductId: string;
 
-  @IsNumber({ maxDecimalPlaces: 4 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 
   @IsUUID()

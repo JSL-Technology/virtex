@@ -16,19 +16,9 @@ import { CustomerContact } from './customer-contact.entity';
 import type { CustomerGroup } from './customer-group.entity';
 import { User } from '../../users/entities/user.entity/user.entity';
 import type { LanguageCode } from '@virtex/shared/types';
-import { TaxpayerType } from '../../markets';
-import {
-  numericTransformer,
-  numericTransformerNotNull,
-} from '../../common/database/numeric.transformer';
+import { CustomerStatus, TaxpayerType } from '@virtex/shared/types';
+import { numericTransformer } from '../../common/database/numeric.transformer';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
-
-export enum CustomerStatus {
-  LEAD = 'LEAD',
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-  ON_HOLD = 'ON_HOLD',
-}
 
 /**
  * A customer belongs to ONE tenant, and so does its uniqueness.
@@ -198,15 +188,6 @@ export class Customer {
     nullable: true,
   })
   preferredLanguage?: LanguageCode | null;
-
-  @Column({
-    type: 'decimal',
-    precision: 12,
-    scale: 2,
-    default: 0.0,
-    transformer: numericTransformerNotNull,
-  })
-  totalBilled: number;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

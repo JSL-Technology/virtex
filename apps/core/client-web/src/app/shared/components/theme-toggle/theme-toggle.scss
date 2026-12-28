@@ -20,12 +20,3 @@
     color: var(--content-primary);
   }
 }
-
-:host(.on-glass) .theme-toggle {
-  background-color: var(--glass-bg-subtle);
-  border-color: var(--glass-border-soft);
-
-  &:hover {
-    background-color: var(--glass-bg-hover);
-  }
-}

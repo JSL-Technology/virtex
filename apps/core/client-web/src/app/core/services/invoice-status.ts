@@ -1,5 +1,5 @@
+import type { InvoiceStatusValue, UnreceivedCauseValue } from '@virtex/shared/types';
 import { DocumentTone } from '../../shared/components/gestures';
-import { InvoiceStatus, UnreceivedCause } from './invoices';
 
 /**
  * How an invoice's stored status is shown: its catalogue key, its badge class and its tone.
@@ -16,7 +16,7 @@ import { InvoiceStatus, UnreceivedCause } from './invoices';
  * A status the client has not been taught about now shows as itself rather than as a label that
  * looks deliberate, because an unknown value must be visible, not disguised.
  */
-const STATUS: Record<InvoiceStatus, { key: string; badge: string; tone: DocumentTone }> = {
+const STATUS: Record<InvoiceStatusValue, { key: string; badge: string; tone: DocumentTone }> = {
   Draft: { key: 'invoices.status.draft', badge: 'draft', tone: 'draft' },
   Pending: { key: 'invoices.status.pending', badge: 'pending', tone: 'warning' },
   Paid: { key: 'invoices.status.paid', badge: 'paid', tone: 'ok' },
@@ -30,21 +30,21 @@ const STATUS: Record<InvoiceStatus, { key: string; badge: string; tone: Document
 };
 
 /** The catalogue key for a stored status, or the status itself when it is not one we know. */
-export function invoiceStatusKey(status: InvoiceStatus | string | null | undefined): string {
+export function invoiceStatusKey(status: InvoiceStatusValue | string | null | undefined): string {
   if (!status) return 'common.not_recorded';
-  return STATUS[status as InvoiceStatus]?.key ?? status;
+  return STATUS[status as InvoiceStatusValue]?.key ?? status;
 }
 
 /** The badge modifier, so the same status is the same colour in every list. */
-export function invoiceStatusClass(status: InvoiceStatus | string | null | undefined): string {
+export function invoiceStatusClass(status: InvoiceStatusValue | string | null | undefined): string {
   if (!status) return 'unknown';
-  return STATUS[status as InvoiceStatus]?.badge ?? 'unknown';
+  return STATUS[status as InvoiceStatusValue]?.badge ?? 'unknown';
 }
 
 /** Semantic, never decorative: the tone says whether the document still admits work. */
-export function invoiceStatusTone(status: InvoiceStatus | string | null | undefined): DocumentTone {
+export function invoiceStatusTone(status: InvoiceStatusValue | string | null | undefined): DocumentTone {
   if (!status) return 'neutral';
-  return STATUS[status as InvoiceStatus]?.tone ?? 'neutral';
+  return STATUS[status as InvoiceStatusValue]?.tone ?? 'neutral';
 }
 
 /**
@@ -76,8 +76,8 @@ export interface InvoiceStanding {
  * what can be done with it. What it still owes is in its balance, unchanged.
  */
 export function invoiceStanding(invoice: {
-  status: InvoiceStatus | string | null | undefined;
-  fiscalCause?: UnreceivedCause | null;
+  status: InvoiceStatusValue | string | null | undefined;
+  fiscalCause?: UnreceivedCauseValue | null;
 }): InvoiceStanding {
   const cause = invoice.fiscalCause ?? null;
   if (cause && invoice.status && !STANDLESS.includes(invoice.status)) {

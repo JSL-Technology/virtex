@@ -17,7 +17,7 @@ import { ConsolidationApiService, ConsolidatedStatements, ConsolidationRunSummar
   standalone: true,
   imports: [VxDateRangeComponent, ...VX_FORM_A11Y, TranslateModule, ...FORMAT_PIPES, VxLocalizedNamePipe, ListShellComponent],
   templateUrl: './consolidation.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './consolidation.page.scss'],
+  styleUrls: ['./consolidation.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConsolidationPage implements OnInit {

@@ -1,5 +1,7 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
-import { roundTyped } from '@virtex/shared/money';
+import { isIsoDate } from '@virtex/shared/formats';
+import { roundTyped, sumInCurrency, toMinorUnits, type TypedLine, typedDocumentAmounts } from '@virtex/shared/money';
+import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 
 /** The parts of the bill form its figures depend on, as the form holds them. */
 export interface BillFormValue {
@@ -28,7 +30,7 @@ export interface BillLineValue {
   quantity: number | null;
   unitPrice: number | null;
   productId: string;
-  nature: 'GOODS' | 'SERVICES';
+  nature: VendorBillLineNatureValue;
   taxRate: number | null;
 }
 
@@ -97,7 +99,7 @@ export function quoteRequestOf(
   fiscalAttributes: Record<string, string> | undefined,
   withholdingApplies: boolean,
 ): VendorBillQuoteRequest | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value.date ?? '')) return null;
+  if (!isIsoDate(value.date)) return null;
   const own = selfIssuedTypeOf(value);
   return {
     date: value.date,
@@ -130,18 +132,13 @@ export interface BillTotals {
  * typed, and the withholding it last gave. Shown, never sent — the bill is recorded with the server's.
  */
 export function estimatedTotals(value: BillFormValue, stated: StatedFigures, suggested: { taxWithheld: number; incomeTaxWithheld: number }): BillTotals {
-  const totals = value.lines.map((line) => lineTotal(line));
-  const subtotal = round2(totals.reduce((sum, total) => sum + total, 0));
-  const taxAmount = round2(
-    taxIsTyped(value) ? (stated.taxAmount ?? 0) : totals.reduce((sum, total, index) => sum + round2(total * (value.lines[index].taxRate ?? 0)), 0),
-  );
-  const withheld = round2((stated.taxWithheld ?? suggested.taxWithheld) + (stated.incomeTaxWithheld ?? suggested.incomeTaxWithheld));
-  const total = round2(subtotal + taxAmount + (stated.exciseAmount ?? 0) + (stated.otherTaxes ?? 0) + (stated.serviceCharge ?? 0));
-  return { subtotal, taxAmount, withheld, total, payable: round2(total - withheld) };
-}
-
-export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>): number {
-  return round2(Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0));
+  const currency = value.currencyCode;
+  const sum = (...amounts: Array<number | undefined>) => sumInCurrency(amounts.map((amount) => roundTyped(amount)), currency);
+  const { subtotal, tax } = typedDocumentAmounts(value.lines, currency);
+  const taxAmount = taxIsTyped(value) ? sum(stated.taxAmount) : tax;
+  const withheld = sum(stated.taxWithheld ?? suggested.taxWithheld, stated.incomeTaxWithheld ?? suggested.incomeTaxWithheld);
+  const total = sum(subtotal, taxAmount, stated.exciseAmount, stated.otherTaxes, stated.serviceCharge);
+  return { subtotal, taxAmount, withheld, total, payable: sum(total, -withheld) };
 }
 
 /**
@@ -149,18 +146,17 @@ export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>): 
  * rates: 180 on 1,000 is 18 % on every line. Null when no single rate gives it — a mix of taxed and
  * exempt lines, which only a person can tell apart.
  */
-export function uniformRateOf(lineTotals: readonly number[], taxAmount: number, rates: readonly number[]): number | null {
-  if (lineTotals.length === 0 || lineTotals.every((total) => total === 0)) return null;
-  const tolerance = lineTotals.length * 0.01 + 1e-9;
-  const matching = rates.filter((rate) => {
-    const tax = lineTotals.reduce((sum, total) => sum + round2(total * rate), 0);
-    return Math.abs(tax - taxAmount) <= tolerance;
-  });
+export function uniformRateOf(lines: readonly TypedLine[], taxAmount: number, rates: readonly number[], currencyCode: string | null): number | null {
+  if (typedDocumentAmounts(lines, currencyCode).subtotal === 0) return null;
+  const matching = rates.filter((rate) => taxGap(lines.map((line) => ({ ...line, taxRate: rate })), taxAmount, currencyCode).withinRounding);
   return matching.length === 1 ? matching[0] : null;
 }
 
-export function round2(value: number): number {
-  return roundTyped(value);
+/** How far the tax a document states is from the one its lines' rates give. */
+export function taxGap(lines: readonly TypedLine[], taxAmount: number, currencyCode: string | null): { exact: boolean; withinRounding: boolean } {
+  const gap = Math.abs(toMinorUnits(typedDocumentAmounts(lines, currencyCode).tax, currencyCode) - toMinorUnits(roundTyped(taxAmount), currencyCode));
+  // Each line may have rounded its last decimal the other way.
+  return { exact: gap === 0, withinRounding: gap <= lines.length };
 }
 
 /** A figure as typed: undefined when empty or not a number, never negative. */

@@ -1,0 +1,143 @@
+{
+ "cobro": {
+  "antes": {
+   "fase": "antes",
+   "que": "cobro",
+   "muestra": [
+    "3",
+    "118",
+    "64"
+   ],
+   "salda": [
+    "118.00",
+    "118.00",
+    "118.00",
+    "118.00",
+    "118.00",
+    "64.00"
+   ],
+   "escrito": "100 en la primera fila",
+   "enviado": {
+    "recibido": 300,
+    "aplicado": [
+     118,
+     118,
+     64
+    ]
+   }
+  },
+  "despues": {
+   "fase": "despues",
+   "que": "cobro",
+   "muestra": [
+    "118",
+    "118",
+    "64"
+   ],
+   "salda": [
+    "118.00",
+    "118.00",
+    "118.00",
+    "118.00",
+    "118.00",
+    "64.00"
+   ],
+   "aviso": "¿Guardar dinero sin aplicar? 18.00 DOP quedarán como anticipo del cliente aunque tiene facturas pendientes. Esas facturas seguirán «Por cobrar». Revisar aplicación Guardar como anticipo",
+   "escrito": "100 en la primera fila",
+   "enviado": {
+    "recibido": 300,
+    "aplicado": [
+     100,
+     118,
+     64
+    ]
+   }
+  }
+ },
+ "factura": {
+  "antes": {
+   "fase": "antes",
+   "que": "factura",
+   "orden": "4 × 200",
+   "muestra": [
+    [
+     "1"
+    ],
+    [
+     "0"
+    ]
+   ],
+   "trasEscribir": [
+    [
+     "3"
+    ],
+    [
+     "150"
+    ]
+   ],
+   "totalLinea": "800.00",
+   "enviado": [
+    "4 × 200"
+   ]
+  },
+  "despues": {
+   "fase": "despues",
+   "que": "factura",
+   "orden": "4 × 200",
+   "muestra": [
+    [
+     "4"
+    ],
+    [
+     "200"
+    ]
+   ],
+   "trasEscribir": [
+    [
+     "3"
+    ],
+    [
+     "150"
+    ]
+   ],
+   "totalLinea": "450.00",
+   "enviado": [
+    "3 × 150"
+   ]
+  }
+ },
+ "asiento": {
+  "antes": {
+   "fase": "antes",
+   "que": "asiento",
+   "antes": [
+    "100",
+    "200",
+    "300"
+   ],
+   "quedan": [
+    "100",
+    "200"
+   ],
+   "totales": [
+    "Agregar línea Totales: 400.00 0.00"
+   ]
+  },
+  "despues": {
+   "fase": "despues",
+   "que": "asiento",
+   "antes": [
+    "100",
+    "200",
+    "300"
+   ],
+   "quedan": [
+    "100",
+    "300"
+   ],
+   "totales": [
+    "Agregar línea Totales: 400.00 0.00"
+   ]
+  }
+ }
+}

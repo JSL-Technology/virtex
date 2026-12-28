@@ -1,14 +1,14 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, effect } from '@angular/core';
-import { DialogService } from '../../../core/services/dialog.service';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, Pencil, Trash2, Archive, Copy, Download, RotateCw, EllipsisVertical } from 'lucide-angular';
 import { InventoryService, CreateProductDto } from '../../../core/api/inventory.service';
 import { SafeDeleteService } from '../../../core/services/safe-delete.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { Product } from '../../../core/models/product.model';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
@@ -17,9 +17,10 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { VX_CONTEXT_MENU, ListSelectionService, ListMenuConfig } from '../../../shared/components/context-menu';
 import { DatasetExportService } from '../../../core/export/dataset-export';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
 import { downloadCsv, reportFilename, toCsv } from '../../../core/export/csv-export';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-products-page',
@@ -33,13 +34,14 @@ import { downloadCsv, reportFilename, toCsv } from '../../../core/export/csv-exp
 export class ProductsPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.filteredProducts(), { category: (product) => product.category?.name, status: (product) => (product.status === 'Active' ? (product.stock > 0 ? 0 : 1) : 2) });
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private inventoryService = inject(InventoryService);
   private notificationService = inject(NotificationService);
   private readonly safeDelete = inject(SafeDeleteService);
   private readonly router = inject(Router);
   private readonly datasetExport = inject(DatasetExportService);
   private readonly translate = inject(TranslateService);
+  private readonly locale = inject(LocaleStore);
   /** Selección múltiple de la lista; alimenta las acciones en lote del menú contextual. */
   readonly selection = inject<ListSelectionService<Product>>(ListSelectionService);
 
@@ -51,10 +53,9 @@ export class ProductsPage implements OnInit {
   protected readonly TrashIcon = Trash2;
   protected readonly MoreIcon = EllipsisVertical;
 
+  protected readonly allProductsRead = refreshable(() => this.inventoryService.getProducts(), { failed: 'inventory.products.load_failed' });
   // Estado con Signals
-  private allProducts = signal<Product[]>([]);
-  isLoading = signal<boolean>(true);
-  error = signal<string | null>(null);
+  private allProducts = computed<Product[]>(() => this.allProductsRead.value() ?? []);
   searchTerm = signal<string>('');
 
   // Productos filtrados para mostrar en la tabla
@@ -89,7 +90,7 @@ export class ProductsPage implements OnInit {
         id: 'crud',
         items: [
           { id: 'new', label: 'inventory.products.new_product', icon: PlusCircle, permission: 'products:create', run: () => this.newProduct() },
-          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadProducts() },
+          { id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.allProductsRead.load() },
           { id: 'export', label: 'actions.export', icon: Download, run: () => this.datasetExport.export('products') },
         ],
       },
@@ -125,23 +126,7 @@ export class ProductsPage implements OnInit {
   };
 
   ngOnInit(): void {
-    this.loadProducts();
-  }
-
-  loadProducts(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.inventoryService.getProducts().subscribe({
-      next: (products) => {
-        this.allProducts.set(products);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.error.set('inventory.products.load_failed');
-        this.isLoading.set(false);
-        this.notificationService.showError(this.error()!);
-      }
-    });
+    this.allProductsRead.load();
   }
 
 
@@ -191,7 +176,7 @@ export class ProductsPage implements OnInit {
       attributes: product.attributes,
     };
     this.inventoryService.createProduct(dto).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_created'); this.loadProducts(); },
+      next: () => { this.notificationService.showSuccess('inventory.products.product_created'); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_creating_product'),
     });
   }
@@ -199,7 +184,7 @@ export class ProductsPage implements OnInit {
   /** Archivar = desactivar: el producto deja de ofrecerse sin perder su historia. */
   protected archiveProduct(product: Product): void {
     this.inventoryService.updateProduct(product.id, { status: 'Inactive' }).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated'); this.loadProducts(); },
+      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated', { name: product.name }); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
   }
@@ -229,7 +214,7 @@ export class ProductsPage implements OnInit {
     ]);
     downloadCsv(
       reportFilename(this.translate.instant('inventory.products.export_file'), String(items.length)),
-      toCsv([header, ...rows], { locale: this.translate.getCurrentLang() }),
+      toCsv([header, ...rows], { locale: this.locale.locale() }),
     );
   }
 
@@ -244,22 +229,39 @@ export class ProductsPage implements OnInit {
 
   protected archiveMany(items: Product[]): void {
     forkJoin(items.map((p) => this.inventoryService.updateProduct(p.id, { status: 'Inactive' }))).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deactivated'); this.selection.clear(); this.loadProducts(); },
+      next: () => { this.deactivated(items); this.selection.clear(); this.allProductsRead.load(); },
       error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_updating_product'),
     });
   }
 
+  private deactivated(items: Product[]): void {
+    if (items.length === 1) this.notificationService.showSuccess('inventory.products.product_deactivated', { name: items[0].name });
+    else this.notificationService.showSuccess('inventory.products.products_deactivated', { count: items.length });
+  }
+
+  /** One in use does not stop the others: each answers on its own, and what stays says why. */
   protected async deleteMany(items: Product[]): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'actions.delete_selected_title',
-      message: 'actions.delete_selected_message',
-      messageParams: { n: items.length },
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    forkJoin(items.map((p) => this.inventoryService.deleteProduct(p.id))).subscribe({
-      next: () => { this.notificationService.showSuccess('inventory.products.product_deleted'); this.selection.clear(); this.loadProducts(); },
-      error: (err) => this.notificationService.showHttpError(err, 'inventory.products.error_deleting_product'),
+    const consent = await this.consequences.ask('delete_products', { count: items.length });
+    if (!consent) return;
+    forkJoin(
+      items.map((product) =>
+        this.inventoryService.deleteProduct(product.id, consent).pipe(
+          map(() => null),
+          catchError((error: unknown) => of({ product, error })),
+        ),
+      ),
+    ).subscribe((answers) => {
+      const kept = answers.filter((answer) => answer !== null);
+      const deleted = items.length - kept.length;
+      if (deleted) this.notificationService.showSuccess('inventory.products.many_deleted', { count: deleted });
+      if (kept.length) {
+        this.notificationService.showWarning('inventory.products.many_kept', {
+          names: kept.map(({ product }) => product.name).join(', '),
+          why: this.notificationService.httpErrorMessage(kept[0].error, 'inventory.products.error_deleting_product'),
+        });
+      }
+      this.selection.clear();
+      this.allProductsRead.load();
     });
   }
 
@@ -268,11 +270,10 @@ export class ProductsPage implements OnInit {
     const outcome = await this.safeDelete.run({
       name: product.name,
       check: () => this.inventoryService.productDependents(product.id),
-      remove: () => this.inventoryService.deleteProduct(product.id),
-      deactivate: () => this.inventoryService.updateProduct(product.id, { status: 'Inactive' }),
+      ask: () => this.consequences.ask('delete_product', { name: product.name }),
+      remove: (consent) => this.inventoryService.deleteProduct(product.id, consent),
+      deactivate: { permission: 'products:edit', run: () => this.inventoryService.updateProduct(product.id, { status: 'Inactive' }) },
       keys: {
-        confirmTitle: 'dialog.delete_product.title',
-        confirmMessage: 'dialog.delete_product.message',
         deleted: 'inventory.products.product_deleted',
         deleteFailed: 'inventory.products.error_deleting_product',
         blockedTitle: 'inventory.products.delete_blocked_title',
@@ -280,7 +281,7 @@ export class ProductsPage implements OnInit {
         deactivated: 'inventory.products.product_deactivated',
       },
     });
-    if (outcome !== 'cancelled') this.loadProducts();
+    if (outcome !== 'cancelled') this.allProductsRead.load();
   }
 
 }

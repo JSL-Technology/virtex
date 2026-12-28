@@ -10,12 +10,11 @@ import {
   FormBuilder,
   FormGroup,
   Validators,
-  AbstractControl,
-  ValidationErrors,
   ReactiveFormsModule,
 } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   LucideAngularModule,
@@ -38,7 +37,7 @@ import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { StepBusiness } from './steps/step-business/step-business';
 import { StepConfiguration } from './steps/step-configuration/step-configuration';
 import { StepPlan } from './steps/step-plan/step-plan';
-import { strongPasswordValidator } from '../../../shared/validators/password.validator';
+import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
 import {
   RECAPTCHA_V3_SITE_KEY,
   RecaptchaV3Module,
@@ -54,23 +53,14 @@ import {
   companyPayload,
   onTaxpayerKindChanged,
 } from './company-form';
-import { GeoMismatchModalComponent } from '../../../shared/components/geo-mismatch-modal/geo-mismatch-modal.component';
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
-import { AuthInputComponent } from '../components/auth-input/auth-input.component';
 import { LanguageService } from '../../../core/services/language';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const FORM_DRAFT_KEY = 'register_form_draft';
 const TOTAL_STEPS = 6;
-
-export function passwordMatchValidator(
-  control: AbstractControl,
-): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
-  return password === confirmPassword ? null : { passwordMismatch: true };
-}
 
 @Component({
   selector: 'app-register',
@@ -199,7 +189,7 @@ export class RegisterPage implements OnInit {
     'register.progress.plan',
   ];
 
-  currentCountryConfig = computed(() => this.countryService.currentCountry());
+  currentCountryConfig = computed(() => this.countryService.chosen());
 
   get currentEmail(): string {
     return this.registerForm?.get('accountInfo.email')?.value ?? '';
@@ -217,23 +207,26 @@ export class RegisterPage implements OnInit {
   }
 
   get currentCountry(): string {
-    return this.countryService.currentCountry()?.countryCode ?? '';
+    return this.countryService.chosen()?.countryCode ?? '';
   }
 
   get currentPhone(): string {
     return this.registerForm?.get('accountInfo.phone')?.value ?? '';
   }
 
+  /** Who the provider said they are; the token it is read with is only in the httpOnly cookie. */
+  private readonly socialRead = refreshable(() => this.authService.getSocialRegisterInfo(), {
+    answered: ({ firstName, lastName, email }) => this.registerForm.patchValue({ accountInfo: { firstName, lastName, email } }),
+  });
+
   constructor() {
-    /**
-     * Re-shape the fiscal fields whenever the country changes.
-     *
-     * The previous version fell back to `'^[A-Za-z0-9\\-\\s]+$'` when the country carried no
-     * pattern — and the country service supplied `'.*'` on any load failure — so a network hiccup
-     * silently disabled tax-id validation and the user was told their input was fine until the
-     * server rejected it. There is no fallback pattern now: the country's own pattern applies, and
-     * when no country is loaded the fields carry only `required`, which cannot pass silently.
-     */
+    // Re-shape the fiscal fields whenever the country changes.
+    //
+    // The previous version fell back to `'^[A-Za-z0-9\\-\\s]+$'` when the country carried no
+    // pattern — and the country service supplied `'.*'` on any load failure — so a network hiccup
+    // silently disabled tax-id validation and the user was told their input was fine until the
+    // server rejected it. There is no fallback pattern now: the country's own pattern applies, and
+    // when no country is loaded the fields carry only `required`, which cannot pass silently.
     effect(() => {
       const config = this.currentCountryConfig();
       if (!config || !this.registerForm) return;
@@ -242,19 +235,11 @@ export class RegisterPage implements OnInit {
   }
 
   ngOnInit(): void {
-    const routeCountry =
-      this.activatedRoute.parent?.parent?.snapshot.paramMap.get('country') ||
-      this.activatedRoute.parent?.snapshot.paramMap.get('country');
-
-    if (!routeCountry) {
-      this.countryService.detectAndSetCountry();
-    }
-
     this.registerForm = this.fb.group({
       accountInfo: this.fb.group({
         firstName: ['', [Validators.required]],
         lastName: ['', [Validators.required]],
-        email: ['', [Validators.required, Validators.email]],
+        email: ['', [Validators.required, emailField]],
         // Optional, matching the server. It was required here while the DTO marked it optional,
         // and the wizard additionally blocked progress on an SMS verification — mandatory SMS at
         // signup is real friction for corporate buyers and an SMS-pumping surface. A second
@@ -267,15 +252,13 @@ export class RegisterPage implements OnInit {
             password: [
               '',
               [
-                // H4 FIX: strongPasswordValidator() enforces the shared min length (12); the
-                // redundant minLength(8) was removed so all forms share one source of truth.
                 Validators.required,
                 strongPasswordValidator(),
               ],
             ],
             confirmPassword: ['', [Validators.required]],
           },
-          { validators: passwordMatchValidator },
+          { validators: samePasswordValidator('password', 'confirmPassword') },
         ),
       }),
       configuration: buildConfigurationGroup(this.fb),
@@ -306,17 +289,7 @@ export class RegisterPage implements OnInit {
       const socialRegistration = params['social_registration'];
       // H12 FIX: social register token is no longer a query param; backend reads it from the httpOnly cookie.
       if (socialRegistration === 'true') {
-        this.authService.getSocialRegisterInfo().subscribe({
-          next: (info) => {
-            this.registerForm.patchValue({
-              accountInfo: {
-                firstName: info.firstName,
-                lastName: info.lastName,
-                email: info.email,
-              },
-            });
-          },
-        });
+        this.socialRead.load();
       }
     });
   }

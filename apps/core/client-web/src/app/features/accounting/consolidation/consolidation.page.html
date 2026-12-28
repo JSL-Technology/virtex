@@ -189,7 +189,7 @@
               <td class="numeric">{{ run.translationReserve | vxNumber: '1.2-2' }}</td>
               <td>{{ (run.isBalanced ? 'consolidation.page.balanced_short' : 'consolidation.page.out_of_balance_short') | translate }}</td>
               <td>{{ run.createdAt | vxDate: 'dateTime' }}</td>
-              <td><button type="button" class="link-button" (click)="open(run)">{{ 'consolidation.page.open' | translate }}</button></td>
+              <td><button type="button" class="text-button" (click)="open(run)">{{ 'consolidation.page.open' | translate }}</button></td>
             </tr>
           }
         </tbody>

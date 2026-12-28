@@ -2,16 +2,16 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsOptional,
   IsString,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { PurchaseRequisitionLineDto } from './create-purchase-requisition.dto';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class UpdatePurchaseRequisitionDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   requiredDate?: string;
 

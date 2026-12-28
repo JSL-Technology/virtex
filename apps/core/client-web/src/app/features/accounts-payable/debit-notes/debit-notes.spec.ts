@@ -2,13 +2,12 @@ import { provideTestCountryPack } from '../../../core/api/country-pack.service.t
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { VendorDebitNoteFormPage } from './debit-note-form.page';
 import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
+import { accountChoice, provideChoices } from '../../../../testing/choices';
 
 /**
  * A debit note reduces one open bill: never by more than it owes, never giving back more tax than
@@ -36,7 +35,7 @@ describe('VendorDebitNoteFormPage', () => {
         { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
         provideRouter([]),
         { provide: AccountsPayableService, useValue: payables },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (id: string) => of({ id, code: '5101', name: { es: 'Compras' } }) } },
+        provideChoices({ accounts: [accountChoice('acc-5101')] }),
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
       ],

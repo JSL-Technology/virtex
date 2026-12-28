@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { FlowDocumentType } from './contracts/document-flow.contracts';
+import { FlowDocumentType } from '@virtex/shared/types';
 import { CompiledEdge, CompiledNode, DocumentFlowCatalog } from './document-flow.catalog';
 import { EdgeSpec, NODE_SPECS } from './document-flow.specs';
 import { DocumentFlowService, FLOW_LIMITS, FlowPrincipal } from './document-flow.service';

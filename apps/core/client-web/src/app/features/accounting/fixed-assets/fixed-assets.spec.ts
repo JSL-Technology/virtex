@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { FixedAssetsPage, figuresOf } from './fixed-assets.page';
 import { FixedAssetFormPage } from './fixed-asset-form.page';
@@ -11,13 +10,13 @@ import { DepreciationRunDetailPage } from './depreciation-run-detail.page';
 import { FixedAsset, FixedAssetSchedule, FixedAssetsService, hasBeenDepreciated } from '../data/fixed-assets.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { BranchesService } from '../../../core/tenancy/branches.service';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { authServiceMock } from '../../../../testing/service-mocks';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
+import { provideChoices } from '../../../../testing/choices';
 
 describe('fixed assets', () => {
   const asset = (overrides: Partial<FixedAsset> = {}): FixedAsset => ({
@@ -131,7 +130,7 @@ describe('fixed assets', () => {
         { provide: FixedAssetsService, useValue: api },
         { provide: NotificationService, useValue: notifications },
         { provide: DialogService, useValue: { confirm: jest.fn().mockResolvedValue(true), prompt: jest.fn() } },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (id: string) => of({ id, code: '1', name: 'x' }) } },
+        provideChoices(),
         { provide: BranchesService, useValue: { hasBranches: () => false, branches: () => [], mine: () => ({ branches: [], defaultBranchId: null }), ensureMine: () => Promise.resolve(), load: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
         { provide: AuthService, useValue: authServiceMock({ permissions: ['fixed_assets:manage'] }) },

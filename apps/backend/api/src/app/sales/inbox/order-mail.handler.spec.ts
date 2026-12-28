@@ -2,8 +2,11 @@ import sharp from 'sharp';
 import { OrderMailHandler, quoteFrom } from './order-mail.handler';
 import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
 import { AiAssistContent } from '../../contracts/ai/ai-assist.contract';
-import { UploadInspector } from '../../common/uploads/upload-inspector';
+import { MALWARE_SCAN_UNAVAILABLE, UploadInspector } from '../../common/uploads/upload-inspector';
+import type { MalwareScanner } from '../../common/uploads/scanning/malware-scanner';
 import { sampleExe, sampleHeic, sampleHtml, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
+import { ScriptedScanner, notScanning, unavailableScanner } from '../../common/uploads/testing/scanners';
+import { pdfCarryingEicar } from '../../common/uploads/testing/malware-samples';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
 const message: InboundMailMessage = {
@@ -33,7 +36,12 @@ const catalogue = [
   { id: 'p3', name: 'Azúcar refinada 45 kg', sku: 'AZU-45', barcode: null, price: 2100 },
 ];
 
-function build(customers: unknown[], items: Array<{ description: string; code: string | null; quantity: number; unit: string | null }>, isOrder = true) {
+function build(
+  customers: unknown[],
+  items: Array<{ description: string; code: string | null; quantity: number; unit: string | null }>,
+  isOrder = true,
+  scanner: MalwareScanner = notScanning(),
+) {
   const dataSource = fakeTenantDataSource();
   const query = jest.fn().mockResolvedValueOnce(customers).mockResolvedValueOnce(catalogue);
   (dataSource as unknown as { query: unknown }).query = query;
@@ -46,7 +54,7 @@ function build(customers: unknown[], items: Array<{ description: string; code: s
     })),
   };
   const quotes = { create: jest.fn(async () => ({ id: 'q-1', quoteNumber: 'COT-9' })) };
-  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(), dataSource);
+  const handler = new OrderMailHandler(new InboundMailHandlerRegistry(), ai as never, quotes as never, new UploadInspector(scanner), dataSource);
   return { handler, quotes, ai, dataSource };
 }
 
@@ -64,7 +72,7 @@ describe('OrderMailHandler', () => {
   it('turns a recognised customer\'s order into a draft quote at the customer’s prices, for the account owner', async () => {
     const { handler, quotes } = build([{ id: 'c-1', name: 'Hotel Bávaro', ownerId: 'rep-1' }], items);
     const outcome = await handler.handle(message);
-    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }] });
+    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'quote', id: 'q-1', label: 'COT-9' }] });
     const [dto, org, owner] = quotes.create.mock.calls[0] as unknown as [Record<string, unknown>, string, { id: string }];
     expect(org).toBe('org-1');
     expect(owner).toEqual({ id: 'rep-1' });
@@ -102,7 +110,7 @@ describe('OrderMailHandler', () => {
     // The quote is a draft either way; the two it left keep the message in front of a person.
     expect(outcome).toEqual({
       status: 'NEEDS_REVIEW',
-      records: [{ type: 'quote', id: 'q-1', label: 'COT-9', link: '/quotes/q-1/edit' }],
+      records: [{ type: 'quote', id: 'q-1', label: 'COT-9' }],
       review: {
         unread: [
           { attachmentId: 'a5', fileName: 'pedido-5.pdf', reason: 'count' },
@@ -143,6 +151,29 @@ describe('OrderMailHandler', () => {
         ],
       },
     });
+  });
+
+  it('never gives the model an attachment the scanner recognises as malware, and names it with why', async () => {
+    const scanner = new ScriptedScanner((bytes) =>
+      bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' },
+    );
+    const { handler, ai } = build(known, items, true, scanner);
+
+    const outcome = await handler.handle({
+      ...message,
+      attachments: [attached('v', 'pedido.pdf', pdfCarryingEicar(), 'application/pdf'), attached('a', 'pedido-2.pdf', samplePdf(), 'application/pdf')],
+    });
+
+    expect(sentToModel(ai).map((part) => part.type)).toEqual(['text', 'pdf']);
+    expect(outcome).toMatchObject({ status: 'NEEDS_REVIEW', review: { unread: [{ attachmentId: 'v', fileName: 'pedido.pdf', reason: 'infected' }] } });
+  });
+
+  it('fails the message, for the queue to try again, while the scanner gives no verdict', async () => {
+    const { handler, ai, quotes } = build(known, items, true, unavailableScanner());
+    const attachments = [attached('a', 'pedido.pdf', samplePdf(), 'application/pdf')];
+    await expect(handler.handle({ ...message, attachments })).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
+    expect(ai.extract).not.toHaveBeenCalled();
+    expect(quotes.create).not.toHaveBeenCalled();
   });
 
   it('says what it could not read even of an e-mail that is not an order', async () => {

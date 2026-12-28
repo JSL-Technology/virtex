@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from '../../core/services/auth';
 import { DialogService } from '../../core/services/dialog.service';
 import { NotificationService } from '../../core/services/notification';
@@ -51,5 +51,21 @@ describe('UnauthorizedPage', () => {
     const page = render({ url: '/e/qa/payroll', feature: 'no_such_feature' }, true);
     expect(page.textContent).toContain('unauthorized.access_denied');
     expect(page.textContent).toContain('unauthorized.request_permission');
+  });
+
+  it('names the screen, never its address or a status code, inside the landmark a reader jumps to', () => {
+    const page = render({ url: '/e/qa/payroll/runs' }, true);
+    expect(page.querySelector('main h1')).not.toBeNull();
+    expect(page.textContent).toContain('unauthorized.screen_refused');
+    expect(page.textContent).not.toMatch(/\/e\/qa|403/);
+  });
+
+  it('asks for the screen by its name, so the administrator reads the same thing', async () => {
+    const page = render({ url: '/e/qa/payroll/runs' }, true);
+    (TestBed.inject(DialogService).prompt as jest.Mock).mockResolvedValue('');
+    (page.querySelector('button.primary-button') as HTMLButtonElement).click();
+    await Promise.resolve();
+    const request = TestBed.inject(HttpTestingController).expectOne((r) => r.url.endsWith('/notifications/access-request'));
+    expect(request.request.body).toEqual({ path: '/e/qa/payroll/runs', screen: expect.stringMatching(/^[a-z_]+\.[a-z_.]+$/) });
   });
 });

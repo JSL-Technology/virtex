@@ -1,6 +1,7 @@
-import { FiscalRejectionService, UnreceivedCause, unreceivedCauseSql } from './fiscal-rejection.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
-import { FiscalRejectionResolution, FiscalSubmissionRejection } from '../entities/fiscal-submission-rejection.entity';
+import { FiscalRejectionResolution, FiscalSubmissionStatus, UnreceivedCause } from '@virtex/shared/types';
+import { FiscalRejectionService, unreceivedCauseSql } from './fiscal-rejection.service';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
+import { FiscalSubmissionRejection } from '../entities/fiscal-submission-rejection.entity';
 import { sequenceConsumedOf } from '../regimes/do/dgii-transport.service';
 
 describe('FiscalRejectionService (audit 2026-12-12, N-02)', () => {

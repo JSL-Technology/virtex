@@ -1,8 +1,9 @@
-import { IsDateString, IsNumber, IsOptional, Min } from 'class-validator';
+import { IsNumber, IsOptional, Min } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 export class PreviewSeveranceDto {
   /** Last day worked. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   endDate: string;
 
   /** Override the monthly salary; defaults to the employee's compensation in force at `endDate`. */

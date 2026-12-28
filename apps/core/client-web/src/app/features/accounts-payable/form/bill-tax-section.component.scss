@@ -1,7 +1,4 @@
-@use '../../../../assets/styles/form-page' as form;
-
 :host {
-  @include form.form-page;
   display: block;
 }
 
@@ -18,12 +15,7 @@
   gap: var(--space-2);
 }
 
-.grid-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-4);
-  width: 100%;
-}
+.tax-fields { width: 100%; }
 
 //  Una cifra calculada y de dónde sale: rótulo, importe y norma en una línea que se
 //  parte en pantalla estrecha sin separar el importe de su rótulo.
@@ -49,9 +41,6 @@
     &__source { grid-column: 1 / -1; }
   }
 }
-
-//  Las acciones de la sección empiezan donde empieza el texto, no donde su relleno.
-.link-button { margin-inline-start: calc(var(--control-padding-x) * -1); }
 
 .tax-note {
   margin: 0;

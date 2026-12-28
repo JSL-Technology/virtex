@@ -324,6 +324,11 @@
     "en": "{{count}} journal entries hidden.",
     "pt": "{{count}} lançamentos contábeis ocultos."
   },
+  "relationship_map.postings_hidden_one": {
+    "es": "Un asiento contable oculto.",
+    "en": "One accounting entry hidden.",
+    "pt": "Um lançamento contábil oculto."
+  },
   "relationship_map.rel.adjusted_by": {
     "es": "Ajustada con",
     "en": "Adjusted by",
@@ -450,9 +455,9 @@
     "pt": "Nota de débito"
   },
   "relationship_map.summary": {
-    "es": "{{documents}} documentos · {{links}} vínculos",
-    "en": "{{documents}} documents · {{links}} links",
-    "pt": "{{documents}} documentos · {{links}} vínculos"
+    "es": "Documentos: {{documents}} · vínculos: {{links}}",
+    "en": "Documents: {{documents}} · links: {{links}}",
+    "pt": "Documentos: {{documents}} · vínculos: {{links}}"
   },
   "relationship_map.title": {
     "es": "Mapa de relaciones",

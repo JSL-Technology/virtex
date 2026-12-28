@@ -1,6 +1,6 @@
+import { QuotaPeriod } from '@virtex/shared/types';
 import { SaasService } from './saas.service';
 import { LimitType } from './entities/plan-limit.entity';
-import { QuotaPeriod } from './enums/quota-period.enum';
 
 /**
  * The billing screen's usage (QA M-10: «0/∞» for invoices, customers… with real data). Lifetime
@@ -30,10 +30,9 @@ describe('SaaS usage report', () => {
   const service = new SaasService(
     {} as never, {} as never, {} as never,
     { findOne: jest.fn(async () => org) } as never,
-    usageRepository as never,
-    { get: jest.fn() } as never, { emit: jest.fn() } as never, {} as never,
+    usageRepository as never, { emit: jest.fn() } as never, {} as never,
     { query } as never,
-    {} as never, {} as never, {} as never,
+    {} as never, {} as never, {} as never, {} as never,
   );
 
   it('counts lifetime resources from the rows: there is no counter for them', async () => {

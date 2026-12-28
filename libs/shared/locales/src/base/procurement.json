@@ -39,11 +39,6 @@
     "en": "The agreement runs from {{from}} to {{to}}; today is {{date}}.",
     "pt": "O acordo vigora de {{from}} a {{to}}; hoje é {{date}}."
   },
-  "procurement.agreement_supplier_blocked": {
-    "es": "El proveedor del acuerdo está bloqueado: no se emiten entregas.",
-    "en": "The agreement supplier is blocked: no releases are issued.",
-    "pt": "O fornecedor do acordo está bloqueado: não se emitem entregas."
-  },
   "procurement.agreement_validity_inverted": {
     "es": "La vigencia termina antes de empezar.",
     "en": "The validity ends before it starts.",
@@ -82,12 +77,12 @@
   "procurement.landed_cost.cost_of_sales_account_not_configured": {
     "es": "Configura la cuenta de costo de ventas en Configuración › Cuentas predeterminadas: parte del costo cae sobre mercancía ya vendida.",
     "en": "Set the cost of sales account in Settings › Default accounts: part of the cost falls on goods already sold.",
-    "pt": "Configure a conta de custo das vendas em Configurações › Contas predefinidas: parte do custo recai sobre mercadoria já vendida."
+    "pt": "Configure a conta de custo das vendas em Configurações › Contas padrão: parte do custo recai sobre mercadoria já vendida."
   },
   "procurement.landed_cost.inventory_account_not_configured": {
     "es": "Configura la cuenta de inventario en Configuración › Cuentas predeterminadas.",
     "en": "Set the inventory account in Settings › Default accounts.",
-    "pt": "Configure a conta de inventário em Configurações › Contas predefinidas."
+    "pt": "Configure a conta de inventário em Configurações › Contas padrão."
   },
   "procurement.landed_cost.no_stocked_lines": {
     "es": "Las recepciones no tienen líneas de inventario sobre las que prorratear.",
@@ -132,7 +127,7 @@
   "procurement.only_draft_order_can_deleted_one": {
     "es": "Solo una orden en borrador se puede eliminar; esta está en {{status}}.",
     "en": "Only a draft order can be deleted; this one is {{status}}.",
-    "pt": "Só uma ordem em rascunho pode ser eliminada; esta está em {{status}}."
+    "pt": "Só uma ordem em rascunho pode ser excluída; esta está em {{status}}."
   },
   "procurement.only_pending_order_can_be_rejected": {
     "es": "Solo se puede rechazar una orden pendiente de aprobación.",
@@ -193,11 +188,6 @@
     "es": "No existe esa cotización en esta solicitud.",
     "en": "That quotation does not exist on this request.",
     "pt": "Essa cotação não existe neste pedido."
-  },
-  "procurement.quote_supplier_blocked": {
-    "es": "El proveedor está bloqueado: no se le puede pedir ni adjudicar.",
-    "en": "The supplier is blocked: it can be neither asked nor awarded.",
-    "pt": "O fornecedor está bloqueado: não se lhe pode pedir nem adjudicar."
   },
   "procurement.quote_supplier_not_invited": {
     "es": "Ese proveedor no fue invitado a cotizar en esta solicitud.",
@@ -262,7 +252,7 @@
   "procurement.requisition_status_cannot_deleted_part_record": {
     "es": "Una requisición en estado {{status}} no se puede eliminar: ya forma parte del registro de lo que se decidió.",
     "en": "A requisition in {{status}} cannot be deleted: it is part of the record of what was decided.",
-    "pt": "Uma requisição em {{status}} não pode ser eliminada: já faz parte do registro do que foi decidido."
+    "pt": "Uma requisição em {{status}} não pode ser excluída: já faz parte do registro do que foi decidido."
   },
   "procurement.return_exceeds_received": {
     "es": "{{description}}: se devuelven {{returned}} y de esta recepción quedan {{received}}.",

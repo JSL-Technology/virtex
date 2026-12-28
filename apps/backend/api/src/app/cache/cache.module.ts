@@ -1,10 +1,9 @@
 import { Global, Logger, Module, OnApplicationBootstrap } from '@nestjs/common';
 import { CacheModule as NestCacheModule, CACHE_MANAGER } from '@nestjs/cache-manager';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Inject } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import Keyv from 'keyv';
-import { isDevLikeEnvironment } from '../config/environment';
+import { Environment } from '../config/environment';
 import KeyvRedis from '@keyv/redis';
 import { redisUrl } from './redis.config';
 import { AtomicCacheService } from './atomic-cache.service';
@@ -47,10 +46,10 @@ import { AtomicCacheService } from './atomic-cache.service';
 @Module({
   imports: [
     NestCacheModule.registerAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const url = redisUrl(configService);
+      
+      inject: [Environment],
+      useFactory: (config: Environment) => {
+        const url = redisUrl(config);
         const logger = new Logger('CacheModule');
 
         // Namespaced so a Redis shared with another service — or another environment pointed at
@@ -63,7 +62,7 @@ import { AtomicCacheService } from './atomic-cache.service';
         const store = new KeyvRedis(url);
         const keyv = new Keyv({
           store,
-          namespace: configService.get<string>('REDIS_NAMESPACE', 'virtex'),
+          namespace: config.get('REDIS_NAMESPACE'),
         });
 
         // Keyv surfaces connection failures as an 'error' event. Unhandled, it takes the process
@@ -76,7 +75,7 @@ import { AtomicCacheService } from './atomic-cache.service';
 
         return {
           stores: [keyv],
-          ttl: configService.get<number>('CACHE_TTL', 600_000),
+          ttl: config.get('CACHE_TTL'),
         };
       },
     }),
@@ -89,7 +88,7 @@ export class CacheModule implements OnApplicationBootstrap {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -102,8 +101,6 @@ export class CacheModule implements OnApplicationBootstrap {
    */
   async onApplicationBootstrap(): Promise<void> {
     const key = `cache:selftest:${process.pid}:${Date.now()}`;
-    // The shared allow-list, not a fifth copy of it. See `atomic-cache.service.ts`.
-    const isDevLike = isDevLikeEnvironment();
 
     try {
       await this.cacheManager.set(key, 'ok', 5_000);
@@ -120,7 +117,7 @@ export class CacheModule implements OnApplicationBootstrap {
         'depend on it being shared across instances. Check REDIS_URL / REDIS_HOST, credentials ' +
         'and TLS.';
 
-      if (isDevLike) {
+      if (this.config.devLike) {
         this.logger.warn({ event: 'cache_selftest_failed' }, message);
         return;
       }

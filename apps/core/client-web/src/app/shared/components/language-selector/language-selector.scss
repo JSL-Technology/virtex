@@ -106,7 +106,7 @@
 
     border-radius: var(--radius-lg);
     box-shadow: var(--glass-shadow);
-    @include ds.glass-surface('strong');
+    @include ds.popover-surface;
 
     animation: vx-rise var(--duration-fast) var(--ease-decelerate) both;
   }

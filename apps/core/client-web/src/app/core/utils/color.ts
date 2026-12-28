@@ -55,6 +55,12 @@ export function toRgbTriplet({ r, g, b }: Rgb): string {
   return `${clamp(r)}, ${clamp(g)}, ${clamp(b)}`;
 }
 
+/** El mismo color dejando ver lo de detrás, para las bandas de una gráfica. Lo que no es un color vuelve como vino. */
+export function withAlpha(color: string, alpha: number): string {
+  const rgb = parseColor(color);
+  return rgb ? `rgba(${toRgbTriplet(rgb)}, ${alpha})` : color;
+}
+
 /**
  * Luminancia relativa según WCAG 2.1.
  *

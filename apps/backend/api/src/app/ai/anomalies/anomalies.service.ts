@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { AiAnomaly, AiAnomalySeverity, AiAnomalyStatus } from '../entities/ai-anomaly.entity';
-import { AiAnomalyFeedback, AiAnomalyVerdict } from '../entities/ai-anomaly-feedback.entity';
+import type { AnomalySeverity, AnomalyStatus, AnomalyVerdict, AnomalyCategory } from '@virtex/shared/types';
+import { AiAnomaly } from '../entities/ai-anomaly.entity';
+import { AiAnomalyFeedback } from '../entities/ai-anomaly-feedback.entity';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
 import { booksLanguageName } from '../language';
@@ -10,9 +11,9 @@ import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 
 export interface AnomalyQuery {
-  status?: AiAnomalyStatus;
-  severity?: AiAnomalySeverity;
-  category?: string;
+  status?: AnomalyStatus;
+  severity?: AnomalySeverity;
+  category?: AnomalyCategory;
   limit?: number;
   offset?: number;
 }
@@ -34,7 +35,6 @@ You receive one finding as structured evidence produced by a detector (a rule, a
 export class AnomaliesService {
   constructor(
     @InjectRepository(AiAnomaly) private readonly anomalies: Repository<AiAnomaly>,
-    @InjectRepository(AiAnomalyFeedback) private readonly feedback: Repository<AiAnomalyFeedback>,
     private readonly dataSource: DataSource,
     private readonly gateway: AiGatewayService,
     private readonly audit: ChangeAuditPort,
@@ -94,7 +94,7 @@ export class AnomaliesService {
     organizationId: string,
     reader: AnomalyReader,
     anomalyId: string,
-    verdict: AiAnomalyVerdict,
+    verdict: AnomalyVerdict,
     comment: string | null,
   ): Promise<AiAnomaly> {
     const userId = reader.id;

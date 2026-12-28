@@ -1,0 +1,15 @@
+Carpeta «QA-33 Contratos» → HTTP 201
+Archivo «QA-33 contrato de arrendamiento.pdf» en la carpeta → HTTP 201
+Archivo «QA-33 notas de la reunión.txt» en la raíz → HTTP 201
+Archivo «QA-33 membrete de factura.pdf» en la raíz → HTTP 201
+Marcado como plantilla de tipo «Factura» desde la columna Tipo → HTTP 200 INVOICE
+Subido desde la vista Plantillas como «Cotización» → HTTP 201 archivado en la carpeta «Plantillas»
+Miembro «QA LectorDocs» con solo documents:view → HTTP 200
+El lector intenta subir un archivo por la API → HTTP 403 {"statusCode":403,"code":"auth.you_do_not_have_permission_perform","messageKey":"auth.you_do_not_have_permission_perform","params":{},"timestamp":"2026-12-21T00:52:55.839Z","path":"/api/v1/documents/u
+Rango B02 autorizado → HTTP 201
+Cliente «QA-33 Colmado La Esquina» → HTTP 201
+Factura borrador → HTTP 201 FAC-00000001
+Factura emitida con B02 → HTTP 201
+Representación impresa ANTES de cambiar la dirección → HTTP 200 Calle QA 3
+La empresa cambia su dirección en el perfil → HTTP 200 Av. QA-33 Nueva Dirección 99
+Representación impresa de LA MISMA factura DESPUÉS → HTTP 200

@@ -1,5 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
@@ -15,18 +15,20 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
 import { BillingStateService } from './billing-state.service';
+import { MailModule } from '../mail/mail.module';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
 
 @Module({
   imports: [
-    ConfigModule,
     TypeOrmModule.forFeature([Organization, WebhookEvent]),
     forwardRef(() => AuthModule),
     forwardRef(() => AuditModule),
     MetricsModule,
     // The subscriptions billing state is recorded on (`SubscriptionsService`).
     ControlPlaneModule,
+    // The one place that builds addresses of the client (`FrontendUrlService`).
+    MailModule,
   ],
   controllers: [PaymentController],
   providers: [
@@ -43,9 +45,9 @@ import { PaymentGateway } from './payment-gateway.port';
     // `stripe` outside development and test.
     {
       provide: PaymentGateway,
-      inject: [ConfigService, StripePaymentAdapter, SimulatedPaymentAdapter, MetricsService],
+      inject: [Environment, StripePaymentAdapter, SimulatedPaymentAdapter, MetricsService],
       useFactory: (
-        config: ConfigService,
+        config: Environment,
         stripe: StripePaymentAdapter,
         simulated: SimulatedPaymentAdapter,
         metrics: MetricsService,

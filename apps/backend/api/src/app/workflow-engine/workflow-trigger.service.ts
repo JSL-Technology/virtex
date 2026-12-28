@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { WorkflowDefinitionStatus } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
+import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowSubject } from './contracts/workflow-graph';
 import { evaluatePredicate } from './contracts/workflow-predicate';
 import { sanitizeContext } from './contracts/workflow-context';
-import { eventDefinition, isKnownWorkflowEvent } from './events/workflow-event.catalogue';
+import type { BusinessEvent } from '../contracts/business-events/business-events.contract';
+import { isKnownWorkflowEvent, type WorkflowEventDefinition } from './events/workflow-event.catalogue';
 import { WorkflowEngineService } from './workflow-engine.service';
 
 export interface WorkflowEventPayload {
@@ -34,12 +36,9 @@ export class WorkflowTriggerService {
     private readonly engine: WorkflowEngineService,
   ) {}
 
-  /** From a domain event's raw payload. */
-  async fromDomainEvent(organizationId: string, eventName: string, raw: Record<string, unknown>): Promise<number> {
-    const definition = eventDefinition(eventName);
-    if (!definition) return 0;
-    const mapped = definition.map(raw);
-    return this.fire(organizationId, eventName, mapped);
+  /** From something that happened in the product. */
+  fromDomainEvent(definition: WorkflowEventDefinition, announced: BusinessEvent): Promise<number> {
+    return this.fire(announced.organizationId, definition.key, definition.start(announced));
   }
 
   /** Start every published definition whose event trigger matches. Returns how many started. */

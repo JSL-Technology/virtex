@@ -1,35 +1,38 @@
+import { assertAccountsServe } from '../contracts/accounting/account-purposes';
+import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
 import { recordCapturedRecord } from '../contracts/ai/provenance.contract';
 import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
 import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
-import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { VendorBillLine } from './entities/vendor-bill-line.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, IsNull, DataSource, EntityManager, FindOperator } from 'typeorm';
-import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { Repository, In, IsNull, DataSource, EntityManager } from 'typeorm';
+import { MatchException, VendorBill } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { QuoteVendorBillDto, type VendorBillQuote } from './dto/quote-vendor-bill.dto';
 import { PayVendorBillsDto } from './dto/pay-vendor-bills.dto';
-import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { PaymentBatch } from './entities/payment-batch.entity';
 import { AccountingPostingPort, ModuleSlug } from '../journal-entries/accounting-posting.port';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { assertRecordable, VendorBillFiguresService, type BillFigureLine, type BillFigures } from './vendor-bill-figures.service';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { VendorPayment } from './entities/vendor-payment.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announceAfterCommit } from '../common/events/domain-event';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
-import type { VendorBillPostedEvent, VendorBillVoidedEvent } from './events/vendor-bill.events';
+import { vendorBillFact } from './events/vendor-bill-fact';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
-import { PurchaseOrderStatus } from '../procurement/entities/purchase-order.entity';
 import {
   CreateJournalEntryDto,
   CreateJournalEntryLineDto,
 } from '../journal-entries/dto/create-journal-entry.dto';
 import { WorkflowsService } from '../workflows/workflows.service';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolveAccountByRole } from './payables-accounts';
@@ -43,9 +46,19 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
-import { convert, roundAmount, toCents } from '../common/money';
+import {
+  convert,
+  exceedsQuantity,
+  lineAmount,
+  quantityLeft,
+  roundAmount,
+  roundFraction,
+  roundQuantity,
+  roundUnitPrice,
+  toCents,
+} from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { toIsoDate } from '../common/dates';
+import { toIsoDate, addDaysIso } from '../common/dates';
 import { supplierDocumentRefused } from './supplier-document-refusal';
 import { vendorBillName } from './vendor-bill-name';
 import {
@@ -62,17 +75,21 @@ import { SelfIssuedBillsService } from './self-issued-bills.service';
 import type { SelfIssuedDocument, SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 import { documentKey, lockSupplierDocument, ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
-import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { applyBranchScope, assertDocumentInScope, branchesInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import type { AgingReport } from '../shared/statements/aging-report';
+import { agingOn } from '../shared/statements/aging-on';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { isOwedBill, DocumentTypeForApproval, PaymentBatchStatus, PurchaseOrderStatus, VendorBillLineNature, VendorBillStatus } from '@virtex/shared/types';
+import { billPayable, restateBillBalance } from './vendor-bill-balance';
+import { PAYABLES } from './contracts/payables.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** A bill as a list shows it: with where the document the company issued for it stands, if it issued one. */
 export type ListedVendorBill = VendorBill & { selfIssuedStanding: SelfIssuedStanding | null };
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /**
  * Supplier invoices: recording them, approving them, paying them, and ageing what is left.
@@ -129,6 +146,8 @@ export class AccountsPayableService {
      * receipt uses, so stock, average cost and kardex move with the entry or not at all.
      */
     private readonly goodsReceipt: GoodsReceiptPort,
+    /** The unit each line is billed in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
     /** The document the company issues itself for a purchase, where the supplier issues none (QA-01). */
     private readonly selfIssued: SelfIssuedBillsService,
     /** Whether the company refused the document a bill is entered from (QA-16). */
@@ -194,6 +213,8 @@ export class AccountsPayableService {
     dto: CreateVendorBillDto,
     organizationId: string,
     actorUserId: string | null = null,
+    /** What its lines are charged to: a purchase, or the other side of what another system already owed. */
+    chargedTo: 'purchase' | 'supplier_opening' = 'purchase',
   ): Promise<VendorBill> {
     const { attachmentIds, allowPossibleDuplicate, issuedElsewhere, ...billFields } = dto;
     return this.dataSource.transaction(async (manager) => {
@@ -203,17 +224,13 @@ export class AccountsPayableService {
       // billed; its currency, credit days and default expense account fill what the bill omits.
       const terms = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'currencyCode', 'paymentTermDays', 'defaultExpenseAccountId'],
       });
       if (!terms) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      if (terms.status === SupplierStatus.BLOCKED) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: terms.name, reason: terms.blockedReason ?? '' });
-      }
+      await assertSuppliersOpen(manager, organizationId, [terms.id]);
       const currencyCode = (dto.currencyCode ?? terms.currencyCode ?? baseCurrency).toUpperCase();
       if (!dto.dueDate) {
-        const due = new Date(`${toIsoDate(dto.date)}T00:00:00.000Z`);
-        due.setUTCDate(due.getUTCDate() + (terms.paymentTermDays ?? 0));
-        billFields.dueDate = due.toISOString().slice(0, 10);
+        billFields.dueDate = addDaysIso(dto.date, terms.paymentTermDays ?? 0);
       }
 
       const country = await this.countryOf(manager, organizationId);
@@ -229,6 +246,11 @@ export class AccountsPayableService {
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
       await this.assertPurchaseOrderLinks(manager, organizationId, dto, dto.lines);
+      const lines = dto.lines.map((line) => ({
+        ...line,
+        expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
+      }));
+      await assertAccountsServe(manager, organizationId, lines.map((line) => line.expenseAccountId), chargedTo);
 
       // Every figure is the server's: the lines' totals, the tax, what is withheld and the total. A
       // bill that states its own is held against them, and says why where they differ.
@@ -241,10 +263,7 @@ export class AccountsPayableService {
         selfIssuedDocumentType,
         supplierFiscalNumber,
         fiscalAttributes,
-        lines: dto.lines.map((line) => ({
-          ...line,
-          expenseAccountId: line.expenseAccountId ?? (line.productId ? undefined : terms.defaultExpenseAccountId ?? undefined),
-        })),
+        lines,
         exciseAmount: dto.exciseAmount ?? 0,
         otherTaxes: dto.otherTaxes ?? 0,
         serviceCharge: dto.serviceCharge ?? 0,
@@ -290,6 +309,9 @@ export class AccountsPayableService {
         supplierInvoiceKey: invoiceKey,
         organizationId,
         ...recordedFigures(figures),
+        // Each line's unit, frozen with the stock units one of it holds — once the figures have
+        // checked that every product named is the company's (INV-14).
+        lines: await this.measureLines(manager, organizationId, figures.lines),
         balance: figures.total,
         status: VendorBillStatus.DRAFT,
         currencyCode,
@@ -596,12 +618,10 @@ export class AccountsPayableService {
 
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId ?? bill.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
+        select: ['id', 'name', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId ?? bill.vendorId });
-      if (supplier.id !== bill.vendorId && supplier.status === SupplierStatus.BLOCKED) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: supplier.name, reason: supplier.blockedReason ?? '' });
-      }
+      if (supplier.id !== bill.vendorId) await assertSuppliersOpen(manager, organizationId, [supplier.id]);
 
       const recorded = { date: toIsoDate(bill.date), currencyCode: bill.currencyCode, total: Number(bill.total) };
       await this.applyCorrection(manager, bill, dto, supplier, organizationId);
@@ -616,7 +636,7 @@ export class AccountsPayableService {
       const { lines, ...amounts } = recordedFigures(figures);
       if (dto.lines) {
         await manager.delete(VendorBillLine, { vendorBill: { id: bill.id } });
-        bill.lines = lines.map((line) => manager.create(VendorBillLine, line));
+        bill.lines = (await this.measureLines(manager, organizationId, lines)).map((line) => manager.create(VendorBillLine, line));
       }
       Object.assign(bill, amounts, { balance: figures.total });
       if (recorded.date !== toIsoDate(bill.date) || recorded.currencyCode !== bill.currencyCode || recorded.total !== figures.total) {
@@ -681,6 +701,9 @@ export class AccountsPayableService {
     }
     if (dto.lines) {
       await this.assertPurchaseOrderLinks(manager, organizationId, { purchaseOrderId: bill.purchaseOrderId ?? undefined, vendorId: bill.vendorId }, dto.lines);
+      // Only the accounts the correction brings: the ones it had were accepted when it was recorded.
+      const had = new Set((bill.lines ?? []).map((line) => line.expenseAccountId));
+      await assertAccountsServe(manager, organizationId, dto.lines.map((line) => line.expenseAccountId).filter((id) => !had.has(id)), 'purchase');
     }
   }
 
@@ -1004,7 +1027,7 @@ export class AccountsPayableService {
         // The part matched against a receipt clears GRNI at the value it was RECEIVED at — all of
         // it, whatever the invoice says. It used to be capped at the line total, so an invoice
         // cheaper than the order left a residue in GRNI that nothing would ever clear.
-        const billedMatched = roundAmount(Number(line.unitPrice) * matched.grniQuantity);
+        const billedMatched = lineAmount(matched.grniQuantity, Number(line.unitPrice), bill.currencyCode);
         if (matched.grniAmount > 0) {
           if (!settings.defaultGoodsReceivedNotInvoicedAccountId) {
             throw new BadRequestError('accounts_payable.grni_account_not_configured');
@@ -1022,7 +1045,12 @@ export class AccountsPayableService {
         const priceDifference = roundAmount(billedMatched - matched.grniAmount);
         if (toCents(priceDifference) !== 0) {
           const [{ absorbed, units }] = await this.goodsReceipt.absorbReceivedCostDifferences(manager, organizationId, [
-            { productId: line.productId, quantity: matched.grniQuantity, amount: roundAmount(priceDifference * rate) },
+            {
+              productId: line.productId,
+              quantity: matched.grniQuantity,
+              amount: roundAmount(priceDifference * rate),
+              stockFactor: Number(line.stockFactor) || 1,
+            },
           ]);
           const toInventory = roundAmount(absorbed / rate);
           const toCostOfSales = roundAmount(priceDifference - toInventory);
@@ -1107,7 +1135,7 @@ export class AccountsPayableService {
     }
 
     // What the supplier is actually owed: the document total less anything withheld from them.
-    const payable = roundAmount(bill.total - totalWithheld);
+    const payable = billPayable(bill);
     credit(settings.defaultAccountsPayableId, payable, words.payable);
 
     const entry = await this.journalEntriesService.createWithManager(
@@ -1135,6 +1163,8 @@ export class AccountsPayableService {
         productId: line.productId,
         quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
         unitCost: roundAmount(Number(line.unitPrice) * rate),
+        stockFactor: Number(line.stockFactor) || 1,
+        lots: line.lots ?? null,
         reference,
       }))
       .filter((line) => line.productId && line.quantity > 0);
@@ -1155,6 +1185,10 @@ export class AccountsPayableService {
             quantity: line.quantity,
             unitCost: line.unitCost,
             description: reference,
+            // In the unit billed; Inventory counts it in stock units (INV-14).
+            stockFactor: line.stockFactor,
+            // The lots the bill brings in, in the unit billed (V4).
+            lots: line.lots,
           })),
         },
         actorUserId,
@@ -1162,27 +1196,18 @@ export class AccountsPayableService {
       bill.receiptWarehouseId = receipt.warehouseId;
     }
 
-    bill.status = VendorBillStatus.OPEN;
-    bill.balance = payable;
+    await restateBillBalance(manager, bill);
     bill.journalEntryId = entry.id;
     const saved = await manager.save(bill);
 
     this.logger.log(
       `Factura ${bill.id} aprobada y contabilizada en el asiento ${entry.entryNumber}.`,
     );
-    const postedPayload: VendorBillPostedEvent = {
-      billId: bill.id,
-      organizationId,
-      journalEntryId: entry.id,
-      branchId: bill.branchId,
-      lines: billLinesForInventory,
-    };
     // The business fact, for whoever reacts to it (the workflow engine). Stock does not hang on it.
-    await this.afterCommit.runAfterCommit(
-      manager,
-      `vendor-bill-posted:${bill.id}`,
-      () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_POSTED, postedPayload)),
-    );
+    await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, BUSINESS_EVENTS.VENDOR_BILL_POSTED, {
+      ...vendorBillFact(saved, actorUserId),
+      journalEntryId: entry.id,
+    });
     return saved;
   }
 
@@ -1265,6 +1290,51 @@ export class AccountsPayableService {
     return null;
   }
 
+  /**
+   * The unit each bill line is in and the stock units one of it holds, frozen on the line
+   * (INV-14). A line against an order line is in that line's unit — the three-way match compares
+   * billed, ordered and received quantities, and they compare only in one unit — and one stating
+   * another is refused. Any other line: its own unit, else the product's purchase unit, else its
+   * stock unit, refused when it does not convert.
+   */
+  private async measureLines<L extends { productId?: string | null; purchaseOrderLineId?: string | null; unitOfMeasure?: string | null; lots?: DocumentLot[] | null }>(
+    manager: EntityManager,
+    organizationId: string,
+    lines: readonly L[],
+  ): Promise<Array<L & { unitOfMeasure: string; stockFactor: number }>> {
+    const orderLineIds = lines.map((line) => line.purchaseOrderLineId).filter((id): id is string => !!id);
+    const orderLines = orderLineIds.length
+      ? await manager.find(PurchaseOrderLine, {
+          where: { id: In(orderLineIds), organizationId },
+          select: ['id', 'description', 'unitOfMeasure', 'stockFactor'],
+        })
+      : [];
+    const byId = new Map(orderLines.map((line) => [line.id, line]));
+    const resolved = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({
+        productId: line.purchaseOrderLineId && byId.has(line.purchaseOrderLineId) ? null : (line.productId ?? null),
+        unitOfMeasure: line.unitOfMeasure,
+        purpose: 'purchase' as const,
+      })),
+    );
+    return lines.map((line, index) => {
+      const ordered = line.purchaseOrderLineId ? byId.get(line.purchaseOrderLineId) : undefined;
+      if (ordered) {
+        const stated = line.unitOfMeasure?.trim().toUpperCase();
+        if (stated && stated !== ordered.unitOfMeasure.toUpperCase()) {
+          throw new BadRequestError('accounts_payable.purchase_order_line_unit_mismatch', {
+            description: ordered.description,
+            unit: stated,
+            ordered: ordered.unitOfMeasure,
+          });
+        }
+        return ({ ...line, lots: normaliseDocumentLots(line.lots), unitOfMeasure: ordered.unitOfMeasure, stockFactor: Number(ordered.stockFactor) || 1 });
+      }
+      return ({ ...line, lots: normaliseDocumentLots(line.lots), unitOfMeasure: resolved[index].unitOfMeasure, stockFactor: resolved[index].factor });
+    });
+  }
+
   private async assertPurchaseOrderLinks(
     manager: EntityManager,
     organizationId: string,
@@ -1338,8 +1408,8 @@ export class AccountsPayableService {
         .setLock('pessimistic_read', undefined, ['line'])
         .getOne();
       if (!orderLine) continue;
-      const receivedNotBilled = Math.max(roundQuantity(orderLine.receivedQuantity - orderLine.billedQuantity), 0);
-      if (Number(line.quantity) - receivedNotBilled > 0.000001) {
+      const receivedNotBilled = quantityLeft(orderLine.receivedQuantity, orderLine.billedQuantity);
+      if (exceedsQuantity(Number(line.quantity), receivedNotBilled)) {
         exceptions.push({
           kind: 'QUANTITY',
           purchaseOrderLineId: orderLine.id,
@@ -1349,8 +1419,9 @@ export class AccountsPayableService {
         });
       }
       const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
-      const agreed = roundAmount((Number(orderLine.unitPrice) * orderRate) / billRate);
-      if (agreed > 0 && Math.abs(Number(line.unitPrice) - agreed) / agreed > tolerance + 1e-9) {
+      // A unit price, with the decimals of one: in cents, an agreed 0.125 read 0.13 and held the bill.
+      const agreed = roundUnitPrice((Number(orderLine.unitPrice) * orderRate) / billRate);
+      if (agreed > 0 && roundFraction(Math.abs(Number(line.unitPrice) - agreed) / agreed) > tolerance) {
         exceptions.push({
           kind: 'PRICE',
           purchaseOrderLineId: orderLine.id,
@@ -1429,14 +1500,14 @@ export class AccountsPayableService {
     assertOrderBillable(orderLine.order);
 
     const billedAfter = roundQuantity(orderLine.billedQuantity + Number(line.quantity));
-    if (billedAfter - orderLine.quantity > 0.000001) {
+    if (exceedsQuantity(billedAfter, orderLine.quantity)) {
       throw new BadRequestError('accounts_payable.bill_exceeds_ordered_quantity', {
         description: orderLine.description,
         ordered: orderLine.quantity,
         billed: billedAfter,
       });
     }
-    const receivedNotBilled = Math.max(roundQuantity(orderLine.receivedQuantity - orderLine.billedQuantity), 0);
+    const receivedNotBilled = quantityLeft(orderLine.receivedQuantity, orderLine.billedQuantity);
     const grniQuantity = Math.min(Number(line.quantity), receivedNotBilled);
 
     orderLine.billedQuantity = billedAfter;
@@ -1446,6 +1517,7 @@ export class AccountsPayableService {
 
     if (grniQuantity <= 0) return { grniAmount: 0, grniQuantity: 0 };
     const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
+    // line-amounts-allow: the value the receipt booked in stock, not what a line comes to.
     const receivedValueInBase = grniQuantity * Number(orderLine.unitPrice) * orderRate;
     const rate = Number(billRate) > 0 ? Number(billRate) : 1;
     return { grniAmount: roundAmount(receivedValueInBase / rate), grniQuantity };
@@ -1463,7 +1535,7 @@ export class AccountsPayableService {
       await manager.update(
         PurchaseOrderLine,
         { id: orderLine.id },
-        { billedQuantity: Math.max(roundQuantity(orderLine.billedQuantity - Number(line.quantity)), 0) },
+        { billedQuantity: quantityLeft(orderLine.billedQuantity, Number(line.quantity)) },
       );
     }
   }
@@ -1545,14 +1617,7 @@ export class AccountsPayableService {
       });
       const billsById = new Map(bills.map((bill) => [bill.id, bill]));
       // A blocked supplier is not paid (audit 2026-11-07, CMP-17), whatever was billed before.
-      const blocked: Array<{ name: string; blocked_reason: string | null }> = await manager.query(
-        `SELECT DISTINCT s."name", s."blocked_reason" FROM "suppliers" s JOIN "vendor_bills" b ON b."vendor_id" = s."id"
-          WHERE b."id" = ANY($1::uuid[]) AND b."organization_id" = $2 AND s."status" = 'BLOCKED'`,
-        [billIds, organizationId],
-      );
-      if (blocked.length) {
-        throw new ConflictError('accounts_payable.supplier_blocked', { supplier: blocked[0].name, reason: blocked[0].blocked_reason ?? '' });
-      }
+      await assertSuppliersOpen(manager, organizationId, bills.map((bill) => bill.vendorId));
       // One branch may pay for another (a head office paying every store's suppliers), but only
       // bills the payer could open: a restricted person cannot settle a branch they cannot see.
       const payerScope = await loadBranchScope(manager, organizationId, actorUserId ?? null);
@@ -1592,10 +1657,7 @@ export class AccountsPayableService {
             id: line.vendorBillId,
           });
         }
-        if (
-          bill.status !== VendorBillStatus.OPEN &&
-          bill.status !== VendorBillStatus.PARTIALLY_PAID
-        ) {
+        if (!isOwedBill(bill)) {
           throw new BadRequestError('accounts_payable.bill_id_status_cannot_take_payment', {
             id: bill.id,
             status: bill.status,
@@ -1656,16 +1718,6 @@ export class AccountsPayableService {
         discountBase = roundAmount(discountBase + discountAtPaymentRate);
         exchangeDifferenceBase = roundAmount(exchangeDifferenceBase + difference);
 
-        bill.balance = roundAmount(bill.balance - settled);
-        bill.status =
-          toCents(bill.balance) === 0
-            ? VendorBillStatus.PAID
-            : VendorBillStatus.PARTIALLY_PAID;
-        if (bill.status === VendorBillStatus.PAID) {
-          bill.paidAt = toIsoDate(dto.paymentDate);
-        }
-        await manager.save(bill);
-
         await manager.save(
           manager.create(VendorPayment, {
             paymentBatchId: batch.id,
@@ -1682,6 +1734,9 @@ export class AccountsPayableService {
             exchangeRate: paymentRate,
           }),
         );
+        await restateBillBalance(manager, bill);
+        if (bill.status === VendorBillStatus.PAID) bill.paidAt = toIsoDate(dto.paymentDate);
+        await manager.save(bill);
       }
 
       const push = (accountId: string, debitAmount: number, creditAmount: number, description: LedgerText | string) => {
@@ -1839,114 +1894,36 @@ export class AccountsPayableService {
     });
   }
 
-  /** The branches an ageing report covers: one asked for, the reader's own, or all (`{}`). */
-  private async agingBranchFilter(
-    organizationId: string,
-    options: { branchId?: string; actorUserId?: string },
-  ): Promise<{ branchId?: string | FindOperator<string> }> {
-    if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
-    if (options.branchId) {
-      assertDocumentInScope(scope, options.branchId);
-      return { branchId: options.branchId };
-    }
-    return scope.allowed ? { branchId: In(scope.allowed) } : {};
-  }
-
   /**
-   * What is owed, by supplier and by how overdue it is.
+   * What was owed on a day, by supplier and by how overdue it was.
    *
    * There was no ageing report of any kind — for payables or receivables — which is the report a
    * treasurer opens to decide what to pay and an auditor asks for to substantiate the balance.
    */
   async aging(
     organizationId: string,
-    asOf: Date | string = new Date(),
+    asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = toIsoDate(asOf);
-    // A slice by branch is a view of the same report; the whole-company figure is still the one
-    // that ties to the control account. A person limited to some branches only ever sees theirs.
-    const branchFilter = await this.agingBranchFilter(organizationId, options);
+    const manager = this.dataSource.manager;
     const settings = await this.orgSettings.requireForOrg(organizationId);
-    const baseCurrency = settings.baseCurrency;
-
-    const bills = await this.vendorBillRepository.find({
-      where: {
+    // A person limited to some branches only ever sees theirs.
+    const scope = await loadBranchScope(manager, organizationId, options.actorUserId ?? null);
+    return agingOn(
+      manager,
+      PAYABLES,
+      {
         organizationId,
-        status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-        ...branchFilter,
+        date: asOf ? toIsoDate(asOf) : await organizationToday(manager, organizationId),
+        timeZone: await organizationTimeZoneOf(manager, organizationId),
+        branches: branchesInScope(scope, options.branchId),
       },
-      relations: ['vendor'],
-    });
-
-    // The rate AS OF the reporting date, not the one each document was booked at.
-    //
-    // The control account in the general ledger is restated to the closing rate by the period-end
-    // revaluation. Ageing at the booked rate therefore drifted from it a little further after every
-    // close, and nothing reported the gap — so the one control an auditor applies to a subledger,
-    // tying it to its control account, silently stopped working.
-    const currencies = [
-      ...new Set(
-        bills
-          .map((bill) => (bill.currencyCode ?? baseCurrency).toUpperCase())
-          .filter((code) => code !== baseCurrency),
-      ),
-    ];
-    const closingRates = new Map<string, number>();
-    let unconvertedDocuments = 0;
-    for (const currency of currencies) {
-      try {
-        closingRates.set(
-          currency,
-          await this.exchangeRates.rateFor(currency, baseCurrency, asOfDate),
-        );
-      } catch {
-        // No quote on file for that day. The document stays at its booked rate and is counted, so
-        // the report can say how much of it is not at the closing rate rather than pretending.
-        this.logger.warn(
-          `Sin tasa ${currency}→${baseCurrency} al ${asOfDate}; ` +
-            'esos documentos se antigüedad a la tasa de registro.',
-        );
-      }
-    }
-
-    const byVendor = new Map<string, AgingRow>();
-
-    for (const bill of bills) {
-      if (toCents(bill.balance) === 0) continue;
-      const daysOverdue = daysPastDue(toIsoDate(bill.dueDate), asOfDate);
-
-      const currency = (bill.currencyCode ?? baseCurrency).toUpperCase();
-      const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
-      if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = convert(bill.balance, closingRate ?? (Number(bill.exchangeRate) || 1));
-
-      const row = byVendor.get(bill.vendorId) ?? emptyAgingRow(bill.vendorId, bill.vendor?.name ?? bill.vendorId);
-      addToAgingRow(row, daysOverdue, amount);
-      byVendor.set(bill.vendorId, row);
-    }
-
-    const { rows, totals } = agingRowsAndTotals(byVendor.values());
-
-    // The general ledger's own figure for the same thing, so the two can be compared on the page.
-    const controlAccountBalance = await this.payablesControlBalance(
-      organizationId,
-      settings,
-      asOfDate,
+      {
+        currency: settings.baseCurrency,
+        rates: this.exchangeRates,
+        controlBalance: (date) => this.payablesControlBalance(organizationId, settings, date),
+      },
     );
-
-    return {
-      asOfDate,
-      currencyCode: baseCurrency,
-      controlAccountBalance,
-      // Signed: positive means the subledger claims more is owed than the ledger records.
-      controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
-      unconvertedDocuments,
-      rows,
-      totals,
-    };
   }
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -2052,9 +2029,7 @@ export class AccountsPayableService {
 
       // Only a bill that reached the ledger has anything to reverse or to return. A draft or a
       // rejected bill never posted and never received goods.
-      const wasPosted =
-        bill.status === VendorBillStatus.OPEN ||
-        bill.status === VendorBillStatus.PARTIALLY_PAID;
+      const wasPosted = isOwedBill(bill);
 
       // What the bill itself received goes back out, in this transaction and at the cost it came
       // in at, from the warehouse it entered (AP-05). The part matched against a purchase-order
@@ -2069,6 +2044,7 @@ export class AccountsPayableService {
               productId: line.productId,
               quantity: roundQuantity(line.quantity - (line.grniQuantity ?? 0)),
               unitCost: roundAmount(Number(line.unitPrice) * rate),
+              stockFactor: Number(line.stockFactor) || 1,
             }))
             .filter((line) => line.productId && line.quantity > 0)
         : [];
@@ -2088,10 +2064,13 @@ export class AccountsPayableService {
               place: { branchId: bill.branchId ?? null },
               // The reversal of the bill's entry gives the value back; nothing to post here.
               posted: false,
+              // The lots the bill brought in go back out (V4).
+              reverseOf: { sourceType: 'vendor_bill', sourceId: bill.id },
               lines: voidLines.map((line) => ({
                 productId: line.productId as string,
                 quantity: line.quantity,
                 unitCost: line.unitCost,
+                stockFactor: line.stockFactor,
               })),
             },
             actorUserId,
@@ -2108,6 +2087,7 @@ export class AccountsPayableService {
             productId: line.productId as string,
             quantity: Number(line.receivedCostUnits ?? 0),
             amount: -Number(line.receivedCostAbsorbed),
+            stockFactor: Number(line.stockFactor) || 1,
           })),
         );
         const consumed = absorbedBy.find((line, i) => toCents(back[i].absorbed) !== toCents(-Number(line.receivedCostAbsorbed)));
@@ -2131,27 +2111,16 @@ export class AccountsPayableService {
       }
 
       bill.status = VendorBillStatus.VOID;
-      bill.balance = 0;
+      await restateBillBalance(manager, bill);
       bill.voidReason = reason;
       bill.voidedAt = new Date();
       bill.voidedByUserId = actorUserId;
       const voided = await manager.save(bill);
 
-      const voidedPayload: VendorBillVoidedEvent = {
-        billId: bill.id,
-        organizationId,
+      await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, BUSINESS_EVENTS.VENDOR_BILL_VOIDED, {
+        ...vendorBillFact(voided, actorUserId),
         reason,
-        actorUserId,
-        reversalJournalEntryId: bill.reversalJournalEntryId,
-        branchId: bill.branchId,
-        lines: voidLines,
-        wasPosted,
-      };
-      await this.afterCommit.runAfterCommit(
-        manager,
-        `vendor-bill-voided:${bill.id}`,
-        () => Promise.resolve(this.eventEmitter.emit(BUSINESS_EVENTS.VENDOR_BILL_VOIDED, voidedPayload)),
-      );
+      });
       this.logger.log(
         `Factura ${id} anulada por ${actorUserId}. Razón: ${reason}. Reversión: ${bill.reversalJournalEntryId ?? 'sin asiento previo'}.`,
       );

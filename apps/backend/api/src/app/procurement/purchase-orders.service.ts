@@ -1,9 +1,12 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ResolvedUnit, UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
+import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { assertSuppliersOpen } from '../suppliers/contracts/open-supplier';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import {
   CreatePurchaseOrderDto,
@@ -13,30 +16,45 @@ import {
   UpdatePurchaseOrderDto,
 } from './dto/purchase-order.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
-import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
+import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount, toCents } from '../common/money';
+import { documentAmounts, exceedsQuantity, lineAmounts, quantityLeft, roundQuantity, roundUnitPrice } from '../common/money';
 import { toIsoDate } from '../common/dates';
-import { canTransition } from '@virtex/shared/types';
+import { canTransition, GoodsReceiptStatus, PurchaseOrderStatus, type PurchaseTaxRates } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, announceAfterCommit } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
 import { PERMISSIONS } from '../shared/permissions';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
+import { AfterCommit } from '../contracts/transactions/after-commit.contract';
+import { purchaseTaxRates, purchaseTaxRatesOffered, type PurchaseTaxFacts } from './purchase-tax-rates';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
-const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** Once an order has been sent to a supplier, its terms are not ours alone to change. */
 const EDITABLE = [PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.PENDING_APPROVAL];
+/** The steps that bring an order closer to the supplier. */
+const COMMITTING: readonly PurchaseOrderStatus[] = [PurchaseOrderStatus.PENDING_APPROVAL, PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.SENT];
+
+/** The document an order comes from. */
+export interface PurchaseOrderSource {
+  requisitionId?: string | null;
+  rfqId?: string | null;
+  supplierQuoteId?: string | null;
+  agreementId?: string | null;
+  /** For each line, the agreement line it draws on. */
+  lineLinks?: ReadonlyArray<string | null>;
+  /** Its rates were stated there, and not by whoever creates the order (`purchaseTaxRates`). */
+  carriedOver?: boolean;
+}
 
 /**
  * Purchase orders.
@@ -71,16 +89,18 @@ export class PurchaseOrdersService {
     private readonly dataSource: DataSource,
     private readonly requisitions: ProcurementService,
     private readonly inventory: GoodsReceiptPort,
-    // Optional only so the suites that build this service by hand for domestic orders keep
-    // compiling; the application always injects it.
-    @Optional() private readonly exchangeRates?: ExchangeRates,
-    /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** The unit each line is ordered in, and the stock units one of it holds (INV-14). */
+    private readonly units: UnitConversionPort,
+    private readonly exchangeRates: ExchangeRates,
+    /** Who must approve, and who asked, are told (QA B-02). */
+    private readonly events: EventEmitter2,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
-  private announceRequested(order: PurchaseOrder, requestedByUserId: string | null): void {
-    const event: ApprovalRequestedEvent = {
+  private announceRequested(order: PurchaseOrder, actorUserId: string | null): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
       organizationId: order.organizationId,
+      actorUserId,
       requestId: order.id,
       documentType: 'PURCHASE_ORDER',
       documentId: order.id,
@@ -88,29 +108,22 @@ export class PurchaseOrdersService {
       currencyCode: order.currencyCode,
       reference: order.number,
       permission: PERMISSIONS.PROCUREMENT_APPROVE,
-      requestedByUserId,
-    };
-    this.events?.emit(APPROVAL_REQUESTED, event);
+      requestedByUserId: actorUserId,
+    });
   }
 
-  private announceDecided(
-    order: PurchaseOrder,
-    decision: 'APPROVED' | 'REJECTED',
-    actorUserId: string,
-    reason?: string,
-  ): void {
-    const event: ApprovalDecidedEvent = {
+  private announceDecided(order: PurchaseOrder, decision: 'APPROVED' | 'REJECTED', actorUserId: string, reason?: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
       organizationId: order.organizationId,
+      actorUserId,
       requestId: order.id,
       documentType: 'PURCHASE_ORDER',
       documentId: order.id,
       decision,
       requestedByUserId: order.createdByUserId ?? null,
-      actorUserId,
       reason: reason ?? null,
       reference: order.number,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
+    });
   }
 
   async findAll(
@@ -151,47 +164,47 @@ export class PurchaseOrdersService {
     return order;
   }
 
+  /** What the lines of an order, a quotation or an agreement offer as their rate. */
+  taxRates(organizationId: string, facts: PurchaseTaxFacts): Promise<PurchaseTaxRates> {
+    return purchaseTaxRatesOffered(this.dataSource.manager, organizationId, facts);
+  }
+
+  /** The order with the reason this person cannot approve it, if there is one. */
+  async forApproval(order: PurchaseOrder, viewerId: string): Promise<ForApproval<PurchaseOrder>> {
+    const own =
+      order.status === PurchaseOrderStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, order.organizationId, order.createdByUserId, viewerId));
+    return Object.assign(order, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
+  }
+
   async create(
     dto: CreatePurchaseOrderDto,
     organizationId: string,
     // Null for an agent's draft: no person, so no personal branch scope or default.
     actorUserId: string | null,
+    source: PurchaseOrderSource = {},
   ): Promise<PurchaseOrder> {
-    let supplierName: string | null = null;
-    const created = await this.dataSource.transaction(async (manager) => {
-      const order = await this.createIn(manager, dto, organizationId, actorUserId);
-      supplierName = (order.supplier as { name?: string } | null)?.name ?? null;
-      return order;
-    });
-    this.events?.emit(BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
-      organizationId,
-      actorUserId,
-      purchaseOrderId: created.id,
-      number: created.number,
-      total: Number(created.total ?? 0),
-      currencyCode: created.currencyCode,
-      supplierId: created.supplierId,
-      supplierName,
-    });
-    return created;
+    return this.dataSource.transaction((manager) => this.createIn(manager, dto, organizationId, actorUserId, source));
   }
 
   /**
-   * Create an order inside the caller's transaction: what an awarded quotation and a release
-   * against an agreement do (CMP-15), so the order and the document it came from commit together.
-   * `source` links it back; `lineLinks[i]` is the agreement line line `i` draws on.
+   * Create an order inside the caller's transaction: what an awarded quotation, a release against an
+   * agreement (CMP-15) and a requisition do, so the order and the document it came from commit
+   * together, and it is announced once they have. `source` links it back; `lineLinks[i]` is the
+   * agreement line line `i` draws on.
    */
   async createIn(
     manager: EntityManager,
     dto: CreatePurchaseOrderDto,
     organizationId: string,
     actorUserId: string | null,
-    source: { requisitionId?: string | null; rfqId?: string | null; supplierQuoteId?: string | null; agreementId?: string | null; lineLinks?: ReadonlyArray<string | null> } = {},
+    source: PurchaseOrderSource = {},
   ): Promise<PurchaseOrder> {
     const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
     if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
+    await assertSuppliersOpen(manager, organizationId, [supplier.id]);
 
-    const orderDate = toIsoDate(dto.orderDate ?? new Date());
+    const orderDate = dto.orderDate ? toIsoDate(dto.orderDate) : await organizationToday(manager, organizationId);
     const order = await manager.save(
       manager.create(PurchaseOrder, {
         organizationId,
@@ -212,8 +225,19 @@ export class PurchaseOrdersService {
       } as Partial<PurchaseOrder>),
     );
 
-    await this.replaceLines(manager, order, dto.lines, organizationId, source.lineLinks);
-    return this.findOneWith(manager, order.id, organizationId);
+    await this.replaceLines(manager, order, dto.lines, organizationId, source);
+    const created = await this.findOneWith(manager, order.id, organizationId);
+    await announceAfterCommit(this.afterCommit, manager, this.events, BUSINESS_EVENTS.PURCHASE_ORDER_CREATED, {
+      organizationId,
+      actorUserId,
+      purchaseOrderId: created.id,
+      number: created.number,
+      total: Number(created.total ?? 0),
+      currencyCode: created.currencyCode,
+      supplierId: created.supplierId,
+      supplierName: supplier.name,
+    });
+    return created;
   }
 
   async update(
@@ -237,6 +261,7 @@ export class PurchaseOrdersService {
       if (dto.supplierId !== undefined) {
         const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
         if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
+        if (supplier.id !== order.supplierId) await assertSuppliersOpen(manager, organizationId, [supplier.id]);
         order.supplierId = dto.supplierId;
       }
       if (dto.orderDate !== undefined) order.orderDate = toIsoDate(dto.orderDate);
@@ -247,6 +272,9 @@ export class PurchaseOrdersService {
       await manager.save(order);
 
       if (dto.lines) await this.replaceLines(manager, order, dto.lines, organizationId);
+      else if (dto.orderDate !== undefined || dto.supplierId !== undefined || dto.currencyCode !== undefined) {
+        await this.reworkLines(manager, order, organizationId);
+      }
       return this.findOneWith(manager, id, organizationId);
     });
   }
@@ -266,19 +294,18 @@ export class PurchaseOrdersService {
     actorUserId: string,
   ): Promise<PurchaseOrder> {
     return this.dataSource.transaction(async (manager) => {
-      const requisition = await manager.findOne(PurchaseRequisition, {
-        where: { id: requisitionId, organizationId },
-        relations: ['lines'],
-      });
+      // Held until the order commits: of two people ordering it at once, the second finds it ordered.
+      const held = await manager.findOne(PurchaseRequisition, { where: { id: requisitionId, organizationId }, lock: { mode: 'pessimistic_write' } });
+      const requisition = held && (await manager.findOne(PurchaseRequisition, { where: { id: requisitionId, organizationId }, relations: ['lines'] }));
       if (!requisition) throw new NotFoundError('procurement.requisition_not_found', { id: requisitionId });
       if (!requisition.lines?.length) {
         throw new BadRequestError('procurement.requisition_has_no_lines');
       }
 
-      const order = await this.create(
+      const order = await this.createIn(
+        manager,
         {
           supplierId,
-          orderDate: toIsoDate(new Date()),
           expectedDate: requisition.requiredDate ?? undefined,
           notes: requisition.notes ?? undefined,
           lines: requisition.lines
@@ -293,9 +320,8 @@ export class PurchaseOrdersService {
         },
         organizationId,
         actorUserId,
+        { requisitionId },
       );
-
-      await manager.update(PurchaseOrder, { id: order.id }, { requisitionId });
       await this.requisitions.markConverted(manager, requisitionId, organizationId, order.id);
       return this.findOneWith(manager, order.id, organizationId);
     });
@@ -351,14 +377,8 @@ export class PurchaseOrdersService {
    */
   async approve(id: string, organizationId: string, actorUserId: string): Promise<PurchaseOrder> {
     const approved = await this.transition(id, organizationId, PurchaseOrderStatus.APPROVED, async (order, manager) => {
-      if (order.createdByUserId && order.createdByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_order');
-        }
+      if (await isOwnToApprove(manager, organizationId, order.createdByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_order');
       }
       order.approvedByUserId = actorUserId;
       order.approvedAt = new Date();
@@ -460,17 +480,23 @@ export class PurchaseOrdersService {
       const overTolerance = Math.max(0, Number(tolerance?.bps ?? 0)) / 10_000;
 
       const byId = new Map(order.lines.map((line) => [line.id, line]));
-      const requested = dto.lines?.length
+      const requested: ReadonlyArray<{ lineId: string; quantity: number; lots?: DocumentLot[] | null }> = dto.lines?.length
         ? dto.lines
         : order.lines.map((line) => ({
             lineId: line.id,
-            quantity: roundQuantity(line.quantity - line.receivedQuantity),
+            quantity: quantityLeft(line.quantity, line.receivedQuantity),
           }));
 
       // The day the goods arrived, as the company's books read it — not the server's UTC date.
       const receivedOn = dto.receivedAt ? toIsoDate(dto.receivedAt) : await organizationToday(manager, organizationId);
       const rate = await this.receiptRate(manager, order, organizationId, receivedOn);
-      const arriving: Array<{ line: PurchaseOrderLine; quantity: number; unitCost: number }> = [];
+      const arriving: Array<{
+        line: PurchaseOrderLine;
+        quantity: number;
+        unitCost: number;
+        stockFactor: number;
+        lots: DocumentLot[] | null;
+      }> = [];
       for (const received of requested) {
         const line = byId.get(received.lineId);
         if (!line) throw new BadRequestError('procurement.order_line_not_found', { id: received.lineId });
@@ -478,7 +504,7 @@ export class PurchaseOrdersService {
 
         const total = roundQuantity(line.receivedQuantity + received.quantity);
         // Over-delivery is accepted only within the company's tolerance (CMP-15; 0 by default).
-        if (total - line.quantity * (1 + overTolerance) > QUANTITY_EPSILON) {
+        if (exceedsQuantity(total, line.quantity * (1 + overTolerance))) {
           throw new BadRequestError('procurement.receipt_exceeds_ordered', {
             description: line.description,
             ordered: line.quantity,
@@ -488,7 +514,9 @@ export class PurchaseOrdersService {
         arriving.push({
           line,
           quantity: received.quantity,
-          unitCost: roundAmount(line.unitPrice * rate, 6),
+          unitCost: roundUnitPrice(line.unitPrice * rate),
+          stockFactor: Number(line.stockFactor) || 1,
+          lots: normaliseDocumentLots(received.lots),
         });
       }
       if (arriving.length === 0) {
@@ -520,7 +548,7 @@ export class PurchaseOrdersService {
         }),
       );
 
-      const { journalEntryId, stocked, warehouseId } = await this.inventory.receiveGoods(
+      const { journalEntryId, stocked, warehouseId, lots } = await this.inventory.receiveGoods(
         manager,
         organizationId,
         {
@@ -529,11 +557,15 @@ export class PurchaseOrdersService {
           sourceId: receipt.id,
           date: receivedOn,
           place: { warehouseId: dto.warehouseId ?? null, branchId: order.branchId },
-          lines: arriving.map(({ line, quantity, unitCost }) => ({
+          // In the order's units; Inventory counts them in stock units by the line's factor.
+          lines: arriving.map(({ line, quantity, unitCost, stockFactor, lots }) => ({
             productId: line.productId,
             quantity,
             unitCost,
             description: line.description,
+            stockFactor,
+            // The lots printed on the goods, in the order's unit (V4).
+            lots,
           })),
         },
         actorUserId,
@@ -546,19 +578,22 @@ export class PurchaseOrdersService {
 
       receipt.journalEntryId = journalEntryId;
       receipt.warehouseId = warehouseId;
-      receipt.lines = arriving.map(({ line, quantity, unitCost }, index) => ({
+      receipt.lines = arriving.map(({ line, quantity, unitCost, stockFactor }, index) => ({
         lineId: line.id,
         productId: line.productId,
         description: line.description,
         quantity,
         unitCost,
+        unitOfMeasure: line.unitOfMeasure,
+        stockFactor,
         stocked: stocked[index] ?? false,
+        ...(lots[index]?.length ? { lots: lots[index] } : {}),
       }));
       await manager.save(receipt);
 
       const fresh = await this.findOneWith(manager, id, organizationId);
       const complete = fresh.lines.every(
-        (line) => line.quantity - line.receivedQuantity <= QUANTITY_EPSILON,
+        (line) => quantityLeft(line.quantity, line.receivedQuantity) === 0,
       );
       fresh.status = complete ? PurchaseOrderStatus.RECEIVED : PurchaseOrderStatus.PARTIALLY_RECEIVED;
       await manager.save(fresh);
@@ -605,6 +640,8 @@ export class PurchaseOrdersService {
           to,
         });
       }
+      // Blocked after the order was written: it is not taken any further, only corrected or cancelled.
+      if (COMMITTING.includes(to)) await assertSuppliersOpen(manager, organizationId, [order.supplierId]);
       order.status = to;
       await mutate?.(order, manager);
       await manager.save(order);
@@ -627,24 +664,62 @@ export class PurchaseOrdersService {
     return order;
   }
 
+  /**
+   * The unit of each purchasing line — its own, else the product's purchase unit, else its stock
+   * unit — refused when a product line names one that does not convert to the stock unit (INV-14).
+   * Requisitions, requests for quotation and agreements check their lines with it when written,
+   * so a unit that could never be received is refused where it is typed, not at the order.
+   */
+  resolvePurchaseUnits(
+    organizationId: string,
+    lines: ReadonlyArray<{ productId?: string | null; unitOfMeasure?: string | null }>,
+  ): Promise<ResolvedUnit[]> {
+    return this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
+  }
+
+  /** The same lines, of an order whose day, supplier or currency is another: their tax and decimals follow. */
+  private async reworkLines(manager: EntityManager, order: PurchaseOrder, organizationId: string): Promise<void> {
+    const lines = [...order.lines].sort((a, b) => a.sortOrder - b.sortOrder);
+    const stated = lines.map(({ productId, description, quantity, unitPrice, taxRate, unitOfMeasure }) => ({
+      productId: productId ?? undefined,
+      description,
+      quantity: Number(quantity),
+      unitPrice: Number(unitPrice),
+      taxRate: Number(taxRate),
+      unitOfMeasure,
+    }));
+    await this.replaceLines(manager, order, stated, organizationId, { carriedOver: true, lineLinks: lines.map((line) => line.agreementLineId ?? null) });
+  }
+
   /** Wholesale replacement, and the document totals itself from what it now says. */
   private async replaceLines(
     manager: EntityManager,
     order: PurchaseOrder,
     lines: PurchaseOrderLineDto[],
     organizationId: string,
-    lineLinks?: ReadonlyArray<string | null>,
+    source: Pick<PurchaseOrderSource, 'lineLinks' | 'carriedOver'> = {},
   ): Promise<void> {
+    // Each line's unit — its own, else the product's purchase unit, else its stock unit — and the
+    // stock units one of it holds, frozen on the line: what a receipt moves is fixed when the order
+    // is written, whatever later happens to the packaging (INV-14).
+    const units = await this.resolvePurchaseUnits(organizationId, lines);
+    const taxRates = await purchaseTaxRates(manager, organizationId, {
+      date: toIsoDate(order.orderDate),
+      supplierId: order.supplierId,
+      lines,
+      carriedOver: source.carriedOver,
+    });
     await manager.delete(PurchaseOrderLine, { orderId: order.id });
 
-    let subtotal = 0;
-    let taxTotal = 0;
-    const rows = lines.map((line, index) => {
-      const amount = roundAmount(line.quantity * line.unitPrice);
-      const tax = roundAmount(amount * (line.taxRate ?? 0));
-      subtotal = roundAmount(subtotal + amount);
-      taxTotal = roundAmount(taxTotal + tax);
-      return manager.create(PurchaseOrderLine, {
+    const { subtotal, tax: taxTotal, total } = documentAmounts(
+      lines.map((line, index) => lineAmounts({ ...line, taxRate: taxRates[index] }, order.currencyCode)),
+      order.currencyCode,
+    );
+    const rows = lines.map((line, index) =>
+      manager.create(PurchaseOrderLine, {
         organizationId,
         orderId: order.id,
         productId: line.productId ?? null,
@@ -652,19 +727,20 @@ export class PurchaseOrdersService {
         quantity: line.quantity,
         receivedQuantity: 0,
         unitPrice: line.unitPrice,
-        taxRate: line.taxRate ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        taxRate: taxRates[index],
+        unitOfMeasure: units[index].unitOfMeasure,
+        stockFactor: units[index].factor,
         sortOrder: index,
-        agreementLineId: lineLinks?.[index] ?? null,
-      });
-    });
+        agreementLineId: source.lineLinks?.[index] ?? null,
+      }),
+    );
     await manager.save(rows);
 
     // `update`, not `save`: the entity in hand still carries the *old* lines in its relation, and
     // `cascade: true` would try to re-insert them alongside the ones just written.
     order.subtotal = subtotal;
     order.taxTotal = taxTotal;
-    order.total = roundAmount(subtotal + taxTotal);
+    order.total = total;
     await manager.update(
       PurchaseOrder,
       { id: order.id },

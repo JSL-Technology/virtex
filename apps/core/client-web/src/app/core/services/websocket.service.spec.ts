@@ -8,7 +8,6 @@ class FakeSocket {
   active = true;
   connected = false;
   anyHandlers: AnyHandler[] = [];
-  emitted: Array<[string, unknown]> = [];
   on = jest.fn();
   onAny(handler: AnyHandler) {
     this.anyHandlers.push(handler);
@@ -16,9 +15,6 @@ class FakeSocket {
   offAny = jest.fn(() => (this.anyHandlers = []));
   removeAllListeners = jest.fn();
   disconnect = jest.fn(() => (this.active = false));
-  emit(event: string, payload: unknown) {
-    this.emitted.push([event, payload]);
-  }
   /** What the server pushing `event` looks like to the client. */
   push(event: string, payload: unknown) {
     for (const handler of this.anyHandlers) handler(event, payload);
@@ -58,8 +54,8 @@ describe('WebSocketService', () => {
     service.disconnect();
     service.connect();
     expect(sockets).toHaveLength(2);
-    sockets[1].push('force-logout', { reason: 'revoked' });
-    expect(received).toEqual([{ reason: 'revoked' }]);
+    sockets[1].push('force-logout', { cause: 'closed_by_administrator' });
+    expect(received).toEqual([{ cause: 'closed_by_administrator' }]);
   });
 
   it('unsubscribing removes only that subscriber', () => {
@@ -77,10 +73,10 @@ describe('WebSocketService', () => {
   it('a subscriber that completes itself while being called does not disturb the others', () => {
     const b: unknown[] = [];
     service.connect();
-    service.listen('e').pipe(take(1)).subscribe();
-    service.listen('e').subscribe((n) => b.push(n));
-    sockets[0].push('e', 1);
-    sockets[0].push('e', 2);
+    service.listen('user-status-update').pipe(take(1)).subscribe();
+    service.listen('user-status-update').subscribe((n) => b.push(n));
+    sockets[0].push('user-status-update', 1);
+    sockets[0].push('user-status-update', 2);
     expect(b).toEqual([1, 2]);
   });
 
@@ -97,12 +93,5 @@ describe('WebSocketService', () => {
     expect(sockets).toHaveLength(2);
     expect(sockets[0].offAny).toHaveBeenCalled();
     expect(sockets[0].disconnect).toHaveBeenCalled();
-  });
-
-  it('emits on the current socket and does nothing without one', () => {
-    service.emit('user-status', { isOnline: true });
-    service.connect();
-    service.emit('user-status', { isOnline: true });
-    expect(sockets[0].emitted).toEqual([['user-status', { isOnline: true }]]);
   });
 });

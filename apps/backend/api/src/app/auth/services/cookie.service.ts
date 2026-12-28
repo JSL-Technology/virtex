@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { HttpResponse as Response } from '../../common/http/http.types';
 import { AuthConfig } from '../auth.config';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import * as crypto from 'crypto';
+import { CSRF_COOKIE_NAMES, CSRF_COOKIE } from '@virtex/shared/types';
+import { mac, sameSecret } from '../../common/security/digests';
 
 /** Binding value used when a CSRF token is minted outside an authenticated session. */
 const ANONYMOUS_BINDING = 'anon';
@@ -25,15 +26,15 @@ export interface SetAuthCookiesOptions {
 
 @Injectable()
 export class CookieService {
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   /** True when cookies may be issued without the Secure attribute (plain-HTTP local dev). */
   private isInsecureDevEnvironment(): boolean {
     // One reading of the environment, not two. The second half was a deny-list restating what the
-    // allow-list already decides — `isDevLikeEnvironment()` is true only for `development` and
+    // allow-list already decides — `devLike` is true only for `development` and
     // `test`, neither of which is `production` — so it could never change the answer while adding
     // a second place to get it wrong.
-    return isDevLikeEnvironment();
+    return this.config.devLike;
   }
 
   /**
@@ -45,7 +46,7 @@ export class CookieService {
    * error anywhere. Deriving the path from the same source removes the possibility.
    */
   private apiPath(route: string): string {
-    const prefix = this.configService.get<string>('API_PREFIX', 'api/v1').replace(/^\/|\/$/g, '');
+    const prefix = this.config.get('API_PREFIX').replace(/^\/|\/$/g, '');
     return `/${prefix}/${route.replace(/^\//, '')}`;
   }
 
@@ -127,7 +128,7 @@ export class CookieService {
     // codeql[js/clear-text-storage-of-sensitive-data] A session cookie is where a bearer token belongs: HttpOnly, Secure, SameSite, __Host-.
     res.cookie(accessTokenName, accessToken, {
       ...baseOptions,
-      maxAge: CookieService.maxAgeSeconds(AuthConfig.COOKIE_ACCESS_MAX_AGE),
+      maxAge: CookieService.maxAgeSeconds(AuthConfig.ACCESS_TOKEN_LIFETIME),
     });
 
     if (refreshToken) {
@@ -138,7 +139,7 @@ export class CookieService {
       // behaviour a person on a shared computer expects when they leave the box unticked. Both
       // kinds used to be persistent (seven days against thirty), so closing the browser ended
       // neither, and the checkbox changed almost nothing anyone could see.
-      const refreshMaxAge = rememberMe ? AuthConfig.COOKIE_REFRESH_REMEMBER_ME_MAX_AGE : null;
+      const refreshMaxAge = rememberMe ? AuthConfig.REFRESH_LIFETIME_REMEMBERED : null;
 
       // codeql[js/clear-text-storage-of-sensitive-data] As above, and path-scoped to the refresh endpoint; the server stores only its hash.
       res.cookie(refresh.name, refreshToken, {
@@ -238,12 +239,12 @@ export class CookieService {
    * place.
    */
   private csrfCookieNames(): string[] {
-    return ['__Host-XSRF-TOKEN', 'XSRF-TOKEN'];
+    return [...CSRF_COOKIE_NAMES];
   }
 
   /** The name this environment writes. Prefixed everywhere except plain-HTTP local development. */
   csrfCookieName(): string {
-    return this.isInsecureDevEnvironment() ? 'XSRF-TOKEN' : '__Host-XSRF-TOKEN';
+    return this.isInsecureDevEnvironment() ? CSRF_COOKIE.plain : CSRF_COOKIE.secure;
   }
 
   /** Read the CSRF token under whichever name it was issued. */
@@ -268,7 +269,7 @@ export class CookieService {
       // cookie, a 15-minute lifetime made every refresh after that point fail with 403 — which
       // the interceptor turns into a logout. Sessions could never outlive 15 minutes and
       // "remember me" was inert. The CSRF cookie must outlive the refresh token.
-      maxAge: CookieService.maxAgeSeconds(AuthConfig.COOKIE_CSRF_MAX_AGE),
+      maxAge: CookieService.maxAgeSeconds(AuthConfig.CSRF_COOKIE_LIFETIME),
       path: '/',
     });
   }
@@ -305,7 +306,7 @@ export class CookieService {
     const [nonce, binding, signature] = parts;
     if (!nonce || !binding || !signature) return false;
 
-    if (!this.timingSafeEqualHex(signature, this.signCsrf(nonce, binding))) {
+    if (!sameSecret(signature, this.signCsrf(nonce, binding))) {
       return false;
     }
 
@@ -319,22 +320,7 @@ export class CookieService {
   }
 
   private signCsrf(nonce: string, binding: string): string {
-    const payload = `${nonce}:${binding}`;
-    // codeql[js/insufficient-password-hash] HMAC-SHA256 over a random nonce and a user id, keyed with a server secret. No password is involved.
-    return crypto.createHmac('sha256', AuthConfig.CSRF_SECRET).update(payload).digest('hex');
-  }
-
-  /** Constant-time hex comparison that tolerates malformed input without throwing. */
-  private timingSafeEqualHex(a: string, b: string): boolean {
-    try {
-      const bufA = Buffer.from(a, 'hex');
-      const bufB = Buffer.from(b, 'hex');
-      // timingSafeEqual throws on length mismatch; a differing length is itself a mismatch.
-      if (bufA.length !== bufB.length || bufA.length === 0) return false;
-      return crypto.timingSafeEqual(bufA, bufB);
-    } catch {
-      return false;
-    }
+    return mac(AuthConfig.CSRF_SECRET, `${nonce}:${binding}`).toString('hex');
   }
 
   // Social-login registration token (OAuth register flow). Distinct from setRegisterTokenCookie.

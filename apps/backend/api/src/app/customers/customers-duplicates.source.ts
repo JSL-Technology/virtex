@@ -1,14 +1,16 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import { CustomerStatus } from '@virtex/shared/types';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
-import { Customer, CustomerStatus } from './entities/customer.entity';
+import { Customer } from './entities/customer.entity';
 
 /** Customers, offered to the duplicate check: every one not set inactive. */
 @Injectable()
 export class CustomersDuplicatesSource implements OnModuleInit {
   readonly type = 'CUSTOMER' as const;
+  readonly destination = 'customer' as const;
   readonly viewPermission = PERMISSIONS.CUSTOMERS_VIEW;
   readonly editPermission = PERMISSIONS.CUSTOMERS_EDIT;
 
@@ -30,9 +32,5 @@ export class CustomersDuplicatesSource implements OnModuleInit {
       take: limit,
     });
     return rows.map((row) => ({ id: row.id, name: row.companyName, taxId: row.taxId ?? null, email: row.email, phone: row.phone }));
-  }
-
-  link(id: string): string {
-    return `/contacts/customers/${id}/edit`;
   }
 }

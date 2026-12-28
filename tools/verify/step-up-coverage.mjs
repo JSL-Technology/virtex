@@ -15,6 +15,12 @@
  *
  * A route that is deliberately exempt carries `step-up-exempt:` with the reason, within the
  * decorators above it.
+ *
+ * ## The prompt says what it authorises (auditoría V-37)
+ *
+ * The client keeps one table with every protected route (`step-up-actions.ts`). This compares it with
+ * the controllers in both directions and requires, for each action, its text in every language and —
+ * when the action shows data — a caller that supplies it.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -67,11 +73,14 @@ function collect(dir) {
 }
 
 const violations = [];
+/** `METHOD path` → scope, for every route that demands step-up. */
+const guarded = new Map();
 for (const file of collect(SCAN_DIR)) {
   const rel = relative(ROOT, file);
   const lines = readFileSync(file, 'utf8').split('\n');
   const classHeader = lines.slice(0, lines.findIndex((l) => /export class/.test(l)) + 1).join('\n');
   const classStepUp = /RequireStepUp\(|@StepUp\(/.test(classHeader);
+  const base = classHeader.match(/@Controller\(\s*'([^']*)'/)?.[1] ?? '';
 
   lines.forEach((line, index) => {
     const route = line.match(ROUTE);
@@ -85,6 +94,12 @@ for (const file of collect(SCAN_DIR)) {
     let start = index;
     while (start > 0 && lines[start - 1].trim() !== '' && !/^\s*}/.test(lines[start - 1])) start--;
     const block = lines.slice(start, end + 1).join('\n');
+
+    const scope = `${block}\n${classHeader}`.match(/(?:RequireStepUp|@StepUp)\(\s*StepUpScope\.(\w+)/)?.[1];
+    if (scope) {
+      const path = lines.slice(index, end + 1).join('\n').match(/@(?:Get|Post|Put|Patch|Delete)\(\s*'([^']*)'/)?.[1] ?? '';
+      guarded.set(`${method} ${[base, path].filter(Boolean).join('/')}`, scope);
+    }
 
     const permissions = [...block.matchAll(/PERMISSIONS\.([A-Z_]+)/g)].map((m) => m[1]);
     const demanded = permissions.filter((p) => SENSITIVE[p]?.includes(method));
@@ -108,3 +123,48 @@ if (violations.length) {
   process.exit(1);
 }
 console.log('✓ step-up-coverage: every route behind a sensitive permission re-authenticates.');
+
+// ── What the prompt says ────────────────────────────────────────────────────────────────────────
+
+const CLIENT = join(ROOT, 'apps', 'core', 'client-web', 'src', 'app');
+const TABLE = join(CLIENT, 'core', 'services', 'step-up-actions.ts');
+const texts = JSON.parse(readFileSync(join(ROOT, 'libs', 'shared', 'locales', 'src', 'base', 'auth.json'), 'utf8'));
+
+const actions = [
+  ...readFileSync(TABLE, 'utf8').matchAll(/^ {2}(\w+): \{ route: '([^']+)', scope: StepUpScope\.(\w+), shows: \[([^\]]*)\] \},$/gm),
+].map(([, id, route, scope, shows]) => ({ id, route, scope, shows: [...shows.matchAll(/'(\w+)'/g)].map((m) => m[1]) }));
+
+const supplied = new Set();
+(function scan(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) scan(full);
+    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') && full !== TABLE) {
+      for (const [, id] of readFileSync(full, 'utf8').matchAll(/\bauthoriz(?:ing|ation)\(\s*'(\w+)'/g)) supplied.add(id);
+    }
+  }
+})(CLIENT);
+
+const problems = [];
+const listed = new Map(actions.map((action) => [action.route, action]));
+for (const [route, scope] of guarded) {
+  const action = listed.get(route);
+  if (!action) problems.push(`${route} asks for the password and STEP_UP_ACTIONS does not name it`);
+  else if (action.scope !== scope) problems.push(`${action.id}: the server asks for ${scope}, the table says ${action.scope}`);
+}
+for (const { id, route, shows } of actions) {
+  if (!guarded.has(route)) problems.push(`${id}: no server route is «${route}» with step-up`);
+  for (const key of [`auth.step_up.action.${id}`, ...shows.map((name) => `auth.step_up.detail.${name}`)]) {
+    const missing = ['es', 'en', 'pt'].filter((language) => !texts[key]?.[language]?.trim());
+    if (missing.length) problems.push(`${key} has no text in ${missing.join(', ')}`);
+  }
+  if (shows.length && !supplied.has(id)) problems.push(`${id}: nobody supplies its data (${shows.join(', ')})`);
+}
+
+if (problems.length) {
+  console.error(`\n✗ step-up-coverage: the prompt does not say what it authorises.\n`);
+  for (const problem of new Set(problems)) console.error(`  ${problem}`);
+  console.error(`\n  The table is ${relative(ROOT, TABLE)}; the texts, libs/shared/locales/src/base/auth.json.\n`);
+  process.exit(1);
+}
+console.log(`✓ step-up-coverage: the prompt names what it authorises on the ${guarded.size} protected routes.`);

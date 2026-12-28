@@ -1,6 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { MarketTaxes, MarketWithholding } from '../contracts';
-import { valueAddedTax } from '../kit/taxes';
 import { implemented } from '../kit/coverage';
 import { excise } from './taxes/excise';
 import { RST, RST_PARTY_REGIME, rstModalityOf } from './taxes/simplified-regime';
@@ -511,19 +510,11 @@ const WITHHOLDING: MarketWithholding = {
   ],
 };
 
-/** Dominican Republic: how a sale is taxed. Rates are starting points the tenant's accountant confirms. */
+/** Dominican Republic: how a sale is taxed. Its consumption-tax rates, with their dates and laws, are rows of `statutory_tax_rates`. */
 export const taxes: MarketTaxes = {
-  model: 'NATIONAL_RATES',
   nameKey: 'localization.country_pack.tax_name.itbis',
   principalTaxName: 'ITBIS',
-  scheme: {
-    configurationRequired: false,
-    taxes: [
-      valueAddedTax('ITBIS 18%', 18),
-      valueAddedTax('ITBIS Tasa Reducida 16%', 16),
-      valueAddedTax('ITBIS Exento 0%', 0),
-    ],
-  },
+  consumption: { model: 'NATIONAL_RATES' },
   withholding: WITHHOLDING,
   serviceChargeRate: 0.1,
   // DGII Consulta 18-2024 (G. L. 3961, 03-05-2024): past thirty days from the sale «la restitución
@@ -538,7 +529,7 @@ export const taxes: MarketTaxes = {
   // (audit 2026-12-12, N-03).
   excise,
   coverage: {
-    taxDetermination: implemented('ITBIS 18 % / 16 % / exento'),
+    taxDetermination: implemented('ITBIS general, reducido y exento, cada uno a la tasa de la fecha del documento'),
     withholding: implemented('ITBIS e ISR retenidos a personas físicas (ISR desde 01-07-2026, Ley 30-26: 15 % en honorarios y en alquileres, 3 % en servicios técnicos); ITBIS 100 % en compras a acogidos al RST (Decreto 265-19); pagos del Estado: ITBIS 30 % (100 % en servicios de personas físicas), ISR 5 % a proveedores registrados (personas físicas y jurídicas) dispensado cuando la operación se ampara en un e-CF de cualquier tipo (Ley 32-23 art. 34, Decreto 587-24 art. 44, Consultas DGII 14-2024 y 23-2025), ISR 10 %/15 % a personas físicas no registradas; ITBIS entre sociedades por tipo de servicio (NG 02-05, 07-09, 13-07) con la excepción del e-CF (NG 02-2026), en compras; ISR a pagos al exterior por concepto: 27 %, 15 % regalías y servicios digitales desde 01-07-2026, 30 % sobre RD$1,000 millones (Ley 30-26), fletes, dividendos e intereses'),
   },
 };

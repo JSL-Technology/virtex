@@ -1,0 +1,88 @@
+psql:/tmp/claude-0/s/021675561940/scratchpad/dgii-rnc/tools/lab.sql:2: NOTICE:  database "rnc_lab" does not exist, skipping
+Time: 0.503 ms
+Time: 334.908 ms
+Time: 8.119 ms
+Time: 2.014 ms
+Time: 2.639 ms
+Time: 2854.808 ms (00:02.855)
+Time: 0.682 ms
+Time: 6169.176 ms (00:06.169)
+Time: 299.285 ms
+  heap  | indexes | total  
+--------+---------+--------
+ 164 MB | 83 MB   | 247 MB
+(1 row)
+
+Time: 0.484 ms
+    kind    | count  
+------------+--------
+ company    | 507076
+ individual | 296340
+ unknown    |      1
+(3 rows)
+
+Time: 43.489 ms
+                                            QUERY PLAN                                            
+--------------------------------------------------------------------------------------------------
+ Index Scan using registry_entry_pkey on registry_entry (actual time=0.038..0.038 rows=1 loops=1)
+   Index Cond: ((rnc)::text = '101582245'::text)
+   Buffers: shared hit=3 read=1
+ Planning:
+   Buffers: shared hit=34
+ Planning Time: 0.188 ms
+ Execution Time: 0.057 ms
+(7 rows)
+
+Time: 1.205 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=92.099..96.305 rows=10 loops=1)
+   ->  Gather Merge (actual time=92.097..96.302 rows=10 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         ->  Sort (actual time=90.145..90.147 rows=8 loops=3)
+               Sort Key: (similarity(lower(f_unaccent(name)), 'distribuidora pena'::text)) DESC
+               Sort Method: top-N heapsort  Memory: 27kB
+               Worker 0:  Sort Method: top-N heapsort  Memory: 26kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 26kB
+               ->  Parallel Bitmap Heap Scan on registry_entry (actual time=45.356..89.874 rows=1024 loops=3)
+                     Recheck Cond: (lower(f_unaccent(name)) % 'distribuidora pena'::text)
+                     Rows Removed by Index Recheck: 2343
+                     Heap Blocks: exact=3096
+                     ->  Bitmap Index Scan on registry_entry_name_trgm (actual time=32.170..32.170 rows=10101 loops=1)
+                           Index Cond: (lower(f_unaccent(name)) % 'distribuidora pena'::text)
+ Planning Time: 0.787 ms
+ Execution Time: 96.368 ms
+(17 rows)
+
+Time: 97.729 ms
+    rnc    |             name             |   status   |  s   
+-----------+------------------------------+------------+------
+ 130702691 | DISTRIBUIDORA PENA SRL       | ACTIVO     | 0.83
+ 133811032 | DISTRIBUIDORA PEÑA D&S SRL   | ACTIVO     | 0.76
+ 130516601 | DISTRIBUIDORA PABLO PENA S A | SUSPENDIDO | 0.68
+ 130488975 | DISTRIBUIDORA E E E          | SUSPENDIDO | 0.67
+ 131530648 | DISTRIBUIDORA JONAS PEÑA SRL | ACTIVO     | 0.66
+(5 rows)
+
+Time: 85.327 ms
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Limit (actual time=1.125..1.236 rows=20 loops=1)
+   ->  Bitmap Heap Scan on registry_entry (actual time=1.123..1.232 rows=20 loops=1)
+         Recheck Cond: (lower(f_unaccent(name)) ~~ '%molinos%'::text)
+         Rows Removed by Index Recheck: 6
+         Heap Blocks: exact=26
+         ->  Bitmap Index Scan on registry_entry_name_trgm (actual time=0.954..0.954 rows=49 loops=1)
+               Index Cond: (lower(f_unaccent(name)) ~~ '%molinos%'::text)
+ Planning Time: 0.578 ms
+ Execution Time: 1.257 ms
+(9 rows)
+
+Time: 2.278 ms
+ count 
+-------
+    91
+(1 row)
+
+Time: 1.776 ms

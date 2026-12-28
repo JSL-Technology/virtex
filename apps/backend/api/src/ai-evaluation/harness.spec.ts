@@ -1,16 +1,11 @@
-import { evalCopilot, evalGateway, evalSettings, evalUser } from './harness';
+import { environmentWith } from '../app/config/testing/environment';
+import { evalCopilot, evalGateway, evalUser } from './harness';
 import { COPILOT_CASES } from './cases';
 
 /** The evaluation harness wires the real copilot and gateway; here the provider is a script. */
 describe('AI evaluation harness', () => {
-  it('takes the API\'s own model defaults from the environment schema', () => {
-    const settings = evalSettings({ ANTHROPIC_API_KEY: 'k' });
-    expect(settings['AI_MODEL_COPILOT']).toBe(settings['AI_MODEL_VISION']);
-    expect(settings['AI_MODEL_LIGHT']).toBe(settings['AI_MODEL_NARRATIVE']);
-  });
-
   it('runs a case end to end: the tool fixtures answer, a draft is recorded and nothing is created', async () => {
-    const { gateway, receipts } = evalGateway({ ...evalSettings({ ANTHROPIC_API_KEY: 'k' }) });
+    const { gateway, receipts } = evalGateway(environmentWith({ ANTHROPIC_API_KEY: 'k' }));
     const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
     const turns = [
       { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'search_products', input: { query: 'gloves' } }] },

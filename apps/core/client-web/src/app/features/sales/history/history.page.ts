@@ -1,11 +1,8 @@
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
-import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { FormsModule } from '@angular/forms';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
 import { BranchesService } from '../../../core/tenancy/branches.service';
-import { Component, ChangeDetectionStrategy, OnInit, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy, OnInit, inject, signal, computed } from '@angular/core';
 import { FileDown, LucideAngularModule, PlusCircle, RotateCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
@@ -13,13 +10,14 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { PosSale, PosSalesService } from './pos-sales.service';
 import { POS_URL } from '../../../core/tokens/pos-url';
-import { ErrorHandlerService } from '../../../core/services/error-handler.service';
 import { DatasetExportService } from '../../../core/export/dataset-export';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Till sales, as they were actually rung up.
@@ -37,19 +35,17 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 @Component({
   selector: 'app-history-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
+  imports: [VxEmptyStateComponent, ...VX_CONTEXT_MENU, ...VX_SORT, CanOpenDirective, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent, VxBranchLabelComponent],
   templateUrl: './history.page.html',
   styleUrls: ['./history.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HistoryPage implements OnInit {
-  private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly salesMenu: ListMenuConfig<PosSale> = {
     resource: 'pos-sales',
     relationshipMapType: 'POS_SALE',
-    row: () => [{ id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] }],
+    row: () => [{ id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.salesRead.load() }] }],
   };
 
   private readonly translate = inject(TranslateService);
@@ -61,39 +57,22 @@ export class HistoryPage implements OnInit {
   private readonly pos = inject(PosSalesService);
   /** «Nueva venta» opens the point-of-sale application, which is deployed apart from the ERP. */
   protected readonly posUrl = POS_URL;
-  private readonly errors = inject(ErrorHandlerService);
   /** «Exportar» — every sale, from the server (QA A-13). */
   protected readonly exports = inject(DatasetExportService);
 
-  readonly sales = signal<PosSale[]>([]);
+  protected readonly salesRead = refreshable(() => this.pos.listSales(undefined, this.branchFilter()));
+  readonly sales = computed<PosSale[]>(() => this.salesRead.value() ?? []);
   /** Empty: every branch the person may see. */
   readonly branchFilter = signal<string | null>(null);
   protected readonly branches = inject(BranchesService);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.load();
+    this.salesRead.load();
   }
 
   setBranch(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.pos.listSales(undefined, this.branchFilter()).subscribe({
-      next: (list) => {
-        this.sales.set(list ?? []);
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(this.errors.keyFor(err));
-        this.loading.set(false);
-      },
-    });
+    this.salesRead.load();
   }
 
   /** The till records a status of its own; unknown values still get a neutral chip. */

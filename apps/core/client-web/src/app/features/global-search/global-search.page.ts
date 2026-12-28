@@ -1,14 +1,17 @@
-import { Component, ChangeDetectionStrategy, inject, signal, OnInit, effect } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy, inject, signal, OnInit, effect, computed, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { LucideAngularModule, Search, FileText, Package, User } from 'lucide-angular';
 import {
   SearchService,
   SearchResult,
   SearchResultGroup as BaseSearchResultGroup,
 } from '../../core/services/search.service';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { SearchResultTextService } from '../../core/services/search-result-text.service';
 import { ListShellComponent } from '../../shared/components/gestures';
+import { RecordLinkDirective } from '../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../shared/components/feedback';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 interface SearchResultGroup extends BaseSearchResultGroup {
   icon: any;
@@ -17,7 +20,7 @@ interface SearchResultGroup extends BaseSearchResultGroup {
 @Component({
   selector: 'app-global-search-page',
   standalone: true,
-  imports: [RouterLink, LucideAngularModule, TranslatePipe, ListShellComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, LucideAngularModule, TranslatePipe, ListShellComponent],
   templateUrl: './global-search.page.html',
   styleUrls: ['./global-search.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,7 +28,6 @@ interface SearchResultGroup extends BaseSearchResultGroup {
 export class GlobalSearchPage implements OnInit {
   private route = inject(ActivatedRoute);
   private searchService = inject(SearchService);
-  private readonly translate = inject(TranslateService);
 
 
   // Íconos
@@ -41,19 +43,22 @@ export class GlobalSearchPage implements OnInit {
 
   // Estado
   searchQuery = signal('');
-  totalResults = signal(0);
-  resultGroups = signal<SearchResultGroup[]>([]);
-  isLoading = signal(false);
+  protected readonly groupsRead = refreshable(() => this.searchService.search(this.searchQuery()), {
+    failed: 'main.search_failed',
+    answered: () => this.text.prepare(),
+  });
+  readonly resultGroups = computed<SearchResultGroup[]>(() =>
+    (this.groupsRead.value() ?? []).map((group) => ({ ...group, icon: this.iconMap[group.type] ?? this.DefaultIcon })),
+  );
+  readonly totalResults = computed(() => this.resultGroups().reduce((sum, group) => sum + group.results.length, 0));
 
   constructor() {
     //  El armazón escribe en `searchQuery` letra a letra. Buscar en cada pulsación sería una
     //  consulta por tecla contra siete tablas; esperar a Enter, como hacía antes, obliga a saber
     //  que hay que pulsarlo. Un retardo corto es lo que hace que buscar se sienta como buscar.
-    let handle: ReturnType<typeof setTimeout> | undefined;
-    effect((onCleanup) => {
-      const query = this.searchQuery();
-      handle = setTimeout(() => this.performSearch(query), 300);
-      onCleanup(() => clearTimeout(handle));
+    effect(() => {
+      const asked = this.searchQuery().trim() !== '';
+      untracked(() => (asked ? this.groupsRead.loadSoon() : this.groupsRead.clear()));
     });
   }
 
@@ -76,33 +81,8 @@ export class GlobalSearchPage implements OnInit {
   }
 
 
-  performSearch(query: string): void {
-    if (!query || query.trim().length === 0) {
-      this.resultGroups.set([]);
-      this.totalResults.set(0);
-      return;
-    }
-    
-    this.isLoading.set(true);
-    this.searchService.search(query).subscribe({
-      next: (groups) => {
-        const enhancedGroups = groups.map(group => ({
-          ...group,
-          // Un tipo de grupo fuera del mapa dejaba `icon` en undefined y `lucide-icon`
-          // lanzaba «No icon name or image has been provided». Con fallback nunca revienta.
-          icon: this.iconMap[group.type] ?? this.DefaultIcon
-        }));
-        this.resultGroups.set(enhancedGroups);
-        const total = groups.reduce((sum, group) => sum + group.results.length, 0);
-        this.totalResults.set(total);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.isLoading.set(false);
-        this.resultGroups.set([]);
-        this.totalResults.set(0);
-        // Aquí podrías manejar el error, por ejemplo, mostrando un mensaje al usuario.
-      }
-    });
+  performSearch(): void {
+    if (this.searchQuery().trim()) this.groupsRead.load();
+    else this.groupsRead.clear();
   }
 }

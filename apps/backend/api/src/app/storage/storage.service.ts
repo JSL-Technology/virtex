@@ -1,5 +1,7 @@
 import { Readable } from 'stream';
+import { isPlainName } from '@virtex/shared/formats';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
+import { ServiceUnavailableError } from '../i18n/localized.exception';
 import { UPLOAD_POLICIES } from '../common/uploads/upload-policy';
 import { newObjectKey } from './object-keys';
 
@@ -20,7 +22,19 @@ export interface StoredFileStream {
 }
 
 /** Who an object belongs to: a company's id, or a person's for their own photo. One key segment. */
-const OWNER = /^[A-Za-z0-9_-]{1,64}$/;
+const isOwner = (value: unknown): value is string => isPlainName(value, 64);
+
+/**
+ * The code of the 503 a store answers when it cannot be read or written: a permission the role
+ * lacks, the bucket unreachable, throttling, a local disk that fails. Never a missing object (404).
+ * The client words it by this code (`errors.storage_unavailable`); a 5xx's message key is not shown.
+ */
+export const STORAGE_UNAVAILABLE = 'STORAGE_UNAVAILABLE';
+
+/** The store failed: logged by the caller with the cause, answered to the person as «try again». */
+export function storageUnavailable(): ServiceUnavailableError {
+  return new ServiceUnavailableError('errors.storage_unavailable', {}, STORAGE_UNAVAILABLE);
+}
 
 /**
  * File storage, as the application actually uses it: an inspected file in, a key out, the bytes
@@ -50,7 +64,7 @@ export abstract class StorageService {
   async upload(file: InspectedFile, owner: string): Promise<StoredFile> {
     const prefix = UPLOAD_POLICIES[file.purpose].storagePrefix;
     if (!prefix) throw new Error(`A file for "${file.purpose}" is read where it arrives and never stored.`);
-    if (!OWNER.test(owner)) throw new Error(`Storage owner ${JSON.stringify(owner)} is not a single key segment.`);
+    if (!isOwner(owner)) throw new Error(`Storage owner ${JSON.stringify(owner)} is not a single key segment.`);
     const storageKey = newObjectKey(`${prefix}/${owner}`, file.fileName);
     await this.put(storageKey, file.buffer, file.mimeType);
     return { storageKey, fileSize: file.size, mimeType: file.mimeType };

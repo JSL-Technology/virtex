@@ -15,7 +15,7 @@ variable "serving" {
 
 variable "images" {
   description = "The images of the version, each by its digest: a tag can be moved, and a way back needs to name exactly what ran."
-  type        = object({ api = string, api-migrate = string, web = string, ai-engine = string })
+  type        = object({ api = string, api-migrate = string, web = string, ai-engine = string, antivirus = string })
   validation {
     condition     = alltrue([for image in values(var.images) : can(regex("@sha256:[0-9a-f]{64}$", image))])
     error_message = "Each image must end in @sha256: and its 64 digits, as the version's GitHub release gives it."
@@ -35,6 +35,16 @@ variable "api" {
   validation {
     condition     = var.api.min >= 2 && var.api.max >= var.api.min
     error_message = "At least two replicas: with one, a zone or a deployment that fails leaves nobody serving."
+  }
+}
+
+variable "antivirus" {
+  description = "What the antivirus beside each replica of the API may use. ClamAV holds its signatures in memory, twice while it loads new ones: less than 3 GiB and it is ended in the middle of a day."
+  type        = object({ cpu = optional(number, 1024), memory = optional(number, 3072) })
+  default     = {}
+  validation {
+    condition     = var.antivirus.memory >= 3072
+    error_message = "ClamAV needs 3072 MiB while it changes its signatures."
   }
 }
 

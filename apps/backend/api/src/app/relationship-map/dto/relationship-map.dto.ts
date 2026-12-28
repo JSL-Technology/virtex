@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { FlowDocumentType } from '../contracts/document-flow.contracts';
+import { FlowDocumentType } from '@virtex/shared/types';
 import { FLOW_LIMITS } from '../document-flow.service';
 
 /** `GET /relationship-map/:type/:id` — how far and how wide to walk. Both are clamped server-side too. */

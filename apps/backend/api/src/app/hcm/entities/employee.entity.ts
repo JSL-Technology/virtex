@@ -1,26 +1,10 @@
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { ContractType, EmploymentStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
-import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { FingerprintOf, sealedColumn } from '../../common/security/sealed-columns';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** How the employment ended, or that it has not. Drives whether payroll picks the person up. */
-export enum EmploymentStatus {
-  ACTIVE = 'ACTIVE',
-  /** On the books but not paid this period — unpaid leave, suspension. */
-  SUSPENDED = 'SUSPENDED',
-  /** Left the company. Kept for history (payslips, TSS filings) but never in a new run. */
-  TERMINATED = 'TERMINATED',
-}
-
-/** The contract a person works under. Affects severance and some contributions. */
-export enum ContractType {
-  INDEFINITE = 'INDEFINITE',
-  FIXED_TERM = 'FIXED_TERM',
-  OCCASIONAL = 'OCCASIONAL',
-}
 
 /**
  * `IdentityDocumentType` used to be declared here as a PostgreSQL enum of `CEDULA`, `PASSPORT` and
@@ -40,7 +24,7 @@ export enum ContractType {
  * single mutable `salary` column so a raise never rewrites what a past payslip was computed on), the
  * fiscal identity to declare (cédula), the account wages are paid into, and the social-security
  * enrolments to file against. The cédula and the bank account are the two fields whose leak causes
- * real harm, so they are **encrypted at rest** through {@link encryptedColumnTransformer} and never
+ * real harm, so they are **encrypted at rest** through {@link sealedColumn} and never
  * stored in the clear.
  *
  * ## Tenant isolation
@@ -123,7 +107,7 @@ export class Employee extends BaseEntity {
     name: 'identity_document',
     type: 'text',
     nullable: true,
-    transformer: encryptedColumnTransformer,
+    transformer: sealedColumn,
   })
   identityDocument: string | null;
 
@@ -159,6 +143,7 @@ export class Employee extends BaseEntity {
   identityDocumentCountry: string | null;
 
   /** HMAC of the document, for uniqueness and lookup without decryption. Set by HcmService. */
+  @FingerprintOf('identityDocument')
   @Column({
     name: 'identity_document_hash',
     type: 'varchar',
@@ -176,7 +161,7 @@ export class Employee extends BaseEntity {
     name: 'bank_account_number',
     type: 'text',
     nullable: true,
-    transformer: encryptedColumnTransformer,
+    transformer: sealedColumn,
   })
   bankAccountNumber: string | null;
 

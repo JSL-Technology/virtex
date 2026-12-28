@@ -1,4 +1,4 @@
-@if (!failed() && visible().length) {
+@if (!messagesRead.error() && visible().length) {
   <section class="mail-inbox card" [attr.aria-label]="k('inbound_mail.inbox_title', purpose()) | translate">
     <h3 class="mail-inbox__title">
       <lucide-icon [img]="MailIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -15,20 +15,20 @@
           </div>
 
           @if (message.reason) {
-            <p class="mail-inbox__reason">{{ message.reason | translate }}</p>
+            <p class="section-note">{{ message.reason | translate }}</p>
           }
 
           @for (record of message.records; track record.id) {
-            <a class="mail-inbox__record" [routerLink]="record.link">{{ k('inbound_mail.record', record.type) | translate: { label: record.label } }}</a>
+            <a class="mail-inbox__record" [appRecordLink]="record">{{ k('inbound_mail.record', record.type) | translate: { label: record.label } }}</a>
           }
 
           @for (item of reviewItems(message); track item.key) {
             <div class="mail-inbox__review">
               <span>{{ item.label }}</span>
               @for (reason of item.reasons; track reason) {
-                <span class="mail-inbox__chip">{{ reason | translate }}</span>
+                <vx-badge size="sm" tone="warning">{{ reason | translate }}</vx-badge>
               }
-              <a class="secondary-button" [routerLink]="item.link" [queryParams]="item.queryParams">{{ 'inbound_mail.review' | translate }}</a>
+              <a class="secondary-button is-small" [routerLink]="item.link" [queryParams]="item.queryParams">{{ 'inbound_mail.review' | translate }}</a>
             </div>
           }
 
@@ -38,7 +38,7 @@
               @for (file of group.files; track $index) {
                 <span class="mail-inbox__refused-file">
                   {{ file.fileName }}
-                  <span class="mail-inbox__chip">{{ k('inbound_mail.attachment_reason', file.reason) | translate }}</span>
+                  <vx-badge size="sm" tone="warning">{{ k('inbound_mail.attachment_reason', file.reason) | translate }}</vx-badge>
                 </span>
               }
             </div>
@@ -46,7 +46,7 @@
 
           <div class="mail-inbox__actions">
             @for (attachment of message.attachments; track attachment.id) {
-              <button type="button" class="link-button" (click)="open(message, attachment)">{{ attachment.fileName }}</button>
+              <button type="button" class="text-button" (click)="open(message, attachment)">{{ attachment.fileName }}</button>
             }
             @if (message.status === 'FAILED' || message.status === 'REJECTED' || message.status === 'NEEDS_REVIEW') {
               <button type="button" class="icon-button" [disabled]="busy() === message.id" (click)="retry(message)"

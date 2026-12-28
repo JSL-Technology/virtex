@@ -80,12 +80,13 @@ resource "aws_prometheus_workspace" "this" {
   kms_key_arn = local.foundation.data_key_arn
 }
 
-resource "aws_prometheus_rule_group_namespace" "fiscal" {
-  # Not in the region that waits: a rule there says that nobody measures, which is true and not a fault.
-  count        = var.serving ? 1 : 0
-  name         = "fiscal"
+resource "aws_prometheus_rule_group_namespace" "this" {
+  # Every file of rules there is. Not in the region that waits: a rule there says that nobody measures,
+  # which is true and not a fault.
+  for_each     = var.serving ? fileset("${path.module}/../../monitoring", "*-alerts.yml") : []
+  name         = trimsuffix(each.key, "-alerts.yml")
   workspace_id = aws_prometheus_workspace.this.id
-  data         = file("${path.module}/../../monitoring/fiscal-alerts.yml")
+  data         = file("${path.module}/../../monitoring/${each.key}")
 }
 
 resource "aws_prometheus_alert_manager_definition" "this" {

@@ -2,22 +2,24 @@ import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { slugOf } from '@virtex/shared/formats';
+import { WorkflowDefinitionStatus, WorkflowInstanceStatus, WorkflowNodeType } from '@virtex/shared/types';
 import {
   BadRequestError,
   ConflictError,
   NotFoundError,
   UnprocessableEntityError,
 } from '../i18n/localized.exception';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
-import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
-import { WorkflowGraph, WorkflowNodeType, WorkflowTrigger } from './contracts/workflow-graph';
+import { WorkflowDefinition } from './entities/workflow-definition.entity';
+import { WorkflowInstance } from './entities/workflow-instance.entity';
+import { WorkflowGraph, WorkflowTrigger } from './contracts/workflow-graph';
 import { WorkflowActionRegistry } from './workflow-action.registry';
-import { WorkflowDirectoryService } from './workflow-directory.service';
+import { WorkflowDirectoryService, roleHolds } from './workflow-directory.service';
 import { eventDefinition, isKnownWorkflowEvent } from './events/workflow-event.catalogue';
 import { PERMISSIONS } from '../shared/permissions';
 import { DOCUMENT_DECISION_ACTION, DOCUMENT_DECISION_SOURCES } from './actions/document-actions';
 import { isDevLikeEnvironment } from '../config/environment';
-import { WorkflowIssue, semanticIssues, structuralIssues } from './validation/workflow-graph.validator';
+import { FATAL_STRUCTURAL, semanticIssues, structuralIssues, WorkflowIssue } from './validation/workflow-graph.validator';
 import {
   CreateWorkflowDefinitionDto,
   ListDefinitionsQueryDto,
@@ -315,7 +317,7 @@ export class WorkflowDefinitionsService {
     self: { key?: string; id?: string } = {},
   ): Promise<WorkflowIssue[]> {
     const structural = structuralIssues(graph, trigger);
-    if (structural.some((issue) => FATAL_CODES.has(issue.code))) return structural;
+    if (structural.some((issue) => FATAL_STRUCTURAL.has(issue.code))) return structural;
     const userIds = new Set<string>();
     for (const node of graph.nodes) {
       if (node.config?.assigneeUserId) userIds.add(node.config.assigneeUserId);
@@ -326,24 +328,22 @@ export class WorkflowDefinitionsService {
         if (param.type === 'user' && typeof value === 'string' && value) userIds.add(value);
       }
     }
-    const [knownUsers, knownRoles, actingRoles, actingUsers, memberCounts] = await Promise.all([
+    const [knownUsers, roles, actingUsers] = await Promise.all([
       this.directory.userIdSet(organizationId, userIds),
-      this.directory.roleIdSet(organizationId),
-      this.directory.rolesWithPermission(organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
+      this.directory.roles(organizationId),
       this.directory.userIdsWithPermission(organizationId, PERMISSIONS.WORKFLOW_TASK_ACT),
-      this.directory.roleMemberCounts(organizationId),
     ]);
     const issues = semanticIssues(graph, trigger, {
       actionParams: (key) => this.actions.paramsOf(key),
       actionOutcomes: (key) => this.actions.get(key)?.outcomes,
       actionWrites: (key, params) => this.actions.writesOf(key, params),
       isKnownEvent: isKnownWorkflowEvent,
-      eventFields: (event) => eventDefinition(event)?.fields.map((field) => field.name),
+      eventFields: (event) => eventDefinition(event)?.fields,
       userIds: knownUsers,
-      roleIds: knownRoles,
-      actingRoleIds: new Set(actingRoles.keys()),
+      roleIds: new Set(roles.map((role) => role.id)),
+      actingRoleIds: new Set(roles.filter((role) => roleHolds(role, PERMISSIONS.WORKFLOW_TASK_ACT)).map((role) => role.id)),
       actingUserIds: new Set(actingUsers),
-      roleMemberCounts: memberCounts,
+      roleMemberCounts: new Map(roles.map((role) => [role.id, role.members])),
       allowHttpWebhooks: isDevLikeEnvironment(),
     });
 
@@ -545,7 +545,7 @@ export class WorkflowDefinitionsService {
 
   /** A unique slug for a new process's key within the tenant. */
   private async freshKey(seed: string, organizationId: string): Promise<string> {
-    const base = slugify(seed);
+    const base = slugOf(seed, '-', 100) || 'workflow';
     let candidate = base;
     for (let suffix = 2; ; suffix += 1) {
       const clash = await this.definitions.count({ where: { organizationId, key: candidate } });
@@ -554,11 +554,6 @@ export class WorkflowDefinitionsService {
     }
   }
 }
-
-const FATAL_CODES: ReadonlySet<string> = new Set([
-  'graph_malformed', 'too_many_nodes', 'too_many_edges', 'node_malformed', 'node_bad_id', 'node_bad_type',
-  'duplicate_node_id', 'edge_malformed', 'edge_dangling', 'duplicate_edge_id', 'config_malformed',
-]);
 
 /** The process keys a graph starts through `start_workflow` steps. */
 function subprocessKeys(graph: WorkflowGraph | null | undefined): string[] {
@@ -580,20 +575,6 @@ function reaches(from: string, target: string, startsOf: ReadonlyMap<string, str
     stack.push(...(startsOf.get(key) ?? []));
   }
   return false;
-}
-
-function slugify(value: string): string {
-  const slug = value
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 100);
-  return slug || 'workflow';
 }
 
 function escapeLike(value: string): string {

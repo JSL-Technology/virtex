@@ -1,0 +1,6 @@
+@use 'assets/styles/design-system' as ds;
+
+//  Cada fila es una regla que se edita: sus controles son cortos y van arriba, junto a su muestra.
+.sl__row--invalid > * { background: var(--error-surface); }
+
+.sl__input { @include ds.input-base; width: auto; min-width: 5.5rem; max-width: 10rem; }

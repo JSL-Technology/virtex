@@ -12,22 +12,19 @@
     <span>{{ 'fixed_assets.categories.new' | translate }}</span>
   </a>
 
-  <label listFilters class="doc-check">
+  <label listFilters class="checkbox-field">
     <input type="checkbox" [ngModel]="includeInactive()" (ngModelChange)="setIncludeInactive($event)" />
     {{ 'fixed_assets.categories.include_inactive' | translate }}
   </label>
 
   @if (catalogue(); as tax) {
-    <p listCreate class="ls__state-help" role="note">
+    <p listCreate class="section-note" role="note">
       {{ 'fixed_assets.categories.authority_note' | translate: { authority: tax.authority } }}
       {{ tax.caveatKey | translate }}
     </p>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'fixed_assets.categories.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'fixed_assets.categories.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="fixed_assets.categories.empty_title" descriptionKey="fixed_assets.categories.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="menu" class="data-table">
@@ -53,9 +50,9 @@
             <td>{{ row.depreciationMethod ? ('fixed_assets.methods.' + row.depreciationMethod | translate) : '—' }}</td>
             <td class="numeric">{{ row.residualRate ? asPercent(row.residualRate) + ' %' : '—' }}</td>
             <td>
-              {{ 'fixed_assets.measurement.models.' + (row.measurementModel ?? 'COST') | translate }}
+              {{ 'fixed_assets.measurement.models.' + row.measurementModel | translate }}
               @if (row.measurementModel === 'REVALUATION') {
-                <a *appHasPermission="'fixed_assets:manage'" class="field__note" [routerLink]="['/accounting/fixed-assets/categories', row.id, 'revaluation']">
+                <a *appHasPermission="'fixed_assets:manage'" class="field-hint" [routerLink]="['/accounting/fixed-assets/categories', row.id, 'revaluation']">
                   · {{ 'fixed_assets.class_revaluation.action' | translate }}
                 </a>
               }
@@ -64,7 +61,7 @@
               @if (row.taxCategoryCode) {
                 <span>{{ row.taxCategoryCode }}</span>
                 @if (taxCategoryKey(row.taxCategoryCode); as key) {
-                  <small class="field__note"> · {{ key | translate }}</small>
+                  <small class="field-hint"> · {{ key | translate }}</small>
                 }
               } @else {
                 <span>{{ row.taxMethod ? ('fixed_assets.tax_book.own_rate' | translate) : '—' }}</span>

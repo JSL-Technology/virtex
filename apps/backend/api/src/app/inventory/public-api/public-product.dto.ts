@@ -1,10 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { effectiveProductTaxRate } from '../contracts/sellable-product.contract';
+import { ProductKind, ProductStatus, TaxTreatment } from '@virtex/shared/types';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
-import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
+import { Product } from '../entities/product.entity';
 
 const nullableText = { type: String, nullable: true } as const;
-const TAX_TREATMENTS = ['TAXED', 'ZERO_RATED', 'EXEMPT'] as const;
 
 /**
  * An item of the catalogue, as other programs see it. What it cost the company is left out on
@@ -38,10 +39,10 @@ export class PublicProduct {
   @ApiProperty({ description: 'Price before tax, in the company’s currency.' })
   price: number;
 
-  @ApiProperty({ enum: TAX_TREATMENTS })
+  @ApiProperty({ enum: Object.values(TaxTreatment) })
   taxTreatment: string;
 
-  @ApiProperty({ example: 0.18, description: 'Sales tax rate, as a fraction.' })
+  @ApiProperty({ example: 0.18, description: 'The sales tax rate it is charged today, as a fraction. Zero when it is not taxed.' })
   taxRate: number;
 
   @ApiProperty({ type: Number, nullable: true, description: 'Units in all the company’s warehouses; null for a service, which has none.' })
@@ -67,7 +68,8 @@ export class ListPublicProductsQuery extends CursorQueryDto {
   search?: string;
 }
 
-export function toPublicProduct(product: Product): PublicProduct {
+/** `standardRate`: the company's of today, for a product with no rate of its own. */
+export function toPublicProduct(product: Product, standardRate: number): PublicProduct {
   return {
     id: product.id,
     name: product.name,
@@ -79,7 +81,7 @@ export function toPublicProduct(product: Product): PublicProduct {
     unitOfMeasure: product.unitOfMeasure,
     price: Number(product.price),
     taxTreatment: product.taxTreatment,
-    taxRate: Number(product.taxRate),
+    taxRate: effectiveProductTaxRate(product, standardRate),
     stock: product.kind === ProductKind.SERVICE ? null : Number(product.stock),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),

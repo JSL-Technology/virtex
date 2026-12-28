@@ -210,12 +210,12 @@
   margin-top: var(--space-2);
 }
 
-.btn-primary {
+.otp-verify {
   @include ds.glass-button-primary('lg');
   flex: 1;
 }
 
-.btn-secondary {
+.otp-clear {
   @include ds.glass-button-secondary('lg');
 }
 

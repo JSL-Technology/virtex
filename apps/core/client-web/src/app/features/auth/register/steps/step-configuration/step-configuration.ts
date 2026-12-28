@@ -3,18 +3,19 @@ import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   CountryService,
   type FiscalFieldSpec,
   type SupportedCountry,
-  type TaxpayerKind,
 } from '../../../../../core/services/country.service';
 import { AuthInputComponent } from '../../../components/auth-input/auth-input.component';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { TaxpayerKindValue } from '@virtex/shared/types';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
 import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
+import { refreshable } from '../../../../../core/http/reads/refreshable';
 
 /**
  * The fiscal identity step: country, tax id, and the fiscal address.
@@ -48,8 +49,10 @@ export class StepConfiguration {
   private router = inject(Router);
   private readonly translate = inject(TranslateService);
 
-  readonly countries = signal<SupportedCountry[]>([]);
+  protected readonly countriesRead = refreshable(() => this.countryService.getSupportedCountries());
+  readonly countries = computed<SupportedCountry[]>(() => this.countriesRead.value() ?? []);
   private readonly countryNames = inject(CountryNamesService);
+  private readonly format = inject(FormatService);
 
   /**
    * The supported countries named in the reader's language and sorted as it sorts. The API names
@@ -57,14 +60,13 @@ export class StepConfiguration {
    * «México» (QA U11).
    */
   readonly countryOptions = computed(() => {
-    const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+    const byName = this.format.comparator();
     return this.countries()
       .map((country) => ({ code: country.countryCode, name: this.countryNames.nameOf(country.countryCode) || country.name }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => byName(a.name, b.name));
   });
-  readonly countriesFailed = signal(false);
 
-  readonly config = computed(() => this.countryService.currentCountry());
+  readonly config = computed(() => this.countryService.chosen());
   /** The selected country in the reader's language, for the sentences that name it. */
   readonly configCountryName = computed(() => {
     const config = this.config() as { countryCode?: string; code?: string; name?: string } | null;
@@ -153,23 +155,15 @@ export class StepConfiguration {
   });
 
   constructor() {
-    this.countryService.getSupportedCountries().subscribe({
-      next: (countries) => {
-        this.countries.set(countries);
-        this.countriesFailed.set(false);
-      },
-      // No hardcoded fallback list. Offering a country the server cannot provision is the exact
-      // failure this replaces; an honest error is better than a signup that cannot complete.
-      error: () => this.countriesFailed.set(true),
-    });
+    this.countriesRead.load();
   }
 
   /** The taxpayer kind currently chosen, read reactively so the field list follows it. */
-  private readonly kindSignal = signal<TaxpayerKind | undefined>('company');
+  private readonly kindSignal = signal<TaxpayerKindValue | undefined>('company');
   readonly selectedKind = this.kindSignal.asReadonly();
 
   onTaxpayerKindChange(event: Event) {
-    const value = (event.target as HTMLSelectElement).value as TaxpayerKind;
+    const value = (event.target as HTMLSelectElement).value as TaxpayerKindValue;
     this.kindSignal.set(value);
     this.taxpayerKindChanged.emit();
   }
@@ -196,7 +190,7 @@ export class StepConfiguration {
 
   onCountryChange(event: Event) {
     const countryCode = (event.target as HTMLSelectElement).value;
-    this.countryService.getCountryConfig(countryCode).subscribe({ error: () => undefined });
+    this.countryService.choose(countryCode);
 
     // Keep the URL in step with the selection, so a reload preserves it.
     // URL shape: /:lang/:country/auth/register
@@ -219,7 +213,6 @@ export class StepConfiguration {
   getTaxIdError(): string {
     const control = this.group.get('taxId');
     if (control?.touched && control.errors?.['pattern']) {
-      const config = this.config();
       return this.taxIdPlaceholder() ? 'register.taxid_format' : 'register.errors.invalid_format';
     }
     return this.errorFor('taxId');

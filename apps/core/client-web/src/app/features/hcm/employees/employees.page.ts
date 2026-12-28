@@ -1,4 +1,3 @@
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
@@ -9,19 +8,20 @@ import { Calculator, LucideAngularModule, RotateCw, UserPlus } from 'lucide-angu
 import { forkJoin, catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { EmploymentStatusValue } from '@virtex/shared/types';
 import {
   Department,
   Employee,
-  EmploymentStatus,
   HcmService,
 } from '../../../core/api/hcm.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Qué significa la situación de un empleado. El color lo pone `vx-badge`, una vez. */
-const STATUS_TONE: Record<EmploymentStatus, VxTone> = {
+const STATUS_TONE: Record<EmploymentStatusValue, VxTone> = {
   ACTIVE: 'ok',
   SUSPENDED: 'warning',
   TERMINATED: 'danger',
@@ -48,7 +48,6 @@ const STATUS_TONE: Record<EmploymentStatus, VxTone> = {
 })
 export class EmployeesPage {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
 
   readonly employeesMenu: ListMenuConfig<Employee> = {
     resource: 'employees',
@@ -60,10 +59,10 @@ export class EmployeesPage {
         {
           id: 'document',
           items: [
-            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:view_compensation', run: () => ask('severance') },
+            { id: 'severance', label: 'hcm.employees.form.severance_calculation', icon: Calculator, permission: 'payroll:process', run: () => ask('severance') },
           ],
         },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reloadEmployees() }] },
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.registerRead.load() }] },
       ];
     },
   };
@@ -75,10 +74,15 @@ export class EmployeesPage {
 
   protected readonly AddIcon = UserPlus;
 
-  readonly employees = signal<Employee[]>([]);
-  readonly departments = signal<Department[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  /** The list and the departments its rows name. */
+  protected readonly registerRead = refreshable(() =>
+    forkJoin({
+      employees: this.hcm.listEmployees({ pageSize: 200 }),
+      departments: this.hcm.listDepartments().pipe(catchError(() => of([] as Department[]))),
+    }),
+  );
+  readonly employees = computed<Employee[]>(() => this.registerRead.value()?.employees.rows ?? []);
+  readonly departments = computed<Department[]>(() => this.registerRead.value()?.departments ?? []);
   readonly search = signal('');
   /** Terminated people stay in the register for history; showing them by default buries the team. */
   readonly includeInactive = signal(false);
@@ -101,28 +105,14 @@ export class EmployeesPage {
   );
 
   constructor() {
-    this.reloadEmployees();
-  }
-
-  /** The list and its departments, asked again — on start and from the menu's «Refrescar». */
-  reloadEmployees(): void {
-    this.loading.set(true);
-    forkJoin({
-      employees: this.hcm.listEmployees({ pageSize: 200 }).pipe(catchError(() => of(null))),
-      departments: this.hcm.listDepartments().pipe(catchError(() => of([] as Department[]))),
-    }).subscribe(({ employees, departments }) => {
-      this.employees.set(employees?.rows ?? []);
-      this.departments.set(departments);
-      this.loading.set(false);
-      this.failed.set(employees === null);
-    });
+    this.registerRead.load();
   }
 
   departmentOf(employee: Employee): string {
     return employee.departmentId ? this.departmentNames().get(employee.departmentId) ?? '—' : '—';
   }
 
-  statusTone(status: EmploymentStatus): VxTone {
+  statusTone(status: EmploymentStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 }

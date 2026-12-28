@@ -9,8 +9,27 @@ import { NotificationService } from '../../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { AiAgentsPanelComponent } from '../../../ai/agents/agents-panel.component';
 import { AiPolicyPanelComponent } from '../../../ai/policy/ai-policy-panel.component';
+import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { VxSpinnerComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 type Availability = 'available' | 'not_in_plan' | 'provider_missing' | 'engine_offline';
+
+/** Whether a feature works: not in the plan is a fact, a missing piece is something to fix. */
+const AVAILABILITY_TONES: Record<Availability, VxTone> = {
+  available: 'ok',
+  not_in_plan: 'neutral',
+  provider_missing: 'warning',
+  engine_offline: 'warning',
+};
+
+const RUN_TONES: Record<AiRunSummary['status'], VxTone> = {
+  QUEUED: 'info',
+  RUNNING: 'info',
+  SUCCEEDED: 'ok',
+  FAILED: 'danger',
+};
 
 interface FeatureUsage {
   feature: string;
@@ -33,7 +52,7 @@ interface FeatureUsage {
 @Component({
   selector: 'app-ai-settings-page',
   standalone: true,
-  imports: [TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
+  imports: [VxBadgeComponent, VxSpinnerComponent, VxErrorStateComponent, NonePipe, TranslateModule, RouterLink, HasPermissionDirective, ...FORMAT_PIPES, AiAgentsPanelComponent, AiPolicyPanelComponent],
   templateUrl: './ai-settings.page.html',
   styleUrls: ['./ai-settings.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,8 +62,8 @@ export class AiSettingsPage implements OnInit {
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
 
-  readonly overview = signal<AiOverview | null>(null);
-  readonly loadError = signal(false);
+  protected readonly overviewRead = refreshable(() => this.ai.overview());
+  readonly overview = computed<AiOverview | null>(() => this.overviewRead.value() ?? null);
   readonly starting = signal<'forecast' | 'anomaly' | null>(null);
   protected readonly runKinds = ['forecast', 'anomaly'] as const;
 
@@ -57,6 +76,8 @@ export class AiSettingsPage implements OnInit {
   );
 
   protected readonly k = composeKey;
+  protected readonly availabilityTone = (state: Availability): VxTone => AVAILABILITY_TONES[state];
+  protected readonly runTone = (status: AiRunSummary['status']): VxTone => RUN_TONES[status];
   protected readonly predictionsLink = computed(() => this.organization.urlFor('/inventory/predictions'));
   protected readonly anomaliesLink = computed(() => this.organization.urlFor('/reports/anomalies'));
 
@@ -105,15 +126,7 @@ export class AiSettingsPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loadError.set(false);
-    this.ai.overview().subscribe({
-      next: (overview) => this.overview.set(overview),
-      error: () => this.loadError.set(true),
-    });
+    this.overviewRead.load();
   }
 
   run(kind: 'forecast' | 'anomaly'): void {
@@ -123,7 +136,7 @@ export class AiSettingsPage implements OnInit {
       next: () => {
         this.starting.set(null);
         this.notifications.showSuccess('ai.admin.run_queued');
-        this.load();
+        this.overviewRead.load();
       },
       error: (err) => {
         this.starting.set(null);

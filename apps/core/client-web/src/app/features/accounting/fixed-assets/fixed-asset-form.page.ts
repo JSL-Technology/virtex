@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
-import { Observable, map, startWith } from 'rxjs';
+import { map, startWith } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, VxLocalizedNamePipe, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
 import { DEPRECIATION_CONVENTIONS, type DepreciationConvention } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -14,13 +14,6 @@ import { VxBranchPickerComponent } from '../../../shared/components/branch-picke
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import {
-  accumulatedDepreciationAccounts,
-  depreciationExpenseAccounts,
-  fixedAssetCostAccounts,
-} from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { CapitalizationFieldsComponent, capitalizationGroup, capitalizationOf } from './capitalization-fields.component';
 import {
@@ -39,6 +32,7 @@ import {
   hasBeenDepreciated,
 } from '../data/fixed-assets.service';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -96,7 +90,6 @@ const TAX_CONTROLS = ['keepTaxBook', 'taxCategoryCode', 'taxMethod', 'taxRatePer
     RouterLink,
   ],
   templateUrl: './fixed-asset-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetFormPage implements OnInit {
@@ -105,7 +98,6 @@ export class FixedAssetFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly currenciesService = inject(CurrenciesService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
@@ -259,15 +251,9 @@ export class FixedAssetFormPage implements OnInit {
   /** `60` months → 5 years, said beside the field. */
   readonly lifeInYears = computed(() => roundTyped((Number(this.life()) || 0) / 12));
 
-  protected readonly searchCostAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => fixedAssetCostAccounts(list ?? [])));
-  protected readonly searchAccumulatedAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => accumulatedDepreciationAccounts(list ?? [])));
-  protected readonly searchExpenseAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => depreciationExpenseAccounts(list ?? [])));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly costAccounts = inject(Choices).accounts('asset_cost');
+  protected readonly accumulatedAccounts = inject(Choices).accounts('asset_accumulated_depreciation');
+  protected readonly expenseAccounts = inject(Choices).accounts('asset_depreciation_expense');
 
   ngOnInit(): void {
     this.currenciesService.getCurrencies().subscribe({ next: (list) => this.currencies.set(list ?? []), error: () => this.currencies.set([]) });

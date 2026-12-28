@@ -6,6 +6,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 @Component({
   selector: 'app-auth-input',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y],
   providers: [

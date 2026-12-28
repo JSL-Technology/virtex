@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-import { Observable, map, of, throwError } from 'rxjs';
 import { TranslateModule, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { VX_SELECT } from '../../../shared/components/select';
 import { PercentInputDirective } from '../../../shared/directives/percent-input.directive';
-import { AccountingService } from '../../../core/api/accounting.service';
-import { Account } from '../../../core/models/account.model';
+import { Choices, type RecordChoices } from '../../../shared/choices';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
@@ -18,6 +18,8 @@ import {
   SettingsSectionView,
 } from '../data/organization-settings.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { AccountChoice, AccountTypeCode } from '@virtex/shared/types';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** A group of default accounts, as one block of the screen. */
 export interface AccountGroup {
@@ -55,7 +57,7 @@ export interface PolicyField {
 @Component({
   selector: 'app-settings-section',
   standalone: true,
-  imports: [VxNumberInputDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, PercentInputDirective, SettingsSaveBarComponent, ...VX_SELECT],
+  imports: [NgTemplateOutlet, VxSpinnerComponent, VxErrorStateComponent, VxNumberInputDirective, FormsModule, ...VX_FORM_A11Y, TranslateModule, PercentInputDirective, SettingsSaveBarComponent, ...VX_SELECT],
   templateUrl: './settings-section.component.html',
   styleUrls: ['./settings-section.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +66,7 @@ export class SettingsSectionComponent implements OnInit {
   /** Names kept in several languages, in the language the company's data is shown in. */
   protected readonly locale = inject(LocaleStore);
   private readonly api = inject(OrganizationSettingsService);
-  private readonly accounting = inject(AccountingService);
+  private readonly choices = inject(Choices);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
   private readonly shell = inject(SettingsShellService, { optional: true });
@@ -85,10 +87,18 @@ export class SettingsSectionComponent implements OnInit {
   readonly policies = input<readonly PolicyField[]>([]);
   /** Currencies only: show the books' currency, editable until there are books. */
   readonly showBaseCurrency = input(false);
+  /** How many cards the block draws: with one, the block's heading is the card's own. */
+  protected readonly cards = computed(
+    () => this.groups().length + (this.policies().length ? 1 : 0) + (this.showBaseCurrency() && this.view()?.baseCurrency ? 1 : 0),
+  );
 
-  protected readonly view = signal<SettingsSectionView | null>(null);
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal<string | null>(null);
+  protected readonly viewRead = refreshable(() => this.api.get(this.section()), {
+    failed: 'settings.sections.load_failed',
+    answered: (view) => this.show(view),
+  });
+  protected readonly view = computed<SettingsSectionView | null>(() => this.viewRead.value() ?? null);
+  /** One list per account field: of the types the field accepts, and already knowing the account it holds. */
+  protected readonly pickers = signal<Record<string, RecordChoices<AccountChoice>>>({});
   protected readonly saving = signal(false);
 
   /** What the user changed, by field; only this is sent. */
@@ -113,7 +123,7 @@ export class SettingsSectionComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    this.load();
+    this.viewRead.load();
     if (!this.embedded() && this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
@@ -127,18 +137,6 @@ export class SettingsSectionComponent implements OnInit {
 
   /** Whether the edits include a default account: the change that moves future postings. */
   readonly changesAccounts = computed(() => Object.keys(this.accountEdits()).length > 0);
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.api.get(this.section()).subscribe({
-      next: (view) => this.accept(view),
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.loadError.set(this.notifications.httpErrorMessage(error, 'settings.sections.load_failed'));
-      },
-    });
-  }
 
   /** Account currently chosen for a field: the edit if there is one, else what is saved. */
   protected accountIdOf(field: string): string | null {
@@ -223,7 +221,8 @@ export class SettingsSectionComponent implements OnInit {
       this.api.update(this.section(), patch).subscribe({
         next: (view) => {
           this.saving.set(false);
-          this.accept(view);
+          this.viewRead.set(view);
+          this.show(view);
           if (!this.embedded()) this.notifications.showSuccess('settings.sections.saved');
           resolve(true);
         },
@@ -274,9 +273,12 @@ export class SettingsSectionComponent implements OnInit {
     }
   }
 
-  /** Brings this block into view when an old link pointed at it. */
+  private revealed = false;
+
+  /** Brings this block into view when an old link pointed at it; once, not after every save. */
   private reveal(): void {
-    if (!this.anchor()) return;
+    if (this.revealed || !this.anchor()) return;
+    this.revealed = true;
     queueMicrotask(() => this.host.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }
 
@@ -286,49 +288,25 @@ export class SettingsSectionComponent implements OnInit {
     this.baseCurrencyEdit.set(null);
   }
 
-  /**
-   * One picker per account field, built once per loaded view so the select keeps stable inputs:
-   * a search that offers only accounts that can fill the role (of its type, active, taking
-   * postings), and a resolver that names the saved account without a request.
-   */
-  protected readonly pickers = computed(() => {
-    const view = this.view();
-    const pickers: Record<string, { search: (q: string, l: number) => Observable<Account[]>; resolve: (id: string) => Observable<Account> }> = {};
-    if (!view) return pickers;
-    for (const field of Object.keys(view.accounts)) {
-      const expected = view.expectedTypes[field] ?? null;
-      const saved = view.accounts[field];
-      pickers[field] = {
-        search: (query, limit) =>
-          this.accounting.searchAccounts(query, Math.max(limit * 3, 50)).pipe(
-            map((accounts) =>
-              accounts
-                .filter((a) => a.isPostable && a.isActive !== false && (!expected || a.type === expected))
-                .slice(0, limit),
-            ),
-          ),
-        resolve: (id) =>
-          saved && saved.id === id ? of(saved as unknown as Account) : throwError(() => new Error('unknown account')),
-      };
-    }
-    return pickers;
-  });
-
-  protected readonly accountLabel = (account: Account): string =>
-    `${account.code} — ${this.locale.nameOf(account.name as never)}`;
-  protected readonly accountValue = (account: Account): string => account.id;
-
-  /** The account type a field expects, for its hint. */
-  protected expectedTypeOf(field: string): string | null {
-    return this.view()?.expectedTypes[field] ?? null;
+  /** The one account type a field accepts, for its hint; null when it accepts several. */
+  protected expectedTypeOf(field: string): AccountTypeCode | null {
+    const accepted = this.view()?.acceptedTypes[field] ?? [];
+    return accepted.length === 1 ? accepted[0] : null;
   }
 
-  private accept(view: SettingsSectionView): void {
-    const first = this.view() === null;
-    this.view.set(view);
+  private show(view: SettingsSectionView): void {
+    this.pickers.set(this.pickersOf(view));
     this.discard();
-    this.loading.set(false);
-    if (first) this.reveal();
+    this.reveal();
+  }
+
+  private pickersOf(view: SettingsSectionView): Record<string, RecordChoices<AccountChoice>> {
+    const pickers: Record<string, RecordChoices<AccountChoice>> = {};
+    for (const [field, saved] of Object.entries(view.accounts)) {
+      pickers[field] = this.choices.accounts('posting', () => ({ types: view.acceptedTypes[field] }));
+      if (saved) pickers[field].learn([{ ...saved, currency: null }]);
+    }
+    return pickers;
   }
 
   /** The account's label, for a default shown as a hint. */

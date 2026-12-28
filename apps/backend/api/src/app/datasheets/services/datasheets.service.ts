@@ -3,11 +3,10 @@ import { CreateDatasheetBookDto, DatasheetSheetInputDto, UpdateDatasheetBookDto 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DatasheetBook, DatasheetMode } from '../entities/datasheet-book.entity';
+import { DatasheetBook } from '../entities/datasheet-book.entity';
 import { DatasheetSheet } from '../entities/datasheet-sheet.entity';
 import { DatasheetVersion } from '../entities/datasheet-version.entity';
 import { DatasheetPermission, DatasheetAccessRole } from '../entities/datasheet-permission.entity';
-import { User } from '../../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 
@@ -41,8 +40,6 @@ export class DatasheetsService {
   constructor(
     @InjectRepository(DatasheetBook)
     private bookRepo: Repository<DatasheetBook>,
-    @InjectRepository(DatasheetSheet)
-    private sheetRepo: Repository<DatasheetSheet>,
     @InjectRepository(DatasheetVersion)
     private versionRepo: Repository<DatasheetVersion>,
     @InjectRepository(DatasheetPermission)
@@ -75,6 +72,7 @@ export class DatasheetsService {
     const book = await this.bookRepo.findOne({
       where: { id, organizationId: user.organizationId },
       relations: ['sheets'],
+      order: { sheets: { index: 'ASC' } },
     });
     if (!book) {
       throw new NotFoundError('datasheets.datasheet_with_id_not_found', { id });
@@ -255,7 +253,8 @@ function sheetColumns(sheet: DatasheetSheetInputDto | { name: string; index: num
   const input = sheet as DatasheetSheetInputDto;
   const columns: Partial<DatasheetSheet> = { name: input.name, index: input.index };
   if (input.protected !== undefined) columns.protected = input.protected;
-  if (input.cells !== undefined) columns.cells = input.cells as Record<string, unknown> as never;
+  if (input.cells !== undefined) columns.cells = input.cells;
+  if (input.snapshot !== undefined) columns.snapshot = input.snapshot;
   if (input.conditionalFormats !== undefined) columns.conditionalFormats = input.conditionalFormats as never;
   if (input.charts !== undefined) columns.charts = input.charts as never;
   if (input.namedRanges !== undefined) columns.namedRanges = input.namedRanges as never;

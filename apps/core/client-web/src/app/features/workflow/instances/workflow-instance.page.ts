@@ -1,4 +1,5 @@
-import { composeKey } from '@virtex/shared/types';
+import { isIsoInstant, isUuid } from '@virtex/shared/formats';
+import { composeKey, isOneOf, WORKFLOW_ENGINE_VARIABLES, isKeyOf } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -6,7 +7,7 @@ import { TranslateModule, FORMAT_PIPES, FormatService, LocaleStore, translateOrL
 import { Ban, ExternalLink, LucideAngularModule, Pause, Play, RefreshCw, RotateCcw } from 'lucide-angular';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
-import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
@@ -20,17 +21,17 @@ import {
   WorkflowTask,
   WorkflowTransition,
 } from '../data/workflow.service';
+import { withPlaces } from '../data/workflow-placement';
 import { CanvasEdge, CanvasNode, CanvasPrefs, WorkflowCanvasComponent } from '../designer/workflow-canvas.component';
 import { setSummaryLocale, summarizePredicate } from '../designer/predicate-summary';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const REFRESH_MS = 15000;
 const REPLAY_STEP_MS = 650;
 const RUNTIME_PREFS: CanvasPrefs = { snap: false, guides: false, minimap: true, background: 'dots', connectionsOnTop: false };
 
-/** Context keys the engine writes itself; each has its own words in the catalogue. */
-const ENGINE_FACTS = new Set(['lastOutcome', 'lastComment', 'lastActorUserId', 'event', 'webhook', 'subprocess', 'document', 'parentInstanceId']);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 export interface RunFact {
   key: string;
@@ -65,7 +66,7 @@ interface TimelineEntry {
 @Component({
   selector: 'app-workflow-instance-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
+  imports: [RecordLinkDirective, NonePipe, TranslateModule, LucideAngularModule, RouterLink, ...FORMAT_PIPES, ...VX_UI, WorkflowCanvasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './workflow-instance.page.html',
   styleUrl: './workflow-instance.page.scss',
@@ -74,7 +75,7 @@ export class WorkflowInstancePage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
   private readonly localeStore = inject(LocaleStore);
@@ -85,9 +86,17 @@ export class WorkflowInstancePage {
 
   private readonly canvas = viewChild(WorkflowCanvasComponent);
 
-  readonly detail = signal<WorkflowInstanceDetail | null>(null);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly detailRead = refreshable(() => this.service.getInstance(this.id()), {
+    failed: 'workflow_engine.load_failed',
+    answered: (detail) => {
+      // Two runs of the same process open side by side must not read the same: the subject, else when it started.
+      const what = detail.instance.subject?.label || this.format.date(detail.instance.createdAt, 'dateTime');
+      this.tab?.setTitle(`${detail.definition?.name ?? this.translate.instant('workflow_engine.nav.instances')} · ${what}`);
+    },
+    // A running one moves on its own (timers, other people's answers).
+    again: (detail) => detail.instance.status === 'RUNNING' && REFRESH_MS,
+  });
+  readonly detail = computed<WorkflowInstanceDetail | null>(() => this.detailRead.value() ?? null);
   readonly busy = signal(false);
   readonly sideTab = signal<'summary' | 'data' | 'history'>('summary');
   /** Replay: how many transitions are shown; null shows them all. */
@@ -173,7 +182,7 @@ export class WorkflowInstancePage {
 
   readonly canvasNodes = computed<CanvasNode[]>(() => {
     const states = this.nodeStates();
-    return this.graph().nodes.map((node) => {
+    return withPlaces(this.graph().nodes).map((node) => {
       const name = node.name?.trim() || this.translate.instant(nodeTypeKey(node.type));
       const state = states.get(node.id) ?? null;
       return {
@@ -181,7 +190,7 @@ export class WorkflowInstancePage {
         type: node.type,
         name,
         meta: state ? this.translate.instant(composeKey('workflow_engine.run_state', state)) : this.translate.instant('workflow_engine.run_state.pending'),
-        position: node.position ?? { x: 0, y: 0 },
+        position: node.position,
         parentId: node.parentId,
         state,
         dim: !state,
@@ -251,11 +260,12 @@ export class WorkflowInstancePage {
         });
         continue;
       }
-      if (ENGINE_FACTS.has(key)) {
+      // What the engine writes itself has its own words in the catalogue.
+      if (isOneOf(WORKFLOW_ENGINE_VARIABLES, key)) {
         facts.push({ key, label: this.translate.instant(composeKey('workflow_engine.fact', key)), value: this.engineValue(key, value), group: 'system' });
         continue;
       }
-      facts.push({ key, label: labels.get(key) ?? eventFieldLabel(this.translate, key), value: this.formatValue(value), group: 'data' });
+      facts.push({ key, label: labels.get(key) ?? eventFieldLabel(this.translate, key), value: this.dataValue(key, value), group: 'data' });
     }
     const compare = this.format.comparator();
     return facts.sort((a, b) => order[a.group] - order[b.group] || compare(a.label, b.label));
@@ -274,14 +284,9 @@ export class WorkflowInstancePage {
   constructor() {
     effect(() => setSummaryLocale(this.localeStore.locale()));
     effect(() => {
-      const id = this.id();
-      if (id) untracked(() => this.load(id));
+      if (this.id()) this.detailRead.load();
     });
 
-    // A running instance moves on its own (timers, other people's answers): keep it current.
-    const timer = setInterval(() => {
-      if (this.isRunning() && document.visibilityState === 'visible' && this.replayCursor() === null && !this.busy()) this.load(this.id(), true);
-    }, REFRESH_MS);
     let replay: ReturnType<typeof setInterval> | null = null;
     effect(() => {
       const cursor = this.replayCursor();
@@ -299,29 +304,7 @@ export class WorkflowInstancePage {
       });
     });
     inject(DestroyRef).onDestroy(() => {
-      clearInterval(timer);
       if (replay) clearInterval(replay);
-    });
-  }
-
-  load(id: string, quiet = false): void {
-    if (!id) return;
-    if (!quiet) {
-      this.loading.set(true);
-      this.error.set(null);
-    }
-    this.service.getInstance(id).subscribe({
-      next: (detail) => {
-        this.detail.set(detail);
-        this.loading.set(false);
-        // Two runs of the same process open side by side must not read the same: the subject, else when it started.
-        const what = detail.instance.subject?.label || this.format.date(detail.instance.createdAt, 'dateTime');
-        this.tab?.setTitle(`${detail.definition?.name ?? this.translate.instant('workflow_engine.nav.instances')} · ${what}`);
-      },
-      error: (err: unknown) => {
-        if (!quiet) this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
     });
   }
 
@@ -336,42 +319,34 @@ export class WorkflowInstancePage {
   async cancel(): Promise<void> {
     const instance = this.instance();
     if (!instance || this.busy()) return;
-    const reason = await this.dialog.prompt({
-      title: 'workflow_engine.cancel_dialog.title',
-      message: 'workflow_engine.cancel_dialog.message',
-      placeholder: 'workflow_engine.cancel_dialog.placeholder',
-      confirmText: 'workflow_engine.cancel_dialog.confirm',
-      // «Cancelar» next to «Cancelar ejecución» asked the reader to guess which one stops the run.
-      cancelText: 'workflow_engine.cancel_dialog.keep',
-      minLength: 3,
-      tooShort: 'workflow_engine.cancel_dialog.too_short',
-      variant: 'danger',
-    });
-    if (!reason?.trim()) return;
+    const consent = await this.consequences.ask('cancel_process_run');
+    if (!consent) return;
     this.busy.set(true);
-    this.service.cancelInstance(instance.id, reason.trim()).subscribe({
+    this.service.cancelInstance(instance.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.cancelled');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);
         this.notifications.showHttpError(err, 'workflow_engine.cancel_failed');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
     });
   }
 
-  retry(): void {
+  async retry(): Promise<void> {
     const instance = this.instance();
     if (!instance || this.busy()) return;
+    const consent = await this.consequences.ask('retry_process_run');
+    if (!consent) return;
     this.busy.set(true);
-    this.service.retryInstance(instance.id).subscribe({
+    this.service.retryInstance(instance.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('workflow_engine.retried');
-        this.load(instance.id, true);
+        this.detailRead.load();
       },
       error: (err: unknown) => {
         this.busy.set(false);
@@ -468,6 +443,12 @@ export class WorkflowInstancePage {
     }
   }
 
+  /** The process's own data: money in its currency, the rest by what it is. */
+  private dataValue(name: string, value: unknown): string {
+    const amounts = this.detail()?.amounts ?? {};
+    return name in amounts && typeof value === 'number' ? this.format.money(value, amounts[name]) : this.formatValue(value);
+  }
+
   /** A value as the reader writes it: numbers and instants in their locale, people by name, objects as «label: value». */
   private formatValue(value: unknown, depth = 0): string {
     if (value === null || value === undefined || value === '') return '—';
@@ -475,15 +456,15 @@ export class WorkflowInstancePage {
     if (typeof value === 'number') return this.format.number(value);
     if (typeof value === 'string') {
       // A catalogue key the engine stored as a reason (`workflow_engine.document_result.no_document`).
-      if (/^workflow_engine\.[a-z0-9_.]+$/.test(value)) return translateOrLiteral(this.translate, value, undefined, value);
-      if (UUID.test(value)) return this.detail()?.people[value] ?? this.translate.instant('workflow_engine.fact.reference');
-      if (ISO_INSTANT.test(value) && !Number.isNaN(Date.parse(value))) return this.format.date(value, 'dateTime');
+      if (isKeyOf('workflow_engine', value)) return translateOrLiteral(this.translate, value, undefined, value);
+      if (isUuid(value)) return this.detail()?.people[value] ?? this.translate.instant('workflow_engine.fact.reference');
+      if (isIsoInstant(value)) return this.format.date(value, 'dateTime');
       return value;
     }
     if (Array.isArray(value)) return value.length ? this.format.list(value.map((item) => this.formatValue(item, depth + 1))) : '—';
     if (typeof value === 'object') {
       if (depth > 1) return '…';
-      const entries = Object.entries(value as Record<string, unknown>).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !UUID.test(String(k)));
+      const entries = Object.entries(value as Record<string, unknown>).filter(([k, v]) => v !== null && v !== undefined && v !== '' && !isUuid(String(k)));
       if (!entries.length) return '—';
       return entries
         .map(([k, v]) => `${translateOrLiteral(this.translate, composeKey('workflow_engine.fact_field', k), undefined, eventFieldLabel(this.translate, k))}: ${this.formatValue(v, depth + 1)}`)

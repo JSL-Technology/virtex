@@ -1,4 +1,5 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { mac } from '../../common/security/digests';
 
 const PREFIX = 'whsec_';
 
@@ -18,7 +19,7 @@ export function signedHeaders(message: { id: string; body: string; at: Date }, s
   const timestamp = String(Math.floor(message.at.getTime() / 1000));
   const signatures = secrets.map((secret) => {
     const key = Buffer.from(secret.slice(PREFIX.length), 'base64');
-    return `v1,${createHmac('sha256', key).update(`${message.id}.${timestamp}.${message.body}`, 'utf8').digest('base64')}`;
+    return `v1,${mac(key, `${message.id}.${timestamp}.${message.body}`).toString('base64')}`;
   });
   return { 'webhook-id': message.id, 'webhook-timestamp': timestamp, 'webhook-signature': signatures.join(' ') };
 }

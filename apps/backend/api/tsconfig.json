@@ -13,6 +13,15 @@
   "compilerOptions": {
     "esModuleInterop": true,
     // The server message catalogues are JSON, imported by `I18nService`.
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+
+    // The one rule of the base this project loosens, and why: NestJS + TypeORM assign these fields,
+    // not the constructor. Every entity column and every DTO field would be an error —3,912 of
+    // them— because TypeORM hydrates entities and the global ValidationPipe populates DTOs.
+    // Declaring `field!: string` on several thousand properties would assert non-nullness the
+    // compiler cannot check and buy nothing; NestJS itself ships this configuration for the same
+    // reason. `strictNullChecks` stays on: that is the check that finds bugs here.
+    // compiler-rules-allow: assigned by the frameworks, not by the constructor.
+    "strictPropertyInitialization": false
   }
 }

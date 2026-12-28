@@ -3,26 +3,15 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { RouterModule } from '@angular/router';
-import { LucideAngularModule, Rocket, Check, AlertCircle } from 'lucide-angular';
+import { LucideAngularModule, Rocket, Check, AlertCircle, Minus } from 'lucide-angular';
 import { BillingService } from '../../../../../core/services/billing';
-import { annualSavingPercent, formatPlanPrice, type BillingPeriod } from '../../../../../core/models/plan.model';
+import { annualSavingPercent, formatPlanPrice, type PlanLimit } from '../../../../../core/models/plan.model';
 import { CountryService } from '../../../../../core/services/country.service';
 import { LanguageService } from '../../../../../core/services/language';
 import { TranslateModule, translateOrLiteral } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { PlanLimitPipe } from '../../../../../shared/pipes/plan-limit.pipe';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-
-/**
- * One bullet on a plan card.
- *
- * `key` is a translation key when the catalogue carries one and `text` is what to print if it does
- * not — the two are the same string for a value the server sends as a key.
- */
-export interface PlanFeatureLine {
-  key: string | null;
-  text: string;
-  params?: Record<string, unknown>;
-}
+import type { BillingPeriod } from '@virtex/shared/types';
 
 interface DisplayPlan {
   id: string; // slug
@@ -32,7 +21,8 @@ interface DisplayPlan {
   /** Present only when the plan can actually be billed annually. */
   annualPrice: string | null;
   annualSaving: number | null;
-  features: PlanFeatureLine[];
+  description: string | undefined;
+  limits: readonly PlanLimit[];
   recommended: boolean;
 }
 
@@ -45,6 +35,7 @@ interface DisplayPlan {
     TranslateModule,
     RouterModule,
     LucideAngularModule,
+    PlanLimitPipe,
     ...VX_FORM_A11Y,
   ],
   templateUrl: './step-plan.html',
@@ -55,6 +46,7 @@ export class StepPlan {
 
   readonly RocketIcon = Rocket;
   readonly CheckIcon = Check;
+  readonly MinusIcon = Minus;
   readonly AlertCircleIcon = AlertCircle;
 
   private billingService = inject(BillingService);
@@ -66,7 +58,7 @@ export class StepPlan {
     // Re-quote whenever the market changes. The catalogue is priced per country, so a plan card
     // rendered before the country was chosen is a price for a different market.
     effect(() => {
-      const code = this.countryService.currentCountry()?.countryCode;
+      const code = this.countryService.chosen()?.countryCode;
       if (code) this.billingService.loadPlans(code);
     });
 
@@ -105,84 +97,31 @@ export class StepPlan {
         ? formatPlanPrice(p, this.localeFor(p.currency), 'annual')
         : null,
       annualSaving: annualSavingPercent(p),
-      features: this.buildFeatures(p),
+      description: p.description,
+      limits: p.limits ?? [],
       recommended: p.slug === 'pro' || (list.length === 3 && i === 1 && !list.some(x => x.slug === 'pro')),
     }));
   });
 
-  plansState = this.billingService.plansState;
+  protected readonly plansRead = this.billingService.plansRead;
 
   /** BCP 47 tag for formatting: the country's own locale where known, else the UI language. */
   private localeFor(currency: string): string {
-    const config = this.countryService.currentCountry();
+    const config = this.countryService.chosen();
     if (config?.currency === currency && config.locale) return config.locale;
     return this.languageService.currentLang() ?? 'es';
   }
 
   /**
-   * The bullet list on a plan card, translated.
-   *
-   * This used to build strings by hand: `limit.resource.replace('_', ' ')` produced the raw enum
-   * name (`journal entries`) and the quantifiers were hardcoded Spanish — including `ilimitad@s`,
-   * which is neither a word nor translatable — on a product sold in the United States. Everything
-   * now goes through the same translation catalogue as the rest of the page.
+   * The server sends the description as a key; a plan row seeded before that change still carries a
+   * Spanish sentence, printed as it stands rather than as a raw key.
    */
-  private buildFeatures(p: {
-    description?: string;
-    limits?: { resource: string; limit: number; period: string }[];
-  }): PlanFeatureLine[] {
-    const lines: PlanFeatureLine[] = [];
-    // The server sends a translation key; a plan row seeded before that change still carries a
-    // Spanish sentence, which `featureText` prints as it stands rather than as a raw key.
-    if (p.description) lines.push({ key: p.description, text: p.description });
-
-    for (const limit of p.limits ?? []) {
-      const resource = composeKey('register.steps.plan.resources', limit.resource);
-      lines.push({
-        key:
-          limit.limit === -1
-            ? 'register.steps.plan.unlimited'
-            //  Cero no es una cantidad, es una ausencia. «0 sucursales en total» se lee como un
-            //  error de plantilla en la pantalla donde el cliente decide qué pagar; «sin
-            //  sucursales» dice lo mismo y se entiende.
-            : limit.limit === 0
-              ? 'register.steps.plan.none'
-              : limit.period === 'monthly'
-                ? 'register.steps.plan.per_period_month'
-                : 'register.steps.plan.total',
-        text: '',
-        params: { count: limit.limit, resource },
-      });
-    }
-    return lines;
-  }
-
-  /**
-   * One bullet, as text.
-   *
-   * `buildFeatures` returns `{ key, text, params }` objects and the template printed the object:
-   * every plan card showed seven `[object Object]` bullets on the screen where the customer picks
-   * what to pay for. The `resource` parameter is itself a catalogue key — the limits come back as
-   * `journal_entries`, not as a sentence — so it is translated before it is interpolated, which is
-   * the step that turns "{{count}} {{resource}} a month" into "500 journal entries a month".
-   */
-  featureText(feature: PlanFeatureLine): string {
-    if (!feature.key) return feature.text;
-
-    const params = { ...(feature.params ?? {}) };
-    const resource = params['resource'];
-    if (typeof resource === 'string') {
-      params['resource'] = this.translate.instant(resource);
-    }
-    // `translateOrLiteral` and not `instant`: the plan description is a key the catalogue may not
-    // carry (a row seeded before descriptions became keys), and a bullet reading
-    // `[[billing.plans.pro.description]]` on the screen where the customer chooses what to pay
-    // for is worse than the untranslated sentence it replaces.
-    return translateOrLiteral(this.translate, feature.key, params, feature.text);
+  planDescription(description: string): string {
+    return translateOrLiteral(this.translate, description, {}, description);
   }
 
   retry(): void {
-    this.billingService.loadPlans();
+    this.plansRead.load();
   }
 
   selectPlan(planId: string) {

@@ -14,6 +14,11 @@
     "en": "{{count}} records",
     "pt": "{{count}} registros"
   },
+  "shell.count_one": {
+    "es": "{{count}} registro",
+    "en": "{{count}} record",
+    "pt": "{{count}} registro"
+  },
   "shell.empty": {
     "es": "Todavía no hay nada aquí.",
     "en": "There is nothing here yet.",
@@ -107,7 +112,7 @@
   "shell.field.warehouse": {
     "en": "Warehouse",
     "es": "Almacén",
-    "pt": "Armazém"
+    "pt": "Depósito"
   },
   "shell.field_not_expected_format": {
     "es": "«{{field}}» no tiene el formato esperado",
@@ -153,6 +158,16 @@
     "es": "Al día.",
     "en": "All clear.",
     "pt": "Em dia."
+  },
+  "shell.inbox_section_first": {
+    "es": "Se muestran los {{shown}} que más llevan esperando, de {{total}}.",
+    "en": "Showing the {{shown}} that have waited longest, out of {{total}}.",
+    "pt": "Mostram-se os {{shown}} que esperam há mais tempo, de {{total}}."
+  },
+  "shell.inbox_section_incomplete": {
+    "es": "No se pudo leer todo lo que espera aquí. Puede haber más.",
+    "en": "Not everything waiting here could be read. There may be more.",
+    "pt": "Não foi possível ler tudo o que espera aqui. Pode haver mais."
   },
   "shell.module_current_window": {
     "es": "aquí está la ventana abierta",
@@ -264,6 +279,51 @@
     "en": "“{{field}}” is not a valid email address",
     "pt": "“{{field}}” não é um e-mail válido"
   },
+  "shell.problem_phone": {
+    "es": "«{{field}}» no es un número de teléfono",
+    "en": "“{{field}}” is not a phone number",
+    "pt": "“{{field}}” não é um número de telefone"
+  },
+  "shell.problem_iban": {
+    "es": "«{{field}}» no es un IBAN válido: revisa que no falte ni sobre un dígito",
+    "en": "“{{field}}” is not a valid IBAN: check for a missing or extra digit",
+    "pt": "“{{field}}” não é um IBAN válido: verifique se falta ou sobra um dígito"
+  },
+  "shell.problem_bic": {
+    "es": "«{{field}}» no es un código SWIFT/BIC: son 8 u 11 letras y números",
+    "en": "“{{field}}” is not a SWIFT/BIC code: it has 8 or 11 letters and digits",
+    "pt": "“{{field}}” não é um código SWIFT/BIC: são 8 ou 11 letras e números"
+  },
+  "shell.problem_https": {
+    "es": "«{{field}}» no es una dirección que empiece por https://",
+    "en": "“{{field}}” is not an address starting with https://",
+    "pt": "“{{field}}” não é um endereço que comece por https://"
+  },
+  "shell.problem_country": {
+    "es": "«{{field}}» no es el código de dos letras de un país, como DO o MX",
+    "en": "“{{field}}” is not the two-letter code of a country, such as DO or MX",
+    "pt": "“{{field}}” não é o código de duas letras de um país, como DO ou MX"
+  },
+  "shell.problem_currency": {
+    "es": "«{{field}}» no es el código de tres letras de una moneda, como DOP o USD",
+    "en": "“{{field}}” is not the three-letter code of a currency, such as DOP or USD",
+    "pt": "“{{field}}” não é o código de três letras de uma moeda, como DOP ou USD"
+  },
+  "shell.problem_letters_digits": {
+    "es": "«{{field}}» solo admite letras y números",
+    "en": "“{{field}}” takes only letters and digits",
+    "pt": "“{{field}}” só aceita letras e números"
+  },
+  "shell.problem_letters_digits_hyphens": {
+    "es": "«{{field}}» solo admite letras, números y guiones",
+    "en": "“{{field}}” takes only letters, digits and hyphens",
+    "pt": "“{{field}}” só aceita letras, números e hifens"
+  },
+  "shell.problem_letters_digits_hyphens_underscores": {
+    "es": "«{{field}}» solo admite letras, números, guiones y guiones bajos",
+    "en": "“{{field}}” takes only letters, digits, hyphens and underscores",
+    "pt": "“{{field}}” só aceita letras, números, hifens e sublinhados"
+  },
   "shell.problem_invalid": {
     "es": "Revisa «{{field}}»",
     "en": "Check “{{field}}”",
@@ -284,6 +344,16 @@
     "en": "“{{field}}” cannot be lower than {{min}}",
     "pt": "“{{field}}” não pode ser menor que {{min}}"
   },
+  "shell.problem_positive": {
+    "es": "«{{field}}» debe ser mayor que cero",
+    "en": "“{{field}}” must be greater than zero",
+    "pt": "“{{field}}” deve ser maior que zero"
+  },
+  "shell.problem_six_decimals": {
+    "es": "«{{field}}» admite seis decimales como máximo",
+    "en": "“{{field}}” takes six decimals at most",
+    "pt": "“{{field}}” aceita no máximo seis casas decimais"
+  },
   "shell.problem_minlength": {
     "es": "«{{field}}» necesita al menos {{min}} caracteres",
     "en": "“{{field}}” needs at least {{min}} characters",
@@ -295,9 +365,14 @@
     "pt": "“{{field}}” é obrigatório"
   },
   "shell.problems": {
-    "es": "Revisa {{count}} punto(s) antes de guardar",
-    "en": "Check {{count}} item(s) before saving",
-    "pt": "Revise {{count}} ponto(s) antes de salvar"
+    "es": "Revisa {{count}} puntos antes de guardar",
+    "en": "Check {{count}} items before saving",
+    "pt": "Revise {{count}} pontos antes de salvar"
+  },
+  "shell.problems_one": {
+    "es": "Revisa un punto antes de guardar",
+    "en": "Check one item before saving",
+    "pt": "Revise um ponto antes de salvar"
   },
   "shell.saving": {
     "es": "Guardando…",
@@ -334,6 +409,16 @@
     "en": "“{{field}}” cannot be lower than {{min}} (line {{line}})",
     "pt": "“{{field}}” não pode ser menor que {{min}} (linha {{line}})"
   },
+  "shell.problem_positive_line": {
+    "es": "«{{field}}» debe ser mayor que cero (línea {{line}})",
+    "en": "“{{field}}” must be greater than zero (line {{line}})",
+    "pt": "“{{field}}” deve ser maior que zero (linha {{line}})"
+  },
+  "shell.problem_six_decimals_line": {
+    "es": "«{{field}}» admite seis decimales como máximo (línea {{line}})",
+    "en": "“{{field}}” takes six decimals at most (line {{line}})",
+    "pt": "“{{field}}” aceita no máximo seis casas decimais (linha {{line}})"
+  },
   "shell.problem_max_line": {
     "es": "«{{field}}» no puede ser mayor que {{max}} (línea {{line}})",
     "en": "“{{field}}” cannot be greater than {{max}} (line {{line}})",
@@ -354,6 +439,51 @@
     "en": "“{{field}}” is not a valid email (line {{line}})",
     "pt": "“{{field}}” não é um e-mail válido (linha {{line}})"
   },
+  "shell.problem_phone_line": {
+    "es": "«{{field}}» no es un número de teléfono (línea {{line}})",
+    "en": "“{{field}}” is not a phone number (line {{line}})",
+    "pt": "“{{field}}” não é um número de telefone (linha {{line}})"
+  },
+  "shell.problem_iban_line": {
+    "es": "«{{field}}» no es un IBAN válido: revisa que no falte ni sobre un dígito (línea {{line}})",
+    "en": "“{{field}}” is not a valid IBAN: check for a missing or extra digit (line {{line}})",
+    "pt": "“{{field}}” não é um IBAN válido: verifique se falta ou sobra um dígito (linha {{line}})"
+  },
+  "shell.problem_bic_line": {
+    "es": "«{{field}}» no es un código SWIFT/BIC: son 8 u 11 letras y números (línea {{line}})",
+    "en": "“{{field}}” is not a SWIFT/BIC code: it has 8 or 11 letters and digits (line {{line}})",
+    "pt": "“{{field}}” não é um código SWIFT/BIC: são 8 ou 11 letras e números (linha {{line}})"
+  },
+  "shell.problem_https_line": {
+    "es": "«{{field}}» no es una dirección que empiece por https:// (línea {{line}})",
+    "en": "“{{field}}” is not an address starting with https:// (line {{line}})",
+    "pt": "“{{field}}” não é um endereço que comece por https:// (linha {{line}})"
+  },
+  "shell.problem_country_line": {
+    "es": "«{{field}}» no es el código de dos letras de un país, como DO o MX (línea {{line}})",
+    "en": "“{{field}}” is not the two-letter code of a country, such as DO or MX (line {{line}})",
+    "pt": "“{{field}}” não é o código de duas letras de um país, como DO ou MX (linha {{line}})"
+  },
+  "shell.problem_currency_line": {
+    "es": "«{{field}}» no es el código de tres letras de una moneda, como DOP o USD (línea {{line}})",
+    "en": "“{{field}}” is not the three-letter code of a currency, such as DOP or USD (line {{line}})",
+    "pt": "“{{field}}” não é o código de três letras de uma moeda, como DOP ou USD (linha {{line}})"
+  },
+  "shell.problem_letters_digits_line": {
+    "es": "«{{field}}» solo admite letras y números (línea {{line}})",
+    "en": "“{{field}}” takes only letters and digits (line {{line}})",
+    "pt": "“{{field}}” só aceita letras e números (linha {{line}})"
+  },
+  "shell.problem_letters_digits_hyphens_line": {
+    "es": "«{{field}}» solo admite letras, números y guiones (línea {{line}})",
+    "en": "“{{field}}” takes only letters, digits and hyphens (line {{line}})",
+    "pt": "“{{field}}” só aceita letras, números e hifens (linha {{line}})"
+  },
+  "shell.problem_letters_digits_hyphens_underscores_line": {
+    "es": "«{{field}}» solo admite letras, números, guiones y guiones bajos (línea {{line}})",
+    "en": "“{{field}}” takes only letters, digits, hyphens and underscores (line {{line}})",
+    "pt": "“{{field}}” só aceita letras, números, hifens e sublinhados (linha {{line}})"
+  },
   "shell.field_not_expected_format_line": {
     "es": "«{{field}}» no tiene el formato esperado (línea {{line}})",
     "en": "“{{field}}” is not in the expected format (line {{line}})",
@@ -373,5 +503,35 @@
     "es": "«{{field}}» no es un número; escríbelo como {{example}} (línea {{line}})",
     "en": "“{{field}}” is not a number; write it as {{example}} (line {{line}})",
     "pt": "“{{field}}” não é um número; escreva como {{example}} (linha {{line}})"
+  },
+  "shell.read_only": {
+    "es": "Solo lectura",
+    "en": "Read only",
+    "pt": "Somente leitura"
+  },
+  "shell.unread.absent_help": {
+    "es": "Puede que se haya borrado, o que el enlace sea de otra empresa.",
+    "en": "It may have been deleted, or the link may belong to another company.",
+    "pt": "Pode ter sido excluído, ou o link pode ser de outra empresa."
+  },
+  "shell.unread.absent_title": {
+    "es": "Este registro no existe o ya no está disponible",
+    "en": "This record does not exist or is no longer available",
+    "pt": "Este registro não existe ou não está mais disponível"
+  },
+  "shell.unread.denied_title": {
+    "es": "No tienes acceso a este registro",
+    "en": "You do not have access to this record",
+    "pt": "Você não tem acesso a este registro"
+  },
+  "shell.unread.failed_help": {
+    "es": "El registro no ha cambiado. Vuelve a cargarlo para seguir editándolo.",
+    "en": "The record has not changed. Reload it to keep editing.",
+    "pt": "O registro não mudou. Recarregue-o para continuar editando."
+  },
+  "shell.unread.failed_title": {
+    "es": "No se pudo abrir este registro",
+    "en": "This record could not be opened",
+    "pt": "Não foi possível abrir este registro"
   }
 }

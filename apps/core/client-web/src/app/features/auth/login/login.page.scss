@@ -195,45 +195,8 @@
 }
 
 // ── Segundo factor ───────────────────────────────────────────────────────────
-.tfa-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-}
-
-.tfa-backdrop {
-  position: absolute;
-  inset: 0;
-  background-color: var(--scrim);
-  @include ds.glass-blur(6px);
-  animation: vx-fade-in var(--duration-normal) var(--ease-standard) both;
-}
-
-.tfa-dialog {
-  position: relative;
-  z-index: 1;
-
-  width: 100%;
-  max-width: 27rem;
-  max-height: calc(100dvh - var(--space-8));
-  overflow-y: auto;
-
-  padding: var(--space-6);
-
-  @include ds.glass-card;
-  @include ds.glass-edge(var(--space-6));
-  @include ds.scrollbar;
-
-  animation: vx-glass-in var(--duration-slow) var(--ease-decelerate) both;
-}
-
-.tfa-close {
+.tfa-back {
   @include ds.button-ghost('sm');
-  margin-bottom: var(--space-4);
-  padding-inline: var(--space-2);
   font-size: var(--text-sm);
 }
 

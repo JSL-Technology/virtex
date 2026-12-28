@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -12,6 +11,7 @@ import { currentLanguage } from '../../i18n/request-locale';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { fiscalNumberText, typeOfFiscalNumber } from '../../markets';
+import { contentDigest } from '../../common/security/digests';
 
 /** What a document of the archive is to the company. */
 export type ArchiveSource = 'ISSUED' | 'RECEIVED' | 'DECLARED';
@@ -138,7 +138,7 @@ export class FiscalArchiveService {
     const digests: string[] = [];
     const index: IndexRow[] = [];
     const sealed = (entry: ZipEntry): ZipEntry => {
-      digests.push(`${sha256(entry.content)}  ${entry.path}`);
+      digests.push(`${contentDigest(entry.content)}  ${entry.path}`);
       return entry;
     };
 
@@ -170,7 +170,7 @@ export class FiscalArchiveService {
             sentAt: instant(document.sentAt),
             answeredAt: instant(document.answeredAt),
             file: main,
-            digest: document.xml ? sha256(document.xml) : '',
+            digest: document.xml ? contentDigest(document.xml) : '',
           });
         }
       }
@@ -301,7 +301,6 @@ class UniquePaths {
   }
 }
 
-const sha256 = (content: string | Buffer): string => createHash('sha256').update(content).digest('hex');
 const instant = (date: Date | null): string => (date ? new Date(date).toISOString() : '');
 
 /** A submission keeps something once a document of it was signed, even if a correction replaced it since. */

@@ -30,6 +30,7 @@ import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.t
 import { resolvePaging } from '../common/pagination';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
+import { byLine, inLineOrder } from './testing/line-order';
 
 /**
  * What happens to an asset's value after it is registered (audit 2026-11-07, FINB-16), on a real
@@ -168,7 +169,13 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
         `SELECT l."account_id", l."debit"::text, l."credit"::text FROM "journal_entry_lines" l JOIN "accounts" a ON a."id" = l."account_id" WHERE l."journal_entry_id" = $1 ORDER BY l."debit" DESC, l."credit" DESC, a."code"`,
         [entryId],
       )
-    ).map((line) => [line.account_id, Number(line.debit), Number(line.credit)]);
+    )
+      .map((line): [string, number, number] => [
+        line.account_id,
+        Number(line.debit),
+        Number(line.credit),
+      ])
+      .sort(byLine);
   const isReversed = async (entryId: string) => (await dataSource.getRepository(JournalEntry).findOneByOrFail({ id: entryId })).isReversed;
   const chargeOf = async (assetId: string, periodEnd: string) => {
     const [row] = await dataSource.query<Array<{ amount: string }>>(
@@ -208,10 +215,10 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     expect(first.journalEntryNumber).toEqual(expect.any(String));
     const entry = await dataSource.getRepository(JournalEntry).findOneByOrFail({ id: first.journalEntryId as string });
     expect(describeEntryOrigin(entry)).toMatchObject({ locked: true, reason: 'fixed-asset-event', document: { route: `/accounting/fixed-assets/${truck.id}` } });
-    expect(await linesOf(entry.id)).toEqual([
+    expect(await linesOf(entry.id)).toEqual(inLineOrder([
       [account['equipment'], 3_000, 0],
       [account['bank'], 0, 3_000],
-    ]);
+    ]));
     expect(await reload(truck.id)).toMatchObject({ cost: 15_000, bookValue: 12_000 });
 
     // A month already charged, or months still due before it: the event cannot be measured there.
@@ -273,10 +280,10 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
     });
     const written = await events.record(press.id, { ...impairment, date: '2026-05-15', recoverableAmount: 15_000 }, organizationId, ACTOR);
     expect(written).toMatchObject({ type: 'IMPAIRMENT', amount: 5_000, recoverableAmount: 15_000, accountId: account['impairment'], carryingAfter: 15_000 });
-    expect(await linesOf(written.journalEntryId as string)).toEqual([
+    expect(await linesOf(written.journalEntryId as string)).toEqual(inLineOrder([
       [account['impairmentLoss'], 5_000, 0],
       [account['impairment'], 0, 5_000],
-    ]);
+    ]));
     expect(await reload(press.id)).toMatchObject({ accumulatedImpairment: 5_000, bookValue: 15_000 });
     await run('2026-05-31');
     // 24 000 − 4 000 − 5 000 over the twenty months left.
@@ -308,10 +315,10 @@ describeWithDb('fixed-asset events: additions, impairments and their reversals',
       impairmentAfter: 1_000,
     });
     const back = await events.record(press.id, reversal, organizationId, ACTOR);
-    expect(await linesOf(back.journalEntryId as string)).toEqual([
+    expect(await linesOf(back.journalEntryId as string)).toEqual(inLineOrder([
       [account['impairment'], 4_000, 0],
       [account['reversalIncome'], 0, 4_000],
-    ]);
+    ]));
     await expect(events.record(press.id, { ...reversal, date: '2026-09-12' }, organizationId, ACTOR)).rejects.toMatchObject({ messageKey: 'fixed_assets.reversal_capped' });
     await run('2026-09-30');
     // On schedule again: what it would have charged had it never been impaired.

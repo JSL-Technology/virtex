@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -5,7 +6,7 @@ import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiModelRun } from '../entities/ai-model-run.entity';
 import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
 import { roundAmount } from '../../common/money';
 
@@ -41,7 +42,7 @@ export class ScenarioComparisonBuilder implements ReportBuilder, OnModuleInit {
   readonly kind = 'SCENARIO_COMPARISON' as const;
   /** Written from the company-wide projection: shared by everyone who may read the projection. */
   readonly requestedAudience = 'ORGANIZATION' as const;
-  readonly basePermissions: readonly string[] = [AI_PERMISSIONS.AI_CASHFLOW_VIEW];
+  readonly basePermissions: readonly Permission[] = [PERMISSIONS.AI_CASHFLOW_VIEW];
 
   constructor(
     private readonly reports: ReportsService,
@@ -66,7 +67,7 @@ export class ScenarioComparisonBuilder implements ReportBuilder, OnModuleInit {
     const diff = (key: keyof typeof withScenario) => money(Number(withScenario[key]) - Number(asProjected[key]));
 
     return {
-      requiredPermissions: [AI_PERMISSIONS.AI_CASHFLOW_VIEW],
+      requiredPermissions: [PERMISSIONS.AI_CASHFLOW_VIEW],
       sourceRunId: scenario.id,
       instructions:
         'Explain in plain words what this scenario does to the company\'s cash compared with the current projection: ' +

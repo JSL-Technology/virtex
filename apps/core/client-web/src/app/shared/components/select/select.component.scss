@@ -154,6 +154,12 @@
   @include ds.scrollbar;
 
   width: 100%;
+
+  //  La caja de las filas es del CDK y crece con la más larga: sin tope, el nombre que no cabe se
+  //  cortaba a secas, sin los puntos suspensivos que dicen que sigue.
+  ::ng-deep .cdk-virtual-scroll-content-wrapper {
+    max-width: 100%;
+  }
 }
 
 .vx-select__option {
@@ -183,6 +189,15 @@
     color: var(--content-disabled);
     cursor: not-allowed;
   }
+}
+
+//  El borde lo separa de la última fila: es una nota sobre la lista, no una opción más.
+.vx-select__more {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+  color: var(--content-secondary);
 }
 
 .vx-select__label {

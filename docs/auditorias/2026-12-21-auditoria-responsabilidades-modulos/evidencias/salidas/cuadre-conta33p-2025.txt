@@ -1,0 +1,14 @@
+estados de asientos: Posted MANUAL 16 | Posted CLOSING_ENTRY 3 | Posted SYSTEM_GENERATED 10 | Posted AUDIT_ADJUSTMENT 1 | Modified MANUAL 1
+asientos descuadrados en la base: 0
+balanza: 6 cuentas, 0 distintas de la base
+cuadra  activo: API 70,000.00 · base 70,000.00
+cuadra  pasivo: API 1,500.00 · base 1,500.00
+cuadra  resultado (estado de resultados): API 98,500.00 · base 98,500.00
+DIFIERE resultado con TODOS los asientos del año: API 98,500.00 · base -30,000.00 · diferencia 128,500.00
+resultado del ejercicio en el balance: -30,000.00
+cuadra  mayor 1110: API 0.00 · base 0.00
+cuadra  mayor 1120: API 70,000.00 · base 70,000.00
+cuadra  mayor 1130: API 0.00 · base 0.00
+cuadra  mayor 2110: API 0.00 · base 0.00
+variación de caja y bancos en la base 70,000.00 · API {"inicio":0,"fin":70000,"sin":30000}
+facturas de clientes pendientes según documentos: 354.00

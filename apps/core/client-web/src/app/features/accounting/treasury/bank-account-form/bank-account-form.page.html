@@ -6,6 +6,7 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [recordName]="recordName()"
   (save)="save()"
   (cancelled)="cancel()"
 >
@@ -64,20 +65,15 @@
           }
         </select>
         @if (isEditMode()) {
-          <small class="field__note">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
         }
       </label>
 
-      <label class="field">
+      <label class="field" for="glAccountId">
         <span>{{ 'treasury.form.ledger_account' | translate }} *</span>
-        <select formControlName="glAccountId">
-          <option value=""></option>
-          @for (account of postableAccounts(); track account.id) {
-            <option [value]="account.id">{{ account.code }} — {{ account.name | vxName }}</option>
-          }
-        </select>
+        <vx-select inputId="glAccountId" formControlName="glAccountId" [source]="ledgerAccounts" [required]="true" />
         @if (isEditMode()) {
-          <small class="field__note">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.cannot_changed_movements_already_posted_measured' | translate }}</small>
         }
       </label>
 
@@ -90,9 +86,9 @@
             used to be written and read by nothing, so a treasurer who typed a figure here saw a
             cash position of zero and had nothing to tell them why.
           -->
-          <small class="field__note">{{ 'treasury.form.posted_opening_journal_entry_against_account' | translate }}</small>
+          <small class="field-hint">{{ 'treasury.form.posted_opening_journal_entry_against_account' | translate }}</small>
           @if (negativeOpening()) {
-            <small class="field__note field__note--warning" role="status">{{ 'treasury.form.negative_opening_hint' | translate }}</small>
+            <small class="field-hint text-warning" role="status">{{ 'treasury.form.negative_opening_hint' | translate }}</small>
           }
         </label>
 
@@ -102,15 +98,10 @@
             <vx-date-field inputId="openingDate" formControlName="openingDate" required />
           </label>
 
-          <label class="field">
+          <label class="field" for="openingBalanceAccountId">
             <span>{{ 'treasury.form.counterpart_account' | translate }}</span>
-            <select formControlName="openingBalanceAccountId" required>
-              <option value="">{{ 'treasury.form.select' | translate }}</option>
-              @for (account of equityAccounts(); track account.id) {
-                <option [value]="account.id">{{ account.code }} — {{ account.name | vxName }}</option>
-              }
-            </select>
-            <small class="field__note">{{ 'treasury.form.normally_opening_balance_equity_not_chosen' | translate }}</small>
+            <vx-select inputId="openingBalanceAccountId" formControlName="openingBalanceAccountId" [source]="counterpartAccounts" [required]="true" />
+            <small class="field-hint">{{ 'treasury.form.normally_opening_balance_equity_not_chosen' | translate }}</small>
           </label>
         }
       }
@@ -131,7 +122,7 @@
       </label>
 
       @if (isEditMode()) {
-        <label class="field field--checkbox">
+        <label class="checkbox-field">
           <input type="checkbox" formControlName="isActive" />
           <span>{{ 'treasury.form.active_account' | translate }}</span>
         </label>

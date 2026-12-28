@@ -9,6 +9,7 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { BudgetSummary, BudgetsService } from '../data/budgets.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Budgets (audit H-16): one per month — the target the budget control enforces on postings and
@@ -18,9 +19,8 @@ import { BudgetSummary, BudgetsService } from '../data/budgets.service';
 @Component({
   selector: 'app-budgets-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [VxEmptyStateComponent, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, RowLinkDirective],
   templateUrl: './budgets.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', '../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetsPage implements OnInit {

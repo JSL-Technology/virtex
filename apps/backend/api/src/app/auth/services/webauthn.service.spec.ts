@@ -5,9 +5,10 @@ jest.mock('@simplewebauthn/server', () => ({
   verifyAuthenticationResponse: jest.fn(),
 }));
 
-import { verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { generateRegistrationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { UserStatus } from '@virtex/shared/types';
 import { WebAuthnService } from './webauthn.service';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * A passkey sign-in must build the SAME principal as the password sign-in — tenant (`organization`)
@@ -43,7 +44,6 @@ describe('WebAuthnService.verifyAuthentication', () => {
       set: jest.fn(),
       del: jest.fn().mockResolvedValue(undefined),
     };
-    const configService = { get: jest.fn().mockReturnValue(undefined) };
 
     (verifyAuthenticationResponse as jest.Mock).mockResolvedValue({
       verified: true,
@@ -53,7 +53,7 @@ describe('WebAuthnService.verifyAuthentication', () => {
     const service = new WebAuthnService(
       passkeyRepository as never,
       usersService as never,
-      configService as never,
+      environmentWith(),
       cacheManager as never,
     );
 
@@ -65,12 +65,34 @@ describe('WebAuthnService.verifyAuthentication', () => {
   });
 });
 
+describe('WebAuthnService.generateRegistrationOptions', () => {
+  //  They were read and left in a variable: the same phone could be registered twice, and the person
+  //  saw two passkeys without knowing which one to revoke (found by the compiler, FU-02).
+  it('names the passkeys the account already has, so the device refuses a second one', async () => {
+    (generateRegistrationOptions as jest.Mock).mockResolvedValue({ challenge: 'c' });
+    const find = jest.fn().mockResolvedValue([{ id: 'p1', credentialID: 'cred-1', transports: ['internal'] }]);
+    const service = new WebAuthnService(
+      { find } as never,
+      {} as never,
+      environmentWith(),
+      { set: jest.fn() } as never,
+    );
+
+    await service.generateRegistrationOptions({ id: 'u1', email: 'ana@example.test' } as never);
+
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1' } }));
+    expect(generateRegistrationOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ excludeCredentials: [{ id: 'cred-1', transports: ['internal'] }] }),
+    );
+  });
+});
+
 describe('WebAuthnService · credential management', () => {
   const build = (passkeyRepository: Record<string, unknown>) =>
     new WebAuthnService(
       passkeyRepository as never,
       {} as never,
-      { get: jest.fn().mockReturnValue(undefined) } as never,
+      environmentWith(),
       {} as never,
     );
 

@@ -1,7 +1,8 @@
 import * as crypto from 'crypto';
+import { InvoiceType } from '@virtex/shared/types';
 import { CfdiBuilder, CfdiBuildInput } from './cfdi.builder';
 import { XmlSignatureService } from '../xml-signature.service';
-import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { Customer } from '../../../customers/entities/customer.entity';
 

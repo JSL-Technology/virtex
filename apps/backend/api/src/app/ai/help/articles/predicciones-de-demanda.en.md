@@ -1,6 +1,6 @@
 ---
 title: Demand forecasts and stockout risk
-route: /predictions
+opens: stock_forecast
 ---
 
 ## What it shows

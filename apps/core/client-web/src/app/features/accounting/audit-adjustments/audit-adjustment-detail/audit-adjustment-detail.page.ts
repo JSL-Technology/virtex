@@ -1,16 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Paperclip, Upload } from 'lucide-angular';
-import { catchError, forkJoin, of } from 'rxjs';
 
-import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentShellComponent, DocumentTone } from '../../../../shared/components/gestures';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { NotificationService } from '../../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { AdjustmentStatus, AuditAdjustmentsService, ProposedAdjustment } from '../../../../core/api/audit-adjustments.service';
-import { ChartOfAccountsApiService } from '../../data/chart-of-accounts.service';
+import { Choices } from '../../../../shared/choices';
 import { sumAmounts } from '@virtex/shared/money';
 
 export const AUDIT_ADJUSTMENT_STATUS: Record<AdjustmentStatus, { key: string; tone: DocumentTone }> = {
@@ -35,14 +34,12 @@ const EVIDENCE_TYPES = '.pdf,.png,.jpg,.jpeg,.xlsx,.xls,.csv,.docx,.doc';
   standalone: true,
   imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, DocumentShellComponent, HasPermissionDirective],
   templateUrl: './audit-adjustment-detail.page.html',
-  styleUrls: ['../../../../shared/styles/document-form.scss', './audit-adjustment-detail.page.scss'],
+  styleUrls: ['./audit-adjustment-detail.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditAdjustmentDetailPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly adjustments = inject(AuditAdjustmentsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
+  private readonly accounts = inject(Choices).accounts('any');
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
@@ -55,7 +52,6 @@ export class AuditAdjustmentDetailPage implements OnInit {
   protected readonly evidenceTypes = EVIDENCE_TYPES;
 
   readonly proposal = signal<ProposedAdjustment | null>(null);
-  readonly accountNames = signal<Record<string, string>>({});
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly uploading = signal(false);
@@ -76,6 +72,11 @@ export class AuditAdjustmentDetailPage implements OnInit {
   });
   readonly canAttach = computed(() => this.proposal()?.status === 'PENDING_APPROVAL');
 
+  protected accountName(id: string): string {
+    const account = this.accounts.get(id);
+    return account ? this.accounts.label(account) : '—';
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -88,7 +89,7 @@ export class AuditAdjustmentDetailPage implements OnInit {
         this.proposal.set(proposal);
         this.loading.set(false);
         this.tab?.setTitle(`${proposal.fiscalYear?.endDate?.slice(0, 4) ?? ''} · ${proposal.description}`.trim());
-        this.resolveAccounts(proposal);
+        this.accounts.bring(proposal.lines.map((line) => line.accountId));
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -116,18 +117,6 @@ export class AuditAdjustmentDetailPage implements OnInit {
         this.uploading.set(false);
         this.notifications.showHttpError(error, 'audit_adjustments.evidence_failed');
       },
-    });
-  }
-
-  private resolveAccounts(proposal: ProposedAdjustment): void {
-    const ids = [...new Set(proposal.lines.map((line) => line.accountId))];
-    if (ids.length === 0) return;
-    forkJoin(ids.map((id) => this.accounts.getAccountById(id).pipe(catchError(() => of(null))))).subscribe((rows) => {
-      const names: Record<string, string> = {};
-      rows.forEach((account, index) => {
-        names[ids[index]] = account ? `${account.code} — ${this.locale.nameOf(account.name)}` : ids[index].slice(0, 8);
-      });
-      this.accountNames.set(names);
     });
   }
 }

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -10,8 +10,8 @@ import {
   S3ClientConfig,
 } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
-import { StorageService, StoredFileStream } from '../storage.service';
-import { NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
+import { StorageService, StoredFileStream, storageUnavailable } from '../storage.service';
+import { NotFoundError } from '../../i18n/localized.exception';
 
 /**
  * S3 storage: the only driver a deployment may use (PLT-STO-01).
@@ -36,12 +36,12 @@ export class S3StorageStrategy extends StorageService {
   readonly s3: S3Client;
   private readonly bucketName: string;
 
-  constructor(configService: ConfigService) {
+  constructor(config: Environment) {
     super();
-    this.bucketName = configService.getOrThrow<string>('AWS_S3_BUCKET_NAME');
-    const accessKeyId = configService.get<string>('AWS_ACCESS_KEY_ID');
-    const secretAccessKey = configService.get<string>('AWS_SECRET_ACCESS_KEY');
-    const options: S3ClientConfig = { region: configService.getOrThrow<string>('AWS_REGION') };
+    this.bucketName = config.need('AWS_S3_BUCKET_NAME');
+    const accessKeyId = config.get('AWS_ACCESS_KEY_ID');
+    const secretAccessKey = config.get('AWS_SECRET_ACCESS_KEY');
+    const options: S3ClientConfig = { region: config.need('AWS_REGION') };
     if (accessKeyId && secretAccessKey) options.credentials = { accessKeyId, secretAccessKey };
     this.s3 = new S3Client(options);
   }
@@ -70,7 +70,7 @@ export class S3StorageStrategy extends StorageService {
     } catch (error) {
       if (isMissingObject(error)) throw new NotFoundError('storage.file_not_available');
       this.logger.error(`S3 read failed (${storageKey}): ${(error as Error).message}`, error);
-      throw new ServiceUnavailableError('storage.temporarily_unavailable');
+      throw storageUnavailable();
     }
     return {
       stream: result.Body as Readable,

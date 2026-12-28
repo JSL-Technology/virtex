@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy, signal, inject, OnInit, computed } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { DialogService } from '../../../core/services/dialog.service';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, PlusCircle, Trash2 } from 'lucide-angular';
 import { Tax, taxTypeLabel } from '../../../core/models/tax.model';
 import { TaxesService } from '../../../core/api/taxes.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { TranslateService } from '@ngx-translate/core';
@@ -18,7 +18,10 @@ import { FiscalSettingsService, TaxJurisdiction } from '../../../core/api/fiscal
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { OpensDirective } from '../../../shared/components/record-link';
 import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The company's taxes.
@@ -37,7 +40,7 @@ import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-taxes-page',
   standalone: true,
-  imports: [CountryNamePipe, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
+  imports: [CountryNamePipe, OpensDirective, VxEmptyStateComponent, VxNumberInputDirective, ...VX_SORT, ReactiveFormsModule, ...VX_FORM_A11Y, VxDateFieldComponent, CanOpenDirective, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, HasPermissionDirective, VxAmountComponent],
   templateUrl: './taxes.page.html',
   styleUrls: ['./taxes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,15 +50,15 @@ export class TaxesPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.taxes(), { type: (tax) => this.translate.instant(taxTypeLabel(tax.type)) });
   readonly taxTypeLabel = taxTypeLabel;
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly TrashIcon = Trash2;
 
   private taxesService = inject(TaxesService);
   private notificationService = inject(NotificationService);
 
-  taxes = signal<Tax[]>([]);
-  isLoading = signal(true);
+  protected readonly taxesRead = refreshable(() => this.taxesService.getTaxes(), { failed: 'masters.taxes.taxes_could_not_loaded' });
+  taxes = computed<Tax[]>(() => this.taxesRead.value() ?? []);
 
   // ── Sales tax by jurisdiction (markets with no national rate) ───────────────
 
@@ -67,7 +70,8 @@ export class TaxesPage implements OnInit {
   readonly byJurisdiction = computed(() => this.countryPack.pack()?.taxes.model === 'BY_JURISDICTION');
   readonly taxNameKey = computed(() => this.countryPack.pack()?.taxes.nameKey ?? 'masters.taxes.tax_rates');
   readonly divisions = computed(() => this.countryPack.pack()?.divisions ?? []);
-  readonly jurisdictions = signal<TaxJurisdiction[]>([]);
+  protected readonly jurisdictionsRead = refreshable(() => this.fiscalSettings.jurisdictions());
+  readonly jurisdictions = computed<TaxJurisdiction[]>(() => this.jurisdictionsRead.value() ?? []);
   readonly addingState = signal(false);
   readonly savingState = signal(false);
 
@@ -109,17 +113,8 @@ export class TaxesPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.loadTaxes();
-    this.loadJurisdictions();
-  }
-
-  loadJurisdictions(): void {
-    this.fiscalSettings.jurisdictions().subscribe({
-      next: (rows) => this.jurisdictions.set(rows),
-      // A market with no jurisdictions shows its guided empty state; a failure to read them is
-      // said once rather than leaving the section looking empty.
-      error: () => this.jurisdictions.set([]),
-    });
+    this.taxesRead.load();
+    this.jurisdictionsRead.load();
   }
 
   divisionName(code: string): string {
@@ -160,7 +155,7 @@ export class TaxesPage implements OnInit {
           this.savingState.set(false);
           this.addingState.set(false);
           this.notificationService.showSuccess('masters.taxes.state_registered', { state: stateName });
-          this.loadJurisdictions();
+          this.jurisdictionsRead.load();
         },
         error: (error: unknown) => {
           this.savingState.set(false);
@@ -169,33 +164,13 @@ export class TaxesPage implements OnInit {
       });
   }
 
-  loadTaxes(): void {
-    this.isLoading.set(true);
-    this.taxesService.getTaxes().subscribe({
-      next: (data) => {
-        this.taxes.set(data);
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.notificationService.showError('masters.taxes.taxes_could_not_loaded');
-        this.isLoading.set(false);
-      },
-    });
-  }
-
   async deleteTax(tax: Tax): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_tax.title',
-      message: 'dialog.delete_tax.message',
-      messageParams: { name: tax.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (confirmed) {
-      this.taxesService.deleteTax(tax.id).subscribe({
+    const consent = await this.consequences.ask('delete_tax', { name: tax.name });
+    if (consent) {
+      this.taxesService.deleteTax(tax.id, consent).subscribe({
         next: () => {
           this.notificationService.showSuccess('masters.taxes.tax_deleted');
-          this.loadTaxes();
+          this.taxesRead.load();
         },
         error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.taxes.error_deleting_tax'),
       });

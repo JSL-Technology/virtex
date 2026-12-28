@@ -1,3 +1,4 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
@@ -77,7 +78,7 @@ export class GroupScope {
    * and `actor` may act in every member with all of `permissions`. The member the actor is acting
    * in is judged by the principal already resolved for this request.
    */
-  async authorize(actor: AuthenticatedUser, members: readonly GroupMemberRef[], permissions: string[]): Promise<void> {
+  async authorize(actor: AuthenticatedUser, members: readonly GroupMemberRef[], permissions: readonly Permission[]): Promise<void> {
     await this.confine(actor.organizationId, members);
     for (const member of members) {
       let principal: AuthenticatedUser;

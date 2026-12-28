@@ -1,9 +1,7 @@
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
+import type { DuplicateEntityType, DuplicateStatus, DuplicateReason } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
-import type { DuplicateEntityType } from '../../contracts/data-quality/duplicate-sources.contract';
-
-export type DuplicateStatus = 'OPEN' | 'SAME' | 'NOT_DUPLICATE' | 'STALE';
 
 /** Two records that are probably one, and what a person decided about them. */
 @Entity({ name: 'ai_duplicate_suggestions' })
@@ -42,7 +40,7 @@ export class AiDuplicateSuggestion {
   score: number;
 
   @Column({ type: 'jsonb', default: [] })
-  reasons: string[];
+  reasons: DuplicateReason[];
 
   @Column({ type: 'varchar', length: 16, default: 'OPEN' })
   status: DuplicateStatus;

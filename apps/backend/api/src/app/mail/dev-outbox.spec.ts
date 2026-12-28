@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { ConfigService } from '@nestjs/config';
 import { devOutboxEnabled, saveToDevOutbox } from './dev-outbox';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Without SMTP a developer could not read the code signup e-mails, so signup could not be finished
@@ -10,26 +10,18 @@ import { devOutboxEnabled, saveToDevOutbox } from './dev-outbox';
  * writes.
  */
 describe('development mailbox', () => {
-  const config = (values: Record<string, string | undefined>) =>
-    ({ get: (key: string) => values[key] }) as unknown as ConfigService;
-  const originalEnv = process.env['NODE_ENV'];
-  afterEach(() => {
-    process.env['NODE_ENV'] = originalEnv;
-  });
-
   it('applies in development when no SMTP server is configured', () => {
-    process.env['NODE_ENV'] = 'development';
-    expect(devOutboxEnabled(config({}))).toBe(true);
+    expect(devOutboxEnabled(environmentWith({ NODE_ENV: 'development' }))).toBe(true);
   });
 
   it('never replaces a configured SMTP server', () => {
-    process.env['NODE_ENV'] = 'development';
-    expect(devOutboxEnabled(config({ MAIL_HOST: 'smtp.example.com' }))).toBe(false);
+    expect(devOutboxEnabled(environmentWith({ NODE_ENV: 'development', MAIL_HOST: 'smtp.example.com' }))).toBe(false);
   });
 
-  it('never applies to a deployment', () => {
-    process.env['NODE_ENV'] = 'production';
-    expect(devOutboxEnabled(config({}))).toBe(false);
+  it('never applies to a deployment: it has a server, or it does not start', () => {
+    const deployment = environmentWith({ NODE_ENV: 'production' });
+    expect(devOutboxEnabled(deployment)).toBe(false);
+    expect(() => deployment.get('MAIL_HOST')).toThrow(/MAIL_HOST/);
   });
 
   it('writes the rendered message, so the code in it can be read', () => {

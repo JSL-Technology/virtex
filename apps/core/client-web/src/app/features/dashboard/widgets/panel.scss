@@ -1,0 +1,43 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+:host { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+.pn__title {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--content-primary);
+}
+
+.pn__rows { list-style: none; margin: 0; padding: 0; overflow: auto; }
+
+.pn__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--warning-text);
+
+  &:has(.pn__name[href]):hover { background-color: var(--surface-hover); }
+}
+
+.pn__row--critical { color: var(--error-text); }
+
+.pn__name {
+  flex: 1;
+  min-width: 0;
+  color: var(--content-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  @include ds.focus-ring(2px);
+
+  &[href]::after { content: ''; position: absolute; inset: 0; }
+  &[href]:hover { text-decoration: underline; }
+}
+
+.pn__amount { color: var(--content-secondary); font-variant-numeric: tabular-nums; }
+
+.pn__none { margin: 0; padding: var(--space-4); font-size: var(--text-sm); color: var(--content-secondary); }

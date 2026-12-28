@@ -1,5 +1,6 @@
 import { Expose, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
+import { QuotaPeriod } from '@virtex/shared/types';
 
 /**
  * What a plan looks like to somebody who has not signed in.
@@ -20,7 +21,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export class PlanLimitResponseDto {
   @ApiProperty() @Expose() resource!: string;
   @ApiProperty() @Expose() limit!: number;
-  @ApiProperty() @Expose() period!: string;
+  @ApiProperty({ enum: QuotaPeriod }) @Expose() period!: QuotaPeriod;
   @ApiProperty() @Expose() isUnlimited!: boolean;
 }
 

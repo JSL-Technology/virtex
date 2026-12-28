@@ -1,13 +1,16 @@
 import { DataSource } from 'typeorm';
+import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { OfficialRateFeed, OfficialRateFormatError, RegisteredOfficialRateFeed } from '../markets';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
-import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
+import { ExchangeRateFeedState } from './entities/exchange-rate-feed.entity';
 import { ExchangeRateFeedRun } from './entities/exchange-rate-feed-run.entity';
-import { ExchangeRateType } from './entities/exchange-rate.entity';
 import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
 import { OfficialRatesService, OfficialRateFeedRegistry } from './official-rates.service';
 import { OfficialRatesTransport, PublisherResponse } from './official-rates.transport';
+import { Environment } from '../config/environment';
+import { environmentWith } from '../config/testing/environment';
+import { useEnvironment } from '../config/testing/use-environment';
 
 /**
  * Official rates read from each market's publisher (FINB-03), against PostgreSQL.
@@ -24,7 +27,6 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   let service: OfficialRatesService;
   let respond: (url: string) => Promise<PublisherResponse>;
   const transport = { get: jest.fn((url: string) => respond(url)) } as unknown as OfficialRatesTransport;
-  const env: Record<string, string | undefined> = {};
   const audited: TransactionalChange[] = [];
   const NOW = new Date('2026-03-20T22:00:00Z'); // after the 18:00 publication in Bogotá's zone
 
@@ -67,7 +69,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   const NEXT_DAY_FEED = 'QA-FEED-NEXT';
   const registry: OfficialRateFeedRegistry = new Map([
     [FEED, testFeed(FEED)],
-    [NEXT_DAY_FEED, testFeed(NEXT_DAY_FEED, { effectiveFrom: 'day-after-publication', credentialEnv: 'QA_FEED_TOKEN', maxDailyChange: null, currencies: ['R2X'] })],
+    [NEXT_DAY_FEED, testFeed(NEXT_DAY_FEED, { effectiveFrom: 'day-after-publication', credentialEnv: 'BANXICO_SIE_TOKEN', maxDailyChange: null, currencies: ['R2X'] })],
   ]);
 
   const officialOnFile = async (currency: string, day: string) =>
@@ -84,39 +86,29 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
     await ds.query(`DELETE FROM exchange_rate_feeds WHERE code IN ($1, $2)`, [FEED, NEXT_DAY_FEED]);
   };
 
-  const previousEffects = process.env['EXTERNAL_EFFECTS'];
+  const audit = {
+    recordChange: async () => undefined,
+    actorsOf: async () => [],
+    recordChangesWithin: async (_manager, changes) => {
+      audited.push(...changes);
+    },
+  } satisfies ChangeAuditPort;
+  const inProcess = useEnvironment({ EXTERNAL_EFFECTS: 'reference_data' });
+  const serviceWith = (config: Environment) =>
+    new OfficialRatesService(registry, ds.getRepository(ExchangeRateFeedState), ds.getRepository(ExchangeRateFeedRun), ds, transport, config, audit);
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    const audit = {
-      recordChange: async () => undefined,
-      actorsOf: async () => [],
-      recordChangesWithin: async (_manager, changes) => {
-        audited.push(...changes);
-      },
-    } satisfies ChangeAuditPort;
-    service = new OfficialRatesService(
-      registry,
-      ds.getRepository(ExchangeRateFeedState),
-      ds.getRepository(ExchangeRateFeedRun),
-      ds,
-      transport,
-      { get: (key: string) => env[key] } as never,
-      audit,
-    );
+    service = serviceWith(environmentWith());
   });
 
   beforeEach(async () => {
     await cleanUp();
-    process.env['EXTERNAL_EFFECTS'] = 'reference_data';
-    delete env['QA_FEED_TOKEN'];
     audited.length = 0;
     (transport.get as jest.Mock).mockClear();
   });
 
   afterAll(async () => {
-    if (previousEffects === undefined) delete process.env['EXTERNAL_EFFECTS'];
-    else process.env['EXTERNAL_EFFECTS'] = previousEffects;
     if (ds?.isInitialized) {
       await cleanUp();
       await ds.destroy();
@@ -124,7 +116,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   });
 
   it('does not reach the publisher from a process whose external effects exclude reference data, and says why', async () => {
-    process.env['EXTERNAL_EFFECTS'] = 'none';
+    inProcess({ EXTERNAL_EFFECTS: 'none' });
     const run = await service.run(FEED, { trigger: 'SCHEDULE', now: NOW });
     expect(transport.get).not.toHaveBeenCalled();
     expect(run).toMatchObject({
@@ -140,7 +132,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   it('skips a feed whose credential is not configured, naming the variable', async () => {
     const run = await service.run(NEXT_DAY_FEED, { trigger: 'OPERATOR', now: NOW });
     expect(transport.get).not.toHaveBeenCalled();
-    expect(run).toMatchObject({ status: 'SKIPPED', reason: 'currencies.official_rates.reason.credential_missing', detail: { variable: 'QA_FEED_TOKEN' } });
+    expect(run).toMatchObject({ status: 'SKIPPED', reason: 'currencies.official_rates.reason.credential_missing', detail: { variable: 'BANXICO_SIE_TOKEN' } });
   });
 
   it('in shadow it reads and compares, and writes nothing', async () => {
@@ -217,7 +209,7 @@ describeWithDb('official rates from the publisher (FINB-03)', () => {
   });
 
   it('stores a figure on the day it is the official rate for — the day after it is published, where that is the rule', async () => {
-    env['QA_FEED_TOKEN'] = 'secret-token';
+    const service = serviceWith(environmentWith({ BANXICO_SIE_TOKEN: 'secret-token' }));
     await service.setStatus(NEXT_DAY_FEED, ExchangeRateFeedStatus.ACTIVE, null);
     respond = async (url) => {
       expect(url).toContain('/QA-FEED-NEXT?from=');

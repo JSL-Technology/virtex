@@ -1,9 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
@@ -11,16 +8,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
-  ValidateNested,
-} from 'class-validator';
+  ValidateNested } from 'class-validator';
+import { WORKFLOW_INSTANCE_SCOPES, WorkflowDefinitionStatus, WorkflowInstanceScope, WorkflowInstanceStatus } from '@virtex/shared/types';
 import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
-import { WorkflowDefinitionStatus } from '../entities/workflow-definition.entity';
-import { WorkflowInstanceStatus } from '../entities/workflow-instance.entity';
+import { IsIsoDate, IsIsoInstant, IsSlug, IsWorkflowEventName } from '../../common/validators/formats';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -40,7 +35,7 @@ export class CreateWorkflowDefinitionDto {
   @IsString()
   @IsOptional()
   @MaxLength(120)
-  @Matches(/^[a-z0-9][a-z0-9-]*$/)
+  @IsSlug()
   key?: string;
 
   @Transform(trim)
@@ -81,7 +76,7 @@ export class UpdateWorkflowDefinitionDto {
   trigger?: WorkflowTrigger;
 
   /** The `updatedAt` the editor loaded; a save over a newer version is refused (409). */
-  @IsDateString({ strict: true })
+  @IsIsoInstant()
   @IsOptional()
   expectedUpdatedAt?: string;
 }
@@ -151,12 +146,6 @@ export class SubjectDto {
   @IsOptional()
   @MaxLength(200)
   label?: string;
-
-  @IsString()
-  @IsOptional()
-  @MaxLength(300)
-  @Matches(/^\/(?!\/)/)
-  route?: string;
 }
 
 export class StartInstanceDto {
@@ -199,7 +188,7 @@ export class FireEventDto {
   @IsString()
   @MinLength(1)
   @MaxLength(120)
-  @Matches(/^[a-z0-9][a-z0-9_.-]*$/)
+  @IsWorkflowEventName()
   event: string;
 
   @IsObject()
@@ -231,18 +220,18 @@ export class ListInstancesQueryDto {
   @MaxLength(200)
   search?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 
   /** `mine`: only runs this person started or has a task in. */
-  @IsIn(['all', 'mine'])
+  @IsIn(WORKFLOW_INSTANCE_SCOPES)
   @IsOptional()
-  scope?: 'all' | 'mine';
+  scope?: WorkflowInstanceScope;
 
   @Type(() => Number)
   @IsInt()
@@ -256,19 +245,4 @@ export class ListInstancesQueryDto {
   @Max(200)
   @IsOptional()
   pageSize?: number;
-}
-
-export class AssigneeQueryDto {
-  @IsString()
-  @IsOptional()
-  @MaxLength(100)
-  search?: string;
-
-  /** Resolve these people by id (comma-separated) — the ones a saved graph already references. */
-  @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : String(value ?? '').split(',')).map((v: string) => v.trim()).filter(Boolean))
-  @IsArray()
-  @ArrayMaxSize(200)
-  @IsUUID('all', { each: true })
-  ids?: string[];
 }

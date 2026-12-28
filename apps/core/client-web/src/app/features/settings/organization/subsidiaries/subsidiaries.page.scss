@@ -1,184 +1,47 @@
-@use '../../../../../assets/styles/variables' as *;
+:host { display: block; }
 
-:host {
-  display: block;
-  height: 100%;
-}
+.subsidiaries { margin: 0; padding: 0; list-style: none; }
 
-.page-header {
+.subsidiaries__wait { display: grid; place-items: center; min-height: 12rem; }
+
+.subsidiary {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-8);
-
-  .page-title {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-bold);
-    color: var(--text-primary);
-    margin: 0 0 0.5rem;
-  }
-
-  .page-subtitle {
-    font-size: var(--text-base);
-    color: var(--text-secondary);
-    margin: 0;
-  }
-}
-
-.content-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  min-height: 400px;
-  position: relative;
-}
-
-.subsidiaries-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.subsidiary-item {
-  display: flex;
-  align-items: center;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid var(--border-color);
-  transition: var(--transition);
-  gap: var(--space-4);
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:hover {
-    background: var(--bg-hover);
-  }
-
-  .item-icon {
-    width: 48px;
-    height: 48px;
-    background: var(--bg-tertiary);
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-secondary);
-    flex-shrink: 0;
-  }
-
-  .item-details {
-    flex: 1;
-
-    h4 {
-      font-size: var(--text-base);
-      font-weight: var(--font-semibold);
-      color: var(--text-primary);
-      margin: 0 0 0.25rem;
-    }
-
-    .meta-info {
-      display: flex;
-      gap: var(--space-4);
-      font-size: var(--text-md);
-      color: var(--text-secondary);
-
-      .label {
-        color: var(--text-tertiary);
-      }
-    }
-  }
-
-  .item-ownership {
-    .ownership-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.25rem 0.75rem;
-      background: var(--primary-light);
-      color: var(--primary);
-      border-radius: 999px;
-      font-size: var(--text-md);
-      font-weight: var(--font-medium);
-    }
-  }
-
-  .item-actions {
-    .icon-btn {
-      background: none;
-      border: none;
-      color: var(--text-tertiary);
-      padding: var(--space-2);
-      cursor: pointer;
-      border-radius: var(--radius-sm);
-      transition: var(--transition);
-      display: flex;
-
-      &:hover {
-        background: var(--bg-tertiary);
-        color: var(--text-primary);
-      }
-    }
-  }
-}
-
-/* Modal Styles */
-.modal-body {
-  padding: var(--space-6);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-
-  label {
-    font-size: var(--text-md);
-    font-weight: var(--font-semibold);
-    color: var(--text-secondary);
-  }
-}
-
-.form-row {
-  display: flex;
-  gap: var(--space-4);
-
-  .form-field {
-    flex: 1;
-  }
-}
-
-
-//  Sitio para el estado de carga, que ya no dibuja nada por su cuenta: solo
-//  reserva el alto para que la tarjeta no salte cuando llegan los datos.
-.state-slot {
-  display: grid;
-  place-items: center;
-  min-height: 12rem;
-}
-
-.item-ownership {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
-  justify-content: flex-end;
-}
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
 
-.edit-lead {
-  font-weight: var(--font-semibold);
-  margin: 0 0 var(--space-3);
-}
+  + .subsidiary { border-top: 1px solid var(--border-subtle); }
 
-.field-hint {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
-}
+  &:hover { background: var(--surface-hover); }
 
-.field-error {
-  font-size: var(--text-xs);
-  color: var(--error-text);
+  &__icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    color: var(--content-secondary);
+  }
+
+  &__what { flex: 1 1 14rem; min-width: 0; }
+
+  &__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
+
+  &__share {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
 }

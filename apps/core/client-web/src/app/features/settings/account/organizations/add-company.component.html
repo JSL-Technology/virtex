@@ -7,7 +7,7 @@
     }
   </ol>
 
-  <div class="ac__body">
+  <div>
     @switch (step()) {
       @case ('configuration') {
         <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()" />

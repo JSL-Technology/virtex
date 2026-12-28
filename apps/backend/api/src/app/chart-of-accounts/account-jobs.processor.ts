@@ -2,16 +2,16 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { ActionType } from '@virtex/shared/types';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { EventsGateway } from '../websockets/events.gateway';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { LocalizedMessage } from '../i18n/localized-message';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
-import { JournalEntry, LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
+import { LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
@@ -24,8 +24,6 @@ interface MergeAccountsJobData {
   organizationId: string;
   userId: string;
 }
-
-const BATCH_SIZE = 500;
 
 @Processor('account-jobs')
 export class AccountJobsProcessor extends WorkerHost {
@@ -40,9 +38,6 @@ export class AccountJobsProcessor extends WorkerHost {
   ) {
     super();
   }
-
-
-
 
 
   async process(job: Job<MergeAccountsJobData>): Promise<LocalizedMessage> {

@@ -1,5 +1,5 @@
 import { PrincipalThrottlerGuard } from './principal-throttler.guard';
-import { envValidation as envValidationSchema } from '../../config/env.validation';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The rate-limit key (audit 2026-10-31: one bucket per address, 20/min, locked whole offices out
@@ -30,13 +30,11 @@ describe('PrincipalThrottlerGuard key', () => {
 
 describe('rate-limit configuration', () => {
   it('refuses a TTL written in seconds (the old .env.example said 60)', () => {
-    const { error } = envValidationSchema.validate({ NODE_ENV: 'development', THROTTLE_TTL: 60 }, { allowUnknown: true, abortEarly: false });
-    expect(error?.message).toMatch(/THROTTLE_TTL/);
+    expect(() => environmentWith({ THROTTLE_TTL: '60' }).get('THROTTLE_TTL')).toThrow(/THROTTLE_TTL/);
   });
 
   it('defaults to a limit a working office can live with', () => {
-    const { value } = envValidationSchema.validate({ NODE_ENV: 'development' }, { allowUnknown: true });
-    expect(value.THROTTLE_TTL).toBe(60_000);
-    expect(value.THROTTLE_LIMIT).toBeGreaterThanOrEqual(300);
+    expect(environmentWith().get('THROTTLE_TTL')).toBe(60_000);
+    expect(environmentWith().get('THROTTLE_LIMIT')).toBeGreaterThanOrEqual(300);
   });
 });

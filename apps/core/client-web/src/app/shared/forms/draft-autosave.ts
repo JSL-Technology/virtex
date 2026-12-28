@@ -1,3 +1,5 @@
+import { DAY_MS } from '@virtex/shared/formats';
+
 /**
  * Unsaved work, kept in the browser until it is saved or discarded.
  *
@@ -18,7 +20,7 @@ export interface StoredDraft<T> {
 }
 
 /** A week: long enough to survive a weekend, short enough not to resurrect last month's typo. */
-const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DRAFT_TTL_MS = 7 * DAY_MS;
 const PREFIX = 'virtex.draft.';
 
 export class DraftAutosave<T> {

@@ -1,3 +1,5 @@
+import type { TaxpayerKindValue } from '@virtex/shared/types';
+
 /**
  * What the signup form sends.
  *
@@ -23,7 +25,7 @@ export interface RegisterPayload {
      * EIN versus an SSN/ITIN, a CNPJ versus a CPF, a 12- versus a 13-character RFC — and without
      * it the server has to accept the union of both schemes, which is materially weaker.
      */
-    taxpayerKind: 'company' | 'individual';
+    taxpayerKind: TaxpayerKindValue;
     /** Validated arithmetically by the server against the country's published check-digit rule. */
     taxId: string;
     /**

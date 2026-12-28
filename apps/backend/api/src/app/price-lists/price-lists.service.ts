@@ -7,7 +7,8 @@ import { UpdatePriceListDto } from './dto/update-price-list.dto';
 import { PriceListItem } from './entities/price-list-item.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
-import { roundAmount } from '../common/money';
+import { roundQuantity, roundUnitPrice } from '../common/money';
+import { toIsoDate } from '../common/dates';
 
 type ItemInput = { productId: string; price: number; minQuantity?: number };
 
@@ -64,8 +65,8 @@ export class PriceListsService {
 
       const { items, ...priceListData } = updatePriceListDto;
       this.assertValidWindow(
-        priceListData.validFrom ?? toIso(priceList.validFrom),
-        priceListData.validTo ?? toIso(priceList.validTo),
+        priceListData.validFrom ?? toIsoDate(priceList.validFrom),
+        priceListData.validTo ?? toIsoDate(priceList.validTo),
       );
 
       Object.assign(priceList, priceListData);
@@ -119,8 +120,8 @@ export class PriceListsService {
     return items.map((item) =>
       Object.assign(new PriceListItem(), {
         productId: item.productId,
-        price: roundAmount(item.price, 6),
-        minQuantity: roundAmount(item.minQuantity ?? 1, 4),
+        price: roundUnitPrice(item.price),
+        minQuantity: roundQuantity(item.minQuantity ?? 1),
       }),
     );
   }
@@ -130,8 +131,4 @@ export class PriceListsService {
       throw new BadRequestError('price_lists.valid_to_before_valid_from');
     }
   }
-}
-
-function toIso(value: Date | string): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }

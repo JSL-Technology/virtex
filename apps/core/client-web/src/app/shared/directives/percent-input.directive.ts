@@ -1,6 +1,10 @@
 import { Directive, ElementRef, effect, forwardRef, inject, untracked } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { toFraction, toPercent } from '@virtex/shared/money';
 import { FormatService } from '@virtex/shared/ui-i18n';
+
+/** Far past any rate: kept as typed, for the control's own limit to refuse it. */
+const PAST_ANY_RATE = 1e6;
 
 /**
  * A rate field people type as a percentage, held by the form as a fraction (QA M-05).
@@ -53,7 +57,7 @@ export class PercentInputDirective implements ControlValueAccessor {
   }
 
   private show(): void {
-    this.element.nativeElement.value = this.fraction === null ? '' : this.format.numberForInput(toPercent(this.fraction), 6);
+    this.element.nativeElement.value = this.fraction === null ? '' : this.format.numberForInput(this.percent(this.fraction), 6);
   }
 
   registerOnChange(fn: (value: number | null) => void): void {
@@ -70,17 +74,12 @@ export class PercentInputDirective implements ControlValueAccessor {
 
   protected onInput(raw: string): void {
     const percent = this.format.parseNumber(raw.replace('%', ''));
-    this.fraction = percent === null ? null : toFraction(percent);
+    if (percent === null) this.fraction = null;
+    else this.fraction = Math.abs(percent) > PAST_ANY_RATE ? percent / 100 : toFraction(percent);
     this.onChange(this.fraction);
   }
-}
 
-/** 0.18 → 18, without the 18.000000000000004 that plain multiplication produces. */
-export function toPercent(fraction: number): number {
-  return Math.round(fraction * 100 * 1e6) / 1e6;
-}
-
-/** 18 → 0.18, rounded so 12.5 % stays 0.125 and never 0.12500000000000001. */
-export function toFraction(percent: number): number {
-  return Math.round((percent / 100) * 1e8) / 1e8;
+  private percent(fraction: number): number {
+    return Math.abs(fraction) > PAST_ANY_RATE ? fraction * 100 : toPercent(fraction);
+  }
 }

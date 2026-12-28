@@ -84,7 +84,8 @@ for (const [name, [over, message]] of Object.entries(refusedByGitHub)) {
 }
 
 test('every entry awaiting removal names the migration that left it unused', () => {
-  const { objects } = JSON.parse(readFileSync(new URL('../db/awaiting-removal.json', import.meta.url), 'utf8'));
+  const { objects, variables } = JSON.parse(readFileSync(new URL('../db/awaiting-removal.json', import.meta.url), 'utf8'));
+  for (const { name, why } of variables) assert.ok(/^[A-Z][A-Z0-9_]+$/.test(name) && why);
   for (const { leftUnusedBy, what, why } of objects) {
     assert.ok(what && why);
     readFileSync(new URL(`../../apps/backend/api/src/app/database/migrations/${leftUnusedBy}.ts`, import.meta.url));

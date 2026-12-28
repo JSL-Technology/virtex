@@ -1,0 +1,87 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+:host { display: block; }
+
+.il {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.il__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  flex-wrap: wrap;
+
+  + .il__item { border-top: 1px solid var(--border-subtle); }
+}
+
+//  Lo vencido lleva borde además de color, y su icono lleva texto para el
+//  lector de pantalla: el color por sí solo no es una señal.
+.il__item--overdue {
+  border-left: 3px solid var(--error-text);
+
+  .il__item-when { color: var(--error-text); font-weight: var(--font-semibold); }
+}
+
+.il__item-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+
+.il__item-title {
+  color: var(--content-primary);
+  font-weight: var(--font-medium);
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+  @include ds.focus-ring(2px);
+}
+
+.il__item-detail {
+  margin: 0;
+  color: var(--content-secondary);
+  font-size: var(--text-sm);
+}
+
+.il__item-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.il__item-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-semibold);
+  color: var(--content-primary);
+}
+
+.il__item-when {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--content-tertiary);
+  font-size: var(--text-sm);
+}
+
+.il__item-actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.il__action {
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  color: var(--accent-text);
+  text-decoration: none;
+
+  &:hover { text-decoration: underline; }
+  @include ds.focus-ring(2px);
+}

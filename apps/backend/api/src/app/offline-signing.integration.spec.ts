@@ -26,6 +26,7 @@ import { PosIssuedFiscalNumbers } from './pos/issued-fiscal-numbers.source';
 import { PosOfflineNumbersService } from './pos/pos-offline-numbers.service';
 import { PosOfflinePolicyService } from './pos/pos-offline-policy.service';
 import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
+import { environmentWith } from './config/testing/environment';
 
 /**
  * R-05 (audit 2026-12-18): a till the company authorised gets what it needs to issue e-CF without
@@ -52,7 +53,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
   let offline: PosOfflineNumbersService;
   let devices: PosSigningDevicesService;
   let audited: Array<{ entity: string; after: Record<string, unknown> }> = [];
-  const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
 
   beforeAll(async () => {

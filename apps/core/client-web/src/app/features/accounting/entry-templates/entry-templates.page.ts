@@ -7,6 +7,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { EntryTemplate, RecurringEntriesService } from '../data/recurring-entries.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Journal entry templates (audit H-21): the shape of an entry booked again and again — payroll
@@ -16,9 +17,8 @@ import { EntryTemplate, RecurringEntriesService } from '../data/recurring-entrie
 @Component({
   selector: 'app-entry-templates-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ListShellComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [VxEmptyStateComponent, RouterLink, TranslateModule, LucideAngularModule, ListShellComponent, HasPermissionDirective, RowLinkDirective],
   templateUrl: './entry-templates.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EntryTemplatesPage implements OnInit {

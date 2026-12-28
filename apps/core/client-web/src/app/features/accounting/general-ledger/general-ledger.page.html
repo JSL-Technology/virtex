@@ -21,10 +21,7 @@
         inputId="ledgerAccount"
         [ngModel]="accountId()"
         (ngModelChange)="selectAccount($event)"
-        [search]="searchAccounts"
-        [resolveWith]="resolveAccount"
-        [displayWith]="accountLabel"
-        [valueWith]="accountValue"
+        [source]="accountChoices"
         placeholderKey="accounting.general_ledger.select_account"
       />
     </label>
@@ -33,7 +30,7 @@
       30 de junio al 1 de enero salía vacío y sin decir por qué.
     -->
     <vx-date-range
-      class="filter-group filter-group--range"
+      class="filter-group"
       [from]="startDate"
       [to]="endDate"
       [required]="true"
@@ -47,13 +44,7 @@
     </button>
   </div>
 
-  <div listEmpty class="empty-invite">
-    @if (!selectedAccount()) {
-      <p>{{ 'accounting.general_ledger.select_account_see_ledger' | translate }}</p>
-    } @else {
-      <p>{{ 'accounting.general_ledger.no_movements_found_account_selected_period' | translate }}</p>
-    }
-  </div>
+  <vx-empty-state listEmpty [titleKey]="selectedAccount() ? 'accounting.general_ledger.no_movements_found_account_selected_period' : 'accounting.general_ledger.select_account_see_ledger'" />
 
   @if (selectedAccount(); as account) {
     <p class="ledger-account">

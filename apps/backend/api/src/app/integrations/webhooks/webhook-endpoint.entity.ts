@@ -1,20 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
-
-export enum WebhookEndpointStatus {
-  ACTIVE = 'ACTIVE',
-  /** Stopped by a person. Its events are kept, and go out when it is resumed. */
-  PAUSED = 'PAUSED',
-  /** Stopped by the product, because the server stopped taking them. */
-  DISABLED = 'DISABLED',
-}
-
-export enum WebhookDisabledReason {
-  /** The server answered 410: that address is gone for good. */
-  GONE = 'GONE',
-  /** Nothing got through for as long as a delivery is retried. */
-  UNREACHABLE = 'UNREACHABLE',
-}
+import { WebhookDisabledReason, WebhookEndpointStatus, IntegrationEventType } from '@virtex/shared/types';
+import { sealedColumn } from '../../common/security/sealed-columns';
 
 /** An address of the company's that is told of what happens (ADR-0017, audit R-16). */
 @Entity({ name: 'webhook_endpoints' })
@@ -42,13 +28,13 @@ export class WebhookEndpoint {
   url: string;
 
   @Column({ type: 'text', array: true })
-  events: string[];
+  events: IntegrationEventType[];
 
   @Column({ type: 'varchar', length: 16, default: WebhookEndpointStatus.ACTIVE })
   status: WebhookEndpointStatus;
 
   /** Encrypted, not hashed: every message is signed with it. Read only where one is. */
-  @Column({ type: 'text', select: false, transformer: encryptedColumnTransformer })
+  @Column({ type: 'text', select: false, transformer: sealedColumn })
   secret: string;
 
   /** Its last four characters, to tell one secret from another on screen. */
@@ -56,7 +42,7 @@ export class WebhookEndpoint {
   secretHint: string;
 
   /** The secret it replaced; messages carry both signatures until it expires. */
-  @Column({ name: 'previous_secret', type: 'text', nullable: true, select: false, transformer: encryptedColumnTransformer })
+  @Column({ name: 'previous_secret', type: 'text', nullable: true, select: false, transformer: sealedColumn })
   previousSecret: string | null;
 
   @Column({ name: 'previous_secret_expires_at', type: 'timestamptz', nullable: true })

@@ -1,31 +1,25 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import {
-  InventoryAdjustment,
-  InventoryAdjustmentLine,
-  InventoryAdjustmentStatus,
-} from './entities/inventory-adjustment.entity';
-import { Product, ProductKind, ProductStatus } from './entities/product.entity';
+import { BalanceChangeDecision, ProductKind, ProductStatus, StockDocumentStatus } from '@virtex/shared/types';
+import { InventoryAdjustment, InventoryAdjustmentLine } from './entities/inventory-adjustment.entity';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { AdjustmentValueKind, InventoryPostingService } from './inventory-posting.service';
 import {
-  BalanceChangeDecision,
   InventoryAdjustmentQueryDto,
   ReverseInventoryAdjustmentDto,
   SaveInventoryAdjustmentDto,
 } from './dto/inventory-adjustment.dto';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundQuantity, roundUnitPrice, sameQuantity } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 
-const round6 = (value: number): number => roundAmount(value, 6);
-const EPSILON = 1e-9;
 
 /** Whether a document date can be posted to, and if not, why — for the draft, before posting. */
 export interface AdjustmentDateReadiness {
@@ -44,6 +38,10 @@ export interface InventoryAdjustmentLineView extends InventoryAdjustmentLine {
   onHand: number | null;
   /** The product's average unit cost now (drafts only): what a shortfall would leave at. */
   currentUnitCost: number | null;
+  /** The lot the line is about, as printed on the goods (V4); null for a line about no lot. */
+  lotDisplayCode: string | null;
+  /** That lot's expiry date. */
+  lotDisplayExpiry: string | null;
 }
 
 export interface InventoryAdjustmentView extends Omit<InventoryAdjustment, 'lines'> {
@@ -127,20 +125,26 @@ export class InventoryAdjustmentsService {
   async findOne(id: string, organizationId: string, manager: EntityManager = this.dataSource.manager): Promise<InventoryAdjustmentView> {
     const adjustment = await manager.findOne(InventoryAdjustment, {
       where: { id, organizationId },
-      relations: { lines: { product: true }, warehouse: true },
+      relations: { lines: { product: true, lot: true }, warehouse: true },
       order: { lines: { position: 'ASC', id: 'ASC' } },
     });
     if (!adjustment) throw new NotFoundError('inventory.adjustment_not_found');
-    const draft = adjustment.status === InventoryAdjustmentStatus.DRAFT;
+    const draft = adjustment.status === StockDocumentStatus.DRAFT;
     const lines: InventoryAdjustmentLineView[] = [];
     for (const line of adjustment.lines) {
-      const { product, ...rest } = line;
+      const { product, lot, ...rest } = line;
       lines.push({
         ...rest,
         productName: product?.name ?? '',
         sku: product?.sku ?? null,
         unitOfMeasure: product?.unitOfMeasure ?? null,
-        onHand: draft ? await this.ledger.balance(manager, line.productId, adjustment.warehouseId, organizationId) : null,
+        lotDisplayCode: lot?.code ?? line.lotCode ?? null,
+        lotDisplayExpiry: lot?.expiryDate ?? line.lotExpiryDate ?? null,
+        onHand: draft
+          ? line.lotId
+            ? await this.ledger.lotBalance(manager, organizationId, line.lotId, adjustment.warehouseId)
+            : await this.ledger.balance(manager, line.productId, adjustment.warehouseId, organizationId)
+          : null,
         currentUnitCost: draft && product ? Number(product.cost) : null,
       });
     }
@@ -188,7 +192,7 @@ export class InventoryAdjustmentsService {
           warehouseId: dto.warehouseId,
           reason: dto.reason.trim(),
           notes: dto.notes?.trim() || null,
-          status: InventoryAdjustmentStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
           lines: dto.lines.map((line, position) => this.lineFrom(line, position)),
         }),
@@ -220,7 +224,7 @@ export class InventoryAdjustmentsService {
   async cancel(id: string, organizationId: string, actorUserId: string | null = null): Promise<InventoryAdjustmentView> {
     await this.dataSource.transaction(async (manager) => {
       const adjustment = await this.lockDraft(manager, id, organizationId);
-      adjustment.status = InventoryAdjustmentStatus.CANCELLED;
+      adjustment.status = StockDocumentStatus.CANCELLED;
       adjustment.cancelledByUserId = actorUserId;
       adjustment.cancelledAt = new Date();
       await manager.save(adjustment);
@@ -257,7 +261,7 @@ export class InventoryAdjustmentsService {
   ): Promise<InventoryAdjustmentView> {
     const reversalId = await this.dataSource.transaction(async (manager) => {
       const original = await this.lockAdjustment(manager, id, organizationId);
-      if (original.status !== InventoryAdjustmentStatus.POSTED) {
+      if (original.status !== StockDocumentStatus.POSTED) {
         throw new ConflictError('inventory.adjustment_reverse_not_posted', { number: original.number });
       }
       if (original.reversedByAdjustmentId) {
@@ -280,21 +284,26 @@ export class InventoryAdjustmentsService {
 
       const lines: Array<Partial<InventoryAdjustmentLine>> = [];
       for (const [position, line] of originalLines.entries()) {
-        const quantity = round6(-Number(line.quantityChange));
+        const quantity = roundQuantity(-Number(line.quantityChange));
         let newUnitCost: number | null = null;
         const revaluation = Number(line.revaluationValue ?? 0);
         if (Math.abs(revaluation) >= 0.005) {
           const product = await manager.findOneOrFail(Product, { where: { id: line.productId, organizationId } });
           const held = Math.max(Number(product.stock), 0) + Math.max(quantity, 0);
-          if (held <= EPSILON) {
+          if (held === 0) {
             throw new BadRequestError('inventory.adjustment_reversal_revaluation_without_stock', { name: product.name });
           }
-          newUnitCost = round6(Math.max(Number(product.cost) - revaluation / held, 0));
+          newUnitCost = roundUnitPrice(Math.max(Number(product.cost) - revaluation / held, 0));
         }
-        if (Math.abs(quantity) <= EPSILON && newUnitCost === null) continue;
+        if (quantity === 0 && newUnitCost === null) continue;
         lines.push({
           productId: line.productId,
           position,
+          // The same lot back; a line that named none is reversed with the lots it moved (V4).
+          lotId: line.lotId,
+          lotCode: null,
+          lotExpiryDate: null,
+          lotManufacturedOn: null,
           countedQuantity: null,
           expectedQuantity: null,
           quantityChange: quantity,
@@ -316,7 +325,7 @@ export class InventoryAdjustmentsService {
           warehouseId: original.warehouseId,
           reason: dto.reason.trim(),
           notes: null,
-          status: InventoryAdjustmentStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
           reversesAdjustmentId: original.id,
           lines: lines.map((line) => manager.create(InventoryAdjustmentLine, line)),
@@ -357,17 +366,23 @@ export class InventoryAdjustmentsService {
 
     // Read every balance under the ledger's locks first, so the decision about moved balances is
     // made on all of them at once and nothing has moved yet if the posting is refused.
+    // A line about one lot reads that lot's balance in the warehouse (V4).
     const balances = new Map<string, { product: Product; balance: number }>();
     await this.ledger.hold(manager, organizationId, lines.map((line) => line.productId));
     for (const line of lines) {
-      balances.set(line.id, await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId));
+      balances.set(
+        line.id,
+        line.lotId
+          ? await this.ledger.lockedLotBalance(manager, organizationId, line.productId, adjustment.warehouseId, line.lotId)
+          : await this.ledger.lockedBalance(manager, organizationId, line.productId, adjustment.warehouseId),
+      );
     }
     const conflicts: BalanceConflict[] = [];
     for (const line of lines) {
       const { product, balance } = balances.get(line.id)!;
       if (line.countedQuantity === null || line.countedQuantity === undefined) continue;
       if (line.expectedQuantity === null || line.expectedQuantity === undefined) continue;
-      if (Math.abs(balance - Number(line.expectedQuantity)) > EPSILON) {
+      if (!sameQuantity(balance, Number(line.expectedQuantity))) {
         conflicts.push({
           productId: product.id,
           productName: product.name,
@@ -405,23 +420,23 @@ export class InventoryAdjustmentsService {
         const expected = line.expectedQuantity;
         change =
           onBalanceChange === 'keep_difference' && expected !== null && expected !== undefined
-            ? round6(Number(line.countedQuantity) - Number(expected))
-            : round6(Number(line.countedQuantity) - balance);
+            ? roundQuantity(Number(line.countedQuantity) - Number(expected))
+            : roundQuantity(Number(line.countedQuantity) - balance);
       } else {
-        change = round6(Number(line.quantityChange));
+        change = roundQuantity(Number(line.quantityChange));
       }
 
       let quantityValue = 0;
       let movedAtCost = Number(product.cost);
-      if (change > EPSILON) {
+      if (change > 0) {
         // A surplus enters at the cost stated, or at average; either way it is re-averaged in.
         movedAtCost = line.unitCost !== null && line.unitCost !== undefined ? Number(line.unitCost) : Number(product.cost);
         const base = Math.max(Number(product.stock), 0);
         const cost = base + change > 0 ? (base * Number(product.cost) + change * movedAtCost) / (base + change) : movedAtCost;
         quantityValue = roundAmount(change * movedAtCost);
-        product.cost = round6(cost);
+        product.cost = roundUnitPrice(cost);
         await manager.save(Product, product);
-      } else if (change < -EPSILON) {
+      } else if (change < 0) {
         // A loss leaves at average cost, valued as the difference between what the books carried
         // before and after — rounded the way the stock report rounds — so the ledger and the stock
         // valuation agree to the cent instead of drifting by one per line.
@@ -430,7 +445,7 @@ export class InventoryAdjustmentsService {
         quantityValue = roundAmount(roundAmount((held + change) * cost) - roundAmount(held * cost));
       }
 
-      if (Math.abs(change) > EPSILON) {
+      if (change !== 0) {
         await this.ledger.move(manager, organizationId, {
           productId: product.id,
           warehouseId: adjustment.warehouseId,
@@ -442,6 +457,23 @@ export class InventoryAdjustmentsService {
           sourceId: adjustment.id,
           date: movedAt,
           value: quantityValue,
+          // The lot the line is about (V4); none, a shortfall takes the lots that expire first and
+          // a reversal the very lots its original moved.
+          lots:
+            line.lotId || line.lotCode
+              ? [
+                  {
+                    lotId: line.lotId,
+                    code: line.lotCode,
+                    quantity: Math.abs(change),
+                    expiryDate: line.lotExpiryDate,
+                    manufacturedOn: line.lotManufacturedOn,
+                  },
+                ]
+              : undefined,
+          reverseOf: adjustment.reversesAdjustmentId
+            ? { sourceType: 'inventory_adjustment', sourceId: adjustment.reversesAdjustmentId }
+            : undefined,
         });
       }
 
@@ -449,8 +481,8 @@ export class InventoryAdjustmentsService {
       let revaluationValue = 0;
       if (line.newUnitCost !== null && line.newUnitCost !== undefined) {
         const fresh = await manager.findOneOrFail(Product, { where: { id: product.id, organizationId } });
-        const newCost = round6(Number(line.newUnitCost));
-        if (Math.abs(newCost - Number(fresh.cost)) > EPSILON) {
+        const newCost = roundUnitPrice(Number(line.newUnitCost));
+        if (newCost !== Number(fresh.cost)) {
           const held = Math.max(Number(fresh.stock), 0);
           revaluationValue = roundAmount(roundAmount(held * newCost) - roundAmount(held * Number(fresh.cost)));
           fresh.cost = newCost;
@@ -487,7 +519,7 @@ export class InventoryAdjustmentsService {
       { id: adjustment.id, number: adjustment.number, date, reason: adjustment.reason, lines: valued },
       actorUserId,
     );
-    adjustment.status = InventoryAdjustmentStatus.POSTED;
+    adjustment.status = StockDocumentStatus.POSTED;
     adjustment.postedAt = new Date();
     adjustment.postedByUserId = actorUserId;
     await manager.save(adjustment);
@@ -556,6 +588,10 @@ export class InventoryAdjustmentsService {
       quantityChange: counted === null ? Number(line.quantityChange ?? 0) : 0,
       unitCost: line.unitCost ?? null,
       newUnitCost: line.newUnitCost ?? null,
+      lotId: line.lotId ?? null,
+      lotCode: line.lotId ? null : line.lotCode?.trim().toUpperCase() || null,
+      lotExpiryDate: line.lotId ? null : line.lotExpiryDate?.slice(0, 10) ?? null,
+      lotManufacturedOn: line.lotId ? null : line.lotManufacturedOn?.slice(0, 10) ?? null,
     };
   }
 
@@ -572,7 +608,7 @@ export class InventoryAdjustmentsService {
 
   private async lockDraft(manager: EntityManager, id: string, organizationId: string): Promise<InventoryAdjustment> {
     const adjustment = await this.lockAdjustment(manager, id, organizationId);
-    if (adjustment.status !== InventoryAdjustmentStatus.DRAFT) {
+    if (adjustment.status !== StockDocumentStatus.DRAFT) {
       throw new ConflictError('inventory.adjustment_not_draft', { number: adjustment.number });
     }
     return adjustment;

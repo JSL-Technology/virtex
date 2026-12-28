@@ -8,22 +8,25 @@
   [invalid]="form.invalid"
   [problems]="problems()"
   [form]="form"
+  [readOnly]="!editableByStatus()"
   (save)="save()"
   (cancelled)="cancel()"
 >
+  <vx-action-bar draftActions [actions]="actions()" [busy]="saving()" [unsaved]="form.dirty" />
+
   <div class="form-body" [formGroup]="form">
     @if (current(); as quote) {
       <div class="doc-status">
         <vx-badge [tone]="statusTone()" [struck]="quote.status === 'CANCELLED'">{{ statusKey() | translate }}</vx-badge>
         <app-ai-provenance-badge entityType="quote" [entityId]="quote.id" />
         @if (quote.expired) {
-          <span class="doc-status__note">{{ 'sales.quotes.expired_note' | translate }}</span>
+          <span>{{ 'sales.quotes.expired_note' | translate }}</span>
         }
         @if (quote.rejectionReason) {
-          <span class="doc-status__reason">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
+          <span class="text-error">{{ 'sales.quotes.reason' | translate: { reason: quote.rejectionReason } }}</span>
         }
         @if (invoiceLink(); as link) {
-          <a class="doc-status__link" [routerLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
+          <a [appRecordLink]="link">{{ 'sales.quotes.view_invoice' | translate }}</a>
         }
       </div>
     }
@@ -32,8 +35,7 @@
       <div class="form-grid">
         <label class="field" for="customerId">
           <span>{{ 'sales.quotes.customer' | translate }} *</span>
-          <vx-select inputId="customerId" formControlName="customerId" [search]="searchCustomers" [resolveWith]="resolveCustomer"
-            [displayWith]="customerName" [valueWith]="customerIdOf" [required]="true" />
+          <vx-select inputId="customerId" formControlName="customerId" [source]="customerChoices" [required]="true" />
         </label>
         <label class="field" for="currencyCode">
           <span>{{ 'sales.quotes.currency' | translate }}</span>
@@ -57,13 +59,14 @@
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'sales.quotes.lines' | translate }}</h2>
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
               <th>{{ 'sales.quotes.product' | translate }}</th>
               <th>{{ 'sales.quotes.description' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.quantity' | translate }}</th>
+              <th>{{ 'sales.quotes.unit' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.unit_price' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.discount' | translate }}</th>
               <th class="numeric">{{ 'sales.quotes.tax' | translate }}</th>
@@ -75,12 +78,27 @@
             @for (line of lines.controls; track line; let i = $index) {
               <tr [formGroupName]="i">
                 <td>
-                  <vx-select formControlName="productId" [search]="searchProducts" [resolveWith]="resolveProduct"
-                    [displayWith]="productName" [valueWith]="productId" [ariaLabel]="'sales.quotes.product' | translate"
+                  <vx-select formControlName="productId" [source]="productChoices" [ariaLabel]="'sales.quotes.product' | translate"
                     placeholderKey="sales.quotes.not_in_catalogue" (optionSelected)="onProductChange(i, $event)" />
                 </td>
                 <td><input type="text" formControlName="description" maxlength="500" [attr.aria-label]="'sales.quotes.description' | translate" /></td>
-                <td class="numeric"><input type="number" step="0.000001" min="0" formControlName="quantity" [attr.aria-label]="'sales.quotes.quantity' | translate" /></td>
+                <td class="numeric"><input type="number" step="any" min="0" formControlName="quantity" [attr.aria-label]="'sales.quotes.quantity' | translate" /></td>
+                <td>
+                  <!-- La unidad de la línea; la reserva se hace en la de inventario por el factor (INV-14). -->
+                  @if (line.get('productId')?.value) {
+                    <select formControlName="unitOfMeasure" [attr.aria-label]="'sales.quotes.unit' | translate"
+                            (change)="onUnitChange(i, $any($event.target).value)">
+                      @for (unit of unitOptionsFor(i); track unit) {
+                        <option [value]="unit">{{ unit }}</option>
+                      }
+                    </select>
+                    @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                      <small class="field-hint">{{ 'sales.quotes.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                    }
+                  } @else {
+                    <input type="text" formControlName="unitOfMeasure" maxlength="16" [attr.aria-label]="'sales.quotes.unit' | translate" />
+                  }
+                </td>
                 <td class="numeric">
                   <input type="number" step="any" min="0" formControlName="unitPrice" [attr.aria-label]="'sales.quotes.unit_price' | translate" (input)="onUnitPriceTyped(i)" />
                   @if (line.get('priceListName')?.value; as listName) {
@@ -113,48 +131,22 @@
         </button>
       }
 
-      <div class="totals" [attr.aria-busy]="totalsPending()">
+      <div class="totals" [attr.aria-busy]="totalsRead.refreshing()">
         <label class="totals__line" for="documentDiscountRate">
           <span>{{ 'sales.quotes.document_discount' | translate }}</span>
           <input id="documentDiscountRate" class="totals__input" type="number" appPercent step="0.01" min="0" max="99.9999" formControlName="documentDiscountRate" />
         </label>
         @if (totals(); as t) {
-          <div class="totals__line"><span>{{ 'sales.quotes.subtotal' | translate }}</span><vx-amount class="amount" [value]="t.subtotal" /></div>
+          <div class="totals__line"><span>{{ 'sales.quotes.subtotal' | translate }}</span><vx-amount [value]="t.subtotal" /></div>
           @if (t.discountTotal) {
-            <div class="totals__line"><span>{{ 'sales.quotes.discount_total' | translate }}</span><vx-amount class="amount" [value]="-t.discountTotal" /></div>
+            <div class="totals__line"><span>{{ 'sales.quotes.discount_total' | translate }}</span><vx-amount [value]="-t.discountTotal" /></div>
           }
-          <div class="totals__line"><span>{{ 'sales.quotes.tax' | translate }}</span><vx-amount class="amount" [value]="t.tax" /></div>
-          <div class="totals__line totals__line--grand"><span>{{ 'sales.quotes.total' | translate }}</span><span class="amount">{{ t.total | vxMoney: currencyCode() }}</span></div>
+          <div class="totals__line"><span>{{ 'sales.quotes.tax' | translate }}</span><vx-amount [value]="t.tax" /></div>
+          <div class="totals__line totals__line--grand"><span>{{ 'sales.quotes.total' | translate }}</span><span>{{ t.total | vxMoney: currencyCode() }}</span></div>
         } @else {
-          <p class="hint">{{ 'sales.quotes.totals_pending' | translate }}</p>
+          <p class="field-hint">{{ 'sales.quotes.totals_pending' | translate }}</p>
         }
       </div>
     </section>
-
-    @if (current()) {
-      <section class="form-section doc-actions">
-        @if (canSend()) {
-          <button class="secondary-button" type="button" [disabled]="saving() || form.dirty" (click)="markSent()">{{ 'sales.quotes.mark_sent' | translate }}</button>
-        }
-        @if (canAccept()) {
-          <button class="primary-button" type="button" [disabled]="saving() || form.dirty" (click)="accept()">{{ 'sales.quotes.accept' | translate }}</button>
-        }
-        @if (canConvert()) {
-          <button class="primary-button" type="button" [disabled]="saving()" (click)="convert()">{{ 'sales.quotes.convert' | translate }}</button>
-        }
-        @if (canReject()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="reject()">{{ 'sales.quotes.reject' | translate }}</button>
-        }
-        @if (canCancel()) {
-          <button class="danger-button" type="button" [disabled]="saving()" (click)="cancelQuote()">{{ 'sales.quotes.cancel_quote' | translate }}</button>
-        }
-        @if (canDuplicate()) {
-          <button class="secondary-button" type="button" [disabled]="saving()" (click)="duplicate()">{{ 'sales.quotes.duplicate' | translate }}</button>
-        }
-        @if (form.dirty && editable()) {
-          <p class="hint">{{ 'sales.quotes.save_first' | translate }}</p>
-        }
-      </section>
-    }
   </div>
 </vx-draft-shell>

@@ -1,8 +1,8 @@
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { PERMISSIONS_KEY } from '../security/decorators/permissions.constants';
 import { PERMISSIONS } from '../shared/permissions';
 import { EinvoicingController } from './einvoicing.controller';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from './entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from './entities/fiscal-submission.entity';
 
 /**
  * QA-15: what the screen that voids unused numbers reads — the stretch as the authority writes it,
@@ -27,7 +27,7 @@ describe('EinvoicingController — declarations of unused numbers (QA-15)', () =
 
   const setup = (events: { list?: jest.Mock; find?: jest.Mock } = {}) => {
     const unused = { voidable: jest.fn().mockResolvedValue(null), declareVoid: jest.fn().mockResolvedValue(declaration()) };
-    const controller = new EinvoicingController({} as never, {} as never, events as never, {} as never, unused as never, {} as never);
+    const controller = new EinvoicingController({} as never, events as never, {} as never, unused as never);
     return { controller, unused };
   };
   const response = () => ({ header: jest.fn().mockReturnThis() });

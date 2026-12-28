@@ -7,6 +7,7 @@ import {
   UrlTree,
 } from '@angular/router';
 import { Observable, catchError, map, of, tap } from 'rxjs';
+import { countryCodeOf } from '@virtex/shared/formats';
 import { CountryService } from '../services/country.service';
 import { LanguageService } from '../services/language';
 import { GeoLocationService } from '../services/geo-location.service';
@@ -58,7 +59,9 @@ export class CountryGuard implements CanActivate {
     if (langCode) this.languageService.applyRouteLanguage(langCode);
     if (!countryCode || !langCode) return this.bareSignupUrl();
 
-    return this.countryService.getCountryConfig(countryCode).pipe(
+    if (!countryCodeOf(countryCode)) return this.bareSignupUrl();
+
+    return this.countryService.configOf(countryCode).pipe(
       map((config) => {
         // A configuration for a DIFFERENT country than the URL names means the one asked for is
         // not served. This used to rewrite the URL to the other country — which is how a visitor
@@ -66,9 +69,11 @@ export class CountryGuard implements CanActivate {
         if (config && config.countryCode.toLowerCase() !== countryCode.toLowerCase()) {
           return this.pickerUrl('unsupported', countryCode, state);
         }
+        // Already read, so the form opens with its rules.
+        this.countryService.choose(countryCode);
         return true;
       }),
-      tap(() => this.geoService.checkAndNotifyMismatch(countryCode)),
+      tap(() => this.geoService.compareWith(countryCode)),
       catchError((error: { status?: number } | undefined) =>
         // 404 is the server saying the country is not one it registers tenants in; anything else
         // is the configuration being unreachable right now, which a retry can fix.

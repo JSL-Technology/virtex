@@ -14,6 +14,7 @@ import { NavigationActionsService } from '../../../core/navigation/navigation-ac
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
 import { FixedAssetCategory, FixedAssetsService, TaxCategoryCatalogue, asPercent } from '../data/fixed-assets.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * The company's categories of fixed assets (audit 2026-11-07, FINB-16): what an asset of each
@@ -25,6 +26,7 @@ import { FixedAssetCategory, FixedAssetsService, TaxCategoryCatalogue, asPercent
   selector: 'app-fixed-asset-categories-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     ...VX_CONTEXT_MENU,
     FormsModule,
     ...VX_FORM_A11Y,
@@ -38,7 +40,6 @@ import { FixedAssetCategory, FixedAssetsService, TaxCategoryCatalogue, asPercent
     RowLinkDirective,
   ],
   templateUrl: './fixed-asset-categories.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetCategoriesPage implements OnInit {
@@ -74,7 +75,7 @@ export class FixedAssetCategoriesPage implements OnInit {
                     id: 'revalue',
                     label: 'fixed_assets.class_revaluation.action',
                     icon: Scale,
-                    permission: 'fixed_assets:manage',
+                    permission: 'fixed_assets:manage' as const,
                     run: () => this.navigation.open(`/accounting/fixed-assets/categories/${category.id}/revaluation`, 'preview'),
                   },
                 ]

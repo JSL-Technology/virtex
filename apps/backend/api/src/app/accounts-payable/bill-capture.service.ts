@@ -1,8 +1,17 @@
+import { accountServes } from '../contracts/accounting/account-purposes';
 import { CAPTURED_ATTACHMENT, recordAiProvenance } from '../contracts/ai/provenance.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
+import { comparable, currencyCodeOf, isIsoDate } from '@virtex/shared/formats';
+import {
+  BILL_DOCUMENT_KINDS,
+  BillDocumentKind,
+  BillLineMatch,
+  BillReadingSource,
+  VendorBillLineNatureValue,
+  ReceivedDocumentKind,
+} from '@virtex/shared/types';
 import { AiAssistContent, AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { s } from '../contracts/copilot/copilot-tools.contract';
@@ -22,7 +31,8 @@ import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-id
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { roundAmount, toCents } from '../common/money';
+import { lineAmount, roundAmount, roundQuantity, roundToCurrency, roundUnitPrice, sumAmounts, toCents } from '../common/money';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -31,12 +41,10 @@ import { roundAmount, toCents } from '../common/money';
  */
 export type SupplierDocument = InspectedFile<'vendorBill'>;
 
-const DOCUMENT_KINDS = ['invoice', 'credit_note', 'debit_note', 'receipt', 'not_a_bill'] as const;
-type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 /** What the model read from the document — untrusted until the checks below. */
 export interface ExtractedBill {
-  documentKind: DocumentKind;
+  documentKind: BillDocumentKind;
   supplierName: string | null;
   supplierTaxId: string | null;
   /** How to reach the supplier, where a structured document states it. */
@@ -61,7 +69,7 @@ export interface ExtractedBill {
     quantity: number | null;
     unitPrice: number | null;
     amount: number | null;
-    nature?: 'GOODS' | 'SERVICES' | null;
+    nature?: VendorBillLineNatureValue | null;
     taxRate?: number | null;
   }>;
   /** A discount (negative) or surcharge over the whole document, already in its lines' amounts. */
@@ -84,32 +92,25 @@ export interface CapturedLine {
   unitPrice: number;
   total: number;
   /** As the document states them; null where it does not. */
-  nature: 'GOODS' | 'SERVICES' | null;
+  nature: VendorBillLineNatureValue | null;
   taxRate: number | null;
   productId: string | null;
   expenseAccountId: string | null;
   /** How the product or account was chosen, so the form can say it. */
-  matchedBy: 'history' | 'code' | 'name' | null;
+  matchedBy: BillLineMatch | null;
 }
 
 export type ArithmeticIssue =
   | { kind: 'lines_vs_subtotal'; lines: number; subtotal: number }
   | { kind: 'subtotal_tax_vs_total'; computed: number; total: number };
 
-/**
- * How the document was read: by a model, which may misread and says how sure it is, or field by
- * field from the supplier's electronic document, which states its own figures. The person is told
- * which: «AI · 100 %» on what nobody inferred was not true (QA-17).
- */
-export type BillReadingSource = 'AI_READING' | 'ELECTRONIC_DOCUMENT';
-
 /** A suggested bill. Nothing has been recorded: the person reviews the form and saves it. */
 export interface BillCaptureSuggestion {
   attachment: { id: string; fileName: string; mimeType: string };
   source: BillReadingSource;
-  documentKind: DocumentKind;
+  documentKind: BillDocumentKind;
   /** The market whose rules the document was read and checked by; `generic` when none is modelled. */
-  market: { countryCode: string | null; generic: boolean; documentKind: string };
+  market: { countryCode: string | null; generic: boolean; documentKind: ReceivedDocumentKind };
   supplier: {
     /** The company's own supplier with this identifier, when there is one. */
     match: { id: string; name: string; taxId: string | null } | null;
@@ -215,7 +216,7 @@ export function marketBrief(profile: PurchaseCaptureProfile): string {
 export function captureSchema(profile: PurchaseCaptureProfile) {
   const codes = (values: string[]) => (values.length ? s.nullable(s.enum(values)) : { type: 'null' });
   return s.object({
-    documentKind: s.enum(DOCUMENT_KINDS),
+    documentKind: s.enum(BILL_DOCUMENT_KINDS),
     supplierName: s.nullable(s.string()),
     supplierTaxId: s.nullable(s.string()),
     supplierFiscalNumber: s.nullable(s.string()),
@@ -277,7 +278,7 @@ export class BillCaptureService {
   /** Store a supplier's document for a bill that is still being entered. */
   async stage(organizationId: string, userId: string | null, document: SupplierDocument): Promise<VendorBillAttachment> {
     // A retry or a double click is the same staged file, not a second copy.
-    const sha256 = createHash('sha256').update(document.buffer).digest('hex');
+    const sha256 = contentDigest(document.buffer);
     const existing = await this.attachments.findOne({
       where: { organizationId, sha256, vendorBillId: IsNull(), uploadedByUserId: userId ?? IsNull() },
     });
@@ -440,7 +441,7 @@ export class BillCaptureService {
     });
     const sameFileBillId = sameFile?.vendorBillId && sameFile.id !== attachment.id ? sameFile.vendorBillId : null;
 
-    const lines = await this.matchLines(organizationId, match?.id ?? null, read.lines);
+    const lines = await this.matchLines(organizationId, match?.id ?? null, read);
     const otherBuyerTaxId = await this.otherBuyer(organizationId, profile.countryCode, read.buyerTaxId ?? null);
     return {
       attachment: { id: attachment.id, fileName: attachment.fileName, mimeType: attachment.mimeType },
@@ -517,15 +518,17 @@ export class BillCaptureService {
   /**
    * Each line's product or expense account, from what this company did before: the same line from
    * the same supplier first (it was booked somewhere last time), then the item code, then the name.
+   * An account that no longer takes a purchase is not proposed: recording the bill would refuse it.
    */
-  private async matchLines(organizationId: string, supplierId: string | null, lines: ExtractedBill['lines']): Promise<CapturedLine[]> {
+  private async matchLines(organizationId: string, supplierId: string | null, { lines, currencyCode }: Pick<ExtractedBill, 'lines' | 'currencyCode'>): Promise<CapturedLine[]> {
     const history = new Map<string, { productId: string | null; expenseAccountId: string | null }>();
     let usualAccount: string | null = null;
     if (supplierId) {
       const rows: Array<{ product: string; product_id: string | null; expense_account_id: string | null }> = await this.dataSource.query(
-        `SELECT l."product", l."product_id", l."expense_account_id"
+        `SELECT l."product", l."product_id", a."id" AS "expense_account_id"
            FROM "vendor_bill_line" l
            JOIN "vendor_bills" b ON b."id" = l."vendorBillId"
+           LEFT JOIN "accounts" a ON a."id" = l."expense_account_id" AND ${accountServes('a', 'purchase')}
           WHERE b."organization_id" = $1 AND b."vendor_id" = $2 AND b."status" NOT IN ('VOID', 'REJECTED')
           ORDER BY b."date" DESC
           LIMIT 500`,
@@ -566,8 +569,8 @@ export class BillCaptureService {
 
     return lines.map((line) => {
       const quantity = line.quantity && line.quantity > 0 ? line.quantity : 1;
-      const amount = round2(line.amount ?? (line.unitPrice ?? 0) * quantity);
-      const unitPrice = unitCost(line.unitPrice, quantity, amount);
+      const amount = line.amount === null ? lineAmount(quantity, line.unitPrice ?? 0, currencyCode) : roundToCurrency(line.amount, currencyCode);
+      const unitPrice = unitCost(line.unitPrice, quantity, amount, currencyCode);
       const key = lineKey(line.description);
       const past = history.get(key);
       const codeMatch = line.code ? byCode.get(line.code.trim()) : undefined;
@@ -578,7 +581,7 @@ export class BillCaptureService {
         quantity,
         unitPrice,
         // What the bill will compute: where no unit price gives the amount to the cent, it is seen here.
-        total: round2(quantity * unitPrice),
+        total: lineAmount(quantity, unitPrice, currencyCode),
         nature: line.nature ?? null,
         taxRate: line.taxRate ?? null,
         productId,
@@ -594,9 +597,9 @@ export class BillCaptureService {
  * the quantity. A line of two at 500 with 100 off cost 900: entered at the printed price it was a
  * purchase of 1,000, with the tax and the cost of the goods that go with it.
  */
-export function unitCost(printed: number | null, quantity: number, amount: number): number {
-  if (printed !== null && round2(printed * quantity) === amount) return printed;
-  return roundAmount(amount / quantity, 6);
+export function unitCost(printed: number | null, quantity: number, amount: number, currencyCode: string | null): number {
+  if (printed !== null && lineAmount(quantity, printed, currencyCode) === amount) return printed;
+  return roundUnitPrice(amount / quantity);
 }
 
 /** The suggestion as the bill's own fields, for comparing with what was saved. */
@@ -640,27 +643,21 @@ function documentContent(document: SupplierDocument): AiAssistContent[] {
 }
 
 function lineKey(text: string | null | undefined): string {
-  return (text ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return comparable(text ?? '');
 }
-
-function round2(value: number): number {
-  return roundAmount(value);
-}
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The model's answer, typed — anything malformed becomes null rather than reaching the form. */
 export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfile): ExtractedBill {
   const v = (value ?? {}) as Record<string, unknown>;
   const text = (x: unknown, max = 255) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : null);
-  const amount = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e12 ? round2(x) : null);
+  const figure = (x: unknown, round: (value: number) => number) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e12 ? round(x) : null);
+  const amount = (x: unknown) => figure(x, roundAmount);
   const date = (x: unknown) => {
     const t = text(x, 10);
-    return t && DATE.test(t) && !Number.isNaN(Date.parse(t)) ? t : null;
+    return isIsoDate(t) ? t : null;
   };
   const unit = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(Math.max(x, 0), 1) : 0);
-  const kind = DOCUMENT_KINDS.includes(v['documentKind'] as DocumentKind) ? (v['documentKind'] as DocumentKind) : 'invoice';
-  const currency = text(v['currencyCode'], 10)?.toUpperCase() ?? null;
+  const kind = BILL_DOCUMENT_KINDS.includes(v['documentKind'] as BillDocumentKind) ? (v['documentKind'] as BillDocumentKind) : 'invoice';
   // Only the market's own codes survive; a code from another market's list is null, not a guess.
   const form =
     typeof v['paymentMethodCode'] === 'string' && profile.paymentForms.some((entry) => entry.code === v['paymentMethodCode'])
@@ -685,7 +682,7 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
     modifiedSupplierFiscalNumber: text(v['modifiedSupplierFiscalNumber'], 120),
     issueDate: date(v['issueDate']),
     dueDate: date(v['dueDate']),
-    currencyCode: currency && /^[A-Z]{3}$/.test(currency) ? currency : null,
+    currencyCode: currencyCodeOf(v['currencyCode']),
     paymentMethodCode: form,
     fiscalAttributes: attributes,
     lines: rawLines
@@ -693,8 +690,8 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
       .map((line) => ({
         description: text(line['description']) ?? '',
         code: text(line['code'], 64),
-        quantity: amount(line['quantity']),
-        unitPrice: amount(line['unitPrice']),
+        quantity: figure(line['quantity'], roundQuantity),
+        unitPrice: figure(line['unitPrice'], roundUnitPrice),
         amount: amount(line['amount']),
       }))
       .filter((line) => line.description || line.amount !== null),
@@ -720,13 +717,13 @@ export function arithmeticIssues(
   const cents = (value: number) => toCents(value);
   // A cent per line of tolerance: documents round each line, and the sum of rounded lines drifts.
   const tolerance = Math.max(1, lines.length);
-  const linesTotal = round2(lines.reduce((sum, line) => sum + line.total, 0));
+  const linesTotal = sumAmounts(lines.map((line) => line.total));
   if (read.subtotal !== null && lines.length && Math.abs(cents(linesTotal) - cents(read.subtotal)) > tolerance) {
     issues.push({ kind: 'lines_vs_subtotal', lines: linesTotal, subtotal: read.subtotal });
   }
   const base = read.subtotal ?? (lines.length ? linesTotal : null);
   if (base !== null && read.total !== null) {
-    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0) + (read.exciseAmount ?? 0) + (read.otherTaxes ?? 0));
+    const computed = sumAmounts([base, read.taxAmount ?? 0, read.serviceCharge ?? 0, read.exciseAmount ?? 0, read.otherTaxes ?? 0]);
     if (Math.abs(cents(computed) - cents(read.total)) > tolerance) {
       issues.push({ kind: 'subtotal_tax_vs_total', computed, total: read.total });
     }

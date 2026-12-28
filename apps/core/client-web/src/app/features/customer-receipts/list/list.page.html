@@ -1,7 +1,7 @@
 <vx-list-shell
   titleKey="customer_receipts.list.customer_receipts"
   [count]="items().length"
-  [loading]="isLoading()"
+  [read]="itemsRead"
   [empty]="items().length === 0"
   (reload)="load()"
 >
@@ -18,10 +18,7 @@
     (ngModelChange)="setBranch($event)"
   />
 
-  <div listEmpty class="empty-invite">
-    <h2>{{ 'customer_receipts.list.no_customer_receipts' | translate }}</h2>
-    <p>{{ 'customer_receipts.list.create_your_first_receipt_record_payment' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="customer_receipts.list.no_customer_receipts" descriptionKey="customer_receipts.list.create_your_first_receipt_record_payment" />
 
   <div class="table-container card">
     <table [appTableMenu]="receiptsMenu" [appSort]="table.sort" class="data-table">

@@ -35,24 +35,25 @@ import axios from 'axios';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
+import { ProductKind, TaxTreatment } from '@virtex/shared/types';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
 import { CustomersService } from '../../apps/backend/api/src/app/customers/customers.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
-import { Product, ProductKind } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
-import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
+import { Product } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
 import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { FiscalSubmissionService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-submission.service';
 import { DgiiAuthService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-auth.service';
 import { DgiiTransportService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-transport.service';
 import { DgiiConfigService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-config.service';
-import { DgiiDocumentEventsService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-document-events.service';
+import { DgiiRangeVoidService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-range-void.service';
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
 import { DgiiRegimeAdapter } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii.adapter';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { externalEffectAllowed, ExternalEffect } from '../../apps/backend/api/src/app/config/external-effects';
+import { changeSettings } from '../verify/support/change-settings';
 import { grantProbeSubscription } from '../verify/support/probe-subscription';
 
 type Outcome = 'PASS' | 'FAIL' | 'BLOCKED' | 'N/A' | 'MANUAL';
@@ -166,7 +167,7 @@ async function main(): Promise<void> {
   }
   mkdirSync(OUT, { recursive: true });
   // The product reads the environment of the tenant; pin it for this process too (dev-like only).
-  env['EINVOICE_DO_ENVIRONMENT'] = ENVIRONMENT;
+  changeSettings({ EINVOICE_DO_ENVIRONMENT: ENVIRONMENT });
   record(1, 'Verificación previa', 'PASS', `ambiente ${ENVIRONMENT}, efectos fiscales habilitados, evidencia en ${OUT}`);
   hookHttp();
 
@@ -193,7 +194,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
   const auth = get(DgiiAuthService);
   const transport = get(DgiiTransportService);
   const config = get(DgiiConfigService);
-  const events = get(DgiiDocumentEventsService);
+  const rangeVoids = get(DgiiRangeVoidService);
   const signer = get(EcfSignerService);
   const adapter = get(DgiiRegimeAdapter);
   // The active certificate as the adapter loads it to sign: active, not expired, decrypted in memory only.
@@ -207,12 +208,16 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
     if (!orgId) {
       const region = await localization.findRegionByCountryCode('DO');
       const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
-      const org = await organizations.create({
-        legalName: `Certificación e-CF ${rnc}`, taxId: rnc, country: 'DO', fiscalRegionId: region!.id,
-        address: 'Dirección del postulante', city: 'Santo Domingo', state: '01', phone: '8095550100', email: `certificacion${stamp}@example.invalid`,
-      } as never);
+      // La empresa y sus libros, juntos o ninguno, como en el alta.
+      const org = await ds.transaction(async (manager) => {
+        const created = await organizations.create({
+          legalName: `Certificación e-CF ${rnc}`, taxId: rnc, country: 'DO', fiscalRegionId: region!.id,
+          address: 'Dirección del postulante', city: 'Santo Domingo', state: '01', phone: '8095550100', email: `certificacion${stamp}@example.invalid`,
+        } as never, manager);
+        await localization.applyFiscalPackage(created, manager);
+        return created;
+      });
       await grantProbeSubscription(app, org.id, plan?.id);
-      await localization.applyFiscalPackage(org, ds.manager);
       await organizations.update(org.id, { fiscalProfile: { tipoIngreso: '01' } } as never);
       orgId = org.id;
     }
@@ -365,7 +370,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
     try {
       const [type, span] = voidSpec.split(':');
       const [from, to] = span.split('-').map(Number);
-      const event = await runAsTenantJob(ds, orgId, () => events.voidRange(orgId, { type, from, to }));
+      const event = await runAsTenantJob(ds, orgId, () => rangeVoids.voidRange(orgId, { type, from, to }));
       const ok = /ACCEPT|SENT/i.test(String((event as { status?: string }).status));
       record(14, 'Anulación de un tramo de e-NCF no usado (ANECF)', ok ? 'PASS' : 'FAIL', `${voidSpec}: ${(event as { status?: string }).status}`, { event });
     } catch (error) {

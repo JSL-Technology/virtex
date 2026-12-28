@@ -19,11 +19,11 @@ import { CommonModule } from '@angular/common';
 import { LucideAngularModule, Shield, Clock, RefreshCw, Eraser, CheckCircle, Info, AlertCircle, AlertTriangle } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import type { MessageKind } from '@virtex/shared/types';
 
-type StatusType = 'success' | 'error' | 'warning' | 'info';
 interface OtpStatus {
   message: string;
-  type: StatusType;
+  type: MessageKind;
 }
 
 /** Threshold (seconds remaining) below which the timer is shown as "expiring". */
@@ -39,6 +39,7 @@ const SELECTABLE_LENGTHS = [4, 6, 8] as const;
 
 @Component({
   selector: 'app-otp',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [CommonModule, LucideAngularModule, TranslateModule],
   templateUrl: './otp.component.html',
@@ -61,6 +62,8 @@ export class OtpComponent implements OnInit, OnChanges, OnDestroy {
   @Input() title?: string;
   @Input() description?: string;
   @Input() showLengthSelector = false;
+  /** Off inside a dialog, whose own title says it already. */
+  @Input() showHeader = true;
   @Input() mode: 'email' | 'app' = 'email';
 
   // ── Outputs ─────────────────────────────────────────────
@@ -357,7 +360,7 @@ export class OtpComponent implements OnInit, OnChanges, OnDestroy {
     this.status.set(null);
   }
 
-  showStatus(message: string, type: StatusType): void {
+  showStatus(message: string, type: MessageKind): void {
     this.status.set({ message, type });
     // Transient feedback (error/info) auto-dismisses; success/warning are sticky.
     if (type === 'error' || type === 'info') {

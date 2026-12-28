@@ -9,9 +9,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { TaxpayerType, WithholdingKind, WithholdingScope } from '@virtex/shared/types';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { numericTransformerNotNull } from '../../../common/database/numeric.transformer';
-import { TaxpayerType, type WithholdingKind, type WithholdingScope } from '../../../markets';
 
 /**
  * A withholding regime the tenant configured for itself.

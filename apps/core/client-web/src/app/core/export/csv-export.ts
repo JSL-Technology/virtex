@@ -1,3 +1,4 @@
+import { slugOf } from '@virtex/shared/formats';
 import { saveFile } from '../files/browser-files';
 
 /**
@@ -42,7 +43,7 @@ export interface CsvExportOptions {
    *
    * Not to format numbers: a locale-formatted amount is text, and text does not add up.
    */
-  locale?: string;
+  locale: string;
   /** Rows written above the table: title, period, ledger, currency. */
   preamble?: CsvValue[][];
 }
@@ -76,9 +77,8 @@ function cell(value: CsvValue, delimiter: string): string {
 }
 
 /** The complete CSV text, BOM included, ready to be written to a file. */
-export function toCsv(rows: CsvValue[][], options: CsvExportOptions = {}): string {
-  const locale = options.locale || 'es';
-  const delimiter = delimiterFor(locale);
+export function toCsv(rows: CsvValue[][], options: CsvExportOptions): string {
+  const delimiter = delimiterFor(options.locale);
 
   const lines = [...(options.preamble ?? []), ...rows].map((row) =>
     row.map((value) => cell(value, delimiter)).join(delimiter),
@@ -108,13 +108,5 @@ export function downloadCsv(filename: string, csv: string): void {
  * download it is silently mangled.
  */
 export function reportFilename(base: string, ...parts: (string | undefined)[]): string {
-  const slug = [base, ...parts.filter(Boolean)]
-    .join('-')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase();
-  return `${slug}.csv`;
+  return `${slugOf([base, ...parts.filter(Boolean)].join('-'))}.csv`;
 }

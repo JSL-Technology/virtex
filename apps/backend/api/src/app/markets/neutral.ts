@@ -28,12 +28,11 @@ export function neutralMarket(code: string): NeutralMarket {
     profile: null,
     identity: { documents: [], checksums: {}, structuralChecks: [], fiscalFields: [], supranationalRegimeCodes: {} },
     taxes: {
-      model: 'NATIONAL_RATES',
       nameKey: 'localization.country_pack.tax_name.vat',
       // The product's default language (`DEFAULT_LANGUAGE`), not any market's: there is none to ask.
       principalTaxName: 'Impuesto',
-      // Nothing is seeded where nothing is known: the company enters its own taxes.
-      scheme: { configurationRequired: true, taxes: [] },
+      // No row of `statutory_tax_rates` names it: the company enters its own taxes.
+      consumption: { model: 'NATIONAL_RATES' },
       withholding: { applies: false, regimes: [], configurationRequired: false },
       serviceChargeRate: 0,
       coverage: { taxDetermination: notImplemented(), withholding: notImplemented() },

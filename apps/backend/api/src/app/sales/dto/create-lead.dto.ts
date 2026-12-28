@@ -1,5 +1,6 @@
 
-import { IsString, IsNotEmpty, IsOptional, IsEmail } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { IsEmailAddress } from '../../common/validators/formats';
 
 export class CreateLeadDto {
   @IsString()
@@ -18,7 +19,7 @@ export class CreateLeadDto {
   @IsOptional()
   companyName?: string;
 
-  @IsEmail()
+  @IsEmailAddress()
   email: string;
 
   @IsString()

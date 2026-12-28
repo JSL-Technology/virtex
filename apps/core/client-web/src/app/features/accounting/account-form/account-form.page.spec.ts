@@ -63,7 +63,7 @@ describe('AccountFormPage', () => {
     // Whether the company restates for inflation decides whether the account's restatement is asked.
     httpMock
       .expectOne((r) => r.url === `${API}/organizations/settings/closing`)
-      .flush({ section: 'closing', accounts: {}, expectedTypes: {}, fields: { inflationAdjustmentPolicy: inflationPolicy } });
+      .flush({ section: 'closing', accounts: {}, acceptedTypes: {}, fields: { inflationAdjustmentPolicy: inflationPolicy } });
     // Opened on its own (a link, a restored tab), the form reads the chart for its parent picker.
     httpMock.expectOne((r) => r.url === `${API}/chart-of-accounts` && r.method === 'GET').flush(chart);
   };

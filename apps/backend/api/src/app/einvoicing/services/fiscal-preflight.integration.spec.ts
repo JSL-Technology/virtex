@@ -1,5 +1,5 @@
-import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
+import { FiscalSubmissionStatus, InvoiceStatus, InvoiceType, TaxTreatment, UnreceivedCause } from '@virtex/shared/types';
 import {
   createTestOrganization,
   deleteTestOrganizations,
@@ -11,8 +11,8 @@ import { CertificateVaultService } from './certificate-vault.service';
 import { FiscalRangeService } from './fiscal-range.service';
 import { DOCUMENT_REFUSED, DOCUMENT_REFUSED_BEFORE_ISSUE, FiscalSubmissionService } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
-import { FiscalRejectionService, UnreceivedCause, unreceivedCauseOf } from './fiscal-rejection.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalRejectionService, unreceivedCauseOf } from './fiscal-rejection.service';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { DgiiRegimeAdapter } from '../regimes/do/dgii.adapter';
 import { EcfXmlBuilderService } from '../regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../regimes/do/ecf-validator.service';
@@ -20,9 +20,10 @@ import { DgiiSchemaValidatorService } from '../regimes/do/dgii-schema-validator.
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
-import { Invoice, InvoiceStatus, InvoiceType } from '../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../invoices/entities/invoice-line-item.entity';
 import { SelfIssuedPurchaseRegistry } from '../../contracts/fiscal-records/self-issued-purchase.contract';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * QA-05 (QA 2026-12-19), against PostgreSQL and the real DGII adapter — its builder, its rule
@@ -144,7 +145,7 @@ describeWithDb('a document the regime refuses is refused before it is numbered (
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    const vault = new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService);
+    const vault = new CertificateVaultService(environmentWith());
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();

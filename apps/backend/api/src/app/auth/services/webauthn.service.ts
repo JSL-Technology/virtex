@@ -1,6 +1,6 @@
 
 import { Injectable, Inject, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -11,12 +11,19 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { UsersService } from '../../users/users.service';
 import { Passkey } from '../../users/entities/passkey.entity';
 import * as crypto from 'crypto';
+import { UserStatus } from '@virtex/shared/types';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
+
+/**
+ * The WebAuthn transport hints ('usb', 'nfc', 'internal', …), which are stored as text. The library
+ * types them as a closed union it does not export from its entry point.
+ */
+type PasskeyTransports = Parameters<typeof verifyAuthenticationResponse>[0]['credential']['transports'];
 
 /** One passkey as the account-security screen lists it. No key material — only what the owner reads. */
 export interface PasskeySummary {
@@ -62,16 +69,16 @@ export class WebAuthnService {
     // bare repository read. (`UsersModule` is a forwardRef import of this module, as it is for the
     // other auth services that depend on it.)
     private readonly usersService: UsersService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     @Inject(CACHE_MANAGER) private cacheManager: Cache
   ) {
-    this.rpID = this.configService.get<string>('WEBAUTHN_RP_ID') || 'localhost';
-    this.origin = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
-    this.rpName = this.configService.get<string>('APP_NAME') || 'Virtex';
+    this.rpID = this.config.get('WEBAUTHN_RP_ID');
+    this.origin = this.config.get('FRONTEND_URL');
+    this.rpName = this.config.get('APP_NAME');
   }
 
   async generateRegistrationOptions(user: UserIdentity) {
-    const userPasskeys = await this.passkeyRepository.find({ where: { userId: user.id } });
+    const registered = await this.passkeyRepository.find({ where: { userId: user.id }, select: { id: true, credentialID: true, transports: true } });
 
     const options = await generateRegistrationOptions({
       rpName: this.rpName,
@@ -79,6 +86,9 @@ export class WebAuthnService {
       // v13 takes the user handle as bytes, not as a string.
       userID: Uint8Array.from(Buffer.from(user.id, 'utf8')),
       userName: user.email,
+      // The device refuses to make a second passkey for an account it already holds one of
+      // (WebAuthn §5.4.3). They were read and never sent, so one phone could be listed twice.
+      excludeCredentials: registered.map((passkey) => ({ id: passkey.credentialID, transports: passkey.transports as PasskeyTransports })),
       authenticatorSelection: {
         residentKey: 'preferred',
         // H13 FIX: 'required' enforces local device PIN/biometric verification (phishing-resistant).
@@ -200,9 +210,7 @@ export class WebAuthnService {
           id: passkey.credentialID,
           publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64')),
           counter: passkey.counter,
-          // The stored strings are WebAuthn transport hints ('usb', 'nfc', 'internal', …); the
-          // library types them as a closed union it does not export from this entry point.
-          transports: passkey.transports as Parameters<typeof verifyAuthenticationResponse>[0]['credential']['transports'],
+          transports: passkey.transports as PasskeyTransports,
         },
       });
     } catch (error) {

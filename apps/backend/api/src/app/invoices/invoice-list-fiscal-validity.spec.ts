@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
+import { InvoiceFiscalValidity } from '@virtex/shared/types';
 import { Invoice } from './entities/invoice.entity';
-import { InvoiceFiscalValidity, InvoicesService } from './invoices.service';
+import { InvoicesService } from './invoices.service';
 import {
   createTestOrganization,
   describeWithDb,
@@ -118,6 +119,14 @@ describeWithDb('the invoice register and documents without fiscal validity (QA-2
     expect([...(await listed(InvoiceFiscalValidity.VALID, 'Pending')).keys()].sort()).toEqual(['accepted', 'manual', 'paper', 'retrying']);
     // An annulled document stays where its status puts it.
     expect([...(await listed(InvoiceFiscalValidity.VALID, 'Void')).keys()]).toEqual(['annulled']);
+  });
+
+  // V-14: the page called a printed B01 «e-NCF». Which kind it is comes from the market's catalogue.
+  it('tells the document page whether its type is electronic', async () => {
+    const person = await newId(ds);
+    await ds.query(`UPDATE organizations SET country = 'DO' WHERE id = $1`, [organizationId]);
+    await expect(service.findForPage(ids['paper'], organizationId, person)).resolves.toMatchObject({ fiscalNumber: 'B0100000004', electronic: false });
+    await expect(service.findForPage(ids['accepted'], organizationId, person)).resolves.toMatchObject({ fiscalNumber: 'E310000000001', electronic: true });
   });
 
   it('sends a paper invoice whose replacement was rejected to a credit note, not to an annulment nobody may make (R-03)', async () => {

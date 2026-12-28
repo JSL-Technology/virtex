@@ -10,6 +10,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { RecurringEntriesService, RecurringEntry } from '../data/recurring-entries.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * Recurring journal entries (audit H-21): the rent, the insurance amortisation, the accrual — each
@@ -19,9 +20,8 @@ import { RecurringEntriesService, RecurringEntry } from '../data/recurring-entri
 @Component({
   selector: 'app-recurring-entries-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [VxEmptyStateComponent, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, VxAmountComponent, HasPermissionDirective, RowLinkDirective],
   templateUrl: './recurring-entries.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecurringEntriesPage implements OnInit {

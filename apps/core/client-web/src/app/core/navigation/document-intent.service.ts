@@ -60,7 +60,8 @@ function keyOf(path: string): string {
 export function handleDocumentIntents(options: {
   route: () => string | null | undefined;
   ready: () => boolean;
-  actions: Record<string, () => unknown>;
+  /** Each action the page answers to, or a function that decides (`injectDocumentActions`). */
+  actions: Record<string, () => unknown> | ((action: string) => unknown);
 }): void {
   const intents = inject(DocumentIntentService);
   const destroyRef = inject(DestroyRef);
@@ -81,7 +82,8 @@ export function handleDocumentIntents(options: {
     if (!list.length || !options.ready()) return;
     untracked(() => {
       queued.set([]);
-      for (const action of list) void options.actions[action]?.();
+      const { actions } = options;
+      for (const action of list) void (typeof actions === 'function' ? actions(action) : actions[action]?.());
     });
   });
 

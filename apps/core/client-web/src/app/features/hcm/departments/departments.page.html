@@ -1,56 +1,66 @@
 <vx-list-shell
+  [read]="departmentsRead"
   titleKey="hcm.departments.title"
   [count]="departments().length"
   [empty]="isEmpty()"
 >
   <button listActions type="button" class="primary-button" [disabled]="busy()"
-    appRequires="hcm:manage" (click)="creating.set(!creating())">
+    appEditOnly (click)="creating.set(!creating())">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'hcm.departments.new' | translate }}</span>
   </button>
 
-  @if (creating()) {
-    <div listCreate class="inline-row card">
-      <input #newName type="text" maxlength="120" required
-        [attr.aria-invalid]="nameError()"
-        (input)="nameError.set(false)"
-        [placeholder]="'hcm.departments.name' | translate" />
-      <input #newCost type="text" maxlength="60"
-        [placeholder]="'hcm.departments.cost_centre' | translate" />
+  @if (access.canEdit() && creating()) {
+    <div listCreate class="inline-row">
+      <label class="field">
+        <span>{{ 'hcm.departments.name' | translate }} *</span>
+        <input #newName type="text" maxlength="120" required
+          [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
+        @if (nameError()) {
+          <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
+        }
+      </label>
+      <label class="field">
+        <span>{{ 'hcm.departments.cost_centre' | translate }}</span>
+        <input #newCost type="text" maxlength="60" />
+      </label>
       <button type="button" class="primary-button" [disabled]="busy()"
         (click)="create(newName, newCost)">
         {{ 'common.save' | translate }}
       </button>
-      @if (nameError()) {
-        <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
-      }
       <button type="button" class="secondary-button" (click)="creating.set(false); nameError.set(false)">
         {{ 'common.cancel' | translate }}
       </button>
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
       <thead>
         <tr>
           <th appSortHeader="name">{{ 'hcm.departments.name' | translate }}</th>
           <th appSortHeader="costCenter">{{ 'hcm.departments.cost_centre' | translate }}</th>
-          <th class="text-right">{{ 'common.actions' | translate }}</th>
+          <th appEditOnly class="actions-column">{{ 'common.actions' | translate }}</th>
         </tr>
       </thead>
       <tbody>
         @for (department of table.rows(); track department.id) {
-          @if (editing() === department.id) {
+          @if (access.canEdit() && editing() === department.id) {
             <tr>
               <td colspan="3">
                 <div class="inline-row">
-                  <input #editName type="text" maxlength="120" required [value]="department.name"
-                    [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
-                  <input #editCost type="text" maxlength="60" [value]="department.costCenter || ''" />
+                  <label class="field">
+                    <span>{{ 'hcm.departments.name' | translate }} *</span>
+                    <input #editName type="text" maxlength="120" required [value]="department.name"
+                      [attr.aria-invalid]="nameError()" (input)="nameError.set(false)" />
+                    @if (nameError()) {
+                      <small class="field-error" role="alert">{{ 'hcm.departments.name_required' | translate }}</small>
+                    }
+                  </label>
+                  <label class="field">
+                    <span>{{ 'hcm.departments.cost_centre' | translate }}</span>
+                    <input #editCost type="text" maxlength="60" [value]="department.costCenter || ''" />
+                  </label>
                   <button type="button" class="primary-button" [disabled]="busy()"
                     (click)="update(department, editName.value, editCost.value)">
                     {{ 'common.save' | translate }}
@@ -65,15 +75,17 @@
             <tr>
               <td>{{ department.name }}</td>
               <td>{{ department.costCenter || '—' }}</td>
-              <td class="text-right row-actions">
-                <button type="button" class="icon-button" (click)="editing.set(department.id)"
-                  [attr.aria-label]="'common.edit' | translate">
-                  <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
-                </button>
-                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(department)"
-                  [attr.aria-label]="'common.delete' | translate">
-                  <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
-                </button>
+              <td appEditOnly class="actions-column">
+                <div class="row-actions">
+                  <button type="button" class="icon-button" (click)="editing.set(department.id)"
+                    [attr.aria-label]="'common.edit' | translate">
+                    <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
+                  </button>
+                  <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(department)"
+                    [attr.aria-label]="'common.delete' | translate">
+                    <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
+                  </button>
+                </div>
               </td>
             </tr>
           }
@@ -81,5 +93,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

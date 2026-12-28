@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * A dimension filter: the dimension's name (the characters a dimension name may carry), `=`, and

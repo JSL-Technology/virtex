@@ -1,6 +1,6 @@
 ---
 title: NCF and e-CF on purchases
-route: /accounts-payable
+opens: vendor_bills
 countries: DO
 ---
 

@@ -1,4 +1,4 @@
-import { isValidBic } from '../../common/validators/bank-identifiers.validator';
+import { isBic } from '@virtex/shared/formats';
 import { isValidDominicanTaxId } from '../../markets/do/identity';
 import { BANK_KINDS } from '../entities/bank.entity';
 import { DOMINICAN_BANKS } from './do-banks';
@@ -36,7 +36,7 @@ describe('Dominican reference banks', () => {
     expect(bics).toHaveLength(25);
     expect(new Set(bics).size).toBe(bics.length);
     for (const bic of bics) {
-      expect(isValidBic(bic)).toBe(true);
+      expect(isBic(bic)).toBe(true);
       expect(bic).toHaveLength(8);
       // ISO 9362: a `1` in the 8th position marks an institution not connected to SWIFT.
       expect(bic[7]).not.toBe('1');

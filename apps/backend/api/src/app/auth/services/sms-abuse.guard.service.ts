@@ -1,9 +1,10 @@
-import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { ConfigService } from '@nestjs/config';
-import * as crypto from 'crypto';
+import { DAY_MS, zonedDate } from '@virtex/shared/formats';
+import { Environment } from '../../config/environment';
 import { ForbiddenError, ServiceUnavailableError, TooManyRequestsError } from '../../i18n/localized.exception';
+import { phoneFingerprint } from '../../common/security/personal-traces';
 
 /**
  * Fraud controls for outbound SMS.
@@ -51,53 +52,13 @@ export class SmsAbuseGuardService {
   private static readonly PER_PREFIX_LIMIT = 100;
   private static readonly PER_PREFIX_WINDOW_MS = 60 * 60 * 1000;
 
-  /** Platform-wide daily ceiling. Sized to be far above normal traffic and far below a bill. */
-  private static readonly GLOBAL_DAILY_LIMIT_DEFAULT = 2_000;
-
   constructor(
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
-  /**
-   * Destinations the product actually sells to, as E.164 calling codes.
-   *
-   * Configured through `SMS_ALLOWED_COUNTRY_CODES` so opening a new market is a deployment
-   * change, not a release. The default covers the markets the fiscal regions support.
-   */
-  private allowedCallingCodes(): string[] {
-    const configured = this.config.get<string>('SMS_ALLOWED_COUNTRY_CODES');
-    if (configured?.trim()) {
-      return configured
-        .split(',')
-        .map((code) => code.trim().replace(/^\+/, ''))
-        .filter(Boolean);
-    }
-
-    return [
-      '1', // US, Canada, Dominican Republic, Puerto Rico (NANP)
-      '52', // Mexico
-      '57', // Colombia
-      '56', // Chile
-      '51', // Peru
-      '507', // Panama
-      '506', // Costa Rica
-      '54', // Argentina
-      '55', // Brazil
-      '593', // Ecuador
-      '598', // Uruguay
-      '595', // Paraguay
-      '591', // Bolivia
-      '502', // Guatemala
-      '503', // El Salvador
-      '504', // Honduras
-      '505', // Nicaragua
-      '58', // Venezuela
-    ];
-  }
-
   private globalDailyLimit(): number {
-    return this.config.get<number>('SMS_GLOBAL_DAILY_LIMIT', SmsAbuseGuardService.GLOBAL_DAILY_LIMIT_DEFAULT);
+    return this.config.get('SMS_GLOBAL_DAILY_LIMIT');
   }
 
   /**
@@ -110,7 +71,7 @@ export class SmsAbuseGuardService {
     const e164 = phoneNumber.replace(/[^\d+]/g, '');
     const digits = e164.replace(/^\+/, '');
 
-    const callingCode = this.allowedCallingCodes()
+    const callingCode = [...this.config.get('SMS_ALLOWED_COUNTRY_CODES')]
       // Longest match first: '507' must win over '5' if both were ever listed.
       .sort((a, b) => b.length - a.length)
       .find((code) => digits.startsWith(code));
@@ -124,7 +85,7 @@ export class SmsAbuseGuardService {
     const prefix = digits.slice(0, callingCode!.length + 3);
 
     await this.assertUnderLimit(
-      `sms:number:${this.hash(digits)}`,
+      `sms:number:${phoneFingerprint(digits)}`,
       SmsAbuseGuardService.PER_NUMBER_LIMIT,
       SmsAbuseGuardService.PER_NUMBER_WINDOW_MS,
       'per_number_limit',
@@ -141,9 +102,9 @@ export class SmsAbuseGuardService {
 
     // server-calendar-allow: the platform-wide daily SMS window, deliberately one UTC day for every tenant.
     await this.assertUnderLimit(
-      `sms:global:${new Date().toISOString().slice(0, 10)}`,
+      `sms:global:${zonedDate('UTC', new Date())}`,
       this.globalDailyLimit(),
-      24 * 60 * 60 * 1000,
+      DAY_MS,
       'global_daily_limit',
       {},
     );
@@ -217,10 +178,5 @@ export class SmsAbuseGuardService {
     }
     // The anti-fraud caps proper: say only that SMS is not available right now.
     throw new ServiceUnavailableError('auth.sms_unavailable_use_email', {}, 'SMS_UNAVAILABLE');
-  }
-
-  /** Destination numbers are personal data; count them without storing them. */
-  private hash(value: string): string {
-    return crypto.createHash('sha256').update(value).digest('hex').slice(0, 24);
   }
 }

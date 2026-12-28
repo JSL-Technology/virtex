@@ -1,11 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { Destination, DuplicateDecision, DuplicateEntityType, DuplicateReason, DuplicateStatus } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
-export type DuplicateEntityType = 'CUSTOMER' | 'SUPPLIER' | 'PRODUCT';
-export type DuplicateStatus = 'OPEN' | 'SAME' | 'NOT_DUPLICATE' | 'STALE';
-export type DuplicateReason = 'same_tax_id' | 'same_barcode' | 'same_email' | 'same_phone' | 'same_code' | 'similar_name' | 'different_tax_id';
 
 export interface DuplicateSuggestion {
   id: string;
@@ -14,8 +12,8 @@ export interface DuplicateSuggestion {
   recordBId: string;
   labelA: string;
   labelB: string;
-  linkA: string | null;
-  linkB: string | null;
+  destinationA: Destination;
+  destinationB: Destination;
   score: number;
   reasons: DuplicateReason[];
   status: DuplicateStatus;
@@ -27,6 +25,8 @@ export interface DuplicateList {
   /** Open pairs per type this person may read. */
   counts: Partial<Record<DuplicateEntityType, number>>;
   items: DuplicateSuggestion[];
+  /** The types this person may decide on. Looking and deciding are two permissions. */
+  decidable: DuplicateEntityType[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -44,7 +44,7 @@ export class DataQualityApiService {
     return this.http.post<Record<string, { found: number; added: number; stale: number }>>(`${this.url}/scan`, {});
   }
 
-  decide(id: string, decision: 'SAME' | 'NOT_DUPLICATE' | 'OPEN'): Observable<DuplicateSuggestion> {
+  decide(id: string, decision: DuplicateDecision): Observable<DuplicateSuggestion> {
     return this.http.post<DuplicateSuggestion>(`${this.url}/${id}/decision`, { decision });
   }
 }

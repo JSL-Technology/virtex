@@ -1,17 +1,14 @@
 import { VX_DATE } from '../../../shared/components/date';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { plainNameOf } from '@virtex/shared/formats';
+import { LocaleStore, TranslateModule, VxCurrencyNamePipe } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { Observable, map, of } from 'rxjs';
 import { VX_SELECT } from '../../../shared/components/select';
-import { WorkflowService, WorkflowVariable } from '../data/workflow.service';
-
-interface Person {
-  id: string;
-  name: string;
-  email: string;
-}
+import { WorkflowAmounts, WorkflowVariable, isWorkflowNumeric } from '@virtex/shared/types';
+import { Choices } from '../../../shared/choices';
+import { CurrenciesService } from '../../../core/api/currencies.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** Problems a set of values has against its fields: `{ field: messageKey }`. */
 export function fieldProblems(
@@ -27,9 +24,9 @@ export function fieldProblems(
     // A refusal (reject, return) does not complete the work the form describes: its required
     // fields are not asked for, exactly as the server decides (QA M-04).
     if (field.required && !options.relaxRequired && empty && field.type !== 'boolean') out[field.name] = 'workflow_engine.form.required';
-    else if (!empty && field.type === 'number' && !Number.isFinite(number)) out[field.name] = 'workflow_engine.form.number';
-    else if (!empty && field.type === 'number' && field.min !== undefined && number < field.min) out[field.name] = 'workflow_engine.form.min';
-    else if (!empty && field.type === 'number' && field.max !== undefined && number > field.max) out[field.name] = 'workflow_engine.form.max';
+    else if (!empty && isWorkflowNumeric(field.type) && !Number.isFinite(number)) out[field.name] = 'workflow_engine.form.number';
+    else if (!empty && isWorkflowNumeric(field.type) && field.min !== undefined && number < field.min) out[field.name] = 'workflow_engine.form.min';
+    else if (!empty && isWorkflowNumeric(field.type) && field.max !== undefined && number > field.max) out[field.name] = 'workflow_engine.form.max';
     else if (!empty && field.type === 'select' && field.options?.length && !field.options.includes(String(value))) out[field.name] = 'workflow_engine.form.option';
   }
   return out;
@@ -44,11 +41,11 @@ export function fieldProblems(
 @Component({
   selector: 'app-workflow-fields',
   standalone: true,
-  imports: [...VX_DATE, FormsModule, TranslateModule, ...VX_SELECT, ...VX_FORM_A11Y],
+  imports: [...VX_DATE, FormsModule, TranslateModule, VxCurrencyNamePipe, ...VX_SELECT, ...VX_FORM_A11Y],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (field of fields(); track field.name) {
-      <div class="wff" [class.wff--check]="field.type === 'boolean'">
+      <div class="wff">
         @if (field.type === 'boolean') {
           <label class="wff__check">
             <input type="checkbox" [checked]="!!value()[field.name]" [disabled]="readonly()" (change)="set(field, $any($event.target).checked)" />
@@ -57,6 +54,9 @@ export function fieldProblems(
         } @else {
           <label class="wff__label" [attr.for]="idFor(field)">
             {{ labelOf(field) }}
+            @if (currencyOf(field); as currency) {
+              <span class="wff__unit">{{ currency }}</span>
+            }
             @if (field.required) {
               <span class="wff__required" aria-hidden="true">*</span>
             }
@@ -67,7 +67,17 @@ export function fieldProblems(
                 [attr.aria-required]="field.required || null" [attr.aria-invalid]="showProblem(field) || null" [attr.aria-describedby]="showProblem(field) ? idFor(field) + '-err' : null"
                 (input)="set(field, $any($event.target).value)"></textarea>
             }
-            @case ('number') {
+            @case ('currency') {
+              <select [id]="idFor(field)" [disabled]="readonly()" [attr.aria-required]="field.required || null"
+                [attr.aria-invalid]="showProblem(field) || null" [attr.aria-describedby]="showProblem(field) ? idFor(field) + '-err' : null"
+                (change)="set(field, $any($event.target).value)">
+                <option value="" [selected]="!text(field)">{{ field.required ? '—' : ('workflow_engine.form.company_currency' | translate: { currency: locale.currency() }) }}</option>
+                @for (code of currencyCodes(); track code) {
+                  <option [value]="code" [selected]="code === text(field)">{{ code }} · {{ code | vxCurrencyName }}</option>
+                }
+              </select>
+            }
+            @case (isNumeric(field.type) ? field.type : null) {
               <input [id]="idFor(field)" type="number" inputmode="decimal" [value]="text(field)" [readOnly]="readonly()"
                 [attr.min]="field.min ?? null" [attr.max]="field.max ?? null"
                 [attr.aria-required]="field.required || null" [attr.aria-invalid]="showProblem(field) || null" [attr.aria-describedby]="showProblem(field) ? idFor(field) + '-err' : null"
@@ -89,7 +99,7 @@ export function fieldProblems(
             }
             @case ('user') {
               <vx-select [inputId]="idFor(field)" [ngModel]="value()[field.name] ?? null" (ngModelChange)="set(field, $event)" [disabled]="readonly()"
-                [search]="searchPeople" [resolveWith]="resolvePerson" [displayWith]="personName" [describeWith]="personEmail" [valueWith]="personId"
+                [source]="people"
                 [required]="!!field.required" />
             }
             @default {
@@ -124,6 +134,11 @@ export function fieldProblems(
         font-size: var(--text-sm);
         font-weight: var(--font-medium);
         color: var(--content-secondary);
+      }
+      .wff__unit {
+        margin-inline-start: var(--space-1);
+        color: var(--content-tertiary);
+        font-weight: var(--font-regular);
       }
       .wff__required {
         color: var(--error-text);
@@ -169,8 +184,6 @@ export function fieldProblems(
   ],
 })
 export class WorkflowFieldsComponent {
-  private readonly service = inject(WorkflowService);
-
   readonly fields = input<WorkflowVariable[]>([]);
   readonly value = input<Record<string, unknown>>({});
   readonly readonly = input(false);
@@ -183,32 +196,35 @@ export class WorkflowFieldsComponent {
   readonly relaxRequired = input(false);
   readonly problems = computed(() => fieldProblems(this.fields(), this.value(), { relaxRequired: this.relaxRequired() }));
 
-  private readonly known = new Map<string, Person>();
+  /** The currency of the amounts asked for when it is not asked for here too. */
+  readonly amounts = input<WorkflowAmounts>({});
 
-  protected readonly personName = (p: Person) => p.name;
-  protected readonly personEmail = (p: Person) => p.email;
-  protected readonly personId = (p: Person) => p.id;
+  protected readonly people = inject(Choices).people();
+  protected readonly locale = inject(LocaleStore);
+  protected readonly isNumeric = isWorkflowNumeric;
+  private readonly currencies = inject(CurrenciesService);
+  protected readonly currenciesRead = refreshable(() => this.currencies.getCurrencies());
+  readonly currencyCodes = computed(() => (this.currenciesRead.value() ?? []).map(({ code }) => code));
 
-  protected readonly searchPeople = (query: string): Observable<Person[]> =>
-    this.service.people(query).pipe(
-      map((people) => {
-        for (const person of people) this.known.set(person.id, person);
-        return people;
-      }),
-    );
-
-  protected readonly resolvePerson = (id: string): Observable<Person | null> => {
-    const known = this.known.get(id);
-    if (known) return of(known);
-    return this.service.people(undefined, [id]).pipe(map((people) => people[0] ?? null));
-  };
+  constructor() {
+    effect(() => {
+      if (this.fields().some((field) => field.type === 'currency')) this.currenciesRead.load();
+    });
+  }
 
   labelOf(field: WorkflowVariable): string {
     return field.label?.trim() || field.name;
   }
 
+  /** What an amount is typed in: the currency chosen beside it, the one the process says, or the company's. */
+  currencyOf(field: WorkflowVariable): string | null {
+    if (field.type !== 'amount') return null;
+    const chosenHere = this.fields().find((other) => other.name === field.currencyVariable);
+    return (chosenHere ? this.text(chosenHere) : this.amounts()[field.name]) || this.locale.currency();
+  }
+
   idFor(field: WorkflowVariable): string {
-    return `${this.idPrefix()}-${field.name.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+    return `${this.idPrefix()}-${plainNameOf(field.name, '_')}`;
   }
 
   text(field: WorkflowVariable): string {

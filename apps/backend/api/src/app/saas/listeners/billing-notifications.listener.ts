@@ -1,39 +1,26 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PERMISSIONS } from '../../shared/permissions';
+import { CompanyMember, loadMembers } from '../../roles/contracts/member-access.contract';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { MailService } from '../../mail/mail.service';
 import { SaasResource } from '../enums/saas-resource.enum';
+import {
+  PLAN_LIMIT_NEAR,
+  PLAN_LIMIT_REACHED,
+  SUBSCRIPTION_PAYMENT_FAILED,
+  SUBSCRIPTION_PAYMENT_SUCCEEDED,
+  type PlanLimitEvent,
+  type SubscriptionPaymentFailedEvent,
+  type SubscriptionPaymentSucceededEvent,
+} from '../events/billing.events';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
-
-interface PaymentFailedEvent {
-  organizationId: string;
-  amountDue: number;
-  currency: string;
-  attemptCount: number;
-  nextAttempt: Date | null;
-  gracePeriodEnd: Date | null;
-}
-
-interface PaymentSucceededEvent {
-  organizationId: string;
-  amountPaid: number;
-  currency: string;
-}
-
-interface LimitEvent {
-  organizationId: string;
-  resource: SaasResource;
-  currentUsage: number;
-  limit: number;
-  percentage?: number;
-}
+import { fromBilledUnits } from '../contracts/billed-units';
 
 /**
  * Catalogue keys for the metered resources, so a notification does not read `journal_entries` —
@@ -75,8 +62,6 @@ export class BillingNotificationsListener {
   constructor(
     @InjectRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
     private readonly notifications: NotificationsService,
     private readonly mailService: MailService,
   ) {}
@@ -89,68 +74,21 @@ export class BillingNotificationsListener {
    * Falls back to every member when the tenant somehow has nobody with the permission, because a
    * dunning notice nobody receives is the failure this whole listener exists to prevent.
    */
-  private async recipients(organizationId: string): Promise<
-    Array<{ id: string; email: string; firstName: string; preferredLanguage: string | null }>
-  > {
-    // Roles are stored as a `simple-array` (a comma-separated text column), so the permission
-    // test cannot be a SQL predicate without becoming a substring match — `billing:manage` would
-    // also match a hypothetical `billing:manage-later`. It is done in TypeScript with the same
-    // `hasPermission` helper the guards use, so wildcards (`*`, `billing:*`) resolve identically.
-    const members = await this.userRepository
-      .createQueryBuilder('user')
-      .innerJoin(
-        'user_organizations',
-        'membership',
-        'membership.user_id = user.id AND membership.organization_id = :organizationId',
-        { organizationId },
-      )
-      .leftJoinAndSelect(
-        'user.roles',
-        'role',
-        'role.organizationId = :organizationId OR role.organizationId IS NULL',
-        { organizationId },
-      )
-      .where('user.status = :status', { status: UserStatus.ACTIVE })
-      .getMany();
-
-    const canManageBilling = members.filter((member) =>
-      hasPermission(
-        [...new Set((member.roles ?? []).flatMap((role) => role.permissions ?? []))],
-        [PERMISSIONS.BILLING_MANAGE],
-      ),
-    );
+  private async recipients(organizationId: string): Promise<CompanyMember[]> {
+    const members = await loadMembers(this.organizationRepository.manager, organizationId);
+    const canManageBilling = members.filter((member) => hasPermission(member.permissions, [PERMISSIONS.BILLING_MANAGE]));
 
     // Falls back to every member: a dunning notice nobody receives is the failure this listener
     // exists to prevent, and a tenant with no billing-capable member is a misconfiguration the
     // customer still needs to hear about.
-    const chosen = canManageBilling.length > 0 ? canManageBilling : members;
-
-    return chosen.map((member) => ({
-      id: member.id,
-      email: member.email,
-      firstName: member.firstName,
-      preferredLanguage: member.preferredLanguage ?? null,
-    }));
+    return canManageBilling.length > 0 ? canManageBilling : members;
   }
 
-  /**
-   * Turn Stripe's minor units into a real amount plus its currency.
-   *
-   * Formatting is deferred to the point of rendering, where the reader's locale is known. It used
-   * to be done here with `toLocaleString('es', …)` and the ISO code appended, so every recipient
-   * read `1.234,56 USD` in Spanish grouping regardless of language or market.
-   */
-  private amountOf(minorUnits: number, currency: string): { amount: number; currency: string } {
-    const upper = (currency ?? 'usd').toUpperCase();
-    // Zero-decimal currencies (CLP, PYG) are whole units already; dividing them by 100 understates
-    // the amount a hundredfold, which on a dunning notice is worse than showing nothing.
-    const zeroDecimal = new Set(['CLP', 'PYG', 'JPY', 'KRW', 'VND']);
-    return { amount: zeroDecimal.has(upper) ? minorUnits : minorUnits / 100, currency: upper };
-  }
-
-  @OnEvent('billing.payment_failed')
-  async onPaymentFailed(event: PaymentFailedEvent): Promise<void> {
-    const { amount, currency } = this.amountOf(event.amountDue, event.currency);
+  @OnDomainEvent(SUBSCRIPTION_PAYMENT_FAILED)
+  async onPaymentFailed(event: SubscriptionPaymentFailedEvent): Promise<void> {
+    // The amount and its currency: how they are written is each reader's, where they are read.
+    const currency = event.currency.toUpperCase();
+    const amount = fromBilledUnits(event.amountDue, currency);
 
     // Four sentences were concatenated in TypeScript, with two conditional clauses spliced in by
     // `+`. That is untranslatable by construction: no other language can be relied on to put the
@@ -176,8 +114,8 @@ export class BillingNotificationsListener {
     });
   }
 
-  @OnEvent('billing.payment_succeeded')
-  async onPaymentSucceeded(event: PaymentSucceededEvent): Promise<void> {
+  @OnDomainEvent(SUBSCRIPTION_PAYMENT_SUCCEEDED)
+  async onPaymentSucceeded(event: SubscriptionPaymentSucceededEvent): Promise<void> {
     // Only worth saying after a failure — a routine renewal notice is noise. The grace period
     // having been cleared is the signal that this recovery follows a problem.
     const organization = await this.organizationRepository.findOne({
@@ -185,7 +123,8 @@ export class BillingNotificationsListener {
     });
     if (!organization || organization.subscriptionStatus !== 'active') return;
 
-    const { amount, currency } = this.amountOf(event.amountPaid, event.currency);
+    const currency = event.currency.toUpperCase();
+    const amount = fromBilledUnits(event.amountPaid, currency);
     await this.notifyEveryone(
       event.organizationId,
       'payment_succeeded',
@@ -198,8 +137,8 @@ export class BillingNotificationsListener {
     );
   }
 
-  @OnEvent('saas.limit_warning')
-  async onLimitWarning(event: LimitEvent): Promise<void> {
+  @OnDomainEvent(PLAN_LIMIT_NEAR)
+  async onLimitWarning(event: PlanLimitEvent): Promise<void> {
     await this.notifyEveryone(
       event.organizationId,
       'limit_warning',
@@ -227,8 +166,8 @@ export class BillingNotificationsListener {
     return RESOURCE_LABEL_KEYS[resource] ?? resource;
   }
 
-  @OnEvent('saas.limit_reached')
-  async onLimitReached(event: LimitEvent): Promise<void> {
+  @OnDomainEvent(PLAN_LIMIT_REACHED)
+  async onLimitReached(event: PlanLimitEvent): Promise<void> {
     await this.notifyEveryone(event.organizationId, 'limit_reached', {
       titleKey: 'saas.limit_reached.title',
       bodyKey: 'saas.limit_reached.body',
@@ -255,7 +194,7 @@ export class BillingNotificationsListener {
       // In a tenant context of its own: the emitter's unit of work may have handed back its
       // connection by the time this async handler reads, and reading through it fails with «Query
       // runner already released» — how the payroll and approval notices were lost (QA R3-M09).
-      await runAsTenantJob(this.userRepository.manager.connection, organizationId, () =>
+      await runAsTenantJob(this.organizationRepository.manager.connection, organizationId, () =>
         this.deliver(organizationId, event, message, emailToo),
       );
     } catch (error) {
@@ -287,7 +226,7 @@ export class BillingNotificationsListener {
       await this.notifications
         .createLocalizedNotification(
           person.id,
-          matchLanguage(person.preferredLanguage) ?? DEFAULT_LANGUAGE,
+          matchLanguage(person.language) ?? DEFAULT_LANGUAGE,
           message,
         )
         .catch((error) =>

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { InventoryService, StockMovementContext } from '../../inventory/inventory.service';
+import { InventoryService, StockMovementContext, StockMovementOutcome } from '../../inventory/inventory.service';
 
 /**
  * The one door from selling to the stock ledger, for invoices and the till: goods out on a sale, back
@@ -20,15 +20,23 @@ export class GoodsOfSaleService {
     return this.inventory.holdGoods(manager, organizationId, productIds);
   }
 
-  /** Goods leaving on a sale; the unit cost they left at, as the kardex valued them. */
+  /** Goods leaving on a sale; the unit cost they left at, as the kardex valued them, and the lots. */
   decreaseStock(
     productId: string,
     quantity: number,
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
+  ): Promise<StockMovementOutcome> {
     return this.inventory.decreaseStock(productId, quantity, manager, organizationId, movement);
+  }
+
+  /**
+   * What the till can sell of each product: what its branch's warehouse holds less what is set
+   * aside there for customers' orders (INV-07). The warehouse is the one its sales leave from.
+   */
+  availableAt(organizationId: string, branchId: string | null) {
+    return this.inventory.availableAt(organizationId, { branchId });
   }
 
   /** Goods coming back on a void, a return or a credit note; the unit cost the kardex takes them in at. */
@@ -38,7 +46,7 @@ export class GoodsOfSaleService {
     manager: EntityManager,
     organizationId: string,
     movement: StockMovementContext,
-  ): Promise<{ unitCost: number }> {
+  ): Promise<StockMovementOutcome> {
     return this.inventory.increaseStock(productId, quantity, manager, organizationId, movement);
   }
 }

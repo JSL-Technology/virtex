@@ -1,0 +1,21 @@
+# Excepciones al dígito verificador: python-stdnum frente al padrón y a VIRTEX
+
+## RNC (stdnum/do/rnc.py)
+  entradas en la lista de excepciones:            23
+  por longitud:                                   {8: 1, 9: 22}
+  por primer dígito (9 dígitos):                  {'1': 5, '4': 1, '5': 16}
+  presentes en el padrón del 19/12/2026:          6
+  ausentes del padrón:                            17
+  RNC que VIRTEX rechaza (9 dígitos):             5
+  ...de ellos, en la lista de python-stdnum:      5
+  ...sin cubrir por python-stdnum:                []
+  rechazados por VIRTEX y cubiertos:              ['101581601', '101582245', '101595422', '101595785', '401007374']
+  el de 8 dígitos (10233317) en la lista:         True
+  excepciones de empresas presentes en el padrón: ['101581601', '101582245', '101595422', '101595785', '10233317', '401007374']
+
+## Cédulas (stdnum/do/cedula.py) — solo conteos
+  entradas en la lista de excepciones:            578
+  presentes en el padrón (como contribuyentes):   0
+  cédulas que VIRTEX rechaza:                     40
+  ...de ellas, en la lista de python-stdnum:      0
+  ...sin cubrir por python-stdnum:                40

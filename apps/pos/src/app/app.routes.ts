@@ -16,5 +16,11 @@ export const APP_ROUTES: Routes = [
         (m) => m.TerminalComponent,
       ),
   },
+  // The customer's screen (V6): no sign-in, no server — it shows what this device's till publishes.
+  {
+    path: 'display',
+    loadComponent: () =>
+      import('./pages/display/customer-display.component').then((m) => m.CustomerDisplayComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -32,6 +32,8 @@
  * Ids are part of every stored envelope: once a record carries one, its key must stay in the ring
  * under that id until the rotation has moved the record off it.
  */
+import type { Environment } from '../../config/environment';
+import { isSigningKeyId } from '../../config/variables/invoicing.variables';
 
 export type SigningKey =
   | { readonly id: string; readonly kind: 'local'; readonly secret: string }
@@ -44,13 +46,6 @@ export interface SigningKeyring {
   readonly keys: ReadonlyMap<string, SigningKey>;
 }
 
-/** The id a local secret has when the configuration names none. */
-export const DEFAULT_LOCAL_KEY_ID = 'local-1';
-/** The id a KMS key has when the configuration names none. */
-export const DEFAULT_KMS_KEY_ID = 'kms-1';
-
-/** Letters, digits, `-` and `_`: an id travels inside a `:`-separated envelope. */
-export const SIGNING_KEY_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const MIN_SECRET_LENGTH = 16;
 
 /** The configuration is wrong, in a way only the operator can fix. */
@@ -60,10 +55,10 @@ export class SigningKeyringError extends Error {}
  * Reads the ring from configuration. Throws `SigningKeyringError` naming the variable at fault;
  * returns null where no key is configured at all (a deployment that issues no electronic document).
  */
-export function signingKeyringFrom(get: (name: string) => string | undefined): SigningKeyring | null {
+export function signingKeyringFrom(config: Environment): SigningKeyring | null {
   const keys = new Map<string, SigningKey>();
   const add = (key: SigningKey, variable: string) => {
-    if (!SIGNING_KEY_ID.test(key.id)) {
+    if (!isSigningKeyId(key.id)) {
       throw new SigningKeyringError(`${variable}: the key id «${key.id}» may only hold letters, digits, - and _ (40 at most).`);
     }
     if (keys.has(key.id)) {
@@ -80,17 +75,16 @@ export function signingKeyringFrom(get: (name: string) => string | undefined): S
   };
 
   // The secret exactly as configured: trimming it would derive another key than the one that sealed.
-  const rawSecret = get('SIGNING_CERT_ENCRYPTION_KEY');
-  const secret = rawSecret?.trim() ? rawSecret : undefined;
+  const secret = config.get('SIGNING_CERT_ENCRYPTION_KEY');
   const local = secret
-    ? add({ id: clean(get('SIGNING_CERT_ENCRYPTION_KEY_ID')) ?? DEFAULT_LOCAL_KEY_ID, kind: 'local', secret }, 'SIGNING_CERT_ENCRYPTION_KEY')
+    ? add({ id: config.get('SIGNING_CERT_ENCRYPTION_KEY_ID'), kind: 'local', secret }, 'SIGNING_CERT_ENCRYPTION_KEY')
     : null;
-  const kmsArn = clean(get('SIGNING_CERT_KMS_KEY'));
+  const kmsArn = config.get('SIGNING_CERT_KMS_KEY')?.trim();
   const kms = kmsArn
-    ? add({ id: clean(get('SIGNING_CERT_KMS_KEY_ID')) ?? DEFAULT_KMS_KEY_ID, kind: 'kms', keyArn: kmsArn }, 'SIGNING_CERT_KMS_KEY')
+    ? add({ id: config.get('SIGNING_CERT_KMS_KEY_ID'), kind: 'kms', keyArn: kmsArn }, 'SIGNING_CERT_KMS_KEY')
     : null;
 
-  for (const retired of retiredKeys(get('SIGNING_CERT_RETIRED_KEYS'))) add(retired, 'SIGNING_CERT_RETIRED_KEYS');
+  for (const retired of retiredKeys(config)) add(retired, 'SIGNING_CERT_RETIRED_KEYS');
 
   const active = kms ?? local;
   if (!active) {
@@ -104,32 +98,9 @@ export function signingKeyringFrom(get: (name: string) => string | undefined): S
   return { active, keys };
 }
 
-/**
- * `SIGNING_CERT_RETIRED_KEYS`: a JSON object from key id to what opens it — the local secret as a
- * string, or `{ "kms": "<key ARN or alias>" }`. JSON because a secret may contain any character a
- * list separator would.
- */
-function retiredKeys(raw: string | undefined): SigningKey[] {
-  const text = clean(raw);
-  if (!text) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new SigningKeyringError('SIGNING_CERT_RETIRED_KEYS is not valid JSON: write {"<id>": "<secret>"} or {"<id>": {"kms": "<arn>"}}.');
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new SigningKeyringError('SIGNING_CERT_RETIRED_KEYS must be a JSON object from key id to its secret or {"kms": "<arn>"}.');
-  }
-  return Object.entries(parsed as Record<string, unknown>).map(([id, value]): SigningKey => {
-    if (typeof value === 'string') return { id, kind: 'local', secret: value };
-    const arn = value && typeof value === 'object' ? (value as { kms?: unknown }).kms : undefined;
-    if (typeof arn === 'string') return { id, kind: 'kms', keyArn: arn };
-    throw new SigningKeyringError(`SIGNING_CERT_RETIRED_KEYS: «${id}» must be a secret or {"kms": "<arn>"}.`);
-  });
-}
-
-function clean(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
+/** The keys that only open: what `SIGNING_CERT_RETIRED_KEYS` holds, as members of the ring. */
+function retiredKeys(config: Environment): SigningKey[] {
+  return Object.entries(config.get('SIGNING_CERT_RETIRED_KEYS') ?? {}).map(([id, value]): SigningKey =>
+    typeof value === 'string' ? { id, kind: 'local', secret: value } : { id, kind: 'kms', keyArn: value.kms },
+  );
 }

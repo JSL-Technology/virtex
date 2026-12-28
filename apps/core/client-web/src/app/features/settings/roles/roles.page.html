@@ -1,4 +1,4 @@
-<div class="page-container">
+<div class="s-page">
   <ng-template appSettingsActions>
     <button class="primary-button" type="button" (click)="openRoleModal()" *appHasPermission="'roles:create'">
       <lucide-icon [img]="PlusIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -45,7 +45,7 @@
                 [attr.aria-label]="(role.isSystemRole ? systemReason : ('settings.roles.edit_role' | translate)) + ' · ' + (role | vxRoleName)">
                 <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
               </button>
-              <button type="button" class="icon-button danger" (click)="deleteRole(role)" *appHasPermission="'roles:delete'"
+              <button type="button" class="icon-button icon-button--danger" (click)="deleteRole(role)" *appHasPermission="'roles:delete'"
                 [attr.aria-disabled]="role.isSystemRole ? 'true' : null"
                 [title]="role.isSystemRole ? systemReason : ('settings.roles.delete_role' | translate)"
                 [attr.aria-label]="(role.isSystemRole ? systemReason : ('settings.roles.delete_role' | translate)) + ' · ' + (role | vxRoleName)">
@@ -73,8 +73,7 @@
   [title]="editingRole() ? ('settings.roles.edit_role' | translate) : ('settings.roles.create_role' | translate)"
   (dismissed)="closeModal()"
 >
-    <div class="modal-body">
-      <form [formGroup]="roleForm">
+      <form class="form-body" [formGroup]="roleForm">
         <div class="form-field"><label for="name">{{ 'settings.roles.role_name' | translate }} *</label><input id="name" type="text" formControlName="name"></div>
         <div class="form-field"><label for="description">{{ 'settings.roles.description' | translate }}</label><textarea id="description" formControlName="description"></textarea></div>
         <div class="permissions-grid">
@@ -92,7 +91,6 @@
           }
         </div>
       </form>
-    </div>
     <ng-container dialogActions>
       <button type="button" class="secondary-button" (click)="closeModal()">
         {{ 'settings.roles.cancel' | translate }}

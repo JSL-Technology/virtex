@@ -3,7 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { countryCodeOf, isEmailAddress } from '@virtex/shared/formats';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, AlertCircle, RefreshCw, Check, Bell } from 'lucide-angular';
 import { CountryService, SupportedCountry } from '../../../core/services/country.service';
 import { CountryNamesService } from '../../../core/i18n/countries';
@@ -15,6 +16,7 @@ import { AuthButtonComponent } from '../components/auth-button/auth-button.compo
 import { NotificationService } from '../../../core/services/notification';
 import { environment } from '../../../../environments/environment';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** One choice on the picker. */
 interface CountryChoice {
@@ -68,17 +70,25 @@ export class CountryPickerPage implements OnInit {
   private readonly errorText = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   readonly language = inject(LanguageService);
+  private readonly format = inject(FormatService);
 
   protected readonly AlertCircleIcon = AlertCircle;
   protected readonly RefreshIcon = RefreshCw;
   protected readonly CheckIcon = Check;
   protected readonly BellIcon = Bell;
 
-  readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  private readonly supported = signal<SupportedCountry[]>([]);
+  protected readonly supportedRead = refreshable(() => this.countryService.getSupportedCountries(), {
+    answered: () => this.prefillWaitlist(),
+  });
+  /** No countries at all is not an answer either: a visitor has nothing to choose. */
+  readonly state = computed(() => (this.supportedRead.state() === 'ready' && !this.supported().length ? 'failed' : this.supportedRead.state()));
+  private readonly supported = computed<SupportedCountry[]>(() => this.supportedRead.value() ?? []);
 
   /** The country the visitor probably is in: geolocation first, the browser's region otherwise. */
-  readonly detected = signal<string | null>(visitorRegion());
+  readonly detected = computed<string | null>(() => {
+    return countryCodeOf(this.locationRead.value()?.country) ?? visitorRegion();
+  });
+  private readonly locationRead = refreshable(() => this.geo.getGeoLocation(), { answered: () => this.prefillWaitlist() });
 
   /** A country the URL named and the product does not serve (`?unsupported=GB`). */
   readonly unsupported = signal<string | null>(null);
@@ -87,10 +97,10 @@ export class CountryPickerPage implements OnInit {
   readonly failedCountry = signal<string | null>(null);
 
   readonly choices = computed<CountryChoice[]>(() => {
-    const collator = new Intl.Collator(this.language.currentLocale(), { sensitivity: 'base' });
+    const byName = this.format.comparator();
     return this.supported()
       .map((c) => ({ code: c.countryCode, name: this.names.nameOf(c.countryCode) || c.name }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => byName(a.name, b.name));
   });
 
   /** The detected country, when it is one the product serves. Listed first and marked. */
@@ -120,35 +130,18 @@ export class CountryPickerPage implements OnInit {
 
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
-    const unsupported = (params.get('unsupported') ?? '').toUpperCase();
-    this.unsupported.set(/^[A-Z]{2}$/.test(unsupported) ? unsupported : null);
-    const failed = (params.get('failed') ?? '').toUpperCase();
-    this.failedCountry.set(/^[A-Z]{2}$/.test(failed) ? failed : null);
+    this.unsupported.set(countryCodeOf(params.get('unsupported')));
+    this.failedCountry.set(countryCodeOf(params.get('failed')));
 
-    this.geo.getGeoLocation().subscribe((res) => {
-      if (res?.country && /^[A-Za-z]{2}$/.test(res.country)) this.detected.set(res.country.toUpperCase());
-      this.prefillWaitlist();
-    });
-    this.load();
-  }
-
-  load(): void {
-    this.state.set('loading');
-    this.countryService.getSupportedCountries().subscribe({
-      next: (countries) => {
-        this.supported.set(countries);
-        this.state.set(countries.length ? 'ready' : 'failed');
-        this.prefillWaitlist();
-      },
-      error: () => this.state.set('failed'),
-    });
+    this.locationRead.load();
+    this.supportedRead.load();
   }
 
   /** Retry after a failure: the list is cached once loaded, so a failed request is dropped first. */
   retry(): void {
     this.countryService.resetSupportedCountries();
     this.failedCountry.set(null);
-    this.load();
+    this.supportedRead.load();
   }
 
   nameOf(code: string | null): string {
@@ -174,7 +167,7 @@ export class CountryPickerPage implements OnInit {
   }
 
   joinWaitlist(): void {
-    if (!this.waitlistCountry || !/^\S+@\S+\.\S+$/.test(this.waitlistEmail.trim())) {
+    if (!this.waitlistCountry || !isEmailAddress(this.waitlistEmail.trim())) {
       this.waitlistError.set(this.translate.instant('auth.country_picker.waitlist_invalid'));
       this.waitlistState.set('error');
       return;

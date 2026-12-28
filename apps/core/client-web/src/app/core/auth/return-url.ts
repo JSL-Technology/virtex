@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { isLanguageCode } from '@virtex/shared/types';
 import { pathWithoutOrganization } from '../tenancy/organization-url';
 
 /** Where the destination waits while the person signs in. */
@@ -52,7 +53,7 @@ export function sanitizeReturnUrl(raw: unknown, origin = currentOrigin()): strin
   const first = segments[0] ?? '';
   if (NON_WORKSPACE.has(first)) return null;
   // `/es/auth/login`, `/en/...`: the language-prefixed public site.
-  if (/^[a-z]{2}$/i.test(first)) return null;
+  if (isLanguageCode(first.toLowerCase())) return null;
 
   return `${url.pathname}${url.search}${url.hash}`;
 }

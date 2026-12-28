@@ -1,0 +1,105 @@
+@if (compact() && !expanded()) {
+  <button
+    #opener
+    type="button"
+    class="search-button"
+    aria-expanded="false"
+    [title]="'search.aria_global' | translate"
+    [attr.aria-label]="'search.aria_global' | translate"
+    (click)="focus()"
+  >
+    <lucide-icon [img]="SearchIcon" size="20" aria-hidden="true"></lucide-icon>
+  </button>
+} @else {
+  @if (compact()) {
+    <button
+      type="button"
+      class="search-button"
+      [title]="'search.close' | translate"
+      [attr.aria-label]="'search.close' | translate"
+      (click)="collapse()"
+    >
+      <lucide-icon [img]="BackIcon" size="20" aria-hidden="true"></lucide-icon>
+    </button>
+  }
+
+  <div class="search-field">
+    <lucide-icon [img]="SearchIcon" size="18" aria-hidden="true"></lucide-icon>
+    <input
+      #field
+      type="text"
+      autocomplete="off"
+      enterkeyhint="search"
+      [placeholder]="'search.search_invoices_customers_products' | translate"
+      [attr.aria-label]="'search.aria_global' | translate"
+      (input)="type(field.value)"
+      (focus)="resume()"
+      (keyup.enter)="seeAll(field.value)"
+    />
+  </div>
+
+  @if (showsResults()) {
+    <div class="results">
+      <div class="results__header">
+        <span class="results__title">{{ 'main.search_results' | translate }}</span>
+        @if (resultsRead.refreshing()) {
+          <vx-spinner size="sm" labelKey="main.searching" />
+        }
+      </div>
+
+      <div class="results__body">
+        @if (!resultsRead.refreshing() && results().length === 0) {
+          <div class="nothing">
+            <lucide-icon [img]="NothingIcon" size="48" aria-hidden="true"></lucide-icon>
+            <span class="nothing__title">{{ (resultsRead.state() === 'failed' ? 'main.search_failed' : 'main.no_results_found') | translate }}</span>
+            <span class="nothing__help">{{ (resultsRead.state() === 'failed' ? 'main.search_failed_help' : 'main.try_another_keyword_check_spelling') | translate }}</span>
+          </div>
+        }
+        @for (group of results(); track group.type) {
+          <section class="group">
+            <h4 class="group__title">
+              <lucide-icon [img]="icon(group)" size="16" aria-hidden="true"></lucide-icon>
+              <span>{{ 'search.group.' + group.type.toLowerCase() | translate }}</span>
+              <span class="group__count">({{ group.results.length }})</span>
+            </h4>
+            <ul class="group__list">
+              @for (item of group.results; track item.id) {
+                <li>
+                  <a class="result" [appRecordLink]="item.destination" (followed)="close()">
+                    <span class="result__icon">
+                      <lucide-icon [img]="icon(group)" size="18" aria-hidden="true"></lucide-icon>
+                    </span>
+                    <span class="result__text">
+                      <span class="result__title">{{ text.title(item) }}</span>
+                      @if (text.describe(item); as description) {
+                        <span class="result__description">{{ description }}</span>
+                      }
+                    </span>
+                    @if (text.amount(item); as total) {
+                      <span class="result__meta">
+                        <span class="result__amount">{{ total }}</span>
+                        @if (text.status(item); as state) {
+                          <span>{{ state }}</span>
+                        }
+                      </span>
+                    }
+                    <lucide-icon [img]="OpenIcon" size="16" class="result__chevron" aria-hidden="true"></lucide-icon>
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+
+      @if (results().length > 0) {
+        <div class="results__footer">
+          <button type="button" class="results__all" (click)="seeAll(field.value)">
+            <span>{{ 'main.see_all_results' | translate }}</span>
+            <lucide-icon [img]="AllIcon" size="16" aria-hidden="true"></lucide-icon>
+          </button>
+        </div>
+      }
+    </div>
+  }
+}

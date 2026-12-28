@@ -1,206 +1,300 @@
-
-import { Component, OnInit, ViewChild, signal, inject } from '@angular/core';
-import { NotificationService } from '../../../../core/services/notification';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { Component, OnInit, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { FORMAT_PIPES, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, Save, RefreshCw, Database, FileSpreadsheet } from 'lucide-angular';
-import { DatasheetGridComponent } from '../../components/datasheet-grid.component';
-import { DatasheetSidebarComponent } from '../../components/datasheet-sidebar.component';
-import { DatasheetVariablesService } from '../../services/datasheet-variables.service';
-import { firstValueFrom } from 'rxjs';
+import { Database, FileSpreadsheet, LucideAngularModule, PanelRight, RefreshCw, Save } from 'lucide-angular';
+import { firstValueFrom, forkJoin, of } from 'rxjs';
+import { refreshable } from '../../../../core/http/reads/refreshable';
+import { NotificationService } from '../../../../core/services/notification';
+import { ViewportService } from '../../../../core/services/viewport.service';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
-import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { injectScreenAccess } from '../../../../core/modules/screen-access';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
+import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
+import { DatasheetGridComponent, SelectedCell } from '../../components/datasheet-grid.component';
+import { DatasheetSidebarComponent } from '../../components/datasheet-sidebar.component';
+import { DatasheetVariablesService, ERPVariable } from '../../services/datasheet-variables.service';
 
 @Component({
   selector: 'app-datasheet-editor',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, LucideAngularModule, DatasheetGridComponent, DatasheetSidebarComponent, FormsModule, ...VX_FORM_A11Y],
+  imports: [DatasheetGridComponent, DatasheetSidebarComponent, EditOnlyDirective, LucideAngularModule, TranslateModule, VxErrorStateComponent, VxSpinnerComponent, ...FORMAT_PIPES],
   styleUrl: './datasheet-editor.page.scss',
   template: `
-    <div class="editor-container">
-      <!-- Toolbar -->
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <div class="book-info">
-            <div class="icon-wrapper">
-              <lucide-icon [name]="FileSpreadsheetIcon" [size]="18"></lucide-icon>
+    @if (bookRead.error(); as message) {
+      <vx-error-state [titleKey]="message" (retry)="bookRead.load()" />
+    }
+    @if (bookRead.loading()) {
+      <vx-spinner />
+    }
+    @if (book(); as book) {
+      <div class="editor-container">
+        <h1 class="sr-only">{{ bookName() || ('datasheets.book_name' | translate) }}</h1>
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <div class="book-info">
+              <div class="icon-wrapper">
+                <lucide-icon [img]="FileSpreadsheetIcon" [size]="18" aria-hidden="true"></lucide-icon>
+              </div>
+              <input type="text" maxlength="200" [readOnly]="!access.canEdit()" [attr.aria-label]="'datasheets.book_name' | translate" [value]="bookName()" (input)="bookName.set($any($event.target).value); changed()" />
             </div>
-            <input type="text" [value]="bookName()" (input)="bookName.set($any($event.target).value)" />
-          </div>
-          <div class="separator"></div>
-          <div class="actions">
-            <button type="button" (click)="saveBook()" class="btn-icon" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
-              <lucide-icon [name]="SaveIcon" [size]="18"></lucide-icon>
-            </button>
-            <button type="button" (click)="refreshGrid()" class="btn-icon" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
-              <lucide-icon [name]="RefreshIcon" [size]="18"></lucide-icon>
-            </button>
             <div class="separator"></div>
-            <div class="mode-toggle">
-               <span class="mode-label">{{ (isSnapshot ? 'datasheets.mode_snapshot' : 'datasheets.mode_live') | translate }}</span>
-               <button (click)="toggleMode()" class="toggle-switch" [class.active]="!isSnapshot">
-                  <div class="toggle-dot"></div>
-               </button>
+            <div class="actions">
+              <button appEditOnly type="button" (click)="saveBook()" [disabled]="saving()" class="icon-button" [title]="'datasheets.save' | translate" [attr.aria-label]="'datasheets.save' | translate">
+                <lucide-icon [img]="SaveIcon" [size]="18"></lucide-icon>
+              </button>
+              <button type="button" (click)="refreshGrid()" class="icon-button" [title]="'datasheets.refresh_data' | translate" [attr.aria-label]="'datasheets.refresh_data' | translate">
+                <lucide-icon [img]="RefreshIcon" [size]="18"></lucide-icon>
+              </button>
+              <div class="separator"></div>
+              <div appEditOnly class="mode-toggle">
+                 <span class="mode-label">{{ (takenAt() ? 'datasheets.mode_snapshot' : 'datasheets.mode_live') | translate }}</span>
+                 <button type="button" role="switch" [attr.aria-checked]="!takenAt()" [attr.aria-label]="'datasheets.mode_live' | translate" (click)="toggleMode()" class="toggle-switch" [class.active]="!takenAt()">
+                    <div class="toggle-dot"></div>
+                 </button>
+              </div>
+              @if (takenAt(); as moment) {
+                <span class="snapshot-moment">{{ 'datasheets.values_as_of' | translate: { when: moment | vxDate: 'dateTime' } }}</span>
+              }
             </div>
+          </div>
+
+          <!-- History, Share and Insert chart were buttons with nothing behind them (QA R3-A06); they
+               return when they do something. «Import from the ERP» opens the wizard. -->
+          <div class="toolbar-right">
+            <button appEditOnly type="button" class="secondary-button" (click)="sidebarTab.set('import'); panelOpen.set(true)">
+              <lucide-icon [img]="DatabaseIcon" [size]="16" aria-hidden="true"></lucide-icon>
+              {{ 'datasheets.import_erp' | translate }}
+            </button>
+            <button appEditOnly type="button" class="icon-button" [attr.aria-pressed]="panelOpen()" (click)="panelOpen.set(!panelOpen())"
+                    [title]="'datasheets.panel' | translate" [attr.aria-label]="'datasheets.panel' | translate">
+              <lucide-icon [img]="PanelIcon" [size]="18" aria-hidden="true"></lucide-icon>
+            </button>
           </div>
         </div>
 
-        <!-- History, Share and Insert chart were buttons with nothing behind them (QA R3-A06); they
-             return when they do something. «Import from the ERP» opens the wizard. -->
-        <div class="toolbar-right">
-          <button type="button" class="btn-secondary" (click)="sidebarTab.set('import')">
-            <lucide-icon [name]="DatabaseIcon" [size]="16"></lucide-icon>
-            {{ 'datasheets.import_erp' | translate }}
-          </button>
+        <!-- What the selected cell holds; Enter writes it. -->
+        <div class="formula-bar">
+          <div class="cell-address" [attr.aria-label]="'datasheets.cell_address' | translate: { address: cell().address }" role="status">{{ cell().address }}</div>
+          <div class="separator"></div>
+          <div class="fx-icon" aria-hidden="true">fx</div>
+          <input
+            #formula
+            type="text"
+            autocomplete="off"
+            [readOnly]="!access.canEdit()"
+            [value]="cell().content"
+            (input)="suggestFor(formula.value)"
+            (keydown.enter)="write(formula.value)"
+            (keydown.escape)="formula.value = cell().content; suggestions.set([])"
+            [attr.aria-label]="'datasheets.formula' | translate" [placeholder]="'datasheets.formula_placeholder' | translate"
+          />
+
+          @if (suggestions().length) {
+            <div class="autocomplete-menu">
+               <div class="menu-header">{{ 'datasheets.erp_variables' | translate }}</div>
+               <div class="suggestions-list">
+                 @for (variable of suggestions(); track variable.nameEn) {
+                   <button type="button" (click)="useVariable(variable, formula)" class="suggestion-item">
+                     <span class="item-header">
+                       <span class="variable-name">{{ nameOf(variable) }}</span>
+                       <span class="module-badge">{{ 'datasheets.variable_module.' + variable.module.toLowerCase() | translate }}</span>
+                     </span>
+                     <span class="item-description">{{ 'datasheets.variable.' + variable.nameEn.toLowerCase() | translate }}</span>
+                   </button>
+                 }
+               </div>
+            </div>
+          }
+        </div>
+
+        <div class="grid-area">
+          <div class="spreadsheet-container">
+             <app-datasheet-grid
+               [readOnly]="!access.canEdit()"
+               [variables]="book.variables"
+               [cells]="book.sheet?.cells ?? null"
+               [snapshot]="book.sheet?.snapshot ?? null"
+               (selected)="cell.set($event); suggestions.set([])"
+               (edited)="changed()"
+             />
+          </div>
+
+          <!-- The panel formats cells and imports into them: a reader has nothing to do in it. -->
+          @if (access.canEdit()) {
+            <div class="sidebar-container" [hidden]="!panelOpen()">
+              <app-datasheet-sidebar [activeTab]="sidebarTab()" (imported)="insert($event)" (cellTypeChange)="grid()?.setCellType($event)" />
+            </div>
+          }
+        </div>
+
+        <!-- One sheet: a second tab and a «+» that did nothing implied a multi-sheet book that does
+             not exist (QA R3-A06). -->
+        <div class="footer">
+          <span class="tab-button active">{{ 'datasheets.sheet_numbered' | translate: { number: 1 } }}</span>
         </div>
       </div>
-
-      <!-- Formula Bar -->
-      <div class="formula-bar">
-        <div class="cell-address">{{ 'datasheets.formula' | translate }}</div>
-        <div class="separator"></div>
-        <div class="fx-icon">fx</div>
-        <input
-          type="text"
-          [(ngModel)]="formulaValue"
-          (input)="onFormulaInput($event)"
-          [placeholder]="'datasheets.formula_placeholder' | translate"
-        />
-
-        <!-- Autocomplete Menu -->
-        <div *ngIf="showSuggestions" class="autocomplete-menu">
-           <div class="menu-header">{{ 'datasheets.erp_variables' | translate }}</div>
-           <div class="suggestions-list">
-              <button
-                *ngFor="let suggestion of suggestions"
-                (click)="selectSuggestion(suggestion)"
-                class="suggestion-item"
-              >
-                <div class="item-header">
-                  <span class="variable-name">{{ suggestion.nameEn }}</span>
-                  <span class="module-badge">{{ suggestion.module }}</span>
-                </div>
-                <p class="item-description">{{ suggestion.descriptionEn }}</p>
-              </button>
-           </div>
-        </div>
-      </div>
-
-      <!-- Grid Area -->
-      <div class="grid-area">
-        <div class="spreadsheet-container">
-           <app-datasheet-grid></app-datasheet-grid>
-        </div>
-
-        <!-- Sidebar -->
-        <div class="sidebar-container">
-           <app-datasheet-sidebar [activeTab]="sidebarTab()" (importRequested)="onImportRequested($event)" (cellTypeChange)="grid.setCellType($event)"></app-datasheet-sidebar>
-        </div>
-      </div>
-
-      <!-- One sheet: a second tab and a «+» that did nothing implied a multi-sheet book that does
-           not exist (QA R3-A06). -->
-      <div class="footer">
-        <div class="tabs-container">
-           <span class="tab-button active">{{ 'datasheets.sheet_numbered' | translate: { number: 1 } }}</span>
-        </div>
-      </div>
-    </div>
-  `
+    }
+  `,
 })
 export class DatasheetEditorPage implements OnInit {
+  /** Whoever may only look at the book reads it: no name, cells or mode to change (V-06). */
+  protected readonly access = injectScreenAccess();
+  private readonly viewport = inject(ViewportService);
   private readonly notificationService = inject(NotificationService);
-  @ViewChild(DatasheetGridComponent) grid!: DatasheetGridComponent;
-
-  SaveIcon = Save;
-  RefreshIcon = RefreshCw;
-  DatabaseIcon = Database;
-  FileSpreadsheetIcon = FileSpreadsheet;
-
-  bookName = signal<string>('');
-  readonly sidebarTab = signal<'properties' | 'import'>('properties');
   private readonly translate = inject(TranslateService);
-  bookId: string | null = null;
-  isSnapshot = false;
-
-  formulaValue = '';
-  showSuggestions = false;
-  suggestions: any[] = [];
-  allVariables: any[] = [];
-
-  private route = inject(ActivatedRoute);
-
-  private variablesService = inject(DatasheetVariablesService);
-
+  private readonly locale = inject(LocaleStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly variablesService = inject(DatasheetVariablesService);
   /** Optional: also reachable through the router outlet, where there is no tab to rename. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
+  protected readonly grid = viewChild(DatasheetGridComponent);
 
-async ngOnInit(): Promise<void> {
-    this.bookId = this.route.snapshot.paramMap.get('id');
-    if (!this.bookId || this.bookId === 'new') {
-       this.bookName.set(this.translate.instant('datasheets.untitled_book'));
-    }
-    if (this.bookId && this.bookId !== 'new') {
-       const book = await firstValueFrom(this.variablesService.getBook(this.bookId));
-       this.bookName.set(book.name);
-       // The saved cells: a reopened book used to show an empty grid, as if nothing had been kept.
-       this.grid?.load(book.sheets?.[0]?.cells);
-       //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
-       this.tab?.setTitle(book.name);
-       this.isSnapshot = book.mode === 'snapshot';
-    }
-    this.allVariables = await firstValueFrom(this.variablesService.getVariables());
+  protected readonly SaveIcon = Save;
+  protected readonly RefreshIcon = RefreshCw;
+  protected readonly DatabaseIcon = Database;
+  protected readonly PanelIcon = PanelRight;
+  protected readonly FileSpreadsheetIcon = FileSpreadsheet;
+
+  protected readonly bookName = signal('');
+  protected readonly sidebarTab = signal<'properties' | 'import'>('properties');
+  /** Beside the sheet; on a phone it would cover it, so it opens when asked for. */
+  protected readonly panelOpen = linkedSignal(() => !this.viewport.compact());
+  protected readonly cell = signal<SelectedCell>({ address: 'A1', content: '' });
+  protected readonly suggestions = signal<ERPVariable[]>([]);
+  protected readonly saving = signal(false);
+
+  /** When the figures of a «snapshot» are from; `null` in a live book. */
+  protected readonly takenAt = signal<string | null>(null);
+
+  /**
+   * What the grid is built with: the figures it can use and the sheet it opens on. There is no editor
+   * until both are known, nor if they could not be read: the grid would be blank under the real
+   * book's id, and saving it would replace the person's cells with nothing.
+   */
+  protected readonly bookRead = refreshable(
+    () => {
+      const id = this.route.snapshot.paramMap.get('id');
+      return forkJoin({
+        variables: this.variablesService.getVariables(),
+        saved: id && id !== 'new' ? this.variablesService.getBook(id) : of(null),
+      });
+    },
+    {
+      failed: 'datasheets.load_failed',
+      answered: ({ saved }) => {
+        const sheet = saved?.sheets?.[0];
+        this.bookId = saved?.id;
+        this.sheetId = sheet?.id;
+        this.bookName.set(saved?.name ?? this.translate.instant('datasheets.untitled_book'));
+        //  La hoja se llama por su nombre, no por el UUID con el que se abrió la pestaña.
+        if (saved) this.tab?.setTitle(saved.name);
+        this.takenAt.set(saved?.mode === 'snapshot' ? (sheet?.snapshot?.takenAt ?? new Date().toISOString()) : null);
+      },
+    },
+  );
+  protected readonly book = computed(() => {
+    const read = this.bookRead.value();
+    return read && { variables: read.variables, sheet: read.saved?.sheets?.[0] ?? null };
+  });
+  private bookId: string | undefined;
+  private sheetId: string | undefined;
+
+  ngOnInit(): void {
+    if (this.access.canEdit()) this.tab?.registerSaveHandler(() => this.saveBook());
+    this.bookRead.load();
   }
 
-  toggleMode() {
-    this.isSnapshot = !this.isSnapshot;
+  /** A snapshot keeps the figures as they are now; going live asks for today's. */
+  protected toggleMode(): void {
+    this.changed();
+    if (!this.takenAt()) return this.takenAt.set(new Date().toISOString());
+    this.takenAt.set(null);
+    this.grid()?.refresh();
   }
 
-  onFormulaInput(event: any) {
-    const val = this.formulaValue;
-    if (val.startsWith('=')) {
-      const query = val.substring(1).toUpperCase();
-      this.suggestions = this.allVariables.filter(v =>
-        v.nameEn.toUpperCase().includes(query) || v.nameEs.toUpperCase().includes(query)
-      );
-      this.showSuggestions = this.suggestions.length > 0;
-    } else {
-      this.showSuggestions = false;
-    }
+  /** Today's figures. In a snapshot, they become the ones it keeps. */
+  protected refreshGrid(): void {
+    this.grid()?.refresh();
+    if (!this.takenAt()) return;
+    this.takenAt.set(new Date().toISOString());
+    this.changed();
   }
 
-  selectSuggestion(v: any) {
-    this.formulaValue = `=${v.nameEn}`; // Default to English name for consistency in storage
-    this.showSuggestions = false;
-    this.onImportRequested(this.formulaValue);
+  /** The imported rows go into the sheet: where the panel covers it, it steps aside to show them. */
+  protected insert(rows: Parameters<DatasheetGridComponent['insertRows']>[0]): void {
+    this.grid()?.insertRows(rows);
+    if (this.viewport.compact()) this.panelOpen.set(false);
   }
 
-  async saveBook() {
+  /** Closing the window asks before losing it. */
+  protected changed(): void {
+    if (this.access.canEdit()) this.tab?.markDirty();
+  }
+
+  protected readonly nameOf = (variable: ERPVariable): string => (this.locale.language() === 'es' ? variable.nameEs : variable.nameEn);
+
+  /** The figures whose name, in either language, holds the word being typed in a formula. */
+  protected suggestFor(text: string): void {
+    const word = /^=.*?([A-Za-z_]\w*)?$/.exec(text)?.[1]?.toUpperCase() ?? '';
+    const matches = (variable: ERPVariable) => variable.nameEn.includes(word) || variable.nameEs.includes(word);
+    this.suggestions.set(text === '=' || word ? (this.book()?.variables ?? []).filter(matches) : []);
+  }
+
+  /** Put the figure where its name was being typed. One that needs a parameter waits for it. */
+  protected useVariable(variable: ERPVariable, field: HTMLInputElement): void {
+    const parameters = variable.params?.length ? '("' : '()';
+    field.value = field.value.replace(/[A-Za-z_]\w*$/, '') + this.nameOf(variable) + parameters;
+    this.suggestions.set([]);
+    if (variable.params?.length) return field.focus();
+    this.write(field.value);
+  }
+
+  protected write(content: string): void {
+    if (!this.access.canEdit()) return;
+    this.suggestions.set([]);
+    this.grid()?.setContent(content);
+  }
+
+  /** `true` if it is kept, which is what the window asks before closing. */
+  protected async saveBook(): Promise<boolean> {
+    const grid = this.grid();
+    if (!grid || !this.access.canEdit() || this.saving()) return false;
+    this.saving.set(true);
+    const name = this.bookName().trim() || (this.translate.instant('datasheets.untitled_book') as string);
+    const takenAt = this.takenAt();
     try {
-      const saved = await firstValueFrom(this.variablesService.saveBook({
-         id: this.bookId && this.bookId !== 'new' ? this.bookId : undefined,
-         name: this.bookName().trim() || this.translate.instant('datasheets.untitled_book'),
-         mode: this.isSnapshot ? 'snapshot' : 'live',
-         sheets: [{ name: 'Sheet1', cells: this.grid.getCells() }]
-      }));
-      // A new book keeps its id, so the next save updates it instead of creating another.
-      if (saved?.id) this.bookId = saved.id;
-      this.tab?.setTitle(this.bookName());
+      const saved = await firstValueFrom(
+        this.variablesService.saveBook({
+          id: this.bookId,
+          name,
+          mode: takenAt ? 'snapshot' : 'live',
+          sheets: [
+            {
+              id: this.sheetId,
+              name: this.translate.instant('datasheets.sheet_numbered', { number: 1 }),
+              index: 0,
+              cells: grid.getCells(),
+              snapshot: takenAt ? { takenAt, values: grid.figuresNow() } : null,
+            },
+          ],
+        }),
+      );
+      const isNew = !this.bookId;
+      // They keep their ids, so the next save updates the book and its sheet instead of adding others.
+      this.bookId = saved.id;
+      this.sheetId = saved.sheets?.[0]?.id;
+      this.tab?.markClean();
+      // The window is the book's from now on: reloading it opens the book, not another blank sheet.
+      if (isNew) this.tab?.replaceRoute(`/datasheets/${saved.id}`, { title: name });
+      else this.tab?.setTitle(name);
       this.notificationService.showSuccess('dialog.notify.workbook_saved');
-    } catch {
-      this.notificationService.showError('datasheets.save_failed');
+      return true;
+    } catch (error) {
+      this.notificationService.showHttpError(error, 'datasheets.save_failed');
+      return false;
+    } finally {
+      this.saving.set(false);
     }
-  }
-
-  onImportRequested(formula: string) {
-    this.grid.setCellFormula(formula);
-    this.refreshGrid();
-  }
-
-  refreshGrid() {
-    this.grid.refreshData();
   }
 }

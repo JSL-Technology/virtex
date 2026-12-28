@@ -1,9 +1,11 @@
 import { Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
+import { SUBSCRIPTION_PAYMENT_FAILED, SUBSCRIPTION_PAYMENT_SUCCEEDED } from '../../saas/events/billing.events';
 import Stripe from 'stripe';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { BillingPeriod, SubscriptionStanding } from '@virtex/shared/types';
 import {
   BillingInvoice,
   BillingOverview,
@@ -16,30 +18,33 @@ import {
   WebhookResult,
 } from '../payment-gateway.port';
 import { STRIPE_CLIENT } from '../stripe/stripe.provider';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
-import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
-import { PlanChangeReason, SubscriptionStanding } from '../../saas/plan-change';
-import { RegistrationPaymentCompletedEvent } from '../events/registration-payment-completed.event';
+import { SAAS_PLANS } from '../../saas/saas.config';
+import { PlanChangeReason } from '../../saas/plan-change';
+import { PaidSignupRegistry } from '../../contracts/registration/paid-signup.contract';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
-import type { BillingPeriod } from '../../saas/enums/billing-period.enum';
 import { knownMarket } from '../../markets';
 import { BillingStateService, type SubscriptionSnapshot } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { fromBilledUnits, unitsPerOne } from '../../saas/contracts/billed-units';
 
 /** What a webhook leaves to do once its transaction has committed, and only then. */
 interface AfterCommit {
   /** Organizations whose cached entitlement is stale. */
   stale: Set<string>;
-  /** Notifications about a change that was actually recorded. */
-  events: Array<{ name: string; payload: object }>;
+  /** Who is told of a change that was actually recorded. */
+  announcements: Array<() => void>;
 }
 
 /** The id of a Stripe reference, whether it arrived expanded or as a bare id. */
 const idOf = (reference: string | { id: string } | null | undefined): string | null =>
   typeof reference === 'string' ? reference : reference?.id ?? null;
+
+/** Stripe could not be reached, failed on its side, or asked to slow down. */
+const UNANSWERED = [Stripe.errors.StripeConnectionError, Stripe.errors.StripeAPIError, Stripe.errors.StripeRateLimitError] as const;
 
 @Injectable()
 export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
@@ -49,11 +54,12 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     // `null` when STRIPE_SECRET_KEY is not set; every method that needs it goes through `ensureStripe`.
     @Inject(STRIPE_CLIENT) private readonly stripe: Stripe | null,
     @InjectRepository(Organization) private readonly organizationRepository: Repository<Organization>,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly dataSource: DataSource,
     private readonly saasService: SaasService,
     private readonly billingState: BillingStateService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly paidSignups: PaidSignupRegistry,
   ) {}
 
   priceIdFor(
@@ -99,8 +105,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Price is monthly-only and the catalogue says so — but where it exists, its amounts must
       // agree with ours exactly as the monthly ones do.
       const periods: Array<{ label: string; priceId?: string; amounts: Readonly<Record<string, number>>; required: boolean }> = [
-        { label: 'monthly', priceId: this.configService.get<string>(plan.monthlyPriceIdVar), amounts: plan.monthlyPrices, required: true },
-        { label: 'annual', priceId: this.configService.get<string>(plan.annualPriceIdVar), amounts: plan.annualPrices, required: false },
+        { label: 'monthly', priceId: this.config.get(plan.monthlyPriceIdVar), amounts: plan.monthlyPrices, required: true },
+        { label: 'annual', priceId: this.config.get(plan.annualPriceIdVar), amounts: plan.annualPrices, required: false },
       ];
 
       for (const period of periods) {
@@ -141,9 +147,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
             continue;
           }
           if (actual !== expected) {
-            const factor = minorUnitFactor(currency);
             problems.push(
-              `${plan.slug}/${period.label}/${currency}: we display ${expected / factor} but Stripe charges ${actual / factor}`,
+              `${plan.slug}/${period.label}/${currency}: we display ${fromBilledUnits(expected, currency)} but Stripe charges ${fromBilledUnits(actual, currency)}`,
             );
           }
         }
@@ -159,7 +164,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     // The project's allow-list: a price catalogue that disagrees with Stripe is fatal in every
     // real deployment, not only in one spelled `production`. Charging the wrong amount is not a
     // staging-only problem.
-    if (!isDevLikeEnvironment()) {
+    if (!this.config.devLike) {
       this.logger.error({ event: 'price_catalog_mismatch' }, summary);
       throw new Error(`FATAL: ${summary}`);
     }
@@ -206,7 +211,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * Stripe Tax is a property of the Stripe ACCOUNT (a registered origin address + activated
    * Stripe Tax), not of this code. Where that setup is absent — every local run by default —
    * `automatic_tax` makes Stripe reject the ENTIRE checkout ("You must have a valid head office
-   * address…"). The flag defaults on in production and off in development (see env.validation.ts).
+   * address…"). The flag defaults on in production and off in development (`STRIPE_TAX_ENABLED`).
    *
    * Selling software to a Mexican or Colombian company obliges US to issue that company a
    * compliant invoice with its tax identifier on it — our own compliance, not the customer's.
@@ -215,7 +220,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * keeps the address and the tax id collected only when told to update it.
    */
   private taxCollection(existingCustomer: boolean): Partial<Stripe.Checkout.SessionCreateParams> {
-    if (this.configService.get<boolean>('STRIPE_TAX_ENABLED') !== true) return {};
+    if (!this.config.get('STRIPE_TAX_ENABLED')) return {};
     return {
       automatic_tax: { enabled: true },
       tax_id_collection: { enabled: true },
@@ -274,7 +279,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new ConflictError('payment.subscription_bills_no_plan');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await this.answerTo(stripe.billingPortal.sessions.create({
       customer,
       return_url: request.cancelUrl,
       flow_data: {
@@ -285,7 +290,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         },
         after_completion: { type: 'redirect', redirect: { return_url: request.planChangedUrl } },
       },
-    });
+    }));
     return { flow: 'subscription_update', url: session.url };
   }
 
@@ -296,11 +301,11 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   ): Promise<PlanChangeStart> {
     let customerId = organization.externalCustomerId;
     if (!customerId) {
-      const customer = await stripe.customers.create({
+      const customer = await this.answerTo(stripe.customers.create({
         email: request.userEmail,
         name: organization.legalName,
         metadata: { organizationId: organization.id },
-      });
+      }));
       customerId = customer.id;
       // Kept on the subscription the checkout will complete: the organization's, not the company's.
       const created = customerId;
@@ -316,7 +321,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
     const metadata = { organizationId: organization.id, planSlug: plan.slug, initiatedBy: request.actorUserId };
     const methods = this.paymentMethodsFor(organization.country);
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await this.answerTo(stripe.checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
       ...(methods ? { payment_method_types: methods } : {}),
@@ -329,7 +334,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       ...this.taxCollection(true),
       subscription_data: { metadata },
       metadata,
-    });
+    }));
 
     if (!session.url) {
       throw new BadRequestError('payment.failed_create_stripe_session_url');
@@ -358,7 +363,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
 
     const methods = this.paymentMethodsFor(dto.countryCode);
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await this.answerTo(stripe.checkout.sessions.create({
       mode: 'subscription',
       // Omitted entirely when the market has no explicit list, so Stripe offers whatever the
       // account has enabled for that currency and country. Pinning `['card']` excluded PIX,
@@ -381,7 +386,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         metadata,
       },
       metadata,
-    });
+    }));
 
     if (!session.url) {
       throw new BadRequestError('payment.failed_create_stripe_session_url');
@@ -395,11 +400,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * returns from Stripe (so signup works even if the webhook is delayed).
    */
   async getCheckoutSession(sessionId: string): Promise<CheckoutSessionInfo> {
-    const stripe = this.ensureStripe();
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ['subscription'],
-    });
+    const session = await this.retrieveCheckout(sessionId);
 
     const subscription = (session.subscription && typeof session.subscription !== 'string')
       ? (session.subscription as Stripe.Subscription)
@@ -424,9 +425,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    * plan. Idempotent — safe to call alongside the webhook.
    */
   async confirmOrganizationCheckout(organizationId: string, sessionId: string): Promise<BillingOverview> {
-    const stripe = this.ensureStripe();
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ['subscription'] });
+    const session = await this.retrieveCheckout(sessionId);
 
     // Security: only reconcile sessions that were created FOR this org — fail closed.
     //
@@ -449,34 +448,36 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new BadRequestError('payment.payment_session_does_not_belong_organization');
     }
 
+    // Coming back is not having paid: the person can press «back» on the payment page, and some
+    // means settle days later. It answered with the company's overview all the same, and the screen
+    // read it as «payment complete».
     const settled = session.status === 'complete' &&
       (session.payment_status === 'paid' || session.payment_status === 'no_payment_required');
+    if (!settled) throw new ConflictError('payment.checkout_not_settled');
 
-    if (settled) {
-      const subscriptionId = idOf(session.subscription as string | Stripe.Subscription | null);
-      const subscription =
-        session.subscription && typeof session.subscription !== 'string'
-          ? (session.subscription as Stripe.Subscription)
-          : subscriptionId
-            ? await this.retrieveSubscription(subscriptionId)
-            : null;
-      if (!subscription) {
-        this.logger.error(
-          { event: 'checkout_confirm_without_subscription', organizationId, sessionId },
-          '[BILLING] A settled subscription checkout carried no subscription.',
-        );
-        return this.getBillingOverview(organizationId);
-      }
-
-      const snapshot = await this.snapshotOf(subscription);
-      const stale = await this.dataSource.transaction(async (manager) =>
-        this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
-          reason: PlanChangeReason.CHECKOUT,
-          changedBy: session.metadata?.initiatedBy ?? null,
-        }),
+    const subscriptionId = idOf(session.subscription as string | Stripe.Subscription | null);
+    const subscription =
+      session.subscription && typeof session.subscription !== 'string'
+        ? (session.subscription as Stripe.Subscription)
+        : subscriptionId
+          ? await this.retrieveSubscription(subscriptionId)
+          : null;
+    if (!subscription) {
+      this.logger.error(
+        { event: 'checkout_confirm_without_subscription', organizationId, sessionId },
+        '[BILLING] A settled subscription checkout carried no subscription.',
       );
-      await this.invalidate(stale);
+      throw new ConflictError('payment.checkout_not_settled');
     }
+
+    const snapshot = await this.snapshotOf(subscription);
+    const stale = await this.dataSource.transaction(async (manager) =>
+      this.billingState.record(manager, await this.billingState.subscriptionFor(manager, organizationId), snapshot, {
+        reason: PlanChangeReason.CHECKOUT,
+        changedBy: session.metadata?.initiatedBy ?? null,
+      }),
+    );
+    await this.invalidate(stale);
 
     return this.getBillingOverview(organizationId);
   }
@@ -657,19 +658,23 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         limit,
       });
 
-      return invoices.data.map((inv) => ({
-        id: inv.id,
-        number: inv.number ?? null,
-        date: new Date(inv.created * 1000).toISOString(),
-        // Stripe's own line description, or nothing: the screen words a missing one in the
-        // reader's language. It used to be filled in here, in Spanish, for every reader.
-        description: inv.lines?.data?.[0]?.description || null,
-        amount: inv.amount_paid ?? inv.amount_due ?? 0,
-        currency: (inv.currency || 'usd').toUpperCase(),
-        status: inv.status || 'unknown',
-        pdfUrl: inv.invoice_pdf ?? null,
-        hostedUrl: inv.hosted_invoice_url ?? null,
-      }));
+      return invoices.data.map((inv) => {
+        const currency = (inv.currency || 'usd').toUpperCase();
+        return {
+          id: inv.id,
+          number: inv.number ?? null,
+          date: new Date(inv.created * 1000).toISOString(),
+          // Stripe's own line description, or nothing: the screen words a missing one in the
+          // reader's language. It used to be filled in here, in Spanish, for every reader.
+          description: inv.lines?.data?.[0]?.description || null,
+          amount: inv.amount_paid ?? inv.amount_due ?? 0,
+          currency,
+          minorUnits: unitsPerOne(currency),
+          status: inv.status || 'unknown',
+          pdfUrl: inv.invoice_pdf ?? null,
+          hostedUrl: inv.hosted_invoice_url ?? null,
+        };
+      });
     } catch (e) {
       this.logger.warn(`Failed to fetch invoices for org ${organizationId}: ${(e as Error).message}`);
       return [];
@@ -687,17 +692,17 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       throw new BadRequestError('payment.no_active_subscription_manage');
     }
 
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await this.answerTo(stripe.billingPortal.sessions.create({
       customer: organization.externalCustomerId,
       return_url: returnUrl,
-    });
+    }));
 
     return { url: session.url };
   }
 
   async handleWebhook(payload: Buffer, signature: string): Promise<WebhookResult> {
       const stripe = this.ensureStripe();
-      const webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET');
+      const webhookSecret = this.config.get('STRIPE_WEBHOOK_SECRET');
       if (!webhookSecret) {
         this.logger.error('Stripe webhook secret is not configured (missing STRIPE_WEBHOOK_SECRET).');
         throw new ServiceUnavailableError('payment.webhook_not_configured');
@@ -717,7 +722,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       // Stripe does not deliver events in order, and an older payload applied after a newer one
       // would put back a status, a period or a plan the customer has already left.
       const subscription = await this.subscriptionBehind(event);
-      const after: AfterCommit = { stale: new Set(), events: [] };
+      const after: AfterCommit = { stale: new Set(), announcements: [] };
 
       await this.dataSource.transaction(async (manager) => {
         // Claim the event before doing anything with it. Two deliveries of one event used to both
@@ -797,20 +802,16 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
       return;
     }
 
-    // Payment-first signup: no organization exists yet. The auth side materializes the account
-    // from the pending registration, and it is awaited here, before this transaction records the
-    // event: if the account cannot be created the event is not marked processed and Stripe
-    // delivers it again. Idempotent there.
+    // Payment-first signup: no organization exists yet. Identity ends the signup — an account, or
+    // the money back — before this transaction records the event. While it can do neither it throws,
+    // the event is not marked processed and Stripe delivers it again. Idempotent there.
     if (metadata['pendingRegistrationId']) {
-      await this.eventEmitter.emitAsync(
-        'registration.payment_completed',
-        new RegistrationPaymentCompletedEvent(metadata['pendingRegistrationId'], {
-          customerId,
-          subscriptionId: subscription.id,
-          status: subscription.status,
-          currentPeriodEnd: this.periodEndOf(subscription),
-        }),
-      );
+      await this.paidSignups.settle(metadata['pendingRegistrationId'], {
+        customerId,
+        subscriptionId: subscription.id,
+        status: subscription.status,
+        currentPeriodEnd: this.periodEndOf(subscription),
+      });
       return;
     }
 
@@ -895,29 +896,20 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
 
     for (const payerId of await this.billingState.companiesOn(manager, billed)) {
       if (await this.billingState.billingParentOf(manager, payerId)) continue;
-      after.events.push(
+      after.announcements.push(() =>
         type === 'invoice.payment_failed'
-          ? {
-              name: 'billing.payment_failed',
-              payload: {
-                organizationId: payerId,
-                invoiceId: invoice.id,
-                amountDue: invoice.amount_due,
-                currency: invoice.currency,
-                attemptCount: invoice.attempt_count ?? 0,
-                nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
-                gracePeriodEnd: billed.gracePeriodEnd,
-              },
-            }
-          : {
-              name: 'billing.payment_succeeded',
-              payload: {
-                organizationId: payerId,
-                invoiceId: invoice.id,
-                amountPaid: invoice.amount_paid,
-                currency: invoice.currency,
-              },
-            },
+          ? announce(this.eventEmitter, SUBSCRIPTION_PAYMENT_FAILED, {
+              organizationId: payerId,
+              amountDue: invoice.amount_due,
+              currency: invoice.currency,
+              nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
+              gracePeriodEnd: billed.gracePeriodEnd ?? null,
+            })
+          : announce(this.eventEmitter, SUBSCRIPTION_PAYMENT_SUCCEEDED, {
+              organizationId: payerId,
+              amountPaid: invoice.amount_paid,
+              currency: invoice.currency,
+            }),
       );
     }
   }
@@ -932,7 +924,7 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
    */
   private async runAfterCommit(after: AfterCommit): Promise<void> {
     await this.invalidate([...after.stale]);
-    for (const { name, payload } of after.events) this.eventEmitter.emit(name, payload);
+    for (const tell of after.announcements) tell();
   }
 
   private async invalidate(organizationIds: readonly string[]): Promise<void> {
@@ -951,7 +943,32 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
   /** The subscription by id, or `null` when there is none to read. */
   private async retrieveSubscription(subscriptionId: string | null): Promise<Stripe.Subscription | null> {
     if (!subscriptionId) return null;
-    return this.ensureStripe().subscriptions.retrieve(subscriptionId);
+    return this.answerTo(this.ensureStripe().subscriptions.retrieve(subscriptionId));
+  }
+
+  /** A checkout by the id the browser brought back: anything can be written there. */
+  private async retrieveCheckout(sessionId: string): Promise<Stripe.Checkout.Session> {
+    const asked = this.ensureStripe().checkout.sessions.retrieve(sessionId, { expand: ['subscription'] });
+    return this.answerTo(asked).catch((error: unknown) => {
+      if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === 'resource_missing') {
+        throw new BadRequestError('payment.payment_session_not_found');
+      }
+      throw error;
+    });
+  }
+
+  /**
+   * What Stripe answers, or a 503 that says it did not.
+   *
+   * A provider that is down, slow or over its limit is not a fault of this product: it is worth
+   * trying again, and the person is told so. It used to come out as «internal error» (500).
+   */
+  private answerTo<T>(asked: Promise<T>): Promise<T> {
+    return asked.catch((error: unknown) => {
+      if (!UNANSWERED.some((kind) => error instanceof kind)) throw error;
+      this.logger.error({ event: 'payment_provider_unanswered' }, `[BILLING] Stripe did not answer: ${(error as Error).message}`);
+      throw new ServiceUnavailableError('payment.provider_unreachable');
+    });
   }
 
   /** Stripe's view of a subscription, in the shape every adapter records. */

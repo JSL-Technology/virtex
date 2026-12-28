@@ -1,11 +1,12 @@
-import { composeKey } from '@virtex/shared/types';
+import { comparable } from '@virtex/shared/formats';
+import { composeKey, WorkflowNodeTypeValue } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FFlowModule } from '@foblex/flow';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { ChevronDown, LucideAngularModule, Rows3, Search, X } from 'lucide-angular';
+import { type LucideIconData, ChevronDown, LucideAngularModule, Rows3, Search, X } from 'lucide-angular';
 import { NODE_ICONS, nodeTypeKey } from '../data/workflow-labels';
-import { WorkflowGraphNode, WorkflowNodeType } from '../data/workflow.service';
+import { WorkflowGraphNode } from '../data/workflow.service';
 import { DesignerCatalogs } from './designer-catalogs';
 
 export type PaletteCategory = 'people' | 'logic' | 'automation' | 'flow' | 'structure';
@@ -15,11 +16,11 @@ export interface PaletteItem {
   id: string;
   category: PaletteCategory;
   kind: 'node' | 'lane';
-  type?: WorkflowNodeType;
+  type?: WorkflowNodeTypeValue;
   preset?: Partial<WorkflowGraphNode>;
   label: string;
   description: string;
-  icon: unknown;
+  icon: LucideIconData;
 }
 
 const CATEGORY_ORDER: PaletteCategory[] = ['people', 'logic', 'automation', 'flow', 'structure'];
@@ -51,7 +52,7 @@ const CATEGORY_ORDER: PaletteCategory[] = ['people', 'logic', 'automation', 'flo
 
     <div class="pal__groups">
       @for (group of groups(); track group.category) {
-        <section class="pal__group">
+        <section>
           <button type="button" class="pal__group-head" [attr.aria-expanded]="!collapsed().has(group.category)" (click)="toggle(group.category)">
             <span>{{ categoryKey(group.category) | translate }}</span>
             <lucide-icon [img]="ChevronIcon" [size]="14" [class.pal__chevron--closed]="collapsed().has(group.category)" />
@@ -108,7 +109,7 @@ export class DesignerPaletteComponent {
 
   readonly items = computed<PaletteItem[]>(() => {
     const t = (key: string) => this.translate.instant(key);
-    const node = (type: WorkflowNodeType, category: PaletteCategory): PaletteItem => ({
+    const node = (type: WorkflowNodeTypeValue, category: PaletteCategory): PaletteItem => ({
       id: `node:${type}`,
       category,
       kind: 'node',
@@ -146,8 +147,8 @@ export class DesignerPaletteComponent {
   });
 
   readonly groups = computed(() => {
-    const q = normalize(this.query());
-    const visible = q ? this.items().filter((item) => normalize(`${item.label} ${item.description}`).includes(q)) : this.items();
+    const q = comparable(this.query());
+    const visible = q ? this.items().filter((item) => comparable(`${item.label} ${item.description}`).includes(q)) : this.items();
     return CATEGORY_ORDER.map((category) => ({ category, items: visible.filter((item) => item.category === category) })).filter((g) => g.items.length);
   });
 
@@ -163,8 +164,4 @@ export class DesignerPaletteComponent {
       return next;
     });
   }
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

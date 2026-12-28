@@ -1,14 +1,12 @@
 import { SettingsActionsDirective } from '../shell';
 import { RoleNamePipe } from '../../../shared/pipes/role-name.pipe';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, FormArray, FormControl } from '@angular/forms';
-import { DialogService } from '../../../core/services/dialog.service';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 // ✅ CORREGIDO: Se importa el ícono 'X' que se usará como CloseIcon.
 import { LucideAngularModule, Plus, Edit, Trash, Copy, X } from 'lucide-angular';
 
-import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   RolesService,
@@ -17,11 +15,13 @@ import {
   UpdateRoleDto,
   PermissionGroupContract,
 } from '../../../core/api/roles.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../shared/components/badge';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 
 
@@ -39,22 +39,25 @@ import { VxBadgeComponent } from '../../../shared/components/badge';
   styleUrls: ['./roles.page.scss'],
 })
 export class RolesManagementPage implements OnInit {
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly fb = inject(FormBuilder);
   private readonly rolesService = inject(RolesService);
   private readonly notificationService = inject(NotificationService);
-  private readonly translate = inject(TranslateService);
 
   /** Iconos */
   protected readonly PlusIcon = Plus;
   protected readonly EditIcon = Edit;
   protected readonly TrashIcon = Trash;
   protected readonly CloneIcon = Copy;
-  protected readonly CloseIcon = X; // ✅ CORREGIDO: Se define la propiedad para el ícono de cerrar.
+  protected readonly CloseIcon = X;  protected readonly rolesRead = refreshable(() => this.rolesService.getRoles(), { failed: 'settings.roles.errors.load_roles' });
+ // ✅ CORREGIDO: Se define la propiedad para el ícono de cerrar.
 
   /** Estado */
-  readonly roles = signal<Role[]>([]);
-  readonly permissionGroups = signal<PermissionGroupContract[]>([]);
+  readonly roles = computed<Role[]>(() => this.rolesRead.value() ?? []);
+  protected readonly permissionGroupsRead = refreshable(() => this.rolesService.getAvailablePermissions(), {
+    failed: 'settings.roles.errors.load_permissions',
+  });
+  readonly permissionGroups = computed<PermissionGroupContract[]>(() => this.permissionGroupsRead.value() ?? []);
   readonly isModalOpen = signal(false);
   readonly editingRole = signal<Role | null>(null);
 
@@ -66,32 +69,8 @@ export class RolesManagementPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.loadRoles();
-    this.loadPermissions();
-  }
-
-  /** Cargar lista de roles */
-  private loadRoles(): void {
-    this.rolesService.getRoles().subscribe({
-      next: (roles: Role[]) => this.roles.set(roles),
-      error: () =>
-        this.notificationService.showError('settings.roles.errors.load_roles'),
-    });
-  }
-
-  /**
-   * Load the permission catalogue.
-   *
-   * The grouping and the names come from the server as keys. This used to derive them by
-   * splitting the slug on its colon and capitalising the first letter, which is how the screen
-   * that governs access to the ledger came to show a group called "Journal_entries" with a
-   * checkbox called "view".
-   */
-  private loadPermissions(): void {
-    this.rolesService.getAvailablePermissions().subscribe({
-      next: (groups) => this.permissionGroups.set(groups),
-      error: () => this.notificationService.showError('settings.roles.errors.load_permissions'),
-    });
+    this.rolesRead.load();
+    this.permissionGroupsRead.load();
   }
 
   /** Abre modal para crear o editar */
@@ -117,10 +96,10 @@ export class RolesManagementPage implements OnInit {
 
   /** Clona un rol existente */
   cloneRole(role: Role): void {
-    this.rolesService.cloneRole(role.id).subscribe({
+    this.rolesService.cloneRole(role).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_name_cloned_successfully', { name: role.name });
-        this.loadRoles();
+        this.rolesRead.load();
       },
       error: (err: unknown) =>
         this.notificationService.showHttpError(err, 'errors.clone_role'),
@@ -168,7 +147,7 @@ export class RolesManagementPage implements OnInit {
     request.subscribe({
       next: () => {
         this.notificationService.showSuccess(editing ? 'settings.roles.role_updated_successfully' : 'settings.roles.role_created_successfully');
-        this.loadRoles();
+        this.rolesRead.load();
         this.closeModal();
       },
       error: (err: unknown) =>
@@ -179,19 +158,13 @@ export class RolesManagementPage implements OnInit {
   /** Eliminar un rol */
   async deleteRole(role: Role): Promise<void> {
     if (role.isSystemRole) return;
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_role.title',
-      message: 'dialog.delete_role.message',
-      messageParams: { name: role.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_role', { name: role.name });
+    if (!consent) return;
 
-    this.rolesService.deleteRole(role.id).subscribe({
+    this.rolesService.deleteRole(role, consent).subscribe({
       next: () => {
         this.notificationService.showSuccess('settings.roles.role_deleted_successfully');
-        this.loadRoles();
+        this.rolesRead.load();
       },
       // The server's reason — a role still assigned to people says so, and to whom.
       error: (err: unknown) => this.notificationService.showHttpError(err, 'errors.delete_role'),

@@ -1,8 +1,10 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { GoodsReceiptStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { PurchaseOrder } from './purchase-order.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
+import type { MovedLot } from '../../inventory/contracts/stock-lots.contract';
 
 /** One line of a delivery, as it was valued when it arrived. */
 export interface PurchaseOrderReceiptLine {
@@ -12,16 +14,22 @@ export interface PurchaseOrderReceiptLine {
   quantity: number;
   /** Unit cost in the books' currency: the agreed price converted at the order's rate. */
   unitCost: number;
+  /** The order line's unit, which `quantity` and `unitCost` are in (INV-14). */
+  unitOfMeasure?: string;
+  /**
+   * Stock units in one unit of `quantity`, as the order line froze it (INV-14). Absent on receipts
+   * recorded before units converted, which moved one-for-one: 1.
+   */
+  stockFactor?: number;
   /** Whether stock moved: false for a service line or a line with no catalogue product. */
   stocked: boolean;
   /** How much of it went back to the supplier (CMP-15). Absent on receipts with no return. */
   returnedQuantity?: number;
-}
-
-export enum GoodsReceiptStatus {
-  POSTED = 'POSTED',
-  /** Undone: the stock went back out and the entry was reversed. The row and its number stay. */
-  VOID = 'VOID',
+  /**
+   * The lots or serial numbers that arrived, in stock units, as the stock ledger recorded them
+   * (V4). Absent for a product without lots.
+   */
+  lots?: MovedLot[];
 }
 
 /**

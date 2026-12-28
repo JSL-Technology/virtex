@@ -1,8 +1,10 @@
 import { EntityManager } from 'typeorm';
+import { isMassUnit, ProductKind, ProductStatus, TrackingMethod } from '@virtex/shared/types';
 import type { ProductPicturesPort } from './product-pictures.contract';
-import { Product, ProductKind, ProductStatus } from '../entities/product.entity';
+import { Product } from '../entities/product.entity';
 import { marketExcise } from '../../markets';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { standardSalesTaxRate } from '../../taxes/contracts/document-tax-rates.contract';
 
 /**
  * What a sales channel needs to know to price one line: the catalogue's own answer, never the
@@ -64,48 +66,13 @@ export function productBearsExcise(
 }
 
 /**
- * The tenant's standard consumption-tax rate today, as a fraction (ITBIS 18 % in the Dominican
- * Republic, IVA 16 % in Mexico). Zero where none is set up.
- *
- * It was `MAX(rate)` of the tenant's list (audit 2026-11-07, FAC-TX-02), so registering any higher
- * rate — a luxury or excise rate — silently became the default tax of every taxed product. It is now
- * the country's GENERAL rate in force today, from `statutory_tax_rates` (the row whose code is the
- * general or basic rate). Only a market with no national table (the United States, Brazil) falls
- * back to the tenant's own highest percentage rate in force, since there the tenant's list is all
- * there is.
- */
-export async function standardSalesTaxRate(
-  manager: EntityManager,
-  organizationId: string,
-): Promise<number> {
-  const rows: Array<{ rate: string | number | null }> = await manager.query(
-    `WITH org AS (SELECT "country" FROM "organizations" WHERE "id" = $1),
-          national AS (
-            SELECT s."rate" FROM "statutory_tax_rates" s, org
-             WHERE s."country_code" = UPPER(org."country")
-               AND (s."tax_code" LIKE '%\\_GENERAL' OR s."tax_code" LIKE '%\\_BASIC')
-               AND s."effective_from" <= CURRENT_DATE AND (s."effective_to" IS NULL OR s."effective_to" >= CURRENT_DATE)
-             LIMIT 1),
-          own AS (
-            SELECT MAX(t."rate") AS "rate" FROM "taxes" t
-             WHERE t."organization_id" = $1 AND t."type" = 'Porcentaje'
-               AND (t."effective_from" IS NULL OR t."effective_from" <= CURRENT_DATE)
-               AND (t."effective_to" IS NULL OR t."effective_to" >= CURRENT_DATE))
-     SELECT COALESCE((SELECT "rate" FROM national), (SELECT "rate" FROM own)) AS "rate"`,
-    [organizationId],
-  );
-  const percent = Number(rows[0]?.rate ?? 0);
-  return Number.isFinite(percent) && percent > 0 ? percent / 100 : 0;
-}
-
-/**
  * The rate a product is taxed at — ONE rule for every channel (QA C-08).
  *
- * `TAXED` with its own rate uses it; `TAXED` with no rate (every product created before the form
- * asked for one — the column defaulted to 0) uses the tenant's standard rate, because "taxed at
- * zero" is what the ZERO_RATED treatment is for and cannot be what a taxed product means. Any other
- * treatment is untaxed. The till and the server used to disagree exactly here: the till applied
- * 18 %, the server 0 %, and every sale was refused as "totals changed".
+ * `TAXED` with its own rate uses it: a good with a rate of its own, the reduced one. `TAXED` with
+ * none follows the company's standard rate of the date, so the day the law changes it every product
+ * changes with it; storing that rate in each product left the whole catalogue with the old one. Any
+ * other treatment is untaxed. The till and the server used to disagree exactly here: the till
+ * applied 18 %, the server 0 %, and every sale was refused as "totals changed".
  */
 export function effectiveProductTaxRate(
   product: Pick<Product, 'taxTreatment' | 'taxRate'>,
@@ -137,6 +104,18 @@ export interface SellableCatalogueItem {
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  /**
+   * How the warehouse follows it (V4). A till sells a lot product without asking — the server takes
+   * the lot that expires first — but a serial product only with the serial scanned, one per unit.
+   */
+  trackingMethod: TrackingMethod;
+  /** Its code in the shop's scales, read back from a scale label (V6); null when it has none. */
+  scalePlu: string | null;
+  /**
+   * Whether it is sold by weight — its unit is a weight (`isMassUnit`) — so the till takes a
+   * fractional quantity from the scale or the label instead of counting units (V6).
+   */
+  weighed: boolean;
 }
 
 /** The most a till downloads at once. A shop with more than this sells by search and barcode. */
@@ -183,6 +162,9 @@ export async function listSellableCatalogue(
     imageUrl: imageUrls.get(product.id) ?? null,
     categoryId: product.categoryId ?? null,
     categoryName: product.category?.name ?? null,
+    trackingMethod: product.trackingMethod,
+    scalePlu: product.scalePlu ?? null,
+    weighed: isMassUnit(product.unitOfMeasure),
   }));
 }
 

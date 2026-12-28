@@ -78,7 +78,6 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
       saas as never,
       {} as never,
       membership as never,
-      {} as never,
       controlPlane,
       subscriptions,
     );
@@ -113,6 +112,20 @@ describeWithDb('OrganizationsService.linkSubsidiary', () => {
     const stranger = await organization('Desconocida');
     await expect(service.linkSubsidiary(parent, { organizationId: stranger, ownership: 100 }, member)).rejects.toMatchObject({
       messageKey: 'organizations.subsidiary_not_found',
+    });
+  });
+
+  it('knows an administrator by what they may do there, not by the name of a role', async () => {
+    const parent = await organization('Matriz');
+    const foreign = await organization('Ajena');
+    const named = await person([{ organizationId: parent, admin: true }, { organizationId: foreign, admin: true }]);
+    await ds.query(`UPDATE roles SET permissions = 'invoices:view' WHERE organization_id = $1`, [foreign]);
+    await expect(service.linkSubsidiary(parent, { organizationId: foreign, ownership: 100 }, named)).rejects.toMatchObject({
+      messageKey: 'organizations.subsidiary_not_found',
+    });
+    await ds.query(`UPDATE roles SET name = 'Gerencia', permissions = 'users:edit,roles:edit,settings:*' WHERE organization_id = $1`, [foreign]);
+    await expect(service.linkSubsidiary(parent, { organizationId: foreign, ownership: 100 }, named)).resolves.toMatchObject({
+      subsidiaryOrganizationId: foreign,
     });
   });
 

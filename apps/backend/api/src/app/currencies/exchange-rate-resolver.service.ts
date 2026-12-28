@@ -3,7 +3,6 @@ import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import {
   ExchangeRates,
-  ExchangeRateType,
   type ConvertedAmount,
   type ResolvedRate,
 } from '../contracts/exchange-rates/exchange-rates.contract';
@@ -20,9 +19,9 @@ type Quote = Pick<ExchangeRate, 'rate' | 'rateType' | 'source'> & { date: Date |
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { BadRequestError } from '../i18n/localized.exception';
 import { addNotice } from '../i18n/request-notices';
-import { convert, roundAmount } from '../common/money';
-import { toIsoDate } from '../common/dates';
-import { differenceInCalendarDays } from 'date-fns';
+import { convert, roundExchangeRate } from '../common/money';
+import { toIsoDate, daysBetween } from '../common/dates';
+import { ExchangeRateType } from '@virtex/shared/types';
 
 /** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
 export type { ResolvedRate };
@@ -254,10 +253,7 @@ export class ExchangeRateResolver implements ExchangeRates {
     );
 
     const maxAgeDays = settings?.fxRateMaxAgeDays ?? DEFAULT_MAX_QUOTE_AGE_DAYS;
-    const ageDays = differenceInCalendarDays(
-      new Date(`${date}T00:00:00.000Z`),
-      new Date(`${resolved.quotedOn}T00:00:00.000Z`),
-    );
+    const ageDays = daysBetween(resolved.quotedOn, date);
     if (ageDays > maxAgeDays) {
       throw new BadRequestError('currencies.from_quote_from_quoted_age_days', {
         from: resolved.from,
@@ -281,8 +277,8 @@ export class ExchangeRateResolver implements ExchangeRates {
     const deviation = Math.abs(requestedRate - resolved.rate) / resolved.rate;
     if (deviation > tolerance) {
       throw new BadRequestError('currencies.stated_rate_requested_deviates_too_far', {
-        requested: roundAmount(requestedRate, 6),
-        resolved: roundAmount(resolved.rate, 6),
+        requested: roundExchangeRate(requestedRate),
+        resolved: roundExchangeRate(resolved.rate),
         tolerance,
         source: resolved.source,
         quotedOn: resolved.quotedOn,
@@ -309,7 +305,7 @@ export class ExchangeRateResolver implements ExchangeRates {
       // Six decimals, matching the column. `convert` above uses the unrounded rate, so the amount
       // and the stored rate can disagree in the last cent for a large conversion; storing the rate
       // the amount was actually computed with is the only way they agree.
-      rate: roundAmount(resolved.rate, 6),
+      rate: roundExchangeRate(resolved.rate),
       resolved,
     };
   }

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type Anthropic from '@anthropic-ai/sdk';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
@@ -8,16 +8,15 @@ import {
   ProductMatch,
 } from '../../inventory/contracts/product-catalog.contract';
 import type { InspectedFile } from '../../common/uploads/upload-inspector';
-import { checkGtin, GtinCheck } from './gtin';
+import { checkGtin } from './gtin';
 import { BarcodeLookupService, ExternalProductReference } from './barcode-lookup.service';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { DataSource } from 'typeorm';
+import { GtinCheck, ProductKind, ProductKindValue, TaxTreatment, TaxTreatmentValue, barcodeOf } from '@virtex/shared/types';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { organizationMarket } from '../../organizations/contracts/market.contract';
 import { booksLanguageName } from '../language';
 
-const TAX_TREATMENTS = ['TAXED', 'ZERO_RATED', 'EXEMPT'] as const;
-const KINDS = ['GOOD', 'SERVICE'] as const;
 const FIELDS = ['name', 'description', 'brand', 'manufacturer', 'category', 'unit_of_measure', 'barcode', 'kind', 'tax_treatment'] as const;
 
 type Field = (typeof FIELDS)[number];
@@ -32,8 +31,8 @@ interface VisionAnswer {
   category_id: string | null;
   unit_of_measure: string;
   barcode: string | null;
-  kind: (typeof KINDS)[number];
-  tax_treatment: (typeof TAX_TREATMENTS)[number];
+  kind: ProductKindValue;
+  tax_treatment: TaxTreatmentValue;
   attributes: Array<{ key: string; value: string }>;
   confidence: Record<Field, number>;
   notes: string;
@@ -57,8 +56,8 @@ export interface ProductSuggestion {
   categoryId: Suggested<string | null>;
   unitOfMeasure: Suggested<string>;
   barcode: Suggested<string | null> & { check: GtinCheck };
-  kind: Suggested<'GOOD' | 'SERVICE'>;
-  taxTreatment: Suggested<'TAXED' | 'ZERO_RATED' | 'EXEMPT'>;
+  kind: Suggested<ProductKindValue>;
+  taxTreatment: Suggested<TaxTreatmentValue>;
   /** The tenant's standard rate when the suggestion is TAXED; 0 otherwise. */
   taxRate: number;
   attributes: Record<string, string>;
@@ -105,7 +104,6 @@ Rules:
  */
 @Injectable()
 export class ProductVisionService {
-  private readonly logger = new Logger(ProductVisionService.name);
 
   constructor(
     private readonly gateway: AiGatewayService,
@@ -281,8 +279,8 @@ export function buildSchema(context: CatalogContext): Record<string, unknown> {
       category_id: categoryId,
       unit_of_measure: { type: 'string', enum: unitSymbols },
       barcode: nullable({ type: 'string', description: 'Digits exactly as printed under the bars.' }),
-      kind: { type: 'string', enum: [...KINDS] },
-      tax_treatment: { type: 'string', enum: [...TAX_TREATMENTS] },
+      kind: { type: 'string', enum: Object.values(ProductKind) },
+      tax_treatment: { type: 'string', enum: Object.values(TaxTreatment) },
       attributes: {
         type: 'array',
         items: {
@@ -328,10 +326,10 @@ export function validateAnswer(raw: unknown, context: CatalogContext): VisionAns
   const categoryId = typeof answer['category_id'] === 'string' && categoryIds.has(answer['category_id'])
     ? answer['category_id']
     : null;
-  const barcode = text(answer['barcode'], 64).replace(/[^0-9A-Za-z-]/g, '') || null;
+  const barcode = barcodeOf(text(answer['barcode'], 64)) || null;
   const brand = text(answer['brand'], 120) || null;
-  const kind = KINDS.includes(answer['kind'] as never) ? (answer['kind'] as VisionAnswer['kind']) : 'GOOD';
-  const taxTreatment = TAX_TREATMENTS.includes(answer['tax_treatment'] as never)
+  const kind = Object.values(ProductKind).includes(answer['kind'] as never) ? (answer['kind'] as VisionAnswer['kind']) : 'GOOD';
+  const taxTreatment = Object.values(TaxTreatment).includes(answer['tax_treatment'] as never)
     ? (answer['tax_treatment'] as VisionAnswer['tax_treatment'])
     : 'TAXED';
   const attributes = Array.isArray(answer['attributes'])

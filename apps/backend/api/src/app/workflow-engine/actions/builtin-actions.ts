@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { isDecimalText, isIdentifier } from '@virtex/shared/formats';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { callWebhook } from '../security/safe-webhook';
 import {
@@ -77,11 +78,11 @@ export class BuiltinWorkflowActions implements OnModuleInit {
       ],
       writes: (params) => {
         const name = String(params['name'] ?? '').trim();
-        return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? [name] : [];
+        return isIdentifier(name) ? [name] : [];
       },
       run: async (ctx: WorkflowActionContext): Promise<WorkflowActionResult> => {
         const name = String(ctx.params['name'] ?? '').trim();
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return {};
+        if (!isIdentifier(name)) return {};
         const raw = ctx.params['value'];
         const value = typeof raw === 'string' ? coerce(interpolate(raw, ctx.context)) : (raw ?? null);
         return { patch: { [name]: value }, summary: `${name} = ${typeof value === 'object' ? JSON.stringify(value) : String(value)}` };
@@ -105,14 +106,14 @@ export class BuiltinWorkflowActions implements OnModuleInit {
         const message = interpolate(String(ctx.params['message'] ?? ''), ctx.context).slice(0, 1000);
         const title = interpolate(String(ctx.params['title'] ?? ''), ctx.context).slice(0, 160);
         if (!userId) return { summary: 'no recipient', summaryKey: 'workflow_engine.action_result.notify_no_recipient' };
-        const [recipient] = await this.directory.users(ctx.organizationId, undefined, [userId]);
+        const [recipient] = await this.directory.users(ctx.organizationId, [userId]);
         if (!recipient) return { summary: 'recipient not in company', summaryKey: 'workflow_engine.action_result.notify_no_recipient' };
         await this.notifications
           .createLocalizedNotification(recipient.id, recipient.language, {
             titleKey: title ? 'workflow_engine.notify.custom_title_text' : 'workflow_engine.notify.custom_title',
             bodyKey: 'workflow_engine.notify.custom_body',
             params: { message, title, subject: ctx.subjectLabel ?? '' },
-            link: `/workflow-instances/${ctx.instanceId}`,
+            destination: { type: 'workflow_instance', id: ctx.instanceId },
             organizationId: ctx.organizationId,
           })
           .catch((error: unknown) => this.logger.warn(`notify falló: ${(error as Error)?.message ?? error}`));
@@ -195,7 +196,7 @@ function coerce(value: string): unknown {
   const trimmed = value.trim();
   if (trimmed === 'true') return true;
   if (trimmed === 'false') return false;
-  if (trimmed !== '' && /^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (isDecimalText(trimmed)) return Number(trimmed);
   return value;
 }
 

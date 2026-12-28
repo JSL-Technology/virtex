@@ -9,6 +9,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { KeptSealed } from '../../common/security/sealed-columns';
 
 export enum IdentityProviderType {
   OIDC = 'oidc',
@@ -21,7 +22,7 @@ export enum IdentityProviderType {
  * their own IdP (Okta, Microsoft Entra, Google Workspace, Ping, Auth0, ...). The IAM in this
  * app remains the source of truth — the IdP only verifies the user's email once per login.
  *
- * The client secret is stored ENCRYPTED at rest (AES-256-GCM via SecretEncryptionService);
+ * The client secret is stored ENCRYPTED at rest (`SealedValues`);
  * it is never returned to the client.
  */
 @Entity({ name: 'identity_providers' })
@@ -55,6 +56,7 @@ export class IdentityProvider {
   clientId: string;
 
   /** AES-256-GCM ciphertext of the client secret. Never exposed via the API. */
+  @KeptSealed('account-secret')
   @Column({ name: 'client_secret_encrypted', type: 'text' })
   clientSecretEncrypted: string;
 

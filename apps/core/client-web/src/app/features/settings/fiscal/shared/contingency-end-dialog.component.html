@@ -1,6 +1,6 @@
 <vx-dialog size="md" titleKey="settings.fiscal.contingency.end_title" [busy]="busy()" (dismissed)="dismissed.emit()">
-  <div class="contingency-dialog">
-    <p class="contingency-dialog__note" role="note">
+  <div class="form-body">
+    <p class="banner-warning" role="note">
       {{ 'settings.fiscal.contingency.end_note' | translate: { authority: regime().authority } }}
     </p>
     <p>
@@ -36,7 +36,7 @@
 
   <ng-container dialogActions>
     <button type="button" class="secondary-button" [disabled]="busy()" (click)="dismissed.emit()">{{ 'common.cancel' | translate }}</button>
-    <button type="button" class="primary-button" [disabled]="busy()" (click)="confirm()">
+    <button type="button" class="primary-button" [disabled]="busy()" vxConsent="end_contingency" (given)="confirm($event)">
       {{ (busy() ? 'settings.fiscal.contingency.saving' : 'settings.fiscal.contingency.end') | translate }}
     </button>
   </ng-container>

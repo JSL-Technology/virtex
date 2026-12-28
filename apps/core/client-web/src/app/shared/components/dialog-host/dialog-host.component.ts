@@ -1,6 +1,5 @@
 import { Component, ChangeDetectionStrategy, inject, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import {
   LucideAngularModule, AlertTriangle, Info, ShieldAlert, Save, Trash2,
 } from 'lucide-angular';
@@ -37,7 +36,6 @@ let nextDialogHostId = 0;
         (dismissed)="cancel()"
       >
         <div
-          class="dialog-body"
           [class.variant-danger]="d.variant === 'danger'"
           [class.variant-warning]="d.variant === 'warning'"
         >
@@ -73,10 +71,10 @@ let nextDialogHostId = 0;
 
         <ng-container dialogActions>
           @if (d.kind === 'close') {
-            <button class="btn btn-ghost" type="button" (click)="resolve('cancel')">
+            <button class="secondary-button" type="button" (click)="resolve('cancel')">
               {{ d.cancelText }}
             </button>
-            <button class="btn btn-danger-soft" type="button" (click)="resolve('discard')">
+            <button class="secondary-button discard" type="button" (click)="resolve('discard')">
               <lucide-icon [img]="Trash2Icon" size="16"></lucide-icon>
               {{ d.discardText }}
             </button>
@@ -87,7 +85,7 @@ let nextDialogHostId = 0;
               Discard / Cancel.
             -->
             @if (d.allowSave) {
-              <button class="btn btn-primary" type="button" (click)="resolve('save')">
+              <button class="primary-button" type="button" (click)="resolve('save')">
                 <lucide-icon [img]="SaveIcon" size="16"></lucide-icon>
                 {{ d.saveText }}
               </button>
@@ -97,18 +95,17 @@ let nextDialogHostId = 0;
               Un aviso no tiene «cancelar»: no se está preguntando nada. Un botón de cancelar en un
               mensaje que solo informa sugiere que hay algo que deshacer.
             -->
-            <button class="btn btn-primary" type="button" (click)="resolve(true)">
+            <button class="primary-button" type="button" (click)="resolve(true)">
               {{ d.confirmText }}
             </button>
           } @else {
-            <button class="btn btn-ghost" type="button" (click)="cancel()">
+            <button class="secondary-button" type="button" (click)="cancel()">
               {{ d.cancelText }}
             </button>
             <button
-              class="btn"
               type="button"
-              [class.btn-primary]="d.variant === 'primary'"
-              [class.btn-danger]="d.variant === 'danger' || d.variant === 'warning'"
+              [class.primary-button]="d.variant === 'primary'"
+              [class.danger-button]="d.variant === 'danger' || d.variant === 'warning'"
               (click)="d.kind === 'prompt' ? submitPrompt() : resolve(true)"
             >
               {{ d.confirmText }}

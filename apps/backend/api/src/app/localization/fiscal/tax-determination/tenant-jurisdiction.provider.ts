@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-  TaxJurisdiction,
-} from '../entities/tax-jurisdiction.entity';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
+import { TaxJurisdiction } from '../entities/tax-jurisdiction.entity';
 import {
   TaxDetermination,
   TaxDeterminationAddress,
@@ -12,6 +9,7 @@ import {
   TaxDeterminationRequest,
   TaxRateComponent,
 } from './tax-determination.types';
+import { roundFraction } from '../../../common/money';
 
 /**
  * Determination from the jurisdictions the tenant has registered in.
@@ -127,15 +125,9 @@ export class TenantJurisdictionProvider implements TaxDeterminationProvider {
       }
     }
 
-    // Summed in millionths: these are fractions with six decimals, and adding four of them as
-    // floats produces a rate that is not any of the rates the tenant registered.
-    const millionths = components.reduce(
-      (total, component) => total + Math.round(component.rate * 1_000_000),
-      0,
-    );
-
     return {
-      rate: millionths / 1_000_000,
+      // Rounded: four fractions added as floats give a rate that is none of those the tenant registered.
+      rate: roundFraction(components.reduce((total, component) => total + component.rate, 0)),
       components,
       outcome: 'DETERMINED',
       source: this.source,

@@ -1,23 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
-import { SessionRevocationBroadcaster } from '../../websockets/session-revocation-broadcaster';
-import { AuthEvents, AuthSessionsRevokedEvent } from '../events/auth.events';
+import { OnDomainEvent } from '../../common/events/domain-event';
+import { EventsGateway } from '../../websockets/events.gateway';
+import { SESSIONS_REVOKED, AuthSessionsRevokedEvent } from '../events/auth.events';
 
 /**
- * Carries a session revocation from Identity onto the platform's cross-replica channel.
+ * Tells the live channel which sessions are over.
  *
  * The socket handshake closes the door to NEW connections from a revoked session; this closes it
- * for the one already inside. A WebSocket authenticates once and never makes another authenticated
- * request, so without it the denylist has nothing to act on and the socket outlives the session by
- * up to the full access-token lifetime. Every replica — including this one — disconnects through
- * `SessionRevocationBroadcaster`, so the gateway needs no knowledge of Identity's events.
+ * for the one already inside, on whichever replica it is, so the gateway needs no knowledge of
+ * Identity's events.
  */
 @Injectable()
 export class SessionRevocationRelay {
-  constructor(private readonly broadcaster: SessionRevocationBroadcaster) {}
+  constructor(private readonly gateway: EventsGateway) {}
 
-  @OnEvent(AuthEvents.SESSIONS_REVOKED)
-  async relay(event: AuthSessionsRevokedEvent): Promise<void> {
-    await this.broadcaster.publish({ userId: event.userId, sessionIds: [...event.sessionIds] });
+  @OnDomainEvent(SESSIONS_REVOKED)
+  relay(event: AuthSessionsRevokedEvent): void {
+    this.gateway.endSessions(event);
   }
 }

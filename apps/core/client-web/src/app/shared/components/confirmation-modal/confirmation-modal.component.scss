@@ -58,9 +58,3 @@
     &:hover { filter: brightness(0.92); }
   }
 }
-
-//  Las acciones las coloca el pie de `vx-dialog`; aquí solo queda el aspecto de
-//  los dos botones y el texto de la pregunta.
-.cm-actions {
-  display: contents;
-}

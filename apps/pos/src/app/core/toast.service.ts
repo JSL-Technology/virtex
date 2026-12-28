@@ -1,11 +1,12 @@
 import { Injectable, signal } from '@angular/core';
+import type { MessageKind } from '@virtex/shared/types';
 
 export interface Toast {
   id: number;
   /** A catalogue key, so the message follows a language switch. */
   key: string;
   params?: Record<string, unknown>;
-  kind: 'success' | 'error' | 'warning' | 'info';
+  kind: MessageKind;
 }
 
 /** Short, announced messages (`aria-live`), each dismissing itself. */

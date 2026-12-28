@@ -85,7 +85,7 @@ Guarda los valores en archivos `*.tfvars`, que Git ignora. Ninguno contiene un s
    cosign copy ghcr.io/jsl-technology/virtex-api@sha256:… <registry>/api:<versión>
    ```
 
-   Son cuatro: `api`, `api-migrate`, `web` y `ai-engine`. Las de la otra región se copian solas.
+   Son cinco: `api`, `api-migrate`, `web`, `ai-engine` y `antivirus`. Las de la otra región se copian solas.
 
 2. **Escribe sus digests** en `services/<región>.tfvars`, junto con `region`, `serving`, `state`, `mail`, `stripe_prices` y `signing_trust_bundle`. Cada región usa las imágenes de su propio registro, para no depender de la otra.
 
@@ -118,7 +118,7 @@ Guarda los valores en archivos `*.tfvars`, que Git ignora. Ninguno contiene un s
 | `platform` (Redis y métricas) | Igual | Redis acepta la contraseña anterior y la nueva hasta que terminan las réplicas viejas |
 | `database` | Igual, y **entre `foundation` y `services`** ejecuta `db:role-passwords` (§4) | Desde ese momento, y hasta que entran las réplicas nuevas, las viejas conservan sus conexiones pero no abren otras. Hazlo en una hora tranquila |
 | `provided` | Escríbelo en Secrets Manager. Después: `aws ecs update-service --cluster <nombre> --service api --force-new-deployment` | Nada más |
-| `encryption` | **No se cambia.** Lo cifrado con el valor anterior quedaría ilegible | — |
+| `encryption` | A mano, como dice `docs/operacion/rotacion-del-secreto-de-cifrado.md`: el valor anterior tiene que quedar puesto hasta que nada dependa de él. Nunca subiendo un número, que lo perdería | Los enlaces a archivos que estén abiertos caducan |
 | Claves de KMS | AWS las rota cada año sin cambiar su nombre | Nada |
 | La palabra de CloudFront | `terraform -chdir=foundation apply -replace=random_password.origin`, y enseguida `services` y `edge` | Mientras tanto, la web responde 404 |
 

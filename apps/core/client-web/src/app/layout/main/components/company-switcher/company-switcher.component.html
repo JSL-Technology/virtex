@@ -1,6 +1,10 @@
 <div class="company-switcher" appClickOutside (clickOutside)="closeDropdown()">
   <button
+    #trigger
+    type="button"
     class="switcher-trigger"
+    aria-controls="company-list"
+    [attr.aria-expanded]="isOpen()"
     (click)="toggleDropdown()"
     [class.active]="isOpen()"
   >
@@ -29,12 +33,13 @@
   </button>
 
   @if (isOpen()) {
-    <div class="switcher-dropdown">
+    <div class="switcher-dropdown" id="company-list">
       <div class="dropdown-header">
         <div class="search-container">
           <lucide-icon [img]="SearchIcon" size="14"></lucide-icon>
           <input
             type="text"
+            [attr.aria-label]="'search.organizations' | translate"
             [placeholder]="'search.organizations' | translate"
             (input)="onSearch($event)"
             (click)="$event.stopPropagation()"
@@ -83,8 +88,10 @@
         <div class="section-label">{{ 'main.company_switcher.companies' | translate }}</div>
         @for (org of filteredOrganizations(); track org.id) {
           <button
+            type="button"
             class="org-item"
             [class.selected]="org.id === currentOrg()?.id"
+            [attr.aria-current]="org.id === currentOrg()?.id ? 'true' : null"
             (click)="selectOrganization(org)"
           >
             <div class="org-icon">

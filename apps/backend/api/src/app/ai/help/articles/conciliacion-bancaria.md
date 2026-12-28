@@ -1,6 +1,6 @@
 ---
 title: Conciliación bancaria asistida
-route: /accounting/reconciliation
+opens: bank_reconciliation
 ---
 
 ## Qué archivos del banco se pueden importar

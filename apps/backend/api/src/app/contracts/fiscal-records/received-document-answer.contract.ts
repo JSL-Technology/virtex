@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import type { ReceivedAnswerVerdict, FiscalSubmissionStatus, CounterpartyDeliveryStatus } from '@virtex/shared/types';
 import { InternalServerError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import type { AuthorityMessageView } from '../../markets';
 
@@ -20,8 +21,6 @@ export interface IssuedDocumentRef {
   documentNumber: string;
 }
 
-export const RECEIVED_ANSWER_VERDICTS = ['ACCEPTED', 'REJECTED'] as const;
-export type ReceivedAnswerVerdict = (typeof RECEIVED_ANSWER_VERDICTS)[number];
 
 /** The company's answer to a received document, as a person gives it. */
 export interface ReceivedAnswerRequest {
@@ -41,13 +40,13 @@ export interface ReceivedDocumentAnswer {
   answeredAt: Date;
   /** The copy the authority receives. */
   authority: {
-    status: string;
+    status: FiscalSubmissionStatus;
     messages: AuthorityMessageView[];
     /** This application's own notice — the authority could not be reached — never the authority's words. */
     notice: { messageKey: string; params: Record<string, unknown> } | null;
   };
   /** The answer itself, delivered to the supplier's service. */
-  supplier: { status: string; error: string | null };
+  supplier: { status: CounterpartyDeliveryStatus; error: string | null };
   /** Whether one of the two has yet to receive it, so a person may send it again now. */
   resendable: boolean;
 }

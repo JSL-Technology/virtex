@@ -3,7 +3,7 @@ import { VxOptionCodePipe } from '../../../shared/components/fiscal-fields';
 import {
   Component,
   ChangeDetectionStrategy,
-  computed,
+  computed, DestroyRef,
   effect,
   inject,
   OnInit,
@@ -23,10 +23,10 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Trash2, FileText, Sparkles, Paperclip } from 'lucide-angular';
-import { Observable, of, map } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import type { PaymentMethodRow } from '@virtex/shared/types';
 
 import {
   AccountsPayableService,
@@ -41,22 +41,20 @@ import { PurchasingService } from '../../purchasing/data/purchasing.service';
 import { CreateSupplierDto, SuppliersService } from '../../../core/api/suppliers.service';
 import { CurrenciesService, Currency } from '../../../core/api/currencies.service';
 import { TreasuryService } from '../../../core/api/treasury.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { toIsoDate } from '../../../shared/utils/date.util';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent, dateOrder } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
-import { Supplier } from '../../../core/models/supplier.model';
-import { Account } from '../../../core/models/account.model';
 import { AiService } from '../../ai/data/ai.service';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, VendorBillLineNatureValue } from '@virtex/shared/types';
 import { AuthService } from '../../../core/services/auth';
+import { InboundMailArchive } from '../../inbound-mail/inbound-mail-archive.service';
 import { InboundMailService } from '../../inbound-mail/inbound-mail.service';
 import { FileViewer } from '../../../core/files/file-viewer.service';
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { BillTaxSectionComponent } from './bill-tax-section.component';
 import { ReadingBadgeComponent } from './reading-badge.component';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -66,15 +64,17 @@ import {
   BillLineValue,
   BillTotals,
   estimatedTotals,
-  lineTotal,
   quoteRequestOf,
-  round2,
   selfIssuedTypeOf,
   statedFigures,
+  taxGap,
   taxIsTyped,
   uniformRateOf,
 } from './bill-figures';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundQuantity, sumInCurrency, typedLineAmounts, unitPriceField } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -114,7 +114,7 @@ function isoOf(value: string | Date): string {
 @Component({
   selector: 'app-vendor-bill-form-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [VxTaxRateComponent, CanOpenDirective, VxNumberInputDirective,
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -129,8 +129,6 @@ function isoOf(value: string | Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorBillFormPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   protected readonly AddIcon = Plus;
@@ -165,13 +163,24 @@ export class VendorBillFormPage implements OnInit {
   protected readonly authority = computed(() => this.countryPack.pack()?.fiscalAuthority ?? '—');
   /** What the server would record the bill with as it stands. */
   protected readonly quotes = inject(BillQuoteStore);
+  protected readonly paymentMethodsRead = refreshable(() => this.paymentMethodsApi.active(), {
+    answered: (methods) => {
+      if (methods.length === 0) return;
+      const control = this.form.get('paymentMethodCode');
+      if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
+        control.setValue(methods[0].code, { emitEvent: false });
+      }
+    },
+  });
   /**
    * The company's own payment methods, as it keeps them. What an authority calls one is the method's
    * own business (`payment_methods.fiscal_code`), not a code on every purchase: a Dominican
    * company's methods carry the DGII's 606 codes because its methods do, not because this screen
    * holds that catalogue.
    */
-  protected readonly paymentMethods = signal<ReadonlyArray<{ code: string; name: string }>>([]);
+  protected readonly paymentMethods = computed<ReadonlyArray<Pick<PaymentMethodRow, 'code' | 'name' | 'nameTranslations'>>>(
+    () => this.paymentMethodsRead.value() ?? [],
+  );
 
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
@@ -180,7 +189,6 @@ export class VendorBillFormPage implements OnInit {
   private readonly suppliers = inject(SuppliersService);
   private readonly currenciesService = inject(CurrenciesService);
   private readonly treasury = inject(TreasuryService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly files = inject(FileViewer);
   private readonly dialog = inject(DialogService);
@@ -198,9 +206,11 @@ export class VendorBillFormPage implements OnInit {
   private readonly purchasing = inject(PurchasingService);
   private readonly ai = inject(AiService);
   private readonly inboundMail = inject(InboundMailService);
+  private readonly mailArchive = inject(InboundMailArchive);
   /** The mail message this bill was opened from, and whether it is the message's only bill. */
   readonly mailSource = signal<{ messageId: string; single: boolean } | null>(null);
   private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // ── The supplier's document ────────────────────────────────────────────────
   //
@@ -209,7 +219,8 @@ export class VendorBillFormPage implements OnInit {
   // behind any line of the 606.
 
   /** Whether the plan and the server can read documents now; asked only of someone who may. */
-  private readonly visionAvailable = signal(false);
+  private readonly engineRead = refreshable(() => this.ai.status());
+  private readonly visionAvailable = computed(() => !!this.engineRead.value()?.vision.available);
   /** What attaching the supplier's document does here, for this company and this market. */
   protected readonly documentIntro = computed(() => {
     if (this.canRead()) return 'accounts_payable.capture.intro_read';
@@ -439,60 +450,25 @@ export class VendorBillFormPage implements OnInit {
   form!: FormGroup;
   readonly isEditMode = signal(false);
   readonly billId = signal<string | null>(null);
-  readonly isLoading = signal(false);
+  private readonly saving = signal(false);
+  readonly isLoading = computed(() => this.saving() || this.billRead.loading() || this.orderRead.loading());
   /** A figure of the folded part was read from a document: the part opens to show it. */
   readonly showOtherAmounts = signal(false);
   /** The document read states its tax and not its lines' rates; settled once the rates in force are known. */
   private readonly readTaxPending = signal(false);
 
-  /** Busca proveedores en el servidor. Campo de función: `vx-select` lo recibe como entrada. */
-  protected readonly searchSuppliers = (query: string, limit: number): Observable<Supplier[]> =>
-    this.suppliers.searchSuppliers(query, limit);
+  protected readonly supplierChoices = inject(Choices).suppliers('document');
 
-  /** Nombra el proveedor que un id designa: una factura guardada se reabre con el suyo puesto. */
-  protected readonly resolveSupplier = (id: string): Observable<Supplier> =>
-    this.suppliers.getSupplierById(id);
-
-  protected readonly supplierName = (supplier: Supplier): string => supplier.name;
-  protected readonly supplierId = (supplier: Supplier): string => supplier.id;
-  protected readonly supplierTaxId = (supplier: Supplier): string | null => supplier.taxId ?? null;
-
+  protected readonly currenciesRead = refreshable(() => this.currenciesService.getCurrencies());
   /** The currencies the tenant transacts in. Same source the sales invoice uses. */
-  readonly currencies = signal<Currency[]>([]);
-  /**
-   * The account's name stays as the server sent it — a translation map — and `| vxName` resolves it
-   * in the template. Resolving it here instead would freeze the language at fetch time, so
-   * switching language would leave the list in the old one until the next refetch.
-   */
-  /**
-   * Busca cuentas de gasto en el servidor, dejando fuera las de sub-mayor.
-   *
-   * El filtro sigue siendo del cliente porque es una regla del PRODUCTO: `chargeableExpenseAccounts`
-   * lee el mismo `systemRole` contra el que resuelven los asientos automáticos, de modo que el
-   * campo y el mayor no pueden discrepar sobre qué cuentas pertenecen a un sub-mayor. Aplicarlo
-   * sobre la página que devuelve el servidor puede dejar menos de `limit` filas — un precio muy
-   * inferior al de traerse el plan entero por cada línea de la factura.
-   */
-  protected readonly searchExpenseAccounts = (
-    query: string,
-    limit: number,
-  ): Observable<Account[]> =>
-    this.accounts
-      .searchAccounts(query, limit)
-      .pipe(map((list) => chargeableExpenseAccounts(list ?? [])));
-
-  /** Nombra la cuenta que un id designa: una factura guardada se reabre con cuentas puestas. */
-  protected readonly resolveAccount = (id: string): Observable<Account> =>
-    this.accounts.getAccountById(id);
-
-  /** «6101 — Servicios profesionales». El código primero: es como se busca una cuenta. */
-  protected readonly accountLabel = (account: Account): string =>
-    `${account.code} — ${this.locale.nameOf(account.name)}`;
-
-  protected readonly accountId = (account: Account): string => account.id;
+  readonly currencies = computed<Currency[]>(() => this.currenciesRead.value() ?? []);
+  /** What a line may be charged to, for the server: the same answer a save is held to. */
+  protected readonly accountChoices = inject(Choices).accounts('purchase');
 
   /** The bill as the form holds it, kept as a signal so what follows from it is computed, not pushed. */
   protected readonly typed = signal<BillFormValue | null>(null);
+  /** Empty until the company's own is known: its books', not its people's language. */
+  protected readonly currencyCode = computed(() => this.typed()?.currencyCode || null);
   protected readonly companyIssued = computed(() => this.typed()?.issuer === 'COMPANY');
   protected readonly taxTyped = computed(() => !!this.typed() && taxIsTyped(this.typed() as BillFormValue));
   protected readonly ratedLines = computed(() => !!this.typed()?.lines.some((line) => line.taxRate !== null));
@@ -520,7 +496,7 @@ export class VendorBillFormPage implements OnInit {
       return {
         subtotal: quote.subtotal,
         taxAmount: quote.taxAmount,
-        withheld: round2(quote.taxWithheld + quote.incomeTaxWithheld),
+        withheld: sumInCurrency([quote.taxWithheld, quote.incomeTaxWithheld], this.currencyCode()),
         total: quote.total,
         payable: quote.payable,
       };
@@ -554,11 +530,11 @@ export class VendorBillFormPage implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.hasPermissions(['ai_bill_capture:use'])) {
-      this.ai.status().pipe(catchError(() => of(null))).subscribe((status) => this.visionAvailable.set(!!status?.vision.available));
+      this.engineRead.load();
     }
     this.initForm();
     this.loadPickers();
-    this.loadPaymentMethods();
+    this.paymentMethodsRead.load();
     this.checkMode();
   }
 
@@ -608,21 +584,6 @@ export class VendorBillFormPage implements OnInit {
       answered[field.key] = value.trim();
     }
     return Object.keys(answered).length ? answered : undefined;
-  }
-
-  /** The company's active payment methods; a bill that has none of them yet takes the first. */
-  private loadPaymentMethods(): void {
-    this.paymentMethodsApi.active().subscribe({
-      next: (methods) => {
-        if (methods.length === 0) return;
-        this.paymentMethods.set(methods.map((method) => ({ code: method.code, name: method.name })));
-        const control = this.form.get('paymentMethodCode');
-        if (control && !control.dirty && !methods.some((method) => method.code === control.value)) {
-          control.setValue(methods[0].code, { emitEvent: false });
-        }
-      },
-      error: () => undefined,
-    });
   }
 
   private initForm(): void {
@@ -737,8 +698,7 @@ export class VendorBillFormPage implements OnInit {
     if (stated?.value === null || stated?.value === undefined) return false;
     const lines = this.lines.getRawValue() as BillLineValue[];
     if (lines.some((line) => line.taxRate !== null)) return false;
-    const totals = lines.map((line) => lineTotal(line));
-    const rate = uniformRateOf(totals, Number(stated.value), rates);
+    const rate = uniformRateOf(lines, Number(stated.value), rates, this.currencyCode());
     if (rate === null) return false;
     for (const line of this.lines.controls) line.get('taxRate')?.setValue(rate, { emitEvent: false });
     this.settleReadTax(null);
@@ -754,10 +714,9 @@ export class VendorBillFormPage implements OnInit {
     const stated = this.form.get('taxAmount')?.value as number | null;
     if (stated === null || stated === undefined) return;
     const lines = this.lines.getRawValue() as BillLineValue[];
-    const difference = round2(Math.abs(lines.reduce((sum, line) => sum + round2(lineTotal(line) * (line.taxRate ?? 0)), 0) - Number(stated)));
-    const exact = difference === 0;
+    const { exact, withinRounding } = taxGap(lines, Number(stated), this.currencyCode());
     const reason = this.form.get('taxOverrideReason');
-    if (difference > round2(lines.length * 0.01) && document && !reason?.value) {
+    if (!withinRounding && document && !reason?.value) {
       reason?.setValue(this.translate.instant('accounts_payable.capture.tax_as_stated', { document }), { emitEvent: false });
     }
     this.form.patchValue({ taxStated: !exact, ...(exact ? { taxAmount: null } : {}) }, { emitEvent: false });
@@ -767,13 +726,16 @@ export class VendorBillFormPage implements OnInit {
     const stocked = !!seed.productId;
     return this.fb.group({
       product: [seed.product ?? '', [Validators.required]],
-      quantity: [seed.quantity ?? 1, [Validators.required, Validators.min(0.0001)]],
-      unitPrice: [seed.unitPrice ?? 0, [Validators.required, Validators.min(0)]],
+      quantity: [seed.quantity ?? 1, [Validators.required, quantityField()]],
+      unitPrice: [seed.unitPrice ?? 0, [Validators.required, unitPriceField()]],
       //  Una línea de un artículo de inventario va a la cuenta de inventario (o liquida la
       //  mercancía recibida no facturada); solo la de un gasto necesita una cuenta de gasto.
       expenseAccountId: [seed.expenseAccountId ?? '', stocked ? [] : [Validators.required]],
       productId: [seed.productId ?? ''],
       purchaseOrderLineId: [seed.purchaseOrderLineId ?? ''],
+      //  La unidad de la línea de la orden: la factura la cobra en la misma (INV-14). Se muestra,
+      //  no se elige: la cantidad y el precio del proveedor vienen de ese documento.
+      unitOfMeasure: [seed.unitOfMeasure ?? ''],
       //  Bien o servicio: el 606 separa las dos bases y la retención de ISR solo grava servicios.
       //  Una línea de catálogo toma el tipo del producto en el servidor.
       nature: [seed.nature ?? 'SERVICES'],
@@ -796,28 +758,26 @@ export class VendorBillFormPage implements OnInit {
    * A supplier's bill that arrived by mail and was read, but left for a person: what was read
    * fills the form exactly as a document uploaded here would, and the file comes with it.
    */
-  private prefillFromMail(messageId: string, attachmentId: string): void {
-    this.inboundMail.messages('BILLS', ['NEEDS_REVIEW']).subscribe({
-      next: (messages) => {
-        const message = messages.find((item) => item.id === messageId);
-        const bills = ((message?.review?.['bills'] as Array<{ attachmentId: string; fileName: string; suggestion: BillCaptureSuggestion }>) ?? []);
-        const item = bills.find((bill) => bill.attachmentId === attachmentId);
-        if (!item) return;
-        this.capture.set(item.suggestion);
-        this.applyCapture(item.suggestion);
-        this.keepAttachment({
-          id: item.suggestion.attachment.id,
-          vendorBillId: null,
-          fileName: item.suggestion.attachment.fileName,
-          mimeType: item.suggestion.attachment.mimeType,
-          fileSize: 0,
-          createdAt: '',
-        });
-        this.mailSource.set({ messageId, single: bills.length === 1 });
-      },
-      error: (err) => this.notifications.showHttpError(err, 'inbound_mail.message_not_found'),
-    });
-  }
+  private readonly mailRead = refreshable(() => this.inboundMail.messages('BILLS', ['NEEDS_REVIEW']), {
+    answered: (messages) => {
+      const { fromMail, attachment } = this.opening;
+      const message = messages.find((item) => item.id === fromMail);
+      const bills = ((message?.review?.['bills'] as Array<{ attachmentId: string; fileName: string; suggestion: BillCaptureSuggestion }>) ?? []);
+      const item = bills.find((bill) => bill.attachmentId === attachment);
+      if (!message || !item) return;
+      this.capture.set(item.suggestion);
+      this.applyCapture(item.suggestion);
+      this.keepAttachment({
+        id: item.suggestion.attachment.id,
+        vendorBillId: null,
+        fileName: item.suggestion.attachment.fileName,
+        mimeType: item.suggestion.attachment.mimeType,
+        fileSize: 0,
+        createdAt: '',
+      });
+      this.mailSource.set({ messageId: message.id, single: bills.length === 1 });
+    },
+  });
 
   /**
    * A supplier's e-CF the company's electronic receptor accepted: the server reads the signed
@@ -835,46 +795,39 @@ export class VendorBillFormPage implements OnInit {
     });
   }
 
-  private prefillFromPurchaseOrder(orderId: string): void {
-    this.isLoading.set(true);
-    this.purchasing.getOrder(orderId).subscribe({
-      next: (order) => {
-        this.sourceOrder.set({ id: order.id, number: order.number });
-        const seeds: BillLineSeed[] = (order.lines ?? [])
-          .map((line) => {
-            const billed = Number(line.billedQuantity ?? 0);
-            const received = Number(line.receivedQuantity ?? 0);
-            // What arrived and has not been billed; for an order billed before delivery, what
-            // was ordered and has not been billed.
-            const pending = received > billed ? received - billed : Number(line.quantity) - billed;
-            return {
-              product: line.description,
-              quantity: roundTyped(pending, 6),
-              unitPrice: Number(line.unitPrice),
-              productId: line.productId ?? '',
-              purchaseOrderLineId: line.id ?? '',
-              taxRate: Number(line.taxRate ?? 0),
-            };
-          })
-          .filter((seed) => seed.quantity > 0);
+  private readonly orderRead = refreshable(() => this.purchasing.getOrder(this.opening.purchaseOrderId!), {
+    answered: (order) => {
+      this.sourceOrder.set({ id: order.id, number: order.number });
+      const seeds: BillLineSeed[] = (order.lines ?? [])
+        .map((line) => {
+          const billed = Number(line.billedQuantity ?? 0);
+          const received = Number(line.receivedQuantity ?? 0);
+          // What arrived and has not been billed; for an order billed before delivery, what
+          // was ordered and has not been billed.
+          const pending = received > billed ? received - billed : Number(line.quantity) - billed;
+          return {
+            product: line.description,
+            quantity: roundQuantity(pending),
+            unitPrice: Number(line.unitPrice),
+            productId: line.productId ?? '',
+            purchaseOrderLineId: line.id ?? '',
+            unitOfMeasure: line.unitOfMeasure ?? '',
+            taxRate: Number(line.taxRate ?? 0),
+          };
+        })
+        .filter((seed) => seed.quantity > 0);
 
-        this.lines.clear();
-        for (const seed of seeds) this.lines.push(this.createLine(seed));
-        if (this.lines.length === 0) this.addLine();
+      this.lines.clear();
+      for (const seed of seeds) this.lines.push(this.createLine(seed));
+      if (this.lines.length === 0) this.addLine();
 
-        this.form.patchValue({
-          vendorId: order.supplierId,
-          currencyCode: order.currencyCode ?? this.form.get('currencyCode')?.value,
-        });
-        this.isLoading.set(false);
-        this.syncFigures();
-      },
-      error: (err) => {
-        this.isLoading.set(false);
-        this.notifications.showHttpError(err, 'procurement.order_not_found');
-      },
-    });
-  }
+      this.form.patchValue({
+        vendorId: order.supplierId,
+        currencyCode: order.currencyCode ?? this.form.get('currencyCode')?.value,
+      });
+      this.syncFigures();
+    },
+  });
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;
@@ -884,141 +837,114 @@ export class VendorBillFormPage implements OnInit {
     this.lines.push(this.newLine());
   }
 
-  /** The rates a line's select offers: the ones in force, and the one it has even if it no longer is. */
-  protected ratesFor(line: AbstractControl): number[] {
-    const own = line.get('taxRate')?.value as number | null;
-    const rates = this.taxRates();
-    return own === null || rates.includes(own) ? rates : [own, ...rates];
-  }
-
   removeLine(index: number): void {
     if (this.lines.length === 1) return;
     this.lines.removeAt(index);
   }
 
   lineTotal(index: number): number {
-    return lineTotal(this.lines.at(index).value as BillLineValue);
+    return typedLineAmounts(this.lines.at(index).getRawValue() as BillLineValue, this.currencyCode()).subtotal;
   }
 
   private loadPickers(): void {
-    this.currenciesService.getCurrencies().subscribe({
-      next: (list) => this.currencies.set(list ?? []),
-      //  A failed load must not leave an empty list that silently blanks the field.
-      error: () => this.currencies.set([]),
-    });
-
-    /**
-     * The currency the books are kept in, which is what a bill is in unless somebody says
-     * otherwise — and what the SERVER already defaults to when the field is omitted. Reading it
-     * from the same place the payment screen in this module reads it keeps one answer.
-     *
-     * Only applied while the field is still empty: an edit loads the bill's own currency, and a
-     * user who has already chosen one is not overruled by a response that arrives afterwards.
-     */
-    this.treasury.cashPosition().subscribe({
-      next: (position) => {
-        const control = this.form.get('currencyCode');
-        if (control && !control.value) control.setValue(position.baseCurrency);
-      },
-      error: () => undefined,
-    });
-
-    // Only accounts a purchase may actually be charged to.
-    //
-    // Postable and unblocked was not enough: Cash and Accounts Receivable are postable asset
-    // accounts, so the list invited the operator to charge a supplier invoice to the till or to
-    // what customers owe us. `chargeableExpenseAccounts` reads the same `systemRole` the automatic
-    // postings resolve against, so the picker and the ledger cannot disagree about which accounts
-    // belong to a sub-ledger.
+    this.currenciesRead.load();
+    this.booksRead.load();
   }
 
-  private checkMode(): void {
-    // A new bill from this supplier — from the supplier's row menu (QA R3-B08).
-    const presetSupplier = this.route.snapshot?.queryParamMap?.get('supplierId');
-    if (presetSupplier && !this.route.snapshot?.paramMap?.get('id')) {
-      this.form.get('vendorId')?.setValue(presetSupplier);
-    }
-    const fromOrder = this.route.snapshot?.queryParamMap?.get('purchaseOrderId');
-    if (fromOrder && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromPurchaseOrder(fromOrder);
-    }
-    const fromMail = this.route.snapshot?.queryParamMap?.get('fromMail');
-    const mailAttachment = this.route.snapshot?.queryParamMap?.get('attachment');
-    if (fromMail && mailAttachment && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromMail(fromMail, mailAttachment);
-    }
-    const fromReceived = this.route.snapshot?.queryParamMap?.get('fromReceived');
-    if (fromReceived && !this.route.snapshot?.paramMap?.get('id')) {
-      this.prefillFromReceived(fromReceived);
-    }
-    this.route.paramMap
-      .pipe(
-        switchMap((params) => {
-          const id = params.get('id');
-          if (!id) return of(null);
-          this.isEditMode.set(true);
-          this.billId.set(id);
-          this.isLoading.set(true);
-          return this.accountsPayable.getVendorBillById(id);
-        }),
-      )
-      .subscribe({
-        next: (bill) => {
-          if (!bill) return;
-          this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
-          this.syncFiscalFields();
-          if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
-          this.form.patchValue({
-            vendorId: bill.vendorId,
-            issuer: bill.selfIssuedDocumentType ? 'COMPANY' : 'SUPPLIER',
-            selfIssuedDocumentType: bill.selfIssuedDocumentType ?? '',
-            supplierFiscalNumber: bill.supplierFiscalNumber ?? '',
-            issuedElsewhere: bill.issuedElsewhere === true,
-            supplierInvoiceNumber: bill.supplierInvoiceNumber ?? '',
-            date: isoOf(bill.date),
-            dueDate: isoOf(bill.dueDate),
-            currencyCode: bill.currencyCode,
-            branchId: bill.branchId ?? null,
-            fiscalAttributes: { ...(bill.fiscalAttributes ?? {}) },
-            paymentMethodCode: bill.paymentMethodCode ?? '',
-            ...recordedExceptions(bill),
-            taxToCost: bill.taxToCost,
-            taxProportional: bill.taxProportional,
-            exciseAmount: bill.exciseAmount,
-            otherTaxes: bill.otherTaxes,
-            serviceCharge: bill.serviceCharge,
-          });
+  /**
+   * The currency the books are kept in, which is what a bill is in unless somebody says
+   * otherwise — and what the SERVER already defaults to when the field is omitted. Reading it
+   * from the same place the payment screen in this module reads it keeps one answer.
+   *
+   * Only applied while the field is still empty: an edit loads the bill's own currency, and a
+   * user who has already chosen one is not overruled by a response that arrives afterwards.
+   */
+  private readonly booksRead = refreshable(() => this.treasury.cashPosition(), {
+    answered: ({ baseCurrency }) => {
+      const control = this.form.get('currencyCode');
+      if (control && !control.value) control.setValue(baseCurrency);
+    },
+  });
 
-          this.lines.clear();
-          for (const line of bill.lines ?? []) {
-            this.lines.push(
-              this.createLine({
-                product: line.product,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-                expenseAccountId: line.expenseAccountId ?? '',
-                productId: line.productId ?? '',
-                purchaseOrderLineId: line.purchaseOrderLineId ?? '',
-                nature: line.nature ?? undefined,
-                taxRate: line.taxRate ?? null,
-              }),
-            );
-          }
-          if (this.lines.length === 0) this.addLine();
-          this.accountsPayable.billAttachments(bill.id).subscribe({
-            next: (list) => this.attachments.set(list),
-            error: () => this.attachments.set([]),
-          });
+  /** What this form was opened with: a new bill from a supplier's menu, an order, a message or a document received. */
+  private readonly opening = ((query) => ({
+    supplierId: query?.get('supplierId') ?? null,
+    purchaseOrderId: query?.get('purchaseOrderId') ?? null,
+    fromMail: query?.get('fromMail') ?? null,
+    attachment: query?.get('attachment') ?? null,
+    fromReceived: query?.get('fromReceived') ?? null,
+  }))(this.route.snapshot?.queryParamMap);
 
-          this.showOtherAmounts.set([bill.taxToCost, bill.taxProportional, bill.exciseAmount, bill.otherTaxes, bill.serviceCharge].some((value) => Number(value) > 0));
-          this.isLoading.set(false);
-          this.syncFigures();
-        },
-        error: () => {
-          this.notifications.showError('accounts_payable.form.invoice_could_not_loaded');
-          this.isLoading.set(false);
-        },
+  /** The bill being edited, or none for a new one. */
+  private readonly billRead = refreshable(() => this.accountsPayable.getVendorBillById(this.billId()!), {
+    failed: 'accounts_payable.form.invoice_could_not_loaded',
+    answered: (bill) => {
+      this.recordedAttributes.set({ ...(bill.fiscalAttributes ?? {}) });
+      this.syncFiscalFields();
+      if (bill.issuedElsewhere) this.ownPaperNumber.set(bill.supplierFiscalNumber?.trim().toUpperCase() ?? null);
+      this.form.patchValue({
+        vendorId: bill.vendorId,
+        issuer: bill.selfIssuedDocumentType ? 'COMPANY' : 'SUPPLIER',
+        selfIssuedDocumentType: bill.selfIssuedDocumentType ?? '',
+        supplierFiscalNumber: bill.supplierFiscalNumber ?? '',
+        issuedElsewhere: bill.issuedElsewhere === true,
+        supplierInvoiceNumber: bill.supplierInvoiceNumber ?? '',
+        date: isoOf(bill.date),
+        dueDate: isoOf(bill.dueDate),
+        currencyCode: bill.currencyCode,
+        branchId: bill.branchId ?? null,
+        fiscalAttributes: { ...(bill.fiscalAttributes ?? {}) },
+        paymentMethodCode: bill.paymentMethodCode ?? '',
+        ...recordedExceptions(bill),
+        taxToCost: bill.taxToCost,
+        taxProportional: bill.taxProportional,
+        exciseAmount: bill.exciseAmount,
+        otherTaxes: bill.otherTaxes,
+        serviceCharge: bill.serviceCharge,
       });
+
+      this.lines.clear();
+      for (const line of bill.lines ?? []) {
+        this.lines.push(
+          this.createLine({
+            product: line.product,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            expenseAccountId: line.expenseAccountId ?? '',
+            productId: line.productId ?? '',
+            purchaseOrderLineId: line.purchaseOrderLineId ?? '',
+            unitOfMeasure: line.unitOfMeasure ?? '',
+            nature: line.nature ?? undefined,
+            taxRate: line.taxRate ?? null,
+          }),
+        );
+      }
+      if (this.lines.length === 0) this.addLine();
+      this.attachmentsRead.load();
+      this.showOtherAmounts.set([bill.taxToCost, bill.taxProportional, bill.exciseAmount, bill.otherTaxes, bill.serviceCharge].some((value) => Number(value) > 0));
+      this.syncFigures();
+    },
+  });
+
+  private readonly attachmentsRead = refreshable(() => this.accountsPayable.billAttachments(this.billId()!), {
+    answered: (list) => this.attachments.set(list),
+  });
+
+  private checkMode(): void {
+    if (!this.route.snapshot?.paramMap?.get('id')) {
+      const { supplierId, purchaseOrderId, fromMail, attachment, fromReceived } = this.opening;
+      if (supplierId) this.form.get('vendorId')?.setValue(supplierId);
+      if (purchaseOrderId) this.orderRead.load();
+      if (fromMail && attachment) this.mailRead.load();
+      if (fromReceived) this.prefillFromReceived(fromReceived);
+    }
+
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.billId.set(params.get('id'));
+      if (!this.billId()) return;
+      this.isEditMode.set(true);
+      this.billRead.load();
+    });
   }
 
   /** Qué falta antes de guardar. Entra en las líneas y nombra la que falla. */
@@ -1051,7 +977,7 @@ export class VendorBillFormPage implements OnInit {
 
     this.problems.set([]);
 
-    this.isLoading.set(true);
+    this.saving.set(true);
     const value = this.form.getRawValue();
     const typed = value as BillFormValue;
     const editing = this.isEditMode();
@@ -1063,14 +989,14 @@ export class VendorBillFormPage implements OnInit {
       date: value.date,
       dueDate: value.dueDate,
       purchaseOrderId: this.sourceOrder()?.id,
-      lines: (value.lines ?? []).map((line: BillLineValue & { product: string; expenseAccountId: string; purchaseOrderLineId: string }) => ({
+      lines: (value.lines ?? []).map((line: BillLineValue & { product: string; expenseAccountId: string; purchaseOrderLineId: string; unitOfMeasure: string }) => ({
         product: line.product,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
-        total: lineTotal(line),
         expenseAccountId: line.expenseAccountId || undefined,
         productId: line.productId || undefined,
         purchaseOrderLineId: line.purchaseOrderLineId || undefined,
+        unitOfMeasure: line.unitOfMeasure || undefined,
         nature: line.productId ? undefined : line.nature,
         taxRate: line.taxRate ?? undefined,
       })),
@@ -1111,7 +1037,7 @@ export class VendorBillFormPage implements OnInit {
       variant: 'warning',
     });
     if (!confirmed) return;
-    this.isLoading.set(true);
+    this.saving.set(true);
     this.submit({ ...dto, allowPossibleDuplicate: true });
   }
 
@@ -1130,10 +1056,10 @@ export class VendorBillFormPage implements OnInit {
             ? 'accounts_payable.form.invoice_updated'
             : 'accounts_payable.form.invoice_created',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
         // The bill was the message's only one: the message is done and leaves the mail inbox.
         const source = this.mailSource();
-        if (source?.single && !this.isEditMode()) this.inboundMail.dismiss('BILLS', source.messageId).subscribe({ error: () => undefined });
+        if (source?.single && !this.isEditMode()) void this.mailArchive.archive('BILLS', source.messageId);
         //  Esta ventana ya cumplió: el registro existe y la página se va a la lista. Si se dejara
         //  abierta seguiría anunciándose como «el formulario nuevo», y el siguiente clic en «Nuevo»
         //  la enfocaría con el documento ya guardado dentro. Ver `TabContext.close`.
@@ -1142,7 +1068,7 @@ export class VendorBillFormPage implements OnInit {
       error: (error: unknown) => {
         // Nothing on the document tells it from one already recorded: ask, rather than refuse.
         if (!this.isEditMode() && !dto.allowPossibleDuplicate && serverKey(error) === 'accounts_payable.possible_duplicate_bill') {
-          this.isLoading.set(false);
+          this.saving.set(false);
           void this.confirmPossibleDuplicate(dto, error);
           return;
         }
@@ -1153,7 +1079,7 @@ export class VendorBillFormPage implements OnInit {
         // reported as "could not save the bill", which is why a DTO that could never validate went
         // unnoticed for as long as it did.
         this.notifications.showHttpError(error, 'accounts_payable.form.error_saving_invoice');
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }
@@ -1171,8 +1097,9 @@ interface BillLineSeed {
   expenseAccountId?: string;
   productId?: string;
   purchaseOrderLineId?: string;
+  unitOfMeasure?: string;
   taxRate?: number | null;
-  nature?: 'GOODS' | 'SERVICES';
+  nature?: VendorBillLineNatureValue;
 }
 
 /** «Lo emite mi empresa» without saying which document leaves nothing to number. */
@@ -1188,8 +1115,7 @@ function requiredWhenCompanyIssues(control: AbstractControl): ValidationErrors |
 function recordedExceptions(bill: VendorBill): Partial<BillFormValue> {
   const lines = bill.lines ?? [];
   const rated = lines.some((line) => line.taxRate !== null && line.taxRate !== undefined);
-  const computedTax = round2(lines.reduce((sum, line) => sum + round2(Number(line.total) * Number(line.taxRate ?? 0)), 0));
-  const taxStated = rated && !bill.selfIssuedDocumentType && computedTax !== round2(bill.taxAmount);
+  const taxStated = rated && !bill.selfIssuedDocumentType && !taxGap(lines, bill.taxAmount, bill.currencyCode).exact;
   const withholdingStated = !!bill.withholdingOverrideReason;
   return {
     taxStated,

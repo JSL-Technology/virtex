@@ -1,7 +1,9 @@
+import { normaliseDocumentLots } from './contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { StockTransfer, StockTransferLine, StockTransferStatus } from './entities/stock-transfer.entity';
-import { Product, ProductKind } from './entities/product.entity';
+import { ProductKind, StockDocumentStatus } from '@virtex/shared/types';
+import { StockTransfer, StockTransferLine } from './entities/stock-transfer.entity';
+import { Product } from './entities/product.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { StockLedgerService } from './stock-ledger.service';
 import { SaveStockTransferDto, StockTransferQueryDto } from './dto/stock-transfer.dto';
@@ -10,8 +12,9 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { toIsoDate } from '../common/dates';
 
 export interface StockTransferView extends StockTransfer {
-  fromWarehouseName: string | null;
-  toWarehouseName: string | null;
+  /** Both warehouses exist while the transfer does: their foreign keys see to it. */
+  fromWarehouseName: string;
+  toWarehouseName: string;
   lines: Array<StockTransferLine & { productName: string; sku: string | null; available: number | null }>;
 }
 
@@ -36,8 +39,8 @@ export class StockTransfersService {
     const qb = this.dataSource
       .getRepository(StockTransfer)
       .createQueryBuilder('transfer')
-      .leftJoin('transfer.fromWarehouse', 'origin')
-      .leftJoin('transfer.toWarehouse', 'destination')
+      .innerJoin('transfer.fromWarehouse', 'origin')
+      .innerJoin('transfer.toWarehouse', 'destination')
       .addSelect(['origin.id', 'origin.name', 'destination.id', 'destination.name'])
       .loadRelationCountAndMap('transfer.lineCount', 'transfer.lines')
       .where('transfer.organizationId = :organizationId', { organizationId })
@@ -53,8 +56,8 @@ export class StockTransfersService {
     const rows = await qb.getMany();
     return rows.map(({ fromWarehouse, toWarehouse, ...row }) => ({
       ...row,
-      fromWarehouseName: fromWarehouse?.name ?? null,
-      toWarehouseName: toWarehouse?.name ?? null,
+      fromWarehouseName: fromWarehouse!.name,
+      toWarehouseName: toWarehouse!.name,
     }));
   }
 
@@ -65,7 +68,7 @@ export class StockTransfersService {
       order: { lines: { id: 'ASC' } },
     });
     if (!transfer) throw new NotFoundError('inventory.transfer_not_found');
-    const draft = transfer.status === StockTransferStatus.DRAFT;
+    const draft = transfer.status === StockDocumentStatus.DRAFT;
     const lines = [];
     for (const line of transfer.lines) {
       const { product, ...rest } = line;
@@ -79,8 +82,8 @@ export class StockTransfersService {
     const { fromWarehouse, toWarehouse, ...rest } = transfer;
     return {
       ...rest,
-      fromWarehouseName: fromWarehouse?.name ?? null,
-      toWarehouseName: toWarehouse?.name ?? null,
+      fromWarehouseName: fromWarehouse!.name,
+      toWarehouseName: toWarehouse!.name,
       lines,
     } as StockTransferView;
   }
@@ -103,9 +106,14 @@ export class StockTransfersService {
           fromWarehouseId: dto.fromWarehouseId,
           toWarehouseId: dto.toWarehouseId,
           notes: dto.notes?.trim() || null,
-          status: StockTransferStatus.DRAFT,
+          status: StockDocumentStatus.DRAFT,
           createdByUserId: actorUserId,
-          lines: dto.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+          lines: dto.lines.map((line) => ({
+            productId: line.productId,
+            quantity: line.quantity,
+            lots: normaliseDocumentLots(line.lots),
+            movedLots: null,
+          })),
         }),
       );
       return transfer.id;
@@ -123,7 +131,13 @@ export class StockTransfersService {
       transfer.toWarehouseId = dto.toWarehouseId;
       transfer.notes = dto.notes?.trim() || null;
       transfer.lines = dto.lines.map((line) =>
-        manager.create(StockTransferLine, { productId: line.productId, quantity: line.quantity, transferId: transfer.id }),
+        manager.create(StockTransferLine, {
+          productId: line.productId,
+          quantity: line.quantity,
+          lots: normaliseDocumentLots(line.lots),
+          movedLots: null,
+          transferId: transfer.id,
+        }),
       );
       await manager.save(transfer);
     });
@@ -133,7 +147,7 @@ export class StockTransfersService {
   async cancel(id: string, organizationId: string): Promise<StockTransferView> {
     await this.dataSource.transaction(async (manager) => {
       const transfer = await this.lockDraft(manager, id, organizationId);
-      transfer.status = StockTransferStatus.CANCELLED;
+      transfer.status = StockDocumentStatus.CANCELLED;
       await manager.save(transfer);
     });
     return this.findOne(id, organizationId);
@@ -156,22 +170,30 @@ export class StockTransfersService {
           sourceType: 'stock_transfer',
           sourceId: transfer.id,
         };
-        const { product } = await this.ledger.move(manager, organizationId, {
+        const { product, lots } = await this.ledger.move(manager, organizationId, {
           ...leg,
           warehouseId: transfer.fromWarehouseId,
           quantity: -Number(line.quantity),
           type: 'TRANSFER_OUT',
+          // The lots named, or those that expire first (V4).
+          lots: line.lots ?? undefined,
         });
+        // The same lots arrive: a lot keeps its identity, its dates and its standing across warehouses.
         await this.ledger.move(manager, organizationId, {
           ...leg,
           warehouseId: transfer.toWarehouseId,
           quantity: Number(line.quantity),
           unitCost: Number(product.cost),
           type: 'TRANSFER_IN',
+          lots: lots.length ? lots.map((lot) => ({ lotId: lot.lotId, quantity: Math.abs(lot.quantity) })) : undefined,
         });
+        if (lots.length) {
+          line.movedLots = lots;
+          await manager.save(StockTransferLine, line);
+        }
       }
 
-      transfer.status = StockTransferStatus.POSTED;
+      transfer.status = StockDocumentStatus.POSTED;
       transfer.postedAt = new Date();
       transfer.postedByUserId = actorUserId;
       await manager.save(transfer);
@@ -188,7 +210,7 @@ export class StockTransfersService {
       .setLock('pessimistic_write')
       .getOne();
     if (!transfer) throw new NotFoundError('inventory.transfer_not_found');
-    if (transfer.status !== StockTransferStatus.DRAFT) {
+    if (transfer.status !== StockDocumentStatus.DRAFT) {
       throw new ConflictError('inventory.transfer_not_draft', { number: transfer.number });
     }
     return transfer;

@@ -1,9 +1,9 @@
+import { WorkflowNodeType } from '@virtex/shared/types';
 import { roundAmount } from '../common/money';
 import {
   WorkflowGraph,
   WorkflowGraphEdge,
   WorkflowGraphNode,
-  WorkflowNodeType,
   WorkflowPredicate,
   evaluatePredicate,
 } from '../workflow-engine/contracts/managed-process';

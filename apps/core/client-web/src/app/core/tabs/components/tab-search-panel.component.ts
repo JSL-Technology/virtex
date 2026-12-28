@@ -10,12 +10,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { LucideAngularModule, Search, X, ChevronDown, Clock } from 'lucide-angular';
+import { type LucideIconData, LucideAngularModule, Search, X, ChevronDown, Clock } from 'lucide-angular';
 import { TabStateService } from '../tab-state.service';
 import { TabSearchService } from '../tab-search.service';
 import { resolveTabIcon } from './tab-icon';
 import { LanguageService } from '../../services/language';
 import { ShortcutsService } from '../../keyboard/shortcuts.service';
+import { ViewportService } from '../../services/viewport.service';
 import { VxKbdComponent } from '../../../shared/components/kbd';
 
 /** A flat row in the keyboard-navigable result list, spanning both sections. */
@@ -38,7 +39,8 @@ interface ResultRow {
  * - Closes on Escape, on a click outside, or after a choice.
  *
  * It is a single instance (rendered by the tab container) driven by {@link TabSearchService};
- * the trigger button and the ⇧⌘A shortcut both just flip that service's `isOpen`.
+ * the button of the strip, the one the bar shows on a phone — where the strip does not fit and this
+ * is the only way back to another tab — and the ⇧⌘A shortcut all just flip that service's `isOpen`.
  */
 @Component({
   selector: 'app-tab-search-panel',
@@ -51,6 +53,7 @@ interface ResultRow {
 export class TabSearchPanelComponent {
   protected readonly tabState = inject(TabStateService);
   protected readonly tabSearch = inject(TabSearchService);
+  protected readonly viewport = inject(ViewportService);
   private readonly lang = inject(LanguageService);
   private readonly shortcuts = inject(ShortcutsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -69,6 +72,7 @@ export class TabSearchPanelComponent {
   protected readonly activeIndex = signal(0);
 
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /** Localised relative-time formatter, rebuilt only when the language changes. */
   private readonly rtf = computed(
@@ -107,9 +111,11 @@ export class TabSearchPanelComponent {
   );
 
   constructor() {
-    // Focus the box as soon as the panel opens, and keep the highlight in range as lists change.
+    // Focus the box as soon as the panel opens — on a phone the panel itself, or the on-screen
+    // keyboard would cover the very list the person came for — and keep the highlight in range.
     effect(() => {
-      if (this.tabSearch.isOpen()) this.searchInput()?.nativeElement.focus();
+      if (!this.tabSearch.isOpen()) return;
+      (this.viewport.compact() ? this.panel() : this.searchInput())?.nativeElement.focus();
     });
     effect(() => {
       const max = this.flat().length - 1;
@@ -117,7 +123,7 @@ export class TabSearchPanelComponent {
     });
   }
 
-  protected icon(name: string): unknown {
+  protected icon(name: string): LucideIconData {
     return resolveTabIcon(name);
   }
 
@@ -151,12 +157,16 @@ export class TabSearchPanelComponent {
         event.preventDefault();
         this.activateHighlighted();
         break;
-      case 'Escape':
-        event.preventDefault();
-        event.stopPropagation();
-        this.tabSearch.close();
-        break;
     }
+  }
+
+  /** Escape: back to the button that opened it, as closing any other panel does. */
+  protected dismiss(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const anchor = this.tabSearch.anchor();
+    this.tabSearch.close();
+    anchor?.focus();
   }
 
   protected toggleClosed(): void {

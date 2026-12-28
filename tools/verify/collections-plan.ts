@@ -35,8 +35,10 @@ import {
   PendingRegistrationStatus,
 } from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
+import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
+import { shiftDay } from './support/company-calendar';
 import { purgeProbeAccounts } from './probe-cleanup';
 
 const failures: string[] = [];
@@ -65,12 +67,6 @@ function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   return jar;
 }
 
-/** `YYYY-MM-DD`, `days` from `today`. */
-function shift(today: string, days: number): string {
-  const date = new Date(`${today}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
 
 async function main() {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'] });
@@ -125,7 +121,7 @@ async function main() {
       planSlug: 'starter',
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    } as Partial<PendingRegistration>),
   );
   const owner = await app.get(RegistrationService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
@@ -148,6 +144,14 @@ async function main() {
   const session = await call('GET', '/api/v1/auth/session');
   const features = (JSON.parse(session.body) as { user?: { organization?: { features?: string[] } } }).user?.organization?.features;
   check('the session states what the Starter plan includes: photo reading, nothing else', JSON.stringify(features) === '["ai_vision"]', JSON.stringify(features));
+
+  // And still does when the cached answer is gone, as a minute after signing in. The lookup used to
+  // go through the request's connection, already given back: no features, and the company's paid
+  // windows left its menu (auditoría 2026-12-21, H-08).
+  await app.get(SaasService).clearOrganizationCache(organizationId);
+  const reloaded = await call('GET', '/api/v1/auth/session');
+  const reread = (JSON.parse(reloaded.body) as { user?: { organization?: { features?: string[] } } }).user?.organization?.features;
+  check('and still states it on a reload once the cached answer is gone', JSON.stringify(reread) === '["ai_vision"]', JSON.stringify(reread));
 
   // A screen behind a feature the plan lacks is refused with the feature's name, not its identifier.
   const anomalies = await call('GET', '/api/v1/ai/anomalies');
@@ -174,7 +178,7 @@ async function main() {
       `INSERT INTO invoices (organization_id, customer_id, "customerName", "invoiceNumber", "issueDate", "dueDate", status, type,
                              currency_code, exchange_rate, subtotal, tax, total, net_receivable, balance, total_in_base_currency, version)
        VALUES ($1, $2, 'QA Cliente', $3, $4, $5, 'Pending', 'INVOICE', 'DOP', 1, 1000, 0, 1000, 1000, 600, 1000, 1) RETURNING id`,
-      [organizationId, customer.id, `QA-${stamp}-${daysOverdue}`, shift(today, -daysOverdue - 30), shift(today, -daysOverdue)],
+      [organizationId, customer.id, `QA-${stamp}-${daysOverdue}`, shiftDay(today, -daysOverdue - 30), shiftDay(today, -daysOverdue)],
     ));
     return row.id;
   };

@@ -1,32 +1,9 @@
 import { EntityManager } from 'typeorm';
+import type { OwedMovementKind, PartnerStatement } from '@virtex/shared/types';
+
 import { roundAmount } from '../../common/money';
 
-/** One line of a statement of account: a document, or the undoing of one, on its date. */
-export interface StatementMovement {
-  date: string;
-  /** `invoice`, `credit_note`, `receipt`, `bill`, `payment`, `debit_note`, and their `*_void`. */
-  kind: string;
-  documentId: string;
-  reference: string | null;
-  /** Signed in the partner's favour of the company: positive increases what is owed. */
-  amount: number;
-  /** What is owed after this line. */
-  balance: number;
-}
-
-export interface PartnerStatement {
-  partnerId: string;
-  currencyCode: string;
-  /** Currencies the partner has documents in: a statement is one currency at a time. */
-  currencies: string[];
-  from: string;
-  to: string;
-  openingBalance: number;
-  movements: StatementMovement[];
-  /** Sum of increases and of decreases within the period. */
-  totals: { increases: number; decreases: number };
-  closingBalance: number;
-}
+export type { PartnerStatement };
 
 /**
  * The statement of account of one partner — Odoo's *Partner Ledger*, SAP FBL5N/FBL1N, NetSuite's
@@ -37,8 +14,6 @@ export interface PartnerStatement {
  * `currency_code` for the partner, using `$1` for the organisation and `$2` for the partner. A
  * document that was voided contributes twice — on its own date and, reversed, on the day it was
  * voided — so the balance on any past date is what it really was that day.
- *
- * @param branchFilterSql an extra predicate on `branch_id` when the reader's branches are limited.
  */
 export async function buildPartnerStatement(
   manager: EntityManager,
@@ -52,7 +27,7 @@ export async function buildPartnerStatement(
     currencyCode: string | null;
     baseCurrency: string;
   },
-): Promise<PartnerStatement> {
+): Promise<Omit<PartnerStatement, 'partnerName'>> {
   const params: unknown[] = [args.organizationId, args.partnerId, ...(args.params ?? [])];
   const currencies: string[] = (
     await manager.query<{ currency_code: string }[]>(
@@ -73,7 +48,7 @@ export async function buildPartnerStatement(
   const openingBalance = round(Number(opening?.balance ?? 0));
 
   const rows = await manager.query<
-    { date: string; kind: string; document_id: string; reference: string | null; amount: string; running: string }[]
+    { date: string; kind: OwedMovementKind; document_id: string; reference: string | null; amount: string; running: string }[]
   >(
     `SELECT TO_CHAR(date, 'YYYY-MM-DD') AS date, kind, document_id, reference, amount,
             SUM(amount) OVER (ORDER BY date, sort_key, document_id, kind ROWS UNBOUNDED PRECEDING) AS running
@@ -110,12 +85,6 @@ export async function buildPartnerStatement(
     totals: { increases, decreases },
     closingBalance: round(openingBalance + increases - decreases),
   };
-}
-
-/** `AND branch_id = ANY(...)` for a reader limited to some branches; empty for everyone else. */
-export function branchPredicate(allowed: string[] | null, paramIndex: number): { sql: string; params: unknown[] } {
-  if (!allowed) return { sql: '', params: [] };
-  return { sql: ` AND branch_id = ANY($${paramIndex}::uuid[])`, params: [allowed] };
 }
 
 /** Half away from zero, on the exact decimal: the ledger's own rule (`common/money`). */

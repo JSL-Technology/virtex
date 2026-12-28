@@ -26,14 +26,15 @@ import type { SaasFeatureKey } from './plan-features.contract';
 import type { ProductCode, PlatformModule } from './product-catalog.contract';
 import type { LanguageCode, LocaleContextContract } from '../i18n/locale.contract';
 import type { RegionalFormat } from '../i18n/regional-format.contract';
-
-/** Status values a user account can hold. Mirrors the backend `UserStatus` enum. */
-export type UserStatusValue = 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED' | 'BLOCKED';
+import { UserStatusValue } from './administration.contract';
 
 export interface RoleContract {
   id: string;
   name: string;
+  /** What the customer typed, for a role they created. */
   description?: string | null;
+  /** Catalogue key of the description of a role the product ships. One of the two is set. */
+  descriptionKey?: string | null;
   /** Effective permission strings. Supports prefix wildcards ('users:*') and the global '*'. */
   permissions: string[];
   isSystemRole: boolean;
@@ -199,7 +200,6 @@ export interface AuthUserContract {
   isEmailVerified: boolean;
   isPhoneVerified: boolean;
   isTwoFactorEnabled: boolean;
-  isOnline: boolean;
   lastActivity?: string | null;
   createdAt?: string | null;
 

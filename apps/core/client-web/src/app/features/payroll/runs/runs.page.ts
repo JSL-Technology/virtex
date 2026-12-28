@@ -1,25 +1,24 @@
-import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { Ban, Banknote, Calculator, CheckCircle, LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
+import { LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { isIsoMonth, monthOf, monthOfDate, monthPartsOf, shiftMonth, type IsoMonth } from '@virtex/shared/formats';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
+import type { PayrollRunStatusValue, PayrollRunTypeValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
-import {
-  PayrollRun,
-  PayrollRunStatus,
-  PayrollRunType,
-  PayrollService,
-} from '../../../core/api/payroll.service';
+import { PayrollRun, PayrollService } from '../../../core/api/payroll.service';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
+import { AuthService } from '../../../core/services/auth';
+import { rowSections } from '../../../shared/components/action-bar';
+import { payrollRunActions } from '../data/payroll-run.actions';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Lo que significa cada estado de una nómina, no de qué color se pinta.
@@ -28,7 +27,7 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
  * de una hoja de estilos de otra pantalla: una nómina pagada no se «envía» a nadie. El tono dice
  * la idea y `vx-badge` decide el color una sola vez para todo el producto.
  */
-const STATUS_TONE: Record<PayrollRunStatus, VxTone> = {
+const STATUS_TONE: Record<PayrollRunStatusValue, VxTone> = {
   DRAFT: 'draft',
   CALCULATED: 'warning',
   APPROVED: 'info',
@@ -51,12 +50,11 @@ const STATUS_TONE: Record<PayrollRunStatus, VxTone> = {
   standalone: true,
   imports: [...VX_CONTEXT_MENU, RowLinkDirective, ...VX_SORT, CanOpenDirective, CommonModule, RouterLink, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent],
   templateUrl: './runs.page.html',
-  styleUrls: ['./runs.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayrollRunsPage {
   private readonly menuIntents = inject(DocumentIntentService);
-  private readonly menuNavigation = inject(NavigationActionsService);
+  private readonly menuAuth = inject(AuthService);
 
   readonly runsMenu: ListMenuConfig<PayrollRun> = {
     resource: 'payroll-runs',
@@ -64,23 +62,10 @@ export class PayrollRunsPage {
     row: (ctx) => {
       const run = ctx.entity as PayrollRun;
       const path = `/payroll/runs/${run.id}`;
-      const ask = (action: string) => this.menuIntents.request(path, action);
+      const viewerId = this.menuAuth.currentUser()?.id ?? null;
       return [
-        {
-          id: 'document',
-          items: [
-            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
-            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: 'payroll:approve', visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
-            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: 'payroll:pay', visible: () => run.status === 'APPROVED', run: () => ask('pay') },
-          ],
-        },
-        {
-          id: 'corrections',
-          items: [
-            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
-          ],
-        },
-        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reload() }] },
+        ...rowSections(payrollRunActions(run, viewerId, (action) => this.menuIntents.request(path, action))),
+        { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.runsRead.load() }] },
       ];
     },
   };
@@ -94,43 +79,33 @@ export class PayrollRunsPage {
 
   protected readonly AddIcon = Plus;
 
-  readonly runs = signal<PayrollRun[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly runsRead = refreshable(() => this.payroll.listRuns());
+  readonly runs = computed<PayrollRun[]>(() => this.runsRead.value()?.rows ?? []);
   readonly creating = signal(false);
   readonly busy = signal(false);
 
   // A new run defaults to the month just ended, which is the one being paid.
-  readonly newYear = signal(previousMonth().year);
-  readonly newMonth = signal(previousMonth().month);
-  /** The two as the month picker reads them: `2026-10`. */
-  readonly newPeriod = computed(() => `${this.newYear()}-${String(this.newMonth()).padStart(2, '0')}`);
+  readonly newPeriod = signal<IsoMonth>(shiftMonth(monthOfDate(tenantToday()), -1));
+  readonly newType = signal<PayrollRunTypeValue>('REGULAR');
 
-  setPeriod(value: string): void {
-    const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');
-    if (!match) return;
-    this.newYear.set(Number(match[1]));
-    this.newMonth.set(Number(match[2]));
-  }
-  readonly newType = signal<PayrollRunType>('REGULAR');
-
-  readonly isEmpty = computed(() => !this.loading() && this.runs().length === 0);
+  readonly isEmpty = computed(() => !this.runsRead.loading() && this.runs().length === 0);
 
   constructor() {
-    this.reload();
+    this.runsRead.load();
   }
 
   create(): void {
-    const month = this.newMonth();
-    if (!Number.isInteger(month) || month < 1 || month > 12) {
+    const period = this.newPeriod();
+    if (!isIsoMonth(period)) {
       this.notifications.showError('payroll.runs.month_invalid');
       return;
     }
+    const { year, month } = monthPartsOf(period);
     this.busy.set(true);
     this.payroll
       .createRun({
-        periodYear: this.newYear(),
-        periodMonth: this.newMonth(),
+        periodYear: year,
+        periodMonth: month,
         runType: this.newType(),
       })
       .subscribe({
@@ -146,27 +121,12 @@ export class PayrollRunsPage {
       });
   }
 
-  statusTone(status: PayrollRunStatus): VxTone {
+  statusTone(status: PayrollRunStatusValue): VxTone {
     return STATUS_TONE[status] ?? 'neutral';
   }
 
   /** `2026-09`. The period, not the pay date: two runs can pay on the same day. */
   periodOf(run: PayrollRun): string {
-    return `${run.periodYear}-${String(run.periodMonth).padStart(2, '0')}`;
+    return monthOf(run.periodYear, run.periodMonth);
   }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.payroll.listRuns().pipe(catchError(() => of(null))).subscribe((page) => {
-      this.runs.set(page?.rows ?? []);
-      this.loading.set(false);
-      this.failed.set(page === null);
-    });
-  }
-}
-
-function previousMonth(): { year: number; month: number } {
-  const now = new Date();
-  now.setMonth(now.getMonth() - 1);
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
 }

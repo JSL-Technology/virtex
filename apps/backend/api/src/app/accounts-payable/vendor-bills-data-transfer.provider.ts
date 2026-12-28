@@ -1,3 +1,4 @@
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { supplierInvoiceKey } from './supplier-invoice-key';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -70,7 +71,7 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
     },
     checkFile: async (rows: readonly VendorBillImportRowDto[]) => this.duplicatesInFile(rows),
     create: async (row: VendorBillImportRowDto, context: DataTransferContext) => {
-      await this.service.create(await this.toBill(row, context.organizationId), context.organizationId, context.userId);
+      await this.service.create(await this.toBill(row, context.organizationId), context.organizationId, context.userId, 'supplier_opening');
     },
     templateExample: async (context: DataTransferContext) => this.marketExample(context.organizationId),
   };
@@ -137,18 +138,13 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
       throw new BadRequestError('data_transfer.vendor_bills.unknown_supplier', { taxId: row.vendorTaxId });
     }
     const [account] = await this.dataSource.query(
-      `SELECT a.id, a."isPostable" AS "isPostable", a."isActive" AS "isActive", a.is_blocked_for_posting AS "blocked",
-              (a.id = s.default_accounts_payable_id) AS "isPayables"
-         FROM accounts a LEFT JOIN organization_settings s ON s.organization_id = a.organization_id
-        WHERE a.organization_id = $1 AND a.code = $2`,
+      `SELECT id FROM accounts WHERE organization_id = $1 AND code = $2`,
       [organizationId, row.expenseAccountCode],
     );
     if (!account) {
       throw new BadRequestError('data_transfer.vendor_bills.unknown_account', { code: row.expenseAccountCode });
     }
-    if (!account.isPostable || !account.isActive || account.blocked || account.isPayables) {
-      throw new BadRequestError('data_transfer.vendor_bills.account_not_usable', { code: row.expenseAccountCode });
-    }
+    await assertAccountServes(this.dataSource, organizationId, account.id, 'supplier_opening');
 
     return Object.assign(new CreateVendorBillDto(), {
       vendorId: supplier.id,

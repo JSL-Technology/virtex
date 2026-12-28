@@ -1,5 +1,6 @@
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
-import { SettingsActionsDirective, SettingsShellService } from '../../shell';
+import { AuthService } from '../../../../core/services/auth';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
+import { SettingsActionsDirective } from '../../shell';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,10 +18,14 @@ import {
   FiscalSettingsService,
   TaxJurisdiction,
 } from '../../../../core/api/fiscal-settings.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../shared/components/date';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
+import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Where the tenant is registered to collect sales tax, and at what rate.
@@ -39,31 +44,35 @@ import { VALIDITY_PRESETS, VxDateRangeComponent, dateOrder } from '../../../../s
 @Component({
   selector: 'app-tax-jurisdictions-page',
   standalone: true,
-  imports: [VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateRangeComponent],
   templateUrl: './tax-jurisdictions.page.html',
-  styleUrls: ['./tax-jurisdictions.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TaxJurisdictionsPage implements OnInit {
   /** Whether this person may change the section; read-only otherwise (from the settings shell). */
-  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+  private readonly auth = inject(AuthService);
+  protected readonly canAdd = computed(() => this.auth.hasPermissions(['taxes:create']));
 
   private readonly api = inject(FiscalSettingsService);
   private readonly fb = inject(FormBuilder);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly jurisdictions = signal<TaxJurisdiction[]>([]);
-  readonly loading = signal(true);
+  protected readonly jurisdictionsRead = refreshable(() => this.api.jurisdictions(), {
+    failed: 'settings.pages.tax_jurisdictions.load_failed',
+  });
+  readonly jurisdictions = computed<TaxJurisdiction[]>(() => this.jurisdictionsRead.value() ?? []);
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
-  protected readonly levels = [
-    { value: 'STATE', labelKey: 'settings.pages.tax_jurisdictions.level_state' },
-    { value: 'COUNTY', labelKey: 'settings.pages.tax_jurisdictions.level_county' },
-    { value: 'CITY', labelKey: 'settings.pages.tax_jurisdictions.level_city' },
-    { value: 'SPECIAL', labelKey: 'settings.pages.tax_jurisdictions.level_special' },
-  ] as const;
+  protected readonly levelKeys: Record<TaxJurisdiction['level'], string> = {
+    STATE: 'settings.pages.tax_jurisdictions.level_state',
+    COUNTY: 'settings.pages.tax_jurisdictions.level_county',
+    CITY: 'settings.pages.tax_jurisdictions.level_city',
+    SPECIAL: 'settings.pages.tax_jurisdictions.level_special',
+  };
+  protected readonly levels = Object.keys(this.levelKeys) as TaxJurisdiction['level'][];
 
   protected readonly sourcings = [
     { value: 'DESTINATION', labelKey: 'settings.pages.tax_jurisdictions.sourcing_destination' },
@@ -105,31 +114,14 @@ export class TaxJurisdictionsPage implements OnInit {
   readonly byState = computed(() => {
     const groups = new Map<string, TaxJurisdiction[]>();
     for (const row of this.jurisdictions()) {
-      const key = `${row.countryCode} · ${row.stateCode}`;
+      const key = `${row.countryCode}:${row.stateCode}`;
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
-    return [...groups.entries()].map(([state, rows]) => ({ state, rows }));
+    return [...groups.values()].map((rows) => ({ countryCode: rows[0].countryCode, stateCode: rows[0].stateCode, rows }));
   });
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  private load(): void {
-    this.loading.set(true);
-    this.api
-      .jurisdictions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.jurisdictions.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.tax_jurisdictions.load_failed');
-        },
-      });
+    this.jurisdictionsRead.load();
   }
 
   toggleForm(): void {
@@ -173,7 +165,7 @@ export class TaxJurisdictionsPage implements OnInit {
             ratePercent: 0,
             effectiveFrom: tenantToday(),
           });
-          this.load();
+          this.jurisdictionsRead.load();
         },
         error: (error) => {
           this.saving.set(false);
@@ -182,14 +174,15 @@ export class TaxJurisdictionsPage implements OnInit {
       });
   }
 
-  remove(row: TaxJurisdiction): void {
+  async remove(row: TaxJurisdiction): Promise<void> {
+    const consent = await this.consequences.ask('delete_tax_jurisdiction', { name: row.name });
+    if (!consent) return;
     this.api
-      .deleteJurisdiction(row.id)
+      .deleteJurisdiction(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.load(),
-        error: () =>
-          this.notifications.showError('settings.pages.tax_jurisdictions.delete_failed'),
+        next: () => this.jurisdictionsRead.load(),
+        error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.tax_jurisdictions.delete_failed'),
       });
   }
 

@@ -1,8 +1,8 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import type { IdentityDocumentHolder, IdentityDocumentUse } from '@virtex/shared/types';
 import { LocalizationService } from '../services/localization.service';
 import { IdentityDocumentService } from '../services/identity-document.service';
-import type { DocumentAppliesTo, DocumentContext } from '../../markets';
 import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { Public } from '../../security/decorators/public.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
@@ -12,6 +12,7 @@ import { publicCountryPack } from '../fiscal/public-country-pack';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { CountryParamDto, RequiredCountryQueryDto } from '../../common/dto/country.dto';
 /**
  * Fiscal configuration the signup form needs before anyone has an account.
  *
@@ -45,9 +46,9 @@ export class LocalizationController {
   @Public()
   @SkipThrottle()
   async getIdentityDocumentTypes(
-    @Param('countryCode') countryCode: string,
-    @Query('appliesTo') appliesTo?: DocumentAppliesTo,
-    @Query('usedFor') usedFor?: DocumentContext,
+    @Param() { countryCode }: CountryParamDto,
+    @Query('appliesTo') appliesTo?: IdentityDocumentHolder,
+    @Query('usedFor') usedFor?: IdentityDocumentUse,
   ) {
     const rows = await this.identityDocuments.listForCountry(countryCode, { appliesTo, usedFor });
     return rows.map((row) => ({
@@ -84,8 +85,8 @@ export class LocalizationController {
   )
   async getTenantIdentityDocumentTypes(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('appliesTo') appliesTo?: DocumentAppliesTo,
-    @Query('usedFor') usedFor?: DocumentContext,
+    @Query('appliesTo') appliesTo?: IdentityDocumentHolder,
+    @Query('usedFor') usedFor?: IdentityDocumentUse,
   ) {
     const country = await this.tenantCountry.resolve(user.organizationId);
     const rows = await this.identityDocuments.listForCountry(country, { appliesTo, usedFor });
@@ -175,7 +176,7 @@ export class LocalizationController {
   @Get('config/:countryCode')
   @Public()
   @SkipThrottle()
-  async getConfig(@Param('countryCode') countryCode: string) {
+  async getConfig(@Param() { countryCode }: CountryParamDto) {
     return this.localizationService.getPublicCountryConfig(countryCode);
   }
 
@@ -189,7 +190,7 @@ export class LocalizationController {
   @Public()
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async lookupTaxId(@Param('taxId') taxId: string, @Query('country') country: string) {
+  async lookupTaxId(@Param('taxId') taxId: string, @Query() { country }: RequiredCountryQueryDto) {
     return this.localizationService.lookupTaxId(country, taxId);
   }
 }

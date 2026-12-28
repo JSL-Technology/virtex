@@ -2,6 +2,7 @@
   titleKey="notifications.notifications"
   subtitleKey="notifications.keep_up_with_latest_updates_alerts"
   [count]="unreadCount()"
+  [read]="notificationCenter.read"
   [empty]="notificationGroups().length === 0"
 >
   <button listActions class="secondary-button" type="button" (click)="markAllAsRead()">
@@ -9,11 +10,7 @@
     <span>{{ 'notifications.mark_all_read' | translate }}</span>
   </button>
 
-  <div listEmpty class="empty-invite">
-    <lucide-icon [img]="NoNotificationsIcon" size="40" aria-hidden="true"></lucide-icon>
-    <h2>{{ 'notifications.you_all_caught_up' | translate }}</h2>
-    <p>{{ 'notifications.you_have_no_new_notifications_right' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty [icon]="NoNotificationsIcon" titleKey="notifications.you_all_caught_up" descriptionKey="notifications.you_have_no_new_notifications_right" />
 
   <div class="notifications-list card">
     @for (group of notificationGroups(); track group.periodKey) {
@@ -32,7 +29,7 @@
                   <span class="notification-description">{{ notification.body }}</span>
                 </span>
                 <span class="notification-meta">
-                  <span class="timestamp">{{ notification.createdAt | vxDate: 'time' }}</span>
+                  <span class="text-tertiary">{{ notification.createdAt | vxDate: 'time' }}</span>
                   @if (!notification.read) {
                     <span
                       class="unread-indicator"

@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { monthOfDate, zonedDate } from '@virtex/shared/formats';
+import { Environment } from '../../config/environment';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { AiOrganizationSettings } from '../entities/ai-organization-settings.entity';
 import { AiFeature, AI_ROUTES } from '../gateway/ai-models';
 import { BadRequestError, ForbiddenError, TooManyRequestsError } from '../../i18n/localized.exception';
-import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
+import { AI_BUDGET_THRESHOLD } from '../../contracts/ai-insights/ai-budget.contract';
 import { roundAmount } from '../../common/money';
 
 /** The settings a company has in effect: its own row over the platform's defaults. */
@@ -60,7 +62,7 @@ export class AiSettingsService {
   private readonly logger = new Logger(AiSettingsService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
     @InjectRepository(AiOrganizationSettings) private readonly settings: Repository<AiOrganizationSettings>,
@@ -74,7 +76,7 @@ export class AiSettingsService {
       disabledFeatures: [],
       scheduledReports: false,
       imageEmbeddings: false,
-      monthlyBudgetUsd: Math.min(this.config.get<number>('AI_DEFAULT_MONTHLY_BUDGET_USD') ?? 200, max),
+      monthlyBudgetUsd: Math.min(this.config.get('AI_DEFAULT_MONTHLY_BUDGET_USD'), max),
       dailyBudgetUsd: null,
       conversationRetentionDays: 180,
       maskIdentifiers: true,
@@ -169,7 +171,7 @@ export class AiSettingsService {
       if (settings.monthlyBudgetUsd <= 0) return;
       const spent = await this.spend(organizationId);
       const percent = (spent.monthUsd / settings.monthlyBudgetUsd) * 100;
-      const month = new Date().toISOString().slice(0, 7);
+      const month = monthOfDate(zonedDate('UTC', new Date()));
       for (const threshold of BUDGET_THRESHOLDS) {
         if (percent < threshold) break;
         const claimed = (await this.dataSource.query(
@@ -184,13 +186,13 @@ export class AiSettingsService {
           [organizationId, month, threshold],
         )) as unknown[];
         if (!claimed.length) continue;
-        this.events.emit(AI_BUDGET_THRESHOLD, {
+        announce(this.events, AI_BUDGET_THRESHOLD, {
           organizationId,
           percent: threshold,
           month,
           spentUsd: roundAmount(spent.monthUsd),
           budgetUsd: settings.monthlyBudgetUsd,
-        } satisfies AiBudgetThresholdEvent);
+        });
       }
     } catch (error) {
       // A notice that could not be sent must never fail the call that was already paid for.
@@ -199,6 +201,6 @@ export class AiSettingsService {
   }
 
   private maxMonthlyBudget(): number {
-    return this.config.get<number>('AI_MAX_MONTHLY_BUDGET_USD') ?? 10_000;
+    return this.config.get('AI_MAX_MONTHLY_BUDGET_USD');
   }
 }

@@ -31,7 +31,6 @@ import { RowLinkDirective } from '../../../shared/directives/row-link.directive'
   standalone: true,
   imports: [RowLinkDirective, ...VX_SORT, CanOpenDirective, RouterLink, TranslateModule, VxLocalizedNamePipe, LucideAngularModule, ListShellComponent, VxBadgeComponent],
   templateUrl: './journal-list.page.html',
-  styleUrls: ['./journal-list.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JournalListPage implements OnInit {

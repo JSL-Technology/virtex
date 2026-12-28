@@ -1,25 +1,41 @@
-@if (loading()) {
-  <p class="ss__state" role="status">{{ 'settings.sections.loading' | translate }}</p>
-} @else if (loadError(); as message) {
-  <div class="ss__state ss__state--error" role="alert">
-    <p>{{ message }}</p>
-    <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-  </div>
+@if (viewRead.state() === 'loading') {
+  <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
+} @else if (viewRead.error(); as message) {
+  <vx-error-state [detail]="message" (retry)="viewRead.load()" />
 } @else if (view()) {
   <form class="ss" [id]="anchor() ? 'settings-block-' + anchor() : null" (ngSubmit)="save()">
-    @if (titleKey(); as title) {
-      <h2 class="ss__block-title">{{ title | translate }}</h2>
+    <!-- Un título sobre varias tarjetas solo cuando hay varias: con una, es el de la tarjeta. -->
+    <ng-template #cardTitle let-key>
+      @if (!titleKey()) {
+        <h2 class="form-section-title">{{ key | translate }}</h2>
+      } @else if (cards() > 1) {
+        <h3 class="form-section-title">{{ key | translate }}</h3>
+      } @else {
+        <h2 class="form-section-title">{{ titleKey()! | translate }}</h2>
+      }
+    </ng-template>
+
+    <ng-template #restore let-field>
+      @if (defaultFieldOf(field) !== null && canEdit() && differsFromDefault(field, 'field')) {
+        <small class="ss__default">
+          <button type="button" class="ss__restore" (click)="restoreDefault(field, 'field')">{{ 'settings.sections.restore_default' | translate }}</button>
+        </small>
+      }
+    </ng-template>
+
+    @if (titleKey() && cards() > 1) {
+      <h2 class="ss__block-title">{{ titleKey()! | translate }}</h2>
     }
     @if (showBaseCurrency() && view()!.baseCurrency; as base) {
-      <section class="ss__group">
-        <h2 class="ss__title">{{ 'settings.sections.base_currency' | translate }}</h2>
-        <label class="ss__field" for="ss-base-currency">
-          <span class="ss__label">{{ 'settings.sections.base_currency_label' | translate }}</span>
-          <input id="ss-base-currency" type="text" maxlength="3" class="ss__input ss__input--short"
+      <section class="form-section">
+        <ng-container [ngTemplateOutlet]="cardTitle" [ngTemplateOutletContext]="{ $implicit: 'settings.sections.base_currency' }" />
+        <label class="field" for="ss-base-currency">
+          <span>{{ 'settings.sections.base_currency_label' | translate }}</span>
+          <input id="ss-base-currency" type="text" maxlength="3" class="ss__input--short"
             [value]="baseCurrencyEdit() ?? base.code"
             [disabled]="base.locked || !canEdit()"
             (input)="setBaseCurrency($any($event.target).value)" />
-          <small class="ss__help">
+          <small class="field-hint">
             {{ (base.locked ? 'settings.sections.base_currency_locked' : 'settings.sections.base_currency_open') | translate }}
           </small>
         </label>
@@ -27,25 +43,23 @@
     }
 
     @for (group of groups(); track group.titleKey) {
-      <section class="ss__group">
-        <h2 class="ss__title">{{ group.titleKey | translate }}</h2>
+      <section class="form-section">
+        <ng-container [ngTemplateOutlet]="cardTitle" [ngTemplateOutletContext]="{ $implicit: group.titleKey }" />
+        <div class="form-grid">
         @for (item of group.fields; track item.field) {
           @if (pickers()[item.field]; as picker) {
-            <label class="ss__field" [for]="'ss-' + item.field">
-              <span class="ss__label">{{ item.labelKey | translate }}</span>
+            <label class="field" [for]="'ss-' + item.field">
+              <span>{{ item.labelKey | translate }}</span>
               <vx-select
                 [inputId]="'ss-' + item.field"
                 [ngModel]="accountIdOf(item.field)"
                 [ngModelOptions]="{ standalone: true }"
                 (ngModelChange)="setAccount(item.field, $event ?? null)"
-                [search]="picker.search"
-                [resolveWith]="picker.resolve"
-                [displayWith]="accountLabel"
-                [valueWith]="accountValue"
+                [source]="picker"
                 placeholderKey="settings.sections.choose_account"
                 [disabled]="!canEdit()"
               />
-              <small class="ss__help">
+              <small class="field-hint">
                 @if (item.helpKey) { {{ item.helpKey | translate }} }
                 @if (expectedTypeOf(item.field); as type) {
                   {{ 'settings.sections.expects_type' | translate: { type: ('accounting.account_type.' + type | translate) } }}
@@ -64,18 +78,33 @@
             </label>
           }
         }
+        </div>
       </section>
     }
 
     @if (policies().length > 0) {
-      <section class="ss__group">
-        <h2 class="ss__title">{{ 'settings.sections.policies' | translate }}</h2>
+      <section class="form-section">
+        <ng-container [ngTemplateOutlet]="cardTitle" [ngTemplateOutletContext]="{ $implicit: 'settings.sections.policies' }" />
+        <div class="form-grid">
         @for (policy of policies(); track policy.field) {
-          <label class="ss__field" [for]="'ss-' + policy.field">
-            <span class="ss__label">{{ policy.labelKey | translate }}</span>
+          @if (policy.kind === 'toggle') {
+            <div class="checkbox-field field--wide">
+              <input type="checkbox" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                [attr.aria-describedby]="policy.helpKey ? 'ss-' + policy.field + '-help' : null"
+                [ngModel]="fieldValueOf(policy.field) === true" [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="setField(policy.field, $event === true)" />
+              <div>
+                <label [for]="'ss-' + policy.field">{{ policy.labelKey | translate }}</label>
+                @if (policy.helpKey) { <small class="field-hint" [id]="'ss-' + policy.field + '-help'">{{ policy.helpKey | translate }}</small> }
+                <ng-container [ngTemplateOutlet]="restore" [ngTemplateOutletContext]="{ $implicit: policy.field }" />
+              </div>
+            </div>
+          } @else {
+          <label class="field" [for]="'ss-' + policy.field">
+            <span>{{ policy.labelKey | translate }}</span>
             @switch (policy.kind) {
               @case ('select') {
-                <select class="ss__input" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                <select [id]="'ss-' + policy.field" [disabled]="!canEdit()"
                   [ngModel]="fieldValueOf(policy.field) ?? ''" [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(policy.field, $event === '' ? null : $event)">
                   @if (policy.nullable) { <option value="">{{ 'settings.sections.not_stated' | translate }}</option> }
@@ -86,26 +115,21 @@
               }
               @case ('basis-points') {
                 <span class="ss__unit">
-                  <input type="number" class="ss__input ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                  <input type="number" class="ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
                     step="0.01" [min]="(policy.min ?? 0) / 100" [max]="(policy.max ?? 10000) / 100"
                     [ngModel]="percentFromBasisPoints(policy.field)" [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="setBasisPoints(policy.field, $event)" />
                   <span aria-hidden="true">%</span>
                 </span>
               }
-              @case ('toggle') {
-                <input type="checkbox" class="ss__check" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
-                  [ngModel]="fieldValueOf(policy.field) === true" [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="setField(policy.field, $event === true)" />
-              }
               @case ('days') {
-                <input type="text" inputmode="text" class="ss__input" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                <input type="text" inputmode="text" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
                   [ngModel]="daysText(policy.field)" [ngModelOptions]="{ standalone: true, updateOn: 'blur' }"
                   (ngModelChange)="setDays(policy.field, $event)" />
               }
               @case ('percent') {
                 <span class="ss__unit">
-                  <input type="number" appPercent class="ss__input ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                  <input type="number" appPercent class="ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
                     step="0.01" [min]="policy.min ?? 0" [max]="policy.max ?? 100"
                     [ngModel]="fieldValueOf(policy.field)" [ngModelOptions]="{ standalone: true }"
                     (ngModelChange)="setField(policy.field, $event)" />
@@ -113,20 +137,18 @@
                 </span>
               }
               @default {
-                <input type="number" step="1" class="ss__input ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
+                <input type="number" step="1" class="ss__input--short" [id]="'ss-' + policy.field" [disabled]="!canEdit()"
                   [min]="policy.min ?? 0" [max]="policy.max ?? null"
                   [ngModel]="fieldValueOf(policy.field)" [ngModelOptions]="{ standalone: true }"
                   (ngModelChange)="setField(policy.field, $event === null ? null : +$event)" />
               }
             }
-            @if (policy.helpKey) { <small class="ss__help">{{ policy.helpKey | translate }}</small> }
-            @if (defaultFieldOf(policy.field) !== null && canEdit() && differsFromDefault(policy.field, 'field')) {
-              <small class="ss__default">
-                <button type="button" class="ss__restore" (click)="restoreDefault(policy.field, 'field')">{{ 'settings.sections.restore_default' | translate }}</button>
-              </small>
-            }
+            @if (policy.helpKey) { <small class="field-hint">{{ policy.helpKey | translate }}</small> }
+            <ng-container [ngTemplateOutlet]="restore" [ngTemplateOutletContext]="{ $implicit: policy.field }" />
           </label>
+          }
         }
+        </div>
       </section>
     }
 

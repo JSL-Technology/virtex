@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { StorageService } from './storage.service';
 import { LocalStorageStrategy } from './strategies/local-storage.strategy';
 import { S3StorageStrategy } from './strategies/s3-storage.strategy';
@@ -21,14 +21,14 @@ import { StorageReclaimer } from './storage-reclaimer.service';
  */
 @Global()
 @Module({
-  imports: [ConfigModule, TypeOrmModule.forFeature([StoragePendingDeletion])],
+  imports: [TypeOrmModule.forFeature([StoragePendingDeletion])],
   controllers: [StorageObjectsController],
   providers: [
     {
       provide: StorageService,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): StorageService =>
-        config.get<string>('STORAGE_DRIVER') === 's3' ? new S3StorageStrategy(config) : new LocalStorageStrategy(config),
+      inject: [Environment],
+      useFactory: (config: Environment): StorageService =>
+        config.get('STORAGE_DRIVER') === 's3' ? new S3StorageStrategy(config) : new LocalStorageStrategy(config),
     },
     StorageLinks,
     StorageReclaimer,

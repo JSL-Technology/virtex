@@ -1,9 +1,9 @@
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionService, WAITS_FOR_EARLIER } from './fiscal-submission.service';
 import { AuthorityConductService } from './authority-conduct.service';
 import { FiscalSubmissionReconciler } from './fiscal-submission.reconciler';
 import { RECOVERY_PROBES } from './contingency-recovery';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRegimeAdapter, FiscalTransmissionResult } from '../regimes/fiscal-regime.types';
 import {
   createTestOrganization,

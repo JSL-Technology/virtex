@@ -1,6 +1,7 @@
 import { SaasResource } from './enums/saas-resource.enum';
-import { QuotaPeriod } from './enums/quota-period.enum';
 import type { SaasFeatureKey } from '@virtex/shared/types';
+import { QuotaPeriod } from '@virtex/shared/types';
+import { processEnvironment } from '../config/environment';
 
 export interface PlanLimitConfig {
   resource: SaasResource;
@@ -64,16 +65,20 @@ export interface PlanFeatureConfig {
 export { SAAS_FEATURE_KEYS } from '@virtex/shared/types';
 export type { SaasFeatureKey };
 
+type PlanSlug = 'starter' | 'pro' | 'enterprise';
+type PriceVariable = 'STRIPE_PRICE_STARTER' | 'STRIPE_PRICE_PRO' | 'STRIPE_PRICE_ENTERPRISE';
+
 export interface PlanConfig {
-  slug: string;
+  slug: PlanSlug;
   name: string;
   description: string;
-  monthlyPriceIdVar: string; // Name of ENV var
-  /** Name of the ENV var holding the annual Stripe Price id. Annual billing is offered only when set. */
-  annualPriceIdVar: string;
+  /** The variable that holds the monthly Stripe Price id. */
+  monthlyPriceIdVar: PriceVariable;
+  /** The one that holds the annual one. Paying by the year is offered only when it is set. */
+  annualPriceIdVar: `${PriceVariable}_ANNUAL`;
   /**
-   * Amounts per ISO 4217 currency, in minor units (or whole units for the zero-decimal
-   * currencies — see `minorUnitFactor`). `SAAS_BASE_CURRENCY` must be one of the keys.
+   * Amounts per ISO 4217 currency, in the units the provider bills in (`billed-units.ts`: cents of a
+   * dollar, whole Chilean pesos). `SAAS_BASE_CURRENCY` must be one of the keys.
    */
   monthlyPrices: PlanPriceTable;
   /** Annual amounts, same units. Empty until the business sets an annual price. */
@@ -102,76 +107,20 @@ export interface PlanConfig {
  * half-configured market keeps being quoted and charged in the base currency — honest — rather
  * than quoted locally and charged in dollars.
  */
-function pricesFromEnvironment(slug: string, period: 'PRICE' | 'ANNUAL'): PlanPriceTable {
-  const prefix = `SAAS_${period}_${slug.toUpperCase()}_`;
-  const table: Record<string, number> = {};
-
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!name.startsWith(prefix) || !value) continue;
-    const currency = name.slice(prefix.length).toUpperCase();
-    if (!/^[A-Z]{3}$/.test(currency)) continue;
-    const amount = Number(value);
-    if (!Number.isInteger(amount) || amount < 0) {
-      throw new Error(
-        `FATAL: ${name} must be a whole number of minor units (got "${value}").`,
-      );
-    }
-    table[currency] = amount;
-  }
-  return table;
+function pricesFromEnvironment(slug: PlanSlug, period: 'PRICE' | 'ANNUAL'): PlanPriceTable {
+  return processEnvironment().numbersOf(`SAAS_${period}_${slug.toUpperCase()}_`);
 }
 
 /** The trial length for a plan: `SAAS_TRIAL_<SLUG>` days, else `SAAS_TRIAL_DAYS`, else none. */
-function trialFromEnvironment(slug: string): number | undefined {
-  const raw =
-    process.env[`SAAS_TRIAL_${slug.toUpperCase()}`] ?? process.env['SAAS_TRIAL_DAYS'];
-  if (!raw) return undefined;
-  const days = Number(raw);
-  if (!Number.isInteger(days) || days < 0 || days > 365) {
-    throw new Error(`FATAL: trial length for "${slug}" must be 0-365 days (got "${raw}").`);
-  }
-  return days || undefined;
+function trialFromEnvironment(slug: PlanSlug): number | undefined {
+  const environment = processEnvironment();
+  return (environment.get(`SAAS_TRIAL_${slug.toUpperCase()}`) ?? environment.get('SAAS_TRIAL_DAYS')) || undefined;
 }
 
 /** Merge the environment's amounts over a plan's declared ones. */
-function resolvePrices(slug: string, declared: PlanPriceTable, period: 'PRICE' | 'ANNUAL'): PlanPriceTable {
+function resolvePrices(slug: PlanSlug, declared: PlanPriceTable, period: 'PRICE' | 'ANNUAL'): PlanPriceTable {
   return Object.freeze({ ...declared, ...pricesFromEnvironment(slug, period) });
 }
-
-/**
- * Currencies that have no minor unit. Stripe expects their amounts as whole units, and dividing
- * them by 100 for display — which the plan card did unconditionally — understates the price a
- * hundredfold. CLP and PYG are the two that matter for this product's markets.
- */
-const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
-  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG',
-  'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
-]);
-
-/** How many minor units make one unit of `currency`. 1 for zero-decimal currencies, else 100. */
-/**
- * The platform's own billing currency: what a market with no local price is quoted and charged in.
- *
- * Read here rather than in the service, because this file IS the configuration layer for the
- * subscription plans and is the one place in the module that reads the environment. `SaasService`
- * exposes it statically — it is a process-wide fact, not tenant state — and a static cannot inject
- * `ConfigService`, so putting the read in the service would have been a second door to the
- * environment inside a class that already has the first.
- *
- * `config/env.validation.ts` declares it (`SAAS_BASE_CURRENCY`), defaults it to `USD` and
- * uppercases it, so what arrives here is already a three-letter code.
- */
-export function saasBaseCurrency(): string {
-  return process.env['SAAS_BASE_CURRENCY'] || 'USD';
-}
-
-export function minorUnitFactor(currency: string): number {
-  return ZERO_DECIMAL_CURRENCIES.has((currency ?? '').toUpperCase()) ? 1 : 100;
-}
-
-export const SAAS_CONFIG = {
-    get GRACE_PERIOD_DAYS() { return parseInt(process.env.SAAS_GRACE_PERIOD_DAYS || '5', 10); }
-};
 
 /**
  * Every plan declares a limit for every metered resource.

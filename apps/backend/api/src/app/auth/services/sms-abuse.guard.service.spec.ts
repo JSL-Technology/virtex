@@ -1,4 +1,5 @@
 import { SmsAbuseGuardService } from './sms-abuse.guard.service';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * QA A-10: every refused SMS read "could not be sent, try again", while the server knew it was the
@@ -11,8 +12,7 @@ describe('SmsAbuseGuardService', () => {
     get: jest.fn(async (k: string) => store.get(k)),
     set: jest.fn(async (k: string, v: unknown) => void store.set(k, v)),
   };
-  const config = { get: jest.fn((_key: string, fallback?: unknown) => fallback) };
-  const guard = new SmsAbuseGuardService(cache as never, config as never);
+  const guard = new SmsAbuseGuardService(cache as never, environmentWith());
 
   beforeEach(() => store.clear());
 

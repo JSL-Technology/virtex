@@ -1,7 +1,8 @@
 <vx-list-shell
+  [read]="listRead"
   titleKey="documents.repository.file_repository"
   [count]="files().length"
-  [empty]="!loading() && files().length === 0"
+  [empty]="!listRead.loading() && files().length === 0"
   [searchable]="true"
   [search]="search()"
   (searchChange)="onSearch($event)"
@@ -17,21 +18,21 @@
 
   <!--
     A label wrapping a hidden input, not a button: the file picker can only be opened by a real
-    <input type="file">, and styling the input itself is not portable.
+    <input type="file">, and styling the input itself is not portable. Shown only to a seat the API
+    lets upload (`documents:manage`): a reader was offered it and every upload ended in a 403
+    (audit 2026-12-21, H-02).
   -->
-  <label listActions class="primary-button upload-label">
+  <label listActions class="primary-button upload-label" appRequires="documents:manage">
     <lucide-icon [img]="UploadIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'documents.repository.upload_file' | translate }}</span>
     <input type="file" class="sr-only" [disabled]="busy()" (change)="onFileChosen($event)" />
   </label>
 
-  <div listFilters class="view-switch" role="tablist" [attr.aria-label]="'documents.repository.view' | translate">
-    <button type="button" role="tab" class="view-switch__item" [class.is-active]="!inTemplates()"
-      [attr.aria-selected]="!inTemplates()" (click)="showView('files')">
+  <div listFilters class="segmented" role="tablist" [attr.aria-label]="'documents.repository.view' | translate">
+    <button type="button" role="tab" [attr.aria-selected]="!inTemplates()" (click)="showView('files')">
       {{ 'documents.repository.view_files' | translate }}
     </button>
-    <button type="button" role="tab" class="view-switch__item" [class.is-active]="inTemplates()"
-      [attr.aria-selected]="inTemplates()" (click)="showView('templates')">
+    <button type="button" role="tab" [attr.aria-selected]="inTemplates()" (click)="showView('templates')">
       {{ 'documents.repository.view_templates' | translate }}
     </button>
   </div>
@@ -47,7 +48,7 @@
       }
     </select>
   </label>
-  <label class="inline-field">
+  <label class="inline-field" appRequires="documents:manage">
     <span>{{ 'documents.templates.upload_as' | translate }}</span>
     <select [value]="uploadType()" (change)="uploadType.set($any($event.target).value)">
       @for (type of templateTypes; track type) {
@@ -58,12 +59,12 @@
   </div>
   } @else {
   <nav listFilters class="path-breadcrumbs" [attr.aria-label]="'documents.repository.home' | translate">
-    <button type="button" class="path-item path-item--link" (click)="goTo(null)">
+    <button type="button" class="path-item--link" (click)="goTo(null)">
       {{ 'documents.repository.home' | translate }}
     </button>
     @for (crumb of breadcrumb(); track crumb.id) {
       <span class="path-sep" aria-hidden="true">/</span>
-      <button type="button" class="path-item path-item--link" (click)="goTo(crumb.id)">
+      <button type="button" class="path-item--link" (click)="goTo(crumb.id)">
         {{ crumb.name }}
       </button>
     }
@@ -95,9 +96,6 @@
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
       <thead>
@@ -111,63 +109,77 @@
       </thead>
       <tbody>
         @if (!inTemplates() && !atRoot() && !search()) {
-          <tr class="file-item-row is-clickable" (click)="goUp()">
+          <tr>
             <td colspan="5">
-              <span class="name-cell">
+              <button type="button" class="text-button" (click)="goUp()">
                 <lucide-icon [img]="UpIcon" size="18" aria-hidden="true"></lucide-icon>
-                <span class="file-name">..</span>
-              </span>
+                {{ 'documents.repository.go_up' | translate }}
+              </button>
             </td>
           </tr>
         }
         @for (item of table.rows(); track item.id) {
-          <tr class="file-item-row is-clickable">
-            <td (click)="open(item)">
-              <span class="name-cell">
+          <tr>
+            <td>
+              <button type="button" class="text-button" (click)="open(item)">
                 <lucide-icon [img]="iconFor(item)" size="20" [class]="item.kind" aria-hidden="true"></lucide-icon>
-                <span class="file-name">{{ item.name }}</span>
-              </span>
+                {{ item.name }}
+              </button>
             </td>
             <!-- A real timestamp through the locale formatter, not the string `Jul 25, 2025`. -->
             <td>{{ item.updatedAt | vxDate: 'dateTime' }}</td>
             <td>{{ sizeOf(item) }}</td>
             <td>
               @if (item.kind === 'FILE') {
-                <select [value]="item.templateType" [disabled]="busy()"
-                  [attr.aria-label]="'documents.templates.type_column' | translate"
-                  (change)="retag(item, $any($event.target).value)">
-                  <option value="NONE">{{ 'documents.repository.not_a_template' | translate }}</option>
-                  @for (type of templateTypes; track type) {
-                    <option [value]="type" [selected]="type === (item.templateType)">{{ 'documents.templates.type.' + type | translate }}</option>
-                  }
-                </select>
+                <!-- Editable only by a seat that may retag (`documents:manage`); read as text otherwise. -->
+                @if (canManage()) {
+                  <select [value]="item.templateType" [disabled]="busy()"
+                    [attr.aria-label]="'documents.templates.type_column' | translate"
+                    (change)="retag(item, $any($event.target).value)">
+                    <option value="NONE">{{ 'documents.repository.not_a_template' | translate }}</option>
+                    @for (type of templateTypes; track type) {
+                      <option [value]="type" [selected]="type === (item.templateType)">{{ 'documents.templates.type.' + type | translate }}</option>
+                    }
+                  </select>
+                } @else {
+                  <span data-testid="template-type">{{ templateTypeKey(item) | translate }}</span>
+                }
               } @else {
                 —
               }
             </td>
-            <td class="text-right row-actions">
-              @if (item.kind === 'FILE') {
-                <button type="button" class="icon-button" (click)="download(item)"
-                  [attr.aria-label]="'documents.repository.download' | translate">
-                  <lucide-icon [img]="DownloadIcon" size="15"></lucide-icon>
+            <td class="text-right">
+              <!--
+                The flex row lives inside the cell: a <td> that is itself `display: flex` stops being
+                a table cell, and once a reader's folder row has no action left it shrank off the
+                row's grid, its border askew (audit 2026-12-21, H-02).
+              -->
+              <div class="row-actions">
+                @if (item.kind === 'FILE') {
+                  <button type="button" class="icon-button" (click)="download(item)"
+                    [attr.aria-label]="'documents.repository.download' | translate">
+                    <lucide-icon [img]="DownloadIcon" size="15"></lucide-icon>
+                  </button>
+                }
+                <button type="button" class="icon-button" [disabled]="busy()"
+                  appRequires="documents:manage"
+                  (click)="renaming.set(item.id)"
+                  [attr.aria-label]="'documents.repository.rename' | translate">
+                  <lucide-icon [img]="RenameIcon" size="15"></lucide-icon>
                 </button>
-              }
-              <button type="button" class="icon-button" [disabled]="busy()"
-                (click)="renaming.set(item.id)"
-                [attr.aria-label]="'documents.repository.rename' | translate">
-                <lucide-icon [img]="RenameIcon" size="15"></lucide-icon>
-              </button>
-              <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(item)"
-                [attr.aria-label]="'common.delete' | translate">
-                <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
-              </button>
+                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(item)"
+                  appRequires="documents:manage"
+                  [attr.aria-label]="'common.delete' | translate">
+                  <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
+                </button>
+              </div>
             </td>
           </tr>
           @if (renaming() === item.id) {
             <tr>
               <td colspan="5">
                 <div class="new-folder">
-                  <input #newName type="text" maxlength="255" [value]="item.name"
+                  <input #newName type="text" maxlength="255" [attr.aria-label]="'documents.repository.name' | translate" [value]="item.name"
                     (keydown.enter)="rename(item, newName.value); renaming.set(null)" />
                   <button type="button" class="primary-button"
                     (click)="rename(item, newName.value); renaming.set(null)">
@@ -184,5 +196,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

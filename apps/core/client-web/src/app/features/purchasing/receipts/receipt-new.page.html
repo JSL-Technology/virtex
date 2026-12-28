@@ -50,11 +50,11 @@
     @if (order(); as current) {
       <section class="form-section">
         <h2 class="form-section-title">{{ 'purchasing.receipts.what_arrived' | translate }}</h2>
-        <p class="form-hint">{{ 'purchasing.receipts.effect' | translate }}</p>
+        <p class="section-note">{{ 'purchasing.receipts.effect' | translate }}</p>
         @if (lines.length === 0) {
-          <p class="form-hint">{{ 'purchasing.receipts.nothing_outstanding' | translate: { number: current.number } }}</p>
+          <p class="section-note">{{ 'purchasing.receipts.nothing_outstanding' | vxNone: { number: current.number } }}</p>
         } @else {
-          <div class="table-wrapper">
+          <div class="lines-scroll">
             <table class="lines-table" formArrayName="lines">
               <thead>
                 <tr>
@@ -68,13 +68,21 @@
                 @for (line of lines.controls; track line; let i = $index) {
                   <tr [formGroupName]="i">
                     <td>{{ line.value.description }}</td>
-                    <td class="numeric muted">{{ line.value.ordered | vxNumber: '1.0-6' }}</td>
+                    <td class="numeric text-tertiary">{{ line.value.ordered | vxNumber: '1.0-6' }}</td>
                     <td class="numeric">{{ line.value.outstanding | vxNumber: '1.0-6' }}</td>
                     <td class="numeric">
-                      <input type="number" step="0.000001" min="0" [max]="line.value.outstanding" formControlName="quantity"
+                      <input type="number" step="any" min="0" [max]="line.value.outstanding" formControlName="quantity"
                              [attr.aria-label]="'purchasing.receipts.receiving_now' | translate" />
                     </td>
                   </tr>
+                  @if (line.value.productId) {
+                    <!-- Lotes o series de lo que llega (V4); se oculta para un artículo sin seguimiento. -->
+                    <tr class="lot-row" [formGroupName]="i">
+                      <td colspan="4">
+                        <vx-lot-lines formControlName="lots" direction="in" [productId]="line.value.productId" [quantity]="line.value.quantity" />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
@@ -84,8 +92,10 @@
           </button>
         }
       </section>
-    } @else if (loadingOrder()) {
-      <p class="form-hint">{{ 'purchasing.receipts.loading_order' | translate }}</p>
+    } @else if (orderRead.error(); as error) {
+      <vx-error-state [titleKey]="error" (retry)="orderRead.load()" />
+    } @else if (orderRead.loading()) {
+      <p class="section-note">{{ 'purchasing.receipts.loading_order' | translate }}</p>
     }
   </div>
 </vx-draft-shell>

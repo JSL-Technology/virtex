@@ -169,11 +169,6 @@
     "en": "User {{id}} was not found in your organization",
     "pt": "Usuário {{id}} não encontrado na sua organização"
   },
-  "users.user_not_found": {
-    "es": "Usuario no encontrado",
-    "en": "User not found",
-    "pt": "Usuário não encontrado"
-  },
   "users.user_session_has_closed": {
     "es": "Se ha cerrado la sesión del usuario.",
     "en": "The user's session has been closed.",
@@ -203,5 +198,25 @@
     "es": "No puedes eliminar tu propia cuenta desde la administración de usuarios.",
     "en": "You cannot delete your own account from user management.",
     "pt": "Você não pode excluir sua própria conta pela gestão de usuários."
+  },
+  "users.preference_too_large": {
+    "es": "Esta disposición es demasiado grande para guardarla.",
+    "en": "This arrangement is too large to be saved.",
+    "pt": "Esta disposição é grande demais para ser salva."
+  },
+  "users.presence.connected": {
+    "es": "Con la aplicación abierta",
+    "en": "Has the application open",
+    "pt": "Com o aplicativo aberto"
+  },
+  "users.presence.disconnected": {
+    "es": "Sin la aplicación abierta",
+    "en": "Does not have the application open",
+    "pt": "Sem o aplicativo aberto"
+  },
+  "users.presence_unavailable": {
+    "es": "Ahora no se puede saber quién está conectado. Inténtalo de nuevo en un momento.",
+    "en": "Who is connected cannot be known right now. Try again in a moment.",
+    "pt": "Não é possível saber agora quem está conectado. Tente novamente em instantes."
   }
 }

@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+import type { TaxpayerKindValue } from '@virtex/shared/types';
+import { FiscalFieldSpec } from '../../../core/services/country.service';
 import { fiscalOptionsFor } from './fiscal-field-controls';
 import { VxOptionCodePipe } from './option-code.pipe';
 
@@ -74,7 +75,7 @@ export class VxFiscalFieldsComponent {
   /** The group whose controls `syncFiscalFieldControls` built for `fields`. */
   readonly group = input.required<FormGroup>();
   readonly fields = input.required<readonly FiscalFieldSpec[]>();
-  readonly kind = input<TaxpayerKind | null>(null);
+  readonly kind = input<TaxpayerKindValue | null>(null);
   /** Every field optional: a document's, where an empty answer means «the company's». */
   readonly optional = input(false);
   /** The key of the empty option's text: «Select», or «As the company declares». */

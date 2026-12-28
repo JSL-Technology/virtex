@@ -6,21 +6,13 @@ import {
   ApprovalViewer,
   PendingDecision,
 } from '../contracts/approvals/approval-source.contract';
+import { approvalDocument } from '../contracts/approvals/approval-documents';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { whyCannotAct } from '../workflow-engine/contracts/managed-process';
 import { stepOrderOf } from './approval-policy-graph';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { WorkflowsService } from './workflows.service';
-
-/** Where each workflow document lives in the client, so it can be read before it is decided. */
-const ROUTES: Record<string, (documentId: string) => string> = {
-  VENDOR_BILL: (id) => `/accounts-payable/${id}`,
-  JOURNAL_ENTRY: (id) => `/accounting/journal-entries/${id}`,
-  PAYMENT_BATCH: () => '/accounts-payable/payments',
-  PERIOD_REOPENING: () => '/accounting/periods',
-  AUDIT_ADJUSTMENT: () => '/accounting/audit-adjustments',
-};
 
 /**
  * The approval policies as a source of pending decisions (QA A-11).
@@ -65,7 +57,7 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
         amount: request.amount === null || request.amount === undefined ? null : Number(request.amount),
         currencyCode: null,
         requestedAt: null,
-        route: ROUTES[request.documentType]?.(request.documentId) ?? null,
+        destination: approvalDocument(request.documentType, request.documentId),
         step: task ? stepOrderOf(task.nodeId) : null,
         canDecide: why === null,
         blockedReasonKey:

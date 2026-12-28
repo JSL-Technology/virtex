@@ -6,14 +6,14 @@
     </span>
   }
 
-  @if (periodLabel(); as label) {
+  @if (periodStart(); as start) {
     <span class="sb__item" [class.sb__item--ok]="periodOpen()" [class.sb__item--closed]="!periodOpen()">
       <lucide-icon [img]="periodOpen() ? OpenIcon : ClosedIcon" size="13"></lucide-icon>
-      {{ (periodOpen() ? 'status_bar.period_open' : 'status_bar.period_closed') | translate: { period: label } }}
+      {{ (periodOpen() ? 'status_bar.period_open' : 'status_bar.period_closed') | translate: { period: (start | vxDate: 'monthYear') } }}
     </span>
   }
 
-  @if (organization()?.baseCurrency; as currency) {
+  @if (organization()?.currency; as currency) {
     <span class="sb__item">
       <lucide-icon [img]="CurrencyIcon" size="13"></lucide-icon>
       {{ currency }}

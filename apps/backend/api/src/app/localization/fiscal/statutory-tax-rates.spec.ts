@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
-import { statutoryTaxRatesOn } from '../contracts/statutory-tax-rates.contract';
+import { fiscalDate } from '../../shared/fiscal-clock';
+import { generalTaxRateOn, statutoryTaxRatesOn, statutoryTaxesOn } from '../contracts/statutory-tax-rates.contract';
 import { allMarkets } from '../../markets';
 
 /**
@@ -17,18 +18,34 @@ describeWithDb('statutory_tax_rates', () => {
     expect(missing).toEqual([]);
   });
 
-  it("agrees with the country schemes on today's rates, so provisioning and validation cannot drift", async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    for (const { code: country, taxes: { scheme } } of allMarkets()) {
-      const rows: Array<{ name: string; rate: string }> = await ds.query(
-        `SELECT name, rate FROM statutory_tax_rates
-          WHERE country_code = $1 AND effective_from <= $2 AND (effective_to IS NULL OR effective_to >= $2)`,
-        [country, today],
-      );
-      const fromTable = rows.map((r) => `${r.name}|${Number(r.rate)}`).sort();
-      const fromScheme = (scheme.configurationRequired ? [] : scheme.taxes).map((t) => `${t.name}|${t.rate}`).sort();
-      expect({ country, rates: fromTable }).toEqual({ country, rates: fromScheme });
+  it('has rates in force, one of them general, exactly in the markets with a national tax', async () => {
+    for (const market of allMarkets()) {
+      const today = fiscalDate(market.profile.timeZone);
+      const taxes = await statutoryTaxesOn(ds.manager, market.code, today);
+      const national = market.taxes.consumption.model === 'NATIONAL_RATES';
+      expect({ country: market.code, general: taxes?.filter((tax) => tax.general).length ?? null }).toEqual({
+        country: market.code,
+        general: national ? 1 : null,
+      });
+      if (!taxes) continue;
+      const general = await generalTaxRateOn(ds.manager, market.code, today);
+      expect({ country: market.code, general }).toEqual({ country: market.code, general: taxes.find((tax) => tax.general)?.rate });
+      expect(general).toBeGreaterThan(0);
     }
+  });
+
+  it('tells the general rate from the highest: Argentina is at 21 %, not at the 27 % of utilities', async () => {
+    expect(await generalTaxRateOn(ds.manager, 'AR', '2026-06-10')).toBe(0.21);
+    expect((await statutoryTaxRatesOn(ds.manager, 'AR', '2026-06-10'))?.[0]).toBe(0.27);
+  });
+
+  it('refuses a second general rate for the same days', async () => {
+    await expect(
+      ds.query(
+        `INSERT INTO statutory_tax_rates (country_code, tax_code, name, rate, effective_from, legal_basis, is_general)
+         VALUES ('EC', 'QA_SECOND', 'QA-second general', 13, '2024-06-01', 'QA', true)`,
+      ),
+    ).rejects.toThrow(/EC QA_SECOND overlaps/);
   });
 
   it("validates an Ecuadorian document against the rate in force on ITS date (12 % → 15 % on 2024-04-01)", async () => {

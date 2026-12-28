@@ -1,15 +1,14 @@
 import {
-  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  Length,
   MaxLength,
   Min,
 } from 'class-validator';
-import { VendorBillStatus } from '../entities/vendor-bill.entity';
+import { VendorBillStatus } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 /**
  * One supplier bill as a row of a file: who it is from, which comprobante, when, and what it
@@ -37,15 +36,14 @@ export class VendorBillImportRowDto {
   @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
   supplierInvoiceNumber?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date!: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   dueDate!: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsString()

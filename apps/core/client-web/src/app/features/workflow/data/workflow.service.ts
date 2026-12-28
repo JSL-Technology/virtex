@@ -1,54 +1,38 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
+import {
+  Consent,
+  WorkflowAmounts,
+  WorkflowConnectionStyle,
+  WorkflowDecisionAmount,
+  WorkflowDefinitionStatusValue,
+  WorkflowFact,
+  WorkflowInstanceScope,
+  WorkflowInstanceStatusValue,
+  WorkflowIssueSeverity,
+  WorkflowLayoutDirection,
+  WorkflowNodeTypeValue,
+  WorkflowParamType,
+  WorkflowPredicateOp,
+  WorkflowStartMode,
+  WorkflowTaskStatusValue,
+  WorkflowTaskView,
+  WorkflowTokenState,
+  WorkflowVariable,
+  WorkflowWaitKind,
+  WorkflowTaskNodeType,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 // ── Graph model (mirrors the backend `workflow-graph` contracts) ───────────────
 
-export type WorkflowNodeType = 'start' | 'end' | 'task' | 'approval' | 'condition' | 'action' | 'timer';
-
-export const PREDICATE_OPS = [
-  'eq',
-  'ne',
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'in',
-  'nin',
-  'contains',
-  'not_contains',
-  'starts_with',
-  'ends_with',
-  'exists',
-  'not_exists',
-  'truthy',
-  'falsy',
-] as const;
-export type PredicateOp = (typeof PREDICATE_OPS)[number];
-export const UNARY_OPS: ReadonlySet<PredicateOp> = new Set(['exists', 'not_exists', 'truthy', 'falsy']);
-
 export interface PredicateLeaf {
   var: string;
-  op: PredicateOp;
+  op: WorkflowPredicateOp;
   value?: unknown;
 }
 export type WorkflowPredicate = { all: WorkflowPredicate[] } | { any: WorkflowPredicate[] } | { not: WorkflowPredicate } | PredicateLeaf;
-
-export const VARIABLE_TYPES = ['string', 'text', 'number', 'boolean', 'date', 'select', 'user'] as const;
-export type WorkflowVariableType = (typeof VARIABLE_TYPES)[number];
-
-export interface WorkflowVariable {
-  name: string;
-  label?: string;
-  type: WorkflowVariableType;
-  required?: boolean;
-  options?: string[];
-  description?: string;
-  /** For `number`: the accepted range. */
-  min?: number;
-  max?: number;
-}
 
 export interface WorkflowNodeConfig {
   assigneeRoleId?: string;
@@ -75,7 +59,7 @@ export interface WorkflowPoint {
 
 export interface WorkflowGraphNode {
   id: string;
-  type: WorkflowNodeType;
+  type: WorkflowNodeTypeValue;
   name?: string;
   description?: string;
   position?: WorkflowPoint;
@@ -102,11 +86,9 @@ export interface WorkflowGraphGroup {
   color?: string;
 }
 
-export type ConnectionStyle = 'segment' | 'straight' | 'bezier' | 'adaptive-curve';
-
 export interface WorkflowGraphSettings {
-  connectionType?: ConnectionStyle;
-  layoutDirection?: 'LR' | 'TB';
+  connectionType?: WorkflowConnectionStyle;
+  layoutDirection?: WorkflowLayoutDirection;
 }
 
 export interface WorkflowGraph {
@@ -118,16 +100,13 @@ export interface WorkflowGraph {
 }
 
 export interface WorkflowTrigger {
-  mode: 'manual' | 'event';
+  mode: WorkflowStartMode;
   event?: string;
   filter?: WorkflowPredicate;
 }
 
 // ── Entities ───────────────────────────────────────────────────────────────────
 
-export type WorkflowDefinitionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-export type WorkflowInstanceStatus = 'RUNNING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
-export type WorkflowTaskStatus = 'OPEN' | 'COMPLETED' | 'CANCELLED';
 
 export interface WorkflowDefinition {
   id: string;
@@ -135,7 +114,7 @@ export interface WorkflowDefinition {
   name: string;
   description: string | null;
   version: number;
-  status: WorkflowDefinitionStatus;
+  status: WorkflowDefinitionStatusValue;
   graph: WorkflowGraph;
   trigger: WorkflowTrigger;
   createdAt: string;
@@ -147,7 +126,7 @@ export interface WorkflowDefinition {
 export interface WorkflowVersionSummary {
   id: string;
   version: number;
-  status: WorkflowDefinitionStatus;
+  status: WorkflowDefinitionStatusValue;
   updatedAt: string;
   publishedAt: string | null;
   publishedByUserId: string | null;
@@ -168,23 +147,23 @@ export interface WorkflowDefinitionSummary {
 export interface WorkflowToken {
   id: string;
   nodeId: string;
-  state: 'active' | 'waiting' | 'done';
-  waitKind?: 'task' | 'timer';
+  state: WorkflowTokenState;
+  waitKind?: WorkflowWaitKind;
   wakeAt?: string;
 }
 
+/** What a run is about. When `type` is something the product opens, it leads there; «manual» does not. */
 export interface WorkflowSubject {
   type?: string;
   id?: string;
   label?: string;
-  route?: string;
 }
 
 export interface WorkflowInstance {
   id: string;
   definitionId: string;
   definitionVersion: number;
-  status: WorkflowInstanceStatus;
+  status: WorkflowInstanceStatusValue;
   context: Record<string, unknown>;
   tokens: WorkflowToken[];
   subject: WorkflowSubject | null;
@@ -201,7 +180,7 @@ export interface WorkflowInstance {
   definitionName?: string | null;
   definitionKey?: string | null;
   currentSteps?: string[];
-  currentNodes?: Array<{ id: string; name: string | null; type: WorkflowNodeType }>;
+  currentNodes?: Array<{ id: string; name: string | null; type: WorkflowNodeTypeValue }>;
   startedByName?: string | null;
   openTaskCount?: number;
   errorParams?: Record<string, unknown> | null;
@@ -218,7 +197,7 @@ export interface WorkflowTask {
   id: string;
   instanceId: string;
   nodeId: string;
-  nodeType: 'task' | 'approval';
+  nodeType: WorkflowTaskNodeType;
   tokenId: string;
   name: string;
   assigneeRoleId: string | null;
@@ -228,7 +207,7 @@ export interface WorkflowTask {
   commentRequiredFor: string[] | null;
   form: WorkflowVariable[] | null;
   instructions: string | null;
-  status: WorkflowTaskStatus;
+  status: WorkflowTaskStatusValue;
   outcome: string | null;
   comment: string | null;
   formData: Record<string, unknown> | null;
@@ -236,16 +215,23 @@ export interface WorkflowTask {
   completedByUserId: string | null;
   completedAt: string | null;
   createdAt: string;
-  // Inbox decorations.
-  subject?: WorkflowSubject | null;
-  definitionName?: string | null;
-  definitionVersion?: number | null;
-  instanceStatus?: WorkflowInstanceStatus | null;
-  startedByName?: string | null;
-  assigneeName?: string | null;
-  completedByName?: string | null;
-  facts?: Array<{ name: string; label: string | null; type: string; value: unknown }>;
-  overdue?: boolean;
+}
+
+/** A task as the inbox hands it over: with the run it belongs to, and what is being decided. */
+export interface WorkflowInboxTask extends WorkflowTask {
+  subject: WorkflowSubject | null;
+  definitionName: string | null;
+  definitionVersion: number | null;
+  instanceStatus: WorkflowInstanceStatusValue | null;
+  startedByName: string | null;
+  assigneeName: string | null;
+  completedByName: string | null;
+  /** What is decided, in money, when the process or its document says so. */
+  decisionAmount: WorkflowDecisionAmount | null;
+  facts: WorkflowFact[];
+  /** Which of that data, and of what the step asks for, is money, and in which currency. */
+  amounts: WorkflowAmounts;
+  overdue: boolean;
 }
 
 export interface WorkflowTransition {
@@ -266,13 +252,15 @@ export interface WorkflowInstanceDetail {
   definition: WorkflowDefinition | null;
   people: Record<string, string>;
   roles: Record<string, string>;
-  children: Array<{ id: string; status: WorkflowInstanceStatus; createdAt: string; definitionName: string | null }>;
+  /** Which of its data is money, and in which currency. */
+  amounts: WorkflowAmounts;
+  children: Array<{ id: string; status: WorkflowInstanceStatusValue; createdAt: string; definitionName: string | null }>;
 }
 
 export interface WorkflowActionParam {
   name: string;
   labelKey: string;
-  type: 'string' | 'text' | 'number' | 'boolean' | 'url' | 'user' | 'select' | 'json' | 'process' | 'variable';
+  type: WorkflowParamType;
   required?: boolean;
   options?: string[];
   optionLabelKeys?: Record<string, string>;
@@ -302,28 +290,31 @@ export interface WorkflowEventCatalogue {
   events: WorkflowEventCatalogueItem[];
 }
 
-export interface WorkflowAssignees {
-  /** `canAct`: holds the grant to answer tasks. A task assigned to someone without it can never be completed. */
-  users: Array<{ id: string; name: string; email: string; canAct?: boolean }>;
-  roles: Array<{ id: string; name: string; isSystem: boolean; canAct?: boolean; members?: number }>;
+export interface AssignableRole {
+  id: string;
+  name: string;
+  isSystem: boolean;
+  /** Holds the grant to answer tasks. A task assigned to a role without it can never be completed. */
+  canAct: boolean;
+  members: number;
 }
 
 export interface WorkflowIssue {
   code: string;
-  severity: 'error' | 'warning';
+  severity: WorkflowIssueSeverity;
   nodeId?: string;
   edgeId?: string;
   params?: Record<string, string | number>;
 }
 
 export interface ListInstancesFilter {
-  status?: WorkflowInstanceStatus | '';
+  status?: WorkflowInstanceStatusValue | '';
   definitionId?: string;
   key?: string;
   search?: string;
   from?: string;
   to?: string;
-  scope?: 'all' | 'mine';
+  scope?: WorkflowInstanceScope;
   page?: number;
   pageSize?: number;
 }
@@ -333,7 +324,7 @@ const TTL = {
   /** Actions and events change only with a deployment. */
   reference: 10 * 60_000,
   /** People and roles change rarely; a minute keeps a new hire from waiting long. */
-  assignees: 60_000,
+  assignableRoles: 60_000,
   /**
    * The process catalogue is read by the list, the runs filter and every open designer. A short
    * window collapses the burst of identical reads a page with many tabs makes on load into one;
@@ -346,7 +337,7 @@ const TTL = {
  * The Business Workflow engine API, against `/workflow-engine`.
  *
  * Reads of reference data go through one shared, de-duplicated cache: each open designer tab used
- * to fetch the catalogue, actions, events and assignees for itself, so a workspace restored with a
+ * to fetch the catalogue, actions, events and roles for itself, so a workspace restored with a
  * dozen tabs fired fifty identical requests at once and was throttled (QA C-05). Now concurrent
  * readers share the request in flight, and results are reused for the window above.
  */
@@ -414,13 +405,13 @@ export class WorkflowService {
    * when the design has warnings the publisher has not acknowledged; the caller shows them and
    * repeats with `acknowledgeWarnings`.
    */
-  publish(id: string, rollback = false, acknowledgeWarnings = false): Observable<WorkflowDefinition> {
+  publish(id: string, consent: Consent<'publish_process'>, rollback = false, acknowledgeWarnings = false): Observable<WorkflowDefinition> {
     return this.mutation(
       this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/publish`, { rollback, acknowledgeWarnings }, this.options),
     );
   }
 
-  unpublish(id: string): Observable<WorkflowDefinition> {
+  unpublish(id: string, consent: Consent<'unpublish_process'>): Observable<WorkflowDefinition> {
     return this.mutation(this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/unpublish`, {}, this.options));
   }
 
@@ -432,7 +423,7 @@ export class WorkflowService {
     return this.mutation(this.http.post<WorkflowDefinition>(`${this.apiUrl}/definitions/${id}/duplicate`, { name }, this.options));
   }
 
-  deleteDefinition(id: string): Observable<void> {
+  deleteDefinition(id: string, consent: Consent<'delete_process'>): Observable<void> {
     return this.mutation(this.http.delete<void>(`${this.apiUrl}/definitions/${id}`, this.options));
   }
 
@@ -444,23 +435,8 @@ export class WorkflowService {
     return this.cached('ref:events', TTL.reference, () => this.http.get<WorkflowEventCatalogue>(`${this.apiUrl}/events`, this.options));
   }
 
-  assignees(search?: string, ids?: readonly string[]): Observable<WorkflowAssignees> {
-    let params = new HttpParams();
-    if (search?.trim()) params = params.set('search', search.trim());
-    if (ids?.length) params = params.set('ids', ids.join(','));
-    const key = `ref:assignees:${search?.trim() ?? ''}:${(ids ?? []).join(',')}`;
-    return this.cached(key, TTL.assignees, () => this.http.get<WorkflowAssignees>(`${this.apiUrl}/assignees`, { ...this.options, params }));
-  }
-
-  /** People of the company, for «person» fields in start and task forms (any workflow grant). */
-  people(search?: string, ids?: readonly string[]): Observable<Array<{ id: string; name: string; email: string }>> {
-    let params = new HttpParams();
-    if (search?.trim()) params = params.set('search', search.trim());
-    if (ids?.length) params = params.set('ids', ids.join(','));
-    const key = `ref:people:${search?.trim() ?? ''}:${(ids ?? []).join(',')}`;
-    return this.cached(key, TTL.assignees, () =>
-      this.http.get<Array<{ id: string; name: string; email: string }>>(`${this.apiUrl}/people`, { ...this.options, params }),
-    );
+  assignableRoles(): Observable<AssignableRole[]> {
+    return this.cached('ref:assignable-roles', TTL.assignableRoles, () => this.http.get<AssignableRole[]>(`${this.apiUrl}/assignable-roles`, this.options));
   }
 
   // Instances
@@ -476,28 +452,28 @@ export class WorkflowService {
     return this.http.get<WorkflowInstanceDetail>(`${this.apiUrl}/instances/${id}`, this.options);
   }
 
-  startInstance(definitionId: string, body: { context?: Record<string, unknown>; subject?: WorkflowSubject }): Observable<WorkflowInstance> {
+  startInstance(definitionId: string, body: { context?: Record<string, unknown>; subject?: WorkflowSubject }, consent: Consent<'start_process'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/definitions/${definitionId}/start`, body, this.options));
   }
 
-  cancelInstance(id: string, reason: string): Observable<WorkflowInstance> {
-    return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/cancel`, { reason }, this.options));
+  cancelInstance(id: string, consent: Consent<'cancel_process_run'>): Observable<WorkflowInstance> {
+    return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/cancel`, { reason: consent.reason }, this.options));
   }
 
-  retryInstance(id: string): Observable<WorkflowInstance> {
+  retryInstance(id: string, consent: Consent<'retry_process_run'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/instances/${id}/retry`, {}, this.options));
   }
 
   // Tasks
-  myTasks(view: 'open' | 'done' = 'open'): Observable<WorkflowTask[]> {
-    return this.http.get<WorkflowTask[]>(`${this.apiUrl}/tasks`, { ...this.options, params: new HttpParams().set('view', view) });
+  myTasks(view: WorkflowTaskView = 'open'): Observable<WorkflowInboxTask[]> {
+    return this.http.get<WorkflowInboxTask[]>(`${this.apiUrl}/tasks`, { ...this.options, params: new HttpParams().set('view', view) });
   }
 
-  getTask(id: string): Observable<WorkflowTask> {
-    return this.http.get<WorkflowTask>(`${this.apiUrl}/tasks/${id}`, this.options);
+  getTask(id: string): Observable<WorkflowInboxTask> {
+    return this.http.get<WorkflowInboxTask>(`${this.apiUrl}/tasks/${id}`, this.options);
   }
 
-  completeTask(id: string, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }): Observable<WorkflowInstance> {
+  completeTask(id: string, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }, consent: Consent<'complete_process_task' | 'answer_process_task'>): Observable<WorkflowInstance> {
     return this.mutation(this.http.post<WorkflowInstance>(`${this.apiUrl}/tasks/${id}/complete`, body, this.options));
   }
 }

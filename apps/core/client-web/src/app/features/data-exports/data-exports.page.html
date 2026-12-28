@@ -2,14 +2,14 @@
   titleKey="data_exports.data_exports"
   subtitleKey="data_exports.generate_and_download_your_master_or"
   [count]="history().length"
-  [loading]="loading()"
-  [empty]="!loading() && history().length === 0"
+  [read]="historyRead"
+  [empty]="!historyRead.loading() && history().length === 0"
 >
   <!--
     El formulario que lanza la exportación va en la barra del gesto, no en una tarjeta aparte: es
     el filtro de esta lista visto al revés —lo que decides aquí es lo que aparecerá abajo—.
   -->
-  <form listToolbar class="export-form" [formGroup]="exportForm" (ngSubmit)="startExport()">
+  <form listToolbar class="card export-form" [formGroup]="exportForm" (ngSubmit)="startExport()">
     <div class="form-field">
       <label for="dataType">{{ 'data_exports.data_export' | translate }} *</label>
       <select id="dataType" formControlName="dataType" required>
@@ -21,13 +21,12 @@
     </div>
 
     <div class="form-field">
-      <span class="input-label" id="export-format">{{ 'data_exports.format_required_label' | translate }} *</span>
-      <div class="button-group" role="radiogroup" aria-labelledby="export-format">
+      <span class="field-label" id="export-format">{{ 'data_exports.format_required_label' | translate }} *</span>
+      <div class="segmented" role="radiogroup" aria-labelledby="export-format">
         <button
           type="button"
           role="radio"
           [attr.aria-checked]="exportForm.controls.format.value === 'csv'"
-          [class.active]="exportForm.controls.format.value === 'csv'"
           (click)="exportForm.controls.format.setValue('csv')"
         >
           CSV
@@ -36,7 +35,6 @@
           type="button"
           role="radio"
           [attr.aria-checked]="exportForm.controls.format.value === 'xlsx'"
-          [class.active]="exportForm.controls.format.value === 'xlsx'"
           (click)="exportForm.controls.format.setValue('xlsx')"
         >
           {{ 'data_exports.excel_xlsx' | translate }}
@@ -46,7 +44,7 @@
 
     <button class="primary-button" type="submit" [disabled]="exportForm.invalid || isGenerating()">
       @if (isGenerating()) {
-        <lucide-icon [img]="ProcessingIcon" size="18" class="spinner" aria-hidden="true"></lucide-icon>
+        <vx-spinner size="sm" />
         <span>{{ 'data_exports.generating' | translate }}</span>
       } @else {
         <lucide-icon [img]="DownloadIcon" size="18" aria-hidden="true"></lucide-icon>
@@ -55,7 +53,7 @@
     </button>
   </form>
 
-  <h2 class="section-title">{{ 'data_exports.recent_exports' | translate }}</h2>
+  <h2 class="form-section-title">{{ 'data_exports.recent_exports' | translate }}</h2>
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">

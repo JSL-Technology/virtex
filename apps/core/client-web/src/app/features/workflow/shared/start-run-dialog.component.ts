@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { Consent } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { NotificationService } from '../../../core/services/notification';
 import { WorkflowDefinition, WorkflowInstance, WorkflowService } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.component';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 
 /**
  * Start a run of a published process by hand.
@@ -15,11 +18,11 @@ import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.compon
 @Component({
   selector: 'app-workflow-start-run-dialog',
   standalone: true,
-  imports: [TranslateModule, VxDialogComponent, WorkflowFieldsComponent],
+  imports: [ConsentDirective, NonePipe, TranslateModule, VxDialogComponent, WorkflowFieldsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <vx-dialog titleKey="workflow_engine.start.title" size="md" [busy]="busy()" (dismissed)="dismissed.emit()">
-      <form id="wf-start-form" class="wfs" (submit)="$event.preventDefault(); start()" novalidate>
+      <form id="wf-start-form" class="wfs" vxConsent="start_process" (given)="start($event)" novalidate>
         <p class="wfs__lead">{{ 'workflow_engine.start.lead' | translate: { name: definition().name, version: definition().version } }}</p>
 
         <div class="wfs__field">
@@ -35,7 +38,7 @@ import { WorkflowFieldsComponent, fieldProblems } from './workflow-fields.compon
             <app-workflow-fields [fields]="fields()" [value]="values()" [submitted]="submitted()" idPrefix="wf-start" (valueChange)="values.set($event)" />
           </fieldset>
         } @else {
-          <p class="wfs__hint">{{ 'workflow_engine.start.no_data' | translate }}</p>
+          <p class="wfs__hint">{{ 'workflow_engine.start.no_data' | vxNone }}</p>
         }
       </form>
       <div dialogActions>
@@ -115,7 +118,7 @@ export class StartRunDialogComponent {
 
   readonly fields = computed(() => this.definition().graph?.variables ?? []);
 
-  start(): void {
+  start(consent: Consent<'start_process'>): void {
     if (this.busy()) return;
     this.submitted.set(true);
     if (Object.keys(fieldProblems(this.fields(), this.values())).length) return;
@@ -125,7 +128,7 @@ export class StartRunDialogComponent {
       .startInstance(this.definition().id, {
         context: this.values(),
         subject: label ? { type: 'manual', label } : undefined,
-      })
+      }, consent)
       .subscribe({
         next: (instance) => {
           this.busy.set(false);

@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { Department, HcmService } from '../../../core/api/hcm.service';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Departments: the company's own structure, and the cost centre each part posts to.
@@ -23,25 +24,24 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-departments-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
+  imports: [EditOnlyDirective, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ListShellComponent],
   templateUrl: './departments.page.html',
-  styleUrls: ['./departments.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DepartmentsPage {
+  protected readonly access = injectScreenAccess();
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.departments());
   private readonly hcm = inject(HcmService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   protected readonly AddIcon = Plus;
   protected readonly EditIcon = Pencil;
   protected readonly DeleteIcon = Trash2;
 
-  readonly departments = signal<Department[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly departmentsRead = refreshable(() => this.hcm.listDepartments());
+  readonly departments = computed<Department[]>(() => this.departmentsRead.value() ?? []);
   readonly busy = signal(false);
 
   readonly creating = signal(false);
@@ -49,10 +49,10 @@ export class DepartmentsPage {
   readonly nameError = signal(false);
   readonly editing = signal<string | null>(null);
 
-  readonly isEmpty = computed(() => !this.loading() && this.departments().length === 0);
+  readonly isEmpty = computed(() => !this.departmentsRead.loading() && this.departments().length === 0);
 
   constructor() {
-    this.reload();
+    this.departmentsRead.load();
   }
 
   create(nameInput: HTMLInputElement, costInput: HTMLInputElement): void {
@@ -75,7 +75,7 @@ export class DepartmentsPage {
         costInput.value = '';
         this.busy.set(false);
         this.creating.set(false);
-        this.reload();
+        this.departmentsRead.load();
       },
       error: (error) => this.fail(error),
     });
@@ -95,24 +95,18 @@ export class DepartmentsPage {
     this.hcm
       .updateDepartment(department.id, { name: trimmed, costCenter: costCenter.trim() || undefined })
       .subscribe({
-        next: () => { this.busy.set(false); this.editing.set(null); this.reload(); },
+        next: () => { this.busy.set(false); this.editing.set(null); this.departmentsRead.load(); },
         error: (error) => this.fail(error),
       });
   }
 
   async remove(department: Department): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_department.title',
-      message: 'dialog.delete_department.message',
-      messageParams: { name: department.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_department', { name: department.name });
+    if (!consent) return;
 
     this.busy.set(true);
-    this.hcm.removeDepartment(department.id).subscribe({
-      next: () => { this.busy.set(false); this.reload(); },
+    this.hcm.removeDepartment(department.id, consent).subscribe({
+      next: () => { this.busy.set(false); this.departmentsRead.load(); },
       error: (error) => this.fail(error),
     });
   }
@@ -121,15 +115,6 @@ export class DepartmentsPage {
   private nameTaken(name: string, exceptId?: string): boolean {
     const wanted = name.trim().toLocaleLowerCase();
     return this.departments().some((d) => d.id !== exceptId && d.name.trim().toLocaleLowerCase() === wanted);
-  }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.hcm.listDepartments().pipe(catchError(() => of(null))).subscribe((rows) => {
-      this.departments.set(rows ?? []);
-      this.loading.set(false);
-      this.failed.set(rows === null);
-    });
   }
 
   private fail(error: unknown): void {

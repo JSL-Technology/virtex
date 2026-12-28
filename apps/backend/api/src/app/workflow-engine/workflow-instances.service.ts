@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
+import { WorkflowAmounts, WorkflowDefinitionStatus, WorkflowNodeType } from '@virtex/shared/types';
 import { ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
+import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
 import { WorkflowTask } from './entities/workflow-task.entity';
 import { WorkflowTransition } from './entities/workflow-transition.entity';
@@ -10,6 +11,8 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 import { WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { ListInstancesQueryDto, StartInstanceDto } from './dto/workflow.dto';
+import { runAmounts } from './workflow-data';
+import { organizationDays } from '../organizations/contracts/fiscal-today.contract';
 
 export interface WorkflowInstanceRow extends WorkflowInstance {
   definitionName: string | null;
@@ -17,7 +20,7 @@ export interface WorkflowInstanceRow extends WorkflowInstance {
   /** Names of the nodes the run is currently on (waiting or active). */
   currentSteps: string[];
   /** The steps the run waits on, with their type so a step without a name reads as «Temporizador», not `timer`. */
-  currentNodes: { id: string; name: string | null; type: string }[];
+  currentNodes: { id: string; name: string | null; type: WorkflowNodeType }[];
   startedByName: string | null;
   openTaskCount: number;
   /** For a failed run: the parameters of its failure's catalogue key (which step, which outcome). */
@@ -41,6 +44,8 @@ export interface WorkflowInstanceDetail {
   people: Record<string, string>;
   /** Role names for the roles open tasks are assigned to. */
   roles: Record<string, string>;
+  /** Which of its data is money, and in which currency. */
+  amounts: WorkflowAmounts;
   children: Array<Pick<WorkflowInstance, 'id' | 'status' | 'createdAt'> & { definitionName: string | null }>;
 }
 
@@ -81,8 +86,9 @@ export class WorkflowInstancesService {
     if (query.status) qb.andWhere('i.status = :status', { status: query.status });
     if (query.definitionId) qb.andWhere('i.definition_id = :definitionId', { definitionId: query.definitionId });
     if (query.key) qb.andWhere('d.key = :key', { key: query.key });
-    if (query.from) qb.andWhere('i.created_at >= :from', { from: query.from });
-    if (query.to) qb.andWhere('i.created_at <= :to', { to: query.to });
+    const { start, end } = await organizationDays(this.instances.manager, organizationId, query);
+    if (start) qb.andWhere('i.created_at >= :start', { start });
+    if (end) qb.andWhere('i.created_at < :end', { end });
     if (query.search?.trim()) {
       const term = `%${query.search.trim().toLowerCase().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
       qb.andWhere(
@@ -142,6 +148,7 @@ export class WorkflowInstancesService {
       definition,
       people: Object.fromEntries(people),
       roles: Object.fromEntries(roles.map((r) => [r.id, r.name])),
+      amounts: runAmounts(definition, instance.context),
       children: childRows.map((child) => ({ id: child.id, status: child.status, createdAt: child.createdAt, definitionName: child.definitionName })),
     };
   }
@@ -195,7 +202,7 @@ export class WorkflowInstancesService {
         .filter((token) => token.state !== 'done')
         .map((token) => {
           const node = nodes.get(token.nodeId);
-          return { id: token.nodeId, name: node?.name?.trim() || null, type: node?.type ?? 'task' };
+          return { id: token.nodeId, name: node?.name?.trim() || null, type: node?.type ?? WorkflowNodeType.TASK };
         });
       const currentSteps = currentNodes.map((node) => node.name ?? node.type);
       return Object.assign(instance, {

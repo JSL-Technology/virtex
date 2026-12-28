@@ -5,19 +5,29 @@ import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import { PaymentLikelihoodRegistry } from '../contracts/ai/payment-likelihood.contract';
 import { EntitlementsPort, featureNotInPlan } from '../saas/contracts/entitlements.contract';
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../i18n/localized.exception';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoicesService } from '../invoices/invoices.service';
 import { InvoiceRendererService } from '../invoices/services/invoice-renderer.service';
-import { MessageTone } from '../invoices/dto/compose-invoice-message.dto';
 import { MailService } from '../mail/mail.service';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { convert, roundAmount, toCents } from '../common/money';
-import { CollectionAction, CollectionReason, rankCollection, TONE_FOR_ACTION } from './collection-priority';
+import { roundAmount, toCents } from '../common/money';
+import { rankCollection, TONE_FOR_ACTION } from './collection-priority';
 import { CollectionActivity } from './entities/collection-activity.entity';
 import { CollectionsWorklistQueryDto, LogCollectionActivityDto } from './dto/collections.dto';
 import { REMINDER_SYSTEM, REMINDER_TONES } from './reminder-prompt';
+import {
+  isOwedInvoice,
+  CollectionAction,
+  CollectionReason,
+  LikelihoodSource,
+  MessageTone,
+  CollectionActivityKind,
+} from '@virtex/shared/types';
+import { daysBetween, toIsoDate } from '../common/dates';
+import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
+import { balanceInBooks } from '../shared/database/owed-documents';
 
 export interface CollectionsWorklistItem {
   invoiceId: string;
@@ -38,13 +48,13 @@ export interface CollectionsWorklistItem {
   pBy7: number | null;
   pBy30: number;
   expectedDate: string | null;
-  likelihoodSource: 'projection' | 'age';
+  likelihoodSource: LikelihoodSource;
   doubtful: boolean;
   priority: number;
   action: CollectionAction;
   suggestedTone: MessageTone | null;
   reasons: CollectionReason[];
-  lastContact: { kind: string; occurredAt: Date; outcome: string | null } | null;
+  lastContact: { kind: CollectionActivityKind; occurredAt: Date; outcome: string | null } | null;
   openPromise: { date: string; amount: number | null } | null;
   brokenPromises: number;
   draftReminderId: string | null;
@@ -107,8 +117,7 @@ export class CollectionsService {
       .leftJoinAndSelect('invoice.customer', 'customer')
       .leftJoinAndSelect('customer.contacts', 'contact')
       .where('invoice.organizationId = :organizationId', { organizationId })
-      .andWhere('invoice.status IN (:...statuses)', { statuses: [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID] })
-      .andWhere('invoice.balance > 0');
+      .andWhere(RECEIVABLES.owed('invoice'));
     if (query.customerId) qb.andWhere('invoice.customerId = :customerId', { customerId: query.customerId });
     if (actorUserId || query.branchId) {
       applyBranchScope(qb, 'invoice', await loadBranchScope(manager, organizationId, actorUserId), query.branchId ?? null);
@@ -121,13 +130,13 @@ export class CollectionsService {
       this.historyFor(organizationId, ids, asOfDate),
     ]);
 
-    const balances = open.map((invoice) => this.baseAmount(invoice, baseCurrency)).sort((a, b) => a - b);
+    const balances = open.map((invoice) => balanceInBooks(invoice, baseCurrency)).sort((a, b) => a - b);
     // "Large" is relative to this book: the top tenth of balances.
     const largeBalance = balances.length >= 10 ? balances[Math.floor(balances.length * 0.9)] : Number.POSITIVE_INFINITY;
 
     const items = open.map((invoice): CollectionsWorklistItem => {
-      const balanceBase = this.baseAmount(invoice, baseCurrency);
-      const daysOverdue = daysBetween(invoice.dueDate ?? invoice.issueDate, asOfDate);
+      const balanceBase = balanceInBooks(invoice, baseCurrency);
+      const daysOverdue = daysBetween(invoice.dueDate, asOfDate);
       const odds = snapshot.byInvoice.get(invoice.id) ?? null;
       const past = history.get(invoice.id) ?? emptyHistory();
       const ranking = rankCollection(
@@ -152,7 +161,7 @@ export class CollectionsService {
         addresses: customerAddresses(invoice),
         phone: invoice.customer?.phone || null,
         issueDate: toIsoDate(invoice.issueDate),
-        dueDate: toIsoDate(invoice.dueDate ?? invoice.issueDate),
+        dueDate: toIsoDate(invoice.dueDate),
         daysOverdue,
         currencyCode: invoice.currencyCode ?? baseCurrency,
         balance: roundAmount(Number(invoice.balance)),
@@ -278,7 +287,7 @@ export class CollectionsService {
     const { context } = await this.invoices.renderContext(invoice.id, organizationId);
     const summary = this.renderer.emailSummary(context);
     const today = await organizationToday(this.dataSource.manager, organizationId);
-    const daysOverdue = daysBetween(invoice.dueDate ?? invoice.issueDate, today);
+    const daysOverdue = daysBetween(invoice.dueDate, today);
     const promise = (await this.historyFor(organizationId, [invoice.id], today)).get(invoice.id)?.openPromise ?? null;
     const { value } = await this.ai.compose({
       feature: 'compose',
@@ -430,7 +439,7 @@ export class CollectionsService {
       companyName: context.organization.legalName,
       balance: summary.balance,
       dueDate: summary.dueDate,
-      overdue: daysBetween(invoice.dueDate ?? invoice.issueDate, today) > 0,
+      overdue: daysBetween(invoice.dueDate, today) > 0,
       message: options.message,
       pdf,
       jobId: options.jobId,
@@ -468,7 +477,7 @@ export class CollectionsService {
     if (actorUserId) {
       assertDocumentInScope(await loadBranchScope(this.dataSource.manager, organizationId, actorUserId), invoice.branchId);
     }
-    if (!isOwed(invoice) && !options.allowSettled) throw new BadRequestError('collections.invoice_not_open');
+    if (!isOwedInvoice(invoice) && !options.allowSettled) throw new BadRequestError('collections.invoice_not_open');
     return invoice;
   }
 
@@ -479,7 +488,7 @@ export class CollectionsService {
    */
   async findOpenInvoice(organizationId: string, invoiceId: string): Promise<Invoice | null> {
     const invoice = await this.invoiceWithContacts(organizationId, invoiceId);
-    return invoice && isOwed(invoice) ? invoice : null;
+    return invoice && isOwedInvoice(invoice) ? invoice : null;
   }
 
   private invoiceWithContacts(organizationId: string, invoiceId: string): Promise<Invoice | null> {
@@ -488,11 +497,6 @@ export class CollectionsService {
       // The contacts are the addresses a reminder may go to (`recipientFor`).
       relations: ['customer', 'customer.contacts'],
     });
-  }
-
-  private baseAmount(invoice: Invoice, baseCurrency: string): number {
-    const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
-    return roundAmount(currency === baseCurrency ? Number(invoice.balance) : convert(invoice.balance, Number(invoice.exchangeRate) || 1));
   }
 
   /**
@@ -553,7 +557,7 @@ export class CollectionsService {
 }
 
 export interface InvoiceHistory {
-  lastContact: { kind: string; occurredAt: Date; outcome: string | null } | null;
+  lastContact: { kind: CollectionActivityKind; occurredAt: Date; outcome: string | null } | null;
   openPromise: { date: string; amount: number | null } | null;
   brokenPromises: number;
   draftReminderId: string | null;
@@ -594,20 +598,4 @@ export function emptyHistory(): InvoiceHistory {
     lastScheduleStep: null,
     lastPersonContactAt: null,
   };
-}
-
-export function toIsoDate(value: string | Date): string {
-  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
-}
-
-/** Whole days from `from` to `to` (both ISO dates); positive when `to` is later. */
-export function daysBetween(from: string | Date, to: string): number {
-  const a = Date.parse(`${toIsoDate(from)}T00:00:00Z`);
-  const b = Date.parse(`${to}T00:00:00Z`);
-  return Math.round((b - a) / 86_400_000);
-}
-
-/** Still owed: open, and with a balance left. */
-function isOwed(invoice: Invoice): boolean {
-  return [InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID].includes(invoice.status) && toCents(invoice.balance) > 0;
 }

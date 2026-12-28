@@ -14,7 +14,7 @@ export function provideTestBranches(mine: Partial<MyBranches> = {}): Provider {
   const stub: Partial<BranchesService> = {
     mine: state.asReadonly(),
     hasBranches: computed(() => state().branches.length > 0),
-    ensureMine: () => Promise.resolve(state()),
+    ensureMine: () => undefined,
     invalidate: () => undefined,
     label: (id) => {
       const branch = [...state().branches, ...state().closed].find((b) => b.id === id);

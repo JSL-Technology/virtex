@@ -1,0 +1,18 @@
+{
+ "usted": {
+  "accounting.import.step_say_which_column_which": "Paso 2 · Indique qué columna es cada cosa",
+  "accounting.reconciliation.import.give_amount_column_money_money_out": "Indique la columna de monto, o el par de columnas de entradas y salidas.",
+  "accounting.segment_configuration.you_must_define_least_one_segment": "Debe definir al menos un segmento.",
+  "customer_receipts.form.enter_amount_received_advance_apply": "Indique un monto recibido o un anticipo a aplicar.",
+  "financial_reporting.no_cash_bank_accounts_configured_assign": "No hay cuentas de efectivo o banco configuradas. Asigne el rol correspondiente antes de generar el flujo de efectivo.",
+  "inventory.product_form.excise_codes_help": "Solo si usted es productor o importador del bien gravado: la autoridad fiscal recalcula el impuesto con estos datos.",
+  "invoices.excise.product_needs_authority_code": "Línea {{line}} («{{description}}»): el producto lleva un impuesto selectivo sin su código de la autoridad. Indique el código del ISC en el producto antes de emitir el comprobante electrónico.",
+  "settings.user_management.you_sure_you_want_permanently_delete": "¿Está seguro que desea eliminar permanentemente al usuario",
+  "validation.general_ledger_report.least_one_account_required": "Debe indicar al menos una cuenta."
+ },
+ "tu_total": 764,
+ "usted_core": {
+  "validation.general_ledger_report.least_one_account_required": "Debe indicar al menos una cuenta."
+ },
+ "tu_core_total": 84
+}

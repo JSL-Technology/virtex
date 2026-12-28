@@ -1,7 +1,9 @@
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AI_REPORT_READY, AiReportReadyEvent } from '../../contracts/ai-insights/ai-report-ready.contract';
+import { announce } from '../../common/events/domain-event';
+import { AI_REPORT_READY } from '../../contracts/ai-insights/ai-report-ready.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource, In, Repository } from 'typeorm';
@@ -9,7 +11,7 @@ import { AiGatewayService, numbersNotInFacts } from '../gateway/ai-gateway.servi
 import { AiReport, AiReportAudience, AiReportKind } from '../entities/ai-report.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { MemberAccess, holdsAll, loadMemberAccess } from '../../roles/contracts/member-access.contract';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { endOfLastEndedMonth, toIsoMonth, type IsoMonth } from '../../common/dates';
@@ -23,7 +25,7 @@ export interface ReportBrief {
   instructions: string;
   sourceRunId?: string | null;
   /** The permissions guarding every source the facts were read from. */
-  requiredPermissions: string[];
+  requiredPermissions: Permission[];
 }
 
 /**
@@ -37,7 +39,7 @@ export interface ReportBuilder {
   /** Who reads a report of this kind when a person asks for it (a scheduled one is always `ORGANIZATION`). */
   readonly requestedAudience: AiReportAudience;
   /** What reading it requires before its facts are known (a queued report is guarded too). */
-  readonly basePermissions: readonly string[];
+  readonly basePermissions: readonly Permission[];
   build(organizationId: string, report: AiReport, access: MemberAccess | null): Promise<ReportBrief>;
 }
 
@@ -166,7 +168,7 @@ export class ReportsService {
         kind,
         status: 'QUEUED',
         audience,
-        requiredPermissions: [AI_PERMISSIONS.AI_REPORTS_VIEW, ...(builder?.basePermissions ?? [])],
+        requiredPermissions: [PERMISSIONS.AI_REPORTS_VIEW, ...(builder?.basePermissions ?? [])],
         period: options.period ?? null,
         sourceRunId: options.sourceRunId ?? null,
         language: options.language,
@@ -266,7 +268,7 @@ export class ReportsService {
         validate: (raw) => parseContent(raw, flat),
       });
       report.facts = brief.facts;
-      report.requiredPermissions = [...new Set([AI_PERMISSIONS.AI_REPORTS_VIEW, ...builder.basePermissions, ...brief.requiredPermissions])].sort();
+      report.requiredPermissions = [...new Set([PERMISSIONS.AI_REPORTS_VIEW, ...builder.basePermissions, ...brief.requiredPermissions])].sort();
       report.sourceRunId = brief.sourceRunId ?? report.sourceRunId ?? null;
       report.content = value as unknown as Record<string, unknown>;
       report.status = 'SUCCEEDED';
@@ -276,7 +278,7 @@ export class ReportsService {
       if (report.kind === 'MANAGER_MONTHLY' || report.kind === 'CLOSE_ASSISTANT') {
         // The cash plan is asked for and read on its screen; the monthly report is news, and the
         // close plan is written while the accountant works on something else.
-        this.events.emit(AI_REPORT_READY, {
+        announce(this.events, AI_REPORT_READY, {
           organizationId,
           reportId: report.id,
           kind: report.kind,
@@ -285,7 +287,7 @@ export class ReportsService {
           audience: report.audience,
           requiredPermissions: report.requiredPermissions,
           requestedByUserId: report.requestedByUserId,
-        } satisfies AiReportReadyEvent);
+        });
       }
     } catch (error) {
       report.status = finalAttempt ? 'FAILED' : 'QUEUED';

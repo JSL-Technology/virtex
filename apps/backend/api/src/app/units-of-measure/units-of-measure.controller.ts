@@ -1,8 +1,8 @@
 
-import { Controller, Get, Post, Body, Delete, Param, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Delete, Param, HttpCode, HttpStatus, Patch } from '@nestjs/common';
 import { UnitsOfMeasureService } from './units-of-measure.service';
 import { CreateUnitOfMeasureDto } from './dto/create-unit-of-measure.dto';
-import { CreateTenantUnitOfMeasureDto } from './dto/create-tenant-unit-of-measure.dto';
+import { CreateTenantUnitOfMeasureDto, UpdateTenantUnitOfMeasureDto } from './dto/create-tenant-unit-of-measure.dto';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
@@ -28,6 +28,17 @@ export class UnitsOfMeasureController {
   @HasPermission(PERMISSIONS.UNITS_OF_MEASURE_MANAGE)
   createForCompany(@Body() dto: CreateTenantUnitOfMeasureDto, @CurrentUser() user: AuthenticatedUser) {
     return this.uomService.createForTenant(user.organizationId, dto);
+  }
+
+  /** A company unit's name or ratio (INV-14). */
+  @Patch('company/:id')
+  @HasPermission(PERMISSIONS.UNITS_OF_MEASURE_MANAGE)
+  updateForCompany(
+    @Param('id', UuidParamPipe) id: string,
+    @Body() dto: UpdateTenantUnitOfMeasureDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.uomService.updateForTenant(user.organizationId, id, dto);
   }
 
   @Delete('company/:id')

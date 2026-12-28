@@ -25,6 +25,10 @@ import { TabModel } from './tab.model';
  *   exactamente lo único que no se puede recuperar.
  * - **El foco es de esta ventana**: la pestaña activa que gana es la local. Adoptar la del otro
  *   equipo movería la vista de alguien que está mirando otra cosa.
+ * - **La ventana sigue siendo la de aquí**: lo que gana la copia del otro equipo es lo que recuerda
+ *   —el desplazamiento, el estado de la vista—, no la ventana. Con su `id`, el foco se quedaba
+ *   apuntando a una que ya no existía: abrir `/datasheets/new` desde un marcador enseñaba la última
+ *   pestaña de la lista, con la dirección de la hoja en la barra.
  * - **El orden es el local, y lo que llega nuevo se añade al final**: reordenar las pestañas de
  *   alguien mientras trabaja es desorientarlo por un beneficio que no existe.
  * - **Un `id` es una ventana, y una ventana está una sola vez**. La vista previa se reutiliza: la
@@ -71,12 +75,8 @@ export function mergeWorkspaces(
       continue;
     }
     if (mine.isDirty) continue; // lo sucio local no se reemplaza
-    if (tab.isDirty) {
-      merged.set(key, tab);
-      continue;
-    }
-    if (tab.lastActivatedAt.getTime() > mine.lastActivatedAt.getTime()) {
-      merged.set(key, tab);
+    if (tab.isDirty || tab.lastActivatedAt.getTime() > mine.lastActivatedAt.getTime()) {
+      merged.set(key, { ...tab, id: mine.id, isLoading: mine.isLoading });
     }
   }
 

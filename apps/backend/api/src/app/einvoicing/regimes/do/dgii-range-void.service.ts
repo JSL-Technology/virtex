@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
-import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import { fiscalNumberText, isElectronicDocumentType } from '../../../markets';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { EcfSignerService } from './ecf-signer.service';

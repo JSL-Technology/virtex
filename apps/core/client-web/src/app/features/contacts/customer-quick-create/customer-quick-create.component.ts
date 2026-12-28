@@ -5,11 +5,11 @@ import {
   inject,
   input,
   output,
-  signal,
+  signal, computed,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import { emailField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { CustomersService } from '../data/customers.service';
@@ -23,6 +23,7 @@ import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VX_SELECT } from '../../../shared/components/select';
 import { CountryOption } from '../../../core/i18n/countries';
 import { NotificationService } from '../../../core/services/notification';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Register a customer without leaving the document being drafted.
@@ -75,7 +76,16 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
   //  detección, que es lo que evita que la lista se reconstruya en cada uno.
   protected readonly countryName = (country: CountryOption): string => country.name;
   protected readonly countryCode = (country: CountryOption): string => country.code;
-  protected readonly documentTypes = signal<IdentityDocumentTypeOption[]>([]);
+  protected readonly documentTypesRead = refreshable(() => this.identityDocuments.list({ appliesTo: 'both', usedFor: 'invoicing' }), {
+    answered: (types) => {
+      const control = this.form.get('identityDocumentTypeCode');
+      if (control && !control.value) {
+        const preset = types.find((type) => type.isDefault) ?? types[0];
+        if (preset) control.setValue(preset.code, { emitEvent: false });
+      }
+    },
+  });
+  protected readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
   protected readonly saving = signal(false);
   protected readonly failure = signal<string | null>(null);
 
@@ -86,21 +96,11 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
     country: [this.locale.tenantContext()?.countryCode ?? '', Validators.required],
     identityDocumentTypeCode: [''],
     taxId: [''],
-    email: ['', [Validators.email]],
+    email: ['', [emailField]],
   });
 
   constructor() {
-    this.identityDocuments
-      .list({ appliesTo: 'both', usedFor: 'invoicing' })
-      .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
-      .subscribe((types) => {
-        this.documentTypes.set(types);
-        const control = this.form.get('identityDocumentTypeCode');
-        if (control && !control.value) {
-          const preset = types.find((type) => type.isDefault) ?? types[0];
-          if (preset) control.setValue(preset.code, { emitEvent: false });
-        }
-      });
+    this.documentTypesRead.load();
   }
 
   ngAfterViewInit(): void {

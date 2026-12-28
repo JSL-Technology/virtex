@@ -1,14 +1,16 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ProductStatus } from '@virtex/shared/types';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
-import { Product, ProductStatus } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 
 /** Active products, offered to the duplicate check (by name, SKU and barcode). */
 @Injectable()
 export class ProductsDuplicatesSource implements OnModuleInit {
   readonly type = 'PRODUCT' as const;
+  readonly destination = 'product' as const;
   readonly viewPermission = PERMISSIONS.PRODUCTS_VIEW;
   readonly editPermission = PERMISSIONS.PRODUCTS_EDIT;
 
@@ -30,9 +32,5 @@ export class ProductsDuplicatesSource implements OnModuleInit {
       take: limit,
     });
     return rows.map((row) => ({ id: row.id, name: row.name, code: row.sku ?? null, barcode: row.barcode ?? null }));
-  }
-
-  link(id: string): string {
-    return `/inventory/products/${id}/edit`;
   }
 }

@@ -14,7 +14,7 @@
  * — generated from `libs/shared/locales` by `tools/i18n/build-catalogues.mjs`.
  */
 export * from './lib/locale.store';
-export * from './lib/calendar-date-in';
+export * from './lib/tenant-today';
 export * from './lib/format.service';
 export * from './lib/number-input.directive';
 export * from './lib/format.pipes';
@@ -29,4 +29,5 @@ export * from './lib/authority-messages';
 export * from './lib/regional-catalogue';
 export * from './lib/regional-locale.effect';
 export * from './lib/error-key';
+export * from './lib/reader-language.interceptor';
 export * from './lib/translate.module';

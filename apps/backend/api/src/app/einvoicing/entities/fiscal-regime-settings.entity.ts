@@ -1,37 +1,10 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { CredentialScheme, FiscalEnvironment } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
-
-/**
- * Which of the authority's two worlds the tenant is transmitting to.
- *
- * Every one of these regimes runs a certification environment alongside production, and a taxpayer
- * must pass it before their production traffic is accepted. Normalised here to two names because
- * the authorities cannot agree on the coding and each regime translates it: Colombia writes `1` for
- * production and `2` for tests; **Ecuador writes them the other way round**, `1` for tests and `2`
- * for production. A single stored digit reused across regimes would be right in one country and
- * silently wrong in the next — a document filed against the wrong environment is not a filing.
- */
-export enum FiscalEnvironment {
-  /** Real documents with legal effect. */
-  PRODUCTION = 'PRODUCTION',
-  /** The authority's certification environment: the formal test set. No fiscal effect. */
-  CERTIFICATION = 'CERTIFICATION',
-  /**
-   * The authority's PRE-certification environment, where it runs one apart from certification
-   * (the DGII's TesteCF): integration, load and certificate-change tests, before applying and
-   * whenever something changes. No fiscal effect. Offered only where the market declares it
-   * (`MarketEInvoicing.environments`); the DGII forbids testing in production and mixing
-   * environments (*Estándares de Comportamiento Esperado en la Integración*, «Ambientes FE»).
-   */
-  TEST = 'TEST',
-}
+import { KeptSealed } from '../../common/security/sealed-columns';
 
 /** Every environment value the column may hold. */
-export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
-  FiscalEnvironment.TEST,
-  FiscalEnvironment.CERTIFICATION,
-  FiscalEnvironment.PRODUCTION,
-];
+export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = Object.values(FiscalEnvironment);
 
 /**
  * The per-tenant configuration an e-invoicing regime needs and the signup does not collect.
@@ -143,7 +116,7 @@ export class FiscalRegimeSettings {
   // The tenant's own exchange with its authority or authorised agent (PAC, PSE, OSE). These were
   // process-wide environment variables, so in a SaaS every Mexican tenant stamped through one
   // account. Each tenant now configures its own; the credential is encrypted at rest with the
-  // application's single cipher (`CryptoUtil`) and the API never returns it.
+  // application's single cipher (`SealedValues`) and the API never returns it.
 
   /** Where documents are sent. HTTPS only; a private or loopback address is refused at save and at send. */
   @Column({ name: 'transmission_endpoint', type: 'varchar', length: 512, nullable: true })
@@ -158,9 +131,10 @@ export class FiscalRegimeSettings {
 
   /** `BEARER` (a token) or `BASIC` (user and password). */
   @Column({ name: 'credential_scheme', type: 'varchar', length: 16, nullable: true })
-  credentialScheme?: 'BEARER' | 'BASIC' | null;
+  credentialScheme?: CredentialScheme | null;
 
   /** Encrypted; `select: false` so no query that does not ask for it can return it. */
+  @KeptSealed('account-secret')
   @Column({ name: 'credential_ciphertext', type: 'text', nullable: true, select: false })
   credentialCiphertext?: string | null;
 

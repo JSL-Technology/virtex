@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { CashFlowWaterfall } from '@virtex/shared/types';
 
 /**
  * A cash waterfall: where the money started, what moved it, where it ended.
@@ -13,7 +14,7 @@ import { ApiProperty } from '@nestjs/swagger';
  * These are the three activities of a cash flow statement, and they are taken from the statement
  * itself, so `openingBalance + operating + investing + financing = endingBalance` exactly.
  */
-export class CashFlowWaterfallDto {
+export class CashFlowWaterfallDto implements CashFlowWaterfall {
   @ApiProperty({ description: 'Efectivo y equivalentes al inicio del período.' })
   openingBalance: number;
 

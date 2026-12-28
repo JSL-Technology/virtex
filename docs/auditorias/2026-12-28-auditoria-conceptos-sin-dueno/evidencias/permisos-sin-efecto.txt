@@ -1,0 +1,10 @@
+permisos del catálogo: 170
+ninguna ruta del servidor los pide: 8
+  journal_entries:reverse          libs/shared/types/src/lib/permissions/accounting.permissions.ts:10  cliente: no  caja: no
+  audit:approve_adjustment         libs/shared/types/src/lib/permissions/accounting.permissions.ts:30  cliente: no  caja: no
+  reports:view_sales               libs/shared/types/src/lib/permissions/reports.permissions.ts:2  cliente: apps/core/client-web/src/app/core/modules/manifests/analisis.manifest.ts:95  caja: no
+  reports:builder_manage           libs/shared/types/src/lib/permissions/reports.permissions.ts:4  cliente: no  caja: no
+  bills:view                       libs/shared/types/src/lib/permissions/sales.permissions.ts:12  cliente: no  caja: no
+  bills:create                     libs/shared/types/src/lib/permissions/sales.permissions.ts:13  cliente: no  caja: no
+  bills:edit                       libs/shared/types/src/lib/permissions/sales.permissions.ts:14  cliente: no  caja: no
+  bills:approve                    libs/shared/types/src/lib/permissions/sales.permissions.ts:15  cliente: no  caja: no

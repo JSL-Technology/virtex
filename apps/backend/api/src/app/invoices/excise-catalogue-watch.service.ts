@@ -1,13 +1,13 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Gauge, register } from 'prom-client';
+import { daysBetween } from '@virtex/shared/formats';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { allMarkets } from '../markets';
 import { fiscalDate } from '../shared/fiscal-clock';
 
 /** Days before the end of the catalogue the warning starts: a quarter's publication can come late. */
 const WARN_DAYS = 21;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysLeftGauge(): Gauge<string> {
   const name = 'excise_specific_catalogue_days_left';
@@ -30,7 +30,7 @@ function daysLeftByMarket(today?: string): Array<{ country: string; days: number
     const coverage = market.taxes.excise?.specificCoverage?.();
     if (!coverage) return [];
     const asOf = today ?? fiscalDate(market.profile.timeZone);
-    return [{ country: market.code, days: Math.round((Date.parse(coverage.to) - Date.parse(asOf)) / DAY_MS), until: coverage.to }];
+    return [{ country: market.code, days: daysBetween(asOf, coverage.to), until: coverage.to }];
   });
 }
 

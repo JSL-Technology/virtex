@@ -1,5 +1,6 @@
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalSubmissionService } from './fiscal-submission.service';
-import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 
 /**
  * What a till receipt prints of its e-CF (*Informe Técnico e-CF* §18.2.3) and, while the DGII has

@@ -1,3 +1,5 @@
+import { RECEIPT_SETTLEMENT_KINDS, type ReceiptSettlementKind, CustomerPaymentStatus } from '@virtex/shared/types';
+import { oneOf } from '../../common/database/one-of';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -12,23 +14,9 @@ import {
 import { CustomerPaymentLine } from './customer-payment-line.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from './customer.entity';
-import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
+import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { BankAccount } from '../../treasury/entities/bank-account.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum CustomerPaymentStatus {
-  POSTED = 'POSTED',
-  /** Reversed — a bounced cheque, a returned transfer, a receipt issued in error. */
-  VOID = 'VOID',
-}
-
-export enum PaymentMethod {
-  CASH = 'CASH',
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  CHEQUE = 'CHEQUE',
-  CARD = 'CARD',
-  OTHER = 'OTHER',
-}
 
 /**
  * Money received from a customer.
@@ -44,6 +32,7 @@ export enum PaymentMethod {
  * be applied, to the cent, against invoices that already existed.
  */
 @Index('IDX_customer_payments_org_branch', ['organizationId', 'branchId'])
+@Check('CHK_customer_payments_payment_method', oneOf('payment_method', RECEIPT_SETTLEMENT_KINDS))
 @Check('CHK_customer_payments_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'customer_payments' })
 @Index('IDX_customer_payments_org_date', ['organizationId', 'paymentDate'])
@@ -118,13 +107,13 @@ export class CustomerPayment {
   @Column({ type: 'varchar', length: 120, nullable: true })
   reference: string | null;
 
-  @Column({
-    name: 'payment_method',
-    type: 'enum',
-    enum: PaymentMethod,
-    default: PaymentMethod.BANK_TRANSFER,
-  })
-  paymentMethod: PaymentMethod;
+  /** How it settled, in the words every document uses; the State's withholdings declare it (DO: 623). */
+  @Column({ name: 'payment_method', type: 'varchar', length: 20, default: 'BANK_TRANSFER' })
+  paymentMethod: ReceiptSettlementKind;
+
+  /** Which of the company's payment methods (`payment_methods.code`) it was: «ZELLE». Null where only the kind was stated. */
+  @Column({ name: 'payment_method_code', type: 'varchar', length: 20, nullable: true })
+  paymentMethodCode: string | null;
 
   // Stated by every writer, never assumed (migration DocumentCurrencyWithoutDefault).
   @Column({ name: 'currency_code', length: 3 })

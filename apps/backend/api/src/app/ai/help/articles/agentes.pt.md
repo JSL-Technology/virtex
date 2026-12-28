@@ -1,6 +1,6 @@
 ---
 title: Agentes (reposição e orçamentos)
-route: /settings/ai
+opens: settings_ai
 ---
 
 ## O que é um agente

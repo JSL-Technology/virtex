@@ -1,7 +1,8 @@
 import { ExecutionContext } from '@nestjs/common';
 import { ExtensionScopeGuard } from './extension-scope.guard';
-import { PluginStatus } from '../entities/plugin.entity';
 import { normalizeExtensionApiPath, extensionMayRead } from '@virtex/shared/util-auth';
+import { PluginStatus } from '@virtex/shared/types';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * S-6: an extension granted `api:read:sales` could read any GET route the viewer could, by asking
@@ -73,7 +74,7 @@ describe('extension scope', () => {
       guard = new ExtensionScopeGuard(
         { createQueryBuilder: () => qb } as never,
         dataSource as never,
-        { get: (_key: string, fallback: string) => fallback } as never,
+        environmentWith(),
       );
     });
 

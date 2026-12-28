@@ -1,3 +1,5 @@
+import { slugOf } from '@virtex/shared/formats';
+
 /**
  * De nombre de empresa a identificador de URL.
  *
@@ -12,14 +14,7 @@
 export const SLUG_MAX_LENGTH = 60;
 
 export function slugifyOrganizationName(name: string): string {
-  const base = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, SLUG_MAX_LENGTH)
-    .replace(/-+$/g, '');
+  const base = slugOf(name, '-', SLUG_MAX_LENGTH);
   // Una empresa cuyo nombre es solo signos de puntuación —existen— necesita algo que sí sea un
   // slug, porque la columna es obligatoria y la ruta no admite un segmento vacío.
   return base || 'empresa';

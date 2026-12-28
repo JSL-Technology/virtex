@@ -1,4 +1,5 @@
 import { AiNotificationsListener } from './ai-notifications.listener';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 
 /**
  * The bell, told what the AI found: stockouts to those who can read forecasts, anomalies to those
@@ -13,16 +14,15 @@ describe('AiNotificationsListener', () => {
     // Holds the report permission but not the statements it was written from.
     { id: 'u-reports-only', language: 'es', permissions: 'ai_reports:view' },
     // Holds everything, but is limited to one branch: not a reader of a company-wide report.
-    { id: 'u-branch', language: 'es', permissions: '*' },
+    { id: 'u-branch', language: 'es', permissions: '*', branches: ['br-1'] },
   ];
-  const branchRows = [{ user_id: 'u-branch', branch_id: 'br-1' }];
 
   const build = () => {
     const runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
     const dataSource = {
       createQueryRunner: () => runner,
       createEntityManager: () => ({}),
-      query: jest.fn(async (sql: string) => (sql.includes('user_branch_access') ? branchRows : members)),
+      query: jest.fn(answerMembers(members)),
     };
     const notifications = { createLocalizedNotification: jest.fn(async () => ({})) };
     const listener = new AiNotificationsListener(notifications as never, dataSource as never);
@@ -42,7 +42,7 @@ describe('AiNotificationsListener', () => {
       titleKey: 'notifications.ai.stockouts.title',
       bodyKey: 'notifications.ai.stockouts.body',
       params: { count: 4, products: 'Arroz, Aceite', date: expect.stringContaining('noviembre') },
-      link: '/inventory/predictions',
+      destination: { type: 'stock_forecast' },
       organizationId: 'org-1',
     });
     // It acted as the tenant, and gave the connection back clean.
@@ -60,7 +60,7 @@ describe('AiNotificationsListener', () => {
       expect.objectContaining({
         titleKey: 'notifications.ai.anomalies.title_critical',
         bodyKey: 'notifications.ai.anomalies.body',
-        link: '/reports/anomalies',
+        destination: { type: 'anomalies' },
       }),
     );
   });
@@ -89,7 +89,7 @@ describe('AiNotificationsListener', () => {
       titleKey: 'notifications.ai.manager_report.title',
       bodyKey: 'notifications.ai.manager_report.body',
       params: { month: 'September 2026' },
-      link: '/reports/manager-report?id=rep-1',
+      destination: { type: 'manager_report', id: 'rep-1' },
       organizationId: 'org-1',
     });
   });

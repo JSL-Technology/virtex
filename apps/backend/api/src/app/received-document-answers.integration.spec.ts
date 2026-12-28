@@ -8,6 +8,7 @@ import {
   openTestDataSource,
   purgeFiscalRecords,
 } from './common/database/testing/integration-db';
+import { environmentWith } from './config/testing/environment';
 import { ReceivedDocumentAnswerRegistry } from './contracts/fiscal-records/received-document-answer.contract';
 import {
   ReceivedAuthorityStatus,
@@ -55,9 +56,7 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
     raw: { estado: 'Aprobación comercial rechazada', codigo: '2', mensaje: ['Certificado y/o firma inválida.'] },
   };
 
-  const vault = new CertificateVaultService({
-    get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
-  } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();
   const toDgii = jest.fn<Promise<DgiiReceptionResult>, [string, string, string, string, string]>();
@@ -99,7 +98,7 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       { deliverApproval: toSupplier } as never,
       signer,
       schema,
-      { get: () => undefined } as never,
+      environmentWith(),
     );
     dgii = new DgiiReceivedAnswersService(
       ds.getRepository(FiscalDocumentEvent),

@@ -9,6 +9,8 @@ import { AuthService } from '../../../../core/services/auth';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { Contingency, ContingencyOverview, PaperDocument, PaperDocumentPage } from '../../data/fiscal-contingency.service';
+import { answered } from '../../../../../testing/consequences';
+import { notificationMock } from '../../../../../testing/service-mocks';
 import { ContingencyCardComponent } from './contingency-card.component';
 
 /**
@@ -20,7 +22,7 @@ describe('ContingencyCardComponent', () => {
   let fixture: ComponentFixture<ContingencyCardComponent>;
   let http: HttpTestingController;
   let permissions: string[];
-  const notifications = { showSuccess: jest.fn(), showWarning: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() };
+  const notifications = notificationMock();
   const prompts: Array<string | null> = [];
   const dialogs = { confirm: jest.fn(async () => true), prompt: jest.fn(async () => prompts.shift() ?? null) };
   const base = `${environment.apiUrl}/einvoicing/contingencies`;
@@ -55,6 +57,7 @@ describe('ContingencyCardComponent', () => {
   };
   const settle = async () => {
     await fixture.whenStable();
+    await answered();
     fixture.detectChanges();
   };
   const overview = (contingencies: Contingency[], rules: ContingencyOverview['regime'] = regime) => {
@@ -81,7 +84,7 @@ describe('ContingencyCardComponent', () => {
 
   beforeEach(async () => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'setTimeout', 'setInterval', 'requestAnimationFrame'] });
-    permissions = ['settings:edit_company', 'invoices:create'];
+    permissions = ['settings:edit_company', 'invoices:create', 'invoices:view'];
     prompts.length = 0;
     [...Object.values(notifications), dialogs.confirm, dialogs.prompt].forEach((mock) => mock.mockClear());
     dialogs.confirm.mockResolvedValue(true);
@@ -116,16 +119,16 @@ describe('ContingencyCardComponent', () => {
       expect(root().querySelector('section')).toBeNull();
     });
 
-    it('leaves the page standing for someone who may not read it', () => {
+    it('shows nothing to someone who may not read it, and asks the server for nothing', () => {
+      permissions = ['settings:edit_company'];
       fixture = TestBed.createComponent(ContingencyCardComponent);
       fixture.detectChanges();
-      http.expectOne(base).flush('', { status: 403, statusText: 'Forbidden' });
-      fixture.detectChanges();
+      http.expectNone(base);
       expect(root().querySelector('section')).toBeNull();
     });
 
     it('is read by whoever may see it, and recorded only by whoever may edit the company', () => {
-      permissions = [];
+      permissions = ['invoices:view'];
       create([]);
       expect(text()).toContain('settings.fiscal.contingency.none_open');
       expect(buttons('settings.fiscal.contingency.declare')).toHaveLength(0);
@@ -262,11 +265,13 @@ describe('ContingencyCardComponent', () => {
       expect(rows[1]).toContain('settings.fiscal.contingency.overdue');
     });
 
-    it('replaces one, naming only the document it is', () => {
+    it('replaces one once it was asked, naming only the document it is', async () => {
       create([{ ...past, documents: 1, pending: 1 }]);
       documents(pageOf([paper], { PENDING: 1 }));
       expect(buttons('settings.fiscal.contingency.replace_all')).toHaveLength(0);
       press('settings.fiscal.contingency.replace');
+      await settle();
+      expect(dialogs.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'consequences.replace_paper_document.title' }));
       const request = http.expectOne(`${base}/replacements`);
       expect(request.request.body).toEqual({ posSaleId: 'ps1' });
       // While one is being replaced, nothing else is asked for.
@@ -274,7 +279,7 @@ describe('ContingencyCardComponent', () => {
       request.flush({ fiscalNumber: 'E320000000001' });
       documents(pageOf([], { IN_PROCESS: 1 }));
       overview([{ ...past, documents: 1, pending: 0, inProcess: 1 }]);
-      expect(notifications.showSuccess).toHaveBeenCalledWith('settings.fiscal.contingency.replaced_one', { number: 'B0200000007', replacement: 'E320000000001' });
+      expect(notifications.showSuccess).toHaveBeenCalledWith('settings.fiscal.contingency.document_replaced', { number: 'B0200000007', replacement: 'E320000000001' });
     });
 
     it('replaces them all, a batch after another, and says which could not be and why', async () => {
@@ -349,7 +354,7 @@ describe('ContingencyCardComponent', () => {
       documents(pageOf([refused, invoice, unknown], { ATTENTION: 3 }));
       expect(text()).toContain('RNC comprador inválido');
       // An invoice is corrected on its own page; one of unknown fate, with the authority's documents.
-      expect([...root().querySelectorAll('td.actions a')].map((link) => link.getAttribute('href'))).toEqual(['/invoices/i1']);
+      expect([...root().querySelectorAll('td.actions-column a')].map((link) => link.getAttribute('href'))).toEqual(['/invoices/i1']);
       expect(buttons('invoices.detail.unreceived.reissue')).toHaveLength(1);
       expect(text()).toContain('settings.fiscal.contingency.review_above');
 

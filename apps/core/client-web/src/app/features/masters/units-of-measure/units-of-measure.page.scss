@@ -1,5 +1,13 @@
-@use '../../../../assets/styles/list-page' as list;
+.ratio-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 
-:host {
-  @include list.list-page;
+  input {
+    inline-size: 9rem;
+  }
+}
+
+.equivalence {
+  font-variant-numeric: tabular-nums;
 }

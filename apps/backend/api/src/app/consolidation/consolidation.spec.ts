@@ -22,15 +22,15 @@ import { AuditTrailService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
-import { ExchangeRate, ExchangeRateType } from '../currencies/entities/exchange-rate.entity';
+import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
-import { IntercompanyTransaction } from '../intercompany/entities/intercompany-transaction.entity';
 import { ConsolidationService } from './consolidation.service';
 import { roundAmount } from '../common/money';
 import { I18nService } from '../i18n/i18n.service';
 import { UnauthorizedException } from '@nestjs/common';
+import { ExchangeRateType } from '@virtex/shared/types';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
 
@@ -112,7 +112,6 @@ describeWithDb('group consolidation', () => {
       dataSource.getRepository(Organization),
       dataSource.getRepository(ConsolidationMap),
       dataSource.getRepository(OrganizationSettings),
-      dataSource.getRepository(IntercompanyTransaction),
       resolver,
       reporting,
       dataSource,

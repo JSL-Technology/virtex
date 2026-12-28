@@ -1,7 +1,10 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { accountServes } from '../../contracts/accounting/account-purposes';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, type DomainEvent } from '../../common/events/domain-event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
+import { EmploymentStatus, PayFrequency, PayrollRunStatus, PayrollRunType } from '@virtex/shared/types';
 import { endOfMonthIso, monthBounds, monthsBetween, toIsoDate } from '../../common/dates';
 import { roundAmount, sumAmounts } from '../../common/money';
 import {
@@ -11,12 +14,9 @@ import {
   NotFoundError,
 } from '../../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../../common/pagination';
-import { Employee, EmploymentStatus } from '../../hcm/entities/employee.entity';
-import {
-  EmployeeCompensation,
-  PayFrequency,
-} from '../../hcm/entities/employee-compensation.entity';
-import { PayrollRun, PayrollRunStatus, PayrollRunType, PayrollRunWarning } from '../entities/payroll-run.entity';
+import { Employee } from '../../hcm/entities/employee.entity';
+import { EmployeeCompensation } from '../../hcm/entities/employee-compensation.entity';
+import { PayrollRun, PayrollRunWarning } from '../entities/payroll-run.entity';
 import { Payslip } from '../entities/payslip.entity';
 import { PayslipLine } from '../entities/payslip-line.entity';
 import { PayrollConcept } from '../entities/payroll-concept.entity';
@@ -92,8 +92,6 @@ export class PayrollRunService {
     @InjectRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
     @InjectRepository(Payslip) private readonly payslips: Repository<Payslip>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(EmployeeCompensation)
-    private readonly compensations: Repository<EmployeeCompensation>,
     @InjectRepository(PayrollConcept)
     private readonly concepts: Repository<PayrollConcept>,
     @InjectRepository(PayrollInput)
@@ -104,13 +102,13 @@ export class PayrollRunService {
     private readonly tenantCountry: TenantCountryResolver,
     private readonly accounting: PayrollAccountingService,
     private readonly severance: SeveranceService,
-    /** Who must act next is told (QA R3-M09). Optional for the suites that build this by hand. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** Who must act next is told (QA R3-M09). */
+    private readonly events: EventEmitter2,
   ) {}
 
-  /** Published after the commit, so a rolled-back step is never announced. */
-  private announce(event: string, run: PayrollRun, actorUserId: string): void {
-    const payload: PayrollRunEvent = {
+  /** After the commit, so a rolled-back step is never announced. */
+  private announceMove(event: DomainEvent<PayrollRunEvent>, run: PayrollRun, actorUserId: string): void {
+    announce(this.events, event, {
       organizationId: run.organizationId,
       runId: run.id,
       name: run.name,
@@ -119,8 +117,7 @@ export class PayrollRunService {
       calculatedBy: run.calculatedBy ?? null,
       approvedBy: run.approvedBy ?? null,
       actorUserId,
-    };
-    this.events?.emit(event, payload);
+    });
   }
 
   /**
@@ -394,7 +391,7 @@ export class PayrollRunService {
       this.logger.log(`Corrida ${runId} calculada: ${computed.length} volantes.`);
       return saved;
     });
-    this.announce(PAYROLL_RUN_CALCULATED, calculated, actorUserId);
+    this.announceMove(PAYROLL_RUN_CALCULATED, calculated, actorUserId);
     return calculated;
   }
 
@@ -441,7 +438,7 @@ export class PayrollRunService {
       run.approvedAt = new Date();
       return em.save(run);
     });
-    this.announce(PAYROLL_RUN_APPROVED, approved, actorUserId);
+    this.announceMove(PAYROLL_RUN_APPROVED, approved, actorUserId);
     return approved;
   }
 
@@ -489,7 +486,7 @@ export class PayrollRunService {
       run.paidAt = new Date();
       return em.save(run);
     });
-    this.announce(PAYROLL_RUN_PAID, paid, actorUserId);
+    this.announceMove(PAYROLL_RUN_PAID, paid, actorUserId);
     return paid;
   }
 
@@ -530,7 +527,7 @@ export class PayrollRunService {
       `SELECT EXISTS (
          SELECT 1 FROM bank_accounts b WHERE b.gl_account_id = $1 AND b.organization_id = $2 AND b.is_active
        ) OR EXISTS (
-         SELECT 1 FROM accounts a WHERE a.id = $1 AND a.organization_id = $2 AND a.system_role IN ('CASH', 'BANK')
+         SELECT 1 FROM accounts a WHERE a.id = $1 AND a.organization_id = $2 AND ${accountServes('a', 'money')}
        ) AS ok`,
       [from.bankGlAccountId, organizationId],
     );

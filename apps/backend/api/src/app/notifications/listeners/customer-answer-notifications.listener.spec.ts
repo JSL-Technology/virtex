@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { CustomerAnswerNotificationsListener } from './customer-answer-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { CustomerRefusedDocumentEvent } from '../../contracts/business-events/customer-answer.events';
@@ -26,10 +27,10 @@ describe('CustomerAnswerNotificationsListener', () => {
     listener = new CustomerAnswerNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
       {
-        query: async () => [
+        query: answerMembers([
           { id: 'biller-1', language: 'en', permissions: 'invoices:view,invoices:create' },
           { id: 'reader-1', language: 'es', permissions: 'invoices:view' },
-        ],
+        ]),
         createQueryRunner: () => runner,
         createEntityManager: () => ({}),
       } as unknown as DataSource,
@@ -46,7 +47,7 @@ describe('CustomerAnswerNotificationsListener', () => {
           titleKey: 'notifications.customer_refused_document.title',
           bodyKey: 'notifications.customer_refused_document.body_with_reason',
           params: { customer: 'Colmado Pérez & Hijos', document: 'E310000000077', reason: 'Mercancía no recibida' },
-          link: '/invoices/inv-1',
+          destination: { type: 'invoice', id: 'inv-1' },
           organizationId: 'org-1',
         },
       ],
@@ -59,7 +60,7 @@ describe('CustomerAnswerNotificationsListener', () => {
     expect(create.mock.calls[0][2]).toMatchObject({
       bodyKey: 'notifications.customer_refused_document.body',
       params: { customer: '131190316' },
-      link: '/invoices',
+      destination: { type: 'invoices' },
     });
   });
 

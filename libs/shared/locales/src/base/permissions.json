@@ -144,6 +144,11 @@
     "en": "Manage ledgers",
     "pt": "Gerenciar livros contábeis"
   },
+  "permissions.actions.manage_lots": {
+    "es": "Gestionar lotes y retiros",
+    "en": "Manage lots and recalls",
+    "pt": "Gerenciar lotes e recolhimentos"
+  },
   "permissions.actions.manage_price_indices": {
     "es": "Registrar índices de precios",
     "en": "Record price indices",
@@ -466,8 +471,8 @@
   },
   "permissions.groups.datasheets": {
     "es": "Hojas de datos",
-    "en": "DataSheets",
-    "pt": "Planilhas"
+    "en": "Data sheets",
+    "pt": "Planilhas de dados"
   },
   "permissions.groups.dimensions": {
     "es": "Dimensiones analíticas",
@@ -632,7 +637,7 @@
   "permissions.groups.wms": {
     "es": "Gestión de almacenes",
     "en": "Warehouse management",
-    "pt": "Gestão de armazéns"
+    "pt": "Gestão de depósitos"
   },
   "permissions.groups.workflow_engine": {
     "es": "Procesos de negocio",

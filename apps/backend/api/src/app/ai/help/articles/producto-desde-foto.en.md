@@ -1,6 +1,6 @@
 ---
 title: Creating a product from a photo
-route: /inventory/products/new
+opens: new_product
 ---
 
 ## How to do it

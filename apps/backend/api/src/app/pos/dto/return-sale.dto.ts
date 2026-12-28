@@ -1,3 +1,4 @@
+import { TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -5,14 +6,16 @@ import {
   IsArray,
   IsIn,
   IsInt,
-  IsNumber,
   IsString,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
+  IsOptional,
 } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsQuantity } from '../../common/validators/quantity';
 
 /** One line coming back: its position on the sale's ticket and how many. */
 export class ReturnSaleLineDto {
@@ -21,10 +24,19 @@ export class ReturnSaleLineDto {
   @Max(999, { message: 'validation.constraints.max|{"max":999}' })
   lineIndex: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsQuantity()
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
+  /**
+   * The lots or serial numbers that came back (V4), when the customer returns specific ones.
+   * Omitted, the lots the sale took, net of earlier returns.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 /**
@@ -44,8 +56,8 @@ export class ReturnSaleDto {
   @Type(() => ReturnSaleLineDto)
   lines: ReturnSaleLineDto[];
 
-  @IsIn(['cash', 'card', 'transfer', 'other'], { message: 'validation.constraints.is_in' })
-  refundMethod: 'cash' | 'card' | 'transfer' | 'other';
+  @IsIn(TENDER_METHODS, { message: 'validation.constraints.is_in' })
+  refundMethod: TenderMethod;
 
   /** Kept on the return and stated on its credit note (`RazonModificacion`). */
   @IsString()

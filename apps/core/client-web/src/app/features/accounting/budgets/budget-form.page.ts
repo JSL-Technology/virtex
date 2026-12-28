@@ -3,7 +3,6 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { Router, RouterLink } from '@angular/router';
 
 import { Copy, LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
-import { Observable, map } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, accountNameOf, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
@@ -12,11 +11,9 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { isChargeable } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { Budget, BudgetsService, VarianceReport, isFavourable } from '../data/budgets.service';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 const currentPeriod = (): string => {
   const now = new Date();
@@ -41,7 +38,7 @@ export function restOfYear(period: string): string[] {
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, HasPermissionDirective],
   templateUrl: './budget-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss', './budget-form.page.scss'],
+  styleUrls: ['./budget-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetFormPage implements OnInit {
@@ -50,7 +47,6 @@ export class BudgetFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly budgets = inject(BudgetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -79,11 +75,7 @@ export class BudgetFormPage implements OnInit {
 
   readonly copyOptions = computed(() => restOfYear(this.current()?.period ?? currentPeriod()));
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => (list ?? []).filter(isChargeable)));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('posting');
 
   protected accountName(name: unknown): string {
     return this.locale.nameOf(name as Parameters<typeof accountNameOf>[0]);

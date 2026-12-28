@@ -1,13 +1,14 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { FiscalFieldOption, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+import type { TaxpayerKindValue } from '@virtex/shared/types';
+import { FiscalFieldOption, FiscalFieldSpec } from '../../../core/services/country.service';
 
 /** The fields that apply to one kind of taxpayer. With no kind, every field. */
-export function fiscalFieldsFor(fields: readonly FiscalFieldSpec[], kind?: TaxpayerKind | null): FiscalFieldSpec[] {
+export function fiscalFieldsFor(fields: readonly FiscalFieldSpec[], kind?: TaxpayerKindValue | null): FiscalFieldSpec[] {
   return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
 }
 
 /** The options of a select field that apply to one kind of taxpayer. */
-export function fiscalOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKind | null): FiscalFieldOption[] {
+export function fiscalOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKindValue | null): FiscalFieldOption[] {
   return (field.options ?? []).filter((option) => !option.appliesTo || !kind || option.appliesTo.includes(kind));
 }
 
@@ -24,7 +25,7 @@ export function syncFiscalFieldControls(
   group: FormGroup,
   specs: readonly FiscalFieldSpec[],
   fb: FormBuilder,
-  options: { kind?: TaxpayerKind | null; required?: boolean } = {},
+  options: { kind?: TaxpayerKindValue | null; required?: boolean } = {},
 ): void {
   const wanted = new Set(specs.map((field) => field.key));
   for (const existing of Object.keys(group.controls)) {

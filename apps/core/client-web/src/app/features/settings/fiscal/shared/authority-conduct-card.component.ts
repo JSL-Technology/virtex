@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewContainerRef, computed, inject, input, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,25 +15,29 @@ import {
   wordCitedParams,
 } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
+import { FiscalEnvironmentValue, FiscalSubmissionStatus, isOneOf, isKeyOf } from '@virtex/shared/types';
 import {
-  AuthorityEnvironment,
   AuthorityStatus,
   AuthoritySuspension,
-  FiscalEnvironment,
   FiscalSettingsService,
   SubmissionForReview,
   SubmissionHistory,
   WaitingDocument,
 } from '../../data/fiscal-settings.service';
-import { CountryService } from '../../../../core/services/country.service';
+import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { InvoicingContext } from '../../../../core/services/invoices';
-import { StepUpScope, StepUpService } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { StepUpSubject, authorization } from '../../../../core/services/step-up-actions';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
-const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
+const ENVIRONMENT_LABELS: Record<FiscalEnvironmentValue, string> = {
   TEST: 'settings.fiscal.authority.env_test',
   CERTIFICATION: 'settings.pages.einvoicing.env_certification',
   PRODUCTION: 'settings.pages.einvoicing.env_production',
@@ -59,16 +64,10 @@ const ENVIRONMENT_LABELS: Record<FiscalEnvironment, string> = {
  *   of unknown fate (H-02) the row offers what the invoice page offers — record the authority's
  *   Track ID, or authorize resending it — and any row shows its exchanges and changes of state.
  */
-/** The statuses a submission can hold, each with its words in `invoices.detail.regime.status.*`. */
-const SUBMISSION_STATUSES = new Set([
-  'PENDING', 'NOT_CONFIGURED', 'SENT', 'CONTINGENCY', 'ACCEPTED', 'ACCEPTED_WITH_OBSERVATIONS', 'REJECTED', 'ERROR', 'UNKNOWN',
-  'WITHDRAWN',
-]);
-
 @Component({
   selector: 'vx-authority-conduct-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
+  imports: [HasPermissionDirective, NonePipe, TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent],
   templateUrl: './authority-conduct-card.component.html',
   styleUrls: ['./authority-conduct-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,33 +75,45 @@ const SUBMISSION_STATUSES = new Set([
 export class AuthorityConductCardComponent implements OnInit {
   private readonly api = inject(FiscalSettingsService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stepUp = inject(StepUpService);
   private readonly viewContainerRef = inject(ViewContainerRef);
-  private readonly countries = inject(CountryService);
-  private readonly translate = inject(TranslateService);
+  private readonly countryPack = inject(CountryPackService);
   private readonly format = inject(FormatService);
   private readonly locale = inject(LocaleStore);
 
-  readonly readonly = input(false);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: the environment, the suspension and an authorized resend are `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
   /** What the page already knows of the company's market: the authority is named from it. */
   readonly context = input<InvoicingContext | null>(null);
 
-  readonly environment = signal<FiscalEnvironment | null>(null);
-  readonly offered = signal<FiscalEnvironment[]>([]);
-  readonly limitations = signal<Partial<Record<FiscalEnvironment, string[]>>>({});
-  readonly suspension = signal<AuthoritySuspension | null>(null);
+  private readonly environmentRead = refreshable(() => this.api.authorityEnvironment());
+  readonly environment = computed<FiscalEnvironmentValue | null>(() => this.environmentRead.value()?.environment ?? null);
+  readonly offered = computed<FiscalEnvironmentValue[]>(() => this.environmentRead.value()?.offered ?? []);
+  readonly limitations = computed<Partial<Record<FiscalEnvironmentValue, string[]>>>(() => this.environmentRead.value()?.limitations ?? {});
+  protected readonly suspensionRead = refreshable(() => this.api.authoritySuspension());
+  readonly suspension = computed<AuthoritySuspension | null>(() => this.suspensionRead.value()?.suspension ?? null);
+  protected readonly statusRead = refreshable(() => this.api.authorityStatus());
   /** Where the exchange stands; null until read, or where it could not be. */
-  readonly status = signal<AuthorityStatus | null>(null);
-  readonly refreshing = signal(false);
-  readonly review = signal<SubmissionForReview[]>([]);
+  readonly status = computed<AuthorityStatus | null>(() => this.statusRead.value() ?? null);
+  protected readonly reviewRead = refreshable(() => this.api.submissionsForReview());
+  readonly review = computed<SubmissionForReview[]>(() => this.reviewRead.value() ?? []);
   readonly busy = signal(false);
   /** The row whose history is open, and that history once loaded. */
   readonly historyOf = signal<string | null>(null);
-  readonly history = signal<SubmissionHistory | null>(null);
+  private readonly historyRead = refreshable(() => this.api.submissionHistory(this.historyOf() ?? ''), {
+    refused: (reason) => {
+      this.historyOf.set(null);
+      this.notifications.showHttpError(reason, 'settings.fiscal.authority.history_failed');
+    },
+  });
+  readonly history = computed<SubmissionHistory | null>(() => this.historyRead.value() ?? null);
   readonly fiscalAuthority = computed(
-    () => this.context()?.fiscalAuthority || this.countries.currentCountry()?.fiscalAuthority || '—',
+    () => this.context()?.fiscalAuthority || this.countryPack.pack()?.fiscalAuthority || '—',
   );
 
   /** Nothing to choose where the market offers a single environment, or none. */
@@ -118,48 +129,15 @@ export class AuthorityConductCardComponent implements OnInit {
     this.load();
   }
 
-  labelOf(environment: FiscalEnvironment | null): string {
+  labelOf(environment: FiscalEnvironmentValue | null): string {
     return environment ? ENVIRONMENT_LABELS[environment] : '';
   }
 
   load(): void {
-    this.api
-      .authorityEnvironment()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (view) => this.show(view),
-        error: () => {
-          this.offered.set([]);
-          this.limitations.set({});
-        },
-      });
-    this.api
-      .authoritySuspension()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (view) => this.suspension.set(view.suspension), error: () => this.suspension.set(null) });
-    this.loadStatus();
-    this.api
-      .submissionsForReview()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: (rows) => this.review.set(rows), error: () => this.review.set([]) });
-  }
-
-  /** Read again whether the authority answers and what waits for it. */
-  loadStatus(): void {
-    this.refreshing.set(true);
-    this.api
-      .authorityStatus()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (status) => {
-          this.refreshing.set(false);
-          this.status.set(status);
-        },
-        error: () => {
-          this.refreshing.set(false);
-          this.status.set(null);
-        },
-      });
+    this.environmentRead.load();
+    this.suspensionRead.load();
+    this.statusRead.load();
+    this.reviewRead.load();
   }
 
   /** Down as the company's own exchanges found it, or as the authority says of itself. */
@@ -167,13 +145,7 @@ export class AuthorityConductCardComponent implements OnInit {
     return status.exchange.unreachableSince !== null || status.exchange.announcedAvailable === false;
   }
 
-  private show(view: AuthorityEnvironment): void {
-    this.environment.set(view.environment);
-    this.offered.set(view.offered);
-    this.limitations.set(view.limitations ?? {});
-  }
-
-  async choose(next: FiscalEnvironment): Promise<void> {
+  async choose(next: FiscalEnvironmentValue): Promise<void> {
     if (next === this.environment() || this.busy()) return;
     const confirmed = await this.dialog.confirm({
       title: 'settings.fiscal.authority.change_title',
@@ -185,12 +157,12 @@ export class AuthorityConductCardComponent implements OnInit {
     if (!confirmed) return;
     this.busy.set(true);
     this.api
-      .setAuthorityEnvironment(next)
+      .setAuthorityEnvironment(next, { environment: this.translate.instant(this.labelOf(next)) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.busy.set(false);
-          this.show(view);
+          this.environmentRead.set(view);
           this.notifications.showSuccess('settings.fiscal.authority.changed');
           this.load();
         },
@@ -202,16 +174,11 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   async resume(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.fiscal.authority.resume_title',
-      message: 'settings.fiscal.authority.resume_message',
-      confirmText: 'settings.fiscal.authority.resume',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('resume_fiscal_sending');
+    if (!consent) return;
     this.busy.set(true);
     this.api
-      .resumeAuthority()
+      .resumeAuthority(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ requeued }) => {
@@ -234,7 +201,7 @@ export class AuthorityConductCardComponent implements OnInit {
   reasonOf(row: SubmissionForReview): string {
     if (row.notice?.messageKey) return this.noticeText(row.notice);
     if (row.lastError === 'einvoicing.document_refused_by_regime_rules') return this.translate.instant('settings.fiscal.authority.reason_refused');
-    if (row.lastError && /^einvoicing\.[a-z_.]+$/.test(row.lastError)) return this.translate.instant(row.lastError);
+    if (isKeyOf('einvoicing', row.lastError)) return this.translate.instant(row.lastError);
     const said = this.saidOf(row.authorityMessages, row.messages);
     const last = said[said.length - 1];
     if (last) return wordAuthorityMessage(this.translate, last, this.locale.language()).text;
@@ -262,7 +229,7 @@ export class AuthorityConductCardComponent implements OnInit {
 
   /** A submission status, or what an exchange came to, in words: the codes stay out of sight. */
   statusLabel(status: string | null | undefined): string {
-    return status && SUBMISSION_STATUSES.has(status) ? `invoices.detail.regime.status.${status.toLowerCase()}` : (status ?? '—');
+    return isOneOf(Object.values(FiscalSubmissionStatus), status) ? `invoices.detail.regime.status.${status.toLowerCase()}` : (status ?? '—');
   }
 
   /** What an exchange was: the document sent, or a question about it. */
@@ -285,25 +252,9 @@ export class AuthorityConductCardComponent implements OnInit {
   }
 
   toggleHistory(row: SubmissionForReview): void {
-    if (this.historyOf() === row.id) {
-      this.historyOf.set(null);
-      this.history.set(null);
-      return;
-    }
-    this.historyOf.set(row.id);
-    this.history.set(null);
-    this.api
-      .submissionHistory(row.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (history) => {
-          if (this.historyOf() === row.id) this.history.set(history);
-        },
-        error: (error) => {
-          this.historyOf.set(null);
-          this.notifications.showHttpError(error, 'settings.fiscal.authority.history_failed');
-        },
-      });
+    this.historyRead.clear();
+    this.historyOf.update((open) => (open === row.id ? null : row.id));
+    if (this.historyOf()) this.historyRead.load();
   }
 
   /**
@@ -313,18 +264,9 @@ export class AuthorityConductCardComponent implements OnInit {
    */
   async authorizeRetransmission(row: SubmissionForReview): Promise<void> {
     if (row.status !== 'UNKNOWN' || this.busy()) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.authorize_title',
-      message: 'invoices.detail.reconcile.authorize_message',
-      messageParams: { authority: this.fiscalAuthority() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.authorize',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.api.authorizeRetransmission(row.id, reason));
+    const consent = await this.consequences.ask('authorize_retransmission', { authority: this.fiscalAuthority() });
+    if (!consent) return;
+    this.reconcile(authorization('authorize_retransmission', { document: row.fiscalNumber }), () => this.api.authorizeRetransmission(row.id, consent));
   }
 
   /** The handle the authority's portal shows for the document, recorded by hand and confirmed with the authority. */
@@ -339,23 +281,17 @@ export class AuthorityConductCardComponent implements OnInit {
       confirmText: 'common.continue',
     });
     if (!trackingId) return;
-    const reason = await this.dialog.prompt({
-      title: 'invoices.detail.reconcile.handle_title',
-      message: 'invoices.detail.reconcile.handle_reason_message',
-      messageParams: { trackingId: trackingId.trim() },
-      placeholder: 'invoices.detail.reconcile.reason_placeholder',
-      minLength: 10,
-      tooShort: 'invoices.detail.reconcile.reason_too_short',
-      confirmText: 'invoices.detail.reconcile.record_handle',
-    });
-    if (!reason) return;
-    this.reconcile(() => this.api.recordAuthorityHandle(row.id, trackingId.trim(), reason));
+    const consent = await this.consequences.ask('record_authority_handle', { tracking: trackingId.trim() });
+    if (!consent) return;
+    this.reconcile(authorization('record_authority_handle', { document: row.fiscalNumber, tracking: trackingId }), () =>
+      this.api.recordAuthorityHandle(row.id, trackingId.trim(), consent),
+    );
   }
 
-  private reconcile(action: () => Observable<unknown>): void {
+  private reconcile(subject: StepUpSubject, action: () => Observable<unknown>): void {
     this.busy.set(true);
     this.stepUp
-      .requireStepUp(StepUpScope.RECONCILE_FISCAL_DOCUMENT, this.viewContainerRef, action)
+      .requireStepUp(subject, this.viewContainerRef, action)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {

@@ -23,71 +23,64 @@
   </button>
 
   <div class="form-body">
-
     @if (isLoading()) {
-        <div class="loading-state card">
-            <vx-spinner size="lg" />
-            <p>{{ 'accounting.segment_configuration.loading_configuration' | translate }}</p>
-        </div>
+      <vx-spinner size="lg" [withLabel]="true" labelKey="accounting.segment_configuration.loading_configuration" />
     } @else {
-        <div class="card info-banner">
-            <p><strong>{{ 'accounting.segment_configuration.important' | translate }}</strong> {{ 'accounting.segment_configuration.once_you_start_creating_accounts_you' | translate }}</p>
-        </div>
+      <div class="banner-info">
+        <p><strong>{{ 'accounting.segment_configuration.important' | translate }}</strong> {{ 'accounting.segment_configuration.once_you_start_creating_accounts_you' | translate }}</p>
+      </div>
 
-        <div class="form-container card">
-            <div [formGroup]="configForm">
-                <div class="segments-list" formArrayName="segments">
-                    <div class="list-header">
-                        <div class="col-order">{{ 'accounting.segment_configuration.order' | translate }}</div>
-                        <div class="col-name">{{ 'accounting.segment_configuration.level_name' | translate }}</div>
-                        <div class="col-length">{{ 'accounting.segment_configuration.length_characters' | translate }}</div>
-                        <div class="col-required">{{ 'accounting.segment_configuration.required' | translate }}</div>
-                        <div class="col-actions"></div>
-                    </div>
+      <section class="form-section" [formGroup]="configForm" [attr.aria-label]="'accounting.segment_configuration.segment_configuration' | translate">
+        @if (segments.length === 0) {
+          <vx-empty-state titleKey="accounting.segment_configuration.no_levels_defined_add_one_load" />
+        } @else {
+          <div class="lines-scroll">
+            <table class="lines-table" formArrayName="segments">
+              <thead>
+                <tr>
+                  <th scope="col" class="numeric">{{ 'accounting.segment_configuration.order' | translate }}</th>
+                  <th scope="col">{{ 'accounting.segment_configuration.level_name' | translate }}</th>
+                  <th scope="col">{{ 'accounting.segment_configuration.length_characters' | translate }}</th>
+                  <th scope="col" class="text-center">{{ 'accounting.segment_configuration.required' | translate }}</th>
+                  <th scope="col" class="actions-column"><span class="sr-only">{{ 'accounting.segment_configuration.remove_level' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (segment of segments.controls; track segment; let i = $index) {
+                  <tr [formGroupName]="i">
+                    <td class="numeric">{{ i + 1 }}</td>
+                    <td>
+                      <input type="text" formControlName="name" [attr.aria-label]="'accounting.segment_configuration.level_name' | translate" [placeholder]="'accounting.segment_configuration.ledger_sub_account' | translate">
+                      @if (segment.get('name')?.touched && segment.get('name')?.invalid) {
+                        <p class="field-error">{{ 'accounting.segment_configuration.required' | translate }}</p>
+                      }
+                    </td>
+                    <td>
+                      <input type="number" formControlName="length" [attr.aria-label]="'accounting.segment_configuration.length_characters' | translate" min="1" max="10">
+                      @if (segment.get('length')?.touched && segment.get('length')?.invalid) {
+                        <p class="field-error">1-10</p>
+                      }
+                    </td>
+                    <td class="text-center">
+                      <input type="checkbox" formControlName="isRequired" [attr.aria-label]="'accounting.segment_configuration.required' | translate">
+                    </td>
+                    <td class="actions-column">
+                      <button type="button" class="icon-button icon-button--danger" (click)="removeSegment(i)" [title]="'accounting.segment_configuration.remove_level' | translate" [attr.aria-label]="'accounting.segment_configuration.remove_level' | translate">
+                        <lucide-icon [img]="TrashIcon" size="16" aria-hidden="true"></lucide-icon>
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
 
-                    @for (segment of segments.controls; track segment; let i = $index) {
-                        <div class="segment-row" [formGroupName]="i">
-                            <div class="col-order">
-                                <span class="order-badge">{{ i + 1 }}</span>
-                            </div>
-                            <div class="col-name">
-                                <input type="text" formControlName="name" [placeholder]="'accounting.segment_configuration.ledger_sub_account' | translate">
-                                @if (segment.get('name')?.touched && segment.get('name')?.invalid) {
-                                    <span class="error-text">{{ 'accounting.segment_configuration.required' | translate }}</span>
-                                }
-                            </div>
-                            <div class="col-length">
-                                <input type="number" formControlName="length" min="1" max="10">
-                                @if (segment.get('length')?.touched && segment.get('length')?.invalid) {
-                                    <span class="error-text">1-10</span>
-                                }
-                            </div>
-                            <div class="col-required">
-                                <input type="checkbox" formControlName="isRequired">
-                            </div>
-                            <div class="col-actions">
-                                <button type="button" class="icon-button delete" (click)="removeSegment(i)" [title]="'accounting.segment_configuration.remove_level' | translate">
-                                    <lucide-icon [img]="TrashIcon" size="16"></lucide-icon>
-                                </button>
-                            </div>
-                        </div>
-                    }
-
-                    @if (segments.length === 0) {
-                        <vx-empty-state
-                            titleKey="accounting.segment_configuration.no_levels_defined_add_one_load"
-                        />
-                    }
-
-                    <div class="list-footer">
-                        <button type="button" class="ghost-button" (click)="addSegment()">
-                            <lucide-icon [img]="PlusIcon" size="16"></lucide-icon>
-                            <span>{{ 'accounting.segment_configuration.add_level' | translate }}</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <button type="button" class="secondary-button add-line" (click)="addSegment()">
+          <lucide-icon [img]="PlusIcon" size="16" aria-hidden="true"></lucide-icon>
+          <span>{{ 'accounting.segment_configuration.add_level' | translate }}</span>
+        </button>
+      </section>
     }
   </div>
 </vx-draft-shell>

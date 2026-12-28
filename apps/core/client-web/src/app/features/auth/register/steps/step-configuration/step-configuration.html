@@ -6,15 +6,15 @@
 
   <!-- The country list could not be loaded. Say so instead of offering a stale hardcoded list
        whose entries the server may not be able to provision. -->
-  <div class="config-alert" *ngIf="countriesFailed()">
+  <div class="config-alert" *ngIf="countriesRead.error()">
     {{ 'auth.step_configuration.we_couldn_load_country_list_reload' | translate }}
   </div>
 
-  <div class="config-alert" *ngIf="countryService.loadFailed()">
+  <div class="config-alert" *ngIf="countryService.chosenFailed()">
     {{ 'auth.step_configuration.we_couldn_load_tax_settings_country' | translate }}
   </div>
 
-  <div class="form-grid">
+  <div class="step-fields">
     <!-- Country -->
     <div class="form-field">
       <label class="input-label" for="country">{{ 'register.country' | translate }}</label>
@@ -22,7 +22,7 @@
         <!-- The flag of the country in force, from the shared component (with an emoji fallback);
              a missing file used to fall back to the Dominican flag for every country. -->
         <div class="flag-icon">
-          <app-country-flag [country]="countryService.currentCountryCode()"></app-country-flag>
+          <app-country-flag [country]="countryService.chosenCode()"></app-country-flag>
         </div>
         <select id="country" formControlName="country" (change)="onCountryChange($event)" class="custom-select">
           <option *ngFor="let c of countryOptions()" [value]="c.code">{{ c.name }}</option>
@@ -101,7 +101,7 @@
     <!-- Coded catalogue where the country publishes one, free text where it does not. -->
     <!-- Marked invalid like every other field when left empty (QA A-12): the select alone stayed
          neutral while the inputs around it turned red, so it read as the one field that was fine. -->
-    <div class="form-field" [class.error-state]="!!errorFor('state')" *ngIf="divisions() as divisionList; else freeTextDivision">
+    <div class="form-field" *ngIf="divisions() as divisionList; else freeTextDivision">
       <label class="input-label" for="state">{{ divisionLabel() }}</label>
       <div class="custom-select-wrapper">
         <select id="state" formControlName="state" class="custom-select"
@@ -166,7 +166,7 @@
             empty and rejected the signup with "Tipo de ingreso es obligatorio". Keeping the two
             controls apart is what guarantees each gets the right accessor.
           -->
-          <div class="custom-select-wrapper" [class.custom-select-wrapper--multi]="field.multiple">
+          <div class="custom-select-wrapper">
             <select *ngIf="!field.multiple" [id]="'fiscal-' + field.key"
                     [formControlName]="field.key" class="custom-select"
                     [class.error]="!!errorForFiscalField(field.key)"

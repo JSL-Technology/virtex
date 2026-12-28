@@ -1,0 +1,39 @@
+# Prometheus alert rules for the malware scanning of every file people send (audit 2026-11-07,
+# PLT-STO-02; docs/DEPLOYMENT.md, "4d. Malware scanning"). Scrape /api/v1/metrics with
+# `Authorization: Bearer $METRICS_TOKEN` (the endpoint answers 404 without it).
+#
+# Every metric and label value named here is one the API publishes: `scan-metrics.spec.ts` reads
+# this file, so renaming a metric without its alert fails the build.
+groups:
+  - name: virtex-upload-scanning
+    rules:
+      - alert: UploadScannerUnavailable
+        # Somebody could not send a file: clamd gave no verdict and the API answered 503.
+        expr: sum(increase(upload_scans_total{outcome="unavailable"}[5m])) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "Archivos rechazados con 503: el escáner antimalware no da veredicto"
+          description: "El registro de errores de la API dice por qué: tiempo agotado, conexión rechazada, o «INSTREAM size limit exceeded» (subir StreamMaxLength de clamd)."
+      - alert: UploadMalwareRefused
+        # A file was refused for what it carried. Nothing was kept; the API's warning names the signature.
+        expr: sum by (purpose) (increase(upload_scans_total{outcome="infected"}[1h])) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "Archivo con software malicioso rechazado ({{ $labels.purpose }})"
+          description: "No se guardó nada. Revisar quién lo envió: el aviso de la API nombra la firma y el propósito de la subida."
+      - alert: UploadTooComplexToScan
+        # A file reached one of clamd's limits before it was judged whole and was refused: it may be
+        # legitimate. The API's warning names the limit (MaxFileSize, MaxScanSize, MaxRecursion…).
+        expr: sum by (purpose) (increase(upload_scans_total{outcome="unscannable"}[1h])) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "Archivo rechazado por exceder un límite del escáner ({{ $labels.purpose }})"
+          description: "ClamAV no pudo revisarlo completo y no se guardó. El aviso de la API nombra el límite; si esos archivos son legítimos, súbelo en clamd.conf."
+      - alert: UploadsNotScanned
+        # A process that keeps files nobody judged. The configuration refuses it outside development
+        # and test; this catches a deployment whose NODE_ENV says otherwise.
+        expr: max(malware_scanner_info{scanner="none"}) == 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Una instancia de la API guarda archivos sin escanearlos (MALWARE_SCANNER=none)"

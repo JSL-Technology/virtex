@@ -1,3 +1,4 @@
+import type { AuditedRecord, ActivityAction } from '@virtex/shared/types';
 import type { EntityManager } from 'typeorm';
 
 /** One access to something sensitive: who, what, by which way in, and what narrowed it down. */
@@ -5,7 +6,7 @@ export interface RecordedAccess {
   /** Null for work no person started: a scheduled report. */
   userId: string | null;
   organizationId: string | null;
-  entity: string;
+  entity: AuditedRecord;
   /** `EXPORT` when a copy left the product. */
   action: 'READ' | 'EXPORT';
   via: string;
@@ -24,7 +25,7 @@ export abstract class AccessAuditPort {
   abstract recordAccess(access: RecordedAccess): Promise<void>;
 
   abstract recordRead(
-    access: { userId: string; organizationId: string; entity: string; via: string; identifiers?: Record<string, unknown> },
+    access: { userId: string; organizationId: string; entity: AuditedRecord; via: string; identifiers?: Record<string, unknown> },
   ): void;
 }
 
@@ -37,9 +38,9 @@ export interface TransactionalChange {
   /** Null for a change to the platform's shared data rather than to one company's. */
   organizationId: string | null;
   /** The table the record lives in, as the audit subscriber names every other financial record. */
-  entity: string;
+  entity: AuditedRecord;
   entityId: string;
-  action: 'CREATE' | 'UPDATE' | 'DELETE';
+  action: ActivityAction;
   /** The record before the change; null for a creation. */
   before: object | null;
   /** The record after it — for a deletion, as it was when deleted, as the subscriber records one. */
@@ -56,7 +57,7 @@ export abstract class ChangeAuditPort {
   abstract recordChange(change: {
     userId: string | null;
     organizationId: string;
-    entity: string;
+    entity: AuditedRecord;
     entityId: string;
     before: object | null;
     after: object;

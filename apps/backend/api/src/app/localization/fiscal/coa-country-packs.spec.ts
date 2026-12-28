@@ -47,6 +47,12 @@ describe('chart-of-accounts country packs', () => {
       }
     });
 
+    it('opens a cash over and short account, so a till can post its cash-up in any market (INV-03)', () => {
+      const account = byRole(country, AccountRole.CASH_OVER_SHORT);
+      // The code as the market segments it (`splitCoaCode`), read whole.
+      expect([account?.type, account?.segments.join(''), account?.isPostable]).toEqual(['EXPENSE', '5160', true]);
+    });
+
     it('opens a service-charge account only where the profile levies one', () => {
       expect(Boolean(byRole(country, AccountRole.SERVICE_CHARGE_PAYABLE))).toBe(marketFor(country).taxes.serviceChargeRate > 0);
     });

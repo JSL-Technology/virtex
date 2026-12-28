@@ -1,5 +1,6 @@
 import { ApprovalNotificationsListener } from './approval-notifications.listener';
-import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../workflows/events/approval.events';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
+import { ApprovalDecidedEvent, ApprovalRequestedEvent } from '../../contracts/business-events/approval.events';
 
 /** QA B-02: approvals reach the people who must act on them, and the decision reaches the requester. */
 describe('ApprovalNotificationsListener', () => {
@@ -23,24 +24,26 @@ describe('ApprovalNotificationsListener', () => {
     roleId: 'role-cfo',
     stepOrder: 2,
     requestedByUserId: 'clerk',
+    actorUserId: 'clerk',
   };
 
   it('tells the approvers of the open step, and not the requester', async () => {
-    query.mockResolvedValueOnce([
-      { id: 'cfo-1', language: 'en' },
-      { id: 'cfo-2', language: null },
-    ]);
+    query.mockImplementation(answerMembers([
+      { id: 'cfo-1', language: 'en', roleIds: ['role-cfo'] },
+      { id: 'cfo-2', language: null, roleIds: ['role-other', 'role-cfo'] },
+      { id: 'seller', language: 'es', roleIds: ['role-other'] },
+      { id: 'clerk', language: 'es', roleIds: ['role-cfo'] },
+    ]));
     await listener.onRequested(requested);
 
-    const [sql, args] = query.mock.calls[0];
-    expect(sql).toContain('u.id <> $3::uuid');
-    expect(args).toEqual(['org-1', 'role-cfo', 'clerk']);
+    expect(query.mock.calls[0][1][0]).toBe('org-1');
+    expect(notifications.createLocalizedNotification).toHaveBeenCalledTimes(2);
     expect(notifications.createLocalizedNotification).toHaveBeenCalledWith('cfo-1', 'en', {
       titleKey: 'notifications.approval.requested.title',
       bodyKey: 'notifications.approval.requested.body_step',
       params: { documentKey: 'notifications.document_type.vendor_bill', // The books' currency when the request names none, written as the company writes it.
         amount: new Intl.NumberFormat('en-DO', { style: 'currency', currency: 'DOP' }).format(15000), step: 2 },
-      link: '/approvals',
+      destination: { type: 'approval_request', id: 'req-1' },
       organizationId: 'org-1',
     });
     expect(notifications.createLocalizedNotification.mock.calls[1][1]).toBe('es');
@@ -57,14 +60,14 @@ describe('ApprovalNotificationsListener', () => {
     reason: 'Falta soporte',
   };
 
-  it('tells the requester how it ended, with a link to the document', async () => {
-    query.mockResolvedValueOnce([{ id: 'clerk', language: 'es' }]);
+  it('tells the requester how it ended, and opens the document', async () => {
+    query.mockImplementation(answerMembers([{ id: 'clerk', language: 'es' }, { id: 'cfo-1', language: 'en' }]));
     await listener.onDecided(decided);
     expect(notifications.createLocalizedNotification).toHaveBeenCalledWith('clerk', 'es', {
       titleKey: 'notifications.approval.rejected.title',
       bodyKey: 'notifications.approval.rejected.body',
       params: { documentKey: 'notifications.document_type.journal_entry', reason: 'Falta soporte' },
-      link: '/accounting/journal-entries/je-1/edit',
+      destination: { type: 'journal_entry', id: 'je-1' },
       organizationId: 'org-1',
     });
   });

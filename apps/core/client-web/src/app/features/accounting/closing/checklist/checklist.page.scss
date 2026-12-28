@@ -1,139 +1,11 @@
-@use '../../../../../assets/styles/view-styles' as views;
-@use '../../../../../assets/styles/forms' as mixins;
-
-@use '../../../../../assets/styles/page-classic' as classic;
-
-// Estilos base del cierre (eran los de «Cierre de mes», que se fusionó en esta lista).
-.closing-header {
-  margin-bottom: var(--space-8);
-  h1, h3 { font-size: var(--text-xl); font-weight: var(--font-semibold); margin-bottom: var(--space-4); }
-}
-
-.progress-bar {
-  width: 100%;
-  height: 8px;
-  background-color: var(--border-color);
-  border-radius: var(--border-radius-full);
-  overflow: hidden;
-  .progress {
-    height: 100%;
-    background-color: var(--accent-primary);
-    border-radius: var(--border-radius-full);
-    transition: width 0.5s ease;
-  }
-}
-
-.tasks-list {
-  @include views.card;
-  padding: 0;
-}
-
-.task-item {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--space-6);
-  padding: 1.25rem 1.5rem;
-  &:not(:last-child) { border-bottom: 1px solid var(--border-color); }
-
-  &.completed {
-    .task-status-icon { color: var(--success-text); }
-    .task-name { text-decoration: line-through; color: var(--text-secondary); }
-  }
-  &.in-progress .task-status-icon { color: var(--accent-primary); }
-  &.error .task-status-icon { color: var(--error-text); }
-  &.pending .task-status-icon { color: var(--text-tertiary); }
-}
-
-.task-details {
-  .task-name { font-weight: var(--font-semibold); color: var(--text-primary); }
-  .task-responsible { font-size: var(--text-md); color: var(--text-secondary); }
-}
-
-.task-action .secondary-button {
-  @include mixins.submit-button;
-  background-color: var(--bg-layer-1);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  padding: 0.5rem 1rem;
-  font-size: var(--text-md);
-  &:hover { background-color: var(--bg-hover); }
-}
-
-.spinner { animation: vx-spin 1.5s linear infinite; }
-.progress-caption {
-  margin: 6px 0 0;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-}
-
-.task-note {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-}
-
 .name-cell {
     display: flex;
     align-items: center;
     gap: var(--space-3);
 
     lucide-icon {
-        color: var(--accent-primary);
-    }
-}
-
-.type-badge {
-    display: inline-block;
-    padding: 4px 10px;
-    font-size: var(--text-xs);
-    font-weight: var(--font-semibold);
-    border-radius: var(--border-radius-full);
-
-    &.type-monthly {
-        background-color: rgba(var(--accent-solid-rgb), 0.15);
         color: var(--accent-text);
     }
-
-    &.type-quarterly {
-        background-color: rgba(var(--warning-rgb), 0.15);
-        color: var(--warning-text);
-    }
-
-    &.type-annual {
-        background-color: rgba(var(--success-rgb), 0.15);
-        color: var(--success-text);
-    }
-}
-/* The states a real request can be in, and the progress of the period's checks. */
-.field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-
-  select {
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    background: var(--surface-raised);
-    color: var(--text-primary);
-    font: inherit;
-  }
-}
-
-.checklist-state {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  justify-content: center;
-  padding: var(--space-10);
-  color: var(--text-secondary);
-
-  &--error {
-    color: var(--error-text);
-  }
 }
 
 .checklist-progress {
@@ -161,8 +33,4 @@
   margin: var(--space-1) 0 0 var(--space-6);
   color: var(--text-secondary);
   font-size: var(--text-sm);
-}
-
-:host {
-  @include classic.page-classic;
 }

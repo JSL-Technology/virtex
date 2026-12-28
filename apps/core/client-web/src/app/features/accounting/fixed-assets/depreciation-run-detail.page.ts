@@ -20,7 +20,6 @@ import { DEPRECIATION_RUN_TONE, depreciationRunTriggerKey } from './depreciation
   standalone: true,
   imports: [RouterLink, TranslateModule, ...FORMAT_PIPES, DocumentShellComponent, VxAmountComponent],
   templateUrl: './depreciation-run-detail.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss', '../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DepreciationRunDetailPage implements OnInit {

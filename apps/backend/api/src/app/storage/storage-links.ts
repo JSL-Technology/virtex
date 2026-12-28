@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createHmac, hkdfSync, timingSafeEqual } from 'crypto';
+import { isDigestText, isPlainName } from '@virtex/shared/formats';
+import { Environment } from '../config/environment';
 import { isObjectKey } from './object-keys';
+import { mac, sameSecret } from '../common/security/digests';
+import { keyLabelled } from '../common/security/keys';
 
 /** What a link says about itself once checked. */
 export type ResolvedLink =
@@ -55,11 +57,10 @@ export class StorageLinks {
   private readonly base: string;
   private readonly ttlSeconds: number;
 
-  constructor(config: ConfigService) {
-    const secret = config.getOrThrow<string>('ENCRYPTION_SECRET');
-    this.signingKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), KEY_INFO, 32));
-    this.base = config.getOrThrow<string>('API_PUBLIC_URL').replace(/\/+$/, '');
-    this.ttlSeconds = Number(config.get('STORAGE_LINK_TTL_SECONDS') ?? 21_600);
+  constructor(config: Environment) {
+    this.signingKey = keyLabelled(config.get('ENCRYPTION_SECRET'), KEY_INFO);
+    this.base = config.get('API_PUBLIC_URL').replace(/\/+$/, '');
+    this.ttlSeconds = config.get('STORAGE_LINK_TTL_SECONDS');
     if (!Number.isInteger(this.ttlSeconds) || this.ttlSeconds < 1) {
       throw new Error(`STORAGE_LINK_TTL_SECONDS must be a positive whole number of seconds (got ${this.ttlSeconds}).`);
     }
@@ -98,16 +99,14 @@ export class StorageLinks {
    */
   resolve(token: unknown, expires: unknown, signature: unknown, now: number = Date.now()): ResolvedLink {
     if (typeof token !== 'string' || typeof expires !== 'string' || typeof signature !== 'string') return { status: 'invalid' };
-    if (!/^[A-Za-z0-9_-]{1,700}$/.test(token) || !/^\d{1,12}$/.test(expires) || !/^[A-Za-z0-9_-]{43}$/.test(signature)) {
+    if (!isPlainName(token, 700) || !/^\d{1,12}$/.test(expires) || !isDigestText(signature)) {
       return { status: 'invalid' };
     }
     const storageKey = Buffer.from(token, 'base64url').toString('utf8');
     if (!isObjectKey(storageKey) || Buffer.from(storageKey, 'utf8').toString('base64url') !== token) return { status: 'invalid' };
 
     const expiresAt = Number(expires);
-    const expected = Buffer.from(this.sign(storageKey, expiresAt), 'utf8');
-    const given = Buffer.from(signature, 'utf8');
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return { status: 'invalid' };
+    if (!sameSecret(signature, this.sign(storageKey, expiresAt))) return { status: 'invalid' };
 
     const nowSeconds = Math.floor(now / 1000);
     if (expiresAt <= nowSeconds) return { status: 'expired' };
@@ -117,6 +116,6 @@ export class StorageLinks {
   }
 
   private sign(storageKey: string, expires: number): string {
-    return createHmac('sha256', this.signingKey).update(`${SIGNED_PREFIX}\n${storageKey}\n${expires}`).digest('base64url');
+    return mac(this.signingKey, `${SIGNED_PREFIX}\n${storageKey}\n${expires}`).toString('base64url');
   }
 }

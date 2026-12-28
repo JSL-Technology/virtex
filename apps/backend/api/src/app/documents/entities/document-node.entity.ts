@@ -1,25 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { DocumentNodeKind, DocumentTemplateType } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum DocumentNodeKind {
-  FOLDER = 'FOLDER',
-  FILE = 'FILE',
-}
-
-/**
- * What a stored file is for, when it is a reusable model rather than a record.
- *
- * `NONE` is the ordinary case: a signed contract, a scanned bill, a photograph of a delivery.
- */
-export enum DocumentTemplateType {
-  NONE = 'NONE',
-  INVOICE = 'INVOICE',
-  QUOTE = 'QUOTE',
-  EMAIL = 'EMAIL',
-  CONTRACT = 'CONTRACT',
-  OTHER = 'OTHER',
-}
 
 /**
  * One node of the tenant's document tree: a folder, or a file in one.

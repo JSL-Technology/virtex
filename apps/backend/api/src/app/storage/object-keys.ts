@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import * as path from 'path';
+import { plainNameOf } from '@virtex/shared/formats';
 
 /**
  * How objects are named, for every driver.
@@ -10,9 +11,6 @@ import * as path from 'path';
  * `sanitizeSubPath`"); a difference between them would have been a difference in what a stored key
  * can contain depending on the driver.
  */
-
-/** Characters a key segment may hold. */
-const SEGMENT = /^[A-Za-z0-9_-]+$/;
 
 /**
  * A whole key as this module makes it: segments, then the generated name.
@@ -32,8 +30,8 @@ const OBJECT_KEY = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\/\d{10,16}-[0-9a-f]{16,64
 export function sanitizeSubPath(subPath: string | null | undefined): string {
   const segments = (subPath ?? '')
     .split('/')
-    .map((segment) => segment.replace(/[^A-Za-z0-9_-]/g, ''))
-    .filter((segment) => SEGMENT.test(segment));
+    .map((segment) => plainNameOf(segment))
+    .filter(Boolean);
   return segments.length > 0 ? segments.join('/') : 'misc';
 }
 

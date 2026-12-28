@@ -1,57 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { FiscalSubmissionStatus, FiscalEnvironment } from '@virtex/shared/types';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalContingency } from './fiscal-contingency.entity';
-
-/**
- * Where one electronic document stands with its authority, in every market that has one — the
- * Dominican e-CF included, which kept its own table (`ecf_submissions`) until the regime became an
- * adapter like the others (docs/ARQUITECTURA_MERCADOS.md, fase 3).
- *
- *  - `PENDING`: committed with the invoice, not yet attempted.
- *  - `NOT_CONFIGURED`: built and sealed where possible, not sent — the tenant has no certificate
- *    or transmission configured, or this environment has fiscal-authority calls disabled. Fixed
- *    in settings, then retried; never confused with a rejection.
- *  - `SENT`: the authority received it and has not answered yet (or the exchange's outcome is
- *    unknown): the reconciler asks again. Never resent blindly — that is how one sale ends with two
- *    fiscal documents.
- *  - `CONTINGENCY`: issued while the authority could not be reached. The sale happened and the
- *    number is spent, so the document is owed and retried with a growing interval; an outage that
- *    outlives a day becomes an `ERROR` the tenant sees (and is still retried), well inside the
- *    72 hours Decreto 587-24 art. 40 gives to transmit it. `contingencySince` keeps the fact.
- *  - `ACCEPTED` / `ACCEPTED_WITH_OBSERVATIONS` / `REJECTED`: the authority's verdict, with its
- *    messages verbatim. The middle one is its own verdict where the authority has one («Aceptado
- *    Condicional»): the document stands and the observations are the taxpayer's to read.
- *  - `ERROR`: the step on our side failed (build, seal), or the document is one the tenant has to
- *    correct. A failure is retried with backoff; a document its regime refuses to build
- *    (`refusal`) is not — no retry changes its data — and waits for a person at once (QA-05).
- *  - `WITHDRAWN`: a document the authority never received — refused before it was sent, or held
- *    back for a person before anything left — that was annulled without being sent (QA-05): the
- *    sale is undone and its number, never received by the authority, goes back to its range for the
- *    next document. Final: nothing claims it again.
- *  - `UNKNOWN`: a transmission may have reached the authority and nobody knows its fate — a send
- *    that timed out after the request left, a reset connection, a worker that died between the POST
- *    and writing the answer down, an answer of «duplicate» (audit 2026-12-13, H-02). It is never
- *    sent again blind: the next attempt first asks the authority what it holds for the number, and
- *    where the authority offers nothing to ask (DGII certification), it waits for a person — who can
- *    record the handle found at the authority's portal, or authorize a resend explicitly.
- *
- * What is NOT a status: whether a person must look at the document (`reviewRequiredAt`, orthogonal
- * to the status), and whether a request is in flight right now (an open row of
- * `fiscal_submission_attempts`). Every change of status, handle or review mark is written to
- * `fiscal_submission_transitions` by a trigger, with the actor and reason it was made under.
- */
-export enum FiscalSubmissionStatus {
-  PENDING = 'PENDING',
-  NOT_CONFIGURED = 'NOT_CONFIGURED',
-  SENT = 'SENT',
-  CONTINGENCY = 'CONTINGENCY',
-  ACCEPTED = 'ACCEPTED',
-  ACCEPTED_WITH_OBSERVATIONS = 'ACCEPTED_WITH_OBSERVATIONS',
-  REJECTED = 'REJECTED',
-  ERROR = 'ERROR',
-  UNKNOWN = 'UNKNOWN',
-  WITHDRAWN = 'WITHDRAWN',
-}
 
 /** One reason a regime's rules or schema refuse a document, by the regime's own field name. */
 export interface FiscalRefusalIssue {
@@ -407,7 +357,7 @@ export class FiscalSubmission {
    * production is not re-sent to a test environment. Null until the first attempt.
    */
   @Column({ name: 'environment', type: 'varchar', length: 16, nullable: true })
-  environment?: string | null;
+  environment?: FiscalEnvironment | null;
 
   /**
    * How many times the authority was asked for a verdict it had not given yet (audit 2026-12-13,

@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { TaxpayerType, VendorBillLineNatureValue, WithholdingKind } from '@virtex/shared/types';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { TenantWithholdingRegime } from '../../localization/fiscal/entities/tenant-withholding-regime.entity';
 import {
-  TaxpayerType,
   applicableWithholdingRegimes,
   knownMarket,
   marketFor,
@@ -14,6 +14,7 @@ import {
   type WithholdingTable,
 } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { sameFraction } from '../../common/money';
 
 /** What the server decided to withhold on a document, and why. */
 export interface ResolvedWithholding {
@@ -123,7 +124,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     customer: Pick<Customer, 'id' | 'taxpayerType' | 'taxRegime' | 'country'>,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
@@ -165,7 +166,7 @@ export class WithholdingResolverService {
     manager: EntityManager,
     organizationId: string,
     supplier: PurchasePayee & { id: string },
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<ResolvedWithholding> {
     const organization = await manager.getRepository(Organization).findOne({
@@ -210,7 +211,7 @@ export class WithholdingResolverService {
     countryCode: string | null,
     payerTaxRegime: string | null,
     supplier: PurchasePayee,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     request: WithholdingRequest,
   ): Promise<MarketWithholdingRegime[]> {
     const abroad =
@@ -315,8 +316,8 @@ export class WithholdingResolverService {
     // Six decimals, because that is the precision the column and the DTO carry. Comparing the
     // floats directly would call 0.30000000000000004 a disagreement.
     const agrees =
-      this.sameRate(effective.taxWithholdingRate, fromRegimes.taxWithholdingRate) &&
-      this.sameRate(effective.incomeTaxWithholdingRate, fromRegimes.incomeTaxWithholdingRate);
+      sameFraction(effective.taxWithholdingRate, fromRegimes.taxWithholdingRate) &&
+      sameFraction(effective.incomeTaxWithholdingRate, fromRegimes.incomeTaxWithholdingRate);
     if (agrees) return fromRegimes;
 
     if (!request.withholdingOverrideReason?.trim()) {
@@ -358,7 +359,7 @@ export class WithholdingResolverService {
     countryCode: string | null,
     payeeTaxRegime: string | null,
     customer: Pick<Customer, 'taxpayerType' | 'taxRegime' | 'country'>,
-    scope: 'SERVICES' | 'GOODS',
+    scope: VendorBillLineNatureValue,
     on: string,
     electronic = false,
   ): Promise<MarketWithholdingRegime[]> {
@@ -452,7 +453,7 @@ export class WithholdingResolverService {
   }
 
   private ratesOf(regimes: MarketWithholdingRegime[]): ResolvedWithholding {
-    const of = (kind: 'VAT' | 'INCOME') =>
+    const of = (kind: WithholdingKind) =>
       regimes.find((regime) => regime.kind === kind)?.rate ?? 0;
 
     return {
@@ -461,9 +462,5 @@ export class WithholdingResolverService {
       regimeCodes: regimes.map((regime) => regime.code),
       regimes,
     };
-  }
-
-  private sameRate(a: number, b: number): boolean {
-    return Math.round(a * 1_000_000) === Math.round(b * 1_000_000);
   }
 }

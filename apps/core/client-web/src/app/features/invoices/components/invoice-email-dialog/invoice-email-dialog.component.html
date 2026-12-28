@@ -1,5 +1,5 @@
 <vx-dialog size="md" titleKey="invoices.detail.email_title" [busy]="busy()" (dismissed)="dismissed.emit()">
-  <form class="email-dialog" (ngSubmit)="send()">
+  <form class="email-dialog" vxConsent="email_invoice" (given)="send($event)">
     <p class="email-dialog__intro">{{ 'invoices.detail.email_message' | translate: { number: number(), customer: customer() } }}</p>
 
     <div class="form-field">

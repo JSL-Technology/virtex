@@ -38,6 +38,9 @@ locals {
     STORAGE_DRIVER     = "s3"
     AWS_S3_BUCKET_NAME = local.foundation.uploads_bucket
 
+    # Beside it, in the same task: a file does not travel to be judged.
+    CLAMD_HOST = "127.0.0.1"
+
     SIGNING_CERT_KMS_KEY         = local.foundation.signing_key_arn
     SIGNING_CERT_KMS_REGION      = var.region
     SIGNING_TRUSTED_CA_BUNDLE_DO = file(var.signing_trust_bundle)
@@ -62,8 +65,9 @@ locals {
       ENCRYPTION_SECRET = ["encryption", "ENCRYPTION_SECRET"]
       AUTH_SALT         = ["encryption", "AUTH_SALT"]
 
-      JWT_SECRET                 = ["sessions", "JWT_SECRET"]
-      JWT_REFRESH_SECRET         = ["sessions", "JWT_REFRESH_SECRET"]
+      JWT_SECRET         = ["sessions", "JWT_SECRET"]
+      JWT_REFRESH_SECRET = ["sessions", "JWT_REFRESH_SECRET"]
+      # For the version before this one (tools/db/awaiting-removal.json).
       JWT_2FA_TEMP_SECRET        = ["sessions", "JWT_2FA_TEMP_SECRET"]
       JWT_PREVERIFY_SECRET       = ["sessions", "JWT_PREVERIFY_SECRET"]
       JWT_SOCIAL_REGISTER_SECRET = ["sessions", "JWT_SOCIAL_REGISTER_SECRET"]

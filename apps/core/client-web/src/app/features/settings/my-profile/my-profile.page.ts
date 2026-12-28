@@ -1,4 +1,3 @@
-import { visitorRegion } from '../../../core/i18n/visitor-region';
 import { RoleNamePipe } from '../../../shared/pipes/role-name.pipe';
 import { LanguageService } from '../../../core/services/language';
 import {
@@ -6,7 +5,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   inject,
-  signal,
+  computed, signal,
   input,
   ChangeDetectorRef,
   DestroyRef,
@@ -21,49 +20,34 @@ import {
   FormGroup,
   Validators,
   FormControl,
-  AbstractControl,
-  ValidationErrors,
-  ValidatorFn,
 } from '@angular/forms';
 import {
   LucideAngularModule,
-  User as UserIcon,
-  Mail,
-  Phone,
-  Building2,
-  Save,
   Image,
-  Shield,
-  Check,
   Trash2,
 } from 'lucide-angular';
+import { VxBadgeComponent } from '../../../shared/components/badge';
+import { Arrival } from '../../../core/navigation/arrival';
 import { AuthService } from '../../../core/services/auth';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { UsersService } from '../../../core/api/users.service';
-import { StepUpService, StepUpScope } from '../../../core/services/step-up.service';
+import { StepUpService } from '../../../core/services/step-up.service';
 import { SecuritySettingsComponent } from '../components/security-settings/security-settings.component';
 import { PhoneVerificationModalComponent } from '../components/phone-verification-modal/phone-verification-modal.component';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 import { FileUtil } from '../../../shared/utils/file.util';
-// H4 FIX: enforce the same password policy as register/reset/set (and the backend) on the
-// change-password form, which previously only required minLength(8).
-import { strongPasswordValidator } from '../../../shared/validators/password.validator';
-import { catchError, of } from 'rxjs';
-import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
-import { toE164 } from '../../../shared/utils/phone.util';
+import { samePasswordValidator, strongPasswordValidator } from '../../../shared/validators/password.validator';
+import { IntlPhoneInputComponent } from '../../../shared/components/intl-phone-input/intl-phone-input.component';
+import { isEmailAddress } from '@virtex/shared/formats';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { PasswordStrengthComponent } from '../../../shared/components/password-strength/password-strength.component';
 import { StorageUrlPipe } from '../../../shared/pipes/storage-url.pipe';
 
-/** «Nueva» y «Confirmar» coinciden. El error vive en el grupo para poder decirlo junto a ambos. */
-const passwordsMatchValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-  const next = group.get('newPassword')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return next && confirm && next !== confirm ? { passwordsMismatch: true } : null;
-};
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
+import { authorization } from '../../../core/services/step-up-actions';
 
 // Typed Form Interface
 interface ProfileForm {
@@ -85,8 +69,10 @@ interface ProfileForm {
     SecuritySettingsComponent,
     TranslateModule,
     PhoneVerificationModalComponent,
+    IntlPhoneInputComponent,
     PasswordStrengthComponent,
     RoleNamePipe,
+    VxBadgeComponent,
     SettingsSaveBarComponent,
     StorageUrlPipe,
     ...VX_FORM_A11Y,
@@ -122,6 +108,7 @@ export class MyProfilePage implements OnInit {
    */
   protected readonly languages = inject(LanguageService).availableLanguages;
   private usersService = inject(UsersService);
+  private readonly consequences = inject(ConsequencesService);
   private notificationService = inject(NotificationService);
   private cdr = inject(ChangeDetectorRef);
   private destroyRef = inject(DestroyRef);
@@ -129,16 +116,10 @@ export class MyProfilePage implements OnInit {
   private viewContainerRef = inject(ViewContainerRef);
   private readonly locale = inject(LocaleStore);
   private readonly document = inject(DOCUMENT);
+  private readonly arrival = inject(Arrival);
 
   // Icons
-  protected readonly UserIcon = UserIcon;
-  protected readonly MailIcon = Mail;
-  protected readonly PhoneIcon = Phone;
-  protected readonly CompanyIcon = Building2;
-  protected readonly SaveIcon = Save;
   protected readonly ImageIcon = Image;
-  protected readonly ShieldIcon = Shield;
-  protected readonly CheckIcon = Check;
   protected readonly TrashIcon = Trash2;
 
   profileForm!: FormGroup<ProfileForm>;
@@ -153,21 +134,12 @@ export class MyProfilePage implements OnInit {
   // Phone Verification State
   showPhoneModal = signal(false);
 
-  // Job Titles List (Loaded from backend) with Error Handling
-  jobTitles = toSignal(
-    this.usersService.getJobTitles().pipe(
-      catchError((err) => {
-        console.error('Failed to load job titles', err);
-        return of([] as string[]);
-      })
-    ),
-    { initialValue: [] }
-  );
+  private readonly jobTitlesRead = refreshable(() => this.usersService.getJobTitles());
+  protected readonly jobTitles = computed(() => this.jobTitlesRead.value() ?? []);
 
   ngOnInit(): void {
+    this.jobTitlesRead.load();
     const user = this.currentUser();
-    const browserLang = navigator.language.split('-')[0];
-    const defaultLang = ['es', 'en'].includes(browserLang) ? browserLang : 'es';
 
     this.profileForm = this.fb.group({
       firstName: [user?.firstName || '', Validators.required],
@@ -176,9 +148,9 @@ export class MyProfilePage implements OnInit {
       email: [{ value: user?.email || '', disabled: true }],
       //  Opcionales, como en el servidor. Eran obligatorios sin asterisco ni mensaje, y el botón
       //  «Guardar» quedaba gris sin explicación para quien no tenía teléfono (QA A-04).
-      phone: [user?.phone || '', phoneLikeValidator],
+      phone: [user?.phone || ''],
       jobTitle: [user?.jobTitle || ''],
-      preferredLanguage: [user?.preferredLanguage || defaultLang]
+      preferredLanguage: [user?.preferredLanguage || this.locale.locale()]
     }) as FormGroup<ProfileForm>;
 
     //  La contraseña actual es obligatoria (QA M-03, OWASP ASVS 2.1.6): el servidor la verifica y
@@ -190,7 +162,7 @@ export class MyProfilePage implements OnInit {
         newPassword: ['', [Validators.required, strongPasswordValidator()]],
         confirmPassword: ['', Validators.required],
       },
-      { validators: passwordsMatchValidator },
+      { validators: samePasswordValidator('newPassword', 'confirmPassword') },
     );
 
     if (user?.avatarUrl) {
@@ -231,15 +203,11 @@ export class MyProfilePage implements OnInit {
    * Complete a pending email change when the user arrives from the confirmation link.
    *
    * The token travels in the URL fragment so it never reaches a server log, a CDN log or a
-   * `Referer` header. It is removed from the address bar immediately after being read, so a
-   * refresh or a shared URL cannot replay it.
+   * `Referer` header. It leaves the address as it is read, so a refresh cannot replay it.
    */
   private consumeEmailChangeToken(): void {
-    const fragment = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
-    const token = new URLSearchParams(fragment).get('email_change_token');
+    const { email_change_token: token } = this.arrival.take('email_change_token');
     if (!token) return;
-
-    history.replaceState(null, '', window.location.pathname + window.location.search);
 
     this.usersService.confirmEmailChange(token).subscribe({
       next: (res) => {
@@ -248,7 +216,7 @@ export class MyProfilePage implements OnInit {
         this.authService.logout();
       },
       error: (err) =>
-        this.notificationService.showHttpError(err, 'El enlace de confirmación ha expirado o no es válido. Solicita el cambio de nuevo.'),
+        this.notificationService.showHttpError(err, 'settings.my_profile.email_change_failed'),
     });
   }
 
@@ -289,11 +257,13 @@ export class MyProfilePage implements OnInit {
   }
 
   /** Removes the profile photo, returning the account to the default avatar. */
-  removeAvatar(): void {
+  async removeAvatar(): Promise<void> {
     if (this.removingAvatar()) return;
+    const consent = await this.consequences.ask('remove_avatar');
+    if (!consent) return;
     this.removingAvatar.set(true);
     this.usersService
-      .removeAvatar()
+      .removeAvatar(consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -336,24 +306,12 @@ export class MyProfilePage implements OnInit {
 
       //  Sin `email`: el servidor no lo admite en este endpoint (se cambia con su flujo de
       //  confirmación) y enviarlo hacía que TODA edición de perfil respondiera 400 (QA A-04). El
-      //  teléfono va en E.164, que es lo que exige la API; en blanco se envía `null` para borrarlo.
-      const region = this.locale.tenantContext()?.countryCode ?? visitorRegion() ?? '';
-      const trimmedPhone = (phone ?? '').trim();
-      const e164 = trimmedPhone ? toE164(trimmedPhone, region) : null;
-      if (trimmedPhone && !e164) {
-        this.isLoading = false;
-        this.saving.set(false);
-        done(false);
-        this.profileForm.get('phone')?.setErrors({ phone: true });
-        this.profileForm.get('phone')?.markAsTouched();
-        this.notificationService.showError('settings.profile.errors.invalid_phone');
-        return;
-      }
+      //  teléfono lo da ya en E.164 su campo; en blanco se envía `null` para borrarlo.
       const payload = {
           firstName: (firstName ?? '').trim(),
           lastName: (lastName ?? '').trim(),
           preferredLanguage: preferredLanguage || undefined,
-          phone: e164,
+          phone: phone || null,
           jobTitle: jobTitle || null,
       };
 
@@ -384,10 +342,10 @@ export class MyProfilePage implements OnInit {
     if (this.passwordForm.invalid) {
       this.passwordForm.markAllAsTouched();
       this.notificationService.showError(
-        this.passwordForm.hasError('passwordsMismatch')
-          ? 'settings.profile.errors.passwords_do_not_match'
+        this.passwordForm.hasError('passwordMismatch')
+          ? 'password_strength.mismatch'
           : this.passwordForm.get('newPassword')?.hasError('strongPassword')
-            ? 'settings.profile.errors.password_too_weak'
+            ? 'password_strength.unmet'
             : 'settings.profile.errors.check_fields',
       );
       return;
@@ -395,7 +353,7 @@ export class MyProfilePage implements OnInit {
     const { currentPassword, newPassword } = this.passwordForm.getRawValue();
 
     // The current password is the step-up proof too: it is not asked for twice (QA R3-B07).
-    this.stepUpService.requireStepUpWithPassword(StepUpScope.CHANGE_PASSWORD, this.viewContainerRef, currentPassword ?? '', () =>
+    this.stepUpService.requireStepUpWithPassword(authorization('change_password'), this.viewContainerRef, currentPassword ?? '', () =>
       this.authService.changePassword({ currentPassword: currentPassword ?? '', newPassword: newPassword ?? '' }),
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -448,7 +406,7 @@ export class MyProfilePage implements OnInit {
    */
   requestEmailChange(): void {
     const newEmail = this.newEmail().trim();
-    if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+    if (!isEmailAddress(newEmail)) {
       this.notificationService.showError('settings.profile.errors.invalid_email');
       return;
     }
@@ -458,7 +416,7 @@ export class MyProfilePage implements OnInit {
     }
 
     this.stepUpService
-      .requireStepUp(StepUpScope.CHANGE_EMAIL, this.viewContainerRef, () =>
+      .requireStepUp(authorization('change_email', { new_email: newEmail }), this.viewContainerRef, () =>
         // The password field is unused: StepUpGuard has already re-verified identity with the
         // strongest factor the account holds, and the service is told so explicitly.
         this.usersService.requestEmailChange({ newEmail, currentPassword: '' }),

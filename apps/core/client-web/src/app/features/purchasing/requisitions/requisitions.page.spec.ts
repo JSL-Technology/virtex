@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { RequisitionsPage } from './requisitions.page';
 import { environment } from '../../../../environments/environment';
 
@@ -73,7 +72,7 @@ describe('RequisitionsPage', () => {
       .flush({ message: 'boom' }, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(component.failed()).toBe(true);
+    expect(fixture.nativeElement.querySelector('vx-error-state')).not.toBeNull();
     httpMock.verify();
   });
 });

@@ -5,31 +5,31 @@
          credential to configure: both live in the fiscal section, with the certificate and the
          authorised ranges. Reached by a link, this page used to say the product had no regime for
          the country, contradicting that section (QA R3-M03). -->
-    <p class="e-empty">
+    <p class="section-note">
       {{ 'settings.pages.einvoicing.configured_elsewhere' | translate }}
-      <a [routerLink]="[]" fragment="settings/fiscal">{{ 'settings.modal.electronic_invoicing' | translate }}</a>
+      <a [routerLink]="[]" queryParamsHandling="preserve" fragment="settings/fiscal">{{ 'settings.sections_meta.fiscal.label' | translate }}</a>
     </p>
   } @else if (!hasRegime()) {
     <!--
       Said plainly rather than shown as an empty form. A market with no implemented regime is not
       a market whose configuration is merely unfilled, and a blank form invites the tenant to try.
     -->
-    <p class="e-empty">{{ 'settings.pages.einvoicing.no_regime' | translate }}</p>
+    <p class="section-note">{{ 'settings.pages.einvoicing.no_regime' | vxNone }}</p>
   } @else {
     <!-- How the company issues and what it can issue today: the same card in every market. -->
     <vx-emission-mode-card
       [context]="invoicing()"
-      (modeChange)="emissionMode.set($event)"
-      (changed)="loadInvoicingState()"
+      (changed)="invoicingRead.load()"
     />
 
     <!-- The authority's environment, a suspended exchange and documents to review (audit 2026-12-13). -->
     <vx-authority-conduct-card [context]="invoicing()" />
 
-    <section class="card e-settings">
-      <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
-      <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
-        <div class="e-grid">
+    <section class="form-section" aria-labelledby="e-settings-title">
+      <h2 id="e-settings-title" class="form-section-title">{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
+      <fieldset class="form-lock" [disabled]="!canEdit()">
+      <form class="form-body" [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
+        <div class="form-grid">
 
           @if (needs('establishment')) {
             <label class="form-field">
@@ -90,22 +90,30 @@
           }
         </div>
 
-        <button class="primary-button" type="submit" [disabled]="savingSettings()">
-          {{ 'settings.pages.einvoicing.save' | translate }}
-        </button>
+        @if (canEdit()) {
+          <div class="doc-actions">
+            <button class="primary-button" type="submit" [disabled]="savingSettings()">
+              {{ 'settings.pages.einvoicing.save' | translate }}
+            </button>
+          </div>
+        }
       </form>
+      </fieldset>
     </section>
 
-    <section class="card e-transmission" aria-labelledby="e-transmission-title">
-      <h2 id="e-transmission-title">{{ 'settings.pages.einvoicing.transmission.title' | translate }}</h2>
-      <p class="field-hint">{{ 'settings.pages.einvoicing.transmission.intro' | translate }}</p>
+    <section class="form-section" aria-labelledby="e-transmission-title">
+      <h2 id="e-transmission-title" class="form-section-title">{{ 'settings.pages.einvoicing.transmission.title' | translate }}</h2>
+      <p class="section-note">{{ 'settings.pages.einvoicing.transmission.intro' | translate }}</p>
       @if (transmission(); as current) {
-        <p class="e-transmission-state" [class.is-ready]="current.configured" role="status">
-          {{ (current.configured ? 'settings.pages.einvoicing.transmission.configured' : 'settings.pages.einvoicing.transmission.not_configured') | translate }}
+        <p class="section-note" role="status">
+          <vx-badge [tone]="current.configured ? 'ok' : 'neutral'">
+            {{ (current.configured ? 'settings.pages.einvoicing.transmission.configured' : 'settings.pages.einvoicing.transmission.not_configured') | translate }}
+          </vx-badge>
         </p>
       }
-      <form [formGroup]="transmissionForm" (ngSubmit)="saveTransmission()">
-        <div class="e-grid">
+      <fieldset class="form-lock" [disabled]="!canEdit()">
+      <form class="form-body" [formGroup]="transmissionForm" (ngSubmit)="saveTransmission()">
+        <div class="form-grid">
           <label class="form-field">
             <span>{{ 'settings.pages.einvoicing.transmission.endpoint' | translate }}</span>
             <input formControlName="transmissionEndpoint" type="url" inputmode="url" maxlength="512" placeholder="https://" />
@@ -134,27 +142,32 @@
             </small>
           </label>
         </div>
-        <button class="primary-button" type="submit" [disabled]="savingTransmission()">
-          {{ 'settings.pages.einvoicing.transmission.save' | translate }}
-        </button>
-        @if (transmission()?.hasCredential) {
-          <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
-            {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+        @if (canEdit()) {
+          <div class="doc-actions">
+          <button class="primary-button" type="submit" [disabled]="savingTransmission()">
+            {{ 'settings.pages.einvoicing.transmission.save' | translate }}
           </button>
+          @if (transmission()?.hasCredential) {
+            <button class="secondary-button" type="button" [disabled]="savingTransmission()" (click)="saveTransmission(true)">
+              {{ 'settings.pages.einvoicing.transmission.remove_credential' | translate }}
+            </button>
+          }
+          </div>
         }
       </form>
+      </fieldset>
     </section>
 
     <!-- The ranges the authority granted: the same card, and the same rules, in every market. -->
     <vx-fiscal-ranges-card
       [documentTypes]="documentTypes()"
-      [emissionMode]="emissionMode()"
+      [emissionMode]="invoicing()?.emissionMode ?? 'BOTH'"
       [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
       [secretKind]="secretKind()"
-      (changed)="loadInvoicingState()"
+      (changed)="invoicingRead.load()"
     />
 
     <!-- The certificate that signs this market's documents, filed under its regime. -->
-    <vx-signing-certificate-card [context]="invoicing()" (changed)="loadInvoicingState()" />
+    <vx-signing-certificate-card [context]="invoicing()" (changed)="invoicingRead.load()" />
   }
 </div>

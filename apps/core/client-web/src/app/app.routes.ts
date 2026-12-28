@@ -10,17 +10,18 @@ import { RouteRedirectorComponent } from './core/components/route-redirector/rou
 import { languageInitGuard } from './core/guards/language-init.guard';
 import { languageRedirectGuard } from './core/guards/language-redirect.guard';
 import { CountryGuard } from './core/guards/country.guard';
+import { countryCodeOf } from '@virtex/shared/formats';
 import { isLanguageCode } from '@virtex/shared/types';
 import { buildModuleRoutes, resolveRoute } from './core/modules/module-registry';
 import { organizationRouteGuard } from './core/tenancy/organization-route.guard';
 import { companyAvailabilityGuard } from './core/tenancy/company-availability.guard';
 
-// Only match 2-letter country codes so route segments like 'login' or 'auth' never bleed into :country
+// Only match country codes so route segments like 'login' or 'auth' never bleed into :country
 /** The public legal pages, each at `/{lang}/{page}` (QA C-08). */
 export const LEGAL_PAGES = ['terms', 'privacy', 'security', 'contact'] as const;
 
 export function countryCodeMatcher(segments: UrlSegment[]): UrlMatchResult | null {
-  if (segments.length > 0 && /^[a-zA-Z]{2}$/.test(segments[0].path)) {
+  if (segments.length > 0 && countryCodeOf(segments[0].path)) {
     return { consumed: [segments[0]], posParams: { country: segments[0] } };
   }
   return null;

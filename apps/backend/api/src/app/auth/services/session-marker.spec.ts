@@ -1,5 +1,6 @@
 import { CookieService } from './cookie.service';
 import { AuthConfig } from '../auth.config';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The session marker is the cookie that lets `GET /auth/session` answer honestly.
@@ -25,21 +26,7 @@ describe('CookieService — session marker', () => {
     return { cookies, res: res as never };
   };
 
-  const originalEnv = { ...process.env };
-
-  afterEach(() => {
-    process.env['NODE_ENV'] = originalEnv['NODE_ENV'];
-    process.env['CSRF_SECRET'] = originalEnv['CSRF_SECRET'];
-  });
-
-  const build = (nodeEnv: string) => {
-    process.env['NODE_ENV'] = nodeEnv;
-    process.env['CSRF_SECRET'] = 'f'.repeat(64);
-    const config = {
-      get: (key: string, fallback?: string) => (key === 'NODE_ENV' ? nodeEnv : fallback),
-    } as never;
-    return new CookieService(config);
-  };
+  const build = (nodeEnv: string) => new CookieService(environmentWith({ NODE_ENV: nodeEnv, CSRF_SECRET: 'f'.repeat(64) }));
 
   const seconds = (ms: number) => Math.floor(ms / 1000);
 
@@ -70,7 +57,7 @@ describe('CookieService — session marker', () => {
 
     expect(marker?.options['maxAge']).toBe(refresh?.options['maxAge']);
     expect(marker?.options['maxAge']).toBe(
-      seconds(AuthConfig.COOKIE_REFRESH_REMEMBER_ME_MAX_AGE),
+      seconds(AuthConfig.REFRESH_LIFETIME_REMEMBERED),
     );
   });
 

@@ -7,9 +7,10 @@ import { OfflineSigningKitService } from '../einvoicing/services/offline-signing
 import { BadRequestError } from '../i18n/localized.exception';
 import type { TillSignedDocumentDto } from './dto/process-sale.dto';
 import type { PosSale } from './entities/pos-sale.entity';
-import { PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
-import { TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import type { TenderMethod } from '@virtex/shared/types';
+import { SigningDeviceStatus } from '@virtex/shared/types';
+import { tenderBreakdown } from './pos-sale-fiscal-document';
 
 /** How far a till's clock may be from the server's before a moment it states is not believed. */
 export const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -72,7 +73,7 @@ export class PosOfflineDocumentsService {
     countryCode: string,
     actorUserId: string,
   ): Promise<{ sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> }> {
-    const accepted = this.kits.accept(countryCode, {
+    const accepted = await this.kits.accept(manager, countryCode, {
       payload,
       sale: {
         internalNumber: internalNumberOf(sale.id),
@@ -85,6 +86,7 @@ export class PosOfflineDocumentsService {
           name: line.productName,
           quantity: line.quantity,
           price: line.price,
+          discount: line.discountAmount ?? 0,
           taxRate: line.taxRate,
           tax: line.lineTax,
           isService: line.isService === true,
@@ -95,7 +97,7 @@ export class PosOfflineDocumentsService {
       certificateThumbprint: lease.certificateThumbprint,
     });
     const { device } = lease;
-    if (device?.status === PosSigningDeviceStatus.REVOKED && device.revokedAt && sale.createdAt > device.revokedAt) {
+    if (device?.status === SigningDeviceStatus.REVOKED && device.revokedAt && sale.createdAt > device.revokedAt) {
       await this.audit.recordChangesWithin(manager, [
         {
           userId: actorUserId,

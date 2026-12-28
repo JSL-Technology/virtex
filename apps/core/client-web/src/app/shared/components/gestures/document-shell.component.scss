@@ -19,21 +19,17 @@
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  @include ds.window-header;
   padding: var(--space-5) var(--space-6);
   background-color: var(--surface-raised);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .ds__lead {
+  @include ds.window-lead;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  min-width: 0;
 }
 
 .ds__back {
@@ -49,7 +45,7 @@
   gap: var(--space-3);
   margin: 0;
   flex-wrap: wrap;
-  @include ds.heading('xl');
+  @include ds.heading('2xl');
 }
 
 .ds__name {
@@ -86,7 +82,7 @@
 
   &.is-on {
     background-color: var(--accent-surface);
-    color: var(--accent-solid);
+    color: var(--accent-text);
   }
 }
 
@@ -109,6 +105,7 @@
 }
 
 .ds__body {
+  position: relative;
   min-width: 0;
   padding: var(--space-6);
   overflow-y: auto;
@@ -167,15 +164,4 @@
   padding: var(--space-8) var(--space-4);
   text-align: center;
   color: var(--error-text);
-}
-
-.ds__state-title {
-  margin: 0;
-  font-size: var(--text-md);
-  max-width: 32rem;
-}
-
-.ds__retry {
-  @include ds.button-secondary('md');
-  gap: var(--space-2);
 }

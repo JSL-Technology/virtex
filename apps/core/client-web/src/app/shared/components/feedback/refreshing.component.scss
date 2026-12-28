@@ -1,0 +1,42 @@
+@use '../../../../assets/styles/design-system' as ds;
+
+//  Fuera del flujo, sobre lo que refresca: aparece y se va sin mover nada.
+:host {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.vx-refreshing__line {
+  display: block;
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  animation: vx-refreshing-appear 200ms ease-out 400ms forwards;
+
+  &::after {
+    content: '';
+    display: block;
+    width: 30%;
+    height: 100%;
+    background-color: var(--accent-solid);
+    animation: vx-refreshing-slide 1.2s ease-in-out infinite;
+
+    @include ds.bp-reduced-motion {
+      width: 100%;
+      animation: none;
+    }
+  }
+}
+
+@keyframes vx-refreshing-appear {
+  to { opacity: 1; }
+}
+
+@keyframes vx-refreshing-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}

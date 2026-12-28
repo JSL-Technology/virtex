@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { FiscalSubmissionStatus, UnreceivedCause } from '@virtex/shared/types';
 import {
   SelfIssuedCorrection,
   SelfIssuedDocument,
@@ -9,14 +10,14 @@ import {
   SelfIssuedRequest,
   SelfIssuedStanding,
 } from '../../contracts/fiscal-records/self-issued-purchase.contract';
-import { attemptsOfDocument, FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { attemptsOfDocument, FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { authorityMessagesOf, fiscalAuthorityOf, selfIssuedDocumentFor } from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { FiscalContingencyService } from './fiscal-contingency.service';
 import { FiscalRangeService } from './fiscal-range.service';
-import { FiscalRejectionService, UnreceivedCause } from './fiscal-rejection.service';
+import { FiscalRejectionService } from './fiscal-rejection.service';
 import { FiscalSubmissionService } from './fiscal-submission.service';
 import { SigningReadinessService } from './signing-readiness.service';
 

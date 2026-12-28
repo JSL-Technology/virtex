@@ -32,7 +32,8 @@ export class ProductsDataTransferProvider implements DataTransferDataset<CreateP
     { key: 'existencia', property: 'stock', required: true, example: '10' },
     { key: 'punto_reorden', property: 'reorderLevel', example: '2' },
     { key: 'tratamiento_impuesto', property: 'taxTreatment', example: 'TAXED' },
-    { key: 'tasa_impuesto', property: 'taxRate', example: '0.18' },
+    // Blank follows the country's general rate; an example with one would be another country's.
+    { key: 'tasa_impuesto', property: 'taxRate', example: '' },
     { key: 'estado', property: 'status', example: 'ACTIVE' },
   ] as const;
 

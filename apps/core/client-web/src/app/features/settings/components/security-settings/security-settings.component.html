@@ -1,77 +1,60 @@
 
-<div class="space-y-6">
+<div class="s-page">
   <!-- 2FA Section -->
-  <div class="security-card">
-    <div class="security-header">
-      <div class="security-header__icon">
-        <lucide-icon [img]="ShieldIcon" class="w-6 h-6"></lucide-icon>
-      </div>
-
-      <div class="security-header__content">
-        <h3>{{ 'settings.security.2_fa_title' | translate }}</h3>
-        <p>{{ 'settings.security.2_fa_description' | translate }}</p>
-
-        <div class="mt-4">
+  <section class="card" aria-labelledby="security-2fa">
+    <header class="card__head card__head--action">
+      <div>
+        <h2 id="security-2fa" class="card__title sec-title">
+          <lucide-icon [img]="ShieldIcon" size="18" aria-hidden="true"></lucide-icon>
+          {{ 'settings.security.2_fa_title' | translate }}
           @if (is2faEnabled()) {
-            <span class="security-header__badge security-header__badge--enabled">
-              <lucide-icon [img]="CheckCircleIcon" class="w-3 h-3 mr-1"></lucide-icon>
-              {{ 'settings.security.enabled' | translate }}
-            </span>
+            <vx-badge tone="ok">{{ 'settings.security.enabled' | translate }}</vx-badge>
           } @else {
-            <span class="security-header__badge security-header__badge--disabled">
-              <lucide-icon [img]="AlertTriangleIcon" class="w-3 h-3 mr-1"></lucide-icon>
-              {{ 'settings.security.disabled' | translate }}
-            </span>
+            <vx-badge tone="warning">{{ 'settings.security.disabled' | translate }}</vx-badge>
           }
-        </div>
+        </h2>
+        <p class="card__subtitle">{{ 'settings.security.2_fa_description' | translate }}</p>
       </div>
-
-      <button
-        class="security-header__action"
-        [ngClass]="is2faEnabled() ? 'security-header__action--disable' : 'security-header__action--enable'"
-        (click)="is2faEnabled() ? disable2fa() : start2faSetup()"
-      >
-        {{ (is2faEnabled() ? 'settings.security.turn_off' : 'settings.security.enable') | translate }}
-      </button>
-    </div>
-  </div>
+      @if (is2faEnabled()) {
+        <button type="button" class="secondary-button" (click)="disable2fa()">{{ 'settings.security.turn_off' | translate }}</button>
+      } @else {
+        <button type="button" class="primary-button" (click)="start2faSetup()">{{ 'settings.security.enable' | translate }}</button>
+      }
+    </header>
+  </section>
 
   <!--
     Llaves de acceso (passkeys). Registrar una es una acción sobre la cuenta, así que vive con el resto
     de la seguridad de la cuenta; estaba como botón en «Mi trabajo», una bandeja de pendientes.
   -->
-  <div class="security-card">
-    <div class="security-header">
-      <div class="security-header__icon">
-        <lucide-icon [img]="PasskeyIcon" class="w-6 h-6"></lucide-icon>
-      </div>
-      <div class="security-header__content">
-        <h3>{{ 'settings.security.passkey_title' | translate }}</h3>
-        <p>{{ 'settings.security.passkey_description' | translate }}</p>
+  <section class="card" aria-labelledby="security-passkeys">
+    <header class="card__head card__head--action">
+      <div>
+        <h2 id="security-passkeys" class="card__title sec-title">
+          <lucide-icon [img]="PasskeyIcon" size="18" aria-hidden="true"></lucide-icon>
+          {{ 'settings.security.passkey_title' | translate }}
+        </h2>
+        <p class="card__subtitle">{{ 'settings.security.passkey_description' | translate }}</p>
       </div>
       @if (canAddPasskey) {
-        <button
-          type="button"
-          class="security-header__action security-header__action--enable"
-          [disabled]="registeringPasskey()"
-          (click)="registerPasskey()"
-        >
+        <button type="button" class="primary-button" [disabled]="registeringPasskey()" (click)="registerPasskey()">
           {{ 'settings.security.passkey_add' | translate }}
         </button>
       }
-    </div>
+    </header>
 
+    <div class="card__body">
     @if (!canAddPasskey) {
       <!-- The Electron shell has no authenticator backend, so a passkey is added from a browser. -->
-      <p class="passkeys__desktop-note">{{ 'settings.security.passkey_desktop_unavailable' | translate }}</p>
+      <p class="banner-info">{{ 'settings.security.passkey_desktop_unavailable' | translate }}</p>
     }
 
     <!-- The registered credentials, so the owner can tell them apart and revoke the ones they no
          longer recognise — the whole point of a credential that can sign in on its own. -->
-    @if (passkeysLoading() && passkeys().length === 0) {
-      <p class="passkeys__empty">{{ 'common.loading' | translate }}</p>
+    @if (passkeysRead.refreshing() && passkeys().length === 0) {
+      <p class="section-note">{{ 'common.loading' | translate }}</p>
     } @else if (passkeys().length === 0) {
-      <p class="passkeys__empty">{{ 'settings.security.passkey_empty' | translate }}</p>
+      <p class="section-note">{{ 'settings.security.passkey_empty' | vxNone }}</p>
     } @else {
       <ul class="passkeys" role="list">
         @for (passkey of passkeys(); track passkey.id) {
@@ -94,11 +77,11 @@
                     (keydown.enter)="saveRenamePasskey(passkey)"
                     (keydown.escape)="cancelRenamePasskey()"
                   />
-                  <button type="button" class="passkey__icon-btn" [title]="'common.save' | translate"
+                  <button type="button" class="icon-button" [title]="'common.save' | translate"
                           [attr.aria-label]="'common.save' | translate" (click)="saveRenamePasskey(passkey)">
                     <lucide-icon [img]="CheckIcon" size="16"></lucide-icon>
                   </button>
-                  <button type="button" class="passkey__icon-btn" [title]="'common.cancel' | translate"
+                  <button type="button" class="icon-button" [title]="'common.cancel' | translate"
                           [attr.aria-label]="'common.cancel' | translate" (click)="cancelRenamePasskey()">
                     <lucide-icon [img]="XIcon" size="16"></lucide-icon>
                   </button>
@@ -126,11 +109,11 @@
 
             @if (editingPasskeyId() !== passkey.id) {
               <div class="passkey__actions">
-                <button type="button" class="passkey__icon-btn" [title]="'settings.security.passkey_rename' | translate"
+                <button type="button" class="icon-button" [title]="'settings.security.passkey_rename' | translate"
                         [attr.aria-label]="'settings.security.passkey_rename' | translate" (click)="beginRenamePasskey(passkey)">
                   <lucide-icon [img]="PencilIcon" size="16"></lucide-icon>
                 </button>
-                <button type="button" class="passkey__icon-btn passkey__icon-btn--danger"
+                <button type="button" class="icon-button icon-button--danger"
                         [disabled]="removingPasskeyId() === passkey.id"
                         [title]="'settings.security.passkey_remove' | translate"
                         [attr.aria-label]="'settings.security.passkey_remove' | translate" (click)="removePasskey(passkey)">
@@ -142,15 +125,15 @@
         }
       </ul>
     }
-  </div>
+    </div>
+  </section>
 
   <!-- Active Sessions -->
-  <div class="security-card" id="settings-block-sessions">
-    <div class="sessions-list">
-      <div class="sessions-list__header">
+  <section class="card" id="settings-block-sessions" aria-labelledby="security-sessions">
+      <header class="card__head card__head--action">
         <div>
-          <h3>{{ 'settings.security.sessions_title' | translate }}</h3>
-          <p>{{ 'settings.security.sessions_description' | translate }}</p>
+          <h2 id="security-sessions" class="card__title">{{ 'settings.security.sessions_title' | translate }}</h2>
+          <p class="card__subtitle">{{ 'settings.security.sessions_description' | translate }}</p>
         </div>
         <!-- One action for the common case: «I only use this device» (QA M-10). -->
         @if (otherSessionCount() > 0) {
@@ -158,7 +141,7 @@
             {{ 'settings.security.revoke_others' | translate: { count: otherSessionCount() } }}
           </button>
         }
-      </div>
+      </header>
 
       <div class="sessions-list__items">
         <!--
@@ -199,11 +182,7 @@
                 <div class="session-group__meta">
                   <span class="session-group__loc">
                     <lucide-icon [img]="MapPinIcon" class="session-group__meta-icon"></lucide-icon>
-                    @if (primary.city || primary.country) {
-                      {{ primary.city }}{{ primary.city && primary.country ? ', ' : '' }}{{ primary.country | vxCountryName }}
-                    } @else {
-                      {{ 'settings.sessions.location_unknown' | translate }}
-                    }
+                    {{ (primary | vxPlace) || ('settings.sessions.location_unknown' | translate) }}
                   </span>
                   <span class="session-group__sep" aria-hidden="true">•</span>
                   <span>{{ primary.lastActiveAt | vxDate: 'dateTimeLong' }}</span>
@@ -219,11 +198,12 @@
                 } @else if (!primary.isCurrent) {
                   <button
                     type="button"
-                    class="session-group__revoke"
+                    class="icon-button icon-button--danger"
                     [title]="'settings.security_settings.revoke_session' | translate"
+                    [attr.aria-label]="'settings.security_settings.revoke_session' | translate"
                     (click)="revokeSession(primary.id, $event)"
                   >
-                    <lucide-icon [img]="XIcon"></lucide-icon>
+                    <lucide-icon [img]="XIcon" size="18" aria-hidden="true"></lucide-icon>
                   </button>
                 }
               </div>
@@ -254,12 +234,8 @@
                         (keydown.space)="$event.preventDefault(); toggleSessionDetails(session)"
                       >
                         <span class="session-subrow__dot" aria-hidden="true"></span>
-                        <span class="session-subrow__loc">
-                          @if (session.city || session.country) {
-                            {{ session.city }}{{ session.city && session.country ? ', ' : '' }}{{ session.country | vxCountryName }}
-                          } @else {
-                            {{ 'settings.sessions.location_unknown' | translate }}
-                          }
+                        <span>
+                          {{ (session | vxPlace) || ('settings.sessions.location_unknown' | translate) }}
                         </span>
                         <span class="session-group__sep" aria-hidden="true">•</span>
                         <span class="session-subrow__time">{{ session.lastActiveAt | vxDate: 'dateTimeLong' }}</span>
@@ -270,11 +246,12 @@
                       @if (!session.isCurrent) {
                         <button
                           type="button"
-                          class="session-group__revoke"
+                          class="icon-button icon-button--danger"
                           [title]="'settings.security_settings.revoke_session' | translate"
+                    [attr.aria-label]="'settings.security_settings.revoke_session' | translate"
                           (click)="revokeSession(session.id, $event)"
                         >
-                          <lucide-icon [img]="XIcon"></lucide-icon>
+                          <lucide-icon [img]="XIcon" size="18" aria-hidden="true"></lucide-icon>
                         </button>
                       }
                       @if (expandedSessionId() === session.id) {
@@ -293,8 +270,7 @@
           </div>
         }
       </div>
-    </div>
-  </div>
+  </section>
 </div>
 
 <!-- Setup Modal -->
@@ -305,7 +281,7 @@
 -->
 @if (showSetupModal()) {
   <vx-dialog size="md" [title]="setupTitle()" (dismissed)="closeSetupModal()">
-    <div class="setup">
+    <div>
 
       <!-- Step indicator -->
       <div class="modal-steps">
@@ -345,10 +321,10 @@
               {{ 'settings.security.your_security_we_need_confirm_you' | translate }}
             </p>
             <div class="step-intro__actions">
-              <button class="btn-secondary" (click)="closeSetupModal()">
+              <button type="button" class="secondary-button" (click)="closeSetupModal()">
                 {{ 'common.cancel' | translate }}
               </button>
-              <button class="btn-primary" (click)="proceedToEmailVerification()">
+              <button type="button" class="primary-button" (click)="proceedToEmailVerification()">
                 {{ 'common.continue' | translate }}
               </button>
             </div>
@@ -380,8 +356,8 @@
                     </div>
                     <div class="step-qr__secret-value">
                         <code class="step-qr__secret-code">{{ twoFactorSecret() }}</code>
-                        <button class="step-qr__copy-btn"
-                                (click)="copySecret()"
+                        <button type="button" class="icon-button" (click)="copySecret()"
+                                [attr.aria-label]="'settings.security.copy_code' | translate"
                                 [title]="'settings.security.copy_code' | translate">
                             <lucide-icon [img]="CopyIcon" size="16"></lucide-icon>
                         </button>
@@ -409,11 +385,11 @@
         <!-- STEP 3: BACKUP CODES -->
         @if (currentStep() === 'BACKUP_CODES') {
             <div class="step-backup">
-                <div class="warning-box">
-                    <lucide-icon [img]="AlertTriangleIcon" size="18"></lucide-icon>
-                    <div class="warning-box__content">
-                        <p class="warning-box__title">{{ 'settings.security.save_backup_codes' | translate }}</p>
-                        <p class="warning-box__body">{{ 'settings.security.backup_codes_warning' | translate }}</p>
+                <div class="banner-warning">
+                    <lucide-icon [img]="AlertTriangleIcon" size="18" aria-hidden="true"></lucide-icon>
+                    <div>
+                        <strong>{{ 'settings.security.save_backup_codes' | translate }}</strong>
+                        <p>{{ 'settings.security.backup_codes_warning' | translate }}</p>
                     </div>
                 </div>
 
@@ -424,25 +400,25 @@
                 </div>
 
                 <div class="step-backup__actions">
-                    <button class="btn-secondary" (click)="copyBackupCodes()">
+                    <button type="button" class="secondary-button" (click)="copyBackupCodes()">
                         <lucide-icon [img]="CopyIcon" size="16"></lucide-icon>
                         {{ 'common.copy' | translate }}
                     </button>
-                    <button class="btn-secondary" (click)="downloadBackupCodes()">
+                    <button type="button" class="secondary-button" (click)="downloadBackupCodes()">
                         <lucide-icon [img]="DownloadIcon" size="16"></lucide-icon>
                         {{ 'common.download' | translate }}
                     </button>
                 </div>
 
-                <label class="checkbox-row" for="field-2">
-                    <input id="field-2" type="checkbox" [(ngModel)]="hasSavedBackupCodes" class="checkbox-input">
-                    <span class="checkbox-mark"></span>
-                    <span class="checkbox-label">{{ 'settings.security.i_have_saved_codes' | translate }}</span>
+                <label class="checkbox-field" for="field-2">
+                    <input id="field-2" type="checkbox" [(ngModel)]="hasSavedBackupCodes">
+                    <span>{{ 'settings.security.i_have_saved_codes' | translate }}</span>
                 </label>
 
                 <div class="step-backup__footer">
                     <button
-                        class="btn-primary btn-full"
+                        type="button"
+                        class="primary-button"
                         [disabled]="!hasSavedBackupCodes()"
                         (click)="completeSetup()">
                         {{ 'common.done' | translate }}

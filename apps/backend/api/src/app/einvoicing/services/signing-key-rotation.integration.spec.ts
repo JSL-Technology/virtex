@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 import { CertificateVaultService } from './certificate-vault.service';
 import { SigningKeyRotationService } from './signing-key-rotation.service';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /**
  * Rotating the key that seals signing certificates (audit 2026-12-13, A-06), against PostgreSQL:
@@ -16,8 +17,7 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   let ds: DataSource;
   let organizationId: string;
 
-  const vaultWith = (settings: Record<string, string>) =>
-    new CertificateVaultService({ get: (name: string) => settings[name] } as never);
+  const vaultWith = (settings: Variables) => new CertificateVaultService(environmentWith(settings));
   const before = vaultWith({ SIGNING_CERT_ENCRYPTION_KEY: OLD, SIGNING_CERT_ENCRYPTION_KEY_ID: 'k2026' });
   const after = vaultWith({
     SIGNING_CERT_ENCRYPTION_KEY: NEW,

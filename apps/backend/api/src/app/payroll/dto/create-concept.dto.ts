@@ -13,7 +13,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
-import { ConceptCalculation, ConceptType } from '../entities/payroll-concept.entity';
+import { ConceptCalculation, ConceptType } from '@virtex/shared/types';
 
 /**
  * A rate that means something for its calculation (QA M-04: a «Tasa» of 5000 overflowed the

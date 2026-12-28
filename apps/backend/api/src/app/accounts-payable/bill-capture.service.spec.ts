@@ -178,9 +178,9 @@ describe('a supplier’s electronic document (QA-17)', () => {
   });
 
   it('keeps the price billed when it gives the amount, and otherwise works out what each unit cost', () => {
-    expect(unitCost(293.6, 1.375, 403.7)).toBe(293.6);
-    expect(unitCost(500, 2, 900)).toBe(450);
-    expect(unitCost(null, 3, 100)).toBe(33.333333);
+    expect(unitCost(293.6, 1.375, 403.7, 'DOP')).toBe(293.6);
+    expect(unitCost(500, 2, 900, 'DOP')).toBe(450);
+    expect(unitCost(null, 3, 100, 'DOP')).toBe(33.333333);
   });
 });
 

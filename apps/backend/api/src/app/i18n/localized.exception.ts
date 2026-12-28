@@ -49,6 +49,16 @@ import {
  * The client keys its own copy off it (`ERRORS.<code>`), so a screen can phrase a failure in its
  * own context — "that account is locked" reads differently in a picker than in a form. The
  * translated `message` travels alongside for the cases the client has no specific wording for.
+ *
+ * A 5xx a person must understand needs its own code. The client never shows a 5xx's message key
+ * (`resolveErrorKey`: those are written for an operator, and some carry what a reader must not
+ * see), so without a code it falls back to the generic sentence for the status. A failure the
+ * product answers on purpose — a dependency it will not work without, down for a while — names its
+ * key and a code that resolves to it:
+ *
+ *     new ServiceUnavailableError('errors.storage_unavailable', {}, 'STORAGE_UNAVAILABLE')
+ *
+ * `errors.<code in lower case>` is the key, so the two cannot drift apart.
  */
 
 /** Brand. A symbol so nothing can collide with it accidentally, and it never serialises. */

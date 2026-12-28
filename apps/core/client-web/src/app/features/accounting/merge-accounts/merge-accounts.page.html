@@ -1,16 +1,11 @@
-<div class="merge-page">
-  <header class="merge-header">
-    <div>
-      <h1 class="merge-header__title">
-        <lucide-icon [img]="MergeIcon" size="20" aria-hidden="true"></lucide-icon>
-        {{ 'accounting.merge_tool.account_merge_tool' | translate }}
-      </h1>
-      <p class="merge-header__subtitle">{{ 'accounting.merge_tool.subtitle' | translate }}</p>
-    </div>
-    <a routerLink="/accounting/chart-of-accounts" class="secondary-button">
-      {{ 'accounting.merge_tool.back_chart_accounts' | translate }}
-    </a>
-  </header>
+<vx-page-shell
+  titleKey="accounting.merge_tool.account_merge_tool"
+  subtitleKey="accounting.merge_tool.subtitle"
+  width="reading"
+>
+  <a pageActions routerLink="/accounting/chart-of-accounts" class="secondary-button">
+    {{ 'accounting.merge_tool.back_chart_accounts' | translate }}
+  </a>
 
   @if (started(); as done) {
     <section class="merge-card merge-card--done" role="status">
@@ -29,10 +24,7 @@
             inputId="mergeSource"
             [ngModel]="sourceId()"
             (ngModelChange)="selectSource($event)"
-            [search]="searchAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountValue"
+            [source]="accountChoices"
             placeholderKey="accounting.merge_tool.search_code_name"
           />
           <small>{{ 'accounting.merge_tool.source_help' | translate }}</small>
@@ -46,10 +38,7 @@
             inputId="mergeDestination"
             [ngModel]="destinationId()"
             (ngModelChange)="selectDestination($event)"
-            [search]="searchAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountValue"
+            [source]="accountChoices"
             placeholderKey="accounting.merge_tool.search_code_name"
           />
           <small>{{ 'accounting.merge_tool.destination_help' | translate }}</small>
@@ -127,7 +116,7 @@
         }
 
         @if (p.blockers.length === 0) {
-          <label class="merge-field merge-field--reason" for="mergeReason">
+          <label class="merge-field" for="mergeReason">
             <span>{{ 'accounting.merge_tool.reason' | translate }}</span>
             <textarea
               id="mergeReason"
@@ -149,4 +138,4 @@
       </section>
     }
   }
-</div>
+</vx-page-shell>

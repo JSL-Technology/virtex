@@ -1,12 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, Index } from 'typeorm';
+import { ExchangeRateType } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
-import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
-
-/**
- * Which rate this is — the contract's vocabulary (`contracts/exchange-rates`), which every module
- * that converts speaks; the column stores it. Re-exported for this module's own files.
- */
-export { ExchangeRateType };
 
 /**
  * A published rate: units of `toCurrency` for one unit of `fromCurrency`, on `date`.

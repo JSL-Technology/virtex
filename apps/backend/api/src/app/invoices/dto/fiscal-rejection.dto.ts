@@ -1,4 +1,5 @@
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsCountryCode } from '../../common/validators/formats';
 
 /**
  * What may be corrected when a document the authority rejected is sent again (audit 2026-12-12,
@@ -30,8 +31,7 @@ export class ReissueRejectedDto {
 
   /** The country that issued it (`XX` for a passport), when it is not the company's. */
   @IsOptional()
-  @IsString()
-  @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.country_code' })
+  @IsCountryCode()
   customerTaxIdCountry?: string | null;
 
   @IsOptional()

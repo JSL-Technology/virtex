@@ -1,13 +1,13 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'crypto';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, EntityManager } from 'typeorm';
-import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
+import { addYears, utcDateOf, zonedDate } from '@virtex/shared/formats';
+import { LEGAL_DOCUMENTS, TaxpayerKindValue, UserStatus } from '@virtex/shared/types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import type { AdditionalCompanyFields } from '../dto/add-company-checkout.dto';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
@@ -15,11 +15,13 @@ import { MfaOrchestratorService } from './mfa-orchestrator.service';
 import { VerificationType } from '../entities/verification-code.entity';
 import { LocalizationService } from '../../localization/services/localization.service';
 import { replaceRolesInOrganization } from '../../users/persistence/identity-writes';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MailService } from '../../mail/mail.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
-import { UserRegisteredEvent } from '../events/user-registered.event';
+import { USER_REGISTERED } from '../events/user-registered.event';
+import { announceAfterCommit } from '../../common/events/domain-event';
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { createDefaultTenantRoles } from '../../roles/tenant-roles.provisioning';
 import { AuthConfig } from '../auth.config';
 import { UserSecurity } from '../../users/entities/user-security.entity';
@@ -32,18 +34,12 @@ import { MembershipService } from '../../organizations/services/membership.servi
 import { UserCacheService } from '../modules/user-cache.service';
 import { canonicalizeTaxId, normalizeFiscalFields } from '../../markets';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
+import type { PaidSubscription } from '../../contracts/registration/paid-signup.contract';
 import { BadRequestError, ConflictError, ForbiddenError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
-
-/** Subscription facts captured from Stripe when a pending registration is completed. */
-export interface CompletedSubscriptionInfo {
-  customerId: string;
-  subscriptionId: string | null;
-  status: string;
-  currentPeriodEnd: Date | null;
-}
+import { fingerprint } from '../../common/security/personal-traces';
 
 /**
  * The acceptance of the Terms and the Privacy policy as the signup gave it (QA C-07).
@@ -58,15 +54,6 @@ export interface SignupConsent {
   ipAddress: string | null;
   userAgent: string | null;
 }
-
-/**
- * How long a started signup may take to complete payment.
- *
- * Read from AuthConfig so the pending row and the transaction cookie that binds it to a browser
- * cannot be given different lifetimes — a cookie that expires first means a paid customer who
- * cannot be signed in.
- */
-const PENDING_REGISTRATION_TTL_MS = AuthConfig.PENDING_REGISTRATION_TTL;
 
 /**
  * A password hash no password produces: not a valid argon2 encoding, so verification fails closed.
@@ -115,7 +102,7 @@ export class RegistrationService {
     private readonly pendingRegistrationRepository: Repository<PendingRegistration>,
     private readonly passwordService: PasswordService,
     private readonly membershipService: MembershipService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     // RegistrationPaymentPort is provided by PaymentModule and bound to PaymentService there.
     // The port breaks the Auth ↔ Payment cycle: Auth defines the contract it needs, Payment
     // fulfills it. No forwardRef needed because PaymentModule is not imported by AuthModule anymore.
@@ -123,6 +110,7 @@ export class RegistrationService {
     private readonly userCacheService: UserCacheService,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly afterCommit: AfterCommit,
   ) {}
 
   /**
@@ -145,10 +133,10 @@ export class RegistrationService {
      * locally at all — while the README described the flag as making the check "skip".
      *
      * Read from the same variable rather than from NODE_ENV: staging must keep the check unless
-     * somebody deliberately turns it off, which is the rule `auth.config.ts` and the environment
-     * schema already encode.
+     * somebody deliberately turns it off, which is what its declaration
+     * says.
      */
-    const recaptchaDisabled = this.configService.get<boolean>('RECAPTCHA_DISABLED', false) === true;
+    const recaptchaDisabled = this.config.get('RECAPTCHA_DISABLED');
 
     if (!recaptchaDisabled) {
       const recaptchaResult = await this.recaptchaValidator.validate({
@@ -158,8 +146,7 @@ export class RegistrationService {
       });
 
       if (!recaptchaResult.success) {
-        const emailHash = createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0, 12);
-        this.logger.warn({ event: 'recaptcha_failed', emailHash, errors: recaptchaResult.errors }, 'Recaptcha validation failed');
+        this.logger.warn({ event: 'recaptcha_failed', emailHash: fingerprint(email), errors: recaptchaResult.errors }, 'Recaptcha validation failed');
         throw new ForbiddenError('auth.security_validation_failed_re_captcha');
       }
     }
@@ -351,13 +338,13 @@ export class RegistrationService {
     // failure.
     //
     // This is what an ERP alta is FOR, and it never ran. `ProfileRegistrationStrategy.provision()`
-    // existed and its only caller was its own unit test; the `user.registered` event below was
+    // existed and its only caller was its own unit test; the «user registered» event below was
     // supposed to carry it, and its single listener had an empty body described as a
     // "Placeholder implementation to satisfy build requirements". So every tenant that ever paid
     // opened its books with zero accounts and zero taxes: no journal entry, no invoice, no period
     // close — a fiscal product that cannot post a debit.
     //
-    // Deliberately NOT an event listener. `emitAsync` swallows the distinction between "no
+    // Deliberately NOT an event listener. An announcement swallows the distinction between "no
     // subscriber", "subscriber threw" and "subscriber succeeded", which is exactly how this got
     // lost; and provisioning must share the transaction, so a chart of accounts that fails
     // half-written rolls back with the account rather than leaving a tenant nobody can use.
@@ -366,12 +353,13 @@ export class RegistrationService {
       await strategy.provision(organization, user, manager);
     }
 
-    // Kept as an integration point (outbound webhooks subscribe to it), but nothing the tenant
-    // needs in order to function may depend on a listener existing.
-    await this.eventEmitter.emitAsync(
-      'user.registered',
-      new UserRegisteredEvent(user, organization, manager, !existingUser)
-    );
+    // Nothing the company needs in order to work hangs on this: only what follows from it existing.
+    await announceAfterCommit(this.afterCommit, manager, this.eventEmitter, USER_REGISTERED, {
+      organizationId: organization.id,
+      organizationName: organization.legalName,
+      person: { email: user.email, firstName: user.firstName, preferredLanguage: user.preferredLanguage },
+      isNewIdentity: !existingUser,
+    });
 
     // The caller signs the person into the tenant they just paid for, so the principal it gets
     // back describes THAT tenant — for an existing identity the stored `organizationId` still
@@ -475,7 +463,7 @@ export class RegistrationService {
     planSlug: string | null,
     manager: EntityManager,
   ): Promise<void> {
-    const slug = planSlug ?? this.configService.get<string>('DEV_SEED_PLAN') ?? 'enterprise';
+    const slug = planSlug ?? this.config.get('DEV_SEED_PLAN');
 
     const plan =
       (await manager.findOne(Plan, { where: { slug } })) ??
@@ -493,8 +481,7 @@ export class RegistrationService {
     }
 
     const periodStart = new Date();
-    const periodEnd = new Date(periodStart);
-    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+    const periodEnd = utcDateOf(addYears(zonedDate('UTC', periodStart), 1));
 
     await this.subscriptions.subscribe(
       manager,
@@ -635,7 +622,7 @@ export class RegistrationService {
       // service without the HTTP pipe cannot store arbitrary data either.
       fiscalProfile: normalizeFiscalFields(
         dto.countryCode,
-        dto.taxpayerKind as 'company' | 'individual' | undefined,
+        dto.taxpayerKind as TaxpayerKindValue | undefined,
         dto.fiscalProfile ?? {},
       ),
       fiscalRegionId,
@@ -653,7 +640,7 @@ export class RegistrationService {
       termsAcceptedIp: consent.ipAddress?.slice(0, 64) ?? null,
       termsAcceptedUserAgent: consent.userAgent?.slice(0, 255) ?? null,
       status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
+      expiresAt: new Date(Date.now() + AuthConfig.PENDING_REGISTRATION_TTL),
     });
 
     return this.pendingRegistrationRepository.save(pending);
@@ -743,14 +730,10 @@ export class RegistrationService {
       //
       // Repeated hits are still worth seeing — a verified email probing many tax ids is the abuse
       // shape the gate cannot prevent — so the attempt is logged (address hashed; it is PII).
-      const emailHash = createHash('sha256')
-        .update(email.toLowerCase().trim())
-        .digest('hex')
-        .slice(0, 12);
       this.logger.warn(
         {
           event: 'duplicate_taxid_registration_attempt',
-          emailHash,
+          emailHash: fingerprint(email),
           countryCode,
           fiscalRegionId,
         },
@@ -800,7 +783,7 @@ export class RegistrationService {
       taxpayerKind: dto.taxpayerKind ?? null,
       fiscalProfile: normalizeFiscalFields(
         dto.countryCode,
-        dto.taxpayerKind as 'company' | 'individual' | undefined,
+        dto.taxpayerKind as TaxpayerKindValue | undefined,
         dto.fiscalProfile ?? {},
       ),
       fiscalRegionId,
@@ -813,7 +796,7 @@ export class RegistrationService {
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
       status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
+      expiresAt: new Date(Date.now() + AuthConfig.PENDING_REGISTRATION_TTL),
     });
     return this.pendingRegistrationRepository.save(pending);
   }
@@ -825,10 +808,10 @@ export class RegistrationService {
   /**
    * Payment-first signup step 2: materializes the account from a pending
    * registration once payment is confirmed, assigns the plan + subscription
-   * facts, and marks the pending row completed. Idempotent: if the account was
-   * already created (e.g. webhook + redirect race), returns the existing user.
+   * facts, and marks the pending row completed. Idempotent: the webhook and the browser coming
+   * back both call it, and whoever arrives second gets the account the first one created.
    */
-  async completePendingRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+  async completePendingRegistration(pendingId: string, subscription: PaidSubscription): Promise<User> {
     try {
       return await this.materializePaidRegistration(pendingId, subscription);
     } catch (error) {
@@ -845,16 +828,34 @@ export class RegistrationService {
     }
   }
 
+  /** The payment provider's word that a signup was paid; see `PaidSignupSettler`. */
+  async settlePaidSignup(pendingId: string, subscription: PaidSubscription): Promise<'created' | 'refunded'> {
+    try {
+      await this.completePendingRegistration(pendingId, subscription);
+      return 'created';
+    } catch (error) {
+      // Still waiting for an account: the failure could not even be written down, so nothing was
+      // returned either. Not this caller's to swallow.
+      if (await this.pendingRegistrationRepository.existsBy({ id: pendingId, status: PendingRegistrationStatus.PENDING })) throw error;
+      return 'refunded';
+    }
+  }
+
   /**
    * Mark a paid signup as unrecoverable and undo its charge.
    *
    * Leaves the row in `FAILED` with the reason and the subscription id on it, so the charge is a
    * work item somebody can resolve rather than an invisible loss. The row is deliberately NOT
    * deleted: it is the only record that this person paid.
+   *
+   * Moving the row out of `PENDING` is what earns the right to refund: it happens once, so two
+   * callers that failed together return the money once, and nobody returns the money of a signup
+   * that somebody else completed. When it cannot be written, nothing is refunded and the signup
+   * stays pending, for the next delivery to decide with the database there.
    */
   private async recordMaterializationFailure(
     pendingId: string,
-    subscription: CompletedSubscriptionInfo,
+    subscription: PaidSubscription,
     error: Error,
   ): Promise<void> {
     this.logger.error(
@@ -868,7 +869,7 @@ export class RegistrationService {
     );
 
     try {
-      await this.pendingRegistrationRepository.update(
+      const { affected } = await this.pendingRegistrationRepository.update(
         { id: pendingId, status: PendingRegistrationStatus.PENDING },
         {
           status: PendingRegistrationStatus.FAILED,
@@ -876,11 +877,15 @@ export class RegistrationService {
           orphanedSubscriptionId: subscription.subscriptionId,
         },
       );
+      // Settled by somebody else. A signup that is gone altogether was paid after it expired, and
+      // that charge has nobody else to return it.
+      if (!affected && (await this.pendingRegistrationRepository.existsBy({ id: pendingId }))) return;
     } catch (updateError) {
       this.logger.error(
         { event: 'registration_failure_not_recorded', pendingId },
         `Could not record the failure: ${(updateError as Error).message}`,
       );
+      return;
     }
 
     if (subscription.subscriptionId) {
@@ -903,15 +908,22 @@ export class RegistrationService {
     }
   }
 
-  private async materializePaidRegistration(pendingId: string, subscription: CompletedSubscriptionInfo): Promise<User> {
+  private async materializePaidRegistration(pendingId: string, subscription: PaidSubscription): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
-      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId } });
+      // Locked: the Stripe webhook and the browser's confirm call arrive within the same second, and
+      // the second one waits here for what the first one did. Reading without the lock, both found a
+      // signup nobody had completed, and the loser's collision with the company the winner had just
+      // created was taken for a failed signup — and refunded.
+      const pending = await manager.findOne(PendingRegistration, { where: { id: pendingId }, lock: { mode: 'pessimistic_write' } });
       if (!pending) {
         throw new BadRequestError('auth.pending_registration_not_found_has_expired');
       }
+      // Its subscription was cancelled and the money returned: there is nothing left to open on.
+      if (pending.status === PendingRegistrationStatus.FAILED) {
+        throw new ConflictError('auth.registration_failed_payment_returned');
+      }
 
-      // Idempotency: the Stripe webhook and the browser's confirm call race each other, and both
-      // land here. The question is whether THIS signup has already produced its organization —
+      // Idempotency. The question is whether THIS signup has already produced its organization —
       // not whether a user with this email exists anywhere, which is what it used to ask and
       // which now has a legitimate "yes" for every customer registering a second company.
       if (pending.organizationId) {

@@ -1,21 +1,8 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { TimeDimension } from './entities/time-dimension.entity';
 import { SalesCubeView } from './entities/sales-cube-view.entity';
 import { BadRequestError } from '../i18n/localized.exception';
-import {
-  format,
-  eachDayOfInterval,
-  getYear,
-  getQuarter,
-  getMonth,
-  getWeek,
-  getDate,
-  getDay,
-} from 'date-fns';
-import { es } from 'date-fns/locale';
 
 interface SalesQueryOptions {
   dimensions: string[];
@@ -28,8 +15,6 @@ interface SalesQueryOptions {
 @Injectable()
 export class BiService {
   constructor(
-    @InjectRepository(TimeDimension)
-    private readonly timeDimensionRepository: Repository<TimeDimension>,
     @InjectRepository(SalesCubeView)
     private readonly salesCubeViewRepository: Repository<SalesCubeView>,
   ) {}
@@ -132,58 +117,5 @@ export class BiService {
     });
 
     return qb.getRawMany();
-  }
-
-
-  async populateTimeDimension(
-    startDate: string,
-    endDate: string,
-  ): Promise<void> {
-    const days = eachDayOfInterval({
-      start: new Date(startDate),
-      end: new Date(endDate),
-    });
-
-    const timeDimensions: TimeDimension[] = [];
-    // tenant-scope-guard-allow: `dim_time` es un calendario, no datos de ningún inquilino.
-    const existingDates = new Set(
-      (await this.timeDimensionRepository.find({ select: ['date'] })).map(
-        (d) => d.date,
-      ),
-    );
-
-    for (const day of days) {
-      const dateString = format(day, 'yyyy-MM-dd');
-      if (existingDates.has(dateString)) {
-        continue;
-      }
-
-      const timeDimension = new TimeDimension();
-      timeDimension.date = dateString;
-      timeDimension.year = getYear(day);
-      timeDimension.quarter = getQuarter(day);
-      timeDimension.month = getMonth(day) + 1;
-      timeDimension.monthName = format(day, 'MMMM', { locale: es });
-      timeDimension.week = getWeek(day);
-      timeDimension.day = getDate(day);
-      timeDimension.dayOfWeek = getDay(day);
-      timeDimension.dayName = format(day, 'EEEE', { locale: es });
-      timeDimensions.push(timeDimension);
-    }
-
-    if (timeDimensions.length > 0) {
-      const chunkSize = 100;
-      for (let i = 0; i < timeDimensions.length; i += chunkSize) {
-        const chunk = timeDimensions.slice(i, i + chunkSize);
-        await this.timeDimensionRepository.save(chunk);
-      }
-      console.log(
-        `Se han insertado ${timeDimensions.length} nuevos registros en dim_time.`,
-      );
-    } else {
-      console.log(
-        'No se encontraron nuevos registros para insertar en dim_time.',
-      );
-    }
   }
 }

@@ -189,40 +189,95 @@
     "en": "This function does not declare which product it belongs to, so it is served to nobody until it does.",
     "pt": "Esta função não declara a qual produto pertence, então não é servida a ninguém até que o declare."
   },
+  "saas.limits.monthly": {
+    "es": "{{count}} {{resource}} al mes",
+    "en": "{{count}} {{resource}} a month",
+    "pt": "{{count}} {{resource}} por mês"
+  },
+  "saas.limits.none": {
+    "es": "Sin {{resource}}",
+    "en": "No {{resource}}",
+    "pt": "Sem {{resource}}"
+  },
+  "saas.limits.total": {
+    "es": "Hasta {{count}} {{resource}}",
+    "en": "Up to {{count}} {{resource}}",
+    "pt": "Até {{count}} {{resource}}"
+  },
+  "saas.limits.unlimited": {
+    "es": "Sin límite de {{resource}}",
+    "en": "Unlimited {{resource}}",
+    "pt": "Sem limite de {{resource}}"
+  },
   "saas.resources.ai_credits": {
-    "es": "Créditos de IA",
+    "es": "créditos de IA",
     "en": "AI credits",
-    "pt": "Créditos de IA"
+    "pt": "créditos de IA"
+  },
+  "saas.resources.ai_credits_one": {
+    "es": "crédito de IA",
+    "en": "AI credit",
+    "pt": "crédito de IA"
   },
   "saas.resources.customers": {
     "es": "clientes",
     "en": "customers",
     "pt": "clientes"
   },
+  "saas.resources.customers_one": {
+    "es": "cliente",
+    "en": "customer",
+    "pt": "cliente"
+  },
   "saas.resources.invoices": {
     "es": "facturas",
     "en": "invoices",
     "pt": "faturas"
+  },
+  "saas.resources.invoices_one": {
+    "es": "factura",
+    "en": "invoice",
+    "pt": "fatura"
   },
   "saas.resources.journal_entries": {
     "es": "asientos contables",
     "en": "journal entries",
     "pt": "lançamentos contábeis"
   },
+  "saas.resources.journal_entries_one": {
+    "es": "asiento contable",
+    "en": "journal entry",
+    "pt": "lançamento contábil"
+  },
   "saas.resources.subsidiaries": {
     "es": "subsidiarias",
     "en": "subsidiaries",
     "pt": "subsidiárias"
+  },
+  "saas.resources.subsidiaries_one": {
+    "es": "subsidiaria",
+    "en": "subsidiary",
+    "pt": "subsidiária"
   },
   "saas.resources.suppliers": {
     "es": "proveedores",
     "en": "suppliers",
     "pt": "fornecedores"
   },
+  "saas.resources.suppliers_one": {
+    "es": "proveedor",
+    "en": "supplier",
+    "pt": "fornecedor"
+  },
   "saas.resources.users": {
     "es": "usuarios",
     "en": "users",
     "pt": "usuários"
+  },
+  "saas.resources.users_one": {
+    "es": "usuario",
+    "en": "user",
+    "pt": "usuário"
   },
   "saas.subscription_required": {
     "es": "Esta acción requiere una suscripción activa.",

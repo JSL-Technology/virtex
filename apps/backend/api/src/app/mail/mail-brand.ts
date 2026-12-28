@@ -66,7 +66,7 @@ export const MAIL_BRAND = {
   /** `--content-tertiary`, oscuro */
   darkInk3: '#adadad',
   /** `--accent-text`, oscuro · enlaces sobre superficie oscura */
-  darkLink: '#a58fff',
+  darkLink: '#c2b3ff',
   /** `--accent-solid`, oscuro */
   darkAccent: '#6a47e8',
 

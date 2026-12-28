@@ -1,4 +1,4 @@
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
+import type { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 
 /**

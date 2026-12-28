@@ -1,6 +1,6 @@
 import { AccountGroup, PolicyField } from '../shared/settings-section.component';
 import { SettingsSectionId } from '../data/organization-settings.service';
-import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
+import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES, BUDGET_CONTROL_MODES, ExchangeRateType, TaxpayerType } from '@virtex/shared/types';
 
 /**
  * What each settings row section holds: its default accounts and its policies.
@@ -158,12 +158,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.exchange_rate_type',
         helpKey: 'settings.sections.fields.exchange_rate_type_help',
         kind: 'select',
-        options: [
-          'OFFICIAL',
-          'MARKET',
-          'BUY',
-          'SELL'
-        ],
+        options: Object.values(ExchangeRateType),
         optionPrefix: 'settings.sections.rate_type.'
       },
       {
@@ -228,13 +223,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.taxpayer_type',
         helpKey: 'settings.sections.fields.taxpayer_type_help',
         kind: 'select',
-        options: [
-          'COMPANY',
-          'INDIVIDUAL',
-          'WITHHOLDING_AGENT',
-          'GOVERNMENT',
-          'FOREIGN'
-        ],
+        options: Object.values(TaxpayerType),
         optionPrefix: 'settings.sections.taxpayer_type.',
         nullable: true
       }
@@ -296,7 +285,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
         labelKey: 'settings.sections.fields.budget_control_mode',
         helpKey: 'settings.sections.fields.budget_control_mode_help',
         kind: 'select',
-        options: ['block', 'warn', 'none'],
+        options: BUDGET_CONTROL_MODES,
         optionPrefix: 'settings.sections.budget_control_mode.'
       },
       {
@@ -381,6 +370,52 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
       }
     ],
   },
+  // Cashing up a till (audit 2026-11-07, INV-03): where the difference is posted, and the largest
+  // one a cashier closes without a supervisor. Discounts at the till (INV-04): the most a cashier
+  // grants on a line without a supervisor; they post to the sales discounts account above.
+  {
+    section: 'pos',
+    anchor: 'pos',
+    titleKey: 'settings.declarations.pos',
+    groups: [
+      {
+        titleKey: 'settings.sections.groups.pos_cash',
+        fields: [
+          {
+            field: 'defaultCashOverShortAccountId',
+            labelKey: 'settings.sections.fields.cash_over_short_account',
+            helpKey: 'settings.sections.fields.cash_over_short_account_help'
+          }
+        ]
+      }
+    ],
+    policies: [
+      {
+        field: 'posCashVarianceApprovalThreshold',
+        labelKey: 'settings.sections.fields.cash_variance_approval_threshold',
+        helpKey: 'settings.sections.fields.cash_variance_approval_threshold_help',
+        kind: 'integer',
+        min: 0,
+        max: 1000000000,
+        nullable: true
+      },
+      {
+        field: 'posCashierDiscountLimitBps',
+        labelKey: 'settings.sections.fields.cashier_discount_limit',
+        helpKey: 'settings.sections.fields.cashier_discount_limit_help',
+        kind: 'basis-points',
+        min: 0,
+        max: 10000
+      },
+      {
+        // The drawer counted note by note and coin by coin, at opening and closing (V5).
+        field: 'posRequireCashCountByDenomination',
+        labelKey: 'settings.sections.fields.cash_count_by_denomination',
+        helpKey: 'settings.sections.fields.cash_count_by_denomination_help',
+        kind: 'toggle'
+      }
+    ],
+  },
 ];
 
 /**
@@ -391,7 +426,7 @@ export const SECTION_DECLARATIONS: readonly SectionDeclaration[] = [
 export const COLLECTIONS_DECLARATION: SectionDeclaration = {
   section: 'collections',
   anchor: 'collections',
-  titleKey: 'settings.declarations.collections',
+  titleKey: 'settings.declarations.payment_reminders',
   groups: [],
   policies: [
     {

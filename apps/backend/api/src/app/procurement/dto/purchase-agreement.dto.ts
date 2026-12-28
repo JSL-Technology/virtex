@@ -3,18 +3,18 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class AgreementLineDto {
   @IsUUID()
@@ -26,8 +26,7 @@ export class AgreementLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice: number;
 
   @IsNumber({ maxDecimalPlaces: 6 })
@@ -37,8 +36,7 @@ export class AgreementLineDto {
   taxRate?: number;
 
   /** Ceiling over the whole agreement. Omitted: no ceiling on this line. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   @IsOptional()
   maxQuantity?: number;
 
@@ -58,15 +56,14 @@ export class CreateAgreementDto {
   @IsUUID()
   supplierId: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   validFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   validTo: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -91,8 +88,7 @@ export class ReleaseLineDto {
   @IsUUID()
   agreementLineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 }
 
@@ -109,7 +105,7 @@ export class ReleaseAgreementDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 

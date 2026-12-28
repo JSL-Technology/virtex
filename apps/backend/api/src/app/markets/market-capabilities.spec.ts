@@ -1,7 +1,7 @@
+import { PAYMENT_SETTLEMENT_KINDS } from '@virtex/shared/types';
 import esCatalogue from '../i18n/messages/es.json';
 import enCatalogue from '../i18n/messages/en.json';
 import ptCatalogue from '../i18n/messages/pt.json';
-import { PAYMENT_SETTLEMENT_KINDS } from './contracts';
 import { DEFAULT_CUSTOMER_NAME_KEYS } from './queries/profile';
 import { coverageFor } from './queries/coverage';
 import { allMarkets, knownMarket, marketCodes, marketFor } from './registry';
@@ -26,11 +26,6 @@ describe('market capabilities', () => {
     if (!found) throw new Error(`${code} is not in the catalogue`);
     return found;
   };
-
-  it.each(markets)('%s: states its tax model as its tax scheme does', (code) => {
-    const { taxes } = market(code);
-    expect(taxes.model).toBe(taxes.scheme.configurationRequired ? 'BY_JURISDICTION' : 'NATIONAL_RATES');
-  });
 
   it.each(markets)('%s: generates fiscal returns exactly where the coverage says it does', (code) => {
     const coverage = coverageFor(code).capabilities;
@@ -87,7 +82,7 @@ describe('market capabilities', () => {
     expect(us.taxes.withholding.applies).toBe(false);
     expect(us.documents.fiscalNumbering).toBe(false);
     expect(us.purchases).toMatchObject({ supplierFiscalNumber: false, purchaseClassification: false });
-    expect(us.taxes.model).toBe('BY_JURISDICTION');
+    expect(us.taxes.consumption.model).toBe('BY_JURISDICTION');
     expect(us.payments.catalogue).toBe('EDITABLE');
     expect(us.payments.defaults.map((method) => method.code)).toEqual(
       expect.arrayContaining(['ACH', 'WIRE', 'CHECK', 'ZELLE', 'CARD', 'CASH']),

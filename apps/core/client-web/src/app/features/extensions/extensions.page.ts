@@ -11,7 +11,6 @@ import {
   Trash2,
   ShieldCheck,
   RefreshCw,
-  Loader,
 } from 'lucide-angular';
 import { ListShellComponent } from '../../shared/components/gestures';
 import {
@@ -21,8 +20,13 @@ import {
   ExtensionsService,
 } from './extensions.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ConsequencesService } from '../../core/consequences/consequences.service';
 import { NotificationService } from '../../core/services/notification';
 import { VX_SORT, sortable } from '../../shared/components/sort';
+import { HasPermissionDirective } from '../../shared/directives/has-permission.directive';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../shared/components/feedback';
+import { VxBadgeComponent } from '../../shared/components/badge';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /**
  * The extensions manager: install signed extensions into the tenant, grant them capabilities, run
@@ -35,7 +39,12 @@ import { VX_SORT, sortable } from '../../shared/components/sort';
 @Component({
   selector: 'app-extensions-page',
   standalone: true,
-  imports: [...VX_SORT, 
+  imports: [
+    VxBadgeComponent,
+    VxEmptyStateComponent,
+    VxSpinnerComponent,
+    HasPermissionDirective,
+    ...VX_SORT,
     CommonModule,
     RouterLink,
     ReactiveFormsModule,
@@ -54,7 +63,8 @@ export class ExtensionsPage {
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.extensions());
   /** Turns the API's error contract (`code`, `messageKey`, `params`) into the reader's sentence. */
-  private readonly errorText = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly notifications = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(ExtensionsService);
 
@@ -63,14 +73,13 @@ export class ExtensionsPage {
   protected readonly TrashIcon = Trash2;
   protected readonly ShieldIcon = ShieldCheck;
   protected readonly RefreshIcon = RefreshCw;
-  protected readonly LoaderIcon = Loader;
 
   private readonly auth = inject(AuthService);
-  readonly extensions = signal<ExtensionSummary[]>([]);
-  readonly consents = signal<ExtensionConsent[]>([]);
-  readonly loading = signal(false);
+  protected readonly extensionsRead = refreshable(() => this.service.list(), { failed: 'errors.unexpected' });
+  readonly extensions = computed<ExtensionSummary[]>(() => this.extensionsRead.value() ?? []);
+  protected readonly consentsRead = refreshable(() => this.service.consents());
+  readonly consents = computed<ExtensionConsent[]>(() => this.consentsRead.value() ?? []);
   readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
   readonly result = signal<ExecuteExtensionResult | null>(null);
 
   readonly consentByPlugin = computed(() => {
@@ -83,11 +92,11 @@ export class ExtensionsPage {
    * Publishing and revoking act on the catalogue every tenant shares, and need a PLATFORM right
    * that no tenant role grants — `'*'` does not satisfy it. The form was shown to a tenant
    * administrator, who re-entered their password to submit it and then got 403 (QA M-13).
-   * Exact strings, matching the server's `hasPlatformPermission`.
    */
-  private readonly platformPermissions = computed(() => new Set(this.auth.currentUser()?.permissions ?? []));
-  readonly canPublish = computed(() => this.platformPermissions().has('platform:extensions:publish'));
-  readonly canRevoke = computed(() => this.platformPermissions().has('platform:extensions:revoke'));
+  readonly canPublish = computed(() => this.auth.hasPermissions(['extensions:manage', 'platform:extensions:publish']));
+  readonly canRevoke = computed(() => this.auth.hasPermissions(['extensions:manage', 'platform:extensions:revoke']));
+  /** What the company consents to is `extensions:install`; without it the switch only tells. */
+  readonly canInstall = computed(() => this.auth.hasPermissions(['extensions:install']));
 
   readonly registerForm = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -109,19 +118,8 @@ export class ExtensionsPage {
   }
 
   refresh(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.service.list().subscribe({
-      next: (list) => {
-        this.extensions.set(list);
-        this.loading.set(false);
-      },
-      error: (err) => this.fail(err),
-    });
-    this.service.consents().subscribe({
-      next: (c) => this.consents.set(c),
-      error: () => void 0,
-    });
+    this.extensionsRead.load();
+    this.consentsRead.load();
   }
 
   private parseList(value: string | null | undefined): string[] {
@@ -135,7 +133,6 @@ export class ExtensionsPage {
     if (this.registerForm.invalid) return;
     const v = this.registerForm.getRawValue();
     this.busy.set(true);
-    this.error.set(null);
     const uiEntry = (v.uiEntry ?? '').trim() || undefined;
     this.service
       .register({
@@ -171,8 +168,10 @@ export class ExtensionsPage {
       .subscribe({ next: () => this.refresh(), error: (err) => this.fail(err) });
   }
 
-  revoke(ext: ExtensionSummary): void {
-    this.service.revoke(ext.name).subscribe({
+  async revoke(ext: ExtensionSummary): Promise<void> {
+    const consent = await this.consequences.ask('revoke_extension', { name: ext.name });
+    if (!consent) return;
+    this.service.revoke(ext.name, consent).subscribe({
       next: () => this.refresh(),
       error: (err) => this.fail(err),
     });
@@ -181,7 +180,6 @@ export class ExtensionsPage {
   execute(): void {
     if (this.executeForm.invalid) return;
     this.busy.set(true);
-    this.error.set(null);
     this.result.set(null);
     this.service.execute({ pluginName: this.executeForm.getRawValue().pluginName! }).subscribe({
       next: (res) => {
@@ -192,11 +190,9 @@ export class ExtensionsPage {
     });
   }
 
+  /** An action refused, not the list: its rows stay (it used to put the refusal in their place). */
   private fail(err: unknown): void {
-    this.loading.set(false);
     this.busy.set(false);
-    // The API's contract has `messageKey`, not `message`; this showed the literal English
-    // "Request failed" for every refusal, whatever the language and whatever the reason.
-    this.error.set(this.errorText.httpErrorMessage(err, 'errors.unexpected'));
+    this.notifications.showHttpError(err, 'errors.unexpected');
   }
 }

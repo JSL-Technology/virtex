@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 import { AuthService } from '../services/auth';
 import { NotificationService } from '../services/notification';
 import { ActiveModuleService, Destination, normalizeRoute } from '../modules/active-module.service';
@@ -59,6 +60,13 @@ export class FavoritesService {
 
   /** Bumped whenever the owner changes, so a late answer for the previous company is dropped. */
   private generation = 0;
+
+  /** Asked for each person and company, and again when a write failed. The cached copy shows meanwhile. */
+  private readonly stored = refreshable(() => this.http.get<FavoritesResponse>(FavoritesService.URL), {
+    answered: (response) => {
+      if (this.pending === 0) this.adopt(response);
+    },
+  });
 
   /** Writes not yet answered. The server's list is only adopted when this is zero. */
   private pending = 0;
@@ -164,17 +172,8 @@ export class FavoritesService {
     this.pending = 0;
     this.queue = Promise.resolve();
     this.routes.set(owner ? this.readCache(owner) : []);
-    if (owner) void this.pull(this.generation);
-  }
-
-  private async pull(generation: number): Promise<void> {
-    try {
-      const response = await firstValueFrom(this.http.get<FavoritesResponse>(FavoritesService.URL));
-      if (generation === this.generation && this.pending === 0) this.adopt(response);
-    } catch (error) {
-      // The cached copy keeps showing; the next change retries the server.
-      console.info('[favorites] no se pudieron leer los favoritos del servidor', error);
-    }
+    if (owner) this.stored.load();
+    else this.stored.clear();
   }
 
   /**
@@ -197,7 +196,7 @@ export class FavoritesService {
         if (generation !== this.generation) return;
         this.pending--;
         this.notify.showHttpError(error, 'shell.favorites.save_failed');
-        if (this.pending === 0) await this.pull(generation);
+        if (this.pending === 0) this.stored.load();
       }
     });
   }

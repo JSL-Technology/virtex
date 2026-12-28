@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
@@ -12,8 +12,8 @@ import {
 import { MEMBER_JOINED, MemberJoinedEvent } from '../../users/events/member-joined.event';
 import { NotificationsService } from '../notifications.service';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { amountFormatterFor } from '../amount-format';
-import { Recipient, membersWithPermission } from '../recipients';
+import { amountFormatterFor } from '../contracts/amount-format';
+import { CompanyMember, loadMembers, membersWithPermission } from '../../roles/contracts/member-access.contract';
 
 /**
  * Payroll and membership in the bell (QA R3-M09: «la campana dice "No hay notificaciones" pese a
@@ -36,7 +36,7 @@ export class OperationsNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(PAYROLL_RUN_CALCULATED, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_CALCULATED)
   async onCalculated(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       const approvers = await membersWithPermission(
@@ -49,14 +49,14 @@ export class OperationsNotificationsListener {
     });
   }
 
-  @OnEvent(PAYROLL_RUN_APPROVED, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_APPROVED)
   async onApproved(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       await this.notifyPayroll(await this.members(event.organizationId, [event.calculatedBy], event.actorUserId), event, 'approved');
     });
   }
 
-  @OnEvent(PAYROLL_RUN_PAID, { async: true })
+  @OnDomainEvent(PAYROLL_RUN_PAID)
   async onPaid(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       const recipients = await this.members(event.organizationId, [event.calculatedBy, event.approvedBy], event.actorUserId);
@@ -64,7 +64,7 @@ export class OperationsNotificationsListener {
     });
   }
 
-  @OnEvent(MEMBER_JOINED, { async: true })
+  @OnDomainEvent(MEMBER_JOINED)
   async onMemberJoined(event: MemberJoinedEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, () => this.announceMember(event));
@@ -86,13 +86,13 @@ export class OperationsNotificationsListener {
         titleKey: 'notifications.member_joined.title',
         bodyKey: 'notifications.member_joined.body',
         params: { name: event.name || event.email, email: event.email },
-        link: '#settings/users',
+        destination: { type: 'settings_users' },
         organizationId: event.organizationId,
       });
     }
   }
 
-  private async notifyPayroll(recipients: Recipient[], event: PayrollRunEvent, step: 'calculated' | 'approved' | 'paid') {
+  private async notifyPayroll(recipients: CompanyMember[], event: PayrollRunEvent, step: 'calculated' | 'approved' | 'paid') {
     if (recipients.length === 0) return;
     const format = await amountFormatterFor(this.dataSource.manager, event.organizationId);
     for (const recipient of recipients) {
@@ -101,23 +101,16 @@ export class OperationsNotificationsListener {
         titleKey: PAYROLL_KEYS[step].title,
         bodyKey: PAYROLL_KEYS[step].body,
         params: { name: event.name, amount: format(event.totalNet, language, event.currencyCode) },
-        link: `/payroll/runs/${event.runId}`,
+        destination: { type: 'payroll_run', id: event.runId },
         organizationId: event.organizationId,
       });
     }
   }
 
   /** The named people, if they are still active, unsuspended members here; never the actor. */
-  private async members(organizationId: string, ids: (string | null)[], actorUserId: string | null): Promise<Recipient[]> {
-    const wanted = [...new Set(ids.filter((id): id is string => !!id && id !== actorUserId))];
-    if (wanted.length === 0) return [];
-    return this.dataSource.query(
-      `SELECT u.id, u.preferred_language AS language
-         FROM users u
-         JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
-        WHERE u.id = ANY($2::uuid[]) AND u.status = 'ACTIVE'`,
-      [organizationId, wanted],
-    );
+  private members(organizationId: string, ids: (string | null)[], actorUserId: string | null): Promise<CompanyMember[]> {
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    return loadMembers(this.dataSource, organizationId, { ids: wanted, except: actorUserId });
   }
 
   /**
@@ -136,7 +129,7 @@ export class OperationsNotificationsListener {
     }
   }
 
-  private languageOf(recipient: Recipient): LanguageCode {
+  private languageOf(recipient: CompanyMember): LanguageCode {
     return matchLanguage(recipient.language) ?? 'es';
   }
 }

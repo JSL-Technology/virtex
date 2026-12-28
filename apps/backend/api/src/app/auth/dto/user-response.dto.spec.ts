@@ -181,7 +181,7 @@ describe('UserResponseDto serialization contract', () => {
     // so they arrived as undefined: the members list showed "Sin rol" and the profile screen
     // could not display — or persist — the user's own phone number.
     const result = serialize() as unknown as Record<string, unknown>;
-    for (const field of ['roles', 'avatarUrl', 'phone', 'jobTitle', 'department', 'isOnline', 'isEmailVerified']) {
+    for (const field of ['roles', 'avatarUrl', 'phone', 'jobTitle', 'department', 'isEmailVerified']) {
       expect(result).toHaveProperty(field);
     }
   });

@@ -26,8 +26,21 @@
   color: var(--content-secondary);
 }
 
-.vx-ctx-item__label {
+.vx-ctx-item__text {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vx-ctx-item__reason {
+  max-width: 20rem;
+  color: var(--content-secondary);
+  font-size: var(--text-xs);
+  white-space: normal;
+}
+
+.vx-ctx-item__label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

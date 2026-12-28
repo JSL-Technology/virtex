@@ -2,8 +2,8 @@ import { VxFileInputComponent } from '../../../../shared/components/file-input/f
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { LucideAngularModule, ChevronLeft, Upload } from 'lucide-angular';
+import { Router } from '@angular/router';
+import { LucideAngularModule } from 'lucide-angular';
 import { TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
 import { BankAccount, TreasuryService } from '../../../../core/api/treasury.service';

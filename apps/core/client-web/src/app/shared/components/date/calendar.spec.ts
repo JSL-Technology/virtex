@@ -1,24 +1,5 @@
-import {
-  addDays,
-  addMonths,
-  addMonthsToMonth,
-  clampTo,
-  clipRange,
-  dayOf,
-  daysBetween,
-  endOfQuarter,
-  isCalendarDay,
-  isCalendarMonth,
-  lastDayOfMonth,
-  monthWeeks,
-  monthsBetween,
-  ordered,
-  splitTypedRange,
-  startOfWeek,
-  weekdayOf,
-  weekdayOrder,
-  yearMonths,
-} from './calendar';
+import { addDays, addMonths, dateOf, daysBetween, endOfQuarter, isIsoDate, isIsoMonth, lastDayOf, monthsBetween, shiftMonth, weekdayOf } from '@virtex/shared/formats';
+import { clampTo, clipRange, monthWeeks, ordered, splitTypedRange, startOfWeek, weekdayOrder, yearMonths } from './calendar';
 import { DATE_RANGE_PRESETS, ACCOUNTING_PRESETS, isWholeMonths, matchingPreset, presetDays, presetSelection } from './date-range-presets';
 
 /**
@@ -28,14 +9,14 @@ import { DATE_RANGE_PRESETS, ACCOUNTING_PRESETS, isWholeMonths, matchingPreset, 
 describe('calendario', () => {
   describe('fechas civiles', () => {
     it('reconoce solo fechas que existen', () => {
-      expect(isCalendarDay('2026-09-14')).toBe(true);
-      expect(isCalendarDay('2028-02-29')).toBe(true);
-      expect(isCalendarDay('2026-02-29')).toBe(false);
-      expect(isCalendarDay('2026-13-01')).toBe(false);
-      expect(isCalendarDay('2026-9-14')).toBe(false);
-      expect(isCalendarDay(null)).toBe(false);
-      expect(isCalendarMonth('2026-09')).toBe(true);
-      expect(isCalendarMonth('2026-00')).toBe(false);
+      expect(isIsoDate('2026-09-14')).toBe(true);
+      expect(isIsoDate('2028-02-29')).toBe(true);
+      expect(isIsoDate('2026-02-29')).toBe(false);
+      expect(isIsoDate('2026-13-01')).toBe(false);
+      expect(isIsoDate('2026-9-14')).toBe(false);
+      expect(isIsoDate(null)).toBe(false);
+      expect(isIsoMonth('2026-09')).toBe(true);
+      expect(isIsoMonth('2026-00')).toBe(false);
     });
 
     it('suma días y meses cruzando años y sin saltarse febrero', () => {
@@ -44,10 +25,10 @@ describe('calendario', () => {
       expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
       expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
       expect(addMonths('2026-03-31', -13)).toBe('2025-02-28');
-      expect(addMonthsToMonth('2026-11', 3)).toBe('2027-02');
-      expect(addMonthsToMonth('2026-01', -1)).toBe('2025-12');
-      expect(lastDayOfMonth('2026-02')).toBe('2026-02-28');
-      expect(dayOf(2026, 3, 0)).toBe('2026-02-28');
+      expect(shiftMonth('2026-11', 3)).toBe('2027-02');
+      expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+      expect(lastDayOf('2026-02')).toBe('2026-02-28');
+      expect(dateOf(2026, 3, 0)).toBe('2026-02-28');
     });
 
     it('cuenta días y meses entre dos fechas', () => {

@@ -1,6 +1,6 @@
 import { constants, createCipheriv, createPublicKey, generateKeyPairSync, publicEncrypt, randomBytes, webcrypto } from 'node:crypto';
 import { TextDecoder, TextEncoder } from 'node:util';
-import type { EcfOfflineProfile } from '@virtex/shared/ecf';
+import { ECF_OFFLINE_FORMAT, type EcfOfflineProfile } from '@virtex/shared/ecf';
 import { OfflineSigningKit, WebCrypto, bindingOf, signingKeyBinding } from '@virtex/shared/offline-signing';
 import { ECF_LAYOUTS } from './ecf-layouts';
 
@@ -30,7 +30,7 @@ export const PROFILE: EcfOfflineProfile = {
     timbreConsumo: 'https://fc.dgii.gov.do/certecf/ConsultaTimbreFC',
   },
   layouts: ECF_LAYOUTS,
-  itbisRates: [0.18, 0.16, 0],
+  itbis: { general: 0.18, reduced: 0.16 },
 };
 
 /** A kit sealed as the server seals it, with Node's own primitives and none of the product's. */
@@ -42,7 +42,7 @@ export function sealedKit(company: CompanyKey, devicePublicKey: string, over: Pa
     terminalId: 'main',
     issuedAt: new Date(now).toISOString(),
     expiresAt: new Date(now + 72 * 3_600_000).toISOString(),
-    format: 'do.ecf.1',
+    format: ECF_OFFLINE_FORMAT,
     documentTypes: { consumer: 'E32', taxpayer: 'E31' },
     profile: PROFILE,
     certificate: { der: Buffer.from('test certificate').toString('base64'), thumbprint: 'ab'.repeat(32), notAfter: '2099-12-31T00:00:00.000Z' },

@@ -40,7 +40,7 @@ export class CustomersSearchSource implements SearchSource, OnModuleInit {
       descriptionParams: { taxId: customer.taxId },
       documentTypeCode: customer.identityDocumentTypeCode ?? null,
       documentTypeCountry: customer.identityDocumentCountry ?? null,
-      link: `/contacts/customers/${customer.id}/edit`,
+      destination: { type: 'customer', id: customer.id },
     }));
   }
 }

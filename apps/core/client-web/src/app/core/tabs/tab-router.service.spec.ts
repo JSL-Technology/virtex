@@ -57,6 +57,12 @@ describe('TabRouterService.bootRoute', () => {
     expect(setup().bootRoute()).toEqual({ path: '/overview', query: {} });
   });
 
+  /** Kept as a filter of the window, it came back to the address with it and closed the section (V-34). */
+  it('does not take for a filter what the link tells the application', () => {
+    url = '/e/acme/invoices?status=draft&step_up=failed#settings/account-security';
+    expect(setup().bootRoute()).toEqual({ path: '/invoices', query: { status: 'draft' } });
+  });
+
   it('has nothing to honour at the root', () => {
     expect(setup().bootRoute()).toBeNull();
   });
@@ -69,15 +75,23 @@ describe('TabRouterService.bootRoute', () => {
  */
 describe('TabRouterService · Router → Tabs', () => {
   const events = new Subject<unknown>();
-  const tabState = { activeTab: () => null, openTab: jest.fn(), openFromLink: jest.fn() };
+  const tabState = {
+    activeTab: () => null as { route: string } | null,
+    openTab: jest.fn().mockReturnValue(true),
+    openFromLink: jest.fn().mockReturnValue(true),
+  };
+  const router = { events, url: '/', navigateByUrl: jest.fn().mockResolvedValue(true) };
 
   beforeEach(() => {
-    tabState.openTab.mockReset();
-    tabState.openFromLink.mockReset();
+    tabState.activeTab = () => null;
+    tabState.openTab.mockReset().mockReturnValue(true);
+    tabState.openFromLink.mockReset().mockReturnValue(true);
+    router.url = '/';
+    router.navigateByUrl.mockClear();
     TestBed.configureTestingModule({
       providers: [
         TabRouterService,
-        { provide: Router, useValue: { events, url: '/', navigateByUrl: jest.fn().mockResolvedValue(true) } },
+        { provide: Router, useValue: router },
         { provide: TabStateService, useValue: tabState },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => `/e/acme${path}` } },
       ],
@@ -94,5 +108,19 @@ describe('TabRouterService · Router → Tabs', () => {
     events.next(new NavigationEnd(2, '/e/acme/customers', '/e/acme/customers'));
     expect(tabState.openFromLink).toHaveBeenCalledTimes(1);
     expect(tabState.openTab).toHaveBeenCalledWith({ route: '/customers', queryParams: {}, preview: undefined });
+  });
+
+  it('si la página no se abrió, la dirección vuelve a la pestaña activa (V-36)', () => {
+    events.next(new NavigationEnd(1, '/e/acme/overview', '/e/acme/overview'));
+    tabState.activeTab = () => ({ route: '/invoices/88' });
+    router.url = '/e/acme/customers';
+
+    events.next(new NavigationEnd(2, '/e/acme/customers', '/e/acme/customers'));
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    // The limit was reached, or there is no permission: the tab never came to exist.
+    tabState.openTab.mockReturnValue(false);
+    events.next(new NavigationEnd(3, '/e/acme/customers', '/e/acme/customers'));
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/e/acme/invoices/88', { replaceUrl: true });
   });
 });

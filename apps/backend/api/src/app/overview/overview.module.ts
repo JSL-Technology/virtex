@@ -1,20 +1,15 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { OverviewController } from './overview.controller';
-import { OverviewService } from './overview.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
-import { User } from '../users/entities/user.entity/user.entity';
-import { Invoice } from '../invoices/entities/invoice.entity';
-import { VendorBill } from '../accounts-payable/entities/vendor-bill.entity';
-import { AccountingPeriod } from '../accounting/entities/accounting-period.entity';
 import { AuthModule } from '../auth/auth.module';
+import { DashboardModule } from '../dashboard/dashboard.module';
+import { OverviewController } from './overview.controller';
+import { OverviewFiguresService } from './overview-figures.service';
+import { RecentActivityService } from './recent-activity.service';
+import { UpcomingEventsService } from './upcoming-events.service';
 
+/** The home page: what happened, what falls due and how much, for the person who opens it. */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([AuditLog, User, Invoice, VendorBill, AccountingPeriod]),
-    AuthModule,
-  ],
+  imports: [AuthModule, DashboardModule],
   controllers: [OverviewController],
-  providers: [OverviewService],
+  providers: [RecentActivityService, UpcomingEventsService, OverviewFiguresService],
 })
 export class OverviewModule {}

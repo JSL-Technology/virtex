@@ -26,6 +26,7 @@ process.env['SIGNING_ALLOW_TEST_CERTIFICATES'] = 'true';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
+import { FiscalContingencyScope, InvoiceStatus, ProductKind, TaxTreatment } from '@virtex/shared/types';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { InvoicesService } from '../../apps/backend/api/src/app/invoices/invoices.service';
@@ -37,17 +38,15 @@ import { LocalizationService } from '../../apps/backend/api/src/app/localization
 import { OrganizationsService } from '../../apps/backend/api/src/app/organizations/organizations.service';
 import { StockLedgerService } from '../../apps/backend/api/src/app/inventory/stock-ledger.service';
 import { InventoryService } from '../../apps/backend/api/src/app/inventory/inventory.service';
-import { Product, ProductKind } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
+import { Product } from '../../apps/backend/api/src/app/inventory/entities/product.entity';
 import { FiscalRegimeSettingsService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
-import { InvoiceStatus } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
 import { adjustmentCodeFor } from '../../apps/backend/api/src/app/markets';
-import { TaxTreatment } from '../../apps/backend/api/src/app/invoices/entities/invoice-line-item.entity';
 import { SigningCertificateService } from '../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { FiscalContingencyService } from '../../apps/backend/api/src/app/einvoicing/services/fiscal-contingency.service';
-import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicing/entities/fiscal-contingency.entity';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 
 /** Dominican RNC check digit: weights 7-9-8-6-5-4-3-2, modulo 11. */
 function dominicanRnc(prefix: string): string {
@@ -108,7 +107,7 @@ async function main(): Promise<void> {
     state: '32',
     phone: '8095550100',
     email: `sonda${stamp}@example.com`,
-  });
+  }, ds.manager);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await localization.applyFiscalPackage(org, ds.manager);
@@ -207,7 +206,8 @@ async function main(): Promise<void> {
     orgId,
   );
 
-  const today = new Date().toISOString().split('T')[0];
+  // The company's own today, in its fiscal time zone: the server validates document dates on it.
+  const today = await runAsTenantJob(ds, orgId, () => organizationToday(ds.manager, orgId));
 
   // ── A draft consumes no fiscal numbering ────────────────────────────────────
   const draft = await invoices.create(
@@ -272,8 +272,8 @@ async function main(): Promise<void> {
   check('sin certificado, la emisión se bloquea', !blocked.canExecute && Boolean(certificateCondition));
   check(
     'el bloqueo lleva a cargar el certificado',
-    certificateCondition?.remedy?.route === '/overview#settings/fiscal',
-    certificateCondition?.remedy?.route ?? 'sin remedio',
+    certificateCondition?.remedy?.destination.type === 'settings_fiscal_documents',
+    JSON.stringify(certificateCondition?.remedy ?? 'sin remedio'),
   );
   const afterBlocked = await invoices.findOne(draft.id, orgId);
   check('un intento bloqueado no consume numeración', !afterBlocked.fiscalNumber);
@@ -1102,7 +1102,7 @@ async function main(): Promise<void> {
       city: 'Bogotá',
       phone: '6015550100',
       email: `sonda-co${stamp}@example.com`,
-    });
+    }, ds.manager);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, coOrg.id, plan?.id);
     await localization.applyFiscalPackage(coOrg, ds.manager);
@@ -1149,7 +1149,7 @@ async function main(): Promise<void> {
       city: 'Austin',
       phone: '5125550100',
       email: `probe-us${stamp}@example.com`,
-    });
+    }, ds.manager);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, usOrg.id, plan?.id);
     await localization.applyFiscalPackage(usOrg, ds.manager);
@@ -1157,7 +1157,7 @@ async function main(): Promise<void> {
       { companyName: 'Probe Customer LLC', email: `customer-us${stamp}@example.com`, phone: '5125550101', address: '1 Elm St', country: 'US' } as never,
       usOrg.id,
     );
-    const usToday = new Date().toISOString().slice(0, 10);
+    const usToday = await runAsTenantJob(ds, usOrg.id, () => organizationToday(ds.manager, usOrg.id));
     const usInvoice = await invoices.create(
       { customerId: usCustomer.id, issueDate: usToday, dueDate: usToday, currencyCode: 'USD', lineItems: [{ description: 'Consulting', quantity: 2, unitPrice: 150, isService: true }] } as never,
       usOrg.id,

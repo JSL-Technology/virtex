@@ -8,36 +8,18 @@ import {
   signal,
 } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { isPlatformBrowser } from '@angular/common';
+import { Consent, BrandingFont } from '@virtex/shared/types';
 
-import {
-  Rgb,
-  ensureContrast,
-  generateScale,
-  parseColor,
-  readableTextOn,
-  toHex,
-  toRgbTriplet,
-} from '../utils/color';
+import { brandAccent } from '../utils/brand-accent';
+import { parseColor, toHex, toRgbTriplet } from '../utils/color';
 import { ThemeService } from './theme';
+import { refreshable } from '../http/reads/refreshable';
 
 export type UiDensity = 'compact' | 'comfy';
 export type ContentWidth = 'normal' | 'wide';
-
-export type UiFont =
-  | 'Inter'
-  | 'Roboto Slab'
-  | 'Source Code Pro'
-  | 'Lato'
-  | 'Montserrat'
-  | 'Merriweather'
-  | 'Poppins'
-  | 'Roboto'
-  | 'Open Sans'
-  | 'Playfair Display'
-  | 'Nunito';
 
 /**
  * `uiMode` ya NO forma parte de la marca.
@@ -58,7 +40,7 @@ export type UiFont =
  */
 export interface BrandingSettings {
   accentColor: string;
-  fontFamily: UiFont;
+  fontFamily: BrandingFont;
   borderRadius: number;
   density: UiDensity;
   logoUrl: string | null;
@@ -103,7 +85,7 @@ const DEFAULTS: BrandingSettings = {
 /** The company's part of the branding, as the server keeps it. */
 export interface CompanyBranding {
   accentColor: string | null;
-  fontFamily: UiFont | null;
+  fontFamily: BrandingFont | null;
   borderRadius: number | null;
   logoUrl: string | null;
 }
@@ -128,7 +110,16 @@ export class BrandingService {
    * returns to it and `saveCompany` moves it. Before the server held the brand, the preview WAS the
    * save, in one browser only, and «Save changes» merely cleared a dirty flag.
    */
-  readonly company = signal<CompanyBranding | null>(null);
+  readonly company = computed<CompanyBranding | null>(() => this.companyRead.value() ?? null);
+  /** Whose brand: one company's never stays on another's screen while the other's arrives. */
+  private readonly whose = signal<string | null>(null);
+  private readonly companyRead = refreshable(
+    () => {
+      this.whose();
+      return this.http.get<CompanyBranding>(this.url);
+    },
+    { answered: (company) => this.show(company) },
+  );
 
   constructor() {
     effect(() => {
@@ -157,40 +148,43 @@ export class BrandingService {
     this.settings.update((current) => ({ ...current, ...changes }));
   }
 
-  /** Reads the company's brand from the server and applies it. Called when a company opens. */
-  loadFromServer(): Observable<CompanyBranding | null> {
-    return this.http.get<CompanyBranding>(this.url).pipe(
-      tap((company) => this.acceptCompany(company)),
-      catchError(() => of(null)),
-    );
+  /** Reads a company's brand from the server and applies it. Called when it opens. */
+  follow(organizationId: string): void {
+    this.whose.set(organizationId);
+    this.companyRead.load();
+  }
+
+  /** What the server holds now, not what was read when the company opened. */
+  reload(): void {
+    this.companyRead.load();
   }
 
   /** Saves the company part of what is being previewed. */
   saveCompany(): Observable<CompanyBranding> {
     const { accentColor, fontFamily, borderRadius } = this.settings();
-    return this.http.patch<CompanyBranding>(this.url, { accentColor, fontFamily, borderRadius }).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.patch<CompanyBranding>(this.url, { accentColor, fontFamily, borderRadius }).pipe(tap((company) => this.adopt(company)));
   }
 
   /** Uploads the company logo; it is everyone's as soon as the server has it. */
   uploadLogo(file: File): Observable<CompanyBranding> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.acceptCompany(company)));
+    return this.http.post<CompanyBranding>(`${this.url}/logo`, form).pipe(tap((company) => this.adoptLogo(company)));
   }
 
-  removeLogo(): Observable<CompanyBranding> {
-    return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.acceptCompany(company)));
+  removeLogo(consent: Consent<'remove_company_logo'>): Observable<CompanyBranding> {
+    return this.http.delete<CompanyBranding>(`${this.url}/logo`).pipe(tap((company) => this.adoptLogo(company)));
   }
 
   /** Back to the product's default colour, typeface and radius, for the whole company. */
-  resetCompany(): Observable<CompanyBranding> {
-    return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.acceptCompany(company)));
+  resetCompany(consent: Consent<'reset_branding'>): Observable<CompanyBranding> {
+    return this.http.delete<CompanyBranding>(this.url).pipe(tap((company) => this.adopt(company)));
   }
 
   /** Drops what is being previewed and shows the company's saved brand again. */
   discardPreview(): void {
     const company = this.company();
-    if (company) this.acceptCompany(company);
+    if (company) this.show(company);
   }
 
   /** Whether the preview differs from what the company has saved. */
@@ -209,8 +203,18 @@ export class BrandingService {
     this.settings.set({ ...DEFAULTS });
   }
 
-  private acceptCompany(company: CompanyBranding): void {
-    this.company.set(company);
+  private adopt(company: CompanyBranding): void {
+    this.companyRead.set(company);
+    this.show(company);
+  }
+
+  /** The logo is saved on its own: the colour somebody is trying out stays where it was. */
+  private adoptLogo(company: CompanyBranding): void {
+    this.companyRead.set(company);
+    this.settings.update((current) => ({ ...current, logoUrl: company.logoUrl }));
+  }
+
+  private show(company: CompanyBranding): void {
     this.settings.update((current) => ({
       ...current,
       accentColor: company.accentColor ?? DEFAULTS.accentColor,
@@ -251,46 +255,27 @@ export class BrandingService {
   /**
    * Compone las sobrescrituras de token.
    *
-   * El punto delicado es que el acento lo elige libremente el cliente en un
-   * selector de color, y un mismo color no puede cumplir los dos papeles:
-   *
-   *   · `--accent-solid` es un RELLENO que lleva texto encima; debe contrastar
-   *     con ese texto.
-   *   · `--accent-text` es TEXTO sobre la superficie de la aplicación; debe
-   *     contrastar con esa superficie.
-   *
-   * Sobre tema oscuro, un azul marino corporativo funciona como relleno pero
-   * desaparece como texto. Se conserva el matiz elegido y se ajusta solo la
-   * luminosidad de la variante de texto hasta alcanzar 4.5:1. Así una marca
-   * personalizada nunca puede producir texto ilegible.
+   * El acento lo elige libremente el cliente, y un mismo color no puede ser a la vez relleno y
+   * texto: `brandAccent` calcula cada papel para que se lea en cualquier superficie del tema.
    */
   private buildTokens(settings: BrandingSettings, theme: 'light' | 'dark'): string {
     const accent = parseColor(settings.accentColor) ?? parseColor(DEFAULTS.accentColor)!;
-    const scale = generateScale(accent);
-
-    //  Superficie de referencia de cada tema, para calcular el contraste del
-    //  acento textual. Coincide con `--surface-canvas` en `_theme.scss`.
-    const surface: Rgb =
-      theme === 'dark' ? { r: 14, g: 16, b: 23 } : { r: 244, g: 246, b: 250 };
-
-    const solid = accent;
-    const onSolid = readableTextOn(solid);
-    const accentText = ensureContrast(accent, surface, 4.5);
+    const brand = brandAccent(accent, theme);
 
     const radius = Math.max(0, Math.min(24, settings.borderRadius));
 
     return `:root {
-  --accent-solid: ${toHex(solid)};
-  --accent-solid-hover: ${toHex(theme === 'dark' ? scale[400] : scale[600])};
-  --accent-solid-active: ${toHex(theme === 'dark' ? scale[300] : scale[700])};
-  --accent-on-solid: ${toHex(onSolid)};
-  --accent-solid-rgb: ${toRgbTriplet(solid)};
-  --accent-text: ${toHex(accentText)};
-  --content-link: ${toHex(accentText)};
-  --accent-surface: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.14 : 0.08});
-  --accent-surface-hover: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.2 : 0.14});
-  --accent-border: rgba(${toRgbTriplet(accent)}, ${theme === 'dark' ? 0.32 : 0.24});
-  --border-focus: ${toHex(accentText)};
+  --accent-solid: ${toHex(brand.solid)};
+  --accent-solid-hover: ${toHex(brand.solidHover)};
+  --accent-solid-active: ${toHex(brand.solidActive)};
+  --accent-on-solid: ${toHex(brand.onSolid)};
+  --accent-solid-rgb: ${toRgbTriplet(brand.solid)};
+  --accent-text: ${toHex(brand.text)};
+  --content-link: ${toHex(brand.text)};
+  --accent-surface: rgba(${toRgbTriplet(accent)}, ${brand.tint.surface});
+  --accent-surface-hover: rgba(${toRgbTriplet(accent)}, ${brand.tint.hover});
+  --accent-border: rgba(${toRgbTriplet(accent)}, ${brand.tint.border});
+  --border-focus: ${toHex(brand.text)};
 
   --font-sans: '${settings.fontFamily}', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 

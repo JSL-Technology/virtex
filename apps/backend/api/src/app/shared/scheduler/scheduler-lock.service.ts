@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { zonedDate } from '@virtex/shared/formats';
 
 /**
  * Runs a unit of scheduled work exactly once, whichever replica's scheduler fires first.
@@ -85,6 +86,21 @@ export class SchedulerLockService {
       );
       throw error;
     }
+  }
+
+  /**
+   * `runOnce` for a job of the platform that runs once a day: the day is UTC's, the same for every
+   * company, because it only says which firing this is. A date of a company is never asked here
+   * (`organizationToday`).
+   */
+  runDaily(jobName: string, work: () => Promise<void>): Promise<boolean> {
+    return this.runOnce(jobName, zonedDate('UTC', new Date()), work);
+  }
+
+  /** `runOnce` for a job that fires every so many minutes: once per stretch, whichever replica fires first. */
+  runEvery(jobName: string, minutes: number, work: () => Promise<void>): Promise<boolean> {
+    const stretch = minutes * 60_000;
+    return this.runOnce(jobName, new Date(Math.floor(Date.now() / stretch) * stretch).toISOString(), work);
   }
 
   /**

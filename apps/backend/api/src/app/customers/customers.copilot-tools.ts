@@ -51,7 +51,7 @@ export class CustomersCopilotTools implements OnModuleInit {
         inputSchema: s.object({ as_of: s.nullable(s.string('YYYY-MM-DD; today when null')) }),
         run: async (ctx, input) =>
           agingForModel(
-            await this.payments.aging(ctx.organizationId, opt<string>(input, 'as_of') ?? new Date(), { actorUserId: ctx.user.id }),
+            await this.payments.aging(ctx.organizationId, opt<string>(input, 'as_of'), { actorUserId: ctx.user.id }),
           ),
       },
     );

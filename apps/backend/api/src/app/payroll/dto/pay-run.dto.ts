@@ -1,5 +1,8 @@
 import {
-  IsDateString, IsOptional, IsUUID } from 'class-validator';
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * Which account the net wages leave from.
@@ -24,7 +27,7 @@ export class PayPayrollRunDto {
    * to take the run's planned pay date (the period's last day), so a payroll paid on the 28th
    * showed in the bank on the 31st (QA R3-M02).
    */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   paymentDate?: string;
 }

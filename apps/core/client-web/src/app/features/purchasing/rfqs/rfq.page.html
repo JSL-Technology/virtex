@@ -1,0 +1,178 @@
+<vx-document-shell
+  [title]="rfq()?.number ?? ('page_titles.purchase_rfq' | translate)"
+  [subtitle]="rfq()?.title ?? null"
+  [statusKey]="rfq() ? 'purchasing.rfqs.status.' + rfq()!.status : null"
+  [statusTone]="tone()"
+  [read]="rfqRead"
+  backLabelKey="purchasing.rfqs.back"
+  (back)="goToList()"
+>
+  <ng-container documentActions>
+    @if (rfq(); as doc) {
+      <ng-container *appHasPermission="'procurement:manage'">
+        @if (doc.status === 'DRAFT' || doc.status === 'SENT') {
+          <button type="button" class="danger-button" [disabled]="busy()" (click)="cancel(doc)">{{ 'purchasing.rfqs.cancel' | translate }}</button>
+        }
+        @if (doc.status === 'DRAFT') {
+          <button type="button" class="primary-button" [disabled]="busy()" (click)="send(doc)">{{ 'purchasing.rfqs.send' | translate }}</button>
+        }
+      </ng-container>
+    }
+  </ng-container>
+
+  @if (rfq(); as doc) {
+    <div class="doc-view">
+      @if (doc.cancellationReason) {
+        <div class="banner-error doc-void-banner" role="status">
+          <strong>{{ 'purchasing.rfqs.cancel_reason' | translate }}</strong>
+          <span>{{ doc.cancellationReason }}</span>
+        </div>
+      }
+      <section class="doc-card">
+        <dl class="doc-facts">
+          <div>
+            <dt>{{ 'purchasing.rfqs.invited' | translate }}</dt>
+            <dd>{{ invited() || '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'purchasing.rfqs.response_due' | translate }}</dt>
+            <dd>{{ doc.responseDueDate ? (doc.responseDueDate | vxDate: 'date') : '—' }}</dd>
+          </div>
+          @if (doc.awardedOrderId) {
+            <div>
+              <dt>{{ 'purchasing.rfqs.awarded_order' | translate }}</dt>
+              <dd><a [routerLink]="['/purchasing/orders', doc.awardedOrderId, 'edit']">{{ 'purchasing.rfqs.see_order' | translate }}</a></dd>
+            </div>
+          }
+          @if (doc.awardReason) {
+            <div class="field--wide">
+              <dt>{{ 'purchasing.rfqs.award_reason' | translate }}</dt>
+              <dd>{{ doc.awardReason }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'purchasing.rfqs.lines' | translate }}</h2>
+        <div class="lines-scroll">
+          <table class="lines-table">
+            <thead>
+              <tr>
+                <th>{{ 'purchasing.rfqs.description' | translate }}</th>
+                <th class="numeric">{{ 'purchasing.rfqs.quantity' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of doc.lines ?? []; track line.id) {
+                <tr>
+                  <td>{{ line.description }}</td>
+                  <td class="numeric">{{ line.quantity | vxNumber: '1.0-6' }} <span class="text-tertiary">{{ line.unitOfMeasure }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (comparison(); as cmp) {
+        <section class="doc-card">
+          <h2 class="form-section-title">{{ 'purchasing.rfqs.comparison' | translate }}</h2>
+          <p class="section-note">{{ 'purchasing.rfqs.comparison_hint' | translate }}</p>
+          @if (cmp.quotes.length) {
+            <div class="lines-scroll">
+              <table class="lines-table">
+                <thead>
+                  <tr>
+                    <th>{{ 'purchasing.rfqs.supplier' | translate }}</th>
+                    <th class="numeric">{{ 'purchasing.rfqs.net' | translate }}</th>
+                    <th class="numeric">{{ 'purchasing.rfqs.total' | translate }}</th>
+                    <th>{{ 'purchasing.rfqs.valid_until' | translate }}</th>
+                    <th class="numeric">{{ 'purchasing.rfqs.lead_time' | translate }}</th>
+                    <th>{{ 'purchasing.rfqs.standing' | translate }}</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (q of cmp.quotes; track q.quoteId) {
+                    <tr>
+                      <td>{{ q.supplierName ?? '—' }}</td>
+                      <td class="numeric">{{ q.subtotal | vxMoney: cmp.currencyCode }}</td>
+                      <td class="numeric">{{ q.total | vxMoney: cmp.currencyCode }}</td>
+                      <td>{{ q.validUntil | vxDate: 'date' }}</td>
+                      <td class="numeric">{{ q.leadTimeDays ?? '—' }}</td>
+                      <td>
+                        @let standing = standingOf(q);
+                        <vx-badge [tone]="standing.tone">{{ standing.key | translate }}</vx-badge>
+                      </td>
+                      <td class="actions-column">
+                        @if (doc.status === 'SENT' && q.eligible) {
+                          <button type="button" class="text-button" *appHasPermission="'procurement:approve'" [disabled]="busy()" (click)="award(doc, q, cmp.currencyCode)">
+                            {{ 'purchasing.rfqs.award' | translate }}
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="section-note">{{ 'purchasing.rfqs.no_quotes' | vxNone }}</p>
+          }
+        </section>
+      }
+
+      @if (doc.status === 'SENT') {
+        <section class="doc-card" *appHasPermission="'procurement:manage'" [formGroup]="quote">
+          <h2 class="form-section-title">{{ 'purchasing.rfqs.record_quote' | translate }}</h2>
+          <div class="form-grid">
+            <label class="field" for="q-supplier">
+              <span>{{ 'purchasing.rfqs.supplier' | translate }} *</span>
+              <select id="q-supplier" formControlName="supplierId">
+                <option value="">{{ 'purchasing.rfqs.choose_supplier' | translate }}</option>
+                @for (supplier of suppliers(); track supplier.supplierId) {
+                  <option [value]="supplier.supplierId">{{ supplier.supplierName }}</option>
+                }
+              </select>
+            </label>
+            <label class="field" for="q-valid">
+              <span>{{ 'purchasing.rfqs.valid_until' | translate }} *</span>
+              <vx-date-field inputId="q-valid" formControlName="validUntil" />
+            </label>
+            <label class="field" for="q-lead">
+              <span>{{ 'purchasing.rfqs.lead_time' | translate }}</span>
+              <input id="q-lead" type="number" min="0" step="1" formControlName="leadTimeDays" />
+            </label>
+            <label class="field" for="q-ref">
+              <span>{{ 'purchasing.rfqs.reference' | translate }}</span>
+              <input id="q-ref" maxlength="60" formControlName="reference" />
+            </label>
+          </div>
+          <div class="lines-scroll">
+            <table class="lines-table" formGroupName="prices">
+              <thead>
+                <tr>
+                  <th>{{ 'purchasing.rfqs.description' | translate }}</th>
+                  <th class="numeric">{{ 'purchasing.rfqs.unit_price' | translate }}</th>
+                  <th class="numeric">{{ 'purchasing.tax_rate' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (line of doc.lines ?? []; track line.id) {
+                  <tr [formGroupName]="line.id">
+                    <td>{{ line.description }}</td>
+                    <td class="numeric"><input type="number" min="0" step="any" formControlName="unitPrice" [attr.aria-label]="'purchasing.rfqs.unit_price' | translate" /></td>
+                    <td class="numeric"><vx-tax-rate formControlName="taxRate" [rates]="taxRates.rates()" [unstated]="taxRates.unstated(!!line.productId)" [label]="'purchasing.tax_rate' | translate" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="secondary-button add-line" [disabled]="busy()" (click)="recordQuote(doc)">{{ 'purchasing.rfqs.save_quote' | translate }}</button>
+        </section>
+      }
+    </div>
+  }
+</vx-document-shell>
+

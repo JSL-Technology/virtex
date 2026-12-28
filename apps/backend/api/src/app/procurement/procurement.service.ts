@@ -1,10 +1,8 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { UnitConversionPort } from '../inventory/contracts/unit-conversion.contract';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import {
-  PurchaseRequisition,
-  PurchaseRequisitionStatus,
-} from './entities/purchase-requisition.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
 import { PurchaseRequisitionLine } from './entities/purchase-requisition-line.entity';
 import { CreatePurchaseRequisitionDto } from './dto/create-purchase-requisition.dto';
 import { UpdatePurchaseRequisitionDto } from './dto/update-purchase-requisition.dto';
@@ -12,12 +10,15 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localize
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount, toCents } from '../common/money';
-import { canTransition } from '@virtex/shared/types';
+import { lineAmount, sameAmount, sumInCurrency } from '../common/money';
+import { canTransition, PurchaseRequisitionStatus } from '@virtex/shared/types';
 import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from '../workflows/events/approval.events';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { PERMISSIONS } from '../shared/permissions';
+import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -42,17 +43,34 @@ export class ProcurementService {
     @InjectRepository(PurchaseRequisition)
     private readonly requisitionRepository: Repository<PurchaseRequisition>,
     private readonly dataSource: DataSource,
-    /** Who must approve, and who asked, are told (QA B-02). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** The unit each line is requested in must convert to the product's stock unit (INV-14). */
+    private readonly units: UnitConversionPort,
+    /** Who must approve, and who asked, are told (QA B-02). */
+    private readonly events: EventEmitter2,
   ) {}
 
-  /** Published after the transaction has committed, by the caller that owns it. */
-  private announce(
-    requisition: PurchaseRequisition,
-    outcome: 'REQUESTED' | 'APPROVED' | 'REJECTED',
-    actorUserId?: string,
-  ): void {
-    const base = {
+  /** Who decides hears that it waits for them. After the commit, like the decision. */
+  private announceRequested(requisition: PurchaseRequisition): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
+      ...this.asRequest(requisition),
+      actorUserId: requisition.requestedByUserId ?? null,
+      amount: Number(requisition.totalAmount ?? 0),
+      permission: PERMISSIONS.PROCUREMENT_APPROVE,
+    });
+  }
+
+  /** Whoever asked hears how it ended. */
+  private announceDecided(requisition: PurchaseRequisition, decision: 'APPROVED' | 'REJECTED', actorUserId: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
+      ...this.asRequest(requisition),
+      actorUserId,
+      decision,
+      reason: requisition.rejectionReason ?? null,
+    });
+  }
+
+  private asRequest(requisition: PurchaseRequisition) {
+    return {
       organizationId: requisition.organizationId,
       requestId: requisition.id,
       documentType: 'PURCHASE_REQUISITION',
@@ -60,22 +78,6 @@ export class ProcurementService {
       reference: requisition.number,
       requestedByUserId: requisition.requestedByUserId ?? null,
     };
-    if (outcome === 'REQUESTED') {
-      const event: ApprovalRequestedEvent = {
-        ...base,
-        amount: Number(requisition.totalAmount ?? 0),
-        permission: PERMISSIONS.PROCUREMENT_APPROVE,
-      };
-      this.events?.emit(APPROVAL_REQUESTED, event);
-      return;
-    }
-    const event: ApprovalDecidedEvent = {
-      ...base,
-      decision: outcome,
-      actorUserId: actorUserId ?? '',
-      reason: requisition.rejectionReason ?? null,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
   }
 
   async findAll(
@@ -102,6 +104,14 @@ export class ProcurementService {
       throw new NotFoundError('procurement.requisition_not_found', { id });
     }
     return requisition;
+  }
+
+  /** The requisition with the reason this person cannot approve it, if there is one. */
+  async forApproval(requisition: PurchaseRequisition, viewerId: string): Promise<ForApproval<PurchaseRequisition>> {
+    const own =
+      requisition.status === PurchaseRequisitionStatus.PENDING_APPROVAL &&
+      (await isOwnToApprove(this.dataSource, requisition.organizationId, requisition.requestedByUserId, viewerId));
+    return Object.assign(requisition, { approvalBlockedKey: own ? OWN_REQUEST_KEY : null });
   }
 
   async create(
@@ -159,7 +169,7 @@ export class ProcurementService {
   /** Send it for approval. */
   async submit(id: string, organizationId: string): Promise<PurchaseRequisition> {
     const requisition = await this.transition(id, organizationId, PurchaseRequisitionStatus.PENDING_APPROVAL);
-    this.announce(requisition, 'REQUESTED');
+    this.announceRequested(requisition);
     return requisition;
   }
 
@@ -172,20 +182,14 @@ export class ProcurementService {
       // Never your own (QA A-11, as for orders in M-08): a requester approving their own request is
       // no control at all. A one-person company has nobody else to ask, so the rule applies only
       // while the organization has another member.
-      if (requisition.requestedByUserId === actorUserId) {
-        const others: Array<{ count: string }> = await manager.query(
-          'SELECT COUNT(*)::int AS count FROM user_organizations WHERE organization_id = $1 AND user_id <> $2',
-          [organizationId, actorUserId],
-        );
-        if (Number(others[0]?.count ?? 0) > 0) {
-          throw new ForbiddenError('procurement.cannot_approve_own_requisition');
-        }
+      if (await isOwnToApprove(manager, organizationId, requisition.requestedByUserId, actorUserId)) {
+        throw new ForbiddenError('procurement.cannot_approve_own_requisition');
       }
       requisition.decidedByUserId = actorUserId;
       requisition.decidedAt = new Date();
       requisition.rejectionReason = null;
     });
-    this.announce(approved, 'APPROVED', actorUserId);
+    this.announceDecided(approved, 'APPROVED', actorUserId);
     return approved;
   }
 
@@ -200,7 +204,7 @@ export class ProcurementService {
       requisition.decidedAt = new Date();
       requisition.rejectionReason = reason;
     });
-    this.announce(rejected, 'REJECTED', actorUserId);
+    this.announceDecided(rejected, 'REJECTED', actorUserId);
     return rejected;
   }
 
@@ -299,28 +303,34 @@ export class ProcurementService {
     lines: CreatePurchaseRequisitionDto['lines'],
     organizationId: string,
   ): Promise<void> {
+    // Its own unit, else the product's purchase unit, else its stock unit; one that does not
+    // convert is refused here, where it is typed, not when the order is raised (INV-14).
+    const units = await this.units.resolve(
+      organizationId,
+      lines.map((line) => ({ productId: line.productId ?? null, unitOfMeasure: line.unitOfMeasure, purpose: 'purchase' as const })),
+    );
     await manager.delete(PurchaseRequisitionLine, { requisitionId: requisition.id });
 
-    let total = 0;
-    const rows = lines.map((line, index) => {
-      const amount = roundAmount(line.quantity * (line.estimatedUnitPrice ?? 0));
-      total = roundAmount(total + amount);
-      return manager.create(PurchaseRequisitionLine, {
+    // An estimate, in the books' currency and before tax: nobody has quoted it yet.
+    const currency = await organizationBaseCurrency(manager, organizationId);
+    const total = sumInCurrency(lines.map((line) => lineAmount(line.quantity, line.estimatedUnitPrice ?? 0, currency)), currency);
+    const rows = lines.map((line, index) =>
+      manager.create(PurchaseRequisitionLine, {
         organizationId,
         requisitionId: requisition.id,
         productId: line.productId ?? null,
         description: line.description,
         quantity: line.quantity,
         estimatedUnitPrice: line.estimatedUnitPrice ?? 0,
-        unitOfMeasure: line.unitOfMeasure ?? 'UND',
+        unitOfMeasure: units[index].unitOfMeasure,
         sortOrder: index,
-      });
-    });
+      }),
+    );
     await manager.save(rows);
 
     // `update`, not `save`: the entity in hand still carries the *old* lines in its relation, and
     // `cascade: true` would try to re-insert them alongside the ones just written.
-    if (toCents(requisition.totalAmount) !== toCents(total)) {
+    if (!sameAmount(requisition.totalAmount, total, currency)) {
       requisition.totalAmount = total;
       await manager.update(PurchaseRequisition, { id: requisition.id }, { totalAmount: total });
     }

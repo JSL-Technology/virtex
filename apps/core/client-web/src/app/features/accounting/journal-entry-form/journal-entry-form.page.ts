@@ -1,14 +1,12 @@
 import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed, Input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { LucideAngularModule, Save, Plus, Trash2 } from 'lucide-angular';
+import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { JournalEntries } from '../../../core/services/journal-entries';
 import { JournalEntry as ApiJournalEntry } from '../../../core/api/journal-entries.service';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { NotificationService } from '../../../core/services/notification';
-import { AccountingService } from '../../../core/api/accounting.service';
-import { Account } from '../../../core/models/account.model';
 import { LedgersService } from '../../../core/api/ledgers.service';
 import { JournalsService } from '../../../core/api/journals.service';
 import { Ledger } from '../../../core/models/ledger.model';
@@ -18,11 +16,10 @@ import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, Loc
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
-import { ChartOfAccountsApiService } from '../data/chart-of-accounts.service';
 import { Dimension, DimensionValue, DimensionsService, valueLabel, valueTree } from '../data/dimensions.service';
-import { Observable } from 'rxjs';
 import { VxBooksViewToggleComponent } from '../../../shared/components/books-view';
 import { roundTyped } from '@virtex/shared/money';
+import { Choices } from '../../../shared/choices';
 
 // Validador personalizado para el asiento contable
 export const journalEntryValidator = (control: AbstractControl): ValidationErrors | null => {
@@ -68,7 +65,6 @@ export const journalEntryValidator = (control: AbstractControl): ValidationError
   return null;
 };
 
-
 /** Where an entry came from, as the server describes it (`journal-entries/entry-origin.ts`). */
 interface EntryOrigin {
   locked: boolean;
@@ -96,14 +92,11 @@ export class JournalEntryFormPage implements OnInit {
   // A toast is raised from an event handler, where a pipe cannot run, so this one message is
   // resolved imperatively. Everything the reader sees in the template goes through the pipe.
   private translate = inject(TranslateService);
-  private accountingService = inject(AccountingService);
-  private chartOfAccountsService = inject(ChartOfAccountsApiService);
   private ledgersService = inject(LedgersService);
   private journalsService = inject(JournalsService);
   private dimensionsService = inject(DimensionsService);
   /** Optional: the page is also reachable through the router outlet, where there is no tab. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
-
 
   protected readonly PlusIcon = Plus;
   protected readonly TrashIcon = Trash2;
@@ -261,25 +254,7 @@ export class JournalEntryFormPage implements OnInit {
     this.showDimensions.set(this.lines.controls.some((line) => Object.keys(line.get('dimensions')?.value ?? {}).length > 0));
   }
 
-  /**
-   * Busca cuentas en el servidor.
-   *
-   * Campo de función y no método: `vx-select` lo recibe como entrada, y una referencia a método
-   * llegaría sin `this`. Declararlo así mantiene además su identidad estable entre ciclos de
-   * detección de cambios.
-   */
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accountingService.searchAccounts(query, limit);
-
-  /** Nombra la cuenta que un id designa: el asiento puede llegar ya con cuentas puestas. */
-  protected readonly resolveAccount = (id: string): Observable<Account> =>
-    this.chartOfAccountsService.getAccountById(id);
-
-  /** «1101 — Efectivo en caja». El código primero: es como se busca una cuenta. */
-  protected readonly accountLabel = (account: Account): string =>
-    `${account.code} — ${this.locale.nameOf(account.name)}`;
-
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('posting');
 
   loadInitialData(): void {
     this.ledgersService.getLedgers().subscribe({

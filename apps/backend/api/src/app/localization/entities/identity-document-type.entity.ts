@@ -1,10 +1,6 @@
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import type {
-  CanonicalForm,
-  DocumentAppliesTo,
-  DocumentContext,
-  DocumentRequirement,
-} from '../../markets';
+import type { IdentityDocumentHolder, IdentityDocumentRequirement, IdentityDocumentUse } from '@virtex/shared/types';
+import type { CanonicalForm } from '../../markets';
 
 /**
  * One identity document a jurisdiction issues.
@@ -83,15 +79,15 @@ export class IdentityDocumentType {
 
   /** `individual` | `company` | `both`. Ternary, because a Chilean RUT identifies both. */
   @Column({ name: 'applies_to', type: 'varchar', length: 16 })
-  appliesTo: DocumentAppliesTo;
+  appliesTo: IdentityDocumentHolder;
 
   /** `required` | `optional`. "Not issued here" is the ABSENCE of the row, never a third value. */
   @Column({ name: 'requirement', type: 'varchar', length: 16 })
-  requirement: DocumentRequirement;
+  requirement: IdentityDocumentRequirement;
 
   /** Contexts the document is asked for: payroll, invoicing, registration. */
   @Column({ name: 'used_for', type: 'text', array: true, default: () => "'{}'" })
-  usedFor: DocumentContext[];
+  usedFor: IdentityDocumentUse[];
 
   /** Pre-selected in a form. Replaces the `DEFAULT 'CEDULA'` the enum carried. */
   @Column({ name: 'is_default', type: 'boolean', default: false })

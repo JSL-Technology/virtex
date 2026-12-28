@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { SubscriptionStanding } from '@virtex/shared/types';
 import type { Plan } from '../saas/entities/plan.entity';
-import { SAAS_CONFIG } from '../saas/saas.config';
-import { applyDunningWindow, type PlanChange, SubscriptionStanding } from '../saas/plan-change';
+import { processEnvironment } from '../config/environment';
+import { applyDunningWindow, type PlanChange } from '../saas/plan-change';
 import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 
@@ -124,7 +125,7 @@ export class BillingStateService {
     }
 
     const window = { gracePeriodEnd: subscription.gracePeriodEnd };
-    applyDunningWindow(window, snapshot.status, SAAS_CONFIG.GRACE_PERIOD_DAYS);
+    applyDunningWindow(window, snapshot.status, processEnvironment().get('SAAS_GRACE_PERIOD_DAYS'));
     await this.subscriptions.recordProviderState(manager, subscription, {
       externalSubscriptionId: snapshot.subscriptionId,
       externalCustomerId: snapshot.customerId ?? undefined,

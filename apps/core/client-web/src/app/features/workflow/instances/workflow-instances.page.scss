@@ -1,10 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
 @use 'assets/styles/design-system' as ds;
-
-:host {
-  display: block;
-  @include list.list-page;
-}
 
 .wfr__filters {
   display: flex;
@@ -13,30 +7,7 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.wfr__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  flex-basis: 100%;
-}
-
-.chip {
-  padding: 2px var(--space-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--surface-base);
-  color: var(--content-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  @include ds.focus-ring(2px);
-
-  &--active {
-    border-color: var(--accent-solid);
-    background: var(--accent-surface);
-    color: var(--accent-text);
-    font-weight: var(--font-semibold);
-  }
-}
+.wfr__status { flex-basis: 100%; }
 
 .wfr__range {
   display: flex;
@@ -70,13 +41,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-}
-
-.wfr__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .wfr__sub {

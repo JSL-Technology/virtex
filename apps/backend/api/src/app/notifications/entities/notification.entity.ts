@@ -1,3 +1,4 @@
+import type { DestinationType } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, Index } from 'typeorm';
@@ -18,6 +19,7 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, In
  */
 @Entity()
 @Index('IDX_notification_user_org_created', ['userId', 'organizationId', 'createdAt'])
+@Index('IDX_notification_org_destination', ['organizationId', 'destinationType', 'destinationId'])
 export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -55,7 +57,21 @@ export class Notification {
   @TenantOwned('FK_notification_organization')
   organization?: TenantRef;
 
-  /** Where the notice leads in the client — an app path such as `/approvals`. */
+  /**
+   * What the notice is about, by name and identifier: what the client opens (`Destination`), and
+   * how the bell finds every notice about a task that somebody has already answered.
+   */
+  @Column({ name: 'destination_type', type: 'varchar', length: 60, nullable: true })
+  destinationType: DestinationType | null;
+
+  @Column({ name: 'destination_id', type: 'varchar', length: 120, nullable: true })
+  destinationId: string | null;
+
+  /**
+   * The address, as the previous version of the product reads it. Written so that going back to it
+   * leaves nobody with a notice that opens nothing; never read here. The next version drops it, after
+   * naming what that version wrote meanwhile (`nameNoticeDestinations`, beside migration 1790240000000).
+   */
   @Column({ type: 'varchar', length: 300, nullable: true })
   link?: string | null;
 

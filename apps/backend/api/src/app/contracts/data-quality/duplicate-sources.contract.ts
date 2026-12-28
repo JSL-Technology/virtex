@@ -1,13 +1,5 @@
 import { Injectable } from '@nestjs/common';
-
-/**
- * The master records data-quality checks for duplicates, offered by the modules that own them.
- *
- * Customers belong to sales, suppliers to purchasing, products to inventory; the duplicate check
- * reads all three without importing any — each registers a source here, with the permissions that
- * guard reading and editing its records, exactly as datasets register for import and export.
- */
-export type DuplicateEntityType = 'CUSTOMER' | 'SUPPLIER' | 'PRODUCT';
+import type { RecordDestinationType, DuplicateEntityType, Permission } from '@virtex/shared/types';
 
 export interface DuplicateRecord {
   id: string;
@@ -23,13 +15,13 @@ export interface DuplicateRecord {
 export interface DuplicateSource {
   type: DuplicateEntityType;
   /** Needed to see this type's suggestions. */
-  viewPermission: string;
+  viewPermission: Permission;
   /** Needed to decide on them. */
-  editPermission: string;
+  editPermission: Permission;
   /** Active records, a page at a time, in a stable order. */
   records(organizationId: string, offset: number, limit: number): Promise<DuplicateRecord[]>;
-  /** The client route that opens one record. */
-  link(id: string): string;
+  /** What one of its records is, for the client to open it. */
+  readonly destination: RecordDestinationType;
 }
 
 @Injectable()

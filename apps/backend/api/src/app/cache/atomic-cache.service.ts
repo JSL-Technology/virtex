@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
 import { isDevLikeEnvironment } from '../config/environment';
 
@@ -46,7 +45,6 @@ export class AtomicCacheService implements OnApplicationBootstrap {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    private readonly configService: ConfigService,
   ) {}
 
   onApplicationBootstrap(): void {

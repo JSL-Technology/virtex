@@ -1,6 +1,6 @@
 ---
 title: Previsões de demanda e risco de ruptura
-route: /predictions
+opens: stock_forecast
 ---
 
 ## O que mostra

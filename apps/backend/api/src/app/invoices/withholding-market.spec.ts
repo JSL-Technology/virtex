@@ -1,5 +1,5 @@
+import { TaxpayerType } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
-import { TaxpayerType } from '../markets';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 
 /**

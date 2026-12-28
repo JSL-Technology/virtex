@@ -1,5 +1,5 @@
 
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { languageOfCountry } from '../markets';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -22,19 +22,15 @@ import { AccountNature, AccountType } from './enums/account-enums';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { AccountSegment } from './entities/account-segment.entity';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { AccountHistory } from './entities/account-history.entity';
 import { AccountSegmentDefinition } from './entities/account-segment-definition.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { toIsoDate } from '../common/dates';
 import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
-import { JournalEntryLineValuation } from '../journal-entries/entities/journal-entry-line-valuation.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
-import { likeTerm } from '../common/database/search-term';
 import {
   ACCOUNT_CATEGORIES_BY_TYPE,
   defaultInflationRestatement,
@@ -45,6 +41,7 @@ import {
   summaryAccountFxSettingsFit,
   type FxTreatment,
   type RestatableAccountFacts,
+  ActionType,
 } from '@virtex/shared/types';
 import { findCurrency } from '../currencies/currency-catalogue';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
@@ -510,45 +507,11 @@ export class ChartOfAccountsService {
     return savedAccount;
   }
 
-  /**
-   * El plan contable del inquilino, opcionalmente acotado.
-   *
-   * Ambos parámetros opcionales; omitirlos es lo de siempre. Existen para los selectores de cuenta
-   * —el asiento manual, el ajuste de auditoría, la factura de proveedor, el padre de una cuenta—,
-   * que se traían el plan entero: en una empresa real ronda las mil cuentas, cada una con sus
-   * relaciones cargadas, para enseñar diez filas.
-   *
-   * El NOMBRE es una columna `jsonb` con una traducción por idioma, así que se busca sobre su
-   * texto: buscar solo en el idioma del lector dejaría fuera la cuenta que alguien nombró en otro.
-   */
-  async findAllForOrg(
-    organizationId: string,
-    options: { search?: string; limit?: number } = {},
-  ): Promise<Account[]> {
-    const query = this.accountRepository
-      .createQueryBuilder('account')
-      .leftJoinAndSelect('account.parent', 'parent')
-      .leftJoinAndSelect('account.segments', 'segments')
-      .where('account.organizationId = :organizationId', { organizationId });
-
-    const term = likeTerm(options.search);
-    if (term) {
-      query.andWhere('(account.code ILIKE :term OR account.name::text ILIKE :term)', { term });
-    }
-
-    if (options.limit !== undefined && options.limit > 0) {
-      query.take(options.limit);
-    }
-
-    const accounts = await query.getMany();
-
-    accounts.forEach((acc) => {
-      if (acc.segments) {
-        acc.segments.sort((a, b) => a.order - b.order);
-      }
-    });
-
-    return accounts.sort((a, b) => a.code.localeCompare(b.code));
+  /** El plan contable del inquilino, por código, cada cuenta con su padre y sus segmentos. */
+  async findAllForOrg(organizationId: string): Promise<Account[]> {
+    const accounts = await this.accountRepository.find({ where: { organizationId }, relations: ['parent', 'segments'], order: { code: 'ASC' } });
+    for (const account of accounts) account.segments?.sort((a, b) => a.order - b.order);
+    return accounts;
   }
 
   async findOne(id: string, organizationId: string): Promise<Account> {
@@ -883,8 +846,6 @@ export class ChartOfAccountsService {
       messageParams: { source: preview.source.code, destination: preview.destination.code },
     };
   }
-
-
 
 
   async blockForPosting(

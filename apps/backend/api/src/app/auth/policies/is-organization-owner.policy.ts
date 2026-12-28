@@ -4,9 +4,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IPolicy } from '../../security/guards/permissions.guard';
 import { AuthenticatedRequest, hasPermission } from '@virtex/shared/util-auth';
+import { RoleEnum } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
-import { RoleEnum } from '../../roles/enums/role.enum';
 import { PERMISSIONS } from '../../shared/permissions';
 
 /**

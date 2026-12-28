@@ -1,34 +1,37 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { FormatService } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 import { AuthService } from './auth.service';
 import { firstValueFrom, timeout } from 'rxjs';
 import { PosApiService, PosSale, PosSaleReturn, ShiftReport } from './pos-api.service';
-import { PrinterService } from './printer.service';
+import { DevicesService } from '../devices/devices.service';
 import {
   PrintFormat,
   ReceiptHeader,
-  receiptHtml,
-  returnReceiptHtml,
-  shiftReportHtml,
+  receiptDocument,
+  returnReceiptDocument,
+  shiftReportDocument,
 } from '../domain/receipt';
 import { TillStore } from '../state/till.store';
 
-/** Tickets and shift reports, worded in the tenant's language and printed. */
+/**
+ * Tickets and shift reports, worded in the tenant's language and printed — through the browser's
+ * dialog, or straight to the receipt printer in ESC/POS (V6, `DevicesService`). With `openDrawer`,
+ * a drawer wired to the printer opens with the ticket: a cash sale or a cash refund.
+ */
 @Injectable({ providedIn: 'root' })
 export class DocumentsService {
-  private readonly printer = inject(PrinterService);
+  private readonly devices = inject(DevicesService);
   private readonly translate = inject(TranslateService);
   private readonly format = inject(FormatService);
+  private readonly locale = inject(LocaleStore);
   private readonly auth = inject(AuthService);
   private readonly till = inject(TillStore);
   private readonly api = inject(PosApiService);
 
-  async printReceipt(sale: PosSale): Promise<void> {
+  async printReceipt(sale: PosSale, options: { openDrawer?: boolean } = {}): Promise<void> {
     const printed = await this.withCurrentStamp(sale);
-    return this.printer.print(
-      receiptHtml(printed, this.header(), this.printFormat()),
-    );
+    return this.devices.print(receiptDocument(printed, this.header(), this.printFormat()), options);
   }
 
   /**
@@ -53,7 +56,7 @@ export class DocumentsService {
    * A return's slip, with its credit note's verification as it stands now: one printed before the
    * note was sealed is reread once; a failed reread prints what is at hand.
    */
-  async printReturn(saleReturn: PosSaleReturn, sale: PosSale): Promise<void> {
+  async printReturn(saleReturn: PosSaleReturn, sale: PosSale, options: { openDrawer?: boolean } = {}): Promise<void> {
     let printed = saleReturn;
     if (saleReturn.fiscalNumber && saleReturn.fiscalStamp !== null && !saleReturn.fiscalStamp?.securityCode) {
       try {
@@ -63,13 +66,11 @@ export class DocumentsService {
         printed = saleReturn;
       }
     }
-    return this.printer.print(returnReceiptHtml(printed, sale, this.header(), this.printFormat()));
+    return this.devices.print(returnReceiptDocument(printed, sale, this.header(), this.printFormat()), options);
   }
 
   printReport(report: ShiftReport): Promise<void> {
-    return this.printer.print(
-      shiftReportHtml(report, this.header(), this.printFormat()),
-    );
+    return this.devices.print(shiftReportDocument(report, this.header(), this.printFormat()));
   }
 
   private header(): ReceiptHeader {
@@ -86,8 +87,9 @@ export class DocumentsService {
     return {
       t: (key, params) => this.translate.instant(key, params),
       money: (value) => this.format.money(value, currency),
+      currency,
       dateTime: (value) => this.format.date(value, 'dateTime'),
-      lang: this.translate.getCurrentLang() || 'es',
+      lang: this.locale.language(),
     };
   }
 }

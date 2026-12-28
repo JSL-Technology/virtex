@@ -1,4 +1,5 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /**
  * The reason a bill is being annulled.
@@ -23,7 +24,7 @@ export class VoidVendorBillDto {
    * during the close, before the month is locked, belongs in the month it corrects, so the date is
    * the caller's to state.
    */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   reversalDate?: string;
 }

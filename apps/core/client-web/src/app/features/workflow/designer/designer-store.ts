@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { WorkflowApprovalOutcome, WorkflowNodeTypeValue, WorkflowVariable, defaultWorkflowOutcomes } from '@virtex/shared/types';
 import {
   WorkflowActionCatalogueItem,
   WorkflowGraph,
@@ -6,11 +7,10 @@ import {
   WorkflowGraphGroup,
   WorkflowGraphNode,
   WorkflowGraphSettings,
-  WorkflowNodeType,
   WorkflowPoint,
   WorkflowTrigger,
-  WorkflowVariable,
 } from '../data/workflow.service';
+import { withPlaces } from '../data/workflow-placement';
 
 /** Everything the author can change, as one immutable value — what undo and redo move between. */
 export interface DesignerDocument {
@@ -79,7 +79,7 @@ export function outcomesOf(node: WorkflowGraphNode | undefined, actions: readonl
   if (!node) return [];
   if (node.type === 'task' || node.type === 'approval') {
     const own = node.config?.outcomes?.filter(Boolean) ?? [];
-    return own.length ? own : node.type === 'approval' ? ['approve', 'reject'] : ['done'];
+    return own.length ? own : defaultWorkflowOutcomes(node.type);
   }
   if (node.type === 'action') return [...(actions.find((a) => a.key === node.config?.action)?.outcomes ?? [])];
   return [];
@@ -253,7 +253,7 @@ export class DesignerStore {
 
   // ── Nodes ──────────────────────────────────────────────────────────────────
 
-  addNode(type: WorkflowNodeType, position: WorkflowPoint, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode {
+  addNode(type: WorkflowNodeTypeValue, position: WorkflowPoint, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode {
     const node: WorkflowGraphNode = {
       id: newId(),
       type,
@@ -270,7 +270,7 @@ export class DesignerStore {
    * Insert a node on an existing connection: `a → b` becomes `a → new → b`, keeping the original
    * connection's routing (outcome, condition, default) on the first half.
    */
-  insertOnEdge(edgeId: string, type: WorkflowNodeType, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode | null {
+  insertOnEdge(edgeId: string, type: WorkflowNodeTypeValue, preset: Partial<WorkflowGraphNode> = {}): WorkflowGraphNode | null {
     const edge = this.edges().find((e) => e.id === edgeId);
     if (!edge) return null;
     const from = this.nodeById().get(edge.from);
@@ -553,12 +553,12 @@ export class DesignerStore {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-export function defaultConfig(type: WorkflowNodeType): NonNullable<WorkflowGraphNode['config']> {
+export function defaultConfig(type: WorkflowNodeTypeValue): NonNullable<WorkflowGraphNode['config']> {
   switch (type) {
     case 'approval':
-      return { outcomes: ['approve', 'reject'], commentRequiredFor: ['reject'], dueInHours: 48 };
+      return { outcomes: defaultWorkflowOutcomes(type), commentRequiredFor: [WorkflowApprovalOutcome.REJECT], dueInHours: 48 };
     case 'task':
-      return { outcomes: ['done'], dueInHours: 72 };
+      return { outcomes: defaultWorkflowOutcomes(type), dueInHours: 72 };
     case 'timer':
       return { timerMinutes: 60 };
     default:
@@ -600,10 +600,7 @@ function clean<T extends object>(value: T): T {
 function normalize(doc: DesignerDocument): DesignerDocument {
   return {
     ...doc,
-    nodes: (doc.nodes ?? []).map((node, index) => ({
-      ...node,
-      position: node.position ?? { x: 80 + (index % 4) * 280, y: 80 + Math.floor(index / 4) * 160 },
-    })),
+    nodes: withPlaces(doc.nodes ?? []),
     edges: doc.edges ?? [],
     groups: doc.groups ?? [],
     variables: doc.variables ?? [],

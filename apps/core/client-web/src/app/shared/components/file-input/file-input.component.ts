@@ -11,13 +11,14 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
  */
 @Component({
   selector: 'vx-file-input',
+  host: { class: 'vx-control' },
   standalone: true,
   imports: [TranslateModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <label class="vx-file" [class.vx-file--disabled]="disabled()">
       <input
-        class="vx-file__native"
+        class="sr-only"
         type="file"
         [attr.id]="inputId() || null"
         [attr.accept]="accept() || null"
@@ -31,9 +32,7 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
   styles: [`
     .vx-file { display: inline-flex; align-items: center; gap: var(--space-3); cursor: pointer; max-width: 100%; }
     .vx-file--disabled { cursor: not-allowed; opacity: .6; }
-    .vx-file__native { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .vx-file__button { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: var(--space-1) var(--space-3); background: var(--bg-card); color: var(--text-primary); font-size: var(--text-sm); white-space: nowrap; }
-    .vx-file:focus-within .vx-file__button { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
     .vx-file__name { font-size: var(--text-sm); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   `],
 })

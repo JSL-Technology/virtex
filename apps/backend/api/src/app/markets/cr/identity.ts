@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { ChecksumAlgorithm, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Costa Rica: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,13 +8,13 @@ import { numericOnly } from '../kit/check-digits';
 
 /** Costa Rica — cédula jurídica (10) / física (9); structural only. */
 export function isValidCostaRicanId(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   return digits !== null && digits.length >= 9 && digits.length <= 12;
 }
 
 /** The cédula jurídica is 10 digits, the física 9: one structural rule, two lengths. */
 const costaRicanOfLength = (length: number): ChecksumAlgorithm =>
-  (value) => (numericOnly(value) ?? '').length === length && isValidCostaRicanId(value);
+  (value) => (digitsOf(value) ?? '').length === length && isValidCostaRicanId(value);
 
 const DOCUMENTS: readonly MarketIdentityDocument[] = [
   {

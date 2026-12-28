@@ -167,7 +167,3 @@
   font-size: var(--text-xs);
   color: var(--content-tertiary);
 }
-
-.sr-only {
-  @include ds.visually-hidden;
-}

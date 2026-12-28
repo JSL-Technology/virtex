@@ -1,3 +1,5 @@
+import { firstDayOf, isIsoMonth, lastDayOf, monthOfDate, shiftMonth, zonedDate } from '@virtex/shared/formats';
+import type { Permission } from '@virtex/shared/types';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { CopilotToolContext, CopilotToolRegistry, toolAllowed } from '../../contracts/copilot/copilot-tools.contract';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
@@ -10,14 +12,8 @@ const MAX_FACT_CHARS = 14_000;
 
 /** `2026-09` → its first and last day, and the month before it. */
 export function monthBounds(period: string): { start: string; end: string; previous: string } {
-  const match = /^(\d{4})-(\d{2})$/.exec(period);
-  if (!match) throw new Error(`Invalid report period "${period}"`);
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const prev = month === 1 ? `${year - 1}-12` : `${year}-${pad(month - 1)}`;
-  return { start: `${period}-01`, end: `${period}-${pad(last)}`, previous: prev };
+  if (!isIsoMonth(period)) throw new Error(`Invalid report period "${period}"`);
+  return { start: firstDayOf(period), end: lastDayOf(period), previous: shiftMonth(period, -1) };
 }
 
 /**
@@ -28,8 +24,7 @@ export function monthBounds(period: string): { start: string; end: string; previ
  * request reads the company's own calendar instead (`ReportsService.lastEndedMonth`).
  */
 export function previousMonth(today: Date = new Date()): string {
-  const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  return shiftMonth(monthOfDate(zonedDate('UTC', today)), -1);
 }
 
 interface FactSource {
@@ -57,7 +52,7 @@ interface FactSource {
 export class ManagerReportBuilder implements ReportBuilder, OnModuleInit {
   readonly kind = 'MANAGER_MONTHLY' as const;
   readonly requestedAudience = 'REQUESTER' as const;
-  readonly basePermissions: readonly string[] = [];
+  readonly basePermissions: readonly Permission[] = [];
   private readonly logger = new Logger(ManagerReportBuilder.name);
 
   static readonly SOURCES: FactSource[] = [
@@ -101,7 +96,7 @@ export class ManagerReportBuilder implements ReportBuilder, OnModuleInit {
         ? { id: access.userId, organizationId, permissions: access.permissions, language: report.language, branches: access.branches }
         : { id: '', organizationId, permissions: [], language: report.language, branches: null },
     };
-    const required = new Set<string>();
+    const required = new Set<Permission>();
 
     const facts: Record<string, unknown> = { period, periodStart: bounds.start, periodEnd: bounds.end, previousPeriod: bounds.previous };
     const unavailable: string[] = [];

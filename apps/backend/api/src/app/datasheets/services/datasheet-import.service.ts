@@ -2,8 +2,9 @@ import { hasPermission } from '@virtex/shared/util-auth';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { InvoiceStatus, type Permission } from '@virtex/shared/types';
 import { Product } from '../../inventory/entities/product.entity';
-import { Invoice, InvoiceStatus } from '../../invoices/entities/invoice.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { VendorBill } from '../../accounts-payable/entities/vendor-bill.entity';
 import { AuthenticatedUser } from '../../security/principal';
@@ -15,7 +16,7 @@ import { Page, resolvePaging, toPage } from '../../common/pagination';
 interface DatasetDefinition {
   module: string;
   set: string;
-  permission: string;
+  permission: Permission;
   /** Column keys the caller may request, and the entity property each maps to. */
   columns: Record<string, string>;
   load: (organizationId: string, take: number, skip: number) => Promise<[unknown[], number]>;
@@ -229,7 +230,7 @@ export class DatasheetImportService {
    * disagreed with `PermissionsGuard` twice over: it ignored wildcards (`'*'`, `'datasheets:*'`),
    * and the principal's roles did not carry permissions at all, so it answered "no" to everyone.
    */
-  private holds(user: AuthenticatedUser, permission: string): boolean {
+  private holds(user: AuthenticatedUser, permission: Permission): boolean {
     return hasPermission(user.permissions ?? [], [permission]);
   }
 }

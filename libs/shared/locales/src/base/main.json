@@ -64,6 +64,11 @@
     "en": "{{count}} pending invitations",
     "pt": "{{count}} convites pendentes"
   },
+  "main.company_switcher.pending_invitations_count_one": {
+    "es": "Una invitación pendiente",
+    "en": "One pending invitation",
+    "pt": "Um convite pendente"
+  },
   "main.company_switcher.switch_failed": {
     "es": "No se pudo cambiar de empresa.",
     "en": "The company could not be switched.",
@@ -83,6 +88,16 @@
     "es": "Resolver ahora",
     "en": "Resolve now",
     "pt": "Resolver agora"
+  },
+  "main.search_failed": {
+    "es": "No se pudo buscar",
+    "en": "The search could not be done",
+    "pt": "Não foi possível buscar"
+  },
+  "main.search_failed_help": {
+    "es": "Vuelve a intentarlo en un momento.",
+    "en": "Try again in a moment.",
+    "pt": "Tente novamente em instantes."
   },
   "main.search_results": {
     "es": "Resultados de la búsqueda",

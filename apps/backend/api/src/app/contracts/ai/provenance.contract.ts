@@ -1,20 +1,6 @@
 import { EntityManager } from 'typeorm';
-
-/**
- * Where a record came from, when the AI had a hand in it (H-M7).
- *
- * An auditor looking at an invoice, a purchase order or a supplier bill can tell whether a person
- * typed it, the assistant drafted it, an agent raised it or it was read from a document — and, for
- * a read document, which fields were kept as the AI read them and which a person corrected. That
- * last list is also the honest measure of how well the reading works.
- *
- * Any module that creates a record with the AI's help writes here; the AI module owns the table
- * (`ai_record_provenance`) and serves it. A plain function over the caller's `EntityManager`, so the
- * row commits with the record it describes or rolls back with it.
- */
-export type AiProvenanceSource = 'AI_COPILOT' | 'AI_CAPTURE' | 'AI_AGENT' | 'AI_RECONCILIATION' | 'AI_MAIL' | 'AI_MCP';
-
-export const AI_PROVENANCE_SOURCES: readonly AiProvenanceSource[] = ['AI_COPILOT', 'AI_CAPTURE', 'AI_AGENT', 'AI_RECONCILIATION', 'AI_MAIL', 'AI_MCP'];
+import { isDecimalText, leadingIsoDate, zonedDate } from '@virtex/shared/formats';
+import type { AiProvenanceSource } from '@virtex/shared/types';
 
 export interface AiProvenanceFields {
   /** Saved exactly as the AI read or proposed them. */
@@ -109,12 +95,12 @@ export function compareFields(suggested: Record<string, unknown>, saved: Record<
 function sameValue(a: unknown, b: unknown): boolean {
   if (b === null || b === undefined || b === '') return false;
   const numA = typeof a === 'number' ? a : null;
-  const numB = typeof b === 'number' ? b : typeof b === 'string' && /^-?\d+(\.\d+)?$/.test(b.trim()) ? Number(b) : null;
+  const numB = typeof b === 'number' ? b : typeof b === 'string' && isDecimalText(b.trim()) ? Number(b) : null;
   if (numA !== null && numB !== null) return Math.abs(numA - numB) < 0.005;
   const text = (value: unknown) => {
-    if (value instanceof Date) return value.toISOString().slice(0, 10);
+    if (value instanceof Date) return zonedDate('UTC', value);
     const raw = String(value).trim();
-    return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw.toUpperCase().replace(/[\s-]/g, '');
+    return leadingIsoDate(raw) ?? raw.toUpperCase().replace(/[\s-]/g, '');
   };
   return text(a) === text(b);
 }

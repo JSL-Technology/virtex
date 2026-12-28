@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, ElementRe
 import { CommonModule } from '@angular/common';
 
 import {
+  type LucideIconData,
   LucideAngularModule,
   Folder,
   File as FileIcon,
@@ -16,18 +17,21 @@ import {
 } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import type { DocumentTemplateTypeValue } from '@virtex/shared/types';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
-import { DocumentNode, DocumentsService, DocumentTemplateType } from '../data/documents.service';
+import { DocumentNode, DocumentsService } from '../data/documents.service';
 import { saveFile } from '../../../core/files/browser-files';
+import { AuthService } from '../../../core/services/auth';
 
 /** What a file can be marked as. `NONE` means an ordinary file. */
-const TEMPLATE_TYPES: readonly DocumentTemplateType[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
+const TEMPLATE_TYPES: readonly DocumentTemplateTypeValue[] = ['INVOICE', 'QUOTE', 'EMAIL', 'CONTRACT', 'OTHER'];
 
 /** The two ways of reading the repository: by folder, or the files marked as templates. */
 export type RepositoryView = 'files' | 'templates';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The tenant's document repository.
@@ -62,7 +66,16 @@ export class RepositoryPage {
   readonly table = sortable(() => this.files(), { size: (item) => (item.kind === 'FOLDER' ? null : Number(item.fileSize)) });
   private readonly documents = inject(DocumentsService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
+  private readonly auth = inject(AuthService);
+
+  /**
+   * Whether this seat may change the library — upload, retag, rename, delete — which the API
+   * guards with `documents:manage`. A reader (`documents:view` alone) was offered every one of
+   * those actions and each ended in a 403 (audit 2026-12-21, H-02). Buttons ask the same through
+   * `appRequires`; this is for the type column, which a reader still reads, as text.
+   */
+  protected readonly canManage = computed(() => this.auth.hasPermissions(['documents:manage']));
 
   protected readonly FolderIcon = Folder;
   protected readonly UploadIcon = Upload;
@@ -76,17 +89,24 @@ export class RepositoryPage {
   /** By folder, or every file marked as a template wherever it is filed. */
   readonly view = signal<RepositoryView>('files');
   /** In the templates view, narrow to one kind; null shows all of them. */
-  readonly templateFilter = signal<DocumentTemplateType | null>(null);
+  readonly templateFilter = signal<DocumentTemplateTypeValue | null>(null);
   /** What an upload made from the templates view is marked as. */
-  readonly uploadType = signal<DocumentTemplateType>('INVOICE');
+  readonly uploadType = signal<DocumentTemplateTypeValue>('INVOICE');
   readonly inTemplates = computed(() => this.view() === 'templates');
 
   /** Where we are. Null is the root. */
   readonly currentFolderId = signal<string | null>(null);
-  readonly breadcrumb = signal<DocumentNode[]>([]);
-  readonly items = signal<DocumentNode[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  /** The folder on screen: the templates view is of the whole library. */
+  private readonly folder = computed(() => (this.inTemplates() ? null : this.currentFolderId()));
+  private readonly trailRead = refreshable(() => this.documents.breadcrumb(this.folder()!));
+  readonly breadcrumb = computed<DocumentNode[]>(() => this.trailRead.value() ?? []);
+  protected readonly listRead = refreshable(() => {
+    const search = this.search() || undefined;
+    if (!this.inTemplates()) return this.documents.list({ parentId: this.currentFolderId(), search });
+    const type = this.templateFilter();
+    return this.documents.list(type ? { templateType: type, search } : { templatesOnly: true, search });
+  });
+  readonly items = computed<DocumentNode[]>(() => this.listRead.value()?.rows ?? []);
   readonly busy = signal(false);
 
   /**
@@ -106,6 +126,9 @@ export class RepositoryPage {
   readonly atRoot = computed(() => this.currentFolderId() === null);
 
   constructor() {
+    // The name field takes the focus when its row opens: the person just asked to type a name.
+    effect(() => this.folderInput()?.nativeElement.focus());
+
     this.reload();
   }
 
@@ -145,13 +168,18 @@ export class RepositoryPage {
     this.reload();
   }
 
-  filterTemplates(type: DocumentTemplateType | ''): void {
+  filterTemplates(type: DocumentTemplateTypeValue | ''): void {
     this.templateFilter.set(type === '' ? null : type);
     this.reload();
   }
 
+  /** The catalogue key of a file's type, as the reader sees it when the column is not editable. */
+  protected templateTypeKey(node: DocumentNode): string {
+    return node.templateType === 'NONE' ? 'documents.repository.not_a_template' : `documents.templates.type.${node.templateType}`;
+  }
+
   /** Marks a file as a template of some kind, or (`NONE`) as an ordinary file again. */
-  retag(node: DocumentNode, templateType: DocumentTemplateType): void {
+  retag(node: DocumentNode, templateType: DocumentTemplateTypeValue): void {
     if (node.kind !== 'FILE' || node.templateType === templateType) return;
     this.busy.set(true);
     this.documents.update(node.id, { templateType }).subscribe({
@@ -162,9 +190,7 @@ export class RepositoryPage {
 
   // ── Actions ────────────────────────────────────────────────────────────────
 
-  /** The name field, focused when the row opens: the user just asked to type a name. */
   private readonly folderInput = viewChild<ElementRef<HTMLInputElement>>('folderInput');
-  private readonly focusFolderInput = effect(() => this.folderInput()?.nativeElement.focus());
 
   /** What the new folder will be called, as typed. The row stays open until the server agrees. */
   readonly folderName = signal('');
@@ -197,8 +223,8 @@ export class RepositoryPage {
     if (!file) return;
 
     this.busy.set(true);
-    // From the templates view the file is filed at the root and marked; from a folder it is filed
-    // there, unmarked, exactly as before.
+    // From the templates view the file is marked, and the server files it in the root «Plantillas»
+    // folder (`DocumentsService.templatesFolder`); from a folder it is filed there, unmarked.
     const options = this.inTemplates()
       ? { parentId: null, templateType: this.uploadType() }
       : { parentId: this.currentFolderId() };
@@ -237,19 +263,12 @@ export class RepositoryPage {
   }
 
   async remove(node: DocumentNode): Promise<void> {
-    // A folder takes everything under it, so the confirmation says which it is.
-    const dialogKey = node.kind === 'FOLDER' ? 'dialog.delete_folder' : 'dialog.delete_document';
-    const confirmed = await this.dialog.confirm({
-      title: `${dialogKey}.TITLE`,
-      message: `${dialogKey}.MESSAGE`,
-      messageParams: { name: node.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    // A folder takes everything under it, so the question says which it is.
+    const consent = await this.consequences.ask('delete_file', { name: node.name }, node.kind === 'FOLDER' ? 'folder' : undefined);
+    if (!consent) return;
 
     this.busy.set(true);
-    this.documents.remove(node.id).subscribe({
+    this.documents.remove(node.id, consent).subscribe({
       next: () => { this.busy.set(false); this.reload(); },
       error: (error) => this.fail(error),
     });
@@ -257,7 +276,7 @@ export class RepositoryPage {
 
   // ── Presentation ───────────────────────────────────────────────────────────
 
-  iconFor(node: DocumentNode): unknown {
+  iconFor(node: DocumentNode): LucideIconData {
     if (node.kind === 'FOLDER') return Folder;
     const mime = node.mimeType ?? '';
     if (mime.startsWith('image/')) return ImageIcon;
@@ -286,40 +305,9 @@ export class RepositoryPage {
   // ── Helpers ────────────────────────────────────────────────────────────────
 
   private reload(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-
-    const query = this.inTemplates()
-      ? {
-          // One or the other: the server reads `templatesOnly` as «any kind but NONE», which would
-          // override a specific kind if both were sent.
-          ...(this.templateFilter() ? { templateType: this.templateFilter() as DocumentTemplateType } : { templatesOnly: true }),
-          search: this.search() || undefined,
-        }
-      : { parentId: this.currentFolderId(), search: this.search() || undefined };
-    this.documents
-      .list(query)
-      .subscribe({
-        next: (page) => {
-          this.items.set(page.rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.items.set([]);
-          this.loading.set(false);
-          this.failed.set(true);
-        },
-      });
-
-    const folderId = this.inTemplates() ? null : this.currentFolderId();
-    if (folderId) {
-      this.documents.breadcrumb(folderId).subscribe({
-        next: (trail) => this.breadcrumb.set(trail),
-        error: () => this.breadcrumb.set([]),
-      });
-    } else {
-      this.breadcrumb.set([]);
-    }
+    this.listRead.load();
+    if (this.folder()) this.trailRead.load();
+    else this.trailRead.clear();
   }
 
   private fail(error: unknown): void {

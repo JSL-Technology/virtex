@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, map, startWith } from 'rxjs';
-import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
+import { startWith } from 'rxjs';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { DEPRECIATION_CONVENTIONS, type DepreciationConvention, type LocalizedName } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
@@ -12,15 +12,6 @@ import { VxNameTranslationsComponent } from '../../../shared/components/name-tra
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import {
-  accumulatedDepreciationAccounts,
-  depreciationExpenseAccounts,
-  disposalResultAccounts,
-  fixedAssetCostAccounts,
-  revaluationSurplusAccounts,
-} from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import {
   DEPRECIATION_METHODS,
   DepreciationMethod,
@@ -37,6 +28,7 @@ import {
   asPercent,
   asRate,
 } from '../data/fixed-assets.service';
+import { Choices } from '../../../shared/choices';
 
 /** What a category code may hold: the server's rule, said before the save. */
 const CODE_PATTERN = /^\s*[A-Za-z0-9][A-Za-z0-9_.-]*\s*$/;
@@ -55,15 +47,12 @@ const CODE_PATTERN = /^\s*[A-Za-z0-9][A-Za-z0-9_.-]*\s*$/;
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxNameTranslationsComponent],
   templateUrl: './fixed-asset-category-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetCategoryFormPage implements OnInit {
-  protected readonly locale = inject(LocaleStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -132,21 +121,12 @@ export class FixedAssetCategoryFormPage implements OnInit {
   /** The market's entry for the tax category chosen: its legal basis is said beside it. */
   readonly taxEntry = computed(() => this.catalogue()?.categories.find((entry) => entry.code === this.taxCode()) ?? null);
 
-  protected readonly searchCostAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => fixedAssetCostAccounts(list ?? [])));
-  protected readonly searchAccumulatedAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => accumulatedDepreciationAccounts(list ?? [])));
-  protected readonly searchExpenseAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => depreciationExpenseAccounts(list ?? [])));
-  protected readonly searchGainAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'gain')));
-  protected readonly searchLossAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'loss')));
-  protected readonly searchSurplusAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => revaluationSurplusAccounts(list ?? [])));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly costAccounts = inject(Choices).accounts('asset_cost');
+  protected readonly accumulatedAccounts = inject(Choices).accounts('asset_accumulated_depreciation');
+  protected readonly expenseAccounts = inject(Choices).accounts('asset_depreciation_expense');
+  protected readonly gainAccounts = inject(Choices).accounts('asset_gain');
+  protected readonly lossAccounts = inject(Choices).accounts('asset_loss');
+  protected readonly surplusAccounts = inject(Choices).accounts('asset_revaluation_surplus');
 
   ngOnInit(): void {
     this.assets.taxCategories().subscribe({

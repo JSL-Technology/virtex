@@ -9,6 +9,11 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "approvals.blocked.answered_on_the_step": {
+    "es": "Este paso tiene sus propias respuestas o pide algún dato: ábrelo para responder.",
+    "en": "This step has its own answers or asks for some data: open it to respond.",
+    "pt": "Esta etapa tem suas próprias respostas ou pede algum dado: abra-a para responder."
+  },
   "approvals.blocked.not_your_step": {
     "es": "Este paso le corresponde a otro rol.",
     "en": "This step belongs to another role.",
@@ -74,20 +79,10 @@
     "en": "You cannot decide this request.",
     "pt": "Você não pode decidir esta solicitação."
   },
-  "approvals.reason_rejection": {
-    "es": "Motivo del rechazo",
-    "en": "Reason for rejection",
-    "pt": "Motivo da rejeição"
-  },
   "approvals.reject": {
     "es": "Rechazar",
     "en": "Reject",
     "pt": "Rejeitar"
-  },
-  "approvals.rejection_with_no_reason_not_decision": {
-    "es": "Un rechazo sin motivo no es una decisión: quien lo reciba no sabrá qué corregir.",
-    "en": "A rejection with no reason is not a decision: whoever receives it will not know what to fix.",
-    "pt": "Uma rejeição sem motivo não é uma decisão: quem a receber não saberá o que corrigir."
   },
   "approvals.request_approved": {
     "es": "Solicitud aprobada.",

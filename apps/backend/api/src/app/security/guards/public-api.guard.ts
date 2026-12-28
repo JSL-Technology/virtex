@@ -5,6 +5,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { isPublicApiRoute } from '../decorators/public-api.decorator';
 import { API_KEY_PREFIX, ApiKeyAuthenticator } from '../ports/api-key-authenticator.port';
 import type { AuthenticatedUser } from '../principal';
+import { bearerToken } from '../../common/http/bearer-token';
 
 interface KeyedRequest {
   user?: AuthenticatedUser;
@@ -52,7 +53,6 @@ export class PublicApiGuard implements CanActivate {
 
 /** The API key of an `Authorization: Bearer` header; null when it carries none, or another kind of token. */
 function presentedApiKey(headers: KeyedRequest['headers']): string | null {
-  const header = headers['authorization'];
-  const token = /^Bearer\s+(\S+)$/i.exec(typeof header === 'string' ? header : '')?.[1];
+  const token = bearerToken(headers['authorization']);
   return token?.startsWith(API_KEY_PREFIX) ? token : null;
 }

@@ -1,8 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
-
 :host {
-  @include list.list-page;
-
   .path-breadcrumbs {
     display: inline-flex;
     align-items: center;
@@ -11,18 +7,12 @@
     color: var(--content-secondary);
   }
 
-  .name-cell {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
   //  El icono dice el tipo de archivo antes de leer la extensión.
   .folder { color: var(--warning-text); }
   .pdf { color: var(--error-text); }
   .spreadsheet { color: var(--success-text); }
   .image { color: var(--info-text); }
-  .document { color: var(--accent-solid); }
+  .document { color: var(--accent-text); }
 
   //  El disparador de subida es un <label> que envuelve un <input type="file">: el selector solo
   //  lo abre un input real, y dar estilo al propio input no es portable entre navegadores.
@@ -45,15 +35,6 @@
   }
 
   .path-sep { color: var(--content-tertiary); }
-
-  .is-clickable { cursor: pointer; }
-  .is-clickable:hover { background: var(--surface-hover); }
-
-  .row-actions {
-    display: flex;
-    gap: var(--space-1);
-    justify-content: flex-end;
-  }
 
   .new-folder {
     display: flex;
@@ -79,43 +60,9 @@
     color: var(--content-secondary);
   }
 
-  .tag {
-    padding: 0.1rem 0.4rem;
-    border-radius: var(--radius-sm);
-    background: var(--surface-sunken, var(--bg-tertiary));
-    font-size: var(--text-xs);
-    color: var(--content-secondary);
-  }
-
   //  El icono dice el tipo antes de leer la extensión.
   .FOLDER { color: var(--warning-text); }
   .FILE { color: var(--content-secondary); }
-
-  //  «Archivos | Plantillas»: two readings of the same library.
-  .view-switch {
-    display: inline-flex;
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-  }
-
-  .view-switch__item {
-    padding: var(--space-1) var(--space-3);
-    background: transparent;
-    border: 0;
-    color: var(--content-secondary);
-    font: inherit;
-    font-size: var(--text-sm);
-    cursor: pointer;
-
-    &.is-active {
-      background: var(--surface-sunken);
-      color: var(--content-primary);
-      font-weight: var(--font-semibold);
-    }
-
-    &:focus-visible { box-shadow: var(--focus-shadow); }
-  }
 
   .template-filters {
     display: inline-flex;

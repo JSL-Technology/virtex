@@ -18,7 +18,7 @@ import { Dimension, DimensionValue, DimensionsService, valueLabel, valueTree } f
         @for (dimension of dimensions(); track dimension.id) {
           <label class="dimension-tags__field">
             <span>{{ dimension.name }}</span>
-            <select [value]="tags()[dimension.name] ?? ''" [disabled]="disabled()"
+            <select [value]="tags()[dimension.name] || ''" [disabled]="disabled()"
                     (change)="set(dimension.name, $any($event.target).value)">
               <option value="">—</option>
               @for (option of options(dimension); track option.value.value) {

@@ -1,19 +1,6 @@
-@use 'fiscal-ui';
-
-:host {
-  display: block;
-}
+:host { display: block; }
 
 .unused {
-  &__limitation {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--warning-border);
-    border-radius: var(--radius-md);
-    background: var(--warning-surface);
-    font-size: var(--text-sm);
-  }
-
   // A stretch is read as its two ends: they never break in the middle of a number.
   &__numbers {
     font-variant-numeric: tabular-nums;
@@ -34,34 +21,7 @@
     overflow-wrap: anywhere;
   }
 
-  &__actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2) var(--space-4);
-  }
-
-  &__confirm {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-
-    p {
-      margin: 0;
-    }
-  }
-
   &__summary {
     font-weight: var(--font-semibold);
-  }
-
-  &__understood {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-
-    input {
-      margin-top: 3px;
-    }
   }
 }

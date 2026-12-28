@@ -3,8 +3,8 @@ import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, X } from 'lucide-angular';
+import { WorkflowInstanceScope, WorkflowInstanceStatus, WorkflowInstanceStatusValue, isOneOf } from '@virtex/shared/types';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { DateRangeValue, VxDateRangeComponent, orderedRange } from '../../../shared/components/date';
 import { currentStepsText, runFailureText } from '../data/workflow-labels';
@@ -12,15 +12,11 @@ import { VX_UI } from '../../../shared/components';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { instanceStatusKey, instanceStatusTone } from '../data/workflow-labels';
-import {
-  ListInstancesFilter,
-  WorkflowDefinitionSummary,
-  WorkflowInstance,
-  WorkflowInstanceStatus,
-  WorkflowService,
-} from '../data/workflow.service';
+import { WorkflowInstance, WorkflowService } from '../data/workflow.service';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
-const STATUSES: WorkflowInstanceStatus[] = ['RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
@@ -35,7 +31,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'app-workflow-instances-page',
   standalone: true,
-  imports: [TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
+  imports: [VxEmptyStateComponent, RecordLinkDirective, TranslateModule, LucideAngularModule, RouterLink, RowLinkDirective, ...FORMAT_PIPES, ...VX_UI, ListShellComponent, VxDateRangeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './workflow-instances.page.scss',
   template: `
@@ -43,22 +39,20 @@ const SEARCH_DEBOUNCE_MS = 300;
       titleKey="workflow_engine.nav.instances"
       subtitleKey="workflow_engine.instances.subtitle"
       [count]="total()"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="runsRead"
       [empty]="items().length === 0"
       [searchable]="true"
       searchPlaceholderKey="workflow_engine.instances.search"
       [search]="query()"
       (searchChange)="onSearch($event)"
-      (reload)="load()"
     >
       <div listFilters class="wfr__filters">
-        <div class="wfr__chips" role="group" [attr.aria-label]="'workflow_engine.instances.filter_status' | translate">
-          <button type="button" class="chip" [class.chip--active]="!status()" [attr.aria-pressed]="!status()" (click)="setStatus('')">
+        <div class="chips wfr__status" role="group" [attr.aria-label]="'workflow_engine.instances.filter_status' | translate">
+          <button type="button" class="chip" [attr.aria-pressed]="!status()" (click)="setStatus('')">
             {{ 'workflow_engine.instances.all' | translate }}
           </button>
           @for (option of statuses; track option) {
-            <button type="button" class="chip" [class.chip--active]="status() === option" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
+            <button type="button" class="chip" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
               {{ statusKey(option) | translate }}
             </button>
           }
@@ -88,14 +82,12 @@ const SEARCH_DEBOUNCE_MS = 300;
         }
       </div>
 
-      <div listEmpty class="wfr__empty">
-        <p class="ls__state-title">{{ (hasFilters() ? 'workflow_engine.instances.no_match' : 'workflow_engine.instances_empty') | translate }}</p>
+      <vx-empty-state listEmpty [titleKey]="hasFilters() ? 'workflow_engine.instances.no_match' : 'workflow_engine.instances_empty'"
+        [descriptionKey]="hasFilters() ? null : 'workflow_engine.instances.empty_help'">
         @if (hasFilters()) {
-          <button type="button" class="secondary-button" (click)="clearFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
-        } @else {
-          <p class="ls__state-help">{{ 'workflow_engine.instances.empty_help' | translate }}</p>
+          <button action type="button" class="secondary-button" (click)="clearFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
         }
-      </div>
+      </vx-empty-state>
 
       <div class="table-container card">
         <table class="data-table">
@@ -118,11 +110,7 @@ const SEARCH_DEBOUNCE_MS = 300;
                   <span class="wfr__sub">{{ 'workflow_engine.version' | translate: { version: run.definitionVersion } }}</span>
                 </td>
                 <td class="wfr__subject">
-                  @if (run.subject?.route) {
-                    <a class="table-link" [routerLink]="link(run.subject!.route!)">{{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}</a>
-                  } @else {
-                    {{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}
-                  }
+                  <a [appRecordLink]="run.subject">{{ run.subject?.label || ('workflow_engine.instance.untitled' | translate) }}</a>
                 </td>
                 <td><vx-badge [tone]="tone(run.status)">{{ statusKey(run.status) | translate }}</vx-badge></td>
                 <td class="wfr__where">
@@ -130,7 +118,7 @@ const SEARCH_DEBOUNCE_MS = 300;
                     @case ('RUNNING') {
                       {{ steps(run) }}
                       @if (run.openTaskCount) {
-                        <span class="wfr__sub">{{ 'workflow_engine.instances.open_tasks' | vxPluralKey: run.openTaskCount | translate: { count: run.openTaskCount } }}</span>
+                        <span class="wfr__sub">{{ 'workflow_engine.instances.open_tasks' | translate: { count: run.openTaskCount } }}</span>
                       }
                     }
                     @case ('COMPLETED') { {{ run.result || ('workflow_engine.instance_status.completed' | translate) }} }
@@ -154,7 +142,6 @@ const SEARCH_DEBOUNCE_MS = 300;
 export class WorkflowInstancesPage {
   private readonly service = inject(WorkflowService);
   private readonly tenancy = inject(ActiveOrganizationService);
-  private readonly notifications = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
 
@@ -166,20 +153,36 @@ export class WorkflowInstancesPage {
   // eslint-disable-next-line @angular-eslint/no-input-rename
   readonly initialStatus = input<string>('', { alias: 'status' });
 
-  protected readonly statuses = STATUSES;
+  protected readonly statuses = Object.values(WorkflowInstanceStatus);
   protected readonly ClearIcon = X;
 
-  readonly items = signal<WorkflowInstance[]>([]);
-  readonly total = signal(0);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly processes = signal<Array<{ key: string; name: string }>>([]);
+  protected readonly runsRead = refreshable(
+    () =>
+      this.service.listInstances({
+        status: this.status(),
+        key: this.processKey() || undefined,
+        definitionId: this.definitionFilter() || undefined,
+        search: this.query().trim() || undefined,
+        scope: this.scope(),
+        from: this.from() || undefined,
+        to: this.to() || undefined,
+        page: this.page(),
+        pageSize: this.pageSize(),
+      }),
+    { failed: 'workflow_engine.load_failed' },
+  );
+  readonly items = computed<WorkflowInstance[]>(() => this.runsRead.value()?.items ?? []);
+  readonly total = computed(() => this.runsRead.latest()?.total ?? 0);
+  protected readonly processesRead = refreshable(() => this.service.catalogue());
+  readonly processes = computed<Array<{ key: string; name: string }>>(() =>
+    (this.processesRead.value() ?? []).map((p) => ({ key: p.key, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  );
 
   readonly query = signal('');
-  readonly status = signal<WorkflowInstanceStatus | ''>('');
+  readonly status = signal<WorkflowInstanceStatusValue | ''>('');
   readonly processKey = signal('');
   readonly definitionFilter = signal('');
-  readonly scope = signal<'all' | 'mine'>('all');
+  readonly scope = signal<WorkflowInstanceScope>('all');
   /** When the runs started, both ends optional; bound two ways with the period field. */
   readonly from = signal<string | null>(null);
   readonly to = signal<string | null>(null);
@@ -191,7 +194,6 @@ export class WorkflowInstancesPage {
   );
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  private seq = 0;
 
   constructor() {
     // Seed the filters from the link that opened the page (route inputs, or the tab's query).
@@ -203,16 +205,13 @@ export class WorkflowInstancesPage {
       untracked(() => {
         this.processKey.set(key);
         this.definitionFilter.set(definitionId);
-        this.status.set(STATUSES.includes(status as WorkflowInstanceStatus) ? (status as WorkflowInstanceStatus) : '');
+        this.status.set(isOneOf(Object.values(WorkflowInstanceStatus), status) ? status : '');
         this.page.set(1);
         this.load();
       });
     });
 
-    this.service.catalogue().subscribe({
-      next: (list: WorkflowDefinitionSummary[]) => this.processes.set(list.map((p) => ({ key: p.key, name: p.name })).sort((a, b) => a.name.localeCompare(b.name))),
-      error: () => undefined,
-    });
+    this.processesRead.load();
 
     inject(DestroyRef).onDestroy(() => this.searchTimer && clearTimeout(this.searchTimer));
   }
@@ -220,34 +219,7 @@ export class WorkflowInstancesPage {
   load(): void {
     // An inverted range is reported by the field; asking the server for it would only answer
     // «nothing matches», which reads as «there were no runs» — whichever filter asked.
-    if (!orderedRange({ from: this.from(), to: this.to() })) return;
-    const seq = ++this.seq;
-    this.loading.set(true);
-    this.error.set(null);
-    const filter: ListInstancesFilter = {
-      status: this.status(),
-      key: this.processKey() || undefined,
-      definitionId: this.definitionFilter() || undefined,
-      search: this.query().trim() || undefined,
-      scope: this.scope(),
-      from: this.from() || undefined,
-      to: this.to() || undefined,
-      page: this.page(),
-      pageSize: this.pageSize(),
-    };
-    this.service.listInstances(filter).subscribe({
-      next: (result) => {
-        if (seq !== this.seq) return;
-        this.items.set(result.items);
-        this.total.set(result.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        if (seq !== this.seq) return;
-        this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
+    if (orderedRange({ from: this.from(), to: this.to() })) this.runsRead.load();
   }
 
   link(path: string): string {
@@ -260,7 +232,7 @@ export class WorkflowInstancesPage {
     this.searchTimer = setTimeout(() => this.refilter(), SEARCH_DEBOUNCE_MS);
   }
 
-  setStatus(status: WorkflowInstanceStatus | ''): void {
+  setStatus(status: WorkflowInstanceStatusValue | ''): void {
     this.status.set(status);
     this.refilter();
   }
@@ -271,7 +243,7 @@ export class WorkflowInstancesPage {
     this.refilter();
   }
 
-  setScope(scope: 'all' | 'mine'): void {
+  setScope(scope: WorkflowInstanceScope): void {
     this.scope.set(scope);
     this.refilter();
   }
@@ -316,11 +288,11 @@ export class WorkflowInstancesPage {
     this.load();
   }
 
-  tone(status: WorkflowInstanceStatus) {
+  tone(status: WorkflowInstanceStatusValue) {
     return instanceStatusTone(status);
   }
 
-  statusKey(status: WorkflowInstanceStatus): string {
+  statusKey(status: WorkflowInstanceStatusValue): string {
     return instanceStatusKey(status);
   }
 

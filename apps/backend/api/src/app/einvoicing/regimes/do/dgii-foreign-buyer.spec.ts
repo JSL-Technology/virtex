@@ -1,7 +1,8 @@
+import { DOMINICAN_TAX_ROWS } from '../../../localization/contracts/statutory-tax-rates.testing';
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
-import { TaxpayerType } from '../../../markets';
+import { InvoiceType, TaxpayerType, TaxTreatment } from '@virtex/shared/types';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { dgiiBuyerIdentification, dgiiCountryName } from './dgii-buyer';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';
@@ -34,11 +35,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
       if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
       return null;
     }),
-    query: jest.fn(async () => [
-      { rate: '18.00', in_force: true },
-      { rate: '16.00', in_force: true },
-      { rate: '0.00', in_force: true },
-    ]),
+    query: jest.fn(async () => DOMINICAN_TAX_ROWS),
   } as unknown as EntityManager;
 
   const adapter = new DgiiRegimeAdapter(
@@ -76,7 +73,7 @@ describe('a foreign buyer on the e-CF (QA-04)', () => {
       customer,
       issueDate: '2026-12-19',
       dueDate: '2026-12-19',
-      paymentMethod: PaymentMethod.BANK_TRANSFER,
+      paymentMethod: 'BANK_TRANSFER',
       currencyCode: 'USD',
       exchangeRate: 58.5,
       tax: 0,

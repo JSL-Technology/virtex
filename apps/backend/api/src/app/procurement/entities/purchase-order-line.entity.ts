@@ -1,6 +1,6 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
-import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { Product } from '../../inventory/entities/product.entity';
 import { PurchaseOrder } from './purchase-order.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -17,6 +17,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
 /** The upper bound — ordered plus the company's over-delivery tolerance — is a trigger (CMP-15). */
 @Index('IDX_purchase_order_lines_agreement_line', ['agreementLineId'], { where: '"agreement_line_id" IS NOT NULL' })
 @Check('CHK_purchase_order_lines_received_not_negative', '"received_quantity" >= 0')
+@Check('CHK_purchase_order_lines_stock_factor', '"stock_factor" > 0')
 export class PurchaseOrderLine extends BaseEntity {
   @Column({ name: 'order_id', type: 'uuid' })
   orderId: string;
@@ -94,6 +95,15 @@ export class PurchaseOrderLine extends BaseEntity {
 
   @Column({ name: 'unit_of_measure', type: 'varchar', length: 16, default: 'UND' })
   unitOfMeasure: string;
+
+  /**
+   * Stock units one unit of this line holds — 24 for a box of 24 of a product stocked by the piece
+   * (INV-14). Resolved when the line is written and frozen: a packaging changed later does not
+   * change what the document moves. 1 for a line in the stock unit, and for every line written
+   * before conversions existed, which moved one-for-one.
+   */
+  @Column('decimal', { name: 'stock_factor', precision: 24, scale: 12, default: 1, transformer: numericTransformerWithDefault })
+  stockFactor: number;
 
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder: number;

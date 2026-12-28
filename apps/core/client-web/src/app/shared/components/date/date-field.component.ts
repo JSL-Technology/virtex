@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, booleanAttribute, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, CalendarDays } from 'lucide-angular';
+import { leadingIsoDate, zonedDate } from '@virtex/shared/formats';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 
 let nextId = 0;
@@ -85,7 +86,7 @@ let nextId = 0;
   `,
   styleUrls: ['./date-field.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-date-field' },
+  host: { class: 'vx-control' },
 })
 export class VxDateFieldComponent implements ControlValueAccessor {
   /**
@@ -104,9 +105,9 @@ export class VxDateFieldComponent implements ControlValueAccessor {
   /** `YYYY-MM-DD`. The other end of a range, usually. */
   readonly min = input<string | null>(null);
   readonly max = input<string | null>(null);
-  readonly required = input(false);
+  readonly required = input(false, { transform: booleanAttribute });
   /** Shown and focusable, not editable: a field of a finished step, say. */
-  readonly readonly = input(false);
+  readonly readonly = input(false, { transform: booleanAttribute });
   readonly ariaLabel = input<string | null>(null);
   readonly ariaLabelledBy = input<string | null>(null);
   readonly ariaDescribedBy = input<string | null>(null);
@@ -300,11 +301,10 @@ export class VxDateFieldComponent implements ControlValueAccessor {
 export function toCalendarDate(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value === 'string') {
-    const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
-    return match ? match[1] : null;
+    return leadingIsoDate(value);
   }
   if (value instanceof Date && Number.isFinite(value.getTime())) {
-    return value.toISOString().slice(0, 10);
+    return zonedDate('UTC', value);
   }
   return null;
 }

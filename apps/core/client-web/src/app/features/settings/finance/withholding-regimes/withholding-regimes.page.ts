@@ -1,10 +1,12 @@
-import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
-import { SettingsActionsDirective, SettingsShellService } from '../../shell';
+import { AuthService } from '../../../../core/services/auth';
+import { VxEmptyStateComponent, VxSpinnerComponent } from '../../../../shared/components/feedback';
+import { SettingsActionsDirective } from '../../shell';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -17,11 +19,14 @@ import {
   MarketCoverage,
   WithholdingRegime,
 } from '../../../../core/api/fiscal-settings.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The withholding regimes the tenant maintains, and what the product covers in their market.
@@ -41,30 +46,34 @@ import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-withholding-regimes-page',
   standalone: true,
-  imports: [CountryNamePipe, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [CountryNamePipe, HasPermissionDirective, VxNumberInputDirective, VxEmptyStateComponent, SettingsActionsDirective, VxSpinnerComponent, CommonModule, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './withholding-regimes.page.html',
   styleUrls: ['./withholding-regimes.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WithholdingRegimesPage implements OnInit {
   /** Whether this person may change the section; read-only otherwise (from the settings shell). */
-  protected readonly canEdit = inject(SettingsShellService, { optional: true })?.canEdit ?? signal(true);
+  private readonly auth = inject(AuthService);
+  protected readonly canAdd = computed(() => this.auth.hasPermissions(['taxes:create']));
 
   private readonly api = inject(FiscalSettingsService);
   private readonly fb = inject(FormBuilder);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly regimes = signal<WithholdingRegime[]>([]);
-  readonly coverage = signal<MarketCoverage | null>(null);
-  readonly loading = signal(true);
+  protected readonly regimesRead = refreshable(() => this.api.withholdingRegimes(), { failed: 'settings.pages.withholding.load_failed' });
+  readonly regimes = computed<WithholdingRegime[]>(() => this.regimesRead.value() ?? []);
+  protected readonly coverageRead = refreshable(() => this.api.coverage());
+  readonly coverage = computed<MarketCoverage | null>(() => this.coverageRead.value() ?? null);
   readonly saving = signal(false);
   readonly showForm = signal(false);
 
-  protected readonly kinds = [
-    { value: 'VAT', labelKey: 'settings.pages.withholding.kind_vat' },
-    { value: 'INCOME', labelKey: 'settings.pages.withholding.kind_income' },
-  ] as const;
+  protected readonly kindKeys: Record<WithholdingRegime['kind'], string> = {
+    VAT: 'settings.pages.withholding.kind_vat',
+    INCOME: 'settings.pages.withholding.kind_income',
+  };
+  protected readonly kinds = Object.keys(this.kindKeys) as WithholdingRegime['kind'][];
 
   protected readonly scopes = [
     { value: 'ANY', labelKey: 'settings.pages.withholding.scope_any' },
@@ -90,33 +99,8 @@ export class WithholdingRegimesPage implements OnInit {
   });
 
   ngOnInit(): void {
-    this.load();
-    this.api
-      .coverage()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (coverage) => this.coverage.set(coverage),
-        // The coverage statement is context, not the point of the page: failing to load it must
-        // not stop a tenant configuring the regimes they came here for.
-        error: () => this.coverage.set(null),
-      });
-  }
-
-  private load(): void {
-    this.loading.set(true);
-    this.api
-      .withholdingRegimes()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.regimes.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.withholding.load_failed');
-        },
-      });
+    this.regimesRead.load();
+    this.coverageRead.load();
   }
 
   toggleForm(): void {
@@ -162,7 +146,7 @@ export class WithholdingRegimesPage implements OnInit {
           this.saving.set(false);
           this.showForm.set(false);
           this.form.reset({ kind: 'VAT', scope: 'ANY', ratePercent: 0, payers: [] });
-          this.load();
+          this.regimesRead.load();
         },
         error: (error) => {
           this.saving.set(false);
@@ -171,13 +155,15 @@ export class WithholdingRegimesPage implements OnInit {
       });
   }
 
-  remove(row: WithholdingRegime): void {
+  async remove(row: WithholdingRegime): Promise<void> {
+    const consent = await this.consequences.ask('delete_withholding_regime', { name: row.label });
+    if (!consent) return;
     this.api
-      .deleteWithholdingRegime(row.id)
+      .deleteWithholdingRegime(row.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.load(),
-        error: () => this.notifications.showError('settings.pages.withholding.delete_failed'),
+        next: () => this.regimesRead.load(),
+        error: (error: unknown) => this.notifications.showHttpError(error, 'settings.pages.withholding.delete_failed'),
       });
   }
 
@@ -187,10 +173,10 @@ export class WithholdingRegimesPage implements OnInit {
 
   /** The catalogue key for a coverage level, so the reader's language decides how it is worded. */
   levelKey(level: string): string {
-    return composeKey('settings.pages.withholding.coverage', level);
+    return composeKey('settings.fiscal.level', level);
   }
 
   capabilityKey(capability: string): string {
-    return composeKey('settings.pages.withholding.capability', capability);
+    return composeKey('settings.fiscal.capability', capability);
   }
 }

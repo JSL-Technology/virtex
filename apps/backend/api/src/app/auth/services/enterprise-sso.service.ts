@@ -1,23 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import * as crypto from 'crypto';
+import { ActionType, UserStatus } from '@virtex/shared/types';
 import { IdentityProvider } from '../entities/identity-provider.entity';
 import { OrganizationDomain } from '../../organizations/entities/organization-domain.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { Role } from '../../roles/entities/role.entity';
 import { SocialUser } from '../interfaces/social-user.interface';
-import { OidcClientConfig, OidcProviderService } from './oidc-provider.service';
-import { SecretEncryptionService } from './secret-encryption.service';
+import { OidcClientConfig } from './oidc-provider.service';
 import { isPlatformPermission } from '../../security/platform-permissions';
 import { TokenService } from './token.service';
 import { UsersService } from '../../users/users.service';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { fingerprint } from '../../common/security/personal-traces';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * Enterprise SSO (Phase 2): vendor-neutral, per-tenant OIDC. The flow mirrors the social
@@ -40,17 +40,12 @@ export class EnterpriseSsoService {
     private readonly domainRepository: Repository<OrganizationDomain>,
     @InjectRepository(Role)
     private readonly roleRepository: Repository<Role>,
-    private readonly oidcProviderService: OidcProviderService,
-    private readonly secretEncryption: SecretEncryptionService,
+    private readonly sealed: SealedValues,
     private readonly tokenService: TokenService,
     private readonly usersService: UsersService,
     private readonly auditService: AuditTrailService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
   ) {}
-
-  private hashPii(value: string): string {
-    return crypto.createHash('sha256').update((value || '').toLowerCase().trim()).digest('hex').slice(0, 12);
-  }
 
   /** Extract and normalize the domain part of an email address. */
   getDomainFromEmail(email: string): string | null {
@@ -118,12 +113,12 @@ export class EnterpriseSsoService {
 
   /** Build the shared OIDC client config from a stored IdP record (decrypting the secret). */
   buildConfig(idp: IdentityProvider): OidcClientConfig {
-    const apiBase = this.configService.get<string>('API_PUBLIC_URL', 'http://localhost:3000/api/v1');
+    const apiBase = this.config.get('API_PUBLIC_URL');
     return {
       key: `sso:${idp.id}`,
       issuerUrl: idp.issuerUrl,
       clientId: idp.clientId,
-      clientSecret: this.secretEncryption.decrypt(idp.clientSecretEncrypted),
+      clientSecret: this.sealed.open('account-secret', idp.clientSecretEncrypted),
       redirectUri: `${apiBase.replace(/\/$/, '')}/auth/sso/${idp.id}/callback`,
       scope: (idp.scopes?.length ? idp.scopes : ['openid', 'email', 'profile']).join(' '),
       issuerValidation: 'exact',
@@ -177,11 +172,11 @@ export class EnterpriseSsoService {
       user.id,
       ActionType.LOGIN,
       {
-        emailHash: this.hashPii(user.email),
+        emailHash: fingerprint(user.email),
         provider: 'sso',
         idpId: idp.id,
-        ipHash: ipAddress ? this.hashPii(ipAddress) : undefined,
-        uaHash: userAgent ? this.hashPii(userAgent) : undefined,
+        ipHash: fingerprint(ipAddress),
+        uaHash: fingerprint(userAgent),
       },
       undefined,
     );
@@ -235,7 +230,7 @@ export class EnterpriseSsoService {
       if (!fullUser) {
         throw new BadRequestError('auth.newly_created_user_could_not_loaded');
       }
-      this.logger.log(`JIT-provisioned SSO user ${this.hashPii(socialUser.email)} in org ${idp.organizationId}`);
+      this.logger.log(`JIT-provisioned SSO user ${fingerprint(socialUser.email)} in org ${idp.organizationId}`);
       return fullUser;
     } catch (err) {
       await queryRunner.rollbackTransaction();

@@ -1,3 +1,4 @@
+import type { IdentityDocumentHolder, IdentityDocumentRequirement, MarketStatus } from '@virtex/shared/types';
 import type { AdministrativeDivision, FiscalFieldSpec } from '../../markets';
 
 /**
@@ -27,8 +28,8 @@ export interface PublicIdentityDocumentType {
   labelVerbatim: string | null;
   example: string | null;
   pattern: string;
-  requirement: 'required' | 'optional';
-  appliesTo: 'individual' | 'company' | 'both';
+  requirement: IdentityDocumentRequirement;
+  appliesTo: IdentityDocumentHolder;
   isDefault: boolean;
 }
 
@@ -85,7 +86,7 @@ export interface PublicCountryConfig {
    * "México exige facturación electrónica (CFDI 4.0), por eso pedimos estos datos" for a market
    * with no adapter behind it.
    */
-  marketStatus: 'available' | 'preview';
+  marketStatus: MarketStatus;
 
   /** Whether payroll is computed for this market — disclosed before payment (JUR-02). */
   payrollAvailable: boolean;

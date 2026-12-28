@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
+import { wordsAsWritten } from '@virtex/shared/formats';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImage } from './entities/product-image.entity';
 import { Product } from './entities/product.entity';
@@ -10,7 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { StorageLinks } from '../storage/storage-links';
 import { PictureSubject, ProductPicturesPort } from './contracts/product-pictures.contract';
 import { NotFoundError } from '../i18n/localized.exception';
-import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
 import {
   CatalogContext,
   PricingHint,
@@ -18,6 +18,8 @@ import {
   ProductMatch,
   StoredProductImage,
 } from './contracts/product-catalog.contract';
+import { likeTerm } from '../common/database/search-term';
+import { contentDigest } from '../common/security/digests';
 
 /**
  * Product photos, and the catalogue questions a photo-assisted form needs answered.
@@ -57,7 +59,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
       throw new Error('A product photo is stored as UploadInspector rewrote it for the catalogue.');
     }
     const { width, height } = photo.image;
-    const sha256 = createHash('sha256').update(photo.buffer).digest('hex');
+    const sha256 = contentDigest(photo.buffer);
     const kept = (id: string): StoredProductImage => ({ id, sha256, mimeType: photo.mimeType, width, height, data: photo.buffer });
 
     // The same picture uploaded again — a retry, a double click — is the same stored object.
@@ -83,11 +85,12 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
   }
 
   /**
-   * Give a new product the photos it was created from.
+   * Give a product its photos: the ones it was created from, or new ones added while editing it.
    *
    * Only images of this tenant that no product has claimed yet: an image id from another tenant is
    * invisible here, and one already on a product cannot be stolen by naming it. The first becomes
-   * the primary image, which every read of the product shows (`urlsFor`). Its URL is not copied onto
+   * the primary image, which every read of the product shows (`urlsFor`); the one that was primary
+   * stays in its gallery. Its URL is not copied onto
    * the product: that copy was a presigned URL, and it died fifteen minutes later.
    */
   async claimImages(
@@ -105,6 +108,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
     if (images.length !== unique.length) {
       throw new NotFoundError('inventory.product_image.not_found');
     }
+    await manager.update(ProductImage, { organizationId, productId, isPrimary: true }, { isPrimary: false });
     const ordered = unique.map((id) => images.find((image) => image.id === id)!);
     for (const [index, image] of ordered.entries()) {
       image.productId = productId;
@@ -219,9 +223,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
     if (name) {
       // Word overlap, in the database: the significant words of the proposed name, each required.
       // Coarse on purpose — this asks a person "is it one of these?", it does not decide.
-      const words = name
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
+      const words = wordsAsWritten(name)
         .filter((word) => word.length >= 3)
         .slice(0, 4);
       if (words.length) {
@@ -229,7 +231,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
         const rows: Product[] = await this.products.query(
           `SELECT "id", "name", "sku", "barcode", "brand", "image_url" AS "imageUrl"
              FROM "products" WHERE "organization_id" = $1 AND ${conditions} LIMIT 5`,
-          [organizationId, ...words.map((word) => `%${word.replace(/[%_\\]/g, '\\$&')}%`)],
+          [organizationId, ...words.map(likeTerm)],
         );
         for (const row of rows) {
           if (!matches.has(row.id)) matches.set(row.id, toMatch(row, 'name', 0.6));

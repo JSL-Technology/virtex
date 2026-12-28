@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { LocaleStore, TranslateModule, clockTimeIn, instantAt } from '@virtex/shared/ui-i18n';
+import { instantAt, zonedTime } from '@virtex/shared/formats';
+import { LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { VxDateFieldComponent } from './date-field.component';
 
 let nextId = 0;
@@ -45,7 +46,7 @@ let nextId = 0;
   `,
   styleUrls: ['./moment-field.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'vx-moment-field' },
+  host: { class: 'vx-control' },
 })
 export class VxMomentFieldComponent {
   private readonly locale = inject(LocaleStore);
@@ -75,7 +76,7 @@ export class VxMomentFieldComponent {
         // What the caller hands back is what was just typed: rewriting it would fight the person.
         if (!incoming || incoming.getTime() === this.typed()?.getTime()) return;
         this.date.set(this.locale.today(incoming));
-        this.time.set(clockTimeIn(zone, incoming));
+        this.time.set(zonedTime(zone, incoming));
       });
     });
   }

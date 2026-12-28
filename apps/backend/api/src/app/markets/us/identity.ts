@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * United States: the identity documents the market issues, and the arithmetic that checks them.
@@ -23,7 +23,7 @@ const IRS_ASSIGNED_PREFIXES = new Set([
 
 /** Strict EIN check. Used when the caller knows the taxpayer is a company. */
 export function isValidUsEinStrict(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 9) return false;
   // 00-, 07-, 08-, 09-, 17-, 18-, 19-, 28-, 29-, 49-, 69-, 70-, 78-, 79-, 89-, 96-, 97- are unassigned.
   return IRS_ASSIGNED_PREFIXES.has(digits.slice(0, 2));
@@ -43,7 +43,7 @@ export function isValidUsEinStrict(value: string): boolean {
  * they are a large share of the small-business market the product sells into.
  */
 export function isValidUsSsnOrItin(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 9) return false;
 
   const area = Number(digits.slice(0, 3));

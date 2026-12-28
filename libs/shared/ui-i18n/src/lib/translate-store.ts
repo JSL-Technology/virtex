@@ -1,6 +1,6 @@
-import { Injectable } from '@angular/core';
-import { InterpolatableTranslation, TranslateService, TranslateStore } from '@ngx-translate/core';
-import { normalizeKey } from '@virtex/shared/types';
+import { Injectable, inject } from '@angular/core';
+import { InterpolatableTranslation, TranslateParser, TranslateService, TranslateStore } from '@ngx-translate/core';
+import { hasPluralForms, normalizeKey, pluralKey } from '@virtex/shared/types';
 
 /**
  * The one place a key is looked up, and therefore the one place it is normalised.
@@ -35,6 +35,7 @@ export class VirtexTranslateStore extends TranslateStore {
    * normalising is a handful of regular expressions. The cache makes it a map read instead.
    */
   private readonly normalized = new Map<string, string>();
+  private readonly parser = inject(TranslateParser);
 
   /**
    * Whether the loaded catalogue can render a key — the question, asked of the code path that
@@ -70,11 +71,25 @@ export class VirtexTranslateStore extends TranslateStore {
       normal = normalizeKey(key);
       this.normalized.set(key, normal);
     }
+    if (hasPluralForms(normal, (candidate) => super.getTranslationValue(language, candidate) !== undefined)) return this.byCount(language, normal);
     const direct = super.getTranslationValue(language, normal);
     if (direct !== undefined) return direct;
     // A key that was already exactly right and is simply absent must not be looked up twice.
     return normal === key
       ? (undefined as unknown as InterpolatableTranslation)
       : super.getTranslationValue(language, key);
+  }
+
+  /**
+   * A message with a form of its own for one: which of them is said depends on `count`, and only the
+   * interpolation knows it. ngx-translate lets an entry be a function of the parameters, so the choice
+   * is made there, by the rule the server follows (`pluralKey`), and no call site makes it.
+   */
+  private byCount(language: string, key: string): InterpolatableTranslation {
+    const has = (candidate: string) => super.getTranslationValue(language, candidate) !== undefined;
+    return (params) => {
+      const text = super.getTranslationValue(language, pluralKey(key, params?.['count'], language, has));
+      return this.parser.interpolate(text as string, params) ?? key;
+    };
   }
 }

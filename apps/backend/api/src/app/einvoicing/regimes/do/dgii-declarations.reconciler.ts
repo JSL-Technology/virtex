@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
 import { ExclusiveJob } from '../../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../../shared/scheduler/scheduler-lock.service';
@@ -8,7 +9,6 @@ import { externalEffectAllowed, ExternalEffect } from '../../../config/external-
 import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 15;
 
 /**
@@ -37,8 +37,8 @@ export class DgiiDeclarationsReconciler {
   @ExclusiveJob()
   async reconcile(): Promise<void> {
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
-    await this.schedulerLock.pruneFinished('fiscal-declarations', ONE_DAY_MS);
-    await this.schedulerLock.runOnce('fiscal-declarations', slot(EVERY_MINUTES), () =>
+    await this.schedulerLock.pruneFinished('fiscal-declarations', DAY_MS);
+    await this.schedulerLock.runEvery('fiscal-declarations', EVERY_MINUTES, () =>
       forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -61,9 +61,4 @@ export class DgiiDeclarationsReconciler {
       ),
     );
   }
-}
-
-function slot(minutes: number): string {
-  const size = minutes * 60 * 1000;
-  return new Date(Math.floor(Date.now() / size) * size).toISOString();
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import type { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { fiscalAuthorityOf, knownMarket } from '../../markets';
 import { FiscalSubmissionService, owedFromOutageSql } from './fiscal-submission.service';
 

@@ -133,6 +133,7 @@ describe('DGII — ISR de sociedades: tasa y anticipos (Ley 30-26)', () => {
       payslips: async () => [],
       employeeEvents: async () => [],
       withholdingsSuffered: async () => [],
+      generalTaxRate: async () => 0.18,
     });
 
     it('states this month’s instalment and the year’s schedule', async () => {

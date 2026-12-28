@@ -1,4 +1,4 @@
-import { TaxpayerType } from '../markets';
+import { TaxpayerType } from '@virtex/shared/types';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 
 /**

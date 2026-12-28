@@ -3,16 +3,17 @@ import { DataSource } from 'typeorm';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { hasPermission } from '@virtex/shared/util-auth';
+import type { McpScope } from '@virtex/shared/types';
 import { CopilotUser } from '../../contracts/copilot/copilot-tools.contract';
 import { AccessAuditPort } from '../../contracts/audit/access-audit.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { loadMemberAccess } from '../../roles/contracts/member-access.contract';
 import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { CopilotService } from '../copilot/copilot.service';
 import { AiSettingsService } from '../settings/ai-settings.service';
-import { McpOAuthService, McpScope, ResolvedToken } from './mcp-oauth.service';
+import { McpOAuthService, ResolvedToken } from './mcp-oauth.service';
 
 /** A tool result larger than this is cut: an agent's context is not a data export. */
 const MAX_RESULT_CHARS = 100_000;
@@ -57,7 +58,7 @@ export class McpService {
     return withTenant(this.dataSource, token.organizationId, async () => {
       const access = await loadMemberAccess(this.dataSource.manager, token.organizationId, token.userId);
       if (!access.active) return 'not_a_member' as const;
-      if (!hasPermission(access.permissions, [AI_PERMISSIONS.AI_COPILOT_USE])) return 'no_permission' as const;
+      if (!hasPermission(access.permissions, [PERMISSIONS.AI_COPILOT_USE])) return 'no_permission' as const;
       if (!(await this.entitlements.checkFeature(token.organizationId, 'ai_assistant'))) return 'not_in_plan' as const;
       const policy = await this.settings.get(token.organizationId);
       // What the company decided for its assistant holds for agents that act like one.

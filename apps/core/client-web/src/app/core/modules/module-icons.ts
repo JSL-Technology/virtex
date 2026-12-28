@@ -1,8 +1,9 @@
 import {
+  type LucideIconData,
   ArrowLeftRight, Banknote, BarChart2, Bell, Blocks, BookOpen, BookText, Boxes, Briefcase,
   CalendarCheck, CalendarClock, CalendarRange, CheckCircle, CheckSquare, ClipboardCheck,
   ClipboardList, ClipboardPlus, Clock, Coins, Construction, CreditCard, DownloadCloud, Factory,
-  FileMinus, FilePen, FilePlus, FileText, FolderArchive, FolderTree, GitCompareArrows, GitMerge, HandCoins,
+  FileMinus, FilePen, FilePlus, FileText, FolderArchive, FolderTree, Gauge, GitCompareArrows, GitMerge, HandCoins,
   History, Home, Inbox, Landmark, Layers, Layers3, LayoutDashboard, LayoutGrid, Library, ListChecks,
   ListTree, Network, NotebookTabs, Package, PackageCheck, PackagePlus, PackageSearch, Percent, Ship, PhoneCall, Puzzle, Receipt,
   Ruler, Scale, ScrollText, Search, Settings2, Share2, ShieldAlert, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Store,
@@ -21,11 +22,11 @@ import {
  * be able to take down the navigation. `module-manifest.spec.ts` fails on an unknown name, so the
  * fallback covers the running app while the build covers the mistake.
  */
-const ICONS: Record<string, unknown> = {
+const ICONS: Record<string, LucideIconData> = {
   ArrowLeftRight, Banknote, BarChart2, Bell, Blocks, BookOpen, BookText, Boxes, Briefcase,
   CalendarCheck, CalendarClock, CalendarRange, CheckCircle, CheckSquare, ClipboardCheck,
   ClipboardList, ClipboardPlus, Clock, Coins, Construction, CreditCard, DownloadCloud, Factory,
-  FileMinus, FilePen, FilePlus, FileText, FolderArchive, FolderTree, GitCompareArrows, GitMerge, HandCoins,
+  FileMinus, FilePen, FilePlus, FileText, FolderArchive, FolderTree, Gauge, GitCompareArrows, GitMerge, HandCoins,
   History, Home, Inbox, Landmark, Layers, Layers3, LayoutDashboard, LayoutGrid, Library, ListChecks,
   ListTree, Network, NotebookTabs, Package, PackageCheck, PackagePlus, PackageSearch, Percent, Ship, PhoneCall, Puzzle, Receipt,
   Ruler, Scale, ScrollText, Search, Settings2, Share2, ShieldAlert, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Store,
@@ -33,7 +34,7 @@ const ICONS: Record<string, unknown> = {
   Warehouse, Waves, Workflow,
 };
 
-export function moduleIcon(name: string): unknown {
+export function moduleIcon(name: string): LucideIconData {
   return ICONS[name] ?? LayoutGrid;
 }
 

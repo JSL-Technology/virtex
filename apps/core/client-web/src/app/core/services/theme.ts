@@ -13,7 +13,8 @@ import { isPlatformBrowser } from '@angular/common';
  * Preferencia del usuario. `system` no es un tema: es la ausencia de una
  * elección explícita, delegando en el sistema operativo.
  */
-export type ThemeMode = 'light' | 'dark' | 'system';
+export const THEME_MODES = ['light', 'dark', 'system'] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
 
 /** Tema efectivamente pintado, una vez resuelto `system`. */
 export type AppliedTheme = 'light' | 'dark';

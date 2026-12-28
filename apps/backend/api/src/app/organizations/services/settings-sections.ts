@@ -1,10 +1,16 @@
-import { ExchangeRateType } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
-import { FISCAL_EMISSION_MODES, RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
-import { BUDGET_CONTROL_MODES } from '../../contracts/accounting/budget-control.contract';
+import { RETURN_DISPENSATION_POLICIES } from '../contracts/fiscal-emission-mode.contract';
 import { normalizeReminderDays } from '../../contracts/collections/reminder-schedule.contract';
-import { DEPRECIATION_CONVENTIONS, INFLATION_ADJUSTMENT_POLICIES } from '@virtex/shared/types';
+import {
+  type AccountTypeCode,
+  DEPRECIATION_CONVENTIONS,
+  INFLATION_ADJUSTMENT_POLICIES,
+  BUDGET_CONTROL_MODES,
+  ExchangeRateType,
+  FISCAL_EMISSION_MODES,
+  TaxpayerType,
+} from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES_CODES } from '../../markets';
 
 /**
@@ -18,7 +24,19 @@ import { PRICE_INDEX_SERIES_CODES } from '../../markets';
  */
 
 /** An account type the field must have, or `null` when either side of the P&L is legitimate. */
-type ExpectedType = 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'EXPENSE' | null;
+export type ExpectedType = AccountTypeCode | null;
+
+/**
+ * What `null` admits: an income or an expense account, never a balance-sheet one. A difference
+ * that can fall either way (exchange, inflation, cash over and short) is a result, and posting it
+ * to an asset would hide it in the balance sheet.
+ */
+const PROFIT_OR_LOSS_TYPES: readonly AccountTypeCode[] = ['REVENUE', 'EXPENSE'];
+
+/** The types an account may be of to fill a field: what the screen offers and what a save accepts. */
+export function acceptedAccountTypes(expected: ExpectedType): readonly AccountTypeCode[] {
+  return expected ? [expected] : PROFIT_OR_LOSS_TYPES;
+}
 
 type AccountField = keyof OrganizationSettings & `default${string}`;
 
@@ -59,6 +77,16 @@ const reminderDaysField = (): PolicyField<number[]> => ({
     const result = normalizeReminderDays(value);
     return result.ok ? { ok: true, value: result.days } : { ok: false, key: result.key, params: result.params };
   },
+});
+
+/** A whole number in range, or null where the policy may be left unset. */
+const optionalIntField = (min: number, max: number): PolicyField<number | null> => ({
+  validate: (value) =>
+    value === null
+      ? { ok: true, value: null }
+      : Number.isInteger(value) && (value as number) >= min && (value as number) <= max
+        ? { ok: true, value: value as number }
+        : { ok: false, key: 'organizations.settings.integer_between', params: { min, max } },
 });
 
 const fractionField = (min: number, max: number): PolicyField<number> => ({
@@ -110,13 +138,8 @@ export const SETTINGS_SECTIONS = {
       defaultExciseTaxPayableId: 'LIABILITY',
       defaultServiceChargePayableId: 'LIABILITY',
     },
-    // Spelled out against the column's own type rather than imported from localization: the
-    // compiler still rejects a value the column cannot hold.
     fields: {
-      taxpayerType: enumField(
-        ['INDIVIDUAL', 'COMPANY', 'WITHHOLDING_AGENT', 'GOVERNMENT', 'FOREIGN'] as const satisfies readonly `${NonNullable<OrganizationSettings['taxpayerType']>}`[],
-        true,
-      ),
+      taxpayerType: enumField(Object.values(TaxpayerType), true),
     },
   },
   // How the company issues its comprobantes: traditional NCF, electronic e-CF, or both.
@@ -152,6 +175,17 @@ export const SETTINGS_SECTIONS = {
     // Reminders that go out on their own, and on which days from the due date (TES-13). The column
     // CHECK bounds the days too.
     fields: { collectionsAutomaticReminders: booleanField(), collectionsReminderDays: reminderDaysField() },
+  },
+  // The till: where a drawer counted over or short is recognised, and the largest difference a
+  // cashier closes without a supervisor (INV-03). Either side of the P&L may hold the difference.
+  // And the largest discount a cashier grants on a line without one, in basis points (INV-04).
+  pos: {
+    accounts: { defaultCashOverShortAccountId: null },
+    fields: {
+      posCashVarianceApprovalThreshold: optionalIntField(0, 1_000_000_000),
+      posCashierDiscountLimitBps: intField(0, 10_000),
+      posRequireCashCountByDenomination: booleanField(),
+    },
   },
   inventory: {
     accounts: {
@@ -206,5 +240,6 @@ export const DEFAULT_ACCOUNT_ROLES: Partial<Record<AccountField, AccountRole>> =
   defaultInventoryId: AccountRole.INVENTORY,
   defaultCostOfGoodsSoldId: AccountRole.COST_OF_GOODS_SOLD,
   defaultInventoryAdjustmentAccountId: AccountRole.INVENTORY_ADJUSTMENT,
+  defaultCashOverShortAccountId: AccountRole.CASH_OVER_SHORT,
   defaultGoodsReceivedNotInvoicedAccountId: AccountRole.GOODS_RECEIVED_NOT_INVOICED,
 };

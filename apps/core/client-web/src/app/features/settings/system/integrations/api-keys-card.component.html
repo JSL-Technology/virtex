@@ -1,6 +1,6 @@
 @if (allowed) {
   <section class="card" id="api-keys" aria-labelledby="api-keys-title" data-testid="api-keys">
-    <div class="card__head integration-bar">
+    <div class="card__head card__head--action">
       <div>
         <h2 id="api-keys-title" class="card__title">{{ 'settings.integrations.api_keys.title' | translate }}</h2>
         <p class="card__subtitle">{{ 'settings.integrations.api_keys.description' | translate }}</p>
@@ -14,12 +14,12 @@
         <a [href]="contract" target="_blank" rel="noopener">{{ 'settings.integrations.api_keys.contract' | translate }}</a>
       </p>
 
-      @if (state() === 'failed') {
+      @if (keysRead.error(); as why) {
         <p role="alert">
-          {{ 'common.load_failed' | translate }}
-          <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+          {{ why }}
+          <button type="button" class="text-button" (click)="keysRead.load()">{{ 'common.retry' | translate }}</button>
         </p>
-      } @else if (state() === 'ready') {
+      } @else if (keysRead.state() === 'ready') {
         @if (shown().length) {
           <div class="table-scroll">
             <table class="data-table">
@@ -30,7 +30,7 @@
                   <th scope="col">{{ 'settings.integrations.api_keys.may' | translate }}</th>
                   <th scope="col">{{ 'settings.integrations.status' | translate }}</th>
                   <th scope="col">{{ 'settings.integrations.api_keys.last_used' | translate }}</th>
-                  <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                  <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -76,17 +76,19 @@
                         {{ 'settings.integrations.api_keys.never_used' | translate }}
                       }
                     </td>
-                    <td class="actions">
+                    <td class="actions-column">
+                      <div class="row-actions">
                       @if (key.status === 'ACTIVE' || key.status === 'OWNER_WITHOUT_ACCESS') {
                         @if (!replaced(key)) {
-                          <button type="button" class="link-button" [attr.aria-label]="'settings.integrations.api_keys.rotate_named' | translate: { name: key.name }" (click)="issuing.set(key)">
+                          <button type="button" class="text-button" [attr.aria-label]="'settings.integrations.api_keys.rotate_named' | translate: { name: key.name }" (click)="issuing.set(key)">
                             {{ 'settings.integrations.api_keys.rotate' | translate }}
                           </button>
                         }
-                        <button type="button" class="link-danger" [attr.aria-label]="'settings.integrations.api_keys.revoke_named' | translate: { name: key.name }" (click)="revoke(key)">
+                        <button type="button" class="text-button text-button--danger" [attr.aria-label]="'settings.integrations.api_keys.revoke_named' | translate: { name: key.name }" (click)="revoke(key)">
                           {{ 'settings.integrations.api_keys.revoke' | translate }}
                         </button>
                       }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -94,10 +96,10 @@
             </table>
           </div>
         } @else {
-          <p class="empty">{{ 'settings.integrations.api_keys.none' | translate }}</p>
+          <p class="section-note">{{ 'settings.integrations.api_keys.none' | vxNone }}</p>
         }
         @if (old(); as count) {
-          <button type="button" class="link-button" [attr.aria-expanded]="showOld()" (click)="showOld.set(!showOld())">
+          <button type="button" class="text-button" [attr.aria-expanded]="showOld()" (click)="showOld.set(!showOld())">
             {{ (showOld() ? 'settings.integrations.api_keys.hide_old' : 'settings.integrations.api_keys.show_old') | translate: { count } }}
           </button>
         }
@@ -106,6 +108,6 @@
   </section>
 
   @if (issuing()) {
-    <vx-api-key-dialog [replaces]="replacing()" (issued)="load()" (dismissed)="issuing.set(null)" />
+    <vx-api-key-dialog [replaces]="replacing()" (issued)="keysRead.load()" (dismissed)="issuing.set(null)" />
   }
 }

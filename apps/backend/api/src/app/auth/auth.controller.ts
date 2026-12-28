@@ -8,9 +8,7 @@ import { LoginUserDto } from './dto/login-user.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { JwtAuthGuard } from './guards/jwt/jwt.guard';
 import { OptionalJwtAuthGuard } from './guards/jwt/optional-jwt.guard';
-import { CsrfGuard } from './guards/csrf.guard';
 import { StepUpGuard } from './guards/step-up.guard';
 import { StepUp } from './decorators/step-up.decorator';
 import { StepUpScope } from './enums/step-up-scope.enum';
@@ -22,12 +20,6 @@ import { AccountUnlockService } from './services/account-unlock.service';
 import { UnlockAccountDto } from './dto/unlock-account.dto';
 import { CookieService } from './services/cookie.service';
 import { KeyManagementService } from './services/key-management.service';
-import {
-  PASSWORD_MIN_LENGTH,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_POLICY_REGEX,
-  PASSWORD_POLICY_MESSAGE,
-} from './dto/password-policy';
 import { AuthConfig } from './auth.config';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { SessionPolicyDto } from './dto/responses/session-policy.dto';
@@ -36,8 +28,8 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { LoginResponseDto } from './dto/responses/login-response.dto';
 import { SessionResponseDto } from './dto/responses/session-response.dto';
 import { plainToInstance } from 'class-transformer';
+import { ActionType } from '@virtex/shared/types';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { InternalServerError, UnauthorizedError } from '../i18n/localized.exception';
@@ -394,25 +386,6 @@ export class AuthController {
   @ApiOperation({ summary: 'Public JSON Web Key Set used to verify access tokens' })
   getJwks() {
     return this.keyManagementService.getJwks();
-  }
-
-  // Fase 3.1: Expose the password policy as the single source of truth so the frontend can
-  // align its validators without hardcoding rules (preventing permanent drift between client
-  // and server). The policy is not sensitive — it is already enforced server-side and visible
-  // in client validation. Public + cacheable.
-  @Public()
-  @Get('password-policy')
-  @HttpCode(HttpStatus.OK)
-  @Header('Cache-Control', 'public, max-age=3600')
-  @ApiOperation({ summary: 'Get the password policy enforced by the backend' })
-  getPasswordPolicy() {
-    return {
-      minLength: PASSWORD_MIN_LENGTH,
-      maxLength: PASSWORD_MAX_LENGTH,
-      // Expose the regex source so clients can mirror it exactly if desired.
-      pattern: PASSWORD_POLICY_REGEX.source,
-      message: PASSWORD_POLICY_MESSAGE,
-    };
   }
 
   @Public()

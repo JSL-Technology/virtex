@@ -1,12 +1,11 @@
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { LanguageCode, SUPPORTED_LANGUAGES } from '@virtex/shared/types';
-import { NormalizeEmail } from '../../../common/transformers/normalize-email.transformer';
+import { IsEmailAddress } from '../../../common/validators/formats';
 
 export class InviteUserDto {
   // Invited under the canonical case so the invitee later logs in against the same address the
   // invitation created, and a duplicate invite in a different case is caught, not created.
-  @NormalizeEmail()
-  @IsEmail()
+  @IsEmailAddress()
   @IsNotEmpty()
   email: string;
 

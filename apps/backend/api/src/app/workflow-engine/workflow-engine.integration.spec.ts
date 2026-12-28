@@ -1,14 +1,15 @@
 import { DataSource } from 'typeorm';
+import { WorkflowDefinitionStatus, WorkflowInstanceStatus, WorkflowNodeType, WorkflowTaskStatus } from '@virtex/shared/types';
 import {
   createTestOrganization,
   describeWithDb,
   dropTestOrganization,
   openTestDataSource,
 } from '../common/database/testing/integration-db';
-import { WorkflowGraph, WorkflowNodeType } from './contracts/workflow-graph';
-import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
-import { WorkflowInstance, WorkflowInstanceStatus } from './entities/workflow-instance.entity';
-import { WorkflowTask, WorkflowTaskStatus } from './entities/workflow-task.entity';
+import { WorkflowGraph } from './contracts/workflow-graph';
+import { WorkflowDefinition } from './entities/workflow-definition.entity';
+import { WorkflowInstance } from './entities/workflow-instance.entity';
+import { WorkflowTask } from './entities/workflow-task.entity';
 import { WorkflowTransition } from './entities/workflow-transition.entity';
 import { WorkflowActionRegistry } from './workflow-action.registry';
 import { WorkflowEngineService } from './workflow-engine.service';

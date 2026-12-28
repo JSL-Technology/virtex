@@ -28,9 +28,9 @@
     </div>
   }
 
-  @if (plansState() === 'loading') {
+  @if (plansRead.state() === 'loading') {
     <div class="plans-loading">{{ 'register.steps.plan.loading' | translate }}</div>
-  } @else if (plansState() === 'error' || plans().length === 0) {
+  } @else if (plansRead.state() === 'failed' || plans().length === 0) {
     <div class="plans-loading">
       <span>{{ 'register.steps.plan.load_failed' | translate }}</span>
       <button type="button" class="legal-link" (click)="retry()">{{ 'common.retry' | translate }}</button>
@@ -56,10 +56,18 @@
       }
 
       <ul class="plan-features-list">
-        <li *ngFor="let feature of plan.features">
-          <lucide-icon [img]="CheckIcon" size="16"></lucide-icon>
-          <span>{{ featureText(feature) }}</span>
-        </li>
+        @if (plan.description; as description) {
+          <li>
+            <lucide-icon [img]="CheckIcon" size="16"></lucide-icon>
+            <span>{{ planDescription(description) }}</span>
+          </li>
+        }
+        @for (limit of plan.limits; track limit.resource) {
+          <li>
+            <lucide-icon [img]="limit.limit === 0 ? MinusIcon : CheckIcon" size="16"></lucide-icon>
+            <span>{{ limit | vxPlanLimit }}</span>
+          </li>
+        }
       </ul>
 
       <div class="selection-indicator">

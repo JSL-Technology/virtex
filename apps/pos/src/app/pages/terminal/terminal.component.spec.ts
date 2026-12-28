@@ -24,6 +24,13 @@ describe('TerminalComponent, cut off from the server', () => {
     shiftBranchName: signal(null),
     canSell: signal(true),
     lines: signal([{ productId: 'p1' }]),
+    pricedLines: signal([]),
+    totals: signal({ subtotal: 0, tax: 0, total: 0, units: 0 }),
+    shiftIsMine: signal(true),
+    weighPending: signal(null),
+    serialPending: signal(null),
+    discountPastLimit: signal(false),
+    discountsOffered: signal(false),
     selectedId: signal(null),
     lastSale: signal(null),
   };

@@ -1,6 +1,7 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import { SupplierBankAccountType } from '../entities/supplier-bank-account.entity';
+import { SupplierBankAccountType } from '@virtex/shared/types';
+import { IsBic, IsCurrencyCode, IsIban } from '../../common/validators/formats';
 
 /** A bank account a supplier is paid into (audit 2026-11-07, CMP-17). */
 export class CreateSupplierBankAccountDto {
@@ -22,15 +23,16 @@ export class CreateSupplierBankAccountDto {
   @Matches(/^[0-9A-Za-z][0-9A-Za-z -]{3,39}$/, { message: 'masters.supplier_bank.account_number_invalid' })
   accountNumber: string;
 
-  @Matches(/^[A-Z]{3}$/, { message: 'validation.currency_code' })
+  @IsCurrencyCode()
   @IsOptional()
   currencyCode?: string | null;
 
-  @Matches(/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/, { message: 'validation.constraints.bic' })
+  @IsBic()
   @IsOptional()
   swift?: string | null;
 
-  @Matches(/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/, { message: 'validation.constraints.iban' })
+  /** Its check digits too: this is where the money goes. */
+  @IsIban()
   @IsOptional()
   iban?: string | null;
 

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import axios, { AxiosError } from 'axios';
 import { FiscalTransmissionResult } from './fiscal-regime.types';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
@@ -39,7 +39,7 @@ export class RegimeTransportService {
   private readonly agent = publicOnlyHttpsAgent();
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly targets: TransmissionConfigService,
   ) {}
 
@@ -82,7 +82,7 @@ export class RegimeTransportService {
         maxRedirects: 0,
         maxContentLength: MAX_RESPONSE_BYTES,
         maxBodyLength: MAX_REQUEST_BYTES,
-        timeout: Number(this.config.get<string>('EINVOICE_TIMEOUT_MS') ?? 45_000),
+        timeout: this.config.get('EINVOICE_TIMEOUT_MS'),
         // The authority answers XML as often as JSON; parsing is the caller's business.
         responseType: 'text',
         transformResponse: [(data) => data],

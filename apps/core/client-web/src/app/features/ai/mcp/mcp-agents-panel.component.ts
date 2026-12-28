@@ -1,15 +1,18 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, computed } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/services/auth';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { McpGrant, McpService } from './mcp.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The external AI agents this person connected (MCP), and the address to connect one. */
 @Component({
   selector: 'app-mcp-agents-panel',
   standalone: true,
-  imports: [TranslatePipe, ...FORMAT_PIPES],
+  imports: [NonePipe, TranslatePipe, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (allowed) {
@@ -29,7 +32,7 @@ import { McpGrant, McpService } from './mcp.service';
             }
           </ul>
         } @else {
-          <p>{{ 'ai.mcp.no_agents' | translate }}</p>
+          <p>{{ 'ai.mcp.no_agents' | vxNone }}</p>
         }
       </section>
     }
@@ -44,20 +47,24 @@ import { McpGrant, McpService } from './mcp.service';
 })
 export class McpAgentsPanelComponent implements OnInit {
   private readonly api = inject(McpService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   // External agents act through the assistant: on the plans that include it.
   private readonly auth = inject(AuthService);
   readonly allowed = this.auth.hasPermissions(['ai_copilot:use']) && this.auth.hasFeature('ai_assistant');
   readonly endpoint = this.api.endpoint;
-  readonly grants = signal<McpGrant[]>([]);
+  private readonly grantsRead = refreshable(() => this.api.grants());
+  readonly grants = computed<McpGrant[]>(() => this.grantsRead.value() ?? []);
 
   ngOnInit(): void {
-    if (this.allowed) this.api.grants().subscribe({ next: (list) => this.grants.set(list), error: () => this.grants.set([]) });
+    if (this.allowed) this.grantsRead.load();
   }
 
-  revoke(grant: McpGrant): void {
-    this.api.revoke(grant.id).subscribe({
-      next: () => this.grants.update((list) => list.filter((item) => item.id !== grant.id)),
+  async revoke(grant: McpGrant): Promise<void> {
+    const consent = await this.consequences.ask('disconnect_ai_agent', { name: grant.client });
+    if (!consent) return;
+    this.api.revoke(grant.id, consent).subscribe({
+      next: () => this.grantsRead.update((list) => list.filter((item) => item.id !== grant.id)),
       error: (err) => this.notifications.showHttpError(err, 'ai.mcp.disconnect_failed'),
     });
   }

@@ -1,15 +1,21 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'crypto';
-import { OnEvent } from '@nestjs/event-emitter';
+import { ActionType } from '@virtex/shared/types';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import {
+  ACCOUNT_LOCKED,
+  AUTH_ACTION_TO_AUDIT,
+  IMPERSONATED,
+  LOGIN_FAILED,
+  LOGIN_SUCCESS,
   AuthAccountLockedEvent,
-  AuthEvents,
-  AuthLoginSuccessEvent,
+  AuthAuditActionEvent,
+  AuthImpersonateEvent,
   AuthLoginFailedEvent,
+  AuthLoginSuccessEvent,
 } from '../events/auth.events';
+import { fingerprint, maskedAddress, maskedEmail } from '../../common/security/personal-traces';
 
 @Injectable()
 export class AuthAuditListener {
@@ -17,11 +23,10 @@ export class AuthAuditListener {
 
   constructor(private readonly auditService: AuditTrailService) {}
 
-  @OnEvent(AuthEvents.LOGIN_SUCCESS)
+  @OnDomainEvent(LOGIN_SUCCESS)
   async handleLoginSuccess(event: AuthLoginSuccessEvent) {
-    const maskedEmail = this.maskEmail(event.email);
     this.logger.log(
-      `[${event.correlationId ?? 'NO-TRACE'}] Login success — user: ${event.userId}, ip: ${this.maskIp(event.ipAddress)}`,
+      `[${event.correlationId ?? 'NO-TRACE'}] Login success — user: ${event.userId}, ip: ${maskedAddress(event.ipAddress) ?? '***'}`,
     );
     await this.auditService.record(
       event.userId,
@@ -29,20 +34,19 @@ export class AuthAuditListener {
       event.userId,
       ActionType.LOGIN,
       {
-        emailHash: createHash('sha256').update(event.email ?? '').digest('hex').slice(0, 16),
-        emailMasked: maskedEmail,
-        ipAddressMasked: this.maskIp(event.ipAddress),
+        emailHash: fingerprint(event.email),
+        emailMasked: maskedEmail(event.email),
+        ipAddressMasked: maskedAddress(event.ipAddress),
         userAgentTruncated: event.userAgent ? event.userAgent.substring(0, 100) : undefined,
       },
       undefined,
     );
   }
 
-  @OnEvent(AuthEvents.LOGIN_FAILED)
+  @OnDomainEvent(LOGIN_FAILED)
   async handleLoginFailed(event: AuthLoginFailedEvent) {
-    const maskedEmail = this.maskEmail(event.email);
     this.logger.warn(
-      `[${event.correlationId ?? 'NO-TRACE'}] Login failed — email: ${maskedEmail}, reason: ${event.reason}, ip: ${this.maskIp(event.ipAddress)}`,
+      `[${event.correlationId ?? 'NO-TRACE'}] Login failed — email: ${maskedEmail(event.email)}, reason: ${event.reason}, ip: ${maskedAddress(event.ipAddress) ?? '***'}`,
     );
     await this.auditService.record(
       event.userId,
@@ -50,10 +54,10 @@ export class AuthAuditListener {
       event.userId,
       ActionType.LOGIN_FAILED,
       {
-        emailHash: createHash('sha256').update(event.email ?? '').digest('hex').slice(0, 16),
-        emailMasked: maskedEmail,
+        emailHash: fingerprint(event.email),
+        emailMasked: maskedEmail(event.email),
         reason: event.reason,
-        ipAddressMasked: this.maskIp(event.ipAddress),
+        ipAddressMasked: maskedAddress(event.ipAddress),
       },
       undefined,
     );
@@ -68,12 +72,11 @@ export class AuthAuditListener {
    * the oracle would have cost the ability to see a credential-stuffing run land on a real
    * password. `credentialsWereValid` is exactly that signal, and it never crosses the wire.
    */
-  @OnEvent(AuthEvents.ACCOUNT_LOCKED)
+  @OnDomainEvent(ACCOUNT_LOCKED)
   async handleAccountLocked(event: AuthAccountLockedEvent) {
-    const maskedEmail = this.maskEmail(event.email);
     this.logger.warn(
-      `[${event.correlationId ?? 'NO-TRACE'}] Attempt on locked account — email: ${maskedEmail}, ` +
-        `credentials ${event.credentialsWereValid ? 'VALID' : 'invalid'}, ip: ${this.maskIp(event.ipAddress)}`,
+      `[${event.correlationId ?? 'NO-TRACE'}] Attempt on locked account — email: ${maskedEmail(event.email)}, ` +
+        `credentials ${event.credentialsWereValid ? 'VALID' : 'invalid'}, ip: ${maskedAddress(event.ipAddress) ?? '***'}`,
     );
     await this.auditService.record(
       event.userId,
@@ -81,28 +84,43 @@ export class AuthAuditListener {
       event.userId,
       ActionType.LOGIN_FAILED,
       {
-        emailHash: createHash('sha256').update(event.email ?? '').digest('hex').slice(0, 16),
-        emailMasked: maskedEmail,
+        emailHash: fingerprint(event.email),
+        emailMasked: maskedEmail(event.email),
         reason: 'Account Locked',
         // The alarm worth waking someone for: the guessing has found the password and is only
         // being held off by the lockout window.
         credentialsWereValid: event.credentialsWereValid,
         lockoutUntil: event.lockoutUntil?.toISOString(),
-        ipAddressMasked: this.maskIp(event.ipAddress),
+        ipAddressMasked: maskedAddress(event.ipAddress),
       },
       undefined,
     );
   }
 
-  private maskEmail(email: string): string {
-    if (!email || !email.includes('@')) return email;
-    const [user, domain] = email.split('@');
-    if (user.length <= 2) return `${user}***@${domain}`;
-    return `${user[0]}***${user[user.length - 1]}@${domain}`;
+  @OnDomainEvent(IMPERSONATED)
+  async handleImpersonated(event: AuthImpersonateEvent) {
+    await this.auditService.record(
+      event.adminId,
+      'User',
+      event.targetUserId,
+      ActionType.IMPERSONATE,
+      {
+        targetEmailHash: fingerprint(event.targetUserEmail),
+        adminEmailHash: fingerprint(event.adminEmail),
+      },
+      undefined,
+    );
   }
 
-  private maskIp(ip?: string): string {
-    if (!ip) return '***';
-    return ip.replace(/(\d+\.\d+)\.\d+\.\d+/, '$1.*.*');
+  @OnDomainEvent(AUTH_ACTION_TO_AUDIT)
+  async handleAction(event: AuthAuditActionEvent) {
+    await this.auditService.record(
+      event.userId,
+      event.entityType,
+      event.entityId,
+      event.action,
+      { ...event.details, correlationId: event.correlationId },
+      undefined,
+    );
   }
 }

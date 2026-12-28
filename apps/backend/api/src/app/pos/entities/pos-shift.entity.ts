@@ -7,17 +7,13 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { PosShiftStatus } from '@virtex/shared/types';
 import {
   numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum PosShiftStatus {
-  OPEN = 'OPEN',
-  CLOSED = 'CLOSED',
-}
 
 /**
  * A till session on one terminal: who opened it, with how much float, and what it took.
@@ -122,6 +118,19 @@ export class PosShift {
   /** The cashier's explanation of a variance; required when there is one (QA R3-B09). */
   @Column({ name: 'closing_notes', type: 'varchar', length: 500, nullable: true })
   closingNotes: string | null;
+
+  /**
+   * The entry that brought the cash account to what was counted: the variance against the cash
+   * over and short account (audit 2026-11-07, INV-03). Null when the count matched.
+   */
+  @Column({ name: 'variance_journal_entry_id', type: 'uuid', nullable: true })
+  varianceJournalEntryId: string | null;
+
+  // A relation so the foreign key is part of the model (`check:schema-drift`). `SET NULL`: removing
+  // an entry must never remove the shift that produced it.
+  @ManyToOne('JournalEntry', { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'variance_journal_entry_id', foreignKeyConstraintName: 'FK_pos_shifts_variance_journal_entry' })
+  varianceJournalEntry?: unknown;
 
   /** Who closed it — the cashier who opened it, or a supervisor holding `pos:manage_shifts`. */
   @Column({ type: 'uuid', nullable: true })

@@ -3,9 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { CustomerReceiptFormPage } from './form.page';
+import { partyChoice, provideChoices } from '../../../../testing/choices';
 import { environment } from '../../../../environments/environment';
+import { shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The page it replaces had four fields and a save method whose body was a `console.log` saying the
@@ -66,7 +67,12 @@ describe('CustomerReceiptFormPage', () => {
     await TestBed.configureTestingModule({
       imports: [CustomerReceiptFormPage],
       providers: [
-        provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+        provideTestBranches(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideChoices({ customers: [partyChoice('c1', { name: 'Cliente' })] }),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CustomerReceiptFormPage);
@@ -85,11 +91,9 @@ describe('CustomerReceiptFormPage', () => {
    * ahead. `advances` defaults to nothing on account, which is the ordinary case.
    */
   const pickCustomer = (advances: { currencyCode: string; amount: number; baseAmount: number }[] = []) => {
-    //  Como en pantalla: el selector escribe el id en el control y avisa con el registro. El
-    //  campo pide entonces el nombre del cliente, que es lo que muestra mientras no se busque.
+    //  Como en pantalla: el selector escribe el id en el control y avisa con el registro.
     component.form.patchValue({ customerId: 'c1' });
     fixture.detectChanges();
-    httpMock.expectOne((c) => c.url === `${API}/customers/c1`).flush({ id: 'c1', name: 'Cliente' });
     component.onCustomerChange('c1');
     httpMock.expectOne((c) => c.url === `${API}/invoices`).flush({
       items: [
@@ -179,6 +183,21 @@ describe('CustomerReceiptFormPage', () => {
     httpMock.verify();
   });
 
+  // H-09: la fila mostraba el primer dígito tecleado y lo que se corregía en ella no se enviaba.
+  it('shows what it applies as the amount received is typed, and sends what is corrected in the row', () => {
+    pickCustomer();
+    for (const typed of ['3', '30', '300']) {
+      component.form.patchValue({ amountReceived: Number(typed) });
+      fixture.detectChanges();
+    }
+    expect(component.lines.value.map((line: { amount: number }) => line.amount)).toEqual([300]);
+    expect(shownInRows(fixture, 'amount')).toEqual(['300']);
+
+    typeInRow(fixture, 'amount', 0, '250');
+    expect(component.lines.at(0).value.amount).toBe(250);
+    httpMock.verify();
+  });
+
   it('counts withholding as settling the invoice, not as cash', () => {
     pickCustomer();
     component.addInvoice(component.openInvoices()[0]);
@@ -210,6 +229,22 @@ describe('CustomerReceiptFormPage', () => {
       taxWithheld: 1_800,
     });
     request.flush({ id: 'r1' });
+    httpMock.verify();
+  });
+
+  // FU-34: the form said CHEQUE, a word no other document uses, and the State's withholding could not be declared.
+  it('says how it was paid in the words every other document uses', () => {
+    pickCustomer();
+    component.form.patchValue({ customerId: 'c1', amountReceived: 500 });
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('vx-payment-method select');
+    select.selectedIndex = [...select.options].findIndex((option) => option.textContent?.includes('CHECK'));
+    select.dispatchEvent(new Event('change'));
+
+    component.save();
+    const request = httpMock.expectOne((c) => c.url === `${API}/customer-payments`);
+    expect(request.request.body).toMatchObject({ paymentMethod: 'CHECK' });
+    expect(request.request.body.paymentMethodCode).toBeUndefined();
+    request.flush({ id: 'r3' });
     httpMock.verify();
   });
 

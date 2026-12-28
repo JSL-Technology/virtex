@@ -1,22 +1,14 @@
+import { DAY_MS } from '@virtex/shared/formats';
 import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { attemptsOfDocument, FiscalNotice, FiscalSubmission, FiscalSubmissionStatus, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
-import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
+import { attemptsOfDocument, FiscalNotice, FiscalSubmission, noticeAfter, receivedByAuthority } from '../entities/fiscal-submission.entity';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalRegimeRegistry } from '../regimes/fiscal-regime.registry';
-import {
-  AuthorityAssignedNumber,
-  FiscalRegimeAdapter,
-  FiscalRegimeContext,
-  FiscalTransmissionResult,
-  RegimeNotConfigured,
-  SealedFiscalDocument,
-  FiscalCredentialsRefusedError,
-  FiscalDocumentRefusedError,
-} from '../regimes/fiscal-regime.types';
+import { AuthorityAssignedNumber, FiscalRegimeAdapter, FiscalRegimeContext, FiscalTransmissionResult, RegimeNotConfigured, SealedFiscalDocument, FiscalCredentialsRefusedError, FiscalDocumentRefusedError, type PriorDelivery } from '../regimes/fiscal-regime.types';
 import { NotFoundError, ConflictError, BadRequestError, InternalServerError, UnprocessableEntityError, isLocalizedError } from '../../i18n/localized.exception';
 import { HttpException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { FiscalSubmissionStatus, InvoiceType, FiscalEnvironment, isKeyOf } from '@virtex/shared/types';
 import { FiscalAttemptKind, FiscalDelivery, FiscalSubmissionAttempt } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalSubmissionTransition } from '../entities/fiscal-submission-transition.entity';
 import { I18nService } from '../../i18n/i18n.service';
@@ -32,6 +24,7 @@ import { AUTHORITY_VERDICTS, OwedBacklog, PROBE_PATIENCE_MINUTES, QueuePosition 
 import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 import { purchaseAsInvoice } from '../self-issued-purchase-document';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
+import { contentDigest } from '../../common/security/digests';
 
 /** How long a claimed submission is reserved for the worker that claimed it. */
 const LEASE_MINUTES = 5;
@@ -116,7 +109,7 @@ const MAX_BACKOFF_MINUTES = 6 * 60;
  * that has lasted a day is told to the tenant with two days still left to act on it. Measured from
  * `contingencySince`, not by counting attempts, because the interval between attempts grows.
  */
-const CONTINGENCY_SURFACED_AFTER_MS = 24 * 60 * 60 * 1000;
+const CONTINGENCY_SURFACED_AFTER_MS = DAY_MS;
 /**
  * The interval between attempts while the authority is unreachable: 10, 20, 40 minutes, then hourly.
  *
@@ -141,7 +134,7 @@ const RETRIABLE = [
  * How long a document's fate may stay unknown before a person is asked to look, whatever the
  * automatic lookups say: well inside the 72 hours Decreto 587-24 art. 40.1 gives to transmit.
  */
-export const UNKNOWN_SURFACED_AFTER_MS = 24 * 60 * 60 * 1000;
+export const UNKNOWN_SURFACED_AFTER_MS = DAY_MS;
 
 /** The wait before reconciling an unknown outcome again: 2, 4, 8 … 60 minutes. */
 export function reconcileMinutes(attempts: number): number {
@@ -653,7 +646,7 @@ export class FiscalSubmissionService {
   }
 
   /** The environment this process will reach for the company: the regime's say, where it has one (T-02). */
-  private async environmentFor(adapter: FiscalRegimeAdapter, organizationId: string, countryCode: string): Promise<string> {
+  private async environmentFor(adapter: FiscalRegimeAdapter, organizationId: string, countryCode: string): Promise<FiscalEnvironment> {
     return (await adapter.effectiveEnvironment?.(organizationId)) ?? (await this.conduct.environmentOf(organizationId, countryCode));
   }
 
@@ -671,7 +664,7 @@ export class FiscalSubmissionService {
    * claimed more than once is read as possibly delivered: nothing recorded whether its earlier
    * attempts left, and the safe reading is the one that asks first.
    */
-  private async priorDelivery(claimed: FiscalSubmission): Promise<'NONE' | 'NOT_DELIVERED' | 'POSSIBLY_DELIVERED'> {
+  private async priorDelivery(claimed: FiscalSubmission): Promise<PriorDelivery> {
     const rows: Array<{ delivery: string | null; finished: boolean }> = await this.dataSource.query(
       // This document's only: what became of the rejected one it replaced is settled.
       `SELECT "delivery", "finished_at" IS NOT NULL AS finished FROM "fiscal_submission_attempts"
@@ -684,6 +677,7 @@ export class FiscalSubmissionService {
     if (rows.length > 0) return 'NOT_DELIVERED';
     if (attemptsOfDocument(claimed) > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
       const legacy: unknown[] = await this.dataSource.query(
+        // text-decision-allow: `reason` holds a message key, and this one is the mark a migration left
         `SELECT 1 FROM "fiscal_submission_transitions"
           WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > $3 LIMIT 1`,
         [claimed.id, claimed.organizationId, claimed.attemptsBefore ?? 0],
@@ -702,7 +696,7 @@ export class FiscalSubmissionService {
     claimed: FiscalSubmission,
     adapter: FiscalRegimeAdapter,
     kind: FiscalAttemptKind,
-    fields: { environment: string | null; payloadSha256: string | null; authorizedBy: string | null; evidence: Record<string, unknown> },
+    fields: { environment: FiscalEnvironment | null; payloadSha256: string | null; authorizedBy: string | null; evidence: Record<string, unknown> },
   ): Promise<{ id: string; submission: FiscalSubmission }> {
     const leaseMs = Math.max(LEASE_MINUTES * 60_000, (adapter.maxExchangeMs?.() ?? 0) + 60_000);
     let rows: Array<{ id: string }>;
@@ -852,7 +846,7 @@ export class FiscalSubmissionService {
    * The exchange is suspended for refused credentials: the document waits as not configured, and
    * is due again at once when the suspension is lifted (`resumeAuthority`, a new certificate).
    */
-  private suspended(claimed: FiscalSubmission, environment: string): Promise<FiscalSubmission> {
+  private suspended(claimed: FiscalSubmission, environment: FiscalEnvironment): Promise<FiscalSubmission> {
     return this.finish(
       claimed,
       {
@@ -1662,7 +1656,7 @@ export class FiscalSubmissionService {
     const since = submission.outcomeUnknownSince && submission.status === FiscalSubmissionStatus.UNKNOWN ? new Date(submission.outcomeUnknownSince) : new Date();
     const overdue = Date.now() - since.getTime() >= UNKNOWN_SURFACED_AFTER_MS;
     const reason = typeof result.evidence?.['reason'] === 'string' ? (result.evidence['reason'] as string) : 'einvoicing.do.send_outcome_unknown';
-    const said = spoken(result).notice ?? (isCatalogueKey(reason) ? { messageKey: reason } : { messageKey: EXCHANGE_INTERRUPTED, params: { detail: reason } });
+    const said = spoken(result).notice ?? (isKeyOf('einvoicing', reason) ? { messageKey: reason } : { messageKey: EXCHANGE_INTERRUPTED, params: { detail: reason } });
     const notice: FiscalNotice = overdue
       ? { messageKey: OUTCOME_UNKNOWN_OVERDUE, params: { hours: Math.floor((Date.now() - since.getTime()) / 3_600_000), cause: said } }
       : said;
@@ -1722,7 +1716,7 @@ export class FiscalSubmissionService {
     this.logger.warn(`${adapter.regime}: submission ${submission.id} failed — ${message}`);
     // Ours to say, never among the authority's words (QA-25): a catalogue key with its data, or an
     // unforeseen failure quoted as what it is.
-    const notice: FiscalNotice = isCatalogueKey(message)
+    const notice: FiscalNotice = isKeyOf('einvoicing', message)
       ? { messageKey: message, params: { ...((error as { params?: Record<string, unknown> }).params ?? {}) } }
       : { messageKey: STEP_FAILED, params: { detail: message.slice(0, 300) } };
     // Retries are not endless (the standards: suspend and escalate once they are spent). A status
@@ -1895,14 +1889,9 @@ function returnedRows<T>(result: unknown): T[] {
   return Array.isArray(result) ? (result as T[]) : [];
 }
 
-/** Whether a text is a catalogue key of this module, as opposed to anyone's prose. */
-function isCatalogueKey(text: string): boolean {
-  return /^einvoicing\.[a-z_.]+$/.test(text);
-}
-
 /** A key cited as a message of its own, worded by the reader; any other text quoted as it is. */
 function citedOrText(text: string): string | { messageKey: string } {
-  return isCatalogueKey(text) ? { messageKey: text } : text.slice(0, 300);
+  return isKeyOf('einvoicing', text) ? { messageKey: text } : text.slice(0, 300);
 }
 
 /**
@@ -1912,8 +1901,8 @@ function citedOrText(text: string): string | { messageKey: string } {
  */
 export function spoken(result: FiscalTransmissionResult): { words: string[]; notice: FiscalNotice | null } {
   const messages = (result.messages ?? []).filter((message) => typeof message === 'string' && message.trim() !== '');
-  const words = [...new Set(messages.filter((message) => !isCatalogueKey(message)))];
-  const stray = messages.find(isCatalogueKey);
+  const words = [...new Set(messages.filter((message) => !isKeyOf('einvoicing', message)))];
+  const stray = messages.find((message) => isKeyOf('einvoicing', message));
   return { words, notice: result.notice ?? (stray ? { messageKey: stray } : null) };
 }
 
@@ -1954,7 +1943,7 @@ function codesOf(words: readonly string[], codes: Readonly<Record<string, string
 
 /** SHA-256 of a sealed document, as the database computes `payload_sha256`. */
 export function digestOf(payload: string): string {
-  return createHash('sha256').update(payload, 'utf8').digest('hex');
+  return contentDigest(payload);
 }
 
 /** What an outcome says of the delivery, where the regime did not say. */

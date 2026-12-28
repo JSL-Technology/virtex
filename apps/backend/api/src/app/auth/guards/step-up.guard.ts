@@ -151,7 +151,7 @@ export class StepUpGuard implements CanActivate {
 
     const claimed = await this.atomicCache.claimOnce(
       `stepup_jti:${jti}`,
-      AuthConfig.STEP_UP_TOKEN_TTL,
+      AuthConfig.STEP_UP_LIFETIME,
     );
 
     if (!claimed) {

@@ -1,23 +1,26 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Observable, forkJoin, map } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
+import { LucideAngularModule, Plus } from 'lucide-angular';
+import { forkJoin } from 'rxjs';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VX_SELECT } from '../../../shared/components/select';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { Account } from '../../../core/models/account.model';
 import {
   GoodsReceiptRow,
   LandedCostApplication,
-  LandedCostMethod,
   LandedCostType,
   PurchasingService,
 } from '../data/purchasing.service';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { sumAmounts } from '@virtex/shared/money';
+import { LandedCostAllocationMethod, LandedCostAllocationMethodValue } from '@virtex/shared/types';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Landed costs (audit 2026-11-07, CMP-21): freight, customs and insurance applied to goods already
@@ -28,27 +31,34 @@ import { sumAmounts } from '@virtex/shared/money';
 @Component({
   selector: 'app-landed-costs-page',
   standalone: true,
-  imports: [FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, HasPermissionDirective],
+  imports: [NonePipe, FormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, ListShellComponent, VxEmptyStateComponent, LucideAngularModule, HasPermissionDirective],
   templateUrl: './landed-costs.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LandedCostsPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
+  private readonly consequences = inject(ConsequencesService);
 
-  readonly loading = signal(true);
-  readonly error = signal(false);
-  readonly types = signal<LandedCostType[]>([]);
-  readonly applied = signal<LandedCostApplication[]>([]);
-  readonly receipts = signal<GoodsReceiptRow[]>([]);
-  readonly methods: LandedCostMethod[] = ['VALUE', 'QUANTITY', 'WEIGHT', 'VOLUME'];
+  protected readonly NewIcon = Plus;
+  /** What is being written above the list, if anything: a cost to apply, or a kind of cost. */
+  readonly open = signal<'apply' | 'types' | null>(null);
 
-  readonly typeDraft = signal<{ name: string; allocationMethod: LandedCostMethod; glAccountId: string | null }>({
+  protected readonly costsRead = refreshable(
+    () =>
+      forkJoin({
+        types: this.purchasing.landedCostTypes(),
+        applied: this.purchasing.landedCosts(),
+        receipts: this.purchasing.receipts({ status: 'POSTED', limit: 50 }),
+      }),
+    { failed: 'purchasing.landed_costs.load_failed' },
+  );
+  readonly types = computed<LandedCostType[]>(() => this.costsRead.value()?.types ?? []);
+  readonly applied = computed<LandedCostApplication[]>(() => this.costsRead.value()?.applied ?? []);
+  readonly receipts = computed<GoodsReceiptRow[]>(() => this.costsRead.value()?.receipts.items ?? []);
+  readonly methods: LandedCostAllocationMethodValue[] = Object.values(LandedCostAllocationMethod);
+
+  readonly typeDraft = signal<{ name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string | null }>({
     name: '',
     allocationMethod: 'VALUE',
     glAccountId: null,
@@ -64,35 +74,14 @@ export class LandedCostsPage implements OnInit {
     return Boolean(d.landedCostId) && d.receiptIds.length > 0 && (d.amount ?? 0) > 0;
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => (list ?? []).filter((account) => account.isPostable)));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('landed_cost');
 
   ngOnInit(): void {
-    this.load();
+    this.costsRead.load();
   }
 
-  load(): void {
-    this.loading.set(true);
-    forkJoin({
-      types: this.purchasing.landedCostTypes(),
-      applied: this.purchasing.landedCosts(),
-      receipts: this.purchasing.receipts({ status: 'POSTED', limit: 50 }),
-    }).subscribe({
-      next: ({ types, applied, receipts }) => {
-        this.types.set(types);
-        this.applied.set(applied);
-        this.receipts.set(receipts.items);
-        this.error.set(false);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
-    });
+  toggle(form: 'apply' | 'types'): void {
+    this.open.update((current) => (current === form ? null : form));
   }
 
   /** What went into the value of the stock still on hand (the rest is cost of sales). */
@@ -104,7 +93,7 @@ export class LandedCostsPage implements OnInit {
     return this.types().find((type) => type.id === id)?.name ?? '—';
   }
 
-  patchType(patch: Partial<{ name: string; allocationMethod: LandedCostMethod; glAccountId: string | null }>): void {
+  patchType(patch: Partial<{ name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string | null }>): void {
     this.typeDraft.update((draft) => ({ ...draft, ...patch }));
   }
 
@@ -116,8 +105,9 @@ export class LandedCostsPage implements OnInit {
     }
     this.purchasing.createLandedCostType({ name: draft.name.trim(), allocationMethod: draft.allocationMethod, glAccountId: draft.glAccountId }).subscribe({
       next: () => {
+        this.open.set('apply');
         this.typeDraft.set({ name: '', allocationMethod: 'VALUE', glAccountId: null });
-        this.load();
+        this.costsRead.load();
       },
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });
@@ -141,26 +131,20 @@ export class LandedCostsPage implements OnInit {
       .applyLandedCost({ landedCostId: draft.landedCostId, receiptIds: draft.receiptIds, amount: Number(draft.amount), reference: draft.reference.trim() || undefined })
       .subscribe({
         next: () => {
+          this.open.set(null);
           this.notifications.showSuccess('purchasing.landed_costs.applied');
           this.draft.set({ landedCostId: '', receiptIds: [], amount: null, reference: '' });
-          this.load();
+          this.costsRead.load();
         },
         error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
       });
   }
 
   async voidApplication(id: string): Promise<void> {
-    const reason = await this.dialog.prompt({
-      title: 'purchasing.landed_costs.void_title',
-      message: 'purchasing.landed_costs.void_message',
-      placeholder: 'purchasing.landed_costs.void_placeholder',
-      minLength: 5,
-      tooShort: 'purchasing.landed_costs.void_too_short',
-      variant: 'danger',
-    });
-    if (!reason) return;
-    this.purchasing.voidLandedCost(id, reason.trim()).subscribe({
-      next: () => this.load(),
+    const consent = await this.consequences.ask('void_landed_cost');
+    if (!consent) return;
+    this.purchasing.voidLandedCost(id, consent).subscribe({
+      next: () => this.costsRead.load(),
       error: (error: unknown) => this.notifications.showHttpError(error, 'purchasing.landed_costs.not_saved'),
     });
   }

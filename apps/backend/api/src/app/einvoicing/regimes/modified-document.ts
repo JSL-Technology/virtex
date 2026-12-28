@@ -1,5 +1,6 @@
 import { EntityManager, IsNull } from 'typeorm';
-import { Invoice, InvoiceType } from '../../invoices/entities/invoice.entity';
+import { InvoiceType } from '@virtex/shared/types';
+import { Invoice } from '../../invoices/entities/invoice.entity';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
 import { adjustmentCodeFor } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';

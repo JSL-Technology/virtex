@@ -1,8 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
-
 :host {
-  @include list.list-page;
-
   //  El SKU va bajo el nombre y no en su propia columna: se busca por él pero
   //  se compara por el nombre, así que ocupa media línea en vez de una columna.
   .product-sku {
@@ -16,11 +12,6 @@
     margin-inline-start: var(--space-1);
     font-size: var(--text-xs);
     color: var(--content-tertiary);
-  }
-
-  .action-buttons {
-    display: inline-flex;
-    gap: var(--space-1);
   }
 
   //  Columna de selección múltiple: estrecha y centrada; la fila marcada se tiñe

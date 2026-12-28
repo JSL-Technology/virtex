@@ -1,12 +1,16 @@
+import { AfterCommitService } from '../shared/after-commit/after-commit.service';
+import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { DataSource } from 'typeorm';
+import { GoodsReceiptStatus, PurchaseOrderStatus, PurchaseRequisitionStatus, SupplierStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptsService } from './goods-receipts.service';
-import { GoodsReceiptStatus } from './entities/purchase-order-receipt.entity';
 import { stateTestBooksCurrency } from '../common/database/testing/integration-db';
 
 /**
@@ -26,6 +30,7 @@ describeWithDb('purchasing', () => {
   let dataSource: DataSource;
   let requisitions: ProcurementService;
   let orders: PurchaseOrdersService;
+  let afterCommit: AfterCommitService;
   /**
    * The stock and ledger side of a receipt belongs to inventory (QA C-07) and has its own suite.
    * Here it is the port the order talks to, so what the order hands over can be asserted.
@@ -35,6 +40,7 @@ describeWithDb('purchasing', () => {
     receiveGoods: jest.fn(async (_m: unknown, _org: string, receipt: { lines: readonly unknown[] }) => ({
       journalEntryId: null,
       stocked: receipt.lines.map(() => false),
+      lots: receipt.lines.map(() => []),
       warehouseId: null,
     })),
     returnGoods: jest.fn(async () => null),
@@ -64,12 +70,20 @@ describeWithDb('purchasing', () => {
     requisitions = new ProcurementService(
       dataSource.getRepository(PurchaseRequisition),
       dataSource,
+      unitConversionsFor(dataSource),
+      new EventEmitter2(),
     );
+    afterCommit = new AfterCommitService(dataSource);
+    afterCommit.onModuleInit();
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
       requisitions,
       goodsReceipts,
+      unitConversionsFor(dataSource),
+      testExchangeRateResolver(dataSource),
+      new EventEmitter2(),
+      afterCommit,
     );
   });
 
@@ -185,6 +199,11 @@ describeWithDb('purchasing', () => {
         await expect(requisitions.approve(mine.id, organizationId, REQUESTER)).rejects.toMatchObject({
           messageKey: 'procurement.cannot_approve_own_requisition',
         });
+        // And the document says so beforehand, to each of them: the screen does not offer a button the
+        // server is going to refuse (auditoría V-06).
+        const pending = await requisitions.findOne(mine.id, organizationId);
+        expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBe('approvals.blocked.own_request');
+        expect((await requisitions.forApproval(pending, colleague.id)).approvalBlockedKey).toBeNull();
         const approved = await requisitions.approve(mine.id, organizationId, colleague.id);
         expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
       } finally {
@@ -196,6 +215,8 @@ describeWithDb('purchasing', () => {
     it('lets a one-person company approve its own request: there is nobody else to ask', async () => {
       const mine = await newRequisition();
       await requisitions.submit(mine.id, organizationId);
+      const pending = await requisitions.findOne(mine.id, organizationId);
+      expect((await requisitions.forApproval(pending, REQUESTER)).approvalBlockedKey).toBeNull();
       const approved = await requisitions.approve(mine.id, organizationId, REQUESTER);
       expect(approved.status).toBe(PurchaseRequisitionStatus.APPROVED);
     });
@@ -231,6 +252,26 @@ describeWithDb('purchasing', () => {
       expect(order.subtotal).toBe(9_100); // 10 × 230 + 2 × 3,400
       expect(order.taxTotal).toBe(414); // 18 % of the paper only
       expect(order.total).toBe(9_514);
+    });
+
+    /** The one document that named a blocked supplier: bills, quotations and agreements refused it (FU-47). */
+    it('is neither written to a blocked supplier nor taken any further once it is blocked', async () => {
+      const block = (status: SupplierStatus) =>
+        dataSource.getRepository(Supplier).update({ id: supplierId }, { status, blockedReason: status === SupplierStatus.BLOCKED ? 'QA: cuenta en disputa' : null });
+      const refusal = { messageKey: 'suppliers.blocked', params: { supplier: 'OfiSuministros SRL', reason: 'QA: cuenta en disputa' } };
+      const order = await newOrder();
+
+      await block(SupplierStatus.BLOCKED);
+      await expect(newOrder()).rejects.toMatchObject(refusal);
+      await expect(orders.submit(order.id, organizationId)).rejects.toMatchObject(refusal);
+      // It can still be corrected: its notes are not a purchase.
+      await orders.update(order.id, { notes: 'En espera', supplierId }, organizationId);
+
+      await block(SupplierStatus.ACTIVE);
+      await orders.submit(order.id, organizationId);
+      await block(SupplierStatus.BLOCKED);
+      await expect(orders.approve(order.id, organizationId, APPROVER)).rejects.toMatchObject(refusal);
+      expect((await orders.cancel(order.id, organizationId, 'Proveedor bloqueado')).status).toBe(PurchaseOrderStatus.CANCELLED);
     });
 
     it('posts nothing to the ledger: an order is a commitment, not a transaction', async () => {
@@ -286,7 +327,10 @@ describeWithDb('purchasing', () => {
         dataSource,
         requisitions,
         goodsReceipts,
+        unitConversionsFor(dataSource),
         exchangeRates as never,
+        new EventEmitter2(),
+        afterCommit,
       );
       const order = await fx.create(
         { supplierId, currencyCode: 'eur', lines: [{ description: 'Válvula', quantity: 2, unitPrice: 100 }] },
@@ -340,6 +384,28 @@ describeWithDb('purchasing', () => {
         organizationId,
       );
       expect(complete.status).toBe(PurchaseOrderStatus.RECEIVED);
+    });
+
+    it('is owed the last millionth as long as the warehouse has not got it', async () => {
+      const order = await newOrder();
+      await orders.submit(order.id, organizationId);
+      await orders.approve(order.id, organizationId, APPROVER);
+      const sent = await orders.send(order.id, organizationId);
+      const [paper, toner] = sent.lines;
+
+      // Purchasing forgave up to a millionth and closed the order; the warehouse had not received it.
+      const almost = await orders.receive(
+        order.id,
+        { lines: [{ lineId: paper.id, quantity: 9.999999 }, { lineId: toner.id, quantity: 2 }] },
+        organizationId,
+      );
+      expect(almost.status).toBe(PurchaseOrderStatus.PARTIALLY_RECEIVED);
+
+      const complete = await orders.receive(order.id, {}, organizationId);
+      const handed = goodsReceipts.receiveGoods.mock.calls.at(-1)?.[2] as { lines: Array<{ quantity: number }> };
+      expect(handed.lines.map((line) => line.quantity)).toEqual([0.000001]);
+      expect(complete.status).toBe(PurchaseOrderStatus.RECEIVED);
+      expect(Number(complete.lines.find((line) => line.id === paper.id)?.receivedQuantity)).toBe(10);
     });
 
     it('is ordered from the headquarters, and received where it was ordered', async () => {
@@ -424,7 +490,7 @@ describeWithDb('purchasing', () => {
   describe('goods receipts', () => {
     let receipts: GoodsReceiptsService;
     beforeAll(() => {
-      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never);
+      receipts = new GoodsReceiptsService(dataSource, orders, goodsReceipts as never, new EventEmitter2());
     });
 
     const sentOrder = async () => {
@@ -467,7 +533,7 @@ describeWithDb('purchasing', () => {
 
     it('voids: the order is owed the goods again and the stock goes back out', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [true, true], lots: [[], []], warehouseId: null });
       const receipt = await receipts.create({ orderId: order.id }, organizationId, REQUESTER);
       expect((await orders.findOne(order.id, organizationId)).status).toBe(PurchaseOrderStatus.RECEIVED);
 
@@ -508,7 +574,7 @@ describeWithDb('purchasing', () => {
     });
     it('returns part of a line: stock goes back out, the order is owed it again, and billed goods need a debit note (CMP-15)', async () => {
       const order = await sentOrder();
-      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], warehouseId: null });
+      goodsReceipts.receiveGoods.mockResolvedValueOnce({ journalEntryId: null, stocked: [false], lots: [[]], warehouseId: null });
       const receipt = await receipts.create(
         { orderId: order.id, lines: [{ lineId: order.lines[0].id, quantity: 10 }] },
         organizationId,

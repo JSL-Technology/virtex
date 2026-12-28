@@ -21,36 +21,7 @@
  * `features/relationship-map/data/relationship-map.models.ts`. Change both together.
  */
 
-/** The kinds of document the map can show. Each maps to one entity in `document-flow.specs.ts`. */
-export enum FlowDocumentType {
-  // Ventas
-  SALES_OPPORTUNITY = 'SALES_OPPORTUNITY',
-  SALES_QUOTE = 'SALES_QUOTE',
-  SALES_INVOICE = 'SALES_INVOICE',
-  CUSTOMER_PAYMENT = 'CUSTOMER_PAYMENT',
-  POS_SALE = 'POS_SALE',
-  FISCAL_SUBMISSION = 'FISCAL_SUBMISSION',
-  // Compras
-  PURCHASE_REQUISITION = 'PURCHASE_REQUISITION',
-  PURCHASE_ORDER = 'PURCHASE_ORDER',
-  GOODS_RECEIPT = 'GOODS_RECEIPT',
-  VENDOR_BILL = 'VENDOR_BILL',
-  VENDOR_DEBIT_NOTE = 'VENDOR_DEBIT_NOTE',
-  VENDOR_PAYMENT = 'VENDOR_PAYMENT',
-  // Finanzas
-  JOURNAL_ENTRY = 'JOURNAL_ENTRY',
-  BANK_TRANSFER = 'BANK_TRANSFER',
-  INTERCOMPANY_TRANSACTION = 'INTERCOMPANY_TRANSACTION',
-  // Inventario
-  INVENTORY_ADJUSTMENT = 'INVENTORY_ADJUSTMENT',
-  // RR.HH.
-  PAYROLL_RUN = 'PAYROLL_RUN',
-  // Activos
-  FIXED_ASSET = 'FIXED_ASSET',
-}
-
-/** Every document type, in declaration order. */
-export const FLOW_DOCUMENT_TYPES: readonly FlowDocumentType[] = Object.values(FlowDocumentType);
+import { FlowDocumentType, FlowModule, FlowRelationCategory, FlowStatusKind, isOneOf } from '@virtex/shared/types';
 
 /**
  * Type guard for an untrusted string (a route parameter).
@@ -59,43 +30,8 @@ export const FLOW_DOCUMENT_TYPES: readonly FlowDocumentType[] = Object.values(Fl
  * (such as `__proto__`) satisfies through the prototype chain.
  */
 export function isFlowDocumentType(value: unknown): value is FlowDocumentType {
-  return typeof value === 'string' && (FLOW_DOCUMENT_TYPES as readonly string[]).includes(value);
+  return isOneOf(Object.values(FlowDocumentType), value);
 }
-
-/**
- * The functional area a document belongs to. The diagram tints a node's stripe by it, the way SAP
- * tells sales, purchasing and finance documents apart, and the picker groups by it.
- */
-export type FlowModule = 'sales' | 'purchasing' | 'finance' | 'inventory' | 'hr' | 'assets';
-
-/**
- * A document's lifecycle state, normalised across every type so the diagram colours one legend.
- *
- * The underlying tables each carry their own status enum in their own words — `Pending`,
- * `PARTIALLY_RECEIVED`, `Posted`, `DRAFT`. Each spec maps its enum into these kinds explicitly;
- * nothing is guessed from the wording (a guess once painted a half-received order as finished,
- * because `PARTIALLY_RECEIVED` contains «received»). The raw value travels too, for a tooltip.
- */
-export type FlowStatusKind = 'draft' | 'pending' | 'open' | 'closed' | 'cancelled' | 'unknown';
-
-/**
- * What kind of business link an edge is. The diagram draws each differently, and the client can
- * hide whole categories — journal entries clutter a sales chain for someone who only wants the
- * commercial flow.
- */
-export type FlowRelationCategory =
-  /** The commercial flow proper: quote → invoice, order → receipt → bill. */
-  | 'flow'
-  /** A payment applied to what it pays. */
-  | 'settlement'
-  /** A document's posting to the general ledger. */
-  | 'posting'
-  /** A reversal or void entry. */
-  | 'reversal'
-  /** A correcting document: a credit/debit note, a corrected payroll run, a modified entry. */
-  | 'correction'
-  /** A regulatory artefact: the electronic fiscal document sent to the tax authority. */
-  | 'fiscal';
 
 /** One document in the map. */
 export interface FlowNode {

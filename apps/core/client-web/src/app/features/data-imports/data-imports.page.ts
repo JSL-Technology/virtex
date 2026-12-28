@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { CheckCircle, Download, File, Loader, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
+import { Download, File, LucideAngularModule, ShieldCheck, UploadCloud } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
+import type { DataTransferMode } from '@virtex/shared/types';
 import {
   ColumnMappingProposal,
   DataTransferDataset,
@@ -15,6 +16,10 @@ import { saveFile } from '../../core/files/browser-files';
 import { NotificationService } from '../../core/services/notification';
 import { VxBadgeComponent } from '../../shared/components/badge';
 import { transferStatusKey, transferStatusTone } from '../data-exports/transfer-status';
+import { NonePipe } from '../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../shared/components/gestures';
+import { VxSpinnerComponent } from '../../shared/components/feedback';
+import { refreshable } from '../../core/http/reads/refreshable';
 
 /** Above this the file is refused by the API anyway; said before uploading it. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -37,7 +42,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-data-imports-page',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
+  imports: [VxSpinnerComponent, PageShellComponent, NonePipe, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent],
   templateUrl: './data-imports.page.html',
   styleUrls: ['./data-imports.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,17 +72,17 @@ export class DataImportsPage implements OnInit {
   protected readonly DownloadIcon = Download;
   protected readonly FileIcon = File;
   protected readonly ValidateIcon = ShieldCheck;
-  protected readonly SuccessIcon = CheckCircle;
-  protected readonly ProcessingIcon = Loader;
   protected readonly statusTone = transferStatusTone;
   protected readonly statusKey = transferStatusKey;
 
-  readonly datasets = signal<DataTransferDataset[]>([]);
+  protected readonly datasetsRead = refreshable(() => this.transfer.datasets(), { failed: 'data_imports.datasets_failed' });
+  readonly datasets = computed<DataTransferDataset[]>(() => this.datasetsRead.value() ?? []);
   readonly importable = computed(() => this.datasets().filter((dataset) => dataset.importable));
-  readonly history = signal<DataTransferRun[]>([]);
+  private readonly historyRead = refreshable(() => this.transfer.runs('IMPORT'));
+  readonly history = computed<DataTransferRun[]>(() => this.historyRead.value() ?? []);
   readonly selectedDatasetId = signal<string | null>(null);
   readonly selectedFile = signal<File | null>(null);
-  readonly busy = signal<'validate' | 'commit' | null>(null);
+  readonly busy = signal<DataTransferMode | null>(null);
   readonly report = signal<ImportReport | null>(null);
   readonly proposal = signal<ColumnMappingProposal | null>(null);
   /** The header → key choice, as the person leaves it. */
@@ -102,23 +107,20 @@ export class DataImportsPage implements OnInit {
    * Applied once the datasets arrive, and only if the user may import it.
    */
   readonly dataset = input<string | null>(null);
-  private readonly preselect = effect(() => {
-    const requested = this.dataset();
-    if (!requested || this.selectedDatasetId()) return;
-    if (this.importable().some((dataset) => dataset.id === requested)) {
-      this.selectedDatasetId.set(requested);
-    }
-  });
+
+  constructor() {
+    effect(() => {
+      const requested = this.dataset();
+      if (!requested || this.selectedDatasetId()) return;
+      if (this.importable().some((dataset) => dataset.id === requested)) {
+        this.selectedDatasetId.set(requested);
+      }
+    });
+  }
 
   ngOnInit(): void {
-    this.transfer
-      .datasets()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (datasets) => this.datasets.set(datasets),
-        error: (error: unknown) => this.notifications.showHttpError(error, 'data_imports.datasets_failed'),
-      });
-    this.loadHistory();
+    this.datasetsRead.load();
+    this.historyRead.load();
   }
 
   labelOf(datasetId: string): string {
@@ -137,6 +139,16 @@ export class DataImportsPage implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
     input.value = '';
+    this.take(file);
+  }
+
+  /** The browser's own answer to a dropped file is to leave the application and open it. */
+  onFileDropped(event: DragEvent): void {
+    event.preventDefault();
+    if (this.selectedDataset()) this.take(event.dataTransfer?.files[0] ?? null);
+  }
+
+  private take(file: File | null): void {
     this.report.set(null);
     if (!file) return;
     if (!/\.(csv|xlsx)$/i.test(file.name)) {
@@ -193,7 +205,7 @@ export class DataImportsPage implements OnInit {
       });
   }
 
-  run(mode: 'validate' | 'commit'): void {
+  run(mode: DataTransferMode): void {
     const dataset = this.selectedDataset();
     const file = this.selectedFile();
     if (!dataset || !file || this.busy()) return;
@@ -213,22 +225,12 @@ export class DataImportsPage implements OnInit {
           } else if (report.status === 'VALIDATED') {
             this.notifications.showSuccess('data_imports.validated', { count: report.totalRows });
           }
-          this.loadHistory();
+          this.historyRead.load();
         },
         error: (error: unknown) => {
           this.busy.set(null);
           this.notifications.showHttpError(error, 'data_imports.import_failed');
         },
-      });
-  }
-
-  private loadHistory(): void {
-    this.transfer
-      .runs('IMPORT')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (runs) => this.history.set(runs),
-        error: () => this.history.set([]),
       });
   }
 }

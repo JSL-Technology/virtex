@@ -1,17 +1,18 @@
-import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
+import { FiscalEnvironment, FiscalRangeSecretKind, InvoiceType } from '@virtex/shared/types';
 import { Customer } from '../../customers/entities/customer.entity';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
-import { Invoice, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { CertificateVaultService } from '../../einvoicing/services/certificate-vault.service';
 import { FiscalRangeRegistration, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
-import { FiscalDocumentRange, FiscalRangeSecretKind } from '../../einvoicing/entities/fiscal-document-range.entity';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
+import { FiscalDocumentRange } from '../../einvoicing/entities/fiscal-document-range.entity';
+import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-settings.entity';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
 import { FiscalAdapterFactory } from './fiscal-adapter.factory';
 import { FiscalAdapter, FiscalAssignmentContext } from '../interfaces/fiscal-adapter.interface';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * Fiscal numbering in every market that numbers from a range, against a real PostgreSQL.
@@ -47,9 +48,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
     // A real key, not a placeholder: the encrypted secret on a Chilean CAF range is decrypted for
     // real in the test that reads it back, so an AES round-trip that does not work would fail here.
-    vault = new CertificateVaultService({
-      get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-pruebas-suficientemente-larga' : undefined),
-    } as unknown as ConfigService);
+    vault = new CertificateVaultService(environmentWith({ SIGNING_CERT_ENCRYPTION_KEY: 'clave-de-pruebas-suficientemente-larga' }));
     // The documents that carry drawn numbers answer for themselves, as they do in the application.
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();

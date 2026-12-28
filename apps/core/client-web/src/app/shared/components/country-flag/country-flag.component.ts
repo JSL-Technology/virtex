@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input, computed, signal } from '@angular/core';
+import { isCountryCode } from '@virtex/shared/formats';
 
 /**
  * A country's flag, from `assets/flags/<code>.svg`, with the emoji flag as a fallback.
@@ -46,7 +47,7 @@ export class CountryFlagComponent {
   }
 
   readonly emoji = computed(() =>
-    /^[a-z]{2}$/.test(this.code())
+    isCountryCode(this.code().toUpperCase())
       ? String.fromCodePoint(...[...this.code().toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65))
       : '',
   );

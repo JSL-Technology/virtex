@@ -3,7 +3,7 @@ import { createServer as createTlsServer } from 'node:https';
 import { AddressInfo, LookupFunction } from 'node:net';
 import * as forge from 'node-forge';
 import { LookupAddress } from 'node:dns';
-import { isBlockedAddress } from './outbound-address';
+import { isBlockedAddress, leadsInside } from './outbound-address';
 import { requestPublicAddress } from './public-request';
 
 /** A name server that answers with this machine, where the test's server listens. */
@@ -98,14 +98,28 @@ describe('requestPublicAddress', () => {
   });
 });
 
-describe('isBlockedAddress', () => {
-  it.each([
+const INSIDE = [
     '::ffff:169.254.169.254', '::ffff:a9fe:a9fe', '0:0:0:0:0:ffff:7f00:1', '::ffff:10.0.0.1', // IPv4 as IPv6
     '::127.0.0.1', '::7f00:1', '64:ff9b::7f00:1', '64:ff9b:1::a00:1', '2002:7f00:1::', '2001:0:7f00:1::', // IPv4 carried inside
     '::', '::1', 'fe80::1', 'fec0::1', 'fc00::1', 'fd00:ec2::254', 'ff02::1', '100::1', '2001:db8::1', '3fff::1',
-    '0.0.0.0', '10.1.2.3', '100.100.100.200', '127.0.0.1', '168.63.129.16', '169.254.169.254', '172.31.0.1', '192.168.1.1', '198.19.0.1', '224.0.0.1', '255.255.255.255',
-    'no-es-una-dirección', '',
-  ])('refuses %s', (address) => expect(isBlockedAddress(address)).toBe(true));
+    '0.0.0.0', '10.1.2.3', '100.100.100.200', '127.0.0.1', '168.63.129.16', '169.254.169.254', '172.17.0.1', '172.31.0.1', '192.168.1.1', '198.19.0.1', '224.0.0.1', '255.255.255.255',
+];
+
+describe('what leads inside', () => {
+  it.each([...INSIDE, 'no-es-una-dirección', ''])('refuses %s', (address) => expect(isBlockedAddress(address)).toBe(true));
+
+  // The workflow editor had its own shorter list, so it took as good an address the engine then refused.
+  it.each(INSIDE)('says it of %s as soon as it is typed', (address) => {
+    expect(leadsInside(new URL(`https://${address.includes(':') ? `[${address}]` : address}/hook`))).toBe(true);
+  });
+
+  it.each(['http://localhost:3000/', 'https://LOCALHOST./', 'https://api.localhost/', 'https://impresora.local/', 'https://metadata.google.internal/', 'http://2130706433/', 'http://0x7f.1/'])('says it of %s', (address) =>
+    expect(leadsInside(new URL(address))).toBe(true),
+  );
+
+  it.each(['https://api.example.com/', 'https://1.1.1.1/', 'https://localhost.example.com/', 'https://internal.example.com/', 'https://[2606:4700:4700::1111]/'])('says nothing of %s', (address) =>
+    expect(leadsInside(new URL(address))).toBe(false),
+  );
 
   it.each(['1.1.1.1', '100.63.255.255', '100.128.0.1', '172.15.0.1', '172.32.0.1', '223.255.255.255', '::ffff:1.1.1.1', '::ffff:808:808', '2606:4700:4700::1111', '2800:3f0::1'])('lets %s through', (address) =>
     expect(isBlockedAddress(address)).toBe(false),

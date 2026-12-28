@@ -5,11 +5,9 @@
   [subtitle]="payment()?.bankAccount?.name ?? null"
   [statusKey]="payment() ? 'accounts_payable.payments.status.' + payment()!.status.toLowerCase() : null"
   [statusTone]="tone()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="paymentRead"
   backLabelKey="accounts_payable.payments.back"
   (back)="goToList()"
-  (reload)="load()"
 >
   <ng-container documentActions>
     @if (canVoid()) {
@@ -69,7 +67,7 @@
 
       <section class="doc-card">
         <h2 class="form-section-title">{{ 'accounts_payable.payments.bills_settled' | translate }}</h2>
-        <div class="table-wrapper">
+        <div class="lines-scroll">
           <table class="lines-table">
             <thead>
               <tr>
@@ -93,7 +91,7 @@
                   <td class="numeric">{{ (line.taxWithheld + line.incomeTaxWithheld) | vxNumber: '1.2-2' }}</td>
                   <td class="numeric">{{ line.discount | vxNumber: '1.2-2' }}</td>
                   <td class="numeric"><vx-amount [value]="line.amount" [currency]="line.vendorBill?.currencyCode ?? null" /></td>
-                  <td class="numeric muted">{{ line.exchangeDifference | vxNumber: '1.2-2' }}</td>
+                  <td class="numeric text-tertiary">{{ line.exchangeDifference | vxNumber: '1.2-2' }}</td>
                 </tr>
               }
             </tbody>

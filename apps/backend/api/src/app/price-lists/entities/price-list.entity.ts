@@ -11,13 +11,8 @@ import {
   OneToMany,
   Index,
 } from 'typeorm';
+import { PriceListStatus } from '@virtex/shared/types';
 import { PriceListItem } from './price-list-item.entity';
-
-export enum PriceListStatus {
-  DRAFT = 'Draft',
-  ACTIVE = 'Active',
-  INACTIVE = 'Inactive',
-}
 
 @Entity({ name: 'price_lists' })
 @Index('IDX_price_lists_org_status', ['organizationId', 'status'])

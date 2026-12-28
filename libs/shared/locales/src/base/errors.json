@@ -12,7 +12,7 @@
   "errors.auth_device_mismatch": {
     "es": "Detectamos un cambio de dispositivo. Por seguridad, inicia sesión de nuevo.",
     "en": "We detected a change of device. For your security, sign in again.",
-    "pt": "Detetámos uma mudança de dispositivo. Por segurança, inicia sessão novamente."
+    "pt": "Detectamos uma mudança de dispositivo. Por segurança, entre novamente."
   },
   "errors.auth_invalid_credentials": {
     "es": "Correo o contraseña incorrectos.",
@@ -28,17 +28,17 @@
   "errors.auth_refresh_token_invalid": {
     "es": "Tu sesión ya no es válida. Inicia sesión de nuevo.",
     "en": "Your session is no longer valid. Sign in again.",
-    "pt": "A sua sessão já não é válida. Inicia sessão novamente."
+    "pt": "A sua sessão não é mais válida. Entre novamente."
   },
   "errors.auth_refresh_token_revoked": {
     "es": "Tu sesión fue cerrada desde otro dispositivo. Inicia sesión de nuevo.",
     "en": "Your session was closed from another device. Sign in again.",
-    "pt": "A sua sessão foi encerrada noutro dispositivo. Inicia sessão novamente."
+    "pt": "A sua sessão foi encerrada em outro dispositivo. Entre novamente."
   },
   "errors.auth_session_expired": {
     "es": "Tu sesión expiró. Inicia sesión de nuevo.",
     "en": "Your session has expired. Sign in again.",
-    "pt": "A sua sessão expirou. Inicia sessão novamente."
+    "pt": "A sua sessão expirou. Entre novamente."
   },
   "errors.auth_token_invalid": {
     "es": "El enlace o el código no es válido.",
@@ -54,17 +54,17 @@
   "errors.auth_two_factor_required": {
     "es": "Introduce el código de verificación en dos pasos.",
     "en": "Enter your two-step verification code.",
-    "pt": "Introduz o código de verificação em duas etapas."
+    "pt": "Digite o código de verificação em duas etapas."
   },
   "errors.auth_user_blocked": {
     "es": "Tu cuenta está bloqueada. Contacta al administrador de tu organización.",
     "en": "Your account is blocked. Contact your organization's administrator.",
-    "pt": "A sua conta está bloqueada. Contacta o administrador da tua organização."
+    "pt": "A sua conta está bloqueada. Fale com o administrador da sua organização."
   },
   "errors.auth_user_inactive": {
     "es": "Tu cuenta está inactiva. Contacta al administrador de tu organización.",
     "en": "Your account is inactive. Contact your organization's administrator.",
-    "pt": "A sua conta está inativa. Contacta o administrador da tua organização."
+    "pt": "A sua conta está inativa. Fale com o administrador da sua organização."
   },
   "errors.auth_user_not_found": {
     "es": "Correo o contraseña incorrectos.",
@@ -75,7 +75,7 @@
   "errors.auth_verification_code_expired": {
     "es": "El código de verificación expiró. Solicita uno nuevo.",
     "en": "That verification code has expired. Request a new one.",
-    "pt": "Esse código de verificação expirou. Solicita um novo."
+    "pt": "Esse código de verificação expirou. Peça um novo."
   },
   "errors.auth_verification_code_invalid": {
     "es": "El código de verificación no es correcto.",
@@ -85,7 +85,7 @@
   "errors.auth_verification_code_not_found": {
     "es": "No hay un código de verificación pendiente. Solicita uno nuevo.",
     "en": "There is no pending verification code. Request a new one.",
-    "pt": "Não há um código de verificação pendente. Solicita um novo."
+    "pt": "Não há um código de verificação pendente. Peça um novo."
   },
   "errors.block_user": {
     "es": "No se pudo bloquear al usuario.",
@@ -142,6 +142,11 @@
     "en": "The user could not be deleted.",
     "pt": "Não foi possível excluir o usuário."
   },
+  "errors.duplicate_field": {
+    "es": "Ya existe un registro con ese {{field}}.",
+    "en": "A record with that {{field}} already exists.",
+    "pt": "Já existe um registro com esse {{field}}."
+  },
   "errors.duplicate_value": {
     "es": "Ya existe un registro con {{field}} «{{value}}».",
     "en": "A record with {{field}} “{{value}}” already exists.",
@@ -165,12 +170,12 @@
   "errors.http_400": {
     "es": "La solicitud no es válida. Revisa los datos e inténtalo de nuevo.",
     "en": "That request is not valid. Check the data and try again.",
-    "pt": "O pedido não é válido. Verifica os dados e tenta novamente."
+    "pt": "A solicitação não é válida. Verifique os dados e tente novamente."
   },
   "errors.http_401": {
     "es": "Tu sesión no es válida o expiró. Inicia sesión de nuevo.",
     "en": "Your session is not valid or has expired. Sign in again.",
-    "pt": "A sua sessão não é válida ou expirou. Inicia sessão novamente."
+    "pt": "A sua sessão não é válida ou expirou. Entre novamente."
   },
   "errors.http_403": {
     "es": "No tienes permiso para realizar esta acción.",
@@ -180,7 +185,7 @@
   "errors.http_404": {
     "es": "No encontramos lo que buscabas.",
     "en": "We could not find what you were looking for.",
-    "pt": "Não encontrámos o que procuravas."
+    "pt": "Não encontramos o que você procurava."
   },
   "errors.http_405": {
     "es": "Esa operación no está permitida sobre este recurso.",
@@ -205,12 +210,12 @@
   "errors.http_422": {
     "es": "Los datos son válidos en forma pero no se pueden procesar. Revisa el detalle.",
     "en": "The data is well-formed but cannot be processed. Check the details.",
-    "pt": "Os dados estão bem formados mas não podem ser processados. Verifica os detalhes."
+    "pt": "Os dados estão bem formados, mas não podem ser processados. Verifique os detalhes."
   },
   "errors.http_429": {
     "es": "Demasiados intentos. Espera un momento antes de volver a intentarlo.",
     "en": "Too many attempts. Wait a moment before trying again.",
-    "pt": "Demasiadas tentativas. Aguarda um momento antes de tentar novamente."
+    "pt": "Tentativas demais. Aguarde um momento antes de tentar novamente."
   },
   "errors.http_500": {
     "es": "Ocurrió un error interno del servidor. Inténtalo más tarde.",
@@ -240,7 +245,7 @@
   "errors.invalid_invitation_token": {
     "es": "El enlace de invitación no es válido o ya se usó. Pide uno nuevo a quien te invitó.",
     "en": "The invitation link is not valid or has already been used. Ask whoever invited you for a new one.",
-    "pt": "A ligação de convite não é válida ou já foi utilizada. Peça uma nova a quem o convidou."
+    "pt": "O link do convite não é válido ou já foi usado. Peça um novo a quem convidou você."
   },
   "errors.invite_user": {
     "es": "No se pudo invitar al usuario.",
@@ -262,15 +267,20 @@
     "en": "The certificate could not be loaded.",
     "pt": "Não foi possível carregar o certificado."
   },
+  "errors.malware_scan_unavailable": {
+    "es": "Ahora mismo no se puede revisar el archivo en busca de software malicioso. Inténtalo de nuevo en unos minutos.",
+    "en": "The file cannot be checked for malicious software right now. Try again in a few minutes.",
+    "pt": "No momento não é possível verificar o arquivo em busca de software malicioso. Tente novamente em alguns minutos."
+  },
   "errors.network": {
     "es": "No hay conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.",
     "en": "There is no connection to the server. Check your internet connection and try again.",
-    "pt": "Não há ligação ao servidor. Verifica a sua ligação à internet e tenta novamente."
+    "pt": "Não há conexão com o servidor. Verifique a sua conexão com a internet e tente novamente."
   },
   "errors.not_found": {
     "es": "No encontramos lo que buscabas.",
     "en": "We could not find what you were looking for.",
-    "pt": "Não encontrámos o que procuravas."
+    "pt": "Não encontramos o que você procurava."
   },
   "errors.open_billing_portal": {
     "es": "No se pudo abrir el portal de facturación. Inténtalo de nuevo.",
@@ -372,6 +382,11 @@
     "en": "The payment could not be started. Please try again.",
     "pt": "Não foi possível iniciar o pagamento. Tente novamente."
   },
+  "errors.storage_unavailable": {
+    "es": "No se pudo leer el archivo en este momento. Inténtalo de nuevo en unos minutos.",
+    "en": "The file could not be read right now. Try again in a few minutes.",
+    "pt": "Não foi possível ler o arquivo agora. Tente novamente em alguns minutos."
+  },
   "errors.too_many_requests": {
     "es": "Demasiados intentos. Espera un momento antes de volver a intentarlo.",
     "en": "Too many attempts. Wait a moment before trying again.",
@@ -380,12 +395,12 @@
   "errors.unexpected": {
     "es": "No pudimos completar la operación. Vuelve a intentarlo.",
     "en": "We could not complete that operation. Try again.",
-    "pt": "Não foi possível concluir a operação. Tenta novamente."
+    "pt": "Não foi possível concluir a operação. Tente novamente."
   },
   "errors.update_journal_entry": {
     "es": "No se pudo modificar el asiento contable.",
     "en": "The journal entry could not be modified.",
-    "pt": "Não foi possível modificar o lançamento contabilístico."
+    "pt": "Não foi possível modificar o lançamento contábil."
   },
   "errors.update_sso_provider": {
     "es": "No se pudo actualizar el proveedor.",
@@ -400,7 +415,7 @@
   "errors.validation_failed": {
     "es": "Revisa los datos del formulario.",
     "en": "Check the form's data.",
-    "pt": "Verifica os dados do formulário."
+    "pt": "Verifique os dados do formulário."
   },
   "errors.value_out_of_range": {
     "es": "Uno de los valores numéricos está fuera del rango permitido.",

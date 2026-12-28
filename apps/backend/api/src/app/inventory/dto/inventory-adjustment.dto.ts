@@ -3,18 +3,18 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsIn,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { BALANCE_CHANGE_DECISIONS, BalanceChangeDecision, StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
+import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class InventoryAdjustmentLineDto {
   @IsUUID()
@@ -22,8 +22,7 @@ export class InventoryAdjustmentLineDto {
 
   /** What was counted. Set this OR `quantityChange`: a count is compared with the balance on posting. */
   @ValidateIf((line: InventoryAdjustmentLineDto) => line.quantityChange === undefined || line.quantityChange === null)
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity('from-none')
   @IsOptional()
   countedQuantity?: number | null;
 
@@ -32,30 +31,47 @@ export class InventoryAdjustmentLineDto {
    * notice that the balance moved since, instead of silently undoing that movement.
    */
   @ValidateIf((line: InventoryAdjustmentLineDto) => line.countedQuantity !== undefined && line.countedQuantity !== null)
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsQuantity('change')
   @IsOptional()
   expectedQuantity?: number | null;
 
   /** The signed change, when it is known rather than counted (breakage, samples). */
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsQuantity('change')
   @IsOptional()
   quantityChange?: number | null;
 
   /** What a surplus is worth per unit. Omitted: the product's average cost. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   unitCost?: number | null;
 
   /** A new unit cost for the product, revaluing its whole stock. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   newUnitCost?: number | null;
+
+  /** The lot or serial the line counts or moves, for a product tracked by lot or serial (V4). */
+  @IsUUID()
+  @IsOptional()
+  lotId?: string | null;
+
+  /** A lot the system did not know, found in the count: its code, created on posting (V4). */
+  @IsString()
+  @MaxLength(80, { message: 'validation.constraints.max_length|{"max":80}' })
+  @IsOptional()
+  lotCode?: string | null;
+
+  @IsIsoDate()
+  @IsOptional()
+  lotExpiryDate?: string | null;
+
+  @IsIsoDate()
+  @IsOptional()
+  lotManufacturedOn?: string | null;
 }
 
 export class SaveInventoryAdjustmentDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 
   @IsUUID()
@@ -80,26 +96,15 @@ export class SaveInventoryAdjustmentDto {
 }
 
 export class InventoryAdjustmentQueryDto {
-  @IsIn(['DRAFT', 'POSTED', 'CANCELLED'])
+  @IsIn(Object.values(StockDocumentStatus))
   @IsOptional()
-  status?: 'DRAFT' | 'POSTED' | 'CANCELLED';
+  status?: StockDocumentStatusValue;
 
   @IsUUID()
   @IsOptional()
   warehouseId?: string;
 }
 
-/**
- * What to do when a count's balance moved between counting and posting.
- *
- * - `apply_count`: the shelf holds what was counted; the change is taken against today's balance.
- * - `keep_difference`: what was found missing (or extra) when counting is what is booked; the
- *   movements since are left as they are.
- *
- * Omitted, a moved balance refuses the posting and reports every line that moved.
- */
-export const BALANCE_CHANGE_DECISIONS = ['apply_count', 'keep_difference'] as const;
-export type BalanceChangeDecision = (typeof BALANCE_CHANGE_DECISIONS)[number];
 
 export class PostInventoryAdjustmentDto {
   @IsIn(BALANCE_CHANGE_DECISIONS)
@@ -115,12 +120,12 @@ export class ReverseInventoryAdjustmentDto {
   reason: string;
 
   /** The reversal's date. Omitted, today in the company's calendar. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 }
 
 export class AdjustmentDateQueryDto {
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   date: string;
 }

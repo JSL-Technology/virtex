@@ -26,6 +26,14 @@
   border-radius: var(--radius-xs);
 }
 
+//  El selector de archivo del navegador habla el idioma del navegador y no se deja vestir: se oculta, y lo
+//  que se ve es su etiqueta. El foco lo tiene él, así que el anillo lo enseña ella.
+label:has(input[type='file']:focus-visible),
+input[type='file']:focus-visible + label {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 //  Se suprime el anillo SOLO en interacción con puntero, nunca con teclado.
 :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
   outline: none;
@@ -125,7 +133,7 @@
 //  eleva a 44px, el umbral cómodo real para el pulgar.
 // -----------------------------------------------------------------------------
 @media (hover: none) and (pointer: coarse) {
-  :where(button, [role='button'], a[href], input[type='checkbox'], input[type='radio']) {
+  :where(button, [role='button'], a[href], input[type='checkbox'], input[type='radio'], label:has(input[type='file'])) {
     min-height: 44px;
     min-width: 44px;
   }

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
+import { Environment } from '../config/environment';
+import { countryCodeOf } from '@virtex/shared/formats';
+import { DEFAULT_LANGUAGE, destinationAddress, matchLanguage } from '@virtex/shared/types';
+import type { Destination } from '@virtex/shared/types';
 
 /**
  * Builds links into the web client.
@@ -26,10 +28,20 @@ import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
 @Injectable()
 export class FrontendUrlService {
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   private get origin(): string {
-    return this.configService.getOrThrow<string>('FRONTEND_URL').replace(/\/+$/, '');
+    return this.config.get('FRONTEND_URL').replace(/\/+$/, '');
+  }
+
+  /**
+   * A screen of the signed-in application, from the catalogue the client opens it with.
+   *
+   * A settings section is a fragment there and a path here: whoever arrives without a session goes
+   * through sign-in first, and a fragment of our own has to stay free for what the link carries.
+   */
+  private screen(destination: Destination): string {
+    return `${this.origin}/${destinationAddress(destination).replace(/^[/#]/, '')}`;
   }
 
   /**
@@ -53,9 +65,9 @@ export class FrontendUrlService {
    * which ASKS for it.
    */
   private signupPath(language?: string | null, country?: string | null): string {
-    const candidate = (country ?? '').slice(0, 2).toLowerCase();
+    const code = countryCodeOf(country)?.toLowerCase();
     const lang = this.language(language);
-    return /^[a-z]{2}$/.test(candidate) ? `/${lang}/${candidate}/auth/register` : `/${lang}/auth/register`;
+    return code ? `/${lang}/${code}/auth/register` : `/${lang}/auth/register`;
   }
 
   /**
@@ -123,7 +135,12 @@ export class FrontendUrlService {
    * client still redirects the old address, but the link the server mints should name the page.
    */
   workspaceHome(): string {
-    return `${this.origin}/overview`;
+    return this.screen({ type: 'home' });
+  }
+
+  /** The person's own security: their open sessions, to close the one they do not know. */
+  accountSecurity(): string {
+    return this.screen({ type: 'settings_account_security' });
   }
 
   /**
@@ -138,14 +155,33 @@ export class FrontendUrlService {
    * routed to sign in first and returns here afterwards.
    */
   confirmEmailChange(token: string): string {
-    return `${this.origin}/settings/my-profile#email_change_token=${encodeURIComponent(token)}`;
+    return `${this.screen({ type: 'settings_my_profile' })}#email_change_token=${encodeURIComponent(token)}`;
   }
 
-  /** Billing screen; also the return target for Stripe Checkout and the billing portal. */
-  billing(withCheckoutSession = false): string {
-    const base = `${this.origin}/settings/billing`;
-    // The placeholder must stay literal — Stripe expands it when it redirects.
-    return withCheckoutSession ? `${base}?session_id={CHECKOUT_SESSION_ID}` : base;
+  /** The billing section. */
+  billing(): string {
+    return this.screen({ type: 'settings_billing' });
+  }
+
+  /** Where the payment provider sends the browser back to, after buying a plan or changing it. */
+  billingReturn(): { successUrl: string; cancelUrl: string; planChangedUrl: string } {
+    const billing = this.billing();
+    return {
+      // The placeholder must stay literal — Stripe expands it when it redirects.
+      successUrl: `${billing}?session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: billing,
+      planChangedUrl: `${billing}?plan_change=confirmed`,
+    };
+  }
+
+  /** What an external agent proposed, for the person to confirm: the agent hands them this link. */
+  aiProposal(id: string): string {
+    return this.screen({ type: 'ai_proposal', id });
+  }
+
+  /** Where the person answers an external agent's request, which travels as the agent wrote it. */
+  agentConsent(request: URLSearchParams): string {
+    return `${this.screen({ type: 'agent_consent' })}?${request.toString()}`;
   }
 
   /** Post-payment landing for the payment-first signup. */
@@ -160,19 +196,27 @@ export class FrontendUrlService {
    * the user was doing. The scope travels so the client knows which pending action to retry.
    */
   stepUpComplete(scope: string, returnTo?: string | null): string {
-    // The page the user was on when they were sent to the IdP, when the flow carried one. It
-    // arrives already validated as a relative path by `OauthStateService.safeReturnPath`; the
-    // check is repeated because this method is reachable from anywhere.
-    const path = typeof returnTo === 'string' && /^\/(?!\/)/.test(returnTo) ? returnTo : '/settings/security';
-    const separator = path.includes('?') ? '&' : '?';
-    return `${this.origin}${path}${separator}step_up=ok&scope=${encodeURIComponent(scope)}`;
+    return this.stepUpReturn(returnTo, { step_up: 'ok', scope });
   }
 
   /** Where it lands when the provider refused or the identity did not match. */
   stepUpFailed(returnTo?: string | null): string {
-    const path = typeof returnTo === 'string' && /^\/(?!\/)/.test(returnTo) ? returnTo : '/settings/security';
-    const separator = path.includes('?') ? '&' : '?';
-    return `${this.origin}${path}${separator}step_up=failed`;
+    return this.stepUpReturn(returnTo, { step_up: 'failed' });
+  }
+
+  /**
+   * The page the user was on when they were sent to the provider, when the flow carried one; their
+   * own security section otherwise. It arrives already validated as a relative path by
+   * `OauthStateService.safeReturnPath`; the check is repeated because this is reachable from anywhere.
+   *
+   * The outcome goes in the query and BEFORE the fragment. Glued to the end of an address whose
+   * settings section is its fragment, nobody read it, and the person came back to an ordinary page.
+   */
+  private stepUpReturn(returnTo: string | null | undefined, outcome: Readonly<Record<string, string>>): string {
+    const own = typeof returnTo === 'string' && /^\/(?![/\\])/.test(returnTo);
+    const page = new URL(own ? `${this.origin}${returnTo}` : this.screen({ type: 'settings_account_security' }));
+    for (const [name, value] of Object.entries(outcome)) page.searchParams.set(name, value);
+    return page.toString();
   }
 
   /** The signup wizard. */

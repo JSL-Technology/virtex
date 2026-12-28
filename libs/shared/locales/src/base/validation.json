@@ -9,16 +9,6 @@
     "en": "The list of account IDs cannot be empty.",
     "pt": "A lista de IDs de conta não pode estar vazia."
   },
-  "validation.change_password.current_password_cannot_empty": {
-    "es": "La contraseña actual no puede estar vacía.",
-    "en": "The current password cannot be empty.",
-    "pt": "A senha atual não pode ficar vazia."
-  },
-  "validation.change_password.new_password_cannot_empty": {
-    "es": "La nueva contraseña no puede estar vacía.",
-    "en": "The new password cannot be empty.",
-    "pt": "A nova senha não pode ficar vazia."
-  },
   "validation.close_period.accounting_period_id_required": {
     "es": "El ID del período contable es obligatorio.",
     "en": "The accounting period ID is required.",
@@ -39,20 +29,20 @@
     "en": "{{property}} cannot be empty.",
     "pt": "{{property}} não pode ficar vazio."
   },
-  "validation.constraints.bic": {
+  "validation.constraints.is_bic": {
     "es": "{{property}} no es un código SWIFT/BIC válido (8 u 11 caracteres).",
     "en": "{{property}} is not a valid SWIFT/BIC code (8 or 11 characters).",
     "pt": "{{property}} não é um código SWIFT/BIC válido (8 ou 11 caracteres)."
   },
-  "validation.constraints.country_code": {
-    "es": "El código de país debe tener exactamente 2 letras (ISO 3166-1 alfa-2).",
-    "en": "The country code must be exactly 2 letters (ISO 3166-1 alpha-2).",
-    "pt": "O código de país deve ter exatamente 2 letras (ISO 3166-1 alfa-2)."
+  "validation.constraints.is_country_code": {
+    "es": "{{property}} debe ser un país, con su código ISO de dos letras, como DO.",
+    "en": "{{property}} must be a country, by its two-letter ISO code, such as DO.",
+    "pt": "{{property}} deve ser um país, com seu código ISO de duas letras, como DO."
   },
-  "validation.constraints.currency_code": {
-    "es": "Debe ser un código de moneda ISO 4217 de tres letras, como USD.",
-    "en": "It must be a three-letter ISO 4217 currency code, such as USD.",
-    "pt": "Deve ser um código de moeda ISO 4217 de três letras, como USD."
+  "validation.constraints.is_currency_code": {
+    "es": "{{property}} debe ser el código de tres letras de una moneda, como DOP o USD.",
+    "en": "{{property}} must be the three-letter code of a currency, such as DOP or USD.",
+    "pt": "{{property}} deve ser o código de três letras de uma moeda, como DOP ou USD."
   },
   "validation.constraints.dimension_name": {
     "es": "Solo puede contener letras, números, guiones bajos y espacios.",
@@ -65,7 +55,7 @@
     "pt": "{{message}}",
     "note": "Passes class-validator's own sentence through when no catalogue key covers the rule. Visible on purpose: a rule with no wording of ours is a gap to close, and a blank field error hides it."
   },
-  "validation.constraints.iban": {
+  "validation.constraints.is_iban": {
     "es": "{{property}} no es un IBAN válido (revisa los dígitos de control).",
     "en": "{{property}} is not a valid IBAN (check the check digits).",
     "pt": "{{property}} não é um IBAN válido (verifique os dígitos de controle)."
@@ -130,6 +120,41 @@
     "en": "{{property}} must be a calendar date in YYYY-MM-DD format.",
     "pt": "{{property}} deve ser uma data do calendário no formato AAAA-MM-DD."
   },
+  "validation.constraints.is_iso_instant": {
+    "es": "{{property}} debe ser una fecha con su hora y su zona, como 2026-03-15T22:00:00Z.",
+    "en": "{{property}} must be a date with its time and zone, such as 2026-03-15T22:00:00Z.",
+    "pt": "{{property}} deve ser uma data com sua hora e seu fuso, como 2026-03-15T22:00:00Z."
+  },
+  "validation.constraints.is_iso_month": {
+    "es": "{{property}} debe ser un mes en formato AAAA-MM, como 2026-03.",
+    "en": "{{property}} must be a month in YYYY-MM format, such as 2026-03.",
+    "pt": "{{property}} deve ser um mês no formato AAAA-MM, como 2026-03."
+  },
+  "validation.constraints.is_short_code": {
+    "es": "Solo admite letras, números y guiones, y empieza por letra o número.",
+    "en": "It takes only letters, digits and hyphens, and starts with a letter or digit.",
+    "pt": "Só aceita letras, números e hifens, e começa por letra ou número."
+  },
+  "validation.constraints.is_slug": {
+    "es": "Solo admite minúsculas, números y guiones, y empieza por letra o número.",
+    "en": "It takes only lower-case letters, digits and hyphens, and starts with a letter or digit.",
+    "pt": "Só aceita minúsculas, números e hifens, e começa por letra ou número."
+  },
+  "validation.constraints.is_workflow_event_name": {
+    "es": "El nombre del evento lleva minúsculas, números, puntos, guiones y guiones bajos, y empieza por letra o número.",
+    "en": "The name of the event takes lower-case letters, digits, dots, hyphens and underscores, and starts with a letter or digit.",
+    "pt": "O nome do evento leva minúsculas, números, pontos, hifens e sublinhados, e começa por letra ou número."
+  },
+  "validation.constraints.is_alphanumeric_code": {
+    "es": "Solo admite letras y números.",
+    "en": "It takes only letters and digits.",
+    "pt": "Só aceita letras e números."
+  },
+  "validation.constraints.is_fiscal_number": {
+    "es": "Debe ser un número fiscal tal como se imprime: mayúsculas y números, 19 como máximo.",
+    "en": "It must be a fiscal number as printed: capitals and digits, 19 at most.",
+    "pt": "Deve ser um número fiscal como é impresso: maiúsculas e números, 19 no máximo."
+  },
   "validation.constraints.is_localized_name": {
     "es": "{{property}} debe tener textos de hasta {{max}} caracteres en {{languages}}.",
     "en": "{{property}} must hold texts of up to {{max}} characters in {{languages}}.",
@@ -164,6 +189,16 @@
     "es": "No se pudo verificar que la solicitud viene de una persona. Vuelve a intentarlo.",
     "en": "We could not verify that this request came from a person. Try again.",
     "pt": "Não conseguimos verificar que esta solicitação veio de uma pessoa. Tente novamente."
+  },
+  "validation.constraints.is_sheet_cells": {
+    "en": "The sheet’s cells are not valid, or there are more than {{max}}.",
+    "es": "Las celdas de la hoja no son válidas o son más de {{max}}.",
+    "pt": "As células da planilha não são válidas ou são mais de {{max}}."
+  },
+  "validation.constraints.is_sheet_snapshot": {
+    "en": "The snapshot’s values are not valid.",
+    "es": "Los valores de la instantánea no son válidos.",
+    "pt": "Os valores do instantâneo não são válidos."
   },
   "validation.constraints.is_string": {
     "es": "{{property}} debe ser texto.",
@@ -231,7 +266,7 @@
     "en": "The start date cannot be later than the end date.",
     "pt": "A data inicial não pode ser posterior à data final."
   },
-  "validation.constraints.phone_format": {
+  "validation.constraints.is_phone": {
     "es": "{{property}} debe ser un número de teléfono (dígitos, espacios, +, guiones o paréntesis).",
     "en": "{{property}} must be a phone number (digits, spaces, +, hyphens or parentheses).",
     "pt": "{{property}} deve ser um número de telefone (dígitos, espaços, +, hífens ou parênteses)."
@@ -275,6 +310,11 @@
     "es": "{{property}} no es una fecha válida.",
     "en": "{{property}} is not a valid date.",
     "pt": "{{property}} não é uma data válida."
+  },
+  "validation.constraints.six_decimals": {
+    "es": "{{property}} admite seis decimales como máximo.",
+    "en": "{{property}} takes six decimals at most.",
+    "pt": "{{property}} aceita no máximo seis casas decimais."
   },
   "validation.constraints.whitelist_validation": {
     "es": "{{property}} no es un campo permitido.",
@@ -431,25 +471,10 @@
     "en": "The valuations must be an array.",
     "pt": "As valorações devem ser um array."
   },
-  "validation.currency_code": {
-    "es": "Debe ser un código de moneda ISO 4217 de tres letras (p. ej. DOP, USD).",
-    "en": "Must be a three-letter ISO 4217 currency code (e.g. DOP, USD).",
-    "pt": "Deve ser um código de moeda ISO 4217 de três letras (p. ex. DOP, USD)."
-  },
   "validation.email_change.email_address_cannot_empty": {
     "es": "El correo electrónico no puede estar vacío.",
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
-  },
-  "validation.email_change.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.email_change.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
   },
   "validation.fields.account_code": {
     "es": "Código de cuenta",
@@ -1281,6 +1306,11 @@
     "en": "Sale price",
     "pt": "Preço de venda"
   },
+  "validation.fields.scale_plu": {
+    "es": "PLU de balanza",
+    "en": "Scale PLU",
+    "pt": "PLU da balança"
+  },
   "validation.fields.sku": {
     "es": "SKU",
     "en": "SKU",
@@ -1332,9 +1362,7 @@
     "pt": "fornecedor"
   },
   "validation.fields.swift_bic": {
-    "es": "SWIFT/BIC",
-    "en": "SWIFT/BIC",
-    "pt": "SWIFT/BIC"
+    "literal": "SWIFT/BIC"
   },
   "validation.fields.symbol": {
     "es": "Símbolo",
@@ -1551,11 +1579,6 @@
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
   },
-  "validation.forgot_password.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
   "validation.general_ledger_report.each_account_id_must_valid_uuid": {
     "es": "Cada ID de cuenta debe ser un UUID válido.",
     "en": "Each account ID must be a valid UUID.",
@@ -1584,7 +1607,7 @@
   "validation.general_ledger_report.too_many_accounts_requested_single_report": {
     "es": "Se solicitaron demasiadas cuentas para un solo informe.",
     "en": "Too many accounts were requested for a single report.",
-    "pt": "Foram solicitadas demasiadas contas para um único relatório."
+    "pt": "Foram solicitadas contas demais para um único relatório."
   },
   "validation.generate_report.output_format_not_supported": {
     "es": "El formato de salida no está soportado.",
@@ -1636,11 +1659,6 @@
     "en": "The start date is required.",
     "pt": "A data inicial é obrigatória."
   },
-  "validation.legal.country_code_invalid": {
-    "es": "Elige un país válido.",
-    "en": "Choose a valid country.",
-    "pt": "Escolha um país válido."
-  },
   "validation.list_users_query.column_cannot_sorted": {
     "es": "No se puede ordenar por esa columna.",
     "en": "That column cannot be sorted on.",
@@ -1691,30 +1709,20 @@
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
   },
-  "validation.login_user.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.login_user.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
-  },
-  "validation.login_user.password_cannot_empty": {
-    "es": "La contraseña no puede estar vacía.",
-    "en": "The password cannot be empty.",
-    "pt": "A senha não pode ficar vazia."
-  },
-  "validation.login_user.password_must_text": {
-    "es": "La contraseña debe ser un texto.",
-    "en": "The password must be text.",
-    "pt": "A senha deve ser texto."
-  },
   "validation.merge_accounts.reason_merge_required": {
     "es": "Se requiere una razón para la fusión.",
     "en": "A reason for the merge is required.",
     "pt": "É necessário informar o motivo da fusão."
+  },
+  "validation.password.given": {
+    "es": "Escribe tu contraseña.",
+    "en": "Enter your password.",
+    "pt": "Digite sua senha."
+  },
+  "validation.password.new": {
+    "es": "La contraseña debe tener entre {{min}} y {{max}} caracteres, con una mayúscula, una minúscula y un número o símbolo.",
+    "en": "The password must have between {{min}} and {{max}} characters, with an upper-case letter, a lower-case letter and a number or symbol.",
+    "pt": "A senha deve ter entre {{min}} e {{max}} caracteres, com uma letra maiúscula, uma minúscula e um número ou símbolo."
   },
   "validation.payment.billing_period_not_valid": {
     "es": "El período de facturación no es válido.",
@@ -1760,6 +1768,11 @@
     "es": "El código de barras solo puede tener números, letras y guiones.",
     "en": "The barcode may only contain digits, letters and dashes.",
     "pt": "O código de barras só pode conter números, letras e hífenes."
+  },
+  "validation.product.scale_plu_format": {
+    "es": "El PLU de balanza tiene de 1 a 6 dígitos, sin letras ni signos.",
+    "en": "The scale PLU has 1 to 6 digits, with no letters or signs.",
+    "pt": "O PLU da balança tem de 1 a 6 dígitos, sem letras nem sinais."
   },
   "validation.product.tax_rate_is_a_fraction": {
     "es": "La tasa de impuesto se indica como fracción: 0.18 para un 18 %.",
@@ -1861,15 +1874,15 @@
     "en": "The subscription does not point to a browser push service.",
     "pt": "A subscrição não aponta para um serviço de notificações de um navegador."
   },
-  "validation.reclassification_entry.ledger_id_ledger_id_required": {
-    "es": "El ID del libro contable (ledgerId) es obligatorio.",
-    "en": "The ledger ID (ledgerId) is required.",
-    "pt": "O ID do livro contábil (ledgerId) é obrigatório."
-  },
   "validation.received_answer.verdict_not_known": {
     "es": "Indica si aceptas o rechazas el comprobante.",
     "en": "State whether you accept or reject the document.",
     "pt": "Indique se aceita ou rejeita o documento."
+  },
+  "validation.reclassification_entry.ledger_id_ledger_id_required": {
+    "es": "El ID del libro contable (ledgerId) es obligatorio.",
+    "en": "The ledger ID (ledgerId) is required.",
+    "pt": "O ID do livro contábil (ledgerId) é obrigatório."
   },
   "validation.regional_format.date_order": {
     "es": "El orden de la fecha no es válido.",
@@ -1966,16 +1979,6 @@
     "en": "The email address cannot be empty.",
     "pt": "O e-mail não pode ficar vazio."
   },
-  "validation.register_user.email_address_not_valid": {
-    "es": "El formato del correo electrónico no es válido.",
-    "en": "That email address is not valid.",
-    "pt": "O formato do e-mail não é válido."
-  },
-  "validation.register_user.email_cannot_longer_than_254_characters": {
-    "es": "El correo no puede tener más de 254 caracteres.",
-    "en": "The email cannot be longer than 254 characters (RFC 5321).",
-    "pt": "O e-mail não pode ter mais de 254 caracteres (RFC 5321)."
-  },
   "validation.register_user.first_name_cannot_empty": {
     "es": "El nombre no puede estar vacío.",
     "en": "The first name cannot be empty.",
@@ -2011,16 +2014,6 @@
     "en": "The organization name must be text.",
     "pt": "O nome da organização deve ser texto."
   },
-  "validation.register_user.password_cannot_empty": {
-    "es": "La contraseña no puede estar vacía.",
-    "en": "The password cannot be empty.",
-    "pt": "A senha não pode ficar vazia."
-  },
-  "validation.register_user.password_must_text": {
-    "es": "La contraseña debe ser un texto.",
-    "en": "The password must be text.",
-    "pt": "A senha deve ser texto."
-  },
   "validation.register_user.phone_must_international_164_format_example": {
     "es": "El teléfono debe estar en formato internacional E.164 (por ejemplo, +18095551234).",
     "en": "The phone must be in international E.164 format (for example, +18095551234).",
@@ -2055,21 +2048,6 @@
     "es": "La fecha de corte para la consolidación es obligatoria.",
     "en": "The consolidation cut-off date is required.",
     "pt": "A data de corte da consolidação é obrigatória."
-  },
-  "validation.set_password_from_invitation.password_cannot_exceed_128_characters": {
-    "es": "La contraseña no puede superar los 128 caracteres.",
-    "en": "The password cannot exceed 128 characters.",
-    "pt": "A senha não pode ultrapassar 128 caracteres."
-  },
-  "validation.set_password_from_invitation.password_must_contain_uppercase_letter_lowercase": {
-    "es": "La contraseña debe contener mayúscula, minúscula y un número o símbolo.",
-    "en": "The password must contain an uppercase letter, a lowercase letter and a number or symbol.",
-    "pt": "A senha deve conter letra maiúscula, minúscula e um número ou símbolo."
-  },
-  "validation.set_password_from_invitation.password_must_least_characters_long": {
-    "es": "La contraseña debe tener al menos 8 caracteres.",
-    "en": "The password must be at least 8 characters long.",
-    "pt": "A senha deve ter pelo menos 8 caracteres."
   },
   "validation.sso_admin.domain_must_be_valid_bare_domain_name_e": {
     "es": "El dominio debe ser un nombre de dominio simple, por ejemplo acme.com.",

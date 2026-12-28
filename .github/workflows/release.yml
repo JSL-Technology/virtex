@@ -82,6 +82,10 @@ jobs:
             context: apps/ai-engine
             file: apps/ai-engine/Dockerfile
             target: runtime
+          - name: antivirus
+            context: deploy/antivirus
+            file: deploy/antivirus/Dockerfile
+            target: ''
     steps:
       # Pinned by commit: a tag can be moved to other code, and this job signs what it builds.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

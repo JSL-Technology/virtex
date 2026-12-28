@@ -1,4 +1,4 @@
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
+import { UserStatus } from '@virtex/shared/types';
 import { CachedUser } from '../interfaces/cached-user.interface';
 
 /**

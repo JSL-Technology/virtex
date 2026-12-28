@@ -1,6 +1,6 @@
 ---
 title: Cobranza
-route: /collections
+opens: collections
 ---
 
 ## Qué muestra

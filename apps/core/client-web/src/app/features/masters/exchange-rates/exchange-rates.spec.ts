@@ -2,13 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { of } from 'rxjs';
-import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { ExchangeRatesPage } from './exchange-rates.page';
 import { ExchangeRatesService, parseRateTable } from '../data/exchange-rates.service';
 import { CurrenciesService } from '../data/currencies.service';
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/services/auth';
+import { agreedTo } from '../../../../testing/consequences';
 
 describe('parseRateTable', () => {
   it('reads comma, semicolon and tab tables, skips a header, and names the lines it cannot read', () => {
@@ -78,7 +79,7 @@ describe('ExchangeRatesPage', () => {
       const page = create([dominican(null)]);
       expect(page.officialSource()?.publisher).toBe('Banco Central de la República Dominicana');
       expect(page.officialSourceState()).toBe('manual');
-      expect(fixture.nativeElement.querySelector('.official-source')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.official-source__title')).not.toBeNull();
     });
 
     it('says it arrives on its own once the feed is active', () => {
@@ -94,7 +95,7 @@ describe('ExchangeRatesPage', () => {
     it('shows nothing for a currency no market publishes an official rate for', () => {
       const page = create([{ ...dominican(null), quoteCurrency: 'COP', country: 'CO' }]);
       expect(page.officialSource()).toBeNull();
-      expect(fixture.nativeElement.querySelector('.official-source')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.official-source__title')).toBeNull();
     });
   });
 
@@ -140,6 +141,6 @@ describe('ExchangeRatesPage', () => {
     await page.remove({ id: 's', scope: 'SHARED', fromCurrency: 'USD', toCurrency: 'DOP', rate: 1, date: '2026-03-01', rateType: 'OFFICIAL', source: 'XE', recordedByUserId: null });
     expect(rates['remove']).not.toHaveBeenCalled();
     await page.remove({ id: 't', scope: 'TENANT', fromCurrency: 'USD', toCurrency: 'DOP', rate: 1, date: '2026-03-01', rateType: 'OFFICIAL', source: 'MANUAL', recordedByUserId: null });
-    expect(rates['remove']).toHaveBeenCalledWith('t');
+    expect(rates['remove']).toHaveBeenCalledWith('t', agreedTo('delete_exchange_rate'));
   });
 });

@@ -2,7 +2,7 @@
   <!-- Nombra el par (el grupo lo lleva en aria-labelledby); su `for` es la fecha inicial, donde un
        clic en él deja el cursor, como en cualquier campo. Esa fecha conserva su propio nombre. -->
   <label class="vx-date-range__label" [id]="labelId" [for]="fromId()"
-    >{{ label | translate }}@if (fromRequired() || toRequired()) {<span class="vx-date-range__required" aria-hidden="true"> *</span>}</label
+    >{{ label | translate }}@if (fromRequired() || toRequired()) {<span aria-hidden="true"> *</span>}</label
   >
 }
 
@@ -79,7 +79,7 @@
     @if (canClear()) {
       <button
         type="button"
-        class="vx-date-range__icon-button vx-date-range__clear"
+        class="vx-date-range__icon-button"
         [attr.aria-label]="'shared.date_range.clear' | translate"
         [title]="'shared.date_range.clear' | translate"
         (click)="clear()"
@@ -103,7 +103,6 @@
     [id]="panelId"
     [attr.aria-labelledby]="panelTitleId"
     [attr.aria-describedby]="summaryId"
-    [class.vx-date-range-panel--months]="isMonth()"
     [class.vx-date-range-panel--sheet]="sheet()"
   >
     <h2 class="vx-date-range-panel__title" [id]="panelTitleId">
@@ -155,7 +154,7 @@
           <span class="vx-date-range-panel__dates">{{ current.from ?? '…' }} – {{ current.to ?? '…' }}</span>
           @if (current.count !== null) {
             <span class="vx-date-range-panel__count">
-              {{ current.countKey | vxPluralKey: current.count | translate: { count: current.count } }}
+              {{ current.countKey | translate: { count: current.count } }}
             </span>
           }
         } @else {

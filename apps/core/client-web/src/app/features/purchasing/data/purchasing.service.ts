@@ -2,24 +2,18 @@ import { BranchesService } from '../../../core/tenancy/branches.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import {
+  Consent,
+  LandedCostAllocationMethodValue,
+  PurchaseAgreementStatusValue,
+  PurchaseOrderStatusValue,
+  PurchaseRequisitionStatusValue,
+  PurchaseTaxRates,
+  RfqStatusValue,
+  SupplierQuoteStatusValue,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
-
-export type PurchaseRequisitionStatus =
-  | 'DRAFT'
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CONVERTED_TO_PO';
-
-export type PurchaseOrderStatus =
-  | 'DRAFT'
-  | 'PENDING_APPROVAL'
-  | 'APPROVED'
-  | 'SENT'
-  | 'PARTIALLY_RECEIVED'
-  | 'RECEIVED'
-  | 'CLOSED'
-  | 'CANCELLED';
+import type { DocumentLot, MovedLot } from '../../inventory/data/stock.service';
 
 export interface PurchaseRequisitionLine {
   id?: string;
@@ -33,11 +27,13 @@ export interface PurchaseRequisitionLine {
 export interface PurchaseRequisition {
   id: string;
   number: string;
-  status: PurchaseRequisitionStatus;
+  status: PurchaseRequisitionStatusValue;
   totalAmount: number;
   requiredDate: string | null;
   notes: string | null;
   requestedByUserId: string;
+  /** Why the reader cannot approve it (their own request), as a translation key. Only on one document, not in the list. */
+  approvalBlockedKey?: string | null;
   decidedByUserId: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
@@ -57,7 +53,10 @@ export interface PurchaseOrderLine {
   billedQuantity?: number;
   unitPrice: number;
   taxRate?: number;
+  /** The unit `quantity` and `unitPrice` are in. Omitted on writing: the product's purchase unit. */
   unitOfMeasure?: string;
+  /** Stock units in one unit of the line, frozen when it was written (INV-14). Read-only. */
+  stockFactor?: number;
 }
 
 export type GoodsReceiptStatus = 'POSTED' | 'VOID';
@@ -129,19 +128,19 @@ export interface GoodsReceipt {
     value: number;
     stocked: boolean;
     returnedQuantity?: number;
+    /** The lots or serial numbers it brought in, in stock units (V4). */
+    lots?: MovedLot[];
     ordered: number | null;
     receivedOnOrder: number | null;
     billedOnOrder: number | null;
   }>;
 }
 
-export type LandedCostMethod = 'VALUE' | 'QUANTITY' | 'WEIGHT' | 'VOLUME';
-
 /** A kind of landed cost — freight, customs — with how it is prorated and the account it credits. */
 export interface LandedCostType {
   id: string;
   name: string;
-  allocationMethod: LandedCostMethod;
+  allocationMethod: LandedCostAllocationMethodValue;
   glAccountId: string | null;
   isActive: boolean;
 }
@@ -152,7 +151,7 @@ export interface LandedCostApplication {
   landedCostId: string;
   date: string;
   amount: string;
-  allocationMethod: LandedCostMethod;
+  allocationMethod: LandedCostAllocationMethodValue;
   receiptIds: string[];
   reference: string | null;
   status: 'POSTED' | 'VOID';
@@ -173,7 +172,8 @@ export interface GoodsReceiptQuery {
 
 export interface CreateGoodsReceipt {
   orderId: string;
-  lines: { lineId: string; quantity: number }[];
+  /** `lots`: for a product tracked by lot or serial, the lots that arrived, in the line's unit (V4). */
+  lines: { lineId: string; quantity: number; lots?: DocumentLot[] }[];
   receivedAt?: string;
   warehouseId?: string;
   notes?: string;
@@ -195,12 +195,14 @@ export interface PurchaseOrder {
   supplier?: { id: string; name: string } | null;
   orderDate: string;
   expectedDate: string | null;
-  status: PurchaseOrderStatus;
+  status: PurchaseOrderStatusValue;
   currencyCode: string;
   subtotal: number;
   taxTotal: number;
   total: number;
   requisitionId: string | null;
+  /** Why the reader cannot approve it (their own order), as a translation key. Only on one document, not in the list. */
+  approvalBlockedKey?: string | null;
   approvedAt: string | null;
   sentAt: string | null;
   cancellationReason: string | null;
@@ -224,8 +226,6 @@ export interface Paged<T> {
 
 // ── Requests for quotation and agreements (audit 2026-11-07, CMP-15) ─────────────────────────────
 
-export type RfqStatus = 'DRAFT' | 'SENT' | 'AWARDED' | 'CANCELLED';
-
 export interface RfqLine { id: string; productId: string | null; description: string; quantity: number; unitOfMeasure: string; sortOrder: number }
 
 export interface SupplierQuote {
@@ -235,7 +235,7 @@ export interface SupplierQuote {
   receivedOn: string;
   validUntil: string;
   leadTimeDays: number | null;
-  status: 'RECEIVED' | 'AWARDED' | 'DECLINED';
+  status: SupplierQuoteStatusValue;
   subtotal: number;
   taxTotal: number;
   total: number;
@@ -246,7 +246,7 @@ export interface Rfq {
   id: string;
   number: string;
   title: string;
-  status: RfqStatus;
+  status: RfqStatusValue;
   requisitionId: string | null;
   currencyCode: string;
   responseDueDate: string | null;
@@ -255,7 +255,7 @@ export interface Rfq {
   awardReason: string | null;
   cancellationReason: string | null;
   lines?: RfqLine[];
-  suppliers?: Array<{ supplierId: string }>;
+  suppliers?: Array<{ supplierId: string; supplierName: string | null }>;
   quotes?: SupplierQuote[];
 }
 
@@ -283,14 +283,13 @@ export interface RfqComparison {
   lines: Array<{ rfqLineId: string; description: string; quantity: number; offers: Array<{ quoteId: string; supplierId: string; unitPrice: number; amount: number; lowest: boolean }> }>;
 }
 
-export type AgreementStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';
-
 export interface PurchaseAgreement {
   id: string;
   number: string;
   title: string;
   supplierId: string;
-  status: AgreementStatus;
+  supplierName: string | null;
+  status: PurchaseAgreementStatusValue;
   validFrom: string;
   validTo: string;
   currencyCode: string;
@@ -300,7 +299,7 @@ export interface PurchaseAgreement {
   usage?: Array<{ agreementLineId: string; description: string; unitPrice: number; maxQuantity: number | null; usedQuantity: number; remainingQuantity: number | null }>;
   usedAmount?: number;
   remainingAmount?: number | null;
-  releases?: Array<{ id: string; number: string; status: PurchaseOrderStatus; total: number; orderDate: string }>;
+  releases?: Array<{ id: string; number: string; status: PurchaseOrderStatusValue; total: number; orderDate: string }>;
 }
 
 /**
@@ -347,23 +346,23 @@ export class PurchasingService {
     return this.http.patch<PurchaseRequisition>(`${this.requisitionsUrl}/${id}`, body);
   }
 
-  submitRequisition(id: string): Observable<PurchaseRequisition> {
+  submitRequisition(id: string, consent: Consent<'submit_requisition'>): Observable<PurchaseRequisition> {
     return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/submit`, {});
   }
 
-  approveRequisition(id: string): Observable<PurchaseRequisition> {
+  approveRequisition(id: string, consent: Consent<'approve_requisition'>): Observable<PurchaseRequisition> {
     return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/approve`, {});
   }
 
-  rejectRequisition(id: string, reason: string): Observable<PurchaseRequisition> {
-    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/reject`, { reason });
+  rejectRequisition(id: string, consent: Consent<'reject_requisition'>): Observable<PurchaseRequisition> {
+    return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/reject`, { reason: consent.reason });
   }
 
-  reopenRequisition(id: string): Observable<PurchaseRequisition> {
+  reopenRequisition(id: string, consent: Consent<'reopen_requisition'>): Observable<PurchaseRequisition> {
     return this.http.post<PurchaseRequisition>(`${this.requisitionsUrl}/${id}/reopen`, {});
   }
 
-  deleteRequisition(id: string): Observable<void> {
+  deleteRequisition(id: string, consent: Consent<'delete_requisition'>): Observable<void> {
     return this.http.delete<void>(`${this.requisitionsUrl}/${id}`);
   }
 
@@ -419,33 +418,25 @@ export class PurchasingService {
     });
   }
 
-  submitOrder(id: string): Observable<PurchaseOrder> {
+  submitOrder(id: string, consent: Consent<'submit_order'>): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/submit`, {});
   }
 
-  approveOrder(id: string): Observable<PurchaseOrder> {
+  approveOrder(id: string, consent: Consent<'approve_order'>): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/approve`, {});
   }
 
   /** Sends a pending order back to draft with the approver's reason. */
-  rejectOrder(id: string, reason: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/reject`, { reason });
+  rejectOrder(id: string, consent: Consent<'reject_order'>): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/reject`, { reason: consent.reason });
   }
 
-  reopenOrder(id: string): Observable<PurchaseOrder> {
+  reopenOrder(id: string, consent: Consent<'withdraw_order'>): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/reopen`, {});
   }
 
-  sendOrder(id: string): Observable<PurchaseOrder> {
+  sendOrder(id: string, consent: Consent<'send_order'>): Observable<PurchaseOrder> {
     return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/send`, {});
-  }
-
-  receiveOrder(
-    id: string,
-    lines: { lineId: string; quantity: number }[],
-    extra: { receivedAt?: string; notes?: string } = {},
-  ): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/receive`, { lines, ...extra });
   }
 
   /** The deliveries recorded against an order, newest first, each with the entry it posted. */
@@ -469,7 +460,7 @@ export class PurchasingService {
     return this.http.get<LandedCostType[]>(`${environment.apiUrl}/wms/landed-costs`);
   }
 
-  createLandedCostType(body: { name: string; allocationMethod: LandedCostMethod; glAccountId: string }): Observable<LandedCostType> {
+  createLandedCostType(body: { name: string; allocationMethod: LandedCostAllocationMethodValue; glAccountId: string }): Observable<LandedCostType> {
     return this.http.post<LandedCostType>(`${environment.apiUrl}/wms/landed-costs`, body);
   }
 
@@ -481,8 +472,8 @@ export class PurchasingService {
     return this.http.post<LandedCostApplication>(`${environment.apiUrl}/procurement/landed-costs`, body);
   }
 
-  voidLandedCost(id: string, reason: string): Observable<LandedCostApplication> {
-    return this.http.post<LandedCostApplication>(`${environment.apiUrl}/procurement/landed-costs/${id}/void`, { reason });
+  voidLandedCost(id: string, consent: Consent<'void_landed_cost'>): Observable<LandedCostApplication> {
+    return this.http.post<LandedCostApplication>(`${environment.apiUrl}/procurement/landed-costs/${id}/void`, { reason: consent.reason });
   }
 
   receipt(id: string): Observable<GoodsReceipt> {
@@ -495,26 +486,31 @@ export class PurchasingService {
   }
 
   /** Undo a receipt not yet billed: the stock goes back out and the order is owed it again. */
-  voidReceipt(id: string, reason: string, reversalDate?: string): Observable<GoodsReceipt> {
-    return this.http.post<GoodsReceipt>(`${this.receiptsUrl}/${id}/void`, { reason, reversalDate });
+  voidReceipt(id: string, consent: Consent<'void_receipt'>, reversalDate?: string): Observable<GoodsReceipt> {
+    return this.http.post<GoodsReceipt>(`${this.receiptsUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 
   /** Close the outstanding balance of a partly delivered order (CMP-15). */
-  closeOrder(id: string, reason: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/close`, { reason });
+  closeOrder(id: string, consent: Consent<'close_order'>): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/close`, { reason: consent.reason });
   }
 
   /** Send part of a receipt back to the supplier (CMP-15). */
-  returnGoods(id: string, lines: Array<{ lineId: string; quantity: number }>, reason: string): Observable<unknown> {
-    return this.http.post(`${this.receiptsUrl}/${id}/return`, { lines, reason });
+  returnGoods(id: string, lines: Array<{ lineId: string; quantity: number }>, consent: Consent<'return_receipt'>): Observable<unknown> {
+    return this.http.post(`${this.receiptsUrl}/${id}/return`, { lines, reason: consent.reason });
   }
 
-  cancelOrder(id: string, reason: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/cancel`, { reason });
+  cancelOrder(id: string, consent: Consent<'cancel_order'>): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${this.ordersUrl}/${id}/cancel`, { reason: consent.reason });
   }
 
-  deleteOrder(id: string): Observable<void> {
+  deleteOrder(id: string, consent: Consent<'delete_order'>): Observable<void> {
     return this.http.delete<void>(`${this.ordersUrl}/${id}`);
+  }
+
+  /** The rates the lines of a purchase of that day, from that supplier, may carry. */
+  taxRates({ date, supplierId }: { date: string; supplierId?: string }): Observable<PurchaseTaxRates> {
+    return this.http.get<PurchaseTaxRates>(`${this.ordersUrl}/tax-rates`, { params: { date, ...(supplierId ? { supplierId } : {}) } });
   }
 
   // ── Requests for quotation (CMP-15) ──────────────────────────────────────────
@@ -531,12 +527,12 @@ export class PurchasingService {
     return this.http.post<Rfq>(`${environment.apiUrl}/procurement/rfqs`, body);
   }
 
-  sendRfq(id: string): Observable<Rfq> {
+  sendRfq(id: string, consent: Consent<'send_rfq'>): Observable<Rfq> {
     return this.http.post<Rfq>(`${environment.apiUrl}/procurement/rfqs/${id}/send`, {});
   }
 
-  cancelRfq(id: string, reason: string): Observable<Rfq> {
-    return this.http.post<Rfq>(`${environment.apiUrl}/procurement/rfqs/${id}/cancel`, { reason });
+  cancelRfq(id: string, consent: Consent<'cancel_rfq'>): Observable<Rfq> {
+    return this.http.post<Rfq>(`${environment.apiUrl}/procurement/rfqs/${id}/cancel`, { reason: consent.reason });
   }
 
   recordQuote(rfqId: string, body: { supplierId: string; reference?: string; validUntil: string; leadTimeDays?: number; lines: Array<{ rfqLineId: string; unitPrice: number; taxRate?: number }> }): Observable<SupplierQuote> {
@@ -547,8 +543,8 @@ export class PurchasingService {
     return this.http.get<RfqComparison>(`${environment.apiUrl}/procurement/rfqs/${id}/comparison`);
   }
 
-  awardQuote(rfqId: string, quoteId: string, reason?: string): Observable<PurchaseOrder> {
-    return this.http.post<PurchaseOrder>(`${environment.apiUrl}/procurement/rfqs/${rfqId}/award`, { quoteId, ...(reason ? { reason } : {}) });
+  awardQuote(rfqId: string, quoteId: string, consent: Consent<'award_rfq' | 'award_dearer_rfq'>): Observable<PurchaseOrder> {
+    return this.http.post<PurchaseOrder>(`${environment.apiUrl}/procurement/rfqs/${rfqId}/award`, { quoteId, ...(consent.reason ? { reason: consent.reason } : {}) });
   }
 
   // ── Purchase agreements (CMP-15) ─────────────────────────────────────────────
@@ -565,12 +561,12 @@ export class PurchasingService {
     return this.http.post<PurchaseAgreement>(`${environment.apiUrl}/procurement/agreements`, body);
   }
 
-  activateAgreement(id: string): Observable<PurchaseAgreement> {
+  activateAgreement(id: string, consent: Consent<'activate_agreement'>): Observable<PurchaseAgreement> {
     return this.http.post<PurchaseAgreement>(`${environment.apiUrl}/procurement/agreements/${id}/activate`, {});
   }
 
-  closeAgreement(id: string, reason: string): Observable<PurchaseAgreement> {
-    return this.http.post<PurchaseAgreement>(`${environment.apiUrl}/procurement/agreements/${id}/close`, { reason });
+  closeAgreement(id: string, consent: Consent<'close_agreement'>): Observable<PurchaseAgreement> {
+    return this.http.post<PurchaseAgreement>(`${environment.apiUrl}/procurement/agreements/${id}/close`, { reason: consent.reason });
   }
 
   releaseAgreement(id: string, lines: Array<{ agreementLineId: string; quantity: number }>): Observable<PurchaseOrder> {

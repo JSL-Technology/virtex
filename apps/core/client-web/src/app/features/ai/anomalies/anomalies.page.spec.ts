@@ -3,6 +3,7 @@ import { of } from 'rxjs';
 import { AnomaliesPage } from './anomalies.page';
 import { AiService, Anomaly } from '../data/ai.service';
 import { NotificationService } from '../../../core/services/notification';
+import { agreedTo } from '../../../../testing/consequences';
 
 const anomaly = (overrides: Partial<Anomaly> = {}): Anomaly => ({
   id: 'a1',
@@ -61,10 +62,16 @@ describe('AnomaliesPage', () => {
     expect(component.evidenceOf(anomaly()).map((f) => f.key)).toEqual(['fiscalNumber', 'total', 'count', 'reason']);
   });
 
-  it('records a verdict and refreshes the inbox', () => {
-    component.verdict(anomaly(), 'FALSE_POSITIVE');
-    expect(ai['feedback']).toHaveBeenCalledWith('a1', 'FALSE_POSITIVE');
+  it('records a verdict, refreshes the inbox, and offers to take it back', async () => {
+    await component.verdict(anomaly(), 'FALSE_POSITIVE');
+    expect(ai['feedback']).toHaveBeenCalledWith('a1', 'FALSE_POSITIVE', agreedTo('judge_anomaly'));
     expect(ai['anomalies']).toHaveBeenCalledTimes(2);
+
+    const showSuccess = TestBed.inject(NotificationService).showSuccess as jest.Mock;
+    showSuccess.mock.lastCall[2].handler();
+    await fixture.whenStable();
+    expect(ai['reopen']).toHaveBeenCalledWith('a1');
+    expect(ai['anomalies']).toHaveBeenCalledTimes(3);
   });
 
   it('puts the explanation on the finding it explains', () => {

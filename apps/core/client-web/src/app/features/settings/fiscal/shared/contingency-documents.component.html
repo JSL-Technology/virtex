@@ -45,14 +45,14 @@
       }
     }
 
-    @if (failed()) {
+    @if (pageRead.error(); as why) {
       <p role="alert">
-        {{ 'settings.fiscal.contingency.load_failed' | translate }}
-        <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+        {{ why }}
+        <button type="button" class="text-button" (click)="pageRead.load()">{{ 'common.retry' | translate }}</button>
       </p>
-    } @else if (page(); as shown) {
+    } @else if (pageRead.value(); as shown) {
       @if (shown.items.length === 0) {
-        <p class="empty">{{ 'settings.fiscal.contingency.no_documents' | translate }}</p>
+        <p class="section-note">{{ 'settings.fiscal.contingency.no_documents' | vxNone }}</p>
       } @else {
         <div class="table-scroll">
           <table class="data-table">
@@ -63,7 +63,7 @@
                 <th scope="col">{{ 'settings.fiscal.contingency.party' | translate }}</th>
                 <th scope="col" class="num">{{ 'settings.fiscal.contingency.total' | translate }}</th>
                 <th scope="col">{{ 'settings.fiscal.contingency.replacement' | translate }}</th>
-                <th scope="col"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
+                <th scope="col" class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -100,12 +100,12 @@
                       <span class="contingency-documents__detail">{{ typeLabel(document.electronicType) | translate }}</span>
                     }
                   </td>
-                  <td class="actions">
+                  <td class="actions-column">
                     @if (document.state === 'PENDING' && contingency().endedAt) {
                       <button
                         *appHasPermission="'invoices:create'"
                         type="button"
-                        class="link-button"
+                        class="text-button"
                         [disabled]="working()"
                         [attr.aria-label]="'settings.fiscal.contingency.replace_label' | translate: { number: document.fiscalNumber }"
                         (click)="replace(document)"
@@ -116,7 +116,7 @@
                       <button
                         *appHasPermission="'invoices:create'"
                         type="button"
-                        class="link-button"
+                        class="text-button"
                         [disabled]="working()"
                         [attr.aria-label]="'settings.fiscal.contingency.reissue_label' | translate: { number: document.fiscalNumber }"
                         (click)="reissue(document)"

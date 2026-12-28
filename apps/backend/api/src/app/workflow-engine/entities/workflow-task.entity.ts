@@ -8,16 +8,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { WorkflowTaskStatus, WorkflowTaskNodeType, WorkflowVariable } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { WorkflowInstance } from './workflow-instance.entity';
-import { WorkflowVariable } from '../contracts/workflow-graph';
-
-export enum WorkflowTaskStatus {
-  OPEN = 'OPEN',
-  COMPLETED = 'COMPLETED',
-  /** Closed without a decision because its instance was cancelled. */
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * A human work item: what a token at a TASK or APPROVAL node is waiting on.
@@ -99,7 +92,7 @@ export class WorkflowTask {
 
   /** `task` or `approval`: an approval is also offered in the approvals centre. */
   @Column({ name: 'node_type', type: 'varchar', length: 16, default: 'task' })
-  nodeType: string;
+  nodeType: WorkflowTaskNodeType;
 
   /** What the actor sees: the node's instructions, outcome labels and form, frozen at creation. */
   @Column({ type: 'text', nullable: true })

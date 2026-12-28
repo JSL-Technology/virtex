@@ -4,34 +4,10 @@
  * address.
  */
 
-/**
- * Whether the taxpayer is a legal entity or a natural person.
- *
- * Several markets issue a different identifier to each — an EIN versus an SSN/ITIN, a CNPJ versus a
- * CPF, an RNC versus a cédula — and several more encode the distinction inside one identifier (an
- * RFC's length, a CUIT's prefix, a RIF's type letter). Without it a validator has to accept the
- * union of both schemes, which is materially weaker.
- */
-export enum TaxpayerKind {
-  COMPANY = 'company',
-  INDIVIDUAL = 'individual',
-}
+import type { IdentityDocumentHolder, IdentityDocumentRequirement, IdentityDocumentUse, TaxpayerKind } from '@virtex/shared/types';
 
 /** {@link TaxpayerKind} as its string values, for data that travels through JSON. */
 export type TaxpayerKindValue = `${TaxpayerKind}`;
-
-/** Who a document identifies. Ternary, not boolean: a Chilean RUT identifies both. */
-export type DocumentAppliesTo = 'individual' | 'company' | 'both';
-
-/** Whether the market requires the document where it is used. Absence of a row means "not issued". */
-export type DocumentRequirement = 'required' | 'optional';
-
-/**
- * Where in the product a document is asked for. A Mexican employee is identified by a CURP and a
- * Mexican invoice by an RFC; neither substitutes for the other, and a catalogue with no notion of
- * context would offer the wrong one on each form.
- */
-export type DocumentContext = 'payroll' | 'invoicing' | 'registration';
 
 /**
  * How the value is normalised before it is stored and compared. A string union rather than a
@@ -68,9 +44,9 @@ export interface IdentityDocumentTypeSpec {
   /** Name of a check in the catalogue's algorithms. Null means the pattern is the whole check. */
   checksum: string | null;
   canonicalForm: CanonicalForm;
-  appliesTo: DocumentAppliesTo;
-  requirement: DocumentRequirement;
-  usedFor: readonly DocumentContext[];
+  appliesTo: IdentityDocumentHolder;
+  requirement: IdentityDocumentRequirement;
+  usedFor: readonly IdentityDocumentUse[];
   /** At most one default per (country, appliesTo, context). */
   isDefault?: boolean;
   issuingAuthority?: string;

@@ -1,8 +1,9 @@
-import { Controller, Get, HttpCode, HttpStatus, Res } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Inject, Res } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { MALWARE_SCANNER, MalwareScanner } from '../common/uploads/scanning/malware-scanner';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { Public } from '../security/decorators/public.decorator';
 import { processIsEnding } from '../shared/process/ending';
@@ -41,6 +42,7 @@ export class HealthController {
   constructor(
     @InjectQueue('account-jobs') private readonly accountJobsQueue: Queue,
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Inject(MALWARE_SCANNER) private readonly malwareScanner: MalwareScanner,
   ) {}
 
   /**
@@ -60,6 +62,12 @@ export class HealthController {
    * not, so a load balancer stops routing here until they do. Public, with nothing of any tenant
    * in it — only which dependency is down. Also 503 once the process was asked to end, so nothing
    * new is sent to a replica that is finishing (`shared/process/ending.ts`).
+   *
+   * The malware scanner is reported, not required (`up`, `down`, or `off` in development): without
+   * it the API still serves everything but the files people send, which it refuses with 503
+   * `MALWARE_SCAN_UNAVAILABLE` until the scanner answers again. Taking every instance out of
+   * rotation for it would turn a scanner restarting into an outage of the whole product. Its alert
+   * is `upload_scans_total{outcome="unavailable"}` (DEPLOYMENT.md, "Malware scanning").
    */
   @Get('ready')
   @Public()
@@ -68,14 +76,16 @@ export class HealthController {
       reply.status(HttpStatus.SERVICE_UNAVAILABLE);
       return { status: 'ending' };
     }
-    const [database, redis] = await Promise.all([
+    const [database, redis, malwareScanner] = await Promise.all([
       probe(() => this.dataSource.query('SELECT 1')),
       // Any command proves the connection; asking for the queue's counts is one BullMQ exposes.
       probe(() => this.accountJobsQueue.getJobCounts('wait')),
+      // Bounded by the scanner itself (`PING`, two seconds), and never thrown.
+      this.malwareScanner.status(),
     ]);
     const ready = database === 'up' && redis === 'up';
     reply.status(ready ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
-    return { status: ready ? 'ok' : 'unavailable', checks: { database, redis } };
+    return { status: ready ? 'ok' : 'unavailable', checks: { database, redis, malwareScanner } };
   }
 
   @Get('queues')

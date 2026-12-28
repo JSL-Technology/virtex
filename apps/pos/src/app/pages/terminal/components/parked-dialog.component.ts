@@ -6,9 +6,10 @@ import {
 } from '@angular/core';
 import { LucideAngularModule, Trash2 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { cartTotals } from '../../../domain/cart';
+import { priceLines } from '../../../domain/cart';
 import { ParkedTicket, TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
+import { documentAmounts, sumQuantities } from '@virtex/shared/money';
 
 /** Tickets on hold. Recalling one parks the open ticket in its place, so nothing is lost. */
 @Component({
@@ -109,12 +110,14 @@ export class ParkedDialogComponent {
   readonly closed = output<void>();
   protected readonly TrashIcon = Trash2;
 
+  /** What the ticket comes to, its discounts included: what the customer was told. */
   protected total(ticket: ParkedTicket): number {
-    return cartTotals(ticket.lines).total;
+    const currency = this.till.currency();
+    return documentAmounts(priceLines(ticket.lines, ticket.ticketDiscount ?? null, currency), currency).total;
   }
 
   protected units(ticket: ParkedTicket): number {
-    return cartTotals(ticket.lines).units;
+    return sumQuantities(ticket.lines.map((line) => line.quantity));
   }
 
   protected recall(ticket: ParkedTicket): void {

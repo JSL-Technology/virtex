@@ -1,37 +1,8 @@
 import { Entity, Column, Index } from 'typeorm';
+import { ConceptCalculation, ConceptType } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** Which side of the payslip a concept lands on. */
-export enum ConceptType {
-  /** Adds to gross pay (base salary, overtime, commission, bonus). */
-  EARNING = 'EARNING',
-  /** Withheld from the employee (loan repayment, advance, voluntary savings). */
-  DEDUCTION = 'DEDUCTION',
-  /** Borne by the employer, not withheld from the employee (statutory employer shares, benefits). */
-  EMPLOYER_CONTRIBUTION = 'EMPLOYER_CONTRIBUTION',
-}
-
-/** How a concept's amount is arrived at. */
-export enum ConceptCalculation {
-  /** A fixed amount entered on the run input. */
-  FIXED = 'FIXED',
-  /** A percentage of the concept's base. */
-  PERCENTAGE = 'PERCENTAGE',
-  /**
-   * Hours × the ordinary hourly wage × the concept's premium multiplier (`rate`): overtime at 1.35 /
-   * 2.0, the +0.15 night premium. The hours come from the per-run input; the hourly wage is derived
-   * server-side from the monthly salary and the legal work-hours-per-month, so the client never sends
-   * a computed amount.
-   */
-  HOURLY = 'HOURLY',
-  /**
-   * Computed by the jurisdiction engine, not by this row (AFP/SFS/ISR). The row exists so the
-   * concept has a stable code, a name, and an account to post to; the number comes from the strategy.
-   */
-  STATUTORY = 'STATUTORY',
-}
 
 /**
  * A configurable line a payroll run can produce — an earning, a deduction, or an employer cost.

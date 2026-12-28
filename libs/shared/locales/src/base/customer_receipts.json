@@ -107,7 +107,7 @@
   "customer_receipts.form.press_invoice_add_receipt": {
     "es": "Pulsa una factura para añadirla al recibo.",
     "en": "Press an invoice to add it to the receipt.",
-    "pt": "Pressione uma fatura para a adicionar ao recibo."
+    "pt": "Clique em uma fatura para adicioná-la ao recibo."
   },
   "customer_receipts.form.review_application": {
     "es": "Revisar aplicación",
@@ -209,31 +209,6 @@
     "en": "Unapplied",
     "pt": "Não aplicado"
   },
-  "customer_receipts.method.bank_transfer": {
-    "es": "Transferencia",
-    "en": "Transfer",
-    "pt": "Transferência"
-  },
-  "customer_receipts.method.card": {
-    "es": "Tarjeta",
-    "en": "Card",
-    "pt": "Cartão"
-  },
-  "customer_receipts.method.cash": {
-    "es": "Efectivo",
-    "en": "Cash",
-    "pt": "Dinheiro"
-  },
-  "customer_receipts.method.cheque": {
-    "en": "Check",
-    "es": "Cheque",
-    "pt": "Cheque"
-  },
-  "customer_receipts.method.other": {
-    "es": "Otro",
-    "en": "Other",
-    "pt": "Outro"
-  },
   "customer_receipts.status.posted": {
     "es": "Contabilizado",
     "en": "Posted",
@@ -253,21 +228,6 @@
     "en": "The receipt could not be voided.",
     "es": "No se pudo anular el cobro.",
     "pt": "Não foi possível anular o recebimento."
-  },
-  "customer_receipts.void_message": {
-    "en": "Receipt {{number}} will be voided: its entry is reversed and the invoices it paid become outstanding again. Give the reason.",
-    "es": "El cobro {{number}} quedará anulado: se revierte su asiento y las facturas que pagaba vuelven a quedar pendientes. Indica el motivo.",
-    "pt": "O recebimento {{number}} será anulado: o lançamento é estornado e as faturas que pagava voltam a ficar pendentes. Informe o motivo."
-  },
-  "customer_receipts.void_reason_required": {
-    "en": "Enter the reason (at least 3 characters).",
-    "es": "Escribe el motivo (al menos 3 caracteres).",
-    "pt": "Informe o motivo (pelo menos 3 caracteres)."
-  },
-  "customer_receipts.void_title": {
-    "en": "Void the receipt",
-    "es": "Anular el cobro",
-    "pt": "Anular o recebimento"
   },
   "customer_receipts.voided": {
     "en": "Receipt {{number}} voided.",

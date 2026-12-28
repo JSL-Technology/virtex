@@ -2,34 +2,30 @@ import { Type } from 'class-transformer';
 import {
   IsString,
   IsNotEmpty,
-  IsDateString,
   IsArray,
   ValidateNested,
-  IsNumber,
-  Min,
   IsUUID,
   IsEnum,
   IsOptional,
   IsBoolean,
-  Matches,
   MaxLength,
   ArrayMaxSize,
 } from 'class-validator';
-import { PriceListStatus } from '../entities/price-list.entity';
+import { PriceListStatus } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 class CreatePriceListItemDto {
   @IsUUID()
   @IsNotEmpty()
   productId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   price: number;
 
   /** The quantity from which this price applies; 1 when omitted. */
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 4 })
-  @Min(0.0001, { message: 'validation.constraints.min|{"min":0.0001}' })
+  @IsQuantity()
   minQuantity?: number;
 }
 
@@ -40,18 +36,17 @@ export class CreatePriceListDto {
   name: string;
 
   /** ISO 4217: a list is in one currency and is never converted. */
-  @IsString()
-  @Matches(/^[A-Za-z]{3}$/, { message: 'validation.currency_code' })
+  @IsCurrencyCode()
   currency: string;
 
   // Strings, for the same reason as `CreateVendorBillDto`: `enableImplicitConversion` turns a
   // `Date`-typed property into a `Date` before validation, and `@IsDateString()` refuses anything
   // that is not a string, so the request could never be accepted.
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsNotEmpty()
   validFrom: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsNotEmpty()
   validTo: string;
 

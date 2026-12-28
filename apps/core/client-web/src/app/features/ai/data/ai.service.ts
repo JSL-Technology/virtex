@@ -1,6 +1,21 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import {
+  Consent,
+  AiInventoryStatus,
+  AiRunStatus,
+  AiRunTrigger,
+  AnomalySeverity,
+  AnomalyStatus,
+  AnomalyVerdict,
+  ProductMatchReason,
+  GtinCheck,
+  InventoryInsightSort,
+  ProductKindValue,
+  TaxTreatmentValue,
+  AnomalyCategory,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 /** Which AI features the tenant's plan includes and the server can serve right now. */
@@ -28,8 +43,8 @@ export interface AiUsageRow {
 
 export interface AiRunSummary {
   id: string;
-  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
-  trigger: 'SCHEDULED' | 'MANUAL' | 'EVENT';
+  status: AiRunStatus;
+  trigger: AiRunTrigger;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -76,7 +91,7 @@ export interface ProductMatch {
   barcode: string | null;
   brand: string | null;
   imageUrl: string | null;
-  reason: 'barcode' | 'name' | 'image';
+  reason: ProductMatchReason;
   similarity: number;
 }
 
@@ -90,9 +105,9 @@ export interface ProductSuggestion {
   manufacturer: Suggested<string | null>;
   categoryId: Suggested<string | null>;
   unitOfMeasure: Suggested<string>;
-  barcode: Suggested<string | null> & { check: 'valid' | 'invalid' | 'unchecked' };
-  kind: Suggested<'GOOD' | 'SERVICE'>;
-  taxTreatment: Suggested<'TAXED' | 'ZERO_RATED' | 'EXEMPT'>;
+  barcode: Suggested<string | null> & { check: GtinCheck };
+  kind: Suggested<ProductKindValue>;
+  taxTreatment: Suggested<TaxTreatmentValue>;
   taxRate: number;
   attributes: Record<string, string>;
   notes: string;
@@ -115,12 +130,10 @@ export interface ExternalProductReference {
 
 export interface BarcodeLookup {
   code: string;
-  check: 'valid' | 'invalid' | 'unchecked';
+  check: GtinCheck;
   existing: ProductMatch[];
   reference: ExternalProductReference | null;
 }
-
-export type InventoryStatus = 'STOCKOUT_RISK' | 'REORDER' | 'OVERSTOCK' | 'DEAD_STOCK' | 'OK';
 
 export interface InventoryInsight {
   productId: string;
@@ -141,7 +154,7 @@ export interface InventoryInsight {
   reorderPoint: number;
   suggestedOrderQty: number;
   serviceLevel: number;
-  status: InventoryStatus;
+  status: AiInventoryStatus;
   branchRank: number | null;
   model: string;
   accuracyWape: number | null;
@@ -150,7 +163,7 @@ export interface InventoryInsight {
 
 export interface EngineRun {
   id: string;
-  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  status: AiRunStatus;
   createdAt: string;
   finishedAt?: string | null;
   metrics?: Record<string, unknown> | null;
@@ -158,7 +171,7 @@ export interface EngineRun {
 }
 
 export interface ForecastSummary {
-  byStatus: Partial<Record<InventoryStatus, number>>;
+  byStatus: Partial<Record<AiInventoryStatus, number>>;
   lastRun: EngineRun | null;
   lastSuccess: { id: string; finishedAt: string; metrics: Record<string, unknown> | null; engineVersion: string | null } | null;
 }
@@ -179,13 +192,11 @@ export interface ForecastSeries {
   forecast: Array<{ date: string; p10: number; p50: number; p90: number; model: string }>;
 }
 
-export type AnomalySeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type AnomalyStatus = 'OPEN' | 'CONFIRMED' | 'DISMISSED';
 
 export interface Anomaly {
   id: string;
   detector: string;
-  category: 'sales' | 'purchases' | 'inventory' | 'cash';
+  category: AnomalyCategory;
   severity: AnomalySeverity;
   score: number;
   entityType: string;
@@ -236,9 +247,9 @@ export class AiService {
   insights(query: {
     branchId?: string;
     warehouseId?: string;
-    status?: InventoryStatus | '';
+    status?: AiInventoryStatus | '';
     search?: string;
-    sort?: 'risk' | 'top_sellers';
+    sort?: InventoryInsightSort;
     limit?: number;
     offset?: number;
   }): Observable<Page<InventoryInsight>> {
@@ -266,7 +277,7 @@ export class AiService {
   anomalies(query: {
     status?: AnomalyStatus | '';
     severity?: AnomalySeverity | '';
-    category?: string;
+    category?: AnomalyCategory;
     limit?: number;
     offset?: number;
   }): Observable<Page<Anomaly> & { byStatus: Partial<Record<AnomalyStatus, number>> }> {
@@ -283,7 +294,7 @@ export class AiService {
     return this.http.post<EngineRun>(`${this.url}/anomalies/runs`, {});
   }
 
-  feedback(id: string, verdict: 'USEFUL' | 'FALSE_POSITIVE', comment?: string): Observable<Anomaly> {
+  feedback(id: string, verdict: AnomalyVerdict, consent: Consent<'judge_anomaly'>, comment?: string): Observable<Anomaly> {
     return this.http.post<Anomaly>(`${this.url}/anomalies/${id}/feedback`, { verdict, comment });
   }
 

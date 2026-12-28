@@ -1,7 +1,15 @@
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import {
+  composeKey,
+  WorkflowDefinitionStatusValue,
+  WorkflowInstanceStatusValue,
+  WorkflowNodeTypeValue,
+  WorkflowTaskStatusValue,
+  isKeyOf,
+} from '@virtex/shared/types';
 import { translateOrLiteral } from '@virtex/shared/ui-i18n';
 import {
+  type LucideIconData,
   CircleDot,
   Clock,
   GitBranch,
@@ -11,13 +19,7 @@ import {
   Zap,
 } from 'lucide-angular';
 import type { VxTone } from '../../../shared/components/badge/badge.component';
-import {
-  WorkflowDefinitionStatus,
-  WorkflowInstanceStatus,
-  WorkflowIssue,
-  WorkflowNodeType,
-  WorkflowTaskStatus,
-} from './workflow.service';
+import { WorkflowIssue } from './workflow.service';
 
 /**
  * The words and marks the workflow screens share, in one place.
@@ -27,7 +29,7 @@ import {
  * of the product does, so the reader sees their own language and never a raw identifier.
  */
 
-export const NODE_ICONS: Record<WorkflowNodeType, unknown> = {
+export const NODE_ICONS: Record<WorkflowNodeTypeValue, LucideIconData> = {
   start: CircleDot,
   end: Square,
   task: UserCheck,
@@ -72,19 +74,10 @@ export function eventFieldLabel(translate: TranslateService, name: string, label
  */
 export function runFailureText(translate: TranslateService, error: string | null | undefined, params?: Record<string, unknown>): string {
   if (!error) return '—';
-  if (/^workflow_engine\.[a-z0-9_.]+$/.test(error)) {
+  if (isKeyOf('workflow_engine', error)) {
     return translateOrLiteral(translate, error, params, translate.instant('workflow_engine.runtime.unexpected', { detail: error }));
   }
   return translate.instant('workflow_engine.runtime.unexpected', { detail: error });
-}
-
-/**
- * The catalogue key for a count: `base.one` for «1 paso copiado», `base.other` for «3 pasos
- * copiados», by the language's CLDR rules — the same choice `vxPluralKey` makes in templates.
- */
-export function pluralKey(translate: TranslateService, base: string, count: number): string {
-  const language = translate.getCurrentLang() || translate.getFallbackLang() || 'es';
-  return `${base}.${new Intl.PluralRules(language).select(count) === 'one' ? 'one' : 'other'}`;
 }
 
 /** The steps a running instance waits on, by name or, for an unnamed step, by its kind — never `timer`. */
@@ -115,11 +108,11 @@ export function issueMessage(
   return translate.instant(composeKey('workflow_engine.issue', issue.code), params);
 }
 
-export function definitionStatusTone(status: WorkflowDefinitionStatus): VxTone {
+export function definitionStatusTone(status: WorkflowDefinitionStatusValue): VxTone {
   return status === 'PUBLISHED' ? 'ok' : status === 'DRAFT' ? 'draft' : 'neutral';
 }
 
-export function instanceStatusTone(status: WorkflowInstanceStatus): VxTone {
+export function instanceStatusTone(status: WorkflowInstanceStatusValue): VxTone {
   switch (status) {
     case 'RUNNING':
       return 'info';
@@ -132,19 +125,19 @@ export function instanceStatusTone(status: WorkflowInstanceStatus): VxTone {
   }
 }
 
-export function taskStatusTone(status: WorkflowTaskStatus): VxTone {
+export function taskStatusTone(status: WorkflowTaskStatusValue): VxTone {
   return status === 'OPEN' ? 'info' : status === 'COMPLETED' ? 'ok' : 'neutral';
 }
 
-export function definitionStatusKey(status: WorkflowDefinitionStatus): string {
+export function definitionStatusKey(status: WorkflowDefinitionStatusValue): string {
   return composeKey('workflow_engine.definition_status', status);
 }
 
-export function instanceStatusKey(status: WorkflowInstanceStatus): string {
+export function instanceStatusKey(status: WorkflowInstanceStatusValue): string {
   return composeKey('workflow_engine.instance_status', status);
 }
 
-export function nodeTypeKey(type: WorkflowNodeType): string {
+export function nodeTypeKey(type: WorkflowNodeTypeValue): string {
   return composeKey('workflow_engine.node', type);
 }
 

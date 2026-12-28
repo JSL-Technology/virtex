@@ -1,6 +1,7 @@
 import { StreamableFile } from '@nestjs/common';
 import type { Readable } from 'stream';
-import { downloadName } from '../uploads/file-names';
+import { fileNameOf } from '@virtex/shared/formats';
+import { inertType } from '@virtex/shared/types';
 import type { HttpResponse } from './http.types';
 
 /**
@@ -50,27 +51,12 @@ export const FILE_HEADERS_FOR_CLIENTS: readonly string[] = ['Content-Disposition
 export type StoredFilePresentation = 'preview' | 'download';
 
 /**
- * The types a browser shows without running anything of the file: the raster images an `<img>` or
- * a tab draws, and PDF, which the browser renders in a viewer of its own, apart from the page.
- *
- * SVG is not among them — it is a document that can carry script — and neither is HTML, XML or
- * anything else a browser renders as a page of the origin that served it.
- */
-const INERT_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'application/pdf']);
-
-/** `mimeType` without its parameters, when a browser shows it without running it; `null` otherwise. */
-export function inertType(mimeType: string | null | undefined): string | null {
-  const essence = (mimeType ?? '').split(';')[0].trim().toLowerCase();
-  return INERT_TYPES.has(essence) ? essence : null;
-}
-
-/**
  * A `Content-Disposition` header naming `fileName`, per RFC 6266: an ASCII `filename` for agents that
  * read nothing else, and the exact name in `filename*` (RFC 8187), so a name with accents, quotes or
  * line breaks is carried whole and cannot end the header early or add parameters to it.
  */
 export function contentDisposition(kind: 'inline' | 'attachment', fileName: string | null | undefined): string {
-  const name = downloadName(fileName);
+  const name = fileNameOf(fileName);
   // `%` too: some agents percent-decode the plain parameter.
   const fallback = name.replace(/[^\x20-\x7e]|["\\%]/gu, '_');
   const exact = encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);

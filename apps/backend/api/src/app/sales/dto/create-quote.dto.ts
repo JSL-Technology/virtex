@@ -2,18 +2,18 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /**
  * One quoted line. The same shape and limits as an invoice line, because it becomes one: a
@@ -30,17 +30,24 @@ export class QuoteLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
+
+  /**
+   * The unit the line is quoted in — a box, when the product is stocked by the piece (INV-14).
+   * Omitted: the product's sales unit, else its stock unit. Must convert to the stock unit.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
+  unitOfMeasure?: string;
 
   /**
    * Omitted: the customer's price list, the default list for the currency, then the catalogue
    * (FAC-PL-01). Sent: that price, and the line records the list price it was typed over.
    */
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice?: number;
 
   @IsNumber({ maxDecimalPlaces: 6 })
@@ -63,16 +70,15 @@ export class CreateQuoteDto {
   @IsOptional()
   opportunityId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   issueDate: string;
 
   /** Valid until. Checked against `issueDate` by the service. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   expiryDate: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsNumber({ maxDecimalPlaces: 6 })

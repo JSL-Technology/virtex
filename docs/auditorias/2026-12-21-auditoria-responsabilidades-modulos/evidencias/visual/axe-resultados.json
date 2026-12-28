@@ -1,0 +1,1094 @@
+{
+ "axe": "4.10.2",
+ "etiquetas": [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa"
+ ],
+ "pantallas": 25,
+ "resumen": [
+  {
+   "id": "button-name",
+   "impact": "critical",
+   "help": "Buttons must have discernible text",
+   "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+   "tags": [
+    "wcag2a",
+    "wcag412"
+   ],
+   "pantallas": 1,
+   "nodos": 6,
+   "ejemplos": [
+    {
+     "pantalla": "Ajustes › Usuarios",
+     "target": "#btnRefresh",
+     "html": "<button _ngcontent-ng-c3649985597=\"\" id=\"btnRefresh\" class=\"btn\">",
+     "summary": "Fix any of the following: Element does not have inner text that is visible to screen readers aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty E"
+    }
+   ]
+  },
+  {
+   "id": "label",
+   "impact": "critical",
+   "help": "Form elements must have labels",
+   "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+   "tags": [
+    "wcag2a",
+    "wcag412"
+   ],
+   "pantallas": 1,
+   "nodos": 6,
+   "ejemplos": [
+    {
+     "pantalla": "Ajustes › Usuarios",
+     "target": "th:nth-child(1) > input[type=\"checkbox\"]",
+     "html": "<input _ngcontent-ng-c3649985597=\"\" type=\"checkbox\">",
+     "summary": "Fix any of the following: Element does not have an implicit (wrapped) <label> Element does not have an explicit <label> aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or reference"
+    }
+   ]
+  },
+  {
+   "id": "nested-interactive",
+   "impact": "serious",
+   "help": "Interactive controls must not be nested",
+   "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+   "tags": [
+    "wcag2a",
+    "wcag412"
+   ],
+   "pantallas": 24,
+   "nodos": 252,
+   "ejemplos": [
+    {
+     "pantalla": "Inicio",
+     "target": ".dv-active-tab",
+     "html": "<div class=\"dv-tab dv-active-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"true\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+     "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+    },
+    {
+     "pantalla": "Ventas › Facturas",
+     "target": "div[aria-label=\"Inicio\"]",
+     "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+     "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+    },
+    {
+     "pantalla": "Ventas › Factura FAC-00000001",
+     "target": "div[aria-label=\"Inicio\"]",
+     "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+     "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+    }
+   ]
+  }
+ ],
+ "detalle": [
+  {
+   "pantalla": "Inicio de sesión",
+   "ruta": "/es/auth/login",
+   "violaciones": []
+  },
+  {
+   "pantalla": "Inicio",
+   "ruta": "/overview",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 4,
+     "examples": [
+      {
+       "target": ".dv-active-tab",
+       "html": "<div class=\"dv-tab dv-active-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"true\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ventas › Facturas",
+   "ruta": "/invoices",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 5,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ventas › Factura FAC-00000001",
+   "ruta": "/invoices/:id",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 6,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ventas › Cotizaciones",
+   "ruta": "/quotes",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 7,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ventas › Clientes",
+   "ruta": "/contacts/customers",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 8,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Compras › Facturas",
+   "ruta": "/accounts-payable",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 9,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Compras › Órdenes de compra",
+   "ruta": "/purchasing/orders",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 10,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Inventario › Productos",
+   "ruta": "/inventory/products",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 11,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Inventario › Existencias",
+   "ruta": "/inventory/stock",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Tesorería\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Tesorería\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Inventario › Almacenes",
+   "ruta": "/masters/warehouses",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Repositorio de documentos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Repositorio de documentos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Contabilidad › Asientos",
+   "ruta": "/accounting/journal-entries",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Flujos de trabajo\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Flujos de trabajo\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Factura de venta #FAC-00000001\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Factura de venta #FAC-00000001\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Contabilidad › Plan de cuentas",
+   "ruta": "/accounting/chart-of-accounts",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Factura de venta #FAC-00000001\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Factura de venta #FAC-00000001\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Cotizaciones\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Cotizaciones\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Contabilidad › Balance general",
+   "ruta": "/reports/financial-statements/balance-sheet",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Factura de venta #FAC-00000001\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Factura de venta #FAC-00000001\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Cotizaciones\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Cotizaciones\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Clientes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Clientes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Tesorería › Tablero",
+   "ruta": "/accounting/treasury",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Cotizaciones\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Cotizaciones\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Clientes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Clientes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas de proveedor\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas de proveedor\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "RR.HH. › Empleados",
+   "ruta": "/hcm/employees",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Clientes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Clientes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas de proveedor\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas de proveedor\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Órdenes de compra\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Órdenes de compra\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "RR.HH. › Departamentos",
+   "ruta": "/hcm/departments",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Facturas de proveedor\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Facturas de proveedor\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Órdenes de compra\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Órdenes de compra\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Productos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Productos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "RR.HH. › Nóminas",
+   "ruta": "/payroll/runs",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Órdenes de compra\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Órdenes de compra\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Productos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Productos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Existencias\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Existencias\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Análisis › Reportes",
+   "ruta": "/reports",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Productos\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Productos\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Existencias\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Existencias\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Almacenes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Almacenes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Mi trabajo › Todos los documentos",
+   "ruta": "/documents/repository",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": ".dv-inactive-tab.dv-tab[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Existencias\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Existencias\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Almacenes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Almacenes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Mi trabajo › Flujos de trabajo",
+   "ruta": "/workflows",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Almacenes\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Almacenes\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Catálogo de cuentas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Catálogo de cuentas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Mi trabajo › Aprobaciones",
+   "ruta": "/approvals",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": "div[aria-label=\"Inicio\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Catálogo de cuentas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Catálogo de cuentas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Balance general\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Balance general\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ajustes › Usuarios",
+   "ruta": "#settings/users",
+   "violaciones": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "help": "Buttons must have discernible text",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 6,
+     "examples": [
+      {
+       "target": "#btnRefresh",
+       "html": "<button _ngcontent-ng-c3649985597=\"\" id=\"btnRefresh\" class=\"btn\">",
+       "summary": "Fix any of the following: Element does not have inner text that is visible to screen readers aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty E"
+      },
+      {
+       "target": "tr:nth-child(1) > td:nth-child(6) > .actions-container[_ngcontent-ng-c3649985597=\"\"] > .btn-icon",
+       "html": "<button _ngcontent-ng-c3649985597=\"\" class=\"btn-icon\">",
+       "summary": "Fix any of the following: Element does not have inner text that is visible to screen readers aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty E"
+      },
+      {
+       "target": "tr:nth-child(2) > td:nth-child(6) > .actions-container[_ngcontent-ng-c3649985597=\"\"] > .btn-icon",
+       "html": "<button _ngcontent-ng-c3649985597=\"\" class=\"btn-icon\">",
+       "summary": "Fix any of the following: Element does not have inner text that is visible to screen readers aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty E"
+      },
+      {
+       "target": "tr:nth-child(3) > td:nth-child(6) > .actions-container[_ngcontent-ng-c3649985597=\"\"] > .btn-icon",
+       "html": "<button _ngcontent-ng-c3649985597=\"\" class=\"btn-icon\">",
+       "summary": "Fix any of the following: Element does not have inner text that is visible to screen readers aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty E"
+      }
+     ]
+    },
+    {
+     "id": "label",
+     "impact": "critical",
+     "help": "Form elements must have labels",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 6,
+     "examples": [
+      {
+       "target": "th:nth-child(1) > input[type=\"checkbox\"]",
+       "html": "<input _ngcontent-ng-c3649985597=\"\" type=\"checkbox\">",
+       "summary": "Fix any of the following: Element does not have an implicit (wrapped) <label> Element does not have an explicit <label> aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or reference"
+      },
+      {
+       "target": "tr:nth-child(1) > td:nth-child(1) > input[type=\"checkbox\"]",
+       "html": "<input _ngcontent-ng-c3649985597=\"\" type=\"checkbox\">",
+       "summary": "Fix any of the following: Element does not have an implicit (wrapped) <label> Element does not have an explicit <label> aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or reference"
+      },
+      {
+       "target": "tr:nth-child(2) > td:nth-child(1) > input[type=\"checkbox\"]",
+       "html": "<input _ngcontent-ng-c3649985597=\"\" type=\"checkbox\">",
+       "summary": "Fix any of the following: Element does not have an implicit (wrapped) <label> Element does not have an explicit <label> aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or reference"
+      },
+      {
+       "target": "tr:nth-child(3) > td:nth-child(1) > input[type=\"checkbox\"]",
+       "html": "<input _ngcontent-ng-c3649985597=\"\" type=\"checkbox\">",
+       "summary": "Fix any of the following: Element does not have an implicit (wrapped) <label> Element does not have an explicit <label> aria-label attribute does not exist or is empty aria-labelledby attribute does not exist, references elements that do not exist or reference"
+      }
+     ]
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": ".dv-active-tab",
+       "html": "<div class=\"dv-tab dv-active-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"true\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Catálogo de cuentas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Catálogo de cuentas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Balance general\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Balance general\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ajustes › Marca de la empresa",
+   "ruta": "#settings/branding",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": ".dv-active-tab",
+       "html": "<div class=\"dv-tab dv-active-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"true\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Catálogo de cuentas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Catálogo de cuentas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Balance general\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Balance general\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "pantalla": "Ajustes › Perfil de la empresa",
+   "ruta": "#settings/profile",
+   "violaciones": [
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "help": "Interactive controls must not be nested",
+     "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/nested-interactive?application=axeAPI",
+     "tags": [
+      "wcag2a",
+      "wcag412"
+     ],
+     "nodes": 12,
+     "examples": [
+      {
+       "target": ".dv-active-tab",
+       "html": "<div class=\"dv-tab dv-active-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"true\" aria-label=\"Inicio\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Asientos contables\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Asientos contables\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Catálogo de cuentas\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Catálogo de cuentas\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      },
+      {
+       "target": "div[aria-label=\"Balance general\"]",
+       "html": "<div class=\"dv-tab dv-inactive-tab\" tabindex=\"0\" draggable=\"true\" role=\"tab\" aria-selected=\"false\" aria-label=\"Balance general\" data-vx-keys=\"1\">",
+       "summary": "Fix any of the following: Using a negative tabindex on an element inside an interactive control does not prevent assistive technologies from focusing the element (even with aria-hidden=\"true\")"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

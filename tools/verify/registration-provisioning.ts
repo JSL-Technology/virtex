@@ -31,7 +31,7 @@ import {
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
-import { taxSchemeFor } from '../../apps/backend/api/src/app/markets';
+import { taxedByJurisdiction } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
 
@@ -62,7 +62,7 @@ async function main() {
 
   // These identities are fixed and well-formed, and `organizations` is uniquely indexed on
   // (tax_id, fiscal_region_id): without this the script passes once and fails on every run after.
-  const purged = await purgeProbeAccounts(ds);
+  const purged = await purgeProbeAccounts(ds, FISCAL_IDENTITIES.map(({ taxId }) => taxId));
   if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
 
   const saas = app.get(SaasService);
@@ -111,7 +111,7 @@ async function main() {
         planSlug: plan.slug,
         status: PendingRegistrationStatus.PENDING,
         expiresAt: new Date(Date.now() + 3_600_000),
-      } as never),
+      } as Partial<PendingRegistration>),
     );
 
     let user: User;
@@ -185,7 +185,7 @@ async function main() {
 
     // Brazil and the United States have no single national consumption tax to seed, and their
     // schemes say so; everywhere else a signup without taxes cannot issue a compliant document.
-    const expectsTaxes = !taxSchemeFor(identity.country)?.configurationRequired;
+    const expectsTaxes = !taxedByJurisdiction(identity.country);
     if (expectsTaxes) {
       check(`${identity.country}: taxes provisioned`, taxes >= 1, `${taxes} taxes`);
     } else {

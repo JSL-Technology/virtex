@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { CounterpartyServiceError, DgiiCounterpartyClient, rootElementOf, serviceUrl, tokenOf } from './dgii-counterparty-client';
 import { DgiiDirectoryService, DirectoryUnavailableError, entryOf } from './dgii-directory.service';
+import { useEnvironment } from '../../../config/testing/use-environment';
 
 /**
  * The HTTP side of delivering an e-CF to a buyer (audit 2026-12-12, N-01): the receptor's standard
@@ -12,15 +13,8 @@ describe('DgiiCounterpartyClient', () => {
   let request: jest.SpyInstance;
   let client: DgiiCounterpartyClient;
   const certificate = {} as never;
-  const previous = process.env['EXTERNAL_EFFECTS'];
 
-  beforeAll(() => {
-    process.env['EXTERNAL_EFFECTS'] = 'all';
-  });
-  afterAll(() => {
-    if (previous === undefined) delete process.env['EXTERNAL_EFFECTS'];
-    else process.env['EXTERNAL_EFFECTS'] = previous;
-  });
+  useEnvironment({ EXTERNAL_EFFECTS: 'all' });
 
   beforeEach(() => {
     request = jest.spyOn(axios, 'request');

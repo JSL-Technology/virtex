@@ -1,3 +1,7 @@
+import type { SelfIssuedCounterparty } from './payables.contract';
+import type { Destination } from './destinations.contract';
+import { FiscalRangeSecretKindValue } from './electronic-invoicing.contract';
+
 /**
  * What a market declares about itself, as both halves of the product read it.
  *
@@ -44,8 +48,8 @@ export type FiscalReturnGenerator = 'DGII' | 'SAT';
 export interface CountryPackReportLink {
   /** Catalogue key of the report's name. */
   labelKey: string;
-  /** Absolute application route (pages mount in tabs, so links must be absolute). */
-  route: string;
+  /** The screen that shows it. */
+  destination: Destination;
 }
 
 /** Examples a form shows as placeholders: the market's own shapes, never another country's. */
@@ -211,7 +215,7 @@ export interface PublicCountryPack {
     /** What the regime asks of the company beyond the environment, by field name. */
     settingsFields: string[];
     /** What the authority issues with an authorised range, where it issues anything. */
-    rangeSecret: 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY' | null;
+    rangeSecret: FiscalRangeSecretKindValue | null;
   };
 
   fiscalReturns: {
@@ -233,7 +237,7 @@ export interface CountryPackSelfIssuedDocument {
   /** Catalogue key of the document's name. */
   labelKey: string;
   /** Who may be the supplier: someone the authority does not register, nobody named, or one abroad. */
-  counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
+  counterparty: SelfIssuedCounterparty;
   /** Whether it may declare consumption tax; false where the authority makes it exempt by definition. */
   carriesConsumptionTax: boolean;
 }

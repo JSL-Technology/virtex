@@ -1,47 +1,45 @@
 import {
+  afterNextRender,
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
+  effect,
   ElementRef,
   HostListener,
-  Input,
-  Type,
-  computed,
-  effect,
   inject,
+  Injector,
+  Input,
   signal,
+  Type,
   untracked,
   viewChild,
 } from '@angular/core';
 import { NgComponentOutlet, NgTemplateOutlet, DOCUMENT } from '@angular/common';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { A11yModule } from '@angular/cdk/a11y';
 import { TranslateService } from '@ngx-translate/core';
-import { LucideAngularModule, ArrowLeft, Search, X, Lock, CheckCircle2 } from 'lucide-angular';
-import { TranslateModule, LocaleStore, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { LucideAngularModule, ArrowLeft, Search, Lock, CheckCircle2 } from 'lucide-angular';
+import { comparable } from '@virtex/shared/formats';
+import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 
 import { environment } from '../../../../environments/environment';
-import { AuthService } from '../../../core/services/auth';
+import { settingsFragment } from '../../../core/navigation/settings-address';
 import { DialogService } from '../../../core/services/dialog.service';
+import { WindowReadsService } from '../../../core/http/reads/window-reads.service';
+import { WINDOW_SURFACE, type WindowSurface } from '../../../core/http/reads/window-surface';
+import { WindowReadsNoticeComponent } from '../../../core/tabs/components/window-reads-notice.component';
 import {
-  SETTINGS_ALIASES,
   SETTINGS_GROUPS,
-  SETTINGS_SECTIONS,
+  SettingsCatalogue,
   SettingsSectionDef,
   SettingsShellService,
 } from '../shell';
+import { VxDialogComponent } from '../../../shared/components/dialog';
 
 /** Below this width the sidebar and the section cannot both be readable: one pane at a time. */
 const COMPACT_BREAKPOINT = 900;
-
-/** Lower-case, unaccented: «Contabilidad» is found by «contabilidad» and «contabilidád» alike. */
-const normalise = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
 
 /**
  * Settings: every section of the account, the company and its administration, in one place.
@@ -65,39 +63,43 @@ const normalise = (text: string): string =>
 @Component({
   selector: 'app-settings-modal',
   standalone: true,
-  imports: [NgComponentOutlet, NgTemplateOutlet, A11yModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES],
+  imports: [NgComponentOutlet, NgTemplateOutlet, VxDialogComponent, LucideAngularModule, TranslateModule, WindowReadsNoticeComponent, ...FORMAT_PIPES],
   templateUrl: './settings-modal.component.html',
   styleUrls: ['./settings-modal.component.scss'],
-  providers: [SettingsShellService],
+  providers: [SettingsShellService, { provide: WINDOW_SURFACE, useFactory: () => inject(SettingsModalComponent).surface }],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SettingsModalComponent implements AfterViewInit {
   protected readonly router = inject(Router);
   protected readonly shell = inject(SettingsShellService);
-  private readonly auth = inject(AuthService);
+  private readonly catalogue = inject(SettingsCatalogue);
   private readonly dialog = inject(DialogService);
   private readonly translate = inject(TranslateService);
-  private readonly localeStore = inject(LocaleStore);
   private readonly title = inject(Title);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly reads = inject(WindowReadsService);
+
+  /** Settings is a window of its own over the tabs: what fails to load here is missing here (V-22). */
+  readonly surface: WindowSurface = { id: 'settings', reload: () => void this.reloadSection() };
 
   protected readonly BackIcon = ArrowLeft;
   protected readonly SearchIcon = Search;
-  protected readonly CloseIcon = X;
   protected readonly LockIcon = Lock;
   protected readonly SavedIcon = CheckCircle2;
   protected readonly groups = SETTINGS_GROUPS;
   /** What support asks for first. Empty outside a published version. */
   protected readonly version = environment.version;
 
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly sections = viewChild<ElementRef<HTMLElement>>('sections');
 
-  /** The section asked for, after resolving the ids that used to exist. */
+  /** The section the address asks for, by any id it has had. */
   readonly requested = signal<string>('my-profile');
+  private readonly found = computed(() => this.catalogue.find(this.requested()));
   /** A group inside the section to bring into view (an old id, or `#settings/x/<action>`). */
-  readonly focus = signal<string | null>(null);
+  readonly focus = computed(() => this.found()?.focus ?? null);
   /** What the fragment asks the section to do on arrival, e.g. `new`. */
   readonly action = signal<string | null>(null);
 
@@ -109,21 +111,16 @@ export class SettingsModalComponent implements AfterViewInit {
   @Input()
   set sectionName(value: string) {
     const [raw, ...rest] = (value || 'my-profile').split('/');
-    const alias = SETTINGS_ALIASES[raw];
-    this.requested.set(alias ? alias[0] : raw || 'my-profile');
-    this.focus.set(alias?.[1] ?? null);
+    this.requested.set(raw || 'my-profile');
     this.action.set(rest.join('/') || null);
-    this.pane.set('section');
+    // «Settings», with no section named, is the list of them. A wide window shows both.
+    this.pane.set(value ? 'section' : 'list');
   }
 
-  private readonly country = computed(() => this.localeStore.tenantContext()?.countryCode ?? null);
-
   /** The sections this person may see, for this company's country. */
-  readonly visible = computed(() =>
-    SETTINGS_SECTIONS.filter((section) => this.applies(section) && this.allowed(section.viewPermission)),
-  );
+  readonly visible = this.catalogue.visible;
 
-  readonly current = computed<SettingsSectionDef | null>(() => SETTINGS_SECTIONS.find((section) => section.id === this.requested()) ?? null);
+  readonly current = computed<SettingsSectionDef | null>(() => this.found()?.section ?? null);
   /** Asked for a section that exists but is not for this person or this company. */
   readonly denied = computed(() => {
     const section = this.current();
@@ -131,8 +128,13 @@ export class SettingsModalComponent implements AfterViewInit {
   });
   readonly canEdit = computed(() => {
     const section = this.current();
-    return Boolean(section && this.allowed(section.editPermission ?? section.viewPermission));
+    return Boolean(section && this.catalogue.canEdit(section));
   });
+  /** The permission somebody who may only look would need, by its name. */
+  protected neededToEdit(section: SettingsSectionDef): string {
+    const [permission] = [section.editPermission ?? section.viewPermission ?? ''].flat();
+    return `settings.permission_names.${permission.replace(':', '_')}`;
+  }
   readonly groupLabel = computed(() => SETTINGS_GROUPS.find((group) => group.id === this.current()?.group)?.labelKey ?? null);
 
   readonly sectionsByGroup = computed(() =>
@@ -143,10 +145,10 @@ export class SettingsModalComponent implements AfterViewInit {
 
   /** Sections matching the search, by name, description and the words people use for them. */
   readonly results = computed(() => {
-    const words = normalise(this.query().trim()).split(/\s+/).filter(Boolean);
+    const words = comparable(this.query().trim()).split(/\s+/).filter(Boolean);
     if (words.length === 0) return null;
     return this.visible().filter((section) => {
-      const haystack = normalise(
+      const haystack = comparable(
         [section.labelKey, section.descriptionKey, section.keywordsKey ?? ''].map((key) => (key ? this.translate.instant(key) : '')).join(' '),
       );
       return words.every((word) => haystack.includes(word));
@@ -160,7 +162,6 @@ export class SettingsModalComponent implements AfterViewInit {
   }));
 
   private previousTitle = '';
-  private previouslyFocused: HTMLElement | null = null;
   private loadToken = 0;
 
   constructor() {
@@ -171,13 +172,13 @@ export class SettingsModalComponent implements AfterViewInit {
       untracked(() => {
         this.shell.reset();
         this.shell.canEdit.set(this.canEdit());
-        this.component.set(null);
-        if (!section || denied) return;
-        const token = ++this.loadToken;
-        void section.load().then((type) => {
-          if (token === this.loadToken) this.component.set(type);
-        });
+        void this.mountSection(denied ? null : section);
       });
+    });
+    const leave = this.reads.enter(this.surface.id);
+    this.destroyRef.onDestroy(() => {
+      leave();
+      this.reads.clear(this.surface.id);
     });
     effect(() => this.shell.canEdit.set(this.canEdit()));
 
@@ -190,31 +191,32 @@ export class SettingsModalComponent implements AfterViewInit {
       this.title.setTitle(label ? `${label} · ${settings} | Virtex` : `${settings} | Virtex`);
     });
 
-    this.previouslyFocused = this.document.activeElement as HTMLElement | null;
-    this.destroyRef.onDestroy(() => {
-      this.title.setTitle(this.previousTitle);
-      // Focus goes back where it was before Settings opened.
-      this.previouslyFocused?.focus?.();
-    });
+    this.destroyRef.onDestroy(() => this.title.setTitle(this.previousTitle));
   }
 
   ngAfterViewInit(): void {
     this.measure();
-    // The section's heading takes the focus: a screen reader announces where the dialog opened.
-    queueMicrotask(() => this.document.getElementById('settings-section-title')?.focus());
+    this.focusPane();
+  }
+
+  /**
+   * The section's heading takes the focus: a screen reader announces where the dialog opened. Where
+   * only the list is showing, the section it is on does.
+   */
+  private focusPane(): void {
+    afterNextRender(
+      () => {
+        const list = this.compact() && this.pane() === 'list';
+        const target = list ? this.sections()?.nativeElement.querySelector<HTMLElement>('[aria-current]') : this.document.getElementById('settings-section-title');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   @HostListener('window:resize')
   measure(): void {
     this.compact.set((this.document.defaultView?.innerWidth ?? 1200) < COMPACT_BREAKPOINT);
-  }
-
-  /** Escape closes — unless another dialog (a step-up, a confirmation) is the one on top. */
-  @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: KeyboardEvent): void {
-    if (this.document.querySelector('.cdk-overlay-container [role="dialog"], .cdk-overlay-container [role="alertdialog"], app-dialog-host [role="dialog"], app-dialog-host [role="alertdialog"]')) return;
-    event.preventDefault();
-    void this.close();
   }
 
   isActive(section: SettingsSectionDef): boolean {
@@ -223,13 +225,13 @@ export class SettingsModalComponent implements AfterViewInit {
 
   async navigate(section: string): Promise<void> {
     if (section === this.current()?.id) {
-      this.pane.set('section');
+      this.showSection();
       return;
     }
     if (!(await this.confirmLeave())) return;
     this.query.set('');
-    void this.router.navigate([], { fragment: 'settings/' + section });
-    this.pane.set('section');
+    void this.router.navigate([], { fragment: settingsFragment(section), queryParamsHandling: 'preserve' });
+    this.showSection();
     this.content()?.nativeElement.scrollTo?.({ top: 0 });
   }
 
@@ -241,6 +243,13 @@ export class SettingsModalComponent implements AfterViewInit {
 
   showList(): void {
     this.pane.set('list');
+    this.focusPane();
+  }
+
+  /** One pane at a time takes with it the control that was pressed; side by side, the list keeps the focus. */
+  private showSection(): void {
+    this.pane.set('section');
+    if (this.compact()) this.focusPane();
   }
 
   async close(): Promise<void> {
@@ -272,18 +281,20 @@ export class SettingsModalComponent implements AfterViewInit {
     return true;
   }
 
-  private applies(section: SettingsSectionDef): boolean {
-    // A section for a capability the company's plan does not include is not offered (IA-02).
-    if (section.feature && !this.auth.hasFeature(section.feature)) return false;
-    const country = this.country();
-    // Unknown market: show both country-specific variants rather than hide the right one.
-    if (!country) return true;
-    if (section.countries && !section.countries.includes(country)) return false;
-    if (section.exceptCountries?.includes(country)) return false;
-    return true;
+  private async mountSection(section: SettingsSectionDef | null): Promise<void> {
+    const token = ++this.loadToken;
+    this.component.set(null);
+    this.reads.clear(this.surface.id);
+    if (!section) return;
+    const type = await section.load();
+    if (token === this.loadToken) this.component.set(type);
   }
 
-  private allowed(permission: string | readonly string[] | undefined): boolean {
-    return !permission || [permission].flat().some((one) => this.auth.hasPermissions([one]));
+  /** Loads the section again after a failed read, asking first when that would lose unsaved work. */
+  private async reloadSection(): Promise<void> {
+    if (!(await this.confirmLeave())) return;
+    this.shell.reset();
+    this.shell.canEdit.set(this.canEdit());
+    await this.mountSection(this.denied() ? null : this.current());
   }
 }

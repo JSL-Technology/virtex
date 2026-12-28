@@ -1,9 +1,5 @@
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
-
-/** Anything that can run a parameterised query: a DataSource or an EntityManager. */
-interface Queryable {
-  query(sql: string, parameters?: unknown[]): Promise<unknown>;
-}
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
+import type { Queryable } from '../../common/database/queryable';
 
 /**
  * Where an electronic document stands with the authority, in the words published to other programs.

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import axios, { AxiosError } from 'axios';
+import { isTaxIdShaped } from '@virtex/shared/ecf';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { ExternalEffectDisabledError } from '../../../config/external-effects';
 import { DgiiConfigService } from './dgii-config.service';
@@ -31,7 +32,6 @@ export class DirectoryUnavailableError extends Error {
   }
 }
 
-const RNC = /^(\d{9}|\d{11})$/;
 
 /**
  * Whether a buyer is an electronic receptor, and where its services are (audit 2026-12-12, N-01).
@@ -61,7 +61,7 @@ export class DgiiDirectoryService {
 
   /** The buyer's directory entry, or `null` when it is not an electronic receptor. */
   async lookup(organizationId: string, rnc: string, certificate: LoadedCertificate): Promise<DirectoryEntry | null> {
-    if (!RNC.test(rnc)) return null;
+    if (!isTaxIdShaped(rnc)) return null;
     const endpoints = await this.config.transmissionEndpointsFor(organizationId).catch((error) => {
       throw this.transportError(error);
     });

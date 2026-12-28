@@ -26,8 +26,22 @@ import { DraftProblem } from './draft-shell.component';
 const MESSAGE_BY_ERROR: Record<string, string> = {
   required: 'shell.problem_required',
   email: 'shell.problem_email',
+  phone: 'shell.problem_phone',
+  iban: 'shell.problem_iban',
+  bic: 'shell.problem_bic',
+  https: 'shell.problem_https',
+  country: 'shell.problem_country',
+  currency: 'shell.problem_currency',
+  shortCode: 'shell.problem_letters_digits_hyphens',
+  barcode: 'shell.problem_letters_digits_hyphens',
+  alphanumeric: 'shell.problem_letters_digits',
+  plainName: 'shell.problem_letters_digits_hyphens_underscores',
   min: 'shell.problem_min',
   max: 'shell.problem_max',
+  //  Las cifras de un documento (`quantityField`, `unitPriceField`).
+  notNumber: 'shell.problem_number',
+  notPositive: 'shell.problem_positive',
+  tooFine: 'shell.problem_six_decimals',
   minlength: 'shell.problem_minlength',
   maxlength: 'shell.problem_maxlength',
   pattern: 'shell.field_not_expected_format',
@@ -81,17 +95,36 @@ const LINE_MESSAGE: Record<string, string> = {
   'shell.problem_email': 'shell.problem_email_line',
   'shell.problem_min': 'shell.problem_min_line',
   'shell.problem_max': 'shell.problem_max_line',
+  'shell.problem_positive': 'shell.problem_positive_line',
+  'shell.problem_six_decimals': 'shell.problem_six_decimals_line',
   'shell.problem_minlength': 'shell.problem_minlength_line',
   'shell.problem_maxlength': 'shell.problem_maxlength_line',
   'shell.field_not_expected_format': 'shell.field_not_expected_format_line',
   'shell.problem_number': 'shell.problem_number_line',
   'shell.problem_date_order': 'shell.problem_date_order_line',
   'shell.problem_invalid': 'shell.problem_invalid_line',
+  'shell.problem_phone': 'shell.problem_phone_line',
+  'shell.problem_iban': 'shell.problem_iban_line',
+  'shell.problem_bic': 'shell.problem_bic_line',
+  'shell.problem_https': 'shell.problem_https_line',
+  'shell.problem_country': 'shell.problem_country_line',
+  'shell.problem_currency': 'shell.problem_currency_line',
+  'shell.problem_letters_digits': 'shell.problem_letters_digits_line',
+  'shell.problem_letters_digits_hyphens': 'shell.problem_letters_digits_hyphens_line',
+  'shell.problem_letters_digits_hyphens_underscores': 'shell.problem_letters_digits_hyphens_underscores_line',
 };
 
 /** La clave «de línea» de un mensaje, o el mismo mensaje si no la tiene. */
 export function lineMessage(message: string): string {
   return LINE_MESSAGE[message] ?? message;
+}
+
+/** «lines.2.productId» es el producto de la línea 3: el mismo problema dicho de su línea, con el foco en su campo. */
+export function lineProblem(problem: DraftProblem, fieldIdAt: (index: number, field: string) => string): DraftProblem {
+  const [, at, field] = /^lines\.(\d+)\.(\w+)$/.exec(problem.fieldId ?? '') ?? [];
+  if (field === undefined) return problem;
+  const index = Number(at);
+  return { ...problem, message: lineMessage(problem.message), fieldId: fieldIdAt(index, field), params: { ...problem.params, line: index + 1 } };
 }
 
 /**

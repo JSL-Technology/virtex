@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { WritableSignal, signal } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { StatusBarComponent } from './status-bar.component';
 import { StatusBarService, CurrentPeriod } from './status-bar.service';
 import { AuthService } from '../../core/services/auth';
+import type { OrganizationContract } from '@virtex/shared/types';
 
 /**
  * The bar says whether work will be accepted, before the work.
@@ -15,10 +17,11 @@ import { AuthService } from '../../core/services/auth';
 describe('StatusBarComponent', () => {
   let fixture: ComponentFixture<StatusBarComponent>;
 
-  async function render(period: CurrentPeriod | null, organization: unknown = {
-    legalName: 'Nortex Comercial',
-    baseCurrency: 'DOP',
-  }) {
+  // Typed as the API's own contract. It used to be `unknown`, and invented the field the template
+  // read — `baseCurrency` — so the test passed while the bar never showed a currency (V-23).
+  const company: Partial<OrganizationContract> = { legalName: 'Nortex Comercial', currency: 'DOP' };
+
+  async function render(period: CurrentPeriod | null, organization: Partial<OrganizationContract> | null = company) {
     await TestBed.configureTestingModule({
       imports: [StatusBarComponent],
       providers: [
@@ -45,12 +48,15 @@ describe('StatusBarComponent', () => {
   });
 
   it('dice el periodo y que está abierto', async () => {
-    // The translate pipe is stubbed in tests and returns the key unsubstituted, so the month is
-    // asserted where the component actually decides it rather than through the rendered sentence.
     const el = await render(open);
-    expect(fixture.componentInstance['periodLabel']()).toBe('2026-09');
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('es', { 'status_bar.period_open': 'Período {{period}} abierto' });
+    translate.use('es');
+    TestBed.inject(LocaleStore).setLanguage('es');
+    fixture.detectChanges();
     expect(el.querySelector('.sb__item--ok')).toBeTruthy();
-    expect(el.textContent).toContain('status_bar.period_open');
+    // The month as it is read, never as it is stored.
+    expect(el.textContent).toContain('Período septiembre de 2026 abierto');
   });
 
   it('distingue un periodo cerrado, que es el que impide trabajar', async () => {
@@ -67,7 +73,6 @@ describe('StatusBarComponent', () => {
   it('no inventa un periodo cuando el inquilino aún no tiene calendario', async () => {
     // Onboarding is a normal state; showing a made-up period would be worse than showing none.
     const el = await render(null);
-    expect(fixture.componentInstance['periodLabel']()).toBeNull();
     expect(el.textContent).not.toContain('status_bar.period_open');
     expect(el.textContent).not.toContain('status_bar.period_closed');
     expect(el.querySelector('.sb__item--ok')).toBeNull();
@@ -77,5 +82,20 @@ describe('StatusBarComponent', () => {
     await render(open);
     const service = TestBed.inject(StatusBarService);
     expect(service.refresh).toHaveBeenCalled();
+  });
+
+  // The shell stays when the company changes: the bar kept saying the other one's period was open.
+  it('vuelve a pedirlo al cambiar de empresa, y solo entonces', async () => {
+    await render(open, { ...company, id: 'org-a' });
+    const refresh = TestBed.inject(StatusBarService).refresh as jest.Mock;
+    const session = TestBed.inject(AuthService).currentUser as unknown as WritableSignal<{ organization: Partial<OrganizationContract> }>;
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    session.set({ organization: { ...company, id: 'org-a', legalName: 'Nortex' } });
+    TestBed.tick();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    session.set({ organization: { ...company, id: 'org-b' } });
+    TestBed.tick();
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });

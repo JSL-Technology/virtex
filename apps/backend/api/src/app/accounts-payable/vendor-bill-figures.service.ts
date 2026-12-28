@@ -1,23 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { roundAmount, sumAmounts, toCents } from '../common/money';
+import { BillFigureField, OpenWithholdingQuestion, VendorBillLineNature, VendorBillLineNatureValue } from '@virtex/shared/types';
+import { fromMinorUnits, isAmongRates, lineAmount, roundAmount, shareOf, sumAmounts, sumInCurrency, toCents } from '../common/money';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { WithholdingResolverService, type ResolvedWithholding } from '../invoices/services/withholding-resolver.service';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { generalTaxRateOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { allowedTaxFractions, documentTaxRatesOn, ratePercent } from '../taxes/contracts/document-tax-rates.contract';
 import {
   checkReceivedDocument,
   creditsPurchaseTax,
   isForUnregisteredSupplier,
   marketFor,
   selfIssuedDocumentFor,
-  taxSchemeFor,
   withAnswersFromWithholding,
   withholdingServiceCategoryOf,
   type MarketWithholdingRegime,
 } from '../markets';
 import type { Supplier } from '../suppliers/entities/supplier.entity';
-import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
+import { isSupplierAbroad } from '../suppliers/contracts/supplier-abroad';
 
 /** A line, as far as the bill's figures depend on it. */
 export interface BillFigureLine {
@@ -60,12 +61,9 @@ export interface BillFacts<Line extends BillFigureLine = BillFigureLine> {
 
 /** Why a figure cannot be recorded as stated: the refusal, and the figure it is about. */
 export interface BillFigureProblem {
-  field: 'taxRate' | 'taxAmount' | 'taxToCost' | 'withholding' | 'baseSplit';
+  field: BillFigureField;
   error: BadRequestError;
 }
-
-/** What the law asks to know about the purchase before its withholding can be resolved. */
-export type OpenWithholdingQuestion = 'SUPPLIER_NOT_CLASSIFIED' | 'FOREIGN_CONCEPT_NOT_STATED';
 
 export interface BillFigures<Line extends BillFigureLine = BillFigureLine> {
   lines: Array<Line & { total: number; taxRate?: number; nature: VendorBillLineNature }>;
@@ -141,11 +139,11 @@ export class VendorBillFiguresService {
       ...line,
       nature: line.nature ?? natureOf(line, kinds),
       taxRate: line.taxRate ?? (exempt ? 0 : undefined),
-      total: roundAmount(line.quantity * line.unitPrice),
+      total: lineAmount(line.quantity, line.unitPrice, facts.currencyCode),
     }));
-    const subtotal = sumAmounts(lines.map((line) => line.total));
+    const subtotal = sumInCurrency(lines.map((line) => line.total), facts.currencyCode);
 
-    const allowedTaxRates = await this.taxRatesOn(manager, organizationId, facts.country, facts.date);
+    const allowedTaxRates = allowedTaxFractions(await documentTaxRatesOn(manager, organizationId, facts.country, facts.date)) ?? [];
     const tax = this.taxOf(facts, lines, subtotal, allowedTaxRates, problems);
     const { goodsAmount, servicesAmount } = this.baseSplit(facts, lines, subtotal, problems);
 
@@ -167,7 +165,7 @@ export class VendorBillFiguresService {
       ...withholding,
       fiscalAttributes: withAnswersFromWithholding(facts.country, facts.fiscalAttributes, applied.map((regime) => regime.code)),
       allowedTaxRates,
-      usualTaxRate: this.usualTaxRate(facts, exempt, allowedTaxRates),
+      usualTaxRate: await this.usualTaxRate(manager, facts, exempt, allowedTaxRates),
       total: roundAmount(subtotal + tax.amount + facts.exciseAmount + facts.otherTaxes + facts.serviceCharge),
       problems,
     };
@@ -175,30 +173,15 @@ export class VendorBillFiguresService {
 
   // ── Consumption tax ───────────────────────────────────────────────────────
 
-  /** The rates a purchase line may state on a date: the national table's, and the company's own taxes in force. */
-  private async taxRatesOn(manager: EntityManager, organizationId: string, country: string | null, date: string): Promise<number[]> {
-    const statutory = await statutoryTaxRatesOn(manager, country, date);
-    const own: Array<{ rate: string }> = await manager.query(
-      `SELECT "rate" FROM "taxes"
-        WHERE "organization_id" = $1 AND "type" = 'Porcentaje'
-          AND ("effective_from" IS NULL OR "effective_from" <= $2::date)
-          AND ("effective_to" IS NULL OR "effective_to" >= $2::date)`,
-      [organizationId, date],
-    );
-    return [...new Set([...(statutory ?? []), ...own.map((row) => Number(row.rate) / 100)])].sort((a, b) => b - a);
-  }
-
   /**
-   * The rate a new line starts with: the market's general one, the first of its scheme. None on a
-   * document that is exempt by definition, nor on a purchase from a supplier abroad, who does not
+   * The rate a new line starts with: the general one on the bill's date. None on a document that is
+   * exempt by definition, nor on a purchase from a supplier abroad, who does not
    * charge the market's tax. Whoever enters the bill changes it line by line.
    */
-  private usualTaxRate(facts: BillFacts, exempt: boolean, allowed: readonly number[]): number | null {
+  private async usualTaxRate(manager: EntityManager, facts: BillFacts, exempt: boolean, allowed: readonly number[]): Promise<number | null> {
     if (allowed.length === 0) return null;
-    if (exempt || isAbroad(facts)) return 0;
-    const general = taxSchemeFor(facts.country)?.taxes[0]?.rate;
-    const rate = general === undefined ? allowed[0] : Number(general) / 100;
-    return isAmong(allowed, rate) ? rate : allowed[0];
+    if (exempt || isSupplierAbroad(facts.supplier, facts.country)) return 0;
+    return (await generalTaxRateOn(manager, facts.country, facts.date)) ?? allowed[0];
   }
 
   /**
@@ -222,23 +205,23 @@ export class VendorBillFiguresService {
     problems: BillFigureProblem[],
   ): { amount: number; computed: number | null } {
     const reason = facts.taxOverrideReason?.trim();
-    const tolerance = roundAmount(Math.max(1, lines.length) * 0.01);
+    const tolerance = fromMinorUnits(Math.max(1, lines.length), facts.currencyCode);
     const stated = facts.statedTaxAmount;
 
     const rates = lines.map((line) => line.taxRate).filter((rate): rate is number => rate !== undefined && rate !== null);
     if (rates.length > 0) {
-      const refused = allowed.length === 0 ? undefined : rates.find((rate) => !isAmong(allowed, rate));
+      const refused = allowed.length === 0 ? undefined : rates.find((rate) => !isAmongRates(allowed, rate));
       if (refused !== undefined) {
         problems.push({
           field: 'taxRate',
           error: new BadRequestError('accounts_payable.line_tax_rate_not_in_force', {
-            rate: percent(refused),
+            rate: ratePercent(refused),
             date: facts.date,
-            allowed: allowed.map(percent).join(', '),
+            allowed: allowed.map(ratePercent).join(', '),
           }),
         });
       }
-      const computed = sumAmounts(lines.map((line) => roundAmount(line.total * (line.taxRate ?? 0))));
+      const computed = sumInCurrency(lines.map((line) => shareOf(line.total, line.taxRate ?? 0, facts.currencyCode)), facts.currencyCode);
       if (stated === undefined) return { amount: computed, computed };
       if (Math.abs(stated - computed) > tolerance && !reason) {
         problems.push({ field: 'taxAmount', error: new BadRequestError('accounts_payable.tax_amount_differs_from_lines', { stated, computed }) });
@@ -248,14 +231,14 @@ export class VendorBillFiguresService {
 
     const amount = stated ?? 0;
     if (amount !== 0 && allowed.length > 0 && !reason) {
-      const ceiling = roundAmount(subtotal * Math.max(...allowed));
+      const ceiling = shareOf(subtotal, Math.max(...allowed), facts.currencyCode);
       if (amount > ceiling + tolerance) {
         problems.push({
           field: 'taxAmount',
           error: new BadRequestError('accounts_payable.tax_amount_exceeds_highest_rate', {
             stated: amount,
             ceiling,
-            rate: percent(Math.max(...allowed)),
+            rate: ratePercent(Math.max(...allowed)),
           }),
         });
       }
@@ -381,7 +364,7 @@ export class VendorBillFiguresService {
 
     // Services when the document contains any: every regime that distinguishes the two withholds on
     // services and not on goods, so treating a mixed bill as goods under-withholds.
-    const scope: 'SERVICES' | 'GOODS' = base.services > 0 ? 'SERVICES' : 'GOODS';
+    const scope: VendorBillLineNatureValue = base.services > 0 ? 'SERVICES' : 'GOODS';
     const number = checkReceivedDocument(facts.country, facts.supplierFiscalNumber);
     const documentType = facts.selfIssuedDocumentType ?? number.type;
     const unregisteredPayee = isForUnregisteredSupplier(facts.country, documentType);
@@ -404,7 +387,7 @@ export class VendorBillFiguresService {
       : null;
 
     const resolved = {
-      ...withheldAmounts(rates ?? { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0 }, scope, base),
+      ...withheldAmounts(rates ?? { taxWithholdingRate: 0, incomeTaxWithholdingRate: 0 }, scope, base, facts.currencyCode),
       regimes: rates?.regimes ?? [],
     };
     const amounts = { taxWithheld: statedTax ?? resolved.taxWithheld, incomeTaxWithheld: statedIncome ?? resolved.incomeTaxWithheld };
@@ -442,7 +425,7 @@ export class VendorBillFiguresService {
   /** Why nothing may have been withheld: the regimes turn on something nobody has said yet. */
   private openQuestion(facts: BillFacts, unregisteredPayee: boolean): OpenWithholdingQuestion | null {
     if (!facts.supplier) return null;
-    if (isAbroad(facts)) {
+    if (isSupplierAbroad(facts.supplier, facts.country)) {
       const asks = (marketFor(facts.country).taxes.withholding.foreignConcepts ?? []).length > 0;
       return asks && !facts.fiscalAttributes['foreignWithholdingConcept'] ? 'FOREIGN_CONCEPT_NOT_STATED' : null;
     }
@@ -465,14 +448,6 @@ function natureOf(line: BillFigureLine, kinds: ReadonlyMap<string, string>): Ven
   return kinds.get(line.productId) === 'SERVICE' ? VendorBillLineNature.SERVICES : VendorBillLineNature.GOODS;
 }
 
-function isAbroad(facts: Pick<BillFacts, 'country' | 'supplier'>): boolean {
-  const established = facts.supplier?.country?.trim().toUpperCase();
-  return facts.supplier?.taxpayerType === 'FOREIGN' || Boolean(established && facts.country && established !== facts.country.toUpperCase());
-}
-
-const isAmong = (rates: readonly number[], rate: number): boolean => rates.some((allowed) => Math.abs(allowed - rate) < 1e-9);
-const percent = (rate: number): string => `${roundAmount(rate * 100)}%`;
-
 /**
  * What a purchase withholds, from the resolved rates. VAT withholding is a share of the tax on the
  * document; income-tax withholding is a share of the taxable base, which for a purchase is what
@@ -480,13 +455,12 @@ const percent = (rate: number): string => `${roundAmount(rate * 100)}%`;
  */
 function withheldAmounts(
   resolved: Pick<ResolvedWithholding, 'taxWithholdingRate' | 'incomeTaxWithholdingRate'>,
-  scope: 'SERVICES' | 'GOODS',
+  scope: VendorBillLineNatureValue,
   base: { tax: number; services: number; goods: number; subtotal: number },
+  currencyCode: string,
 ): { taxWithheld: number; incomeTaxWithheld: number } {
   return {
-    taxWithheld: roundAmount(base.tax * resolved.taxWithholdingRate),
-    incomeTaxWithheld: roundAmount(
-      (scope === 'SERVICES' ? base.services : base.goods || base.subtotal) * resolved.incomeTaxWithholdingRate,
-    ),
+    taxWithheld: shareOf(base.tax, resolved.taxWithholdingRate, currencyCode),
+    incomeTaxWithheld: shareOf(scope === 'SERVICES' ? base.services : base.goods || base.subtotal, resolved.incomeTaxWithholdingRate, currencyCode),
   };
 }

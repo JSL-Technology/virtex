@@ -1,15 +1,11 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { StockDocumentStatus } from '@virtex/shared/types';
+import { StockLot } from './stock-lot.entity';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { Warehouse } from '../../supply-chain/entities/warehouse.entity';
 import { Product } from './product.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
-
-export enum InventoryAdjustmentStatus {
-  DRAFT = 'DRAFT',
-  POSTED = 'POSTED',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * A change to what a warehouse holds that no purchase or sale explains: a count that disagrees
@@ -52,8 +48,8 @@ export class InventoryAdjustment extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
-  @Column({ type: 'varchar', length: 16, default: InventoryAdjustmentStatus.DRAFT })
-  status: InventoryAdjustmentStatus;
+  @Column({ type: 'varchar', length: 16, default: StockDocumentStatus.DRAFT })
+  status: StockDocumentStatus;
 
   /** The value moved, in the books' currency, once posted: positive a surplus, negative a loss. */
   @Column({ name: 'value_change', type: 'decimal', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
@@ -130,6 +126,31 @@ export class InventoryAdjustmentLine {
    */
   @Column({ type: 'int', default: 0 })
   position: number;
+
+  /**
+   * The lot or serial number the line is about, for a product tracked by lot or serial (V4): its
+   * count and its balance are that lot's in the warehouse, and its change moves that lot. A line
+   * that names no lot moves, on a shortfall, the lots that expire first.
+   */
+  @ManyToOne(() => StockLot, { onDelete: 'NO ACTION', nullable: true })
+  @JoinColumn({ name: 'lot_id', foreignKeyConstraintName: 'FK_inventory_adjustment_lines_lot' })
+  lot?: StockLot | null;
+
+  @Column({ name: 'lot_id', type: 'uuid', nullable: true })
+  lotId: string | null;
+
+  /**
+   * A lot found that the system did not know — a surplus of goods printed «L-77»: created with
+   * these dates when the line is posted. Ignored when `lotId` names an existing lot.
+   */
+  @Column({ name: 'lot_code', type: 'varchar', length: 80, nullable: true })
+  lotCode: string | null;
+
+  @Column({ name: 'lot_expiry_date', type: 'date', nullable: true })
+  lotExpiryDate: string | null;
+
+  @Column({ name: 'lot_manufactured_on', type: 'date', nullable: true })
+  lotManufacturedOn: string | null;
 
   /**
    * What the warehouse held when the person counted — the figure the screen showed beside the count.

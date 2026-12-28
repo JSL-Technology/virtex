@@ -1,5 +1,6 @@
+import { ProductKind } from '@virtex/shared/types';
 import { InventoryService } from './inventory.service';
-import { Product, ProductKind } from './entities/product.entity';
+import { Product } from './entities/product.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
 
 /**
@@ -27,6 +28,7 @@ describe('InventoryService — historial de precio y costo', () => {
       dataSource as never,
       {} as never,
       categories as never,
+      {} as never,
       {} as never,
       {} as never,
     );

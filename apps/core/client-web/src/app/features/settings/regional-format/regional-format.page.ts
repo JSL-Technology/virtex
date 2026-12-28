@@ -4,8 +4,10 @@ import { RegionalFormat, normaliseRegionalFormat } from '@virtex/shared/types';
 import { RegionalFormatService } from '../../../core/services/regional-format.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { NotificationService } from '../../../core/services/notification';
+import { VxErrorStateComponent, VxSpinnerComponent } from '../../../shared/components/feedback';
 import { SettingsActionsDirective, SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
 import { RegionalFormatEditorComponent } from './regional-format-editor.component';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 const same = (a: RegionalFormat, b: RegionalFormat): boolean =>
   JSON.stringify(normaliseRegionalFormat(a)) === JSON.stringify(normaliseRegionalFormat(b));
@@ -24,7 +26,7 @@ const same = (a: RegionalFormat, b: RegionalFormat): boolean =>
 @Component({
   selector: 'app-regional-format-page',
   standalone: true,
-  imports: [TranslateModule, RegionalFormatEditorComponent, SettingsSaveBarComponent, SettingsActionsDirective],
+  imports: [TranslateModule, VxErrorStateComponent, VxSpinnerComponent, RegionalFormatEditorComponent, SettingsSaveBarComponent, SettingsActionsDirective],
   template: `
     @if (view() === 'company') {
       @if (canEdit() && saved() && !isEmpty(saved()!)) {
@@ -32,49 +34,39 @@ const same = (a: RegionalFormat, b: RegionalFormat): boolean =>
           <button type="button" class="secondary-button" (click)="resetCompany()">{{ 'settings.regional_format.reset_company' | translate }}</button>
         </ng-template>
       }
-      <div class="rfp">
-        <p class="rfp__note" role="note">{{ 'settings.regional_format.company_note' | translate }}</p>
-        @if (loadFailed()) {
-          <div class="rfp__error" role="alert">
-            <p>{{ 'settings.regional_format.load_failed' | translate }}</p>
-            <button type="button" class="secondary-button" (click)="load()">{{ 'common.retry' | translate }}</button>
-          </div>
+      <div class="s-page">
+        @if (savedRead.error(); as why) {
+          <vx-error-state [detail]="why" (retry)="savedRead.load()" />
         } @else if (saved()) {
-          <app-regional-format-editor [value]="draft()" [inherited]="{}" [disabled]="!canEdit() || saving()" (valueChange)="draft.set($event)" />
+          <section class="form-section">
+            <p class="section-note" role="note">{{ 'settings.regional_format.company_note' | translate }}</p>
+            <app-regional-format-editor [value]="draft()" [inherited]="{}" [disabled]="!canEdit() || saving()" (valueChange)="draft.set($event)" />
+          </section>
         } @else {
-          <p class="rfp__note" role="status">{{ 'settings.sections.loading' | translate }}</p>
+          <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
         }
         @if (canEdit()) {
           <vx-settings-save-bar [dirty]="dirty()" [saving]="saving()" (save)="save()" (discard)="discard()" />
         }
       </div>
     } @else {
-      <section class="rfp rfp--card" aria-labelledby="rfp-personal-title">
-        <div class="rfp__head">
-          <h2 id="rfp-personal-title" class="rfp__title">{{ 'settings.regional_format.personal_title' | translate }}</h2>
+      <section class="card" aria-labelledby="rfp-personal-title">
+        <header class="card__head card__head--action">
+          <div>
+            <h2 id="rfp-personal-title" class="card__title">{{ 'settings.regional_format.personal_title' | translate }}</h2>
+            <p class="card__subtitle">{{ 'settings.regional_format.personal_note' | translate }}</p>
+          </div>
           @if (!isEmpty(personal())) {
-            <button type="button" class="rfp__link" (click)="followCompany()">{{ 'settings.regional_format.follow_company' | translate }}</button>
+            <button type="button" class="text-button" (click)="followCompany()">{{ 'settings.regional_format.follow_company' | translate }}</button>
           }
+        </header>
+        <div class="card__body">
+          <app-regional-format-editor [value]="personal()" [inherited]="company()" [disabled]="saving()" (valueChange)="savePersonal($event)" />
         </div>
-        <p class="rfp__note">{{ 'settings.regional_format.personal_note' | translate }}</p>
-        <app-regional-format-editor [value]="personal()" [inherited]="company()" [disabled]="saving()" (valueChange)="savePersonal($event)" />
       </section>
     }
   `,
-  styles: [
-    `
-      :host { display: block; }
-      .rfp { display: flex; flex-direction: column; gap: var(--space-4); }
-      .rfp--card { padding: var(--space-5); border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-card); }
-      .rfp__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
-      .rfp__title { margin: 0; font-size: var(--text-base); font-weight: var(--font-semibold); color: var(--content-primary); }
-      .rfp__note { margin: 0; font-size: var(--text-sm); color: var(--content-secondary); }
-      .rfp__link { border: none; background: none; padding: 0; color: var(--accent-text); font: inherit; font-size: var(--text-sm); cursor: pointer; text-decoration: underline; }
-      .rfp__error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4);
-        border: 1px solid var(--error-border); border-radius: var(--radius-md); background: var(--error-surface); color: var(--error-text); }
-      .rfp__error p { margin: 0; }
-    `,
-  ],
+  styles: [':host { display: block; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegionalFormatPage implements OnInit {
@@ -90,11 +82,14 @@ export class RegionalFormatPage implements OnInit {
 
   protected readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
   protected readonly saving = signal(false);
-  protected readonly loadFailed = signal(false);
 
   // ── Company ─────────────────────────────────────────────────────────────
+  protected readonly savedRead = refreshable(() => this.service.company(), {
+    failed: 'settings.regional_format.load_failed',
+    answered: (format) => this.draft.set(format),
+  });
   /** What the server holds; null until read. */
-  protected readonly saved = signal<RegionalFormat | null>(null);
+  protected readonly saved = computed<RegionalFormat | null>(() => this.savedRead.value() ?? null);
   protected readonly draft = signal<RegionalFormat>({});
   protected readonly dirty = computed(() => this.saved() !== null && !same(this.draft(), this.saved()!));
 
@@ -113,22 +108,11 @@ export class RegionalFormatPage implements OnInit {
       this.shell?.autosaves.set(true);
       return;
     }
-    this.load();
+    this.savedRead.load();
     if (this.shell) {
       this.shell.register(this.changes);
       this.destroyRef.onDestroy(() => this.shell?.unregister(this.changes));
     }
-  }
-
-  load(): void {
-    this.loadFailed.set(false);
-    this.service.company().subscribe({
-      next: (format) => {
-        this.saved.set(format);
-        this.draft.set(format);
-      },
-      error: () => this.loadFailed.set(true),
-    });
   }
 
   isEmpty(format: RegionalFormat): boolean {
@@ -173,7 +157,7 @@ export class RegionalFormatPage implements OnInit {
       this.service.saveCompany(format).subscribe({
         next: (saved) => {
           this.saving.set(false);
-          this.saved.set(saved);
+          this.savedRead.set(saved);
           this.draft.set(saved);
           this.notifications.showSuccess('settings.regional_format.saved_company');
           resolve(true);

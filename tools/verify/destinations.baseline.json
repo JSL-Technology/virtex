@@ -1,0 +1,90 @@
+{
+  "_": "Solo puede acortarse. Lo lee tools/verify/destinations.mjs, que falla si una entrada ya no existe.",
+  "pendientes": [
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/accounting/journal-entries?periodId=:x&status=draft,pending_approval",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/accounting/journal-entries?reversesNextPeriod=true&isReversed=false",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/masters/currencies/exchange-rates",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/accounting/chart-of-accounts",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/accounting/inflation-adjustment",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounting/closing-checklist.service.ts",
+      "direccion": "/approvals",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/accounts-payable/vendor-bill-closing-blockers.provider.ts",
+      "direccion": "/accounts-payable?periodId=:x&status=draft,pending_approval",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/fixed-assets/fixed-asset-closing-blockers.provider.ts",
+      "direccion": "/accounting/fixed-assets/depreciation?period=:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/fixed-assets/fixed-asset-closing-blockers.provider.ts",
+      "direccion": "/accounting/fixed-assets/reconciliation?asOf=:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/invoices/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/payroll/runs/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/inventory/adjustments/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/inventory/products/:x/edit",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/accounting/inflation-adjustment",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/accounting/fixed-assets/depreciation-runs/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/journal-entries/entry-origin.ts",
+      "direccion": "/accounting/fixed-assets/:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    },
+    {
+      "archivo": "apps/backend/api/src/app/reconciliation/reconciliation-closing-blockers.provider.ts",
+      "direccion": "/accounting/reconciliation?periodId=:x",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41, que está cambiando estos archivos."
+    }
+  ]
+}

@@ -1,14 +1,12 @@
 import { netTenders } from '@virtex/shared/money';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, type TenderMethod, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { internalNumberOf } from '@virtex/shared/offline-signing';
-import { Invoice, InvoiceStatus, InvoiceType, PaymentMethod } from '../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../invoices/entities/invoice-line-item.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../invoices/entities/invoice-line-item.entity';
 import { fiscalDate } from '../shared/fiscal-clock';
 import type { PosSale } from './entities/pos-sale.entity';
 import type { PosSaleReturn } from './entities/pos-sale-return.entity';
 
-/** The methods a till records a tender under. */
-export const TENDER_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
-export type TenderMethod = (typeof TENDER_METHODS)[number];
 /** What a sale from before tenders were recorded may have named its cash as. */
 export const CASH_METHODS = new Set(['cash', 'efectivo', 'dinheiro']);
 
@@ -33,18 +31,10 @@ export function tenderBreakdown(
   return Object.fromEntries(netTenders(payments, Number(sale.changeDue)).map(({ method, amount }) => [method, amount]));
 }
 
-/** A tender as the invoice's payment methods name it, for the authority's payment-form codes. */
-const PAYMENT_METHOD_OF: Readonly<Record<TenderMethod, PaymentMethod>> = {
-  cash: PaymentMethod.CASH,
-  card: PaymentMethod.CREDIT_CARD,
-  transfer: PaymentMethod.BANK_TRANSFER,
-  other: PaymentMethod.OTHER,
-};
-
 /** How a till sale was settled, by method, net of change: the e-CF's `TablaFormasPago`. */
-export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Array<{ method: PaymentMethod; amount: number }> {
+export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 'total' | 'changeDue'>): Array<{ method: PaymentSettlementKind; amount: number }> {
   return Object.entries(tenderBreakdown(sale))
-    .map(([method, amount]) => ({ method: PAYMENT_METHOD_OF[method as TenderMethod], amount: amount as number }));
+    .map(([method, amount]) => ({ method: TENDER_SETTLEMENT[method as TenderMethod], amount: amount as number }));
 }
 
 /**
@@ -62,6 +52,9 @@ export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 
  *   day it was made.
  * - Prices are net of ITBIS, as on the ticket; a line at 0 % is exempt, the Dominican catalogue's
  *   «ITBIS Exento 0%».
+ * - A line's discount travels as the line's discount (DO: `DescuentoMonto` and its
+ *   `TablaSubDescuento`), so the item's amount, and the ITBIS the DGII recomputes from it, are what
+ *   the ticket charged (audit 2026-11-07, INV-04).
  */
 export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
   const issueDate = fiscalDate(timeZone, sale.createdAt);
@@ -90,7 +83,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     issueDate,
     dueDate: issueDate,
     issuedAt: sale.createdAt,
-    paymentMethod: settlement[0]?.method ?? PaymentMethod.CASH,
+    paymentMethod: settlement[0]?.method ?? 'CASH',
     subtotal: Number(sale.subtotal),
     tax: Number(sale.tax),
     total: Number(sale.total),
@@ -110,7 +103,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
       isService: item.isService === true,
       quantity: Number(item.quantity),
       price: Number(item.price),
-      discountAmount: 0,
+      discountAmount: Number(item.discountAmount ?? 0),
       documentDiscountAmount: 0,
       taxRate: Number(item.taxRate) || 0,
       taxTreatment: Number(item.taxRate) > 0 ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,
@@ -138,6 +131,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
  *   (Reglamento 293-11, arts. 8 and 28; *Informe Técnico e-CF* §10): its lines carry no tax, and
  *   the e-CF's `IndicadorNotaCredito` says the note does not reduce the ITBIS.
  *   *Verificar en certificación* that the DGII accepts those lines with `IndicadorFacturacion` 4.
+ * - A line of a discounted sale carries the part of the discount that goes back with it, so the
+ *   note credits what the customer paid (INV-04).
  */
 export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, timeZone: string): Invoice {
   const issueDate = fiscalDate(timeZone, saleReturn.createdAt);
@@ -163,7 +158,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     issueDate,
     dueDate: issueDate,
     issuedAt: saleReturn.createdAt,
-    paymentMethod: PAYMENT_METHOD_OF[saleReturn.refundMethod] ?? PaymentMethod.CASH,
+    paymentMethod: TENDER_SETTLEMENT[saleReturn.refundMethod] ?? 'CASH',
     subtotal: Number(saleReturn.subtotal),
     tax: Number(saleReturn.tax),
     total: Number(saleReturn.total),
@@ -185,7 +180,7 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
       isService: item.isService === true,
       quantity: Number(item.quantity),
       price: Number(item.price),
-      discountAmount: 0,
+      discountAmount: Number(item.discountAmount ?? 0),
       documentDiscountAmount: 0,
       taxRate: taxed ? Number(item.taxRate) : 0,
       taxTreatment: taxed ? TaxTreatment.TAXED : TaxTreatment.EXEMPT,

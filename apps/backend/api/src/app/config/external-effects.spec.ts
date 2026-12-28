@@ -1,54 +1,48 @@
-import { envValidation } from './env.validation';
-import { externalEffectAllowed, ExternalEffect, ExternalEffectDisabledError, assertExternalEffectAllowed, parseExternalEffects } from './external-effects';
+import { externalEffectAllowed, ExternalEffect, ExternalEffectDisabledError, assertExternalEffectAllowed } from './external-effects';
+import { environmentWith, type Variables } from './testing/environment';
+import { useEnvironment } from './testing/use-environment';
 
 describe('external effects switch (FAC-EINV-02 / FE-CI-03)', () => {
-  const withEnv = (nodeEnv: string | undefined, fn: () => void) => {
-    const saved = process.env['NODE_ENV'];
-    if (nodeEnv === undefined) delete process.env['NODE_ENV'];
-    else process.env['NODE_ENV'] = nodeEnv;
-    try {
-      fn();
-    } finally {
-      process.env['NODE_ENV'] = saved;
-    }
-  };
+  const inProcess = useEnvironment();
+  const allowed = () => externalEffectAllowed(ExternalEffect.FiscalAuthority);
 
   it('is off by default in development and test, so CI never reaches a tax authority by accident', () => {
-    withEnv('test', () => expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, {})).toBe(false));
-    withEnv('development', () => expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, {})).toBe(false));
+    for (const nodeEnv of ['test', 'development']) {
+      inProcess({ NODE_ENV: nodeEnv });
+      expect(allowed()).toBe(false);
+    }
   });
 
   it('is on by default in any real deployment, including an unset or misspelled NODE_ENV', () => {
-    for (const env of ['production', 'staging', 'prod', undefined]) {
-      withEnv(env, () => expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, {})).toBe(true));
+    for (const nodeEnv of ['production', 'staging', 'prod', undefined]) {
+      inProcess({ NODE_ENV: nodeEnv });
+      expect(allowed()).toBe(true);
     }
   });
 
   it('can be opted into deliberately, by kind', () => {
-    withEnv('test', () => {
-      expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, { EXTERNAL_EFFECTS: 'fiscal_authority' })).toBe(true);
-      expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, { EXTERNAL_EFFECTS: 'all' })).toBe(true);
-    });
-    withEnv('production', () => expect(externalEffectAllowed(ExternalEffect.FiscalAuthority, { EXTERNAL_EFFECTS: 'none' })).toBe(false));
+    for (const written of ['fiscal_authority', 'all', 'reference_data, fiscal_authority']) {
+      inProcess({ EXTERNAL_EFFECTS: written });
+      expect(allowed()).toBe(true);
+    }
+    inProcess({ EXTERNAL_EFFECTS: 'reference_data' });
+    expect(allowed()).toBe(false);
   });
 
   it('refuses an unknown kind instead of ignoring it', () => {
-    expect(() => parseExternalEffects('fiscal_authorty', false)).toThrow(/unknown kinds: fiscal_authorty/);
+    inProcess({ EXTERNAL_EFFECTS: 'fiscal_authorty' });
+    expect(allowed).toThrow(/unknown kinds: fiscal_authorty/);
   });
 
   it('throws a typed error that callers record as "not transmitted"', () => {
-    withEnv('test', () => {
-      expect(() => assertExternalEffectAllowed(ExternalEffect.FiscalAuthority, {})).toThrow(ExternalEffectDisabledError);
-    });
+    expect(() => assertExternalEffectAllowed(ExternalEffect.FiscalAuthority)).toThrow(ExternalEffectDisabledError);
   });
 
   it('boot validation: a real deployment cannot disable it, and typos fail at startup', () => {
-    const validate = (env: Record<string, string>) =>
-      envValidation.validate(env, { allowUnknown: true, abortEarly: false }).error?.details.map((d) => d.message) ?? [];
-    const prod = { NODE_ENV: 'production' };
-    expect(validate({ ...prod, EXTERNAL_EFFECTS: 'none' }).join(' ')).toMatch(/cannot be "none"/);
-    expect(validate({ ...prod, EXTERNAL_EFFECTS: 'NONE' }).join(' ')).toMatch(/cannot be "none"/);
-    expect(validate({ NODE_ENV: 'test', EXTERNAL_EFFECTS: 'fiscal_authorty' }).join(' ')).toMatch(/unknown kinds/);
-    expect(validate({ NODE_ENV: 'test', EXTERNAL_EFFECTS: 'none' }).filter((m) => /EXTERNAL_EFFECTS/.test(m))).toEqual([]);
+    const starting = (variables: Variables) => () => environmentWith(variables).get('EXTERNAL_EFFECTS');
+    expect(starting({ NODE_ENV: 'production', EXTERNAL_EFFECTS: 'none' })).toThrow(/cannot be "none"/);
+    expect(starting({ NODE_ENV: 'production', EXTERNAL_EFFECTS: 'NONE' })).toThrow(/cannot be "none"/);
+    expect(starting({ EXTERNAL_EFFECTS: 'fiscal_authorty' })).toThrow(/unknown kinds/);
+    expect(starting({ EXTERNAL_EFFECTS: 'none' })()).toEqual(new Set());
   });
 });

@@ -1,4 +1,5 @@
 import {
+  type LucideIconData,
   LucideAngularModule,
   File, FileText, FilePlus, Receipt, LayoutDashboard, ClipboardList,
   CheckSquare, Bell, Search, UploadCloud, DownloadCloud, FolderArchive,
@@ -8,7 +9,7 @@ import {
 import { isKnownIcon, moduleIcon } from '../../modules/module-icons';
 
 /** Iconos lucide disponibles para las pestañas, indexados por nombre. */
-export const TAB_ICONS: Record<string, unknown> = {
+export const TAB_ICONS: Record<string, LucideIconData> = {
   File, FileText, FilePlus, Receipt, LayoutDashboard, ClipboardList,
   CheckSquare, Bell, Search, UploadCloud, DownloadCloud, FolderArchive,
   ShoppingCart, Package, Users, LayoutGrid, Building, Truck, Briefcase,
@@ -21,7 +22,7 @@ export const TAB_ICONS: Record<string, unknown> = {
  * «Workflow», «History», most of the product — showed the same blank page, and a process's design
  * and one of its runs were two identical tabs.
  */
-export function resolveTabIcon(name: string | undefined): unknown {
+export function resolveTabIcon(name: string | undefined): LucideIconData {
   if (!name) return File;
   return TAB_ICONS[name] ?? (isKnownIcon(name) ? moduleIcon(name) : File);
 }

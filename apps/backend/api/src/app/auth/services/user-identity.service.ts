@@ -4,12 +4,14 @@ import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import CircuitBreaker from 'opossum';
+import { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { UsersService } from '../../users/users.service';
 import { AuthConfig } from '../auth.config';
 import { AuthError } from '../enums/auth-error.enum';
 import { AuthenticatedUser, PrincipalRole } from '../../security/principal';
+import { permissionsIn, rolesIn } from '../../roles/contracts/role-scope.contract';
 import { CachedUser } from '../interfaces/cached-user.interface';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { SessionRegistryService } from './session-registry.service';
@@ -273,7 +275,7 @@ export class UserIdentityService {
       roleAssignments: (user.roles ?? []).map((role) => ({
         id: role.id,
         name: role.name,
-        organizationId: role.organizationId ?? null,
+        organizationId: role.organizationId,
         permissions: role.permissions ?? [],
       })),
       tokenVersion: user.security?.tokenVersion ?? 0,
@@ -296,30 +298,17 @@ export class UserIdentityService {
    * applies everywhere by design; those are seeded, not self-assignable.
    */
   static permissionsFor(user: CachedUser, organizationId?: string | null): string[] {
-    const scoped = user.roleAssignments.filter(
-      (assignment) =>
-        assignment.organizationId === null || assignment.organizationId === organizationId,
-    );
-    return [...new Set(scoped.flatMap((assignment) => assignment.permissions))];
+    return permissionsIn(user.roleAssignments, organizationId);
   }
 
   /** The role assignments for the active tenant, on the same rule as the permissions above. */
   static rolesFor(user: CachedUser, organizationId?: string | null): PrincipalRole[] {
-    return user.roleAssignments
-      .filter((a) => a.organizationId === null || a.organizationId === organizationId)
-      .map((a) => ({
-        id: a.id as string,
-        name: a.name,
-        organizationId: a.organizationId,
-        permissions: [...a.permissions],
-      }));
-  }
-
-  /** Role names for the active tenant, on the same rule as the permissions above. */
-  static roleNamesFor(user: CachedUser, organizationId?: string | null): string[] {
-    return user.roleAssignments
-      .filter((a) => a.organizationId === null || a.organizationId === organizationId)
-      .map((a) => a.name);
+    return rolesIn(user.roleAssignments, organizationId).map((a) => ({
+      id: a.id as string,
+      name: a.name,
+      organizationId: a.organizationId,
+      permissions: [...a.permissions],
+    }));
   }
 
   private assertAuthenticable(user: Pick<CachedUser, 'status'>): void {

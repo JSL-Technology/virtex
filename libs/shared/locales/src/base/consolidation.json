@@ -9,6 +9,11 @@
     "en": "Intragroup funding from {{from}} to {{to}} ({{count}} movements)",
     "pt": "Financiamento intragrupo de {{from}} para {{to}} ({{count}} movimentos)"
   },
+  "consolidation.elimination.intercompany_funding_one": {
+    "es": "Financiamiento intragrupo de {{from}} a {{to}} (un movimiento)",
+    "en": "Intercompany funding from {{from}} to {{to}} (one movement)",
+    "pt": "Financiamento intragrupo de {{from}} para {{to}} (um movimento)"
+  },
   "consolidation.elimination.intragroup_trade": {
     "es": "Ventas de {{seller}} a {{buyer}}",
     "en": "Sales from {{seller}} to {{buyer}}",
@@ -84,6 +89,11 @@
     "en": "Mapping updated with {{count}} correspondences.",
     "pt": "Mapeamento atualizado com {{count}} correspondências."
   },
+  "consolidation.mapping_updated_with_count_correspondences_one": {
+    "es": "Mapeo actualizado con una correspondencia.",
+    "en": "Mapping updated with one match.",
+    "pt": "Mapeamento atualizado com uma correspondência."
+  },
   "consolidation.organization_has_no_subsidiaries_configured_consolidate": {
     "es": "La organización no tiene subsidiarias configuradas para consolidar.",
     "en": "The organization has no subsidiaries configured to consolidate.",
@@ -102,7 +112,7 @@
   "consolidation.page.amount": {
     "es": "Importe",
     "en": "Amount",
-    "pt": "Montante"
+    "pt": "Valor"
   },
   "consolidation.page.attributable_nci": {
     "es": "Atribuible a la participación no controladora",
@@ -267,7 +277,7 @@
   "consolidation.page.running": {
     "es": "Consolidando…",
     "en": "Consolidating…",
-    "pt": "A consolidar…"
+    "pt": "Consolidando…"
   },
   "consolidation.page.runs": {
     "es": "Consolidaciones guardadas",

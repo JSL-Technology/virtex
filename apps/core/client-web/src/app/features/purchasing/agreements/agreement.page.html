@@ -1,0 +1,125 @@
+<vx-document-shell
+  [title]="agreement()?.number ?? ('page_titles.purchase_agreement' | translate)"
+  [subtitle]="agreement()?.title ?? null"
+  [statusKey]="agreement() ? 'purchasing.agreements.status.' + agreement()!.status : null"
+  [statusTone]="tone()"
+  [read]="agreementRead"
+  backLabelKey="purchasing.agreements.back"
+  (back)="goToList()"
+>
+  <ng-container documentActions>
+    @if (agreement(); as doc) {
+      <ng-container *appHasPermission="'procurement:approve'">
+        @if (doc.status === 'DRAFT' || doc.status === 'ACTIVE') {
+          <button type="button" class="danger-button" [disabled]="busy()" (click)="close(doc)">{{ 'purchasing.agreements.close' | translate }}</button>
+        }
+        @if (doc.status === 'DRAFT') {
+          <button type="button" class="primary-button" [disabled]="busy()" (click)="activate(doc)">{{ 'purchasing.agreements.activate' | translate }}</button>
+        }
+      </ng-container>
+    }
+  </ng-container>
+
+  @if (agreement(); as doc) {
+    <div class="doc-view">
+      @if (doc.closeReason) {
+        <div class="banner-info" role="note">
+          <strong>{{ 'purchasing.agreements.close_reason' | translate }}</strong>
+          <span>{{ doc.closeReason }}</span>
+        </div>
+      }
+
+      <section class="doc-card">
+        <dl class="doc-facts">
+          <div>
+            <dt>{{ 'purchasing.rfqs.supplier' | translate }}</dt>
+            <dd>{{ doc.supplierName ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'purchasing.agreements.validity' | translate }}</dt>
+            <dd>{{ doc.validFrom | vxDate: 'date' : true }} – {{ doc.validTo | vxDate: 'date' : true }}</dd>
+          </div>
+          @if (doc.maxAmount !== null) {
+            <div>
+              <dt>{{ 'purchasing.agreements.max_amount' | translate }}</dt>
+              <dd>{{ doc.maxAmount | vxMoney: doc.currencyCode }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'purchasing.agreements.used' | translate }}</dt>
+              <dd>{{ doc.usedAmount ?? 0 | vxMoney: doc.currencyCode }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'purchasing.rfqs.lines' | translate }}</h2>
+        <div class="lines-scroll">
+          <table class="lines-table" [formGroup]="release">
+            <thead>
+              <tr>
+                <th>{{ 'purchasing.rfqs.description' | translate }}</th>
+                <th class="numeric">{{ 'purchasing.rfqs.unit_price' | translate }}</th>
+                <th class="numeric">{{ 'purchasing.agreements.max_quantity' | translate }}</th>
+                <th class="numeric">{{ 'purchasing.agreements.used' | translate }}</th>
+                <th class="numeric">{{ 'purchasing.agreements.remaining' | translate }}</th>
+                @if (releasing()) {
+                  <th class="numeric">{{ 'purchasing.agreements.release_quantity' | translate }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of doc.usage ?? []; track line.agreementLineId) {
+                <tr>
+                  <td>{{ line.description }}</td>
+                  <td class="numeric">{{ line.unitPrice | vxMoney: doc.currencyCode }}</td>
+                  <td class="numeric">{{ line.maxQuantity === null ? '—' : (line.maxQuantity | vxNumber: '1.0-6') }}</td>
+                  <td class="numeric">{{ line.usedQuantity | vxNumber: '1.0-6' }}</td>
+                  <td class="numeric">{{ line.remainingQuantity === null ? '—' : (line.remainingQuantity | vxNumber: '1.0-6') }}</td>
+                  @if (releasing()) {
+                    <td class="numeric">
+                      <input type="number" min="0" step="any" [formControlName]="line.agreementLineId" [attr.aria-label]="'purchasing.agreements.release_quantity' | translate" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (releasing()) {
+          <button type="button" class="primary-button add-line" appEditOnly [disabled]="busy()" (click)="releaseOrder(doc)">{{ 'purchasing.agreements.release' | translate }}</button>
+        }
+      </section>
+
+      <section class="doc-card">
+        <h2 class="form-section-title">{{ 'purchasing.agreements.releases' | translate }}</h2>
+        @if (doc.releases?.length) {
+          <div class="lines-scroll">
+            <table class="lines-table">
+              <thead>
+                <tr>
+                  <th>{{ 'purchasing.rfqs.number' | translate }}</th>
+                  <th>{{ 'purchasing.landed_costs.date' | translate }}</th>
+                  <th class="numeric">{{ 'purchasing.rfqs.total' | translate }}</th>
+                  <th>{{ 'purchasing.rfqs.status_label' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (order of doc.releases; track order.id) {
+                  <tr>
+                    <td><a class="table-link" [routerLink]="['/purchasing/orders', order.id, 'edit']">{{ order.number }}</a></td>
+                    <td>{{ order.orderDate | vxDate: 'date' }}</td>
+                    <td class="numeric">{{ order.total | vxMoney: doc.currencyCode }}</td>
+                    <td>{{ 'purchasing.orders.status_label.' + order.status | translate }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="section-note">{{ 'purchasing.agreements.no_releases' | vxNone }}</p>
+        }
+      </section>
+    </div>
+  }
+</vx-document-shell>

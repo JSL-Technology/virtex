@@ -4,7 +4,8 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 
 import { PaymentMethodsPage } from './payment-methods.page';
-import { PaymentMethodRow, PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import { PaymentMethodsService } from '../../../core/api/payment-methods.service';
+import type { PaymentMethodRow } from '@virtex/shared/types';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';

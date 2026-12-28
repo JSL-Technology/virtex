@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Bolivia: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +8,7 @@ import { numericOnly } from '../kit/check-digits';
 
 /** Bolivia — NIT, SIN. 7–12 digits, no public check digit. */
 export function isValidBolivianNit(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   return digits !== null && digits.length >= 7 && digits.length <= 12;
 }
 

@@ -9,11 +9,12 @@ import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DocumentSequence } from './document-sequences/entities/document-sequence.entity';
 import { DocumentSequencesService } from './document-sequences/document-sequences.service';
-import { CryptoUtil } from './utils/crypto.util';
 import { AfterCommitService } from './after-commit/after-commit.service';
 import { AfterCommit } from '../contracts/transactions/after-commit.contract';
 import { Organization } from '../organizations/entities/organization.entity';
 import { TenantCountryResolver } from './tenancy/tenant-country.resolver';
+import { SealedValues } from '../common/security/sealed-values';
+import { ResealingService } from './security/resealing.service';
 
 @Global()
 @Module({
@@ -25,7 +26,8 @@ import { TenantCountryResolver } from './tenancy/tenant-country.resolver';
   ],
   providers: [
     DocumentSequencesService,
-    CryptoUtil,
+    SealedValues,
+    ResealingService,
     AfterCommitService,
     // What every other module schedules after a commit through: the contract, never the class.
     { provide: AfterCommit, useExisting: AfterCommitService },
@@ -33,7 +35,7 @@ import { TenantCountryResolver } from './tenancy/tenant-country.resolver';
   ],
   exports: [
     DocumentSequencesService,
-    CryptoUtil,
+    SealedValues,
     AfterCommitService,
     AfterCommit,
     TenantCountryResolver,

@@ -3,7 +3,6 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { LedgerMappingService } from './ledger-mapping.service';
 import { LedgerMappingRule } from './entities/ledger-mapping-rule.entity';
-import { Ledger } from './entities/ledger.entity';
 import { CreateOrUpdateLedgerMapDto } from './dto/ledger-mapping.dto';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 
@@ -47,7 +46,7 @@ describeWithDb('ledger mapping rules (FIN-AC-05)', () => {
       organizationId,
     ]);
     [{ id: local }] = await ds.query(`INSERT INTO ledgers (organization_id, name, currency) VALUES ($1, 'Local', 'DOP') RETURNING id`, [organizationId]);
-    service = new LedgerMappingService(ds.getRepository(LedgerMappingRule), ds.getRepository(Ledger), ds);
+    service = new LedgerMappingService(ds.getRepository(LedgerMappingRule), ds);
   });
 
   afterAll(async () => {

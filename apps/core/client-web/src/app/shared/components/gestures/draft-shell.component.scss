@@ -20,21 +20,17 @@
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  @include ds.window-header;
   padding: var(--space-5) var(--space-6);
   background-color: var(--surface-raised);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .dr__lead {
+  @include ds.window-lead;
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  min-width: 0;
 }
 
 .dr__back {
@@ -46,7 +42,7 @@
 
 .dr__title {
   margin: 0;
-  @include ds.heading('xl');
+  @include ds.heading('2xl');
 }
 
 .dr__subtitle {
@@ -132,6 +128,11 @@
   background-color: var(--error-surface);
   border-color: var(--error-text);
   color: var(--error-text);
+}
+
+.dr__unread {
+  max-width: 32rem;
+  margin: var(--space-12) auto;
 }
 
 .dr__banner--problems {

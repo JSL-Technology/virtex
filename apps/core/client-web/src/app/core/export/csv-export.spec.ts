@@ -13,7 +13,7 @@ describe('CSV export', () => {
    * arrives as `DepreciaciÃ³n` for every reader in this product's markets.
    */
   it('opens with a byte-order mark', () => {
-    expect(toCsv([['Depreciación']])).toMatch(/^\uFEFF/);
+    expect(toCsv([['Depreciación']], { locale: 'es' })).toMatch(/^\uFEFF/);
   });
 
   /**

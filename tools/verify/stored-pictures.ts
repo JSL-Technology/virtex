@@ -27,6 +27,7 @@ import { StorageLinks } from '../../apps/backend/api/src/app/storage/storage-lin
 import { StorageService } from '../../apps/backend/api/src/app/storage/storage.service';
 import { LocalStorageStrategy } from '../../apps/backend/api/src/app/storage/strategies/local-storage.strategy';
 import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { changeSettings } from './support/change-settings';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -58,11 +59,10 @@ const SIGNED_LINK = /^https?:\/\/[^/]+\/api\/v1\/storage\/objects\?key=[A-Za-z0-
 
 async function main() {
   // The local driver's folder, this run's own: nothing is written into the checkout. Set before the
-  // application is loaded — its configuration is validated when the module is imported — and then
-  // read back from the driver, so the checks below look where the objects really are. It is removed
+  // application is started, and then read back from the driver, so the checks below look where the objects really are. It is removed
   // however the run ends, an application that never booted included.
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'virtex-verify-storage-'));
-  process.env['STORAGE_LOCAL_DIR'] = storageDir;
+  changeSettings({ STORAGE_LOCAL_DIR: storageDir });
   try {
     await verify(storageDir);
   } finally {

@@ -1,10 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Gauge, register } from 'prom-client';
+import { DAY_MS } from '@virtex/shared/formats';
 import { allMarkets } from '../../markets';
 import { isPem, pemOf } from '../../shared/utils/pem-source';
 import { parsePemBundle } from './certificate-trust';
-import { isDevLikeEnvironment } from '../../config/environment';
+import { Environment } from '../../config/environment';
+import type { TextFamilyName } from '../../config/variables';
 
 /** What a market's trust store holds, as the process found it at boot. */
 export interface TrustStoreReport {
@@ -21,26 +22,12 @@ export interface TrustStoreReport {
 /** Within this many days of an anchor's expiry the boot log says so. */
 const EXPIRY_WARNING_DAYS = 60;
 
-/** Markets a production process requires a store for, when the deployment does not say. */
-const DEFAULT_REQUIRED = ['DO'];
-
-/**
- * The markets whose stores must be present: the deployment's list, `none`, or the default in
- * production. Outside production nothing is required — local work needs no PKI.
- */
-export function requiredStores(raw: string | undefined, production: boolean): string[] {
-  const value = (raw ?? '').trim().toUpperCase();
-  if (value === 'NONE') return [];
-  if (value) return value.split(',').map((code) => code.trim()).filter(Boolean);
-  return production ? [...DEFAULT_REQUIRED] : [];
-}
-
 /**
  * Read every signing trust store this process could use: each market that signs electronic
  * documents, through `SIGNING_TRUSTED_CA_BUNDLE_<CC>`, plus any required market.
  */
 export function inspectTrustStores(
-  read: (key: string) => string | undefined,
+  read: (key: TextFamilyName) => string | undefined,
   { now = new Date(), required = [] as readonly string[], readFile = undefined as ((path: string) => string) | undefined } = {},
 ): TrustStoreReport[] {
   const countries = new Set<string>([
@@ -115,14 +102,14 @@ if (!register.getSingleMetric('signing_trust_store_nearest_expiry_seconds')) {
 export class SigningTrustStoreCheck implements OnApplicationBootstrap {
   private readonly logger = new Logger(SigningTrustStoreCheck.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   onApplicationBootstrap(): void {
     // A real deployment by the project's allow-list: staging signs too, and an unset NODE_ENV is not
     // development.
-    const production = !isDevLikeEnvironment();
-    const required = requiredStores(this.config.get<string>('SIGNING_TRUST_STORES_REQUIRED'), production);
-    const reports = inspectTrustStores((key) => this.config.get<string>(key), { required });
+    const production = !this.config.devLike;
+    const required = this.config.get('SIGNING_TRUST_STORES_REQUIRED');
+    const reports = inspectTrustStores((key) => this.config.get(key), { required });
     const now = Date.now();
     for (const report of reports) {
       if (report.problem === 'not_configured') {
@@ -133,7 +120,7 @@ export class SigningTrustStoreCheck implements OnApplicationBootstrap {
         this.logger.error(`${report.country}: signing trust store ${report.path} is ${report.problem}${report.detail ? ` (${report.detail})` : ''}.`);
         continue;
       }
-      const days = report.nearestExpiry ? Math.floor((report.nearestExpiry.getTime() - now) / 86_400_000) : null;
+      const days = report.nearestExpiry ? Math.floor((report.nearestExpiry.getTime() - now) / DAY_MS) : null;
       if (report.nearestExpiry) nearestExpiry.set(report.country, report.nearestExpiry.getTime());
       const message = `${report.country}: signing trust store with ${report.inForce}/${report.certificates} certificate authorities in force; first expiry in ${days} days.`;
       if (days !== null && days < EXPIRY_WARNING_DAYS) this.logger.warn(message);

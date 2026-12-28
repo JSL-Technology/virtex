@@ -1,4 +1,5 @@
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { AgentRunStatus, AgentRunTrigger } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AgentProposal } from '../../contracts/ai/agent-runs.contract';
 
@@ -21,13 +22,13 @@ export class AiAgentRun {
   agent: string;
 
   @Column({ type: 'varchar', length: 16 })
-  trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW';
+  trigger: AgentRunTrigger;
 
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId: string | null;
 
   @Column({ type: 'varchar', length: 16 })
-  status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO';
+  status: AgentRunStatus;
 
   @Column({ type: 'jsonb', default: {} })
   summary: Record<string, number | string | null>;

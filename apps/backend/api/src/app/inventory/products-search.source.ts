@@ -32,7 +32,7 @@ export class ProductsSearchSource implements SearchSource, OnModuleInit {
       title: product.name,
       descriptionKey: 'search.result.product_description',
       descriptionParams: { sku: product.sku },
-      link: `/inventory/products/${product.id}/edit`,
+      destination: { type: 'product', id: product.id },
     }));
   }
 }

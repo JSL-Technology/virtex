@@ -1,4 +1,5 @@
 import * as forge from 'node-forge';
+import type { TextFamilyName } from '../../config/variables';
 import { pemOf } from '../../shared/utils/pem-source';
 
 /**
@@ -27,7 +28,7 @@ export function parsePemBundle(pem: string): forge.pki.Certificate[] {
 /** Reads the anchors configured for a market; empty when none is configured. */
 export function loadTrustAnchors(
   country: string,
-  read: (key: string) => string | undefined,
+  read: (key: TextFamilyName) => string | undefined,
   readFile?: (path: string) => string,
 ): forge.pki.Certificate[] {
   const source = read(`SIGNING_TRUSTED_CA_BUNDLE_${country.toUpperCase()}`)?.trim();

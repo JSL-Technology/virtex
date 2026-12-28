@@ -3,29 +3,25 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  ValidateNested,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
-  Length,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
-import { ExchangeRateType } from '../entities/exchange-rate.entity';
+import { RateScope, ExchangeRateType } from '@virtex/shared/types';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsUnitPrice } from '../../common/validators/quantity';
 
 export class RecordRateDto {
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   fromCurrency: string;
 
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   toCurrency: string;
 
   /**
@@ -34,11 +30,10 @@ export class RecordRateDto {
    * Stated in the field names rather than left to a comment, because a rate is just a number and
    * reading the direction backwards is the mistake that recorded a USD 100 invoice as 1.70 DOP.
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
+  @IsUnitPrice('some')
   rate: number;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   date: string;
 
   @IsEnum(ExchangeRateType)
@@ -54,10 +49,10 @@ export class RecordRateDto {
 }
 
 export class BackfillRatesDto {
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   startDate: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   endDate: string;
 
   /**
@@ -73,15 +68,13 @@ export class BackfillRatesDto {
 }
 
 export class RateLookupDto {
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   from: string;
 
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   to: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   date: string;
 
   @IsEnum(ExchangeRateType)
@@ -89,17 +82,9 @@ export class RateLookupDto {
   rateType?: ExchangeRateType;
 }
 
-/** Which rates the history shows: the company's own, the shared market table, or both. */
-export enum RateScope {
-  TENANT = 'TENANT',
-  SHARED = 'SHARED',
-  ALL = 'ALL',
-}
-
 export class RateHistoryQueryDto {
   /** Rates involving this currency, on either side. */
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   @IsOptional()
   currency?: string;
 
@@ -111,11 +96,11 @@ export class RateHistoryQueryDto {
   @IsOptional()
   scope?: RateScope;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

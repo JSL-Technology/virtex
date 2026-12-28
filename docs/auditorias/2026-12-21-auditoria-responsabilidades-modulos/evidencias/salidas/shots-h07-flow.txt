@@ -1,0 +1,5 @@
+Sesión del propietario: http://localhost:4200/e/qa-docs33-1797814374184
+Filas de usuarios: 3; «QA Vendedora33» visible: true
+DELETE /api/v1/users/7399c0d2-063e-4d5d-95c2-def60acfc66e → HTTP 409 {"statusCode":409,"code":"RECORD_IN_USE","messageKey":"errors.record_in_use","params":{},"timestamp":"2026-12-21T06:51:41.276Z","path":"/api/v1/users/7399c0d2-063e-4d5d-95c2-def60acfc66e"}
+Aviso: Error No se puede eliminar: otros documentos o registros dependen de este. Desactívalo o archívalo en su lugar.
+Tras recargar, «QA Vendedora33» sigue en la lista: true

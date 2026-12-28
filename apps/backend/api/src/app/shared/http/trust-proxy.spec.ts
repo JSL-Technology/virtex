@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import { parseTrustProxy } from './trust-proxy';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * Whose address a request carries decides who a login limit locks out, and nobody may choose it by
@@ -11,8 +11,8 @@ describe('the client address behind proxies', () => {
   const LOAD_BALANCER = '10.0.0.9';
   const CDN = '130.176.0.1';
 
-  const addressSeen = async (setting: string | undefined, forwardedFor: string | undefined) => {
-    const app = Fastify({ trustProxy: parseTrustProxy(setting) });
+  const addressSeen = async (setting: string | undefined, forwardedFor: string | undefined, nodeEnv = 'production') => {
+    const app = Fastify({ trustProxy: environmentWith({ NODE_ENV: nodeEnv, TRUST_PROXY: setting }).get('TRUST_PROXY') });
     app.get('/', async (request) => ({ ip: request.ip }));
     try {
       const response = await app.inject({
@@ -25,15 +25,6 @@ describe('the client address behind proxies', () => {
       await app.close();
     }
   };
-
-  let environment: string | undefined;
-  beforeEach(() => {
-    environment = process.env['NODE_ENV'];
-    process.env['NODE_ENV'] = 'production';
-  });
-  afterEach(() => {
-    process.env['NODE_ENV'] = environment;
-  });
 
   it.each([
     ['one proxy, by default', undefined, `${CLIENT}`],
@@ -48,7 +39,6 @@ describe('the client address behind proxies', () => {
 
   it('is the peer itself when no proxy is to be believed, as in development', async () => {
     await expect(addressSeen('false', FORGED)).resolves.toBe(LOAD_BALANCER);
-    process.env['NODE_ENV'] = 'development';
-    await expect(addressSeen(undefined, FORGED)).resolves.toBe(LOAD_BALANCER);
+    await expect(addressSeen(undefined, FORGED, 'development')).resolves.toBe(LOAD_BALANCER);
   });
 });

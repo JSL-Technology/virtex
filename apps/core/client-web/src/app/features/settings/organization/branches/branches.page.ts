@@ -3,23 +3,22 @@ import { SettingsActionsDirective } from '../../shell';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { alphanumericField, shortCodeField } from '@virtex/shared/formats';
 import { TranslateModule, VxLocalizedNamePipe } from '@virtex/shared/ui-i18n';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { LucideAngularModule, MapPin, Plus } from 'lucide-angular';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { Branch, BranchesService, SaveBranch } from '../../../../core/tenancy/branches.service';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { HasPermissionDirective } from '../../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
-import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { Warehouse, WarehousesService } from '../../../masters/data/warehouses.service';
-
-/** Letters, digits and dashes, starting with a letter or digit — the same rule the server applies. */
-const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
-const FISCAL_CODE_PATTERN = /^[0-9A-Za-z]*$/;
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Settings › Branches: the places this company operates from.
@@ -42,7 +41,7 @@ const FISCAL_CODE_PATTERN = /^[0-9A-Za-z]*$/;
 @Component({
   selector: 'app-branches-settings',
   standalone: true,
-  imports: [SettingsActionsDirective, 
+  imports: [VxErrorStateComponent, SettingsActionsDirective, 
     CommonModule,
     RouterLink,
     ReactiveFormsModule,
@@ -63,6 +62,7 @@ export class BranchesSettingsPage implements OnInit {
   private readonly api = inject(BranchesService);
   private readonly warehousesApi = inject(WarehousesService);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -71,10 +71,15 @@ export class BranchesSettingsPage implements OnInit {
   protected readonly MapPinIcon = MapPin;
   protected readonly PlusIcon = Plus;
 
-  readonly branches = signal<Branch[]>([]);
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
+  protected readonly branchesRead = refreshable(() => this.api.list(), { failed: 'branches.settings.load_failed' });
+  readonly branches = computed<Branch[]>(() => this.branchesRead.value() ?? []);
+  protected readonly warehousesRead = refreshable(() =>
+    this.warehousesApi.list().pipe(
+      catchError(() => of([] as Warehouse[])),
+      takeUntilDestroyed(this.destroyRef),
+    ),
+  );
+  readonly warehouses = computed<Warehouse[]>(() => (this.warehousesRead.value() ?? []).filter((w) => w.isActive));
   readonly saving = signal(false);
   /** The branch being edited; `null` while creating; `undefined` while the form is closed. */
   readonly editing = signal<Branch | null | undefined>(undefined);
@@ -86,52 +91,28 @@ export class BranchesSettingsPage implements OnInit {
   readonly inactiveCount = computed(() => this.branches().filter((branch) => !branch.isActive).length);
 
   readonly form = this.fb.nonNullable.group({
-    code: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(CODE_PATTERN)]],
+    code: ['', [Validators.required, Validators.maxLength(20), shortCodeField]],
     name: ['', [Validators.required, Validators.maxLength(120)]],
     address: ['', Validators.maxLength(255)],
     city: ['', Validators.maxLength(120)],
     state: ['', Validators.maxLength(120)],
     postalCode: ['', Validators.maxLength(20)],
     phone: ['', Validators.maxLength(40)],
-    fiscalEstablishmentCode: ['', [Validators.maxLength(10), Validators.pattern(FISCAL_CODE_PATTERN)]],
-    emissionPointCode: ['', [Validators.maxLength(10), Validators.pattern(FISCAL_CODE_PATTERN)]],
+    fiscalEstablishmentCode: ['', [Validators.maxLength(10), alphanumericField]],
+    emissionPointCode: ['', [Validators.maxLength(10), alphanumericField]],
     defaultWarehouseId: [''],
     isHeadquarters: [false],
   });
 
   ngOnInit(): void {
-    this.load();
-    this.warehousesApi
-      .list()
-      .pipe(
-        catchError(() => of([] as Warehouse[])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((rows) => this.warehouses.set(rows.filter((w) => w.isActive)));
+    this.branchesRead.load();
+    this.warehousesRead.load();
 
     // `#settings/branches/new`: open the form on arrival, then leave the fragment at the section.
     if (this.router.url.split('#')[1] === 'settings/branches/new') {
       this.openCreate();
-      void this.router.navigate([], { fragment: 'settings/branches', replaceUrl: true });
+      void this.router.navigate([], { queryParamsHandling: 'preserve', fragment: 'settings/branches', replaceUrl: true });
     }
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.api
-      .list()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.branches.set(rows);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.loadError.set(this.notifications.httpErrorMessage(error, 'branches.settings.load_failed'));
-          this.loading.set(false);
-        },
-      });
   }
 
   openCreate(): void {
@@ -207,7 +188,7 @@ export class BranchesSettingsPage implements OnInit {
         this.notifications.showSuccess(editing ? 'branches.settings.updated' : 'branches.settings.created');
         this.closeForm();
         // Reloaded rather than patched: marking a headquarters changes another row too.
-        this.load();
+        this.branchesRead.load();
       },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -232,7 +213,7 @@ export class BranchesSettingsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {
-          this.branches.update((rows) => rows.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
+          this.branchesRead.update((rows) => rows.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)));
           this.notifications.showSuccess(active ? 'branches.settings.activated' : 'branches.settings.deactivated');
         },
         error: (error: unknown) => this.notifications.showHttpError(error, 'branches.settings.save_failed'),
@@ -240,20 +221,14 @@ export class BranchesSettingsPage implements OnInit {
   }
 
   async remove(branch: Branch): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'branches.settings.delete_title',
-      message: 'branches.settings.delete_message',
-      messageParams: { name: branch.name },
-      confirmText: 'branches.settings.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_branch', { name: branch.name });
+    if (!consent) return;
     this.api
-      .remove(branch.id)
+      .remove(branch.id, consent)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.branches.update((rows) => rows.filter((row) => row.id !== branch.id));
+          this.branchesRead.update((rows) => rows.filter((row) => row.id !== branch.id));
           this.notifications.showSuccess('branches.settings.deleted');
         },
         // `in_use` explains that it issued documents and that deactivating is the way.

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.boot.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "declaration": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "rootDir": "../..",
+    "types": ["node"],
+    "allowJs": true
+  },
+  "include": ["../**/*.ts", "../../apps/backend/api/src/**/*.d.ts"],
+  "exclude": ["../../node_modules"]
+}

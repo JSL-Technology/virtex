@@ -1,9 +1,8 @@
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { FiscalContingencyScope } from '@virtex/shared/types';
 import { createTestOrganization, describeWithDb, openTestDataSource, purgeFiscalRecords } from './common/database/testing/integration-db';
 import { IssuedFiscalNumbersRegistry } from './contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { SelfIssuedPurchaseRegistry } from './contracts/fiscal-records/self-issued-purchase.contract';
-import { FiscalContingencyScope } from './einvoicing/entities/fiscal-contingency.entity';
 import { DgiiSchemaValidatorService } from './einvoicing/regimes/do/dgii-schema-validator.service';
 import { DgiiRegimeAdapter } from './einvoicing/regimes/do/dgii.adapter';
 import { EcfValidatorService } from './einvoicing/regimes/do/ecf-validator.service';
@@ -27,6 +26,7 @@ import { PosOfflinePolicyService } from './pos/pos-offline-policy.service';
 import { OfflineSigningKitService } from './einvoicing/services/offline-signing-kit.service';
 import { PosReturnsService } from './pos/pos-returns.service';
 import { PosService } from './pos/pos.service';
+import { environmentWith } from './config/testing/environment';
 
 /**
  * R-03 (audit 2026-12-18), acceptance of T1.4: a contingency from one end to the other, as a company
@@ -84,7 +84,7 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
-    ranges = new FiscalRangeService(new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService), issued);
+    ranges = new FiscalRangeService(new CertificateVaultService(environmentWith()), issued);
     const signing = { assertReadyToSign: async () => undefined } as never;
     const submissions = new FiscalSubmissionService(
       ds,

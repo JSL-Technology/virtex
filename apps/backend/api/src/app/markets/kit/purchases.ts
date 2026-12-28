@@ -1,7 +1,8 @@
+import type { ReceivedDocumentKind } from '@virtex/shared/types';
 import type { ReceivedDocumentCheck } from '../contracts';
 
 /** A check result, completed with what an ordinary outcome leaves out. */
-export function receivedDocumentResult(kind: string, partial: Partial<ReceivedDocumentCheck>): ReceivedDocumentCheck {
+export function receivedDocumentResult(kind: ReceivedDocumentKind, partial: Partial<ReceivedDocumentCheck>): ReceivedDocumentCheck {
   return { status: 'ok', kind, normalized: null, type: null, error: null, warnings: [], requiresSupplierTaxId: false, electronic: false, ...partial };
 }
 
@@ -9,7 +10,7 @@ export function receivedDocumentResult(kind: string, partial: Partial<ReceivedDo
  * A number with no published shape the product checks: kept as printed and flagged as not verified.
  * An empty one is missing.
  */
-export function unverifiedNumber(kind: string): (raw: string) => ReceivedDocumentCheck {
+export function unverifiedNumber(kind: ReceivedDocumentKind): (raw: string) => ReceivedDocumentCheck {
   return (raw) => {
     const text = (raw ?? '').trim();
     if (!text) return receivedDocumentResult(kind, { status: 'missing' });

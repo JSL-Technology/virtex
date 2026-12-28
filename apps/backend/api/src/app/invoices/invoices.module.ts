@@ -1,3 +1,5 @@
+import { InvoiceSales } from './contracts/invoice-sales.source';
+import { InvoicesStockDocuments } from './invoices.stock-documents';
 import { ExciseCatalogueWatchService } from './excise-catalogue-watch.service';
 import { InvoicesCopilotTools } from './invoices.copilot-tools';
 import { InvoicesDataTransferProvider, SalesLinesDataTransferProvider } from './invoices-data-transfer.provider';
@@ -10,6 +12,7 @@ import { InvoicesPublicController } from './public-api/invoices.public.controlle
 import { InvoicePostingService } from './services/invoice-posting.service';
 import { InvoiceRejectionService } from './services/invoice-rejection.service';
 import { TenantWithholdingRegime } from '../localization/fiscal/entities/tenant-withholding-regime.entity';
+import { ReceivablesSource } from './contracts/receivables.contract';
 // Sales tax in the markets with no national rate: the rate follows the delivery address, not the
 // product, and it used to come off the request unchecked.
 import { LocalizationModule } from '../localization/localization.module';
@@ -67,6 +70,11 @@ import { InvoicesSearchSource } from './invoices-search.source';
   ],
   controllers: [InvoicesController, InvoicesPublicController],
   providers: [
+    // What it sold, for every figure that adds up sales (contracts/sales).
+    InvoiceSales,
+    ReceivablesSource,
+    // Who its stock documents were with, for the lot trace (V4).
+    InvoicesStockDocuments,
     // Makes this module searchable without the search knowing it (contracts/search).
     InvoicesSearchSource,InvoicesCopilotTools,
     ExciseCatalogueWatchService,

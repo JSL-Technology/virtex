@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
+import type { ExchangeRateType } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { AccountType, AccountCategory } from '../chart-of-accounts/entities/account.entity';
 import {
@@ -15,9 +16,8 @@ import { splitSubsidiaryEquity, SubsidiaryEquityResult } from './group-eliminati
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { ExchangeRates, ExchangeRateType } from '../contracts/exchange-rates/exchange-rates.contract';
+import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import {
-  IntercompanyTransaction,
   IntercompanyTransactionStatus,
 } from '../intercompany/entities/intercompany-transaction.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
@@ -213,8 +213,6 @@ export class ConsolidationService {
     private readonly mapRepository: Repository<ConsolidationMap>,
     @InjectRepository(OrganizationSettings)
     private readonly orgSettingsRepository: Repository<OrganizationSettings>,
-    @InjectRepository(IntercompanyTransaction)
-    private readonly intercompanyRepository: Repository<IntercompanyTransaction>,
     private readonly exchangeRates: ExchangeRates,
     private readonly financialReportingService: FinancialReportingService,
     private readonly dataSource: DataSource,

@@ -19,19 +19,19 @@ import { StepUpScope } from '../auth/enums/step-up-scope.enum';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../security/principal';
-import { User, UserStatus } from './entities/user.entity/user.entity';
 import { PERMISSIONS } from '../shared/permissions';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
 import { plainToInstance } from 'class-transformer';
 import { IsOrganizationOwner } from '../auth/policies/is-organization-owner.policy';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ActionType, type ConnectedMembers, UserStatus } from '@virtex/shared/types';
 import { JobTitle } from './enums/job-title.enum';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
 import { InModule } from '../shared/product-scope/product-scope';
+import { EventsGateway } from '../websockets/events.gateway';
 
 @ApiTags('Users')
 @InModule('identidad')
@@ -42,7 +42,8 @@ export class UsersController {
     private readonly storageService: StorageService,
     private readonly reclaimer: StorageReclaimer,
     private readonly storageLinks: StorageLinks,
-    private readonly auditTrailService: AuditTrailService
+    private readonly auditTrailService: AuditTrailService,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   @Get('job-titles')
@@ -107,6 +108,13 @@ export class UsersController {
       page,
       pageSize,
     };
+  }
+
+  @Get('presence')
+  @HasPermission(PERMISSIONS.USERS_VIEW)
+  @ApiOperation({ summary: 'Who of the company has a window open right now' })
+  async getPresence(@CurrentUser() user: AuthenticatedUser): Promise<ConnectedMembers> {
+    return { connected: await this.eventsGateway.connectedMembers(user.organizationId) };
   }
 
   @Get('profile')

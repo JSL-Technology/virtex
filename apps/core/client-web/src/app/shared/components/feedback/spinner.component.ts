@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 
 /**
@@ -31,7 +31,6 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
   styleUrls: ['./spinner.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-spinner',
     role: 'status',
     'aria-live': 'polite',
     '[attr.aria-busy]': 'true',
@@ -43,5 +42,5 @@ export class VxSpinnerComponent {
   /** What is loading, as a catalogue key. Generic by default; say more where you can. */
   readonly labelKey = input('common.loading');
   /** Print the label beside the wheel instead of only announcing it. */
-  readonly withLabel = input(false);
+  readonly withLabel = input(false, { transform: booleanAttribute });
 }

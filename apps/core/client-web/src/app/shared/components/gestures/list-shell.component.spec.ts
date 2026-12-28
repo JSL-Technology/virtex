@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from './list-shell.component';
 
 /**
@@ -92,11 +91,11 @@ describe('ListShellComponent', () => {
   it('una página que solo sabe que falló lo dice con el mensaje común, nunca «true»', () => {
     host.error.set(true);
     fixture.detectChanges();
-    expect(el.querySelector('.ls__state--error')?.textContent).toContain('common.load_failed');
+    expect(el.querySelector('vx-error-state')?.textContent).toContain('common.load_failed');
     expect(el.textContent).not.toContain('true');
     host.error.set(false);
     fixture.detectChanges();
-    expect(el.querySelector('.ls__state--error')).toBeNull();
+    expect(el.querySelector('vx-error-state')).toBeNull();
   });
 
   it('un error se anuncia y ofrece reintentar', () => {
@@ -107,7 +106,7 @@ describe('ListShellComponent', () => {
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('No se pudo conectar');
 
-    (el.querySelector('.ls__retry') as HTMLButtonElement).click();
+    (el.querySelector('[role="alert"] button') as HTMLButtonElement).click();
     expect(host.reloads).toBe(1);
   });
 
@@ -131,7 +130,7 @@ describe('ListShellComponent', () => {
     host.search.set('tornillo');
     fixture.detectChanges();
 
-    (el.querySelector('.ls__retry') as HTMLButtonElement).click();
+    (el.querySelector('vx-empty-state button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(host.search()).toBe('');

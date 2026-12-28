@@ -1,8 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { AuditLog, ActionType } from './entities/audit-log.entity';
+import type { AuditedRecord } from '@virtex/shared/types';
+import { ActionType } from '@virtex/shared/types';
+import { AuditLog } from './entities/audit-log.entity';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
+import { organizationDays } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * A trail row as read: the log plus what a reader needs to recognise it — the actor's display name,
@@ -68,7 +71,7 @@ export class AuditTrailService {
   async record(
     // Null for work no person started: a scheduled report, a system job.
     userId: string | null,
-    entity: string,
+    entity: AuditedRecord,
     entityId: string,
     actionType: ActionType,
     newValue: object,
@@ -122,7 +125,7 @@ export class AuditTrailService {
     event: {
       userId: string | null;
       organizationId: string | null;
-      entity: string;
+      entity: AuditedRecord;
       entityId: string;
       actionType: ActionType;
       newValue: object;
@@ -239,12 +242,9 @@ export class AuditTrailService {
     if (filters.userId) query.andWhere('log.userId = :userId', { userId: filters.userId });
     if (filters.actionType) query.andWhere('log.actionType = :actionType', { actionType: filters.actionType });
     if (filters.peopleOnly) query.andWhere('log.userId IS NOT NULL');
-    if (filters.from) query.andWhere('log.timestamp >= :from', { from: filters.from });
-    if (filters.to) {
-      // A bare date is the whole of that day, not its first instant.
-      const to = /^\d{4}-\d{2}-\d{2}$/.test(filters.to) ? `${filters.to}T23:59:59.999Z` : filters.to;
-      query.andWhere('log.timestamp <= :to', { to });
-    }
+    const { start, end } = await organizationDays(this.auditLogRepository.manager, organizationId, filters);
+    if (start) query.andWhere('log.timestamp >= :start', { start });
+    if (end) query.andWhere('log.timestamp < :end', { end });
     const [logs, total] = await query.getManyAndCount();
 
     // The trail stores the actor's id; a reader needs a name. Read here rather than asking the

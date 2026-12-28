@@ -973,13 +973,13 @@ async function main() {
       rowOf(withEvents.report, '1210')?.register === withEventsBooks.register &&
       rowOf(withEvents.report, '1210')?.ledger === withEventsBooks.ledger &&
       explained(withEvents.report),
-    `${JSON.stringify(withEvents.report.accounts.map((row) => [row.code, row.register, row.ledger, row.difference, row.untraced, row.unlinked]))} / libros ${JSON.stringify(withEventsBooks)}`,
+    `${JSON.stringify(withEvents.report.accounts.map((row) => [row.role, row.register, row.ledger, row.difference, row.untraced, row.unlinked]))} / libros ${JSON.stringify(withEventsBooks)}`,
   );
   const eventsDayBefore = await reconcile(yesterday);
   check(
     'and on the day before, what happened today is in neither — everything still explained',
     explained(eventsDayBefore.report) && rowOf(eventsDayBefore.report, '1220')?.difference === 0,
-    JSON.stringify(eventsDayBefore.report.accounts.map((row) => [row.code, row.difference, row.untraced, row.unlinked])),
+    JSON.stringify(eventsDayBefore.report.accounts.map((row) => [row.role, row.difference, row.untraced, row.unlinked])),
   );
 
   const compressorSold = await company.call(
@@ -1157,7 +1157,7 @@ async function main() {
 
   // The month still running, previewed: 28 000 over the 21 months left; the surplus of 7 000 over
   // them, 333.33 a month, to retained earnings in that month's entry (IAS 16.41).
-  const revaluedMonthPreview = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<RunResult & { assets: Array<{ id: string; amount: number; surplusTransfer: number }> }>();
+  const revaluedMonthPreview = (await company.call('GET', `/api/v1/fixed-assets/depreciation-runs/preview?period=${running}`)).json<{ assets: Array<RunResult['assets'][number] & { surplusTransfer: number }> }>();
   const officeMonth = revaluedMonthPreview.assets.find((row) => row.id === office.id);
   check(
     'each month realizes its share of the surplus, to retained earnings, never through the result (IAS 16.41)',
@@ -1184,7 +1184,7 @@ async function main() {
       netOn(warehouseDisposal, retainedAccount?.id ?? '') === -500 &&
       reconciledRevalued.report.accounts.some((row) => row.role === 'SURPLUS' && row.register === 7_000 && row.ledger === 7_000) &&
       reconciledRevalued.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
-    `HTTP ${warehouseSold.statusCode} ${JSON.stringify(reconciledRevalued.report.accounts.map((row) => [row.code, row.role, row.register, row.ledger, row.difference]))}`,
+    `HTTP ${warehouseSold.statusCode} ${JSON.stringify(reconciledRevalued.report.accounts.map((row) => [row.role, row.register, row.ledger, row.difference]))}`,
   );
 
   // ── FINB-16: a part leaving (IAS 16.67-72), and a move between branches ───────────────────
@@ -1280,7 +1280,7 @@ async function main() {
     'what stays is depreciated as it was, over the life it had; the register and the ledger still agree on every account',
     partMonth.assets.find((row) => row.id === chairs.id)?.amount === 150 &&
       reconciledParts.report.accounts.every((row) => row.difference === 0 && row.untraced === 0 && row.unlinked === 0),
-    `${JSON.stringify(partMonth.assets.find((row) => row.id === chairs.id))} / ${JSON.stringify(reconciledParts.report.accounts.map((row) => [row.code, row.difference, row.untraced, row.unlinked]))}`,
+    `${JSON.stringify(partMonth.assets.find((row) => row.id === chairs.id))} / ${JSON.stringify(reconciledParts.report.accounts.map((row) => [row.role, row.difference, row.untraced, row.unlinked]))}`,
   );
 
   // Voided: only by who may dispose of assets — it takes the part back into the books.

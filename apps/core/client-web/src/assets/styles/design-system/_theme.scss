@@ -150,7 +150,7 @@
   --viz-7: #{p.green(700)};
   --viz-8: #{p.red(600)};
   --viz-grid: #{p.neutral(200)};
-  --viz-axis: #{p.neutral(600)};
+  --viz-axis: var(--content-tertiary);
 
   //  Ternas RGB de las series, para rellenos translúcidos (áreas apiladas,
   //  bandas de confianza, resaltados al pasar el cursor).
@@ -297,7 +297,7 @@
   --accent-solid-hover: #7554f0;
   --accent-solid-active: #{p.iris(600)};
   --accent-on-solid: #{p.graphite(0)};
-  --accent-text: #{p.iris(400)};
+  --accent-text: #{p.iris(300)};
   --accent-surface: #{rgba(p.iris(400), 0.13)};
   --accent-surface-hover: #{rgba(p.iris(400), 0.2)};
   --accent-border: #{rgba(p.iris(400), 0.32)};
@@ -360,7 +360,7 @@
   --viz-7: #{p.green(400)};
   --viz-8: #{p.red(400)};
   --viz-grid: #{p.graphite(800)};
-  --viz-axis: #{p.graphite(500)};
+  --viz-axis: var(--content-tertiary);
 
   --viz-1-rgb: #{p.rgb-triplet(p.iris(400))};
   --viz-2-rgb: #{p.rgb-triplet(p.teal(400))};

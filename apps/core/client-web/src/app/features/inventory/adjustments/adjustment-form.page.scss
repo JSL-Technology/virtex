@@ -1,7 +1,5 @@
-//  Ajuste de inventario: lo que solo este documento necesita sobre `document-form.scss`.
+//  Ajuste de inventario: lo que solo este documento necesita sobre el vocabulario común (`document-page`).
 @use '../../../../assets/styles/design-system' as ds;
-
-.field > label { @include ds.field-label; margin-bottom: 0; }
 
 .adj-readonly {
   @include ds.input-base;
@@ -11,7 +9,6 @@
   color: var(--content-primary);
 }
 
-.adj-action { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--space-2); }
 .adj-post-hint { margin-top: calc(-1 * var(--space-3)); }
 
 // ── Rastro: quién, cuándo, qué asiento ─────────────────────────────────────────────────────────
@@ -22,24 +19,8 @@
 }
 
 // ── Avisos dentro del documento ────────────────────────────────────────────────────────────────
-.adj-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid;
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  flex-wrap: wrap;
-
-  p { margin: 0; flex: 1 1 20rem; }
-  a { color: inherit; font-weight: var(--font-semibold); text-decoration: underline; }
-
-  &--warning { background: var(--warning-surface); border-color: var(--warning-border); color: var(--warning-text); }
-  &--info { background: var(--info-surface); border-color: var(--info-border); color: var(--info-text); }
-
-  &__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-}
+//  Lo que quedó sin guardar pide elegir: la frase, y sus botones debajo cuando no caben al lado.
+.adj-recovered { flex-wrap: wrap; align-items: center; justify-content: space-between; }
 
 .adj-conflicts {
   &__body { flex: 1; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }

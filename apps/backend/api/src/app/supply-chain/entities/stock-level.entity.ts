@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Product } from '../../inventory/entities/product.entity';
 import { Warehouse } from './warehouse.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -23,6 +23,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
 @Entity({ name: 'stock_levels' })
 @Index('UQ_stock_levels_product_warehouse', ['productId', 'warehouseId'], { unique: true })
 @Index('IDX_stock_levels_org_warehouse', ['organizationId', 'warehouseId'])
+@Check('CHK_stock_levels_quantity_reserved', '"quantity_reserved" >= 0')
 export class StockLevel {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -58,6 +59,23 @@ export class StockLevel {
     transformer: numericTransformerNotNull,
   })
   quantityOnHand: number;
+
+  /**
+   * Of what it holds, how much is set aside for documents that will take it later: the sum of the
+   * open `stock_reservations` of this product in this warehouse (INV-07). Written by
+   * `StockLedgerService` in the same locked step as the reservations. What can be promised or sold
+   * to anyone else is `quantityOnHand − quantityReserved`, which a count that found fewer goods can
+   * leave below zero: that is the shortfall.
+   */
+  @Column({
+    name: 'quantity_reserved',
+    type: 'decimal',
+    precision: 18,
+    scale: 6,
+    default: 0,
+    transformer: numericTransformerNotNull,
+  })
+  quantityReserved: number;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;

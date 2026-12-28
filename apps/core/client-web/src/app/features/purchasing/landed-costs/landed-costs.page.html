@@ -1,15 +1,56 @@
 <vx-list-shell
-  stacked
   titleKey="purchasing.landed_costs.title"
   subtitleKey="purchasing.landed_costs.subtitle"
   [count]="applied().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="false"
-  (reload)="load()"
+  [read]="costsRead"
+  [empty]="!costsRead.loading() && applied().length === 0"
 >
-  <section class="form-section" *appHasPermission="'procurement:manage'">
-    <h2 class="form-section__title">{{ 'purchasing.landed_costs.apply_title' | translate }}</h2>
+  <ng-container listActions *appHasPermission="'procurement:manage'">
+    <button type="button" class="secondary-button" [attr.aria-expanded]="open() === 'types'" (click)="toggle('types')">{{ 'purchasing.landed_costs.new_type' | translate }}</button>
+    <button type="button" class="primary-button" [attr.aria-expanded]="open() === 'apply'" (click)="toggle('apply')">
+      <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>
+      <span>{{ 'purchasing.landed_costs.apply_title' | translate }}</span>
+    </button>
+  </ng-container>
+
+  <vx-empty-state listEmpty titleKey="purchasing.landed_costs.empty" descriptionKey="purchasing.landed_costs.empty_help" />
+
+  @if (open() === 'types') {
+  <section listCreate class="form-section">
+    <h2 class="form-section-title">{{ 'purchasing.landed_costs.types_title' | translate }}</h2>
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="lct-name">{{ 'purchasing.landed_costs.type_name' | translate }}</label>
+        <input id="lct-name" maxlength="120" [ngModel]="typeDraft().name" (ngModelChange)="patchType({ name: $event })" />
+      </div>
+      <div class="form-field">
+        <label for="lct-method">{{ 'purchasing.landed_costs.method_label' | translate }}</label>
+        <select id="lct-method" [ngModel]="typeDraft().allocationMethod" (ngModelChange)="patchType({ allocationMethod: $event })">
+          @for (method of methods; track method) {
+            <option [value]="method">{{ 'purchasing.landed_costs.method.' + method | translate }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="lct-account">{{ 'purchasing.landed_costs.credit_account' | translate }}</label>
+        <vx-select
+          inputId="lct-account"
+          [ngModel]="typeDraft().glAccountId"
+          (ngModelChange)="patchType({ glAccountId: $event })"
+          [source]="accountChoices"
+          placeholderKey="accounts_payable.form.select_account"
+        />
+      </div>
+      <div class="form-field">
+        <button type="button" class="secondary-button" (click)="createType()">{{ 'purchasing.landed_costs.add_type' | translate }}</button>
+      </div>
+    </div>
+  </section>
+  }
+
+  @if (open() === 'apply') {
+  <section listCreate class="form-section">
+    <h2 class="form-section-title">{{ 'purchasing.landed_costs.apply_title' | translate }}</h2>
     <div class="form-grid">
       <div class="form-field">
         <label for="lc-type">{{ 'purchasing.landed_costs.type' | translate }}</label>
@@ -34,19 +75,20 @@
     <fieldset class="form-field">
       <legend>{{ 'purchasing.landed_costs.receipts' | translate }}</legend>
       @for (receipt of receipts(); track receipt.id) {
-        <label class="checkbox-row">
+        <label class="checkbox-field">
           <input type="checkbox" [checked]="draft().receiptIds.includes(receipt.id)" (change)="toggleReceipt(receipt.id, $any($event.target).checked)" />
           <span>{{ receipt.number }} · {{ receipt.supplierName }} · {{ receipt.receivedAt | vxDate }} · {{ receipt.value | vxMoney }}</span>
         </label>
       } @empty {
-        <p class="field-hint">{{ 'purchasing.landed_costs.no_receipts' | translate }}</p>
+        <p class="field-hint">{{ 'purchasing.landed_costs.no_receipts' | vxNone }}</p>
       }
     </fieldset>
     <p class="field-hint">{{ 'purchasing.landed_costs.how_it_works' | translate }}</p>
     <button type="button" class="primary-button" [disabled]="!canApply()" (click)="apply()">{{ 'purchasing.landed_costs.apply' | translate }}</button>
   </section>
+  }
 
-  <div class="table-wrapper">
+  <div class="table-container card">
     <table class="data-table">
       <thead>
         <tr>
@@ -70,7 +112,7 @@
             <td>{{ (row.status === 'VOID' ? 'purchasing.landed_costs.status_void' : 'purchasing.landed_costs.status_posted') | translate }}</td>
             <td>
               @if (row.status === 'POSTED') {
-                <button type="button" class="link-button" *appHasPermission="'procurement:manage'" (click)="voidApplication(row.id)">
+                <button type="button" class="text-button" *appHasPermission="'procurement:manage'" (click)="voidApplication(row.id)">
                   {{ 'purchasing.landed_costs.void' | translate }}
                 </button>
               }
@@ -80,38 +122,4 @@
       </tbody>
     </table>
   </div>
-
-  <section class="form-section" *appHasPermission="'procurement:manage'">
-    <h2 class="form-section__title">{{ 'purchasing.landed_costs.types_title' | translate }}</h2>
-    <div class="form-grid">
-      <div class="form-field">
-        <label for="lct-name">{{ 'purchasing.landed_costs.type_name' | translate }}</label>
-        <input id="lct-name" maxlength="120" [ngModel]="typeDraft().name" (ngModelChange)="patchType({ name: $event })" />
-      </div>
-      <div class="form-field">
-        <label for="lct-method">{{ 'purchasing.landed_costs.method_label' | translate }}</label>
-        <select id="lct-method" [ngModel]="typeDraft().allocationMethod" (ngModelChange)="patchType({ allocationMethod: $event })">
-          @for (method of methods; track method) {
-            <option [value]="method">{{ 'purchasing.landed_costs.method.' + method | translate }}</option>
-          }
-        </select>
-      </div>
-      <div class="form-field">
-        <label for="lct-account">{{ 'purchasing.landed_costs.credit_account' | translate }}</label>
-        <vx-select
-          inputId="lct-account"
-          [ngModel]="typeDraft().glAccountId"
-          (ngModelChange)="patchType({ glAccountId: $event })"
-          [search]="searchAccounts"
-          [resolveWith]="resolveAccount"
-          [displayWith]="accountLabel"
-          [valueWith]="accountId"
-          placeholderKey="accounts_payable.form.select_account"
-        />
-      </div>
-      <div class="form-field">
-        <button type="button" class="secondary-button" (click)="createType()">{{ 'purchasing.landed_costs.add_type' | translate }}</button>
-      </div>
-    </div>
-  </section>
 </vx-list-shell>

@@ -3,8 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { Observable, map, startWith } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday, LocaleStore } from '@virtex/shared/ui-i18n';
+import { startWith } from 'rxjs';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VxDateFieldComponent } from '../../../shared/components/date';
@@ -13,12 +13,12 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { AccountsPayableService, VendorBill } from '../../../core/services/accounts-payable';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { roundTyped } from '@virtex/shared/money';
+import { isOwedBill } from '@virtex/shared/types';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -36,16 +36,12 @@ const todayIso = (): string => tenantToday();
   standalone: true,
   imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SELECT, DraftShellComponent, VxDateFieldComponent, VxAmountComponent],
   templateUrl: './debit-note-form.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VendorDebitNoteFormPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly payables = inject(AccountsPayableService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -79,7 +75,20 @@ export class VendorDebitNoteFormPage implements OnInit {
     reason: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(500)]],
   });
 
-  readonly bills = signal<VendorBill[]>([]);
+  /** The bill the note is for: what it was charged to is where its return usually goes. */
+  private readonly chosenRead = refreshable(() => this.payables.getVendorBillById(this.form.controls.vendorBillId.value ?? ''), {
+    answered: (full) => {
+      const charged = full.lines?.find((line) => line.expenseAccountId)?.expenseAccountId;
+      if (charged && !this.form.controls.expenseAccountId.value) this.form.patchValue({ expenseAccountId: charged });
+    },
+  });
+  protected readonly billsRead = refreshable(() => this.payables.getVendorBills(), {
+    answered: () => {
+      const preset = this.billId();
+      if (preset) this.form.patchValue({ vendorBillId: preset });
+    },
+  });
+  readonly bills = computed<VendorBill[]>(() => (this.billsRead.value() ?? []).filter(isOwedBill));
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
 
@@ -100,34 +109,16 @@ export class VendorDebitNoteFormPage implements OnInit {
   protected readonly billSearchText = (bill: VendorBill): string =>
     `${bill.supplierFiscalNumber ?? ''} ${bill.vendor?.name ?? ''} ${bill.date}`;
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => chargeableExpenseAccounts(list ?? [])));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('supplier_credit');
 
   ngOnInit(): void {
     // The counterpart defaults to the account the bill charged: a return undoes that charge.
     // Listening before the bills load, so the bill the page opens on gets its default too.
     this.form.controls.vendorBillId.valueChanges.subscribe((id) => {
-      if (!id || this.form.controls.expenseAccountId.value) return;
-      this.payables.getVendorBillById(id).subscribe({
-        next: (full) => {
-          const charged = full.lines?.find((line) => line.expenseAccountId)?.expenseAccountId;
-          if (charged && !this.form.controls.expenseAccountId.value) {
-            this.form.patchValue({ expenseAccountId: charged });
-          }
-        },
-      });
+      if (id && !this.form.controls.expenseAccountId.value) this.chosenRead.load();
+      else this.chosenRead.clear();
     });
-    this.payables.getVendorBills().subscribe({
-      next: (bills) => {
-        this.bills.set(bills.filter((bill) => (bill.status === 'OPEN' || bill.status === 'PARTIALLY_PAID') && bill.balance > 0));
-        const preset = this.billId();
-        if (preset) this.form.patchValue({ vendorBillId: preset });
-      },
-      error: () => this.bills.set([]),
-    });
+    this.billsRead.load();
   }
 
   save(): void {

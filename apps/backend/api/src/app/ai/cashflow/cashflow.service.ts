@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { AiRunTrigger, CashflowItemKind, CashflowItemSort, AiRunKind, AiRunStatus } from '@virtex/shared/types';
 import { CashPositionRegistry } from '../../contracts/treasury/cash-position.contract';
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { EngineRunsService } from '../engine/engine-runs.service';
-import { AiModelRun, AiModelRunTrigger } from '../entities/ai-model-run.entity';
+import { AiModelRun } from '../entities/ai-model-run.entity';
 import { AiCashflowForecast } from '../entities/ai-cashflow-forecast.entity';
-import { AiCashflowItem, AiCashflowItemKind } from '../entities/ai-cashflow-item.entity';
+import { AiCashflowItem } from '../entities/ai-cashflow-item.entity';
 import { roundAmount } from '../../common/money';
 
 /** A what-if, as the screen and the copilot express it. Everything optional; all of it bounded. */
@@ -25,8 +26,8 @@ export interface CashflowScenarioInput {
 
 export interface CashflowRunSummary {
   id: string;
-  kind: string;
-  status: string;
+  kind: AiRunKind;
+  status: AiRunStatus;
   createdAt: Date;
   finishedAt: Date | null;
   error: string | null;
@@ -51,7 +52,7 @@ export class CashflowService {
   ) {}
 
   /** Queue a fresh projection from today's cash. */
-  async refresh(organizationId: string, userId: string | null, trigger: AiModelRunTrigger = 'MANUAL', threshold = 0) {
+  async refresh(organizationId: string, userId: string | null, trigger: AiRunTrigger = 'MANUAL', threshold = 0) {
     return summarise(await this.runs.request(organizationId, 'CASHFLOW', trigger, userId, await this.opening(organizationId, threshold)));
   }
 
@@ -104,7 +105,7 @@ export class CashflowService {
   /** Open documents of the current projection, by when their money is likely to move. */
   async documents(
     organizationId: string,
-    query: { kind: AiCashflowItemKind; sort?: 'amount' | 'risk' | 'expected'; limit?: number; offset?: number },
+    query: { kind: CashflowItemKind; sort?: CashflowItemSort; limit?: number; offset?: number },
   ) {
     const run = await this.runs.latestSucceeded(organizationId, 'CASHFLOW');
     if (!run) return { total: 0, items: [] };

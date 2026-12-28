@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { Tax } from '../../../core/models/tax.model';
 
@@ -28,7 +29,7 @@ export class TaxesService {
     return this.http.patch<Tax>(`${this.apiUrl}/${id}`, tax);
   }
 
-  deleteTax(id: string): Observable<void> {
+  deleteTax(id: string, consent: Consent<'delete_tax'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

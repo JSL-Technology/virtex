@@ -8,6 +8,9 @@ import { UsersController } from './users.controller';
 import { UserWorkspace } from './workspace/user-workspace.entity';
 import { UserWorkspaceController } from './workspace/user-workspace.controller';
 import { UserWorkspaceService } from './workspace/user-workspace.service';
+import { UserPreference } from './preferences/user-preference.entity';
+import { UserPreferencesController } from './preferences/user-preferences.controller';
+import { UserPreferencesService } from './preferences/user-preferences.service';
 import { UserNavigationFavorite } from './favorites/user-navigation-favorite.entity';
 import { UserNavigationFavoritesController } from './favorites/user-navigation-favorites.controller';
 import { UserNavigationFavoritesService } from './favorites/user-navigation-favorites.service';
@@ -20,6 +23,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
 import { PasswordService } from '../auth/services/password.service';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { WebsocketsModule } from '../websockets/websockets.module';
 import { OrganizationInvitation } from '../organizations/entities/organization-invitation.entity';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { OrganizationInvitationsController } from './invitations/organization-invitations.controller';
@@ -27,19 +31,21 @@ import { OrganizationInvitationsController } from './invitations/organization-in
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Organization, UserWorkspace, UserNavigationFavorite, OrganizationInvitation]),
+    TypeOrmModule.forFeature([User, Organization, UserWorkspace, UserPreference, UserNavigationFavorite, OrganizationInvitation]),
     RolesModule,
     MailModule,
     UserCacheModule,
     StorageModule,
+    WebsocketsModule,
     forwardRef(() => AuthModule),
     forwardRef(() => AuditModule),
     forwardRef(() => OrganizationsModule),
   ],
 
-  controllers: [UsersController, UserWorkspaceController, UserNavigationFavoritesController, OrganizationInvitationsController],
+  controllers: [UsersController, UserWorkspaceController, UserPreferencesController, UserNavigationFavoritesController, OrganizationInvitationsController],
   providers: [
     UserWorkspaceService,
+    UserPreferencesService,
     UserNavigationFavoritesService,
     UsersService,
     OrganizationInvitationsService,

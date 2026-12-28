@@ -47,8 +47,6 @@ export class LedgerMappingService {
   constructor(
     @InjectRepository(LedgerMappingRule)
     private readonly ruleRepository: Repository<LedgerMappingRule>,
-    @InjectRepository(Ledger)
-    private readonly ledgerRepository: Repository<Ledger>,
     private readonly dataSource: DataSource,
   ) {}
 

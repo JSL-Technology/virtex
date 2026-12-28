@@ -1,21 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../../contracts/business-events/business-events.contract';
+import { invoiceFact } from '../events/invoice-facts';
 import { DataSource, EntityManager } from 'typeorm';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { InvoiceStatus, InvoiceType, UnreceivedCause } from '@virtex/shared/types';
+import { CancellationMode, Invoice } from '../entities/invoice.entity';
 import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
 import { InvoicesService } from '../invoices.service';
 import { InvoicePostingService } from './invoice-posting.service';
 import { publishInvoiceEvent } from '../public-api/invoice-events';
-import { FiscalRejectionService, LockedUnreceived, UnreceivedCause, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
+import { FiscalRejectionService, LockedUnreceived, VisibleRejection } from '../../einvoicing/services/fiscal-rejection.service';
 import { FiscalRefusal, FiscalSubmission } from '../../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submission.service';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { roundAmount, roundToCurrency } from '../../common/money';
+import { quantityLeft, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
+import { restateInvoiceBalance } from '../contracts/invoice-balance.contract';
+import { toIsoDate } from '../../common/dates';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -170,7 +176,6 @@ export class InvoiceRejectionService {
       return kept;
     });
 
-    this.eventEmitter.emit('invoice.fiscal-reissued', { invoice: saved, actorUserId });
     this.logger.log(`Documento ${saved.invoiceNumber} reemitido corregido como ${saved.fiscalNumber ?? '—'}.`);
     runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
       this.logger.error(`Fiscal transmission for ${saved.invoiceNumber} failed: ${(error as Error).message}`),
@@ -183,7 +188,7 @@ export class InvoiceRejectionService {
    * never received is withdrawn — annulled without being sent.
    */
   async annul(invoiceId: string, dto: AnnulRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    const annulled = await this.dataSource.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;
@@ -198,8 +203,6 @@ export class InvoiceRejectionService {
       const entries = await this.posting.postCancellation(invoice, today, manager);
       if (invoice.type === InvoiceType.INVOICE) {
         await this.invoices.returnGoods(invoice, 'invoice_rejection_annulment', manager);
-      } else if (invoice.type === InvoiceType.CREDIT_NOTE) {
-        await this.undoCredit(invoice, organizationId, manager);
       }
 
       invoice.status = InvoiceStatus.VOID;
@@ -209,8 +212,9 @@ export class InvoiceRejectionService {
       invoice.cancellationReasonCode = null;
       invoice.cancellationJournalEntryId = entries.revenueEntryId;
       invoice.cancellationCostJournalEntryId = entries.costEntryId;
-      invoice.balance = 0;
+      await restateInvoiceBalance(manager, invoice);
       const saved = await manager.save(invoice);
+      if (saved.type === InvoiceType.CREDIT_NOTE) await this.undoCredit(saved, organizationId, manager);
       const { released } = await this.rejections.annul(manager, locked, rejection, {
         actorUserId,
         release,
@@ -219,13 +223,14 @@ export class InvoiceRejectionService {
       });
       await publishInvoiceEvent(manager, 'invoice.voided', saved);
 
-      this.eventEmitter.emit('invoice.cancelled', { invoice: saved, actorUserId });
       this.logger.log(
         `Documento ${saved.invoiceNumber} / ${saved.fiscalNumber ?? '—'} ${cause === UnreceivedCause.REJECTED ? 'anulado por rechazo' : 'retirado sin enviarse'}` +
           `${released ? '; su número vuelve al rango' : ''}.`,
       );
       return saved;
     });
+    announce(this.eventEmitter, BUSINESS_EVENTS.INVOICE_VOIDED, { ...invoiceFact(annulled, actorUserId), reason: annulled.voidReason ?? null });
+    return annulled;
   }
 
   /** Why the document cannot be annulled, as a message key; null when it can. */
@@ -260,39 +265,20 @@ export class InvoiceRejectionService {
     for (const line of note.lineItems ?? []) {
       const source = line.sourceLineId ? byId.get(line.sourceLineId) : undefined;
       if (!source) continue;
-      source.creditedQuantity = Math.max(0, round6(Number(source.creditedQuantity) - Number(line.quantity)));
+      source.creditedQuantity = quantityLeft(Number(source.creditedQuantity), Number(line.quantity));
       await manager.save(InvoiceLineItem, source);
     }
     const currency = original.currencyCode;
     original.creditedTotal = roundToCurrency(Math.max(0, Number(original.creditedTotal) - Number(note.total)), currency);
 
-    // What the customer owes is what the invoice asked for, less what was collected and what the
-    // notes still standing credit: recomputed from those facts, not by adding back a figure the
-    // note may have capped at zero.
-    const [facts] = await manager.query(
-      `SELECT
-         COALESCE((SELECT sum(l."amount" + l."tax_withheld" + l."income_tax_withheld" + l."discount")
-                     FROM "customer_payment_lines" l JOIN "customer_payments" p ON p."id" = l."payment_id"
-                    WHERE l."invoice_id" = $1 AND p."status" <> 'VOID'), 0) AS collected,
-         COALESCE((SELECT sum(n."net_receivable") FROM "invoices" n
-                    WHERE n."original_invoice_id" = $1 AND n."organization_id" = $2 AND n."type" = $3
-                      AND n."status" <> 'Void' AND n."id" <> $4), 0) AS credited`,
-      [original.id, organizationId, InvoiceType.CREDIT_NOTE, note.id],
-    );
-    const owed = roundToCurrency(
-      Math.max(0, Number(original.netReceivable) - Number(facts.collected) - Number(facts.credited)),
-      currency,
-    );
-    original.balance = owed;
+    // One the note had annulled stands again; one voided any other way stays voided.
     if (original.status === InvoiceStatus.VOID && original.cancellationMode === CancellationMode.CREDIT_NOTE) {
       original.voidedAt = null;
       original.voidReason = null;
       original.cancellationMode = null;
+      original.status = InvoiceStatus.PENDING;
     }
-    // An invoice voided any other way stays voided; one the note had annulled or settled stands again.
-    if (original.status !== InvoiceStatus.VOID || original.cancellationMode === null) {
-      original.status = owed <= 0.005 ? InvoiceStatus.PAID : Number(facts.collected) > 0 ? InvoiceStatus.PARTIALLY_PAID : InvoiceStatus.PENDING;
-    }
+    await restateInvoiceBalance(manager, original);
     await manager.save(Invoice, original);
 
     // The goods the note brought back leave again, exactly as many as it brought.
@@ -311,6 +297,12 @@ export class InvoiceRejectionService {
         quantity,
         'credit_note_rejection_annulment',
         manager,
+        // A correction of goods that already left once, not a new sale: it does not wait for the
+        // goods other documents have set aside (INV-07).
+        'override',
+        1,
+        // The very lots the note brought back leave again (V4).
+        { reverseOf: { sourceType: 'credit_note', sourceId: note.id } },
       );
     }
   }
@@ -380,13 +372,8 @@ export class InvoiceRejectionService {
   }
 }
 
-function round6(value: number): number {
-  return roundAmount(value, 6);
-}
-
 function dateOnly(value: string | Date | null | undefined): string | null {
-  if (!value) return null;
-  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  return value ? toIsoDate(value) : null;
 }
 
 function appendNote(notes: string | null | undefined, line: string): string {

@@ -24,6 +24,7 @@ import {
   RestatementOutlook,
   RestatementRunSummary,
 } from '../data/inflation-adjustment.service';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /** `2026-03` moved by `months`. */
 export function shiftMonth(period: string, months: number): string {
@@ -45,9 +46,9 @@ export function shiftMonth(period: string, months: number): string {
 @Component({
   selector: 'app-inflation-adjustment-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxAmountComponent, HasPermissionDirective],
+  imports: [VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxAmountComponent, HasPermissionDirective],
   templateUrl: './inflation-adjustment.page.html',
-  styleUrls: ['../../../shared/styles/document-list.scss', './inflation-adjustment.page.scss'],
+  styleUrls: ['./inflation-adjustment.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InflationAdjustmentPage implements OnInit {

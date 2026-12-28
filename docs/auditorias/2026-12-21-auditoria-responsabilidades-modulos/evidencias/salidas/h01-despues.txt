@@ -1,0 +1,9 @@
+
+
+[Nest] 2970  - 12/21/2026, 6:21:22 AM    WARN [InvoiceRendererService] The logo of org-1 could not be read; the document prints without it: no object
+[Nest] 2970  - 12/21/2026, 6:21:22 AM    WARN [InvoiceRendererService] The logo of org-1 could not be read; the document prints without it: The object is 2097153 bytes, over the 2097152 this read allows.
+Test Suites: 1 passed, 1 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        7.466 s, estimated 11 s
+Ran all test suites matching apps/backend/api/src/app/invoices/services/invoice-renderer.service.spec.ts.

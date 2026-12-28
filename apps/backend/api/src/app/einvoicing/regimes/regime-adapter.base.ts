@@ -1,11 +1,9 @@
 import { EntityManager } from 'typeorm';
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
-import {
-  FiscalEnvironment,
-  FiscalRegimeSettings,
-} from '../entities/fiscal-regime-settings.entity';
+import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { CertificateVaultService, LoadedCertificate } from '../services/certificate-vault.service';
 import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
 import { BadRequestError } from '../../i18n/localized.exception';

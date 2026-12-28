@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { PUBLIC_FISCAL_STATUSES, publicFiscalStatus } from './fiscal-standing.contract';
 
 /**

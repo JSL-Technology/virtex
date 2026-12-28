@@ -70,9 +70,8 @@ import { FavoritesService } from '../../navigation/favorites.service';
     .dockview-container { height: 100%; width: 100%; position: relative; }
 
     /*
-      Modo compacto: sin franja de pestañas. Se navega con el riel y el panel, que en esta anchura
-      ya son un cajón deslizante; una fila de pestañas encima sería una tercera navegación en la
-      pantalla donde menos sitio hay.
+      Modo compacto: sin franja de pestañas, que ocuparía una fila entera en la pantalla donde menos
+      sitio hay. A las demás se llega con el botón que las cuenta en la barra superior.
     */
     .dockview-container--compact ::ng-deep .dv-tabs-and-actions-container { display: none; }
   `],

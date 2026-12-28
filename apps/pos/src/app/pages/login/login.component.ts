@@ -14,6 +14,7 @@ import {
   EyeOff,
   Building2,
 } from 'lucide-angular';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule, VirtexTranslateStore, resolveErrorKey } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { environment } from '../../../environments/environment';
@@ -95,7 +96,7 @@ import { AuthService, SignInOutcome } from '../../core/auth.service';
                   class="icon-btn"
                   (click)="showPassword.set(!showPassword())"
                   [attr.aria-label]="
-                    (showPassword() ? 'pos.hide_password' : 'pos.show_password')
+                    (showPassword() ? 'common.hide_password' : 'common.show_password')
                       | translate
                   "
                   [attr.aria-pressed]="showPassword()"
@@ -238,9 +239,6 @@ import { AuthService, SignInOutcome } from '../../core/auth.service';
         top: 50%;
         transform: translateY(-50%);
       }
-      .alert {
-        margin: 0;
-      }
       .foot {
         border-top: 1px solid var(--pos-border);
         padding-top: 14px;
@@ -285,7 +283,7 @@ export class LoginComponent {
   );
 
   readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, emailField]],
     password: ['', [Validators.required]],
   });
 

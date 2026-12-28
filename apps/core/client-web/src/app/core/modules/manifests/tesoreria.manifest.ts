@@ -54,7 +54,8 @@ export const TESORERIA_MODULE: ModuleManifest = {
     {
       path: 'treasury/bank-accounts/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: 'treasury:view',
+      editPermission: 'treasury:manage_accounts',
       titleKey: 'page_titles.bank_account',
       icon: 'Landmark',
       entityKeyFn: (p) => `tesoreria:bank-account:${p['id']}`,
@@ -75,6 +76,7 @@ export const TESORERIA_MODULE: ModuleManifest = {
       path: 'reconciliation',
       kind: WindowKind.OVERVIEW,
       permission: 'reconciliation:view',
+      editPermission: 'reconciliation:match',
       titleKey: 'page_titles.account_reconciliation',
       icon: 'ArrowLeftRight',
       entityKeyFn: () => 'tesoreria:reconciliation',
@@ -122,7 +124,8 @@ export const TESORERIA_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'banks/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'treasury:manage_accounts',
+      permission: 'treasury:view',
+      editPermission: 'treasury:manage_accounts',
       titleKey: 'masters.banks.edit_bank',
       icon: 'Landmark',
       entityKeyFn: (p) => `tesoreria:bank:${p['id']}`,

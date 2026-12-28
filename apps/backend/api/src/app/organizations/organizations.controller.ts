@@ -129,6 +129,7 @@ export class OrganizationsController {
         ip,
         userAgent,
         rememberMe,
+        { replaces: previousSessionId },
       );
 
     if (previousSessionId) {

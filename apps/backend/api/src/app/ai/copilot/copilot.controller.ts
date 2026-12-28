@@ -21,6 +21,7 @@ import { loadBranchScope } from '../../organizations/contracts/branch.contract';
 import { ShortLivedConnections } from '../../shared/tenancy/short-lived-connections.decorator';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { DataSource } from 'typeorm';
+import { COPILOT_VERDICTS, CopilotVerdict } from '@virtex/shared/types';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../../shared/product-scope/product-scope';
 
@@ -38,8 +39,8 @@ export class CopilotFeedbackDto {
   @Min(1, { message: 'validation.constraints.min' })
   seq: number;
 
-  @IsIn(['UP', 'DOWN', 'REPORT'], { message: 'validation.constraints.is_in' })
-  verdict: 'UP' | 'DOWN' | 'REPORT';
+  @IsIn(COPILOT_VERDICTS, { message: 'validation.constraints.is_in' })
+  verdict: CopilotVerdict;
 
   @IsOptional()
   @IsString({ message: 'validation.constraints.is_string' })

@@ -9,13 +9,13 @@ import {
 import type { CustomerPayment } from './customer-payment.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
 import {
-  numericTransformer,
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 
 /** One invoice settled, in whole or in part, by one receipt. */
 @Entity({ name: 'customer_payment_lines' })
 @Index('IDX_customer_payment_lines_invoice', ['invoiceId'])
+@Index('IDX_customer_payment_lines_payment', ['paymentId'])
 export class CustomerPaymentLine {
   @PrimaryGeneratedColumn('uuid')
   id: string;

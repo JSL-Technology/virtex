@@ -1,5 +1,6 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { CountryConfig, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+import type { TaxpayerKindValue } from '@virtex/shared/types';
+import { CountryConfig, FiscalFieldSpec } from '../../../core/services/country.service';
 import { fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
 
 /**
@@ -105,7 +106,7 @@ export function syncFiscalFields(
 ): void {
   const group = configuration.get('fiscalProfile') as FormGroup | null;
   if (!group) return;
-  const kind = configuration.get('taxpayerKind')?.value as TaxpayerKind | undefined;
+  const kind = configuration.get('taxpayerKind')?.value as TaxpayerKindValue | undefined;
   syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind });
 }
 
@@ -120,7 +121,7 @@ export function syncTaxIdValidator(
   configuration: FormGroup,
   config: { taxIdPattern: string; individualDocument?: { pattern: string } | null },
 ): void {
-  const kind = configuration.get('taxpayerKind')?.value as TaxpayerKind | undefined;
+  const kind = configuration.get('taxpayerKind')?.value as TaxpayerKindValue | undefined;
   const pattern =
     kind === 'individual' && config.individualDocument ? config.individualDocument.pattern : config.taxIdPattern;
   const control = configuration.get('taxId');
@@ -145,7 +146,7 @@ export function companyPayload(value: {
 }) {
   const configuration = value.configuration as {
     country: string;
-    taxpayerKind: TaxpayerKind;
+    taxpayerKind: TaxpayerKindValue;
     taxId: string;
     fiscalProfile?: Record<string, string>;
     address: string;

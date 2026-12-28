@@ -1,8 +1,9 @@
+import { assertAccountsServe } from '../contracts/accounting/account-purposes';
 import { LEDGER_STATUS_VALUES } from '../contracts/accounting/ledger-statuses.contract';
 
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, EntityManager, In, Repository } from 'typeorm';
+import { Between, EntityManager, Repository } from 'typeorm';
 import { Budget } from './entities/budget.entity';
 import { BudgetLineDto, CopyBudgetDto, CreateBudgetDto } from './dto/create-budget.dto';
 import { BudgetVarianceQueryDto } from './dto/budget-variance.dto';
@@ -11,9 +12,9 @@ import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line
 import { BudgetLine } from './entities/budget-line.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { Ledger } from '../accounting/entities/ledger.entity';
-import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
+import { AccountType } from '../chart-of-accounts/entities/account.entity';
 import { endOfMonthIso, startOfMonthIso, toIsoDate } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundRatio } from '../common/money';
 
 /** A budget in the list: its month and what it adds up to. */
 export interface BudgetSummary {
@@ -297,7 +298,7 @@ export class BudgetsService {
           budgetedAmount: bucket.budgeted,
           actualAmount,
           difference: roundAmount(bucket.budgeted - actualAmount),
-          consumedRatio: bucket.budgeted === 0 ? null : roundAmount(actualAmount / bucket.budgeted, 4),
+          consumedRatio: bucket.budgeted === 0 ? null : roundRatio(actualAmount / bucket.budgeted),
           unbudgetedActual,
           months: Object.fromEntries(Object.entries(months).sort(([a], [b]) => a.localeCompare(b))),
         };
@@ -326,12 +327,7 @@ export class BudgetsService {
       if (seen.has(k)) throw new BadRequestError('budgets.duplicate_line');
       seen.add(k);
     }
-    const ids = [...new Set(lines.map((line) => line.accountId))];
-    if (ids.length === 0) return;
-    const accounts = await manager.find(Account, { where: { organizationId, id: In(ids) }, select: ['id', 'code', 'isPostable', 'isActive'] });
-    if (accounts.length !== ids.length) throw new BadRequestError('budgets.account_not_found');
-    const header = accounts.find((account) => !account.isPostable || !account.isActive);
-    if (header) throw new BadRequestError('budgets.account_not_postable', { code: header.code });
+    await assertAccountsServe(manager, organizationId, lines.map((line) => line.accountId), 'posting');
   }
 
   private async writeLines(manager: EntityManager, budgetId: string, lines: BudgetLineDto[]): Promise<void> {
@@ -455,7 +451,7 @@ export class BudgetsService {
         difference: roundAmount(Number(line.amount) - actualAmount),
         /** Share of the line consumed, or null when nothing was budgeted for it. */
         consumedRatio:
-          Number(line.amount) === 0 ? null : roundAmount(actualAmount / Number(line.amount), 4),
+          Number(line.amount) === 0 ? null : roundRatio(actualAmount / Number(line.amount)),
       };
     });
 

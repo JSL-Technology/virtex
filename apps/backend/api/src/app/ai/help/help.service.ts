@@ -1,10 +1,12 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { countryCodeOf } from '@virtex/shared/formats';
+import { asDestination, destinationAddress } from '@virtex/shared/types';
 import { DataSource, Repository } from 'typeorm';
-import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { AiKnowledgeChunk } from '../entities/ai-knowledge-chunk.entity';
+import { contentDigest } from '../../common/security/digests';
 
 /** A section longer than this is split, so a search returns a passage rather than a whole article. */
 const MAX_CHUNK_CHARS = 1800;
@@ -185,14 +187,15 @@ async function readArticles(directory: string): Promise<HelpChunk[]> {
 export function chunkArticle(source: string, markdown: string): HelpChunk[] {
   const { meta, body } = frontMatter(markdown);
   const title = (meta['title'] ?? source.replace(/\.md$/, '')).slice(0, 300);
-  const route = meta['route']?.slice(0, 300) ?? null;
+  // Named, not addressed: eleven articles sent people to screens that had moved (auditoría V-34).
+  const opens = asDestination(meta['opens']);
+  const route = opens ? destinationAddress(opens) : null;
   // `slug.en.md` is English, `slug.md` the default language; the front matter may say it too.
   const suffix = /\.([a-z]{2})\.md$/.exec(source)?.[1];
   const language = helpLanguageOf(meta['language'] ?? suffix ?? DEFAULT_HELP_LANGUAGE);
   const countries = (meta['countries'] ?? '')
     .split(',')
-    .map((code) => code.trim().toUpperCase())
-    .filter((code) => /^[A-Z]{2}$/.test(code))
+    .flatMap((code) => countryCodeOf(code) ?? [])
     .sort();
   const sections: Array<{ heading: string; text: string }> = [];
   let current = { heading: '', lines: [] as string[] };
@@ -220,9 +223,7 @@ export function chunkArticle(source: string, markdown: string): HelpChunk[] {
         content: piece,
         language,
         countries,
-        contentHash: createHash('sha256')
-          .update(`${title}\n${section.heading}\n${route ?? ''}\n${language}\n${countries.join(',')}\n${piece}`)
-          .digest('hex'),
+        contentHash: contentDigest(`${title}\n${section.heading}\n${route ?? ''}\n${language}\n${countries.join(',')}\n${piece}`),
       });
     }
   }

@@ -1,12 +1,10 @@
+import { CREDIT_NOTE_REASONS, CreditNoteReason, DEBIT_NOTE_REASONS, DebitNoteReason, EmissionKind, FiscalDocumentSide } from '@virtex/shared/types';
 import type { TaxpayerKindValue } from './identity';
 
 /**
  * The documents a market's authority defines for a sale, how each is numbered, and what may be done
  * with one once it is issued.
  */
-
-/** Which side of the ledger a document type belongs to. */
-export type FiscalDocumentSide = 'sales' | 'purchase' | 'either';
 
 /**
  * What a document type is for.
@@ -55,9 +53,6 @@ export interface FiscalDocumentTypeSpec {
  * an issued document follows from its purpose.
  */
 export type MarketFiscalDocumentType = Omit<FiscalDocumentTypeSpec, 'countryCode' | 'isCreditNote'>;
-
-/** Signed and transmitted to the authority, or numbered from an authorised range and printed. */
-export type EmissionKind = 'ELECTRONIC' | 'TRADITIONAL';
 
 /**
  * Where the fiscal number of a document comes from.
@@ -189,27 +184,30 @@ export interface MarketNumbering {
    */
   taxpayerTillReceiptType?: string;
   electronicTaxpayerTillReceiptType?: string;
+  /**
+   * Whether every till sale must carry the authority's receipt: where the law makes the receipt
+   * part of the sale, a till that cannot draw one (no range in force, no issuer identifier) refuses
+   * the sale and says why, instead of handing over a ticket that is no fiscal document (audit
+   * 2026-11-07, INV-02). Requires a till receipt type. Absent: the till hands its commercial ticket
+   * when no receipt can be drawn.
+   */
+  tillReceiptRequired?: boolean;
 }
 
 /**
- * Why a note modifies a document already issued, in the product's own terms.
- *
- * Every authority keeps its own catalogue for this — the DGII's `CodigoModificacion`, the SII's
- * código de referencia, SUNAT's catálogos 09 and 10, the DIAN's concepto de corrección — and no two
- * agree on the codes or on how finely they cut. The core stores the commercial fact, which is the
- * same everywhere; each market writes its authority's code for it (`MarketDocuments.adjustmentCodes`).
- * The invoice used to store the Dominican code itself, so a Chilean note carried a DGII number.
- *
- * A reason belongs to the kind of note it explains: a credit note reduces or reverses what was
- * invoiced, a debit note adds to it. `OTHER` carries both, with the words the issuer wrote.
+ * What a market asks of the till's receipt, read from its numbering: whether a sale may go without
+ * one, and the types each receipt is drawn as, the electronic one first — the order the till draws
+ * them in outside a contingency.
  */
-export const CREDIT_NOTE_REASONS = ['ANNULMENT', 'GOODS_RETURN', 'PRICE_REDUCTION', 'DETAIL_CORRECTION', 'OTHER'] as const;
+export interface TillReceiptPolicy {
+  /** No receipt, no sale (`MarketNumbering.tillReceiptRequired`). */
+  required: boolean;
+  /** The consumer's receipt (DO: E32, B02). Empty: the till hands out its commercial ticket. */
+  types: readonly string[];
+  /** The receipt that credits a buyer the tax (DO: E31, B01). Empty: the till takes no buyer identifier. */
+  taxpayerTypes: readonly string[];
+}
 
-/** Why a debit note adds to the document it modifies. */
-export const DEBIT_NOTE_REASONS = ['LATE_PAYMENT_INTEREST', 'ADDITIONAL_CHARGES', 'PRICE_INCREASE', 'PENALTY', 'OTHER'] as const;
-
-export type CreditNoteReason = (typeof CREDIT_NOTE_REASONS)[number];
-export type DebitNoteReason = (typeof DEBIT_NOTE_REASONS)[number];
 export type AdjustmentReason = CreditNoteReason | DebitNoteReason;
 
 /** Every canonical reason, each appearing once. */

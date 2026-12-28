@@ -2,9 +2,8 @@
   titleKey="contacts.customers.customers"
   subtitleKey="contacts.customers.manage_your_customer_database_history"
   [count]="customers().length"
-  [loading]="isLoading()"
+  [read]="customersRead"
   [empty]="customers().length === 0"
-  (reload)="loadCustomers()"
 >
   <a listActions routerLink="/contacts/customers/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -48,7 +47,7 @@
             <td>{{ customer.email || '—' }}</td>
             <td class="nowrap">{{ (customer.phone | vxPhone) || '—' }}</td>
             <td class="actions-column">
-              <div class="action-buttons">
+              <div class="row-actions">
                 <a
                   *appHasPermission="'accounting:view'"
                   [routerLink]="['/accounting/partner-ledger']"
@@ -59,7 +58,7 @@
                 >
                   <lucide-icon [img]="StatementIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <a
+                <a *appHasPermission="'customers:edit'"
                   [routerLink]="['/contacts/customers', customer.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'contacts.customers.edit' | translate"
@@ -67,9 +66,9 @@
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
                 @if (!customer.isFinalConsumer) {
-                  <button
+                  <button *appHasPermission="'customers:delete'"
                     type="button"
-                    class="icon-button delete"
+                    class="icon-button icon-button--danger"
                     [attr.aria-label]="'contacts.customers.delete' | translate"
                     (click)="deleteCustomer(customer)"
                   >

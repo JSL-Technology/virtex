@@ -9,15 +9,80 @@
     "en": "A product cannot be a component of its own bill of materials.",
     "pt": "Um produto não pode ser componente da sua própria lista de materiais."
   },
+  "manufacturing.bom_for_another_product": {
+    "es": "La lista de materiales es de otro producto: la orden debe usar una lista del producto que fabrica.",
+    "en": "The bill of materials belongs to another product: the order must use a bill of the product it makes.",
+    "pt": "A lista de materiais é de outro produto: a ordem deve usar uma lista do produto que fabrica."
+  },
+  "manufacturing.bom_has_no_components": {
+    "es": "La lista de materiales «{{name}}» no tiene componentes con cantidad: no hay nada que consumir.",
+    "en": "Bill of materials «{{name}}» has no components with a quantity: there is nothing to consume.",
+    "pt": "A lista de materiais «{{name}}» não tem componentes com quantidade: não há nada a consumir."
+  },
   "manufacturing.bom_in_use": {
     "es": "No se puede eliminar esta lista de materiales porque hay órdenes de producción basadas en ella ({{summary}}). Crea una versión nueva en lugar de borrarla.",
     "en": "This bill of materials cannot be deleted because production orders are based on it ({{summary}}). Create a new version instead of deleting it.",
     "pt": "Esta lista de materiais não pode ser excluída porque há ordens de produção baseadas nela ({{summary}}). Crie uma nova versão em vez de excluí-la."
   },
+  "manufacturing.bom_inactive": {
+    "es": "La lista de materiales «{{name}}» (versión {{version}}) está inactiva: usa una versión activa.",
+    "en": "Bill of materials «{{name}}» (version {{version}}) is inactive: use an active version.",
+    "pt": "A lista de materiais «{{name}}» (versão {{version}}) está inativa: use uma versão ativa."
+  },
+  "manufacturing.order_bom_ambiguous": {
+    "es": "El producto tiene {{count}} listas de materiales activas: indica en la orden cuál usar.",
+    "en": "The product has {{count}} active bills of materials: name on the order the one to use.",
+    "pt": "O produto tem {{count}} listas de materiais ativas: indique na ordem qual usar."
+  },
+  "manufacturing.order_closed": {
+    "es": "Esta orden está cerrada ({{status}}): ya no admite cambios.",
+    "en": "This order is closed ({{status}}): it no longer accepts changes.",
+    "pt": "Esta ordem está encerrada ({{status}}): não aceita mais alterações."
+  },
+  "manufacturing.order_has_no_bom": {
+    "es": "El producto no tiene una lista de materiales activa: crea una o indica en la orden cuál usar.",
+    "en": "The product has no active bill of materials: create one or name on the order the one to use.",
+    "pt": "O produto não tem uma lista de materiais ativa: crie uma ou indique na ordem qual usar."
+  },
+  "manufacturing.order_not_on_the_floor": {
+    "es": "Esta orden está {{status}}: solo se reporta producción, o se termina, en una orden liberada o en curso.",
+    "en": "This order is {{status}}: output is reported, and an order completed, only while it is released or in progress.",
+    "pt": "Esta ordem está {{status}}: só se registra produção, ou se conclui, numa ordem liberada ou em andamento."
+  },
+  "manufacturing.order_not_planned": {
+    "es": "Solo se libera una orden planificada; esta está {{status}}.",
+    "en": "Only a planned order can be released; this one is {{status}}.",
+    "pt": "Só uma ordem planejada pode ser liberada; esta está {{status}}."
+  },
+  "manufacturing.order_output_through_reports": {
+    "es": "La cantidad producida no se edita: se reporta la producción, que consume los componentes y da entrada al producto terminado.",
+    "en": "The quantity produced is not edited: output is reported, which issues the components and receives the finished good.",
+    "pt": "A quantidade produzida não é editada: registra-se a produção, que consome os componentes e dá entrada ao produto acabado."
+  },
+  "manufacturing.order_plan_fixed_once_released": {
+    "es": "Esta orden ya se liberó ({{status}}): su número, producto, lista de materiales y cantidad planificada quedan fijos. Solo se pueden cambiar las fechas.",
+    "en": "This order has been released ({{status}}): its number, product, bill of materials and planned quantity are fixed. Only the dates can change.",
+    "pt": "Esta ordem já foi liberada ({{status}}): o número, o produto, a lista de materiais e a quantidade planejada ficam fixos. Só as datas podem mudar."
+  },
   "manufacturing.order_started_cancel_instead": {
     "es": "Esta orden ya salió de planificación ({{status}}): puede tener consumos o producción registrados. Cancélala o termínala; solo una orden planificada, o cancelada sin producción, se elimina.",
     "en": "This order has left planning ({{status}}): it may have material issued or output reported. Cancel or complete it; only a planned order, or a cancelled one that produced nothing, can be deleted.",
     "pt": "Esta ordem já saiu do planejamento ({{status}}): pode ter consumos ou produção registrados. Cancele-a ou conclua-a; só uma ordem planejada, ou cancelada sem produção, pode ser excluída."
+  },
+  "manufacturing.order_status_through_transitions": {
+    "es": "El estado de una orden no se edita: cambia al liberarla, reportar producción, terminarla o cancelarla.",
+    "en": "An order’s status is not edited: it changes when the order is released, output is reported, or it is completed or cancelled.",
+    "pt": "O status de uma ordem não é editado: muda ao liberá-la, registrar produção, concluí-la ou cancelá-la."
+  },
+  "manufacturing.order_with_output_complete_instead": {
+    "es": "Esta orden ya reportó producción, que movió el inventario y se contabilizó: termínala, aunque sea por menos de lo planificado, en lugar de cancelarla.",
+    "en": "This order has reported output, which moved stock and was booked: complete it, even short of its plan, instead of cancelling it.",
+    "pt": "Esta ordem já registrou produção, que movimentou o estoque e foi contabilizada: conclua-a, mesmo abaixo do planejado, em vez de cancelá-la."
+  },
+  "manufacturing.order_without_output_cancel_instead": {
+    "es": "Esta orden no ha reportado producción: no hay nada que terminar. Reporta lo producido o cancélala.",
+    "en": "This order has reported no output: there is nothing to complete. Report what was produced or cancel it.",
+    "pt": "Esta ordem não registrou produção: não há nada a concluir. Registre o que foi produzido ou cancele-a."
   },
   "manufacturing.production_order_not_found": {
     "es": "No se encontró la orden de producción \"{{id}}\".",

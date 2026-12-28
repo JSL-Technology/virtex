@@ -1,34 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent, CertificateHolderKind, CounterpartyDeliveryStatusValue, FiscalSubmissionStatusValue, ReceivedAnswerVerdict } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { authorizing } from './step-up-actions';
 import type { FiscalRefusal } from './invoices';
-import type { ReceivedAnswerVerdict } from './accounts-payable';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
-
-/**
- * Where a document stands with its authority. One vocabulary for every market: the Dominican e-CF
- * had states of its own while six other regimes shared another set.
- *
- * `CONTINGENCY` is a document issued while the authority could not be reached — the sale happened
- * and the number is spent, so it is owed and retried. `ACCEPTED_WITH_OBSERVATIONS` is an
- * authority's own third verdict («Aceptado Condicional»): the document stands and the observations
- * are the taxpayer's to read. `UNKNOWN` is a document that may be at the authority and whose fate
- * nobody knows yet (a timeout, a lost answer): it is never resent blind — it is asked about, and
- * where the authority offers nothing to ask, a person reconciles it (audit 2026-12-13, H-02).
- * `WITHDRAWN` is a document the authority never received, annulled without being sent (QA-05).
- */
-export type FiscalSubmissionStatus =
-  | 'PENDING'
-  | 'NOT_CONFIGURED'
-  | 'SENT'
-  | 'CONTINGENCY'
-  | 'ACCEPTED'
-  | 'ACCEPTED_WITH_OBSERVATIONS'
-  | 'REJECTED'
-  | 'UNKNOWN'
-  | 'ERROR'
-  | 'WITHDRAWN';
 
 /**
  * A notice of this application's about a document (QA-25): a catalogue key and its data, with how
@@ -58,7 +35,7 @@ export interface FiscalSubmissionView {
   regime: string;
   fiscalNumber: string | null;
   documentType: string | null;
-  status: FiscalSubmissionStatus;
+  status: FiscalSubmissionStatusValue;
   documentKey: string | null;
   trackingId: string | null;
   verificationUrl: string | null;
@@ -98,7 +75,7 @@ export interface FiscalCertificateView {
   /** The identifier the certificate was issued to, without separators. */
   holderTaxId?: string | null;
   /** `company`: issued to the company's identifier. `person`: to a natural person's. */
-  holderKind?: 'company' | 'person' | null;
+  holderKind?: CertificateHolderKind | null;
   /** The name of that identifier in the regime's market: `RNC`, `Cédula`, `RFC`, `NIT`… */
   holderIdLabel?: string | null;
   /** The tax authority the certificate signs for: `DGII`, `SAT`, `DIAN`… */
@@ -111,16 +88,13 @@ export interface FiscalCertificateView {
   createdAt: string;
 }
 
-/** Where the delivery of a filed document to the buyer's electronic receptor stands (N-01). */
-export type CounterpartyDeliveryStatus = 'PENDING' | 'DELIVERED' | 'NOT_RECEIVED' | 'NOT_ELECTRONIC' | 'SKIPPED' | 'FAILED';
-
 export interface CounterpartyDeliveryView {
   id: string;
   submissionId: string;
   fiscalNumber: string;
   counterpartyTaxId: string | null;
   counterpartyName: string | null;
-  status: CounterpartyDeliveryStatus;
+  status: CounterpartyDeliveryStatusValue;
   endpointHost: string | null;
   reasonCode: string | null;
   acknowledgementVerified: boolean | null;
@@ -166,8 +140,11 @@ export class EinvoicingService {
     return this.http.post<FiscalCertificateView>(`${this.baseUrl}/certificates`, form);
   }
 
-  deactivateCertificate(id: string): Observable<{ success: boolean }> {
-    return this.http.delete<{ success: boolean }>(`${this.baseUrl}/certificates/${id}`);
+  deactivateCertificate(certificate: Pick<FiscalCertificateView, 'id' | 'alias'>, consent: Consent<'deactivate_certificate'>): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(
+      `${this.baseUrl}/certificates/${certificate.id}`,
+      authorizing('deactivate_certificate', { certificate: certificate.alias }),
+    );
   }
 
   // ── Per-invoice e-CF ──────────────────────────────────────────────────────
@@ -184,7 +161,7 @@ export class EinvoicingService {
   }
 
   /** Transmit it now, or ask the authority again about one already sent. */
-  submitInvoice(invoiceId: string): Observable<FiscalSubmissionView> {
+  submitInvoice(invoiceId: string, consent: Consent<'submit_fiscal_document'>): Observable<FiscalSubmissionView> {
     return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/invoices/${invoiceId}/submit`, {});
   }
 
@@ -192,13 +169,13 @@ export class EinvoicingService {
    * A person authorizes resending a document of unknown fate (H-02). Requires a fresh step-up
    * (`RECONCILE_FISCAL_DOCUMENT`) and a reason, which is kept as evidence.
    */
-  authorizeRetransmission(submissionId: string, reason: string): Observable<FiscalSubmissionView> {
-    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason });
+  authorizeRetransmission(submissionId: string, consent: Consent<'authorize_retransmission'>): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authorize-retransmission`, { reason: consent.reason });
   }
 
   /** A person records the handle the authority gave the document; it is confirmed with the authority at once. */
-  recordAuthorityHandle(submissionId: string, trackingId: string, reason: string): Observable<FiscalSubmissionView> {
-    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason });
+  recordAuthorityHandle(submissionId: string, trackingId: string, consent: Consent<'record_authority_handle'>): Observable<FiscalSubmissionView> {
+    return this.http.post<FiscalSubmissionView>(`${this.baseUrl}/regime/submissions/${submissionId}/authority-handle`, { trackingId, reason: consent.reason });
   }
 
   /** The same, from the fiscal-settings screen, where a submission is known by its own id. */

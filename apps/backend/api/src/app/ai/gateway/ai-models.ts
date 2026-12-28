@@ -22,19 +22,13 @@ export type AiFeature =
 export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 export interface AiRoute {
-  /** The env var naming the model; see `config/env.validation.ts` for its default. */
+  /** The variable naming the model; its default is declared with it (`config/variables/ai.variables.ts`). */
   readonly modelSetting: 'AI_MODEL_VISION' | 'AI_MODEL_NARRATIVE' | 'AI_MODEL_DEEP_ANALYSIS' | 'AI_MODEL_COPILOT' | 'AI_MODEL_LIGHT';
   readonly effort: AiEffort;
   readonly maxTokens: number;
   /** Plan credits one call consumes; see `SaasResource.AI_CREDITS`. */
   readonly credits: number;
 }
-
-/** A route setting left unset uses another's model (the one the feature used before it had its own). */
-export const MODEL_SETTING_FALLBACK: Readonly<Partial<Record<AiRoute['modelSetting'], AiRoute['modelSetting']>>> = {
-  AI_MODEL_COPILOT: 'AI_MODEL_VISION',
-  AI_MODEL_LIGHT: 'AI_MODEL_NARRATIVE',
-};
 
 export const AI_ROUTES: Readonly<Record<AiFeature, AiRoute>> = {
   // Reading a label in a photo is extraction, but a mis-read barcode or brand is a wrong catalogue

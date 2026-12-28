@@ -4,6 +4,16 @@
     "en": "The document is password-protected and cannot be checked. Remove the password and upload it again.",
     "pt": "O documento está protegido por senha e não pode ser verificado. Remova a senha e envie-o novamente."
   },
+  "storage.content_infected": {
+    "es": "El archivo «{{name}}» contiene software malicioso y no se admite. Revísalo con un antivirus antes de volver a enviarlo.",
+    "en": "The file “{{name}}” contains malicious software and is not accepted. Check it with an antivirus before sending it again.",
+    "pt": "O arquivo “{{name}}” contém software malicioso e não é aceito. Verifique-o com um antivírus antes de enviá-lo novamente."
+  },
+  "storage.content_unscannable": {
+    "es": "El archivo «{{name}}» es demasiado grande o complejo para revisarlo completo en busca de software malicioso y no se admite. Prueba con una versión más sencilla o más pequeña.",
+    "en": "The file “{{name}}” is too large or complex to be checked whole for malicious software and is not accepted. Try a simpler or smaller version of it.",
+    "pt": "O arquivo “{{name}}” é grande ou complexo demais para ser verificado por inteiro em busca de software malicioso e não é aceito. Tente uma versão mais simples ou menor."
+  },
   "storage.content_not_allowed": {
     "es": "Aquí no se admite este tipo de archivo. Formatos admitidos: {{allowed}}.",
     "en": "This type of file is not accepted here. Accepted formats: {{allowed}}.",
@@ -33,11 +43,6 @@
     "es": "El enlace a este archivo caducó. Vuelve a abrir la página para obtener uno nuevo.",
     "en": "The link to this file has expired. Open the page again to get a new one.",
     "pt": "O link para este arquivo expirou. Abra a página novamente para obter um novo."
-  },
-  "storage.temporarily_unavailable": {
-    "es": "No se pudo leer el archivo en este momento. Inténtalo de nuevo en unos minutos.",
-    "en": "The file could not be read right now. Try again in a few minutes.",
-    "pt": "Não foi possível ler o arquivo agora. Tente novamente em alguns minutos."
   },
   "storage.upload_empty_file": {
     "es": "El archivo «{{name}}» está vacío.",

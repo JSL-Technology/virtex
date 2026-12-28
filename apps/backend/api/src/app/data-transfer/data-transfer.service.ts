@@ -1,12 +1,14 @@
 import { csvLine, defuse } from '../common/files/csv';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { zonedDate } from '@virtex/shared/formats';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import * as ExcelJS from 'exceljs';
 import * as Papa from 'papaparse';
 import { Repository } from 'typeorm';
+import { ColumnMappingSource, DataTransferFormat, DataTransferKind, DataTransferMode, DataTransferStatus, type Permission } from '@virtex/shared/types';
 import {
   DataTransferColumn,
   DataTransferContext,
@@ -23,14 +25,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { describeValidationError, flatten } from '../i18n/validation-messages';
 import { AuthenticatedUser } from '../security/principal';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
-import {
-  DataTransferKind,
-  DataTransferProblem,
-  DataTransferRun,
-  DataTransferStatus,
-} from './entities/data-transfer-run.entity';
-
-export type DataTransferFormat = 'csv' | 'xlsx';
+import { DataTransferProblem, DataTransferRun } from './entities/data-transfer-run.entity';
 
 export interface DataTransferFile {
   fileName: string;
@@ -194,7 +189,7 @@ export class DataTransferService {
     if (!headers.length) throw new BadRequestError('data_transfer.file_has_no_rows');
     const sample = rows.slice(0, 5);
     const mapping = deterministicMapping(headers, dataset.columns);
-    let source: 'template' | 'headers' | 'ai' = Object.values(mapping).every(Boolean) ? 'template' : 'headers';
+    let source: ColumnMappingSource = Object.values(mapping).every(Boolean) ? 'template' : 'headers';
 
     const unmatched = headers.filter((header) => !mapping[header]);
     const free = dataset.columns.map((column) => column.key).filter((key) => !Object.values(mapping).includes(key));
@@ -281,7 +276,7 @@ export class DataTransferService {
     user: AuthenticatedUser,
     datasetId: string,
     file: InspectedFile<'dataImport'>,
-    mode: 'validate' | 'commit',
+    mode: DataTransferMode,
     mapping?: ColumnMapping | null,
   ): Promise<ImportReport> {
     const dataset = this.require(datasetId);
@@ -471,7 +466,7 @@ export class DataTransferService {
     return dataset;
   }
 
-  private holds(user: AuthenticatedUser, permission: string): boolean {
+  private holds(user: AuthenticatedUser, permission: Permission): boolean {
     return hasPermission(user.permissions ?? [], [permission]);
   }
 
@@ -629,7 +624,7 @@ export class DataTransferService {
 
 function formatCell(value: unknown, timeZone?: string): string {
   if (value === null || value === undefined) return '';
-  if (value instanceof Date) return timeZone ? fiscalDate(timeZone, value) : value.toISOString().slice(0, 10);
+  if (value instanceof Date) return zonedDate(timeZone ?? 'UTC', value);
   if (typeof value === 'object') {
     // A localized name (`{ es, en }`) exports in the first language it has.
     const values = Object.values(value as Record<string, unknown>).filter((v) => typeof v === 'string');
@@ -641,7 +636,7 @@ function formatCell(value: unknown, timeZone?: string): string {
 function cellText(cell: ExcelJS.Cell): string {
   const value = cell.value;
   if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return zonedDate('UTC', value);
   if (typeof value === 'object') {
     if ('text' in value && typeof value.text === 'string') return value.text;
     if ('result' in value && value.result !== undefined) return String(value.result);

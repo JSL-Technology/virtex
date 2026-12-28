@@ -19,14 +19,7 @@ import { Role } from '../../../roles/entities/role.entity';
 import { Passkey } from '../passkey.entity';
 import { UserSecurity } from '../user-security.entity';
 import type { LanguageCode, RegionalFormat } from '@virtex/shared/types';
-
-export enum UserStatus {
-  PENDING = 'PENDING',
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-  ARCHIVED = 'ARCHIVED',
-  BLOCKED = 'BLOCKED',
-}
+import { UserStatus } from '@virtex/shared/types';
 
 @Entity({ name: 'users' })
 // A person's photo is under `avatars/` — their own `avatars/<id>/` for every upload since keys were kept.
@@ -79,9 +72,6 @@ export class User {
     default: UserStatus.ACTIVE,
   })
   status: UserStatus;
-
-  @Column({ name: 'is_online', default: false })
-  isOnline: boolean;
 
   @Column({ name: 'last_activity', type: 'timestamptz', nullable: true })
   lastActivity?: Date;

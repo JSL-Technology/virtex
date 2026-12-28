@@ -1,0 +1,4 @@
+Test Suites: 283 passed, 283 total
+Tests:       1801 passed, 1801 total
+Snapshots:   0 total
+Time:        113.775 s

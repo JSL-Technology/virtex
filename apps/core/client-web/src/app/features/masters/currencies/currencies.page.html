@@ -1,10 +1,8 @@
 <vx-list-shell
   titleKey="masters.currencies.currencies"
   [count]="currencies().length"
-  [loading]="loading()"
-  [error]="error()"
-  [empty]="!loading() && !error() && currencies().length === 0"
-  (reload)="load()"
+  [read]="currenciesRead"
+  [empty]="!currenciesRead.loading() && currencies().length === 0"
 >
   <!-- Everyone who sees currencies sees the rates they convert at; managing currencies is not needed. -->
   <a listActions routerLink="/masters/currencies/exchange-rates" class="secondary-button">{{ 'currencies.rates.title' | translate }}</a>
@@ -16,7 +14,7 @@
   }
 
   @if (creating()) {
-    <div listCreate class="inline-row card">
+    <div listCreate class="inline-row">
       <label class="field">
         <span>{{ 'masters.currencies.code' | translate }}</span>
         <input
@@ -57,10 +55,7 @@
     </div>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'masters.currencies.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'masters.currencies.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="masters.currencies.empty_title" descriptionKey="masters.currencies.empty_help" />
 
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">

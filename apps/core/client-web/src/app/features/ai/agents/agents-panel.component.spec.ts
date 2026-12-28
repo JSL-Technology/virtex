@@ -5,21 +5,24 @@ import { AiAgentsPanelComponent } from './agents-panel.component';
 import { AgentsApiService } from './agents.service';
 import { NotificationService } from '../../../core/services/notification';
 import { AuthService } from '../../../core/services/auth';
+import { DialogService } from '../../../core/services/dialog.service';
+import { agreedTo, answering } from '../../../../testing/consequences';
 
 describe('AiAgentsPanelComponent', () => {
   let fixture: ComponentFixture<AiAgentsPanelComponent>;
   let api: Record<string, jest.Mock>;
+  const dialog = answering();
 
   beforeEach(async () => {
     api = {
       replenishmentSettings: jest.fn().mockReturnValue(of({ enabled: false, warehouseIds: [], submitForApproval: false, maxOrderAmount: null })),
       updateReplenishment: jest.fn((changes) => of({ enabled: false, warehouseIds: [], submitForApproval: false, maxOrderAmount: null, ...changes })),
-      runReplenishment: jest.fn().mockReturnValue(of({ runId: 'r', orders: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', link: '/purchasing/orders/po/edit', state: 'DRAFT' }] })),
+      runReplenishment: jest.fn().mockReturnValue(of({ runId: 'r', orders: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', destination: { type: 'purchase_order', id: 'po' }, state: 'DRAFT' }] })),
       runs: jest.fn().mockReturnValue(
         of([
           {
             id: 'r', agent: 'replenishment', trigger: 'SCHEDULED', status: 'SUCCEEDED', summary: { orders: 1 },
-            proposals: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', link: '/purchasing/orders/po/edit', state: 'DRAFT' }],
+            proposals: [{ kind: 'purchase_order', id: 'po', label: 'OC-1', destination: { type: 'purchase_order', id: 'po' }, state: 'DRAFT' }],
             notes: [{ key: 'no_supplier', params: { count: 1, products: 'Aceite' } }], startedAt: '2026-10-18T07:13:00Z', finishedAt: '2026-10-18T07:13:05Z',
           },
         ]),
@@ -32,8 +35,9 @@ describe('AiAgentsPanelComponent', () => {
       providers: [
         provideRouter([]),
         { provide: AgentsApiService, useValue: api },
+        { provide: DialogService, useValue: dialog },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasFeature: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasModule: () => true, hasFeature: () => true } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AiAgentsPanelComponent);
@@ -57,9 +61,13 @@ describe('AiAgentsPanelComponent', () => {
     expect(api['updateReplenishment']).toHaveBeenLastCalledWith({ maxOrderAmount: null });
   });
 
-  it('runs on request and reloads the log', () => {
-    fixture.componentInstance.runNow();
-    expect(api['runReplenishment']).toHaveBeenCalled();
+  it('runs on request, once it has said what the run will do, and reloads the log', async () => {
+    dialog.confirm.mockResolvedValueOnce(false);
+    await fixture.componentInstance.runNow();
+    expect(api['runReplenishment']).not.toHaveBeenCalled();
+
+    await fixture.componentInstance.runNow();
+    expect(api['runReplenishment']).toHaveBeenCalledWith(agreedTo('run_replenishment'));
     expect(api['runs']).toHaveBeenCalledTimes(2);
   });
 });
@@ -78,7 +86,7 @@ describe('AiAgentsPanelComponent on a plan without agents', () => {
         provideRouter([]),
         { provide: AgentsApiService, useValue: api },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: () => true, hasFeature: () => false } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of([]), hasPermissions: () => true, hasModule: () => true, hasFeature: () => false } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(AiAgentsPanelComponent);

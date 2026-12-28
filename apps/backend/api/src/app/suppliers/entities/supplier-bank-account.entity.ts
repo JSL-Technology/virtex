@@ -9,13 +9,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { SupplierBankAccountType } from '@virtex/shared/types';
+import { sealedColumn } from '../../common/security/sealed-columns';
 import { Supplier } from './supplier.entity';
-
-export enum SupplierBankAccountType {
-  CHECKING = 'CHECKING',
-  SAVINGS = 'SAVINGS',
-}
 
 /**
  * Where a supplier is paid (audit 2026-11-07, CMP-17). Without it no electronic payment could be
@@ -56,7 +52,7 @@ export class SupplierBankAccount {
   accountType: SupplierBankAccountType;
 
   /** Encrypted at rest; not selected unless a payment needs it. */
-  @Column({ name: 'account_number', type: 'text', select: false, transformer: encryptedColumnTransformer })
+  @Column({ name: 'account_number', type: 'text', select: false, transformer: sealedColumn })
   accountNumber: string;
 
   @Column({ name: 'account_last4', type: 'varchar', length: 4 })

@@ -8,17 +8,12 @@
   </button>
 </ng-template>
 
-<div class="content-card">
-  @if (loading()) {
-    <!-- El aro giratorio de aquí era uno de los dieciséis «gira 360 grados» escritos a mano. -->
-    <div class="state-slot">
-      <vx-spinner size="lg" withLabel labelKey="settings.subsidiaries.loading_subsidiaries" />
-    </div>
-  } @else if (loadError(); as message) {
-    <div class="state-slot" role="alert">
-      <p>{{ message }}</p>
-      <button type="button" class="secondary-button" (click)="loadSubsidiaries()">{{ 'common.retry' | translate }}</button>
-    </div>
+<div class="s-page">
+<div class="card">
+  @if (subsidiariesRead.loading()) {
+    <vx-spinner class="subsidiaries__wait" size="lg" withLabel labelKey="settings.subsidiaries.loading_subsidiaries" />
+  } @else if (subsidiariesRead.error(); as message) {
+    <vx-error-state [detail]="message" (retry)="subsidiariesRead.load()" />
   } @else if (subsidiaries().length === 0) {
     <vx-empty-state
       [icon]="BuildingIcon"
@@ -29,28 +24,26 @@
         {{ 'settings.subsidiaries.create_first_subsidiary' | translate }}
       </button>
     </vx-empty-state>
-  }
-
-  @if (!loading() && !loadError() && subsidiaries().length > 0) {
-  <div class="subsidiaries-list">
+  } @else {
+  <ul class="subsidiaries">
     @for (sub of subsidiaries(); track sub.subsidiary.id) {
-    <div class="subsidiary-item">
-      <div class="item-icon">
+    <li class="subsidiary">
+      <div class="subsidiary__icon" aria-hidden="true">
         <lucide-icon [img]="BuildingIcon" size="24"></lucide-icon>
       </div>
-      <div class="item-details">
-        <h4>{{ sub.subsidiary.legalName }}</h4>
-        <div class="meta-info">
-          <span class="meta-item">
-            <span class="label">{{ 'settings.subsidiaries.id_fiscal' | translate }}</span> {{ sub.subsidiary.taxId }}
+      <div class="subsidiary__what">
+        <h2 class="card__title">{{ sub.subsidiary.legalName }}</h2>
+        <p class="subsidiary__facts">
+          <span>
+            <span class="text-tertiary">{{ 'settings.subsidiaries.id_fiscal' | translate }}</span> {{ sub.subsidiary.taxId }}
           </span>
-          <span class="meta-item">
-            <span class="label">{{ 'settings.subsidiaries.country' | translate }}</span> {{ sub.subsidiary.country | vxCountryName }}
+          <span>
+            <span class="text-tertiary">{{ 'settings.subsidiaries.country' | translate }}</span> {{ sub.subsidiary.country | vxCountryName }}
           </span>
-        </div>
+        </p>
       </div>
-      <div class="item-ownership">
-        <span class="ownership-badge">{{ 'settings.subsidiaries.ownership_ownership' | translate: { ownership: sub.ownership } }}</span>
+      <div class="subsidiary__share">
+        <vx-badge tone="accent">{{ 'settings.subsidiaries.ownership_ownership' | translate: { ownership: sub.ownership } }}</vx-badge>
         @if (sub.controlEndedOn) {
           <vx-badge tone="neutral" size="sm">{{ 'settings.subsidiaries.control_ended_on' | translate: { date: (sub.controlEndedOn | vxDate: 'date' : true) } }}</vx-badge>
         } @else if (!sub.acquisitionDate) {
@@ -62,10 +55,11 @@
           <span>{{ 'settings.subsidiaries.edit' | translate }}</span>
         </button>
       </div>
-    </div>
+    </li>
     }
-  </div>
+  </ul>
   }
+</div>
 </div>
 
 <!--
@@ -81,7 +75,7 @@
     (dismissed)="closeModal()"
   >
     <form id="subsidiary-form" [formGroup]="createForm" (ngSubmit)="onSubmit()">
-      <div class="modal-body">
+      <div class="form-body">
         <div class="form-field">
            <label for="legalname">{{ 'settings.subsidiaries.legal_name' | translate }} *</label>
           <input id="legalname" type="text" formControlName="legalName" maxlength="255" [placeholder]="'settings.subsidiaries.ej_virtex_latam' | translate">
@@ -145,8 +139,8 @@
 @if (editing(); as link) {
   <vx-dialog size="md" titleKey="settings.subsidiaries.edit_title" [busy]="savingEdit()" (dismissed)="closeEdit()">
     <form id="subsidiary-edit-form" [formGroup]="editForm" (ngSubmit)="saveEdit()">
-      <div class="modal-body">
-        <p class="edit-lead">{{ link.subsidiary.legalName }}</p>
+      <div class="form-body">
+        <p class="form-section-title">{{ link.subsidiary.legalName }}</p>
 
         <div class="form-field">
           <label for="edit-ownership">{{ 'settings.subsidiaries.ownership_percentage' | translate }} *</label>
@@ -170,10 +164,7 @@
           <vx-select
             inputId="edit-investment"
             formControlName="investmentAccountId"
-            [search]="searchInvestmentAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
           />
           <small class="field-hint">{{ 'settings.subsidiaries.investment_account_hint' | translate }}</small>
         </div>
@@ -203,8 +194,8 @@
 @if (linking()) {
   <vx-dialog size="md" titleKey="settings.subsidiaries.link_title" [busy]="savingLink()" (dismissed)="closeLink()">
     <form id="subsidiary-link-form" [formGroup]="linkForm" (ngSubmit)="saveLink()">
-      <div class="modal-body">
-        <p class="field-hint">{{ 'settings.subsidiaries.link_hint' | translate }}</p>
+      <div class="form-body">
+        <p class="section-note">{{ 'settings.subsidiaries.link_hint' | translate }}</p>
         <div class="form-field">
           <label for="link-org">{{ 'settings.subsidiaries.link_company' | translate }} *</label>
           <select id="link-org" formControlName="organizationId">
@@ -214,7 +205,7 @@
             }
           </select>
           @if (linkCandidates().length === 0) {
-            <small class="field-hint">{{ 'settings.subsidiaries.link_no_candidates' | translate }}</small>
+            <small class="field-hint">{{ 'settings.subsidiaries.link_no_candidates' | vxNone }}</small>
           }
         </div>
         <div class="form-field">
@@ -236,10 +227,7 @@
           <vx-select
             inputId="link-investment"
             formControlName="investmentAccountId"
-            [search]="searchInvestmentAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
           />
         </div>
       </div>

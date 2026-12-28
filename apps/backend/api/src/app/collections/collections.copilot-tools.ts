@@ -1,10 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { COLLECTION_ACTIONS, CollectionAction, MESSAGE_TONES, MessageTone } from '@virtex/shared/types';
 import { CopilotToolRegistry, capped, opt, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
-import { MESSAGE_TONES, MessageTone } from '../invoices/dto/compose-invoice-message.dto';
 import { CollectionsService } from './collections.service';
-import { WORKLIST_ACTIONS } from './dto/collections.dto';
-import { CollectionAction } from './collection-priority';
 
 /**
  * Collections as copilot tools: the ranked worklist to read, and a reminder to draft. The draft is
@@ -33,7 +31,7 @@ export class CollectionsCopilotTools implements OnModuleInit {
         permissions: [PERMISSIONS.COLLECTIONS_VIEW, PERMISSIONS.ACCOUNTS_RECEIVABLE_VIEW],
         inputSchema: s.object({
           customer_id: s.nullable(s.string('Only this customer')),
-          action: s.nullable(s.enum(WORKLIST_ACTIONS, 'Only invoices with this suggested action')),
+          action: s.nullable(s.enum(COLLECTION_ACTIONS, 'Only invoices with this suggested action')),
           limit: s.nullable(s.integer('1-30, default 15')),
         }),
         run: async (ctx, input) => {
@@ -111,7 +109,7 @@ export class CollectionsCopilotTools implements OnModuleInit {
           const { message } = await this.collections.composeReminder(ctx.organizationId, { id: ctx.user.id }, invoice.id, tone);
           const draft = await this.collections.saveDraft(ctx.organizationId, ctx.user.id, invoice.id, { tone, message });
           // The draft opens in the worklist, where the person reviews and sends it.
-          return { id: draft.id, entityType: 'collection_draft', link: `/collections?draft=${draft.id}`, label: invoice.fiscalNumber ?? invoice.invoiceNumber };
+          return { id: draft.id, entityType: 'collection_draft', label: invoice.fiscalNumber ?? invoice.invoiceNumber };
         },
       },
     );

@@ -5,7 +5,7 @@
   </div>
 
 
-  <div class="form-grid">
+  <div class="step-fields">
     <div class="full-width">
       <app-auth-input
         formControlName="companyName"
@@ -26,7 +26,7 @@
         </div>
         <select id="industry" formControlName="industry" class="custom-select">
           <option value="" disabled selected>{{ 'register.select_your_industry' | translate }}</option>
-          <option *ngFor="let ind of industries" [value]="ind.id">{{ ind.label | translate }}</option>
+          <option *ngFor="let ind of industries" [value]="ind">{{ 'register.industries.' + ind | translate }}</option>
         </select>
         <div class="select-chevron">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -50,7 +50,7 @@
         </div>
         <select id="companySize" formControlName="companySize" class="custom-select">
           <option value="" disabled selected>{{ 'register.select_number_employees' | translate }}</option>
-          <option *ngFor="let size of companySizes" [value]="size.id">{{ size.label }}</option>
+          <option *ngFor="let size of companySizes" [value]="size">{{ size }}</option>
         </select>
         <div class="select-chevron">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>

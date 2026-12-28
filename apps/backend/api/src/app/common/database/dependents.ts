@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { isIdentifier } from '@virtex/shared/formats';
 import { ConflictError } from '../../i18n/localized.exception';
 
 /**
@@ -20,10 +21,8 @@ export interface DependentCount {
   count: number;
 }
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 function quote(identifier: string): string {
-  if (!IDENTIFIER.test(identifier)) {
+  if (!isIdentifier(identifier)) {
     // Identifiers come from code, never from a request; this is a guard against a typo turning
     // into SQL, not an input-validation path.
     throw new Error(`Invalid SQL identifier: ${identifier}`);

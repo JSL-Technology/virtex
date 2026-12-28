@@ -4,6 +4,7 @@ import type {
   CounterpartyVerdictValue,
   DrawnSequence,
   FiscalDocumentTypeSpec,
+  TillReceiptPolicy,
   MarketGratuitousTransfer,
 } from '../contracts';
 import { CREDIT_NOTE_ONLY, VOID } from '../kit/documents';
@@ -161,6 +162,22 @@ export function counterpartyVerdictCodeFor(
 ): string | null {
   if (!verdict) return null;
   return marketFor(countryCode).documents.counterpartyVerdictCodes?.[verdict] ?? null;
+}
+
+/**
+ * What the market asks of a till's receipt (`MarketNumbering.tillReceiptRequired`), and the types
+ * each receipt is drawn as, the electronic one first. A market whose till hands out no receipt
+ * requires none.
+ */
+export function tillReceiptPolicyOf(countryCode: string | null | undefined): TillReceiptPolicy {
+  const numbering = marketFor(countryCode).documents.numbering;
+  const declared = (...types: Array<string | undefined>) => types.filter((type): type is string => Boolean(type));
+  const types = declared(numbering.electronicTillReceiptType, numbering.tillReceiptType);
+  return {
+    required: numbering.tillReceiptRequired === true && types.length > 0,
+    types,
+    taxpayerTypes: declared(numbering.electronicTaxpayerTillReceiptType, numbering.taxpayerTillReceiptType),
+  };
 }
 
 /** The authority's name, for messages: the market's own (`fiscalAuthority`), or the code itself. */

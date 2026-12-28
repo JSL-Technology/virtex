@@ -1,4 +1,9 @@
 {
+  "suppliers.blocked": {
+    "es": "El proveedor {{supplier}} está bloqueado: no se le pide ni se le compra, y no se le registran facturas ni pagos. Motivo: {{reason}}",
+    "en": "Supplier {{supplier}} is blocked: nothing is ordered or bought from it, and no bills or payments are recorded for it. Reason: {{reason}}",
+    "pt": "O fornecedor {{supplier}} está bloqueado: nada é pedido nem comprado dele, e não se registram faturas nem pagamentos. Motivo: {{reason}}"
+  },
   "suppliers.delete_blocked": {
     "es": "No se puede eliminar el proveedor porque tiene documentos asociados ({{summary}}). Desactívalo para que no aparezca en compras nuevas.",
     "en": "The supplier cannot be deleted because it has related documents ({{summary}}). Deactivate it so it no longer appears in new purchases.",

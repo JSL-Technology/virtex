@@ -34,6 +34,11 @@
     "en": "Password-protected",
     "pt": "Protegido por senha"
   },
+  "inbound_mail.attachment_reason.infected": {
+    "es": "Contiene software malicioso",
+    "en": "Contains malicious software",
+    "pt": "Contém software malicioso"
+  },
   "inbound_mail.attachment_reason.macros": {
     "es": "Contiene macros",
     "en": "Contains macros",
@@ -69,6 +74,11 @@
     "en": "Damaged or unreadable image",
     "pt": "Imagem danificada ou ilegível"
   },
+  "inbound_mail.attachment_reason.unscannable": {
+    "es": "Demasiado complejo para revisarlo",
+    "en": "Too complex to check",
+    "pt": "Complexo demais para verificar"
+  },
   "inbound_mail.attachment_unavailable": {
     "es": "No se pudo abrir el adjunto.",
     "en": "The attachment could not be opened.",
@@ -92,7 +102,7 @@
   "inbound_mail.bill_reason.document_number": {
     "es": "Número de documento a revisar",
     "en": "Document number to check",
-    "pt": "Número de documento a rever"
+    "pt": "Número de documento a revisar"
   },
   "inbound_mail.bill_reason.no_total": {
     "es": "Falta fecha o total",
@@ -182,7 +192,7 @@
   "inbound_mail.mailboxes_help": {
     "es": "Direcciones a las que tus proveedores y clientes pueden escribir. Lo que llega se convierte en borradores que una persona aprueba; nada se contabiliza ni se envía solo.",
     "en": "Addresses your suppliers and customers can write to. What arrives becomes drafts for a person to review; nothing is posted or sent on its own.",
-    "pt": "Endereços para onde os seus fornecedores e clientes podem escrever. O que chega torna-se rascunhos para uma pessoa rever; nada é contabilizado nem enviado sozinho."
+    "pt": "Endereços para onde os seus fornecedores e clientes podem escrever. O que chega torna-se rascunhos para uma pessoa revisar; nada é contabilizado nem enviado sozinho."
   },
   "inbound_mail.mailboxes_title": {
     "es": "Correo entrante",
@@ -208,6 +218,11 @@
     "es": "El correo no parece un pedido.",
     "en": "The e-mail does not look like an order.",
     "pt": "O e-mail não parece uma encomenda."
+  },
+  "inbound_mail.not_archived": {
+    "es": "El mensaje ya no está archivado.",
+    "en": "The message is no longer archived.",
+    "pt": "A mensagem já não está arquivada."
   },
   "inbound_mail.not_configured": {
     "es": "Esta instalación todavía no tiene un dominio de correo entrante configurado.",
@@ -247,7 +262,7 @@
   "inbound_mail.processing_failed": {
     "es": "No se pudo procesar el mensaje. Puedes reintentarlo.",
     "en": "The message could not be processed. You can retry it.",
-    "pt": "Não foi possível processar a mensagem. Pode tentar novamente."
+    "pt": "Não foi possível processar a mensagem. Você pode tentar novamente."
   },
   "inbound_mail.purpose.bills": {
     "es": "Facturas de proveedor",
@@ -287,22 +302,12 @@
   "inbound_mail.review": {
     "es": "Revisar",
     "en": "Review",
-    "pt": "Rever"
+    "pt": "Revisar"
   },
   "inbound_mail.rotate": {
     "es": "Cambiar dirección",
     "en": "Change address",
     "pt": "Mudar endereço"
-  },
-  "inbound_mail.rotate_message": {
-    "es": "La dirección actual dejará de funcionar de inmediato. Tendrás que avisar la nueva a quienes te escriben.",
-    "en": "The current address will stop working at once. You will have to give the new one to whoever writes to you.",
-    "pt": "O endereço atual deixará de funcionar de imediato. Terá de dar o novo a quem lhe escreve."
-  },
-  "inbound_mail.rotate_title": {
-    "es": "¿Cambiar la dirección?",
-    "en": "Change the address?",
-    "pt": "Mudar o endereço?"
   },
   "inbound_mail.save_failed": {
     "es": "No se pudo guardar.",
@@ -332,7 +337,7 @@
   "inbound_mail.status.needs_review": {
     "es": "Por revisar",
     "en": "To review",
-    "pt": "Por rever"
+    "pt": "A revisar"
   },
   "inbound_mail.status.processed": {
     "es": "Listo",
@@ -342,7 +347,7 @@
   "inbound_mail.status.processing": {
     "es": "Procesando",
     "en": "Processing",
-    "pt": "A processar"
+    "pt": "Processando"
   },
   "inbound_mail.status.received": {
     "es": "Recibido",
@@ -354,9 +359,19 @@
     "en": "Rejected",
     "pt": "Rejeitado"
   },
+  "inbound_mail.still_processing": {
+    "es": "El mensaje se está leyendo ahora mismo. Vuelve a intentarlo en un momento.",
+    "en": "The message is being read right now. Try again in a moment.",
+    "pt": "A mensagem está sendo lida neste momento. Tente novamente em instantes."
+  },
   "inbound_mail.unknown_purpose": {
     "es": "Buzón desconocido.",
     "en": "Unknown mailbox.",
     "pt": "Caixa de correio desconhecida."
+  },
+  "inbound_mail.archive_failed": {
+    "es": "No se pudo archivar el mensaje. Sigue en el buzón.",
+    "en": "The message could not be archived. It is still in the inbox.",
+    "pt": "Não foi possível arquivar a mensagem. Ela continua na caixa de entrada."
   }
 }

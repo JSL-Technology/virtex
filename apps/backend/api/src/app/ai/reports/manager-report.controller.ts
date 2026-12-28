@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { IsOptional, Matches } from 'class-validator';
+import { IsOptional } from 'class-validator';
 import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
@@ -13,11 +13,12 @@ import { currentLanguage } from '../../i18n/request-locale';
 import { ReportsService } from './reports.service';
 import { AI_RATE_LIMIT, TenantRateLimit, TenantRateLimitGuard } from '../../shared/rate-limit/tenant-rate-limit.guard';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { IsIsoMonth } from '../../common/validators/formats';
 
 export class ManagerReportRequestDto {
   /** `YYYY-MM`; when left out, the last month that has ended in the company's calendar. */
   @IsOptional()
-  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'validation.constraints.matches' })
+  @IsIsoMonth()
   period?: string;
 }
 

@@ -1,22 +1,23 @@
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { provisionTenantRoles } from '../roles/tenant-roles.provisioning';
+import { holdsAll, isAdministrator, loadMemberAccess } from '../roles/contracts/member-access.contract';
+import { PERMISSIONS } from '../shared/permissions';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import type { OrganizationCreatedEvent } from '../accounting/handlers/organization-provisioning.handler';
+import { isUuid } from '@virtex/shared/formats';
+import { TaxpayerKind } from '@virtex/shared/types';
 import { Organization } from './entities/organization.entity';
 import { OrganizationSubsidiary } from './entities/organization-subsidiary.entity';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { CreateSubsidiaryDto, LinkSubsidiaryDto, UpdateSubsidiaryDto } from './dto/create-subsidiary.dto';
-import { AccountSegmentsService } from '../chart-of-accounts/account-segments.service';
+import { AccountCodeStructure } from '../contracts/accounting/account-code-structure.contract';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { LocalizationProvisioningPort } from '../localization/localization-provisioning.port';
 import { MembershipService } from './services/membership.service';
 import {
-  TaxpayerKind,
   canonicalizeTaxId,
-  coaSegmentsFor,
   fiscalAuthorityOf,
   fiscalIdentifierLabel,
   knownMarket,
@@ -42,11 +43,10 @@ export class OrganizationsService {
     private readonly organizationRepository: Repository<Organization>,
     @InjectRepository(OrganizationSubsidiary)
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
-    private readonly accountSegmentsService: AccountSegmentsService,
+    private readonly accountCodes: AccountCodeStructure,
     private readonly saasService: SaasService,
     private readonly localizationService: LocalizationProvisioningPort,
     private readonly membershipService: MembershipService,
-    private readonly eventEmitter: EventEmitter2,
     private readonly controlPlane: ControlPlaneService,
     private readonly subscriptions: SubscriptionsService,
   ) {}
@@ -191,14 +191,8 @@ export class OrganizationsService {
     });
     if (!link) throw new NotFoundError('organizations.subsidiary_not_found');
 
-    if (dto.investmentAccountId) {
-      // Raw, because the chart of accounts belongs to accounting; its column is camel-cased.
-      const rows: { isPostable: boolean }[] = await this.subsidiaryRepository.manager.query(
-        `SELECT "isPostable" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`,
-        [dto.investmentAccountId, parentOrganizationId],
-      );
-      if (!rows.length) throw new BadRequestError('organizations.subsidiary_investment_account_not_parent');
-      if (!rows[0].isPostable) throw new BadRequestError('organizations.subsidiary_investment_account_not_postable');
+    if (dto.investmentAccountId !== link.investmentAccountId) {
+      await assertAccountServes(this.subsidiaryRepository.manager, parentOrganizationId, dto.investmentAccountId, 'investment');
     }
 
     if (dto.ownership !== undefined) link.ownership = dto.ownership;
@@ -238,19 +232,12 @@ export class OrganizationsService {
       const target = await manager.findOne(Organization, { where: { id: targetId }, select: ['id', 'legalName'] });
       if (!target) throw new NotFoundError('organizations.subsidiary_not_found');
 
-      // Administrator of the company being linked, not just a member of it.
-      const [authority] = await manager.query(
-        `SELECT EXISTS (
-           SELECT 1 FROM user_organizations uo
-             JOIN user_roles ur ON ur.user_id = uo.user_id
-             JOIN roles r ON r.id = ur.role_id AND r.organization_id = uo.organization_id
-            WHERE uo.user_id = $1 AND uo.organization_id = $2 AND uo.suspended_at IS NULL
-              AND (r.name = 'ADMINISTRATOR' OR '*' = ANY(string_to_array(coalesce(r.permissions, ''), ',')))
-         ) AS ok`,
-        [actorUserId, targetId],
-      );
+      // Administrator of the company being linked, not just a member of it — and of its settings,
+      // which is what the route asks of them in the company that takes it.
+      const access = await loadMemberAccess(manager, targetId, actorUserId);
+      const administers = isAdministrator(access.permissions) && holdsAll(access, [PERMISSIONS.SETTINGS_EDIT_COMPANY]);
       // Not found rather than forbidden: whether a company exists is not something to confirm.
-      if (!authority?.ok) throw new NotFoundError('organizations.subsidiary_not_found');
+      if (!administers) throw new NotFoundError('organizations.subsidiary_not_found');
 
       // Serialise structure changes so two links cannot together close a cycle.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('organization_subsidiaries'))`);
@@ -275,14 +262,7 @@ export class OrganizationsService {
       }
       if (controlled) throw new ConflictError('organizations.subsidiary_controlled_by_another_parent');
 
-      if (dto.investmentAccountId) {
-        const rows: { isPostable: boolean }[] = await manager.query(
-          `SELECT "isPostable" FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2`,
-          [dto.investmentAccountId, parentOrganizationId],
-        );
-        if (!rows.length) throw new BadRequestError('organizations.subsidiary_investment_account_not_parent');
-        if (!rows[0].isPostable) throw new BadRequestError('organizations.subsidiary_investment_account_not_postable');
-      }
+      await assertAccountServes(manager, parentOrganizationId, dto.investmentAccountId, 'investment');
 
       await this.saasService.enforceLimit(manager, parentOrganizationId, SaasResource.SUBSIDIARIES);
 
@@ -423,14 +403,13 @@ export class OrganizationsService {
    *
    * The structure is derived from the country — `coaSegmentsFor` is declared beside the country's
    * chart-of-accounts template — rather than from a fixed 1-2-2-3 default that no template could
-   * satisfy. See `AccountSegmentsService.initializeDefault`.
+   * satisfy. See `AccountCodeStructure`.
+   *
+   * It runs inside the caller's transaction, which is also the one that gives the company its
+   * chart of accounts, its taxes and its administrator: a company without books cannot post
+   * anything, so it exists with all of it or not at all.
    */
-  async create(
-    createOrganizationDto: Partial<Organization>,
-    manager?: EntityManager,
-  ): Promise<Organization> {
-    const segments = coaSegmentsFor(createOrganizationDto.country ?? '');
-
+  async create(createOrganizationDto: Partial<Organization>, manager: EntityManager): Promise<Organization> {
     // The column defaulted to 'UTC' and nothing ever wrote it, so every tenant in every market
     // looked like it kept books in UTC — and every fiscal timestamp was produced accordingly. Santo
     // Domingo is four hours behind it: a sale made at 20:30 was dated the following day. The zone
@@ -443,41 +422,23 @@ export class OrganizationsService {
           : organizationTimeZone({ country: createOrganizationDto.country ?? null }),
     };
 
-    const save = async (m: EntityManager): Promise<Organization> => {
-      // El identificador de la URL se asigna AQUÍ, que es el único sitio que crea empresas. La
-      // columna es NOT NULL, así que un camino que lo olvidara fallaría en la base en vez de
-      // crear una empresa sin enlace — y eso es exactamente lo que pasó al añadir la columna: el
-      // alta de desarrollo se rompió al instante, que es la forma correcta de fallar.
-      const org = m.create(Organization, {
-        ...attributes,
-        slug: attributes.slug ?? (await this.nextSlug(m, attributes)),
-      });
-      const savedOrg = await m.save(org);
-      // Desde aquí la transacción actúa COMO la empresa que acaba de crear. Sin esto, todo lo que
-      // se escribe a continuación —los segmentos del catálogo, y después el catálogo entero y los
-      // impuestos— lo rechazan las políticas de aislamiento: son filas de un inquilino que no
-      // existía cuando la petición empezó, así que no había contexto que heredar. El alta fallaba
-      // con «new row violates row-level security policy», que es la respuesta correcta a escribir
-      // sin contexto y la razón por la que hay que darlo explícitamente.
-      await stampTenantOnTransaction(m, savedOrg.id);
-      await this.accountSegmentsService.initializeDefault(savedOrg.id, m, segments);
-      return savedOrg;
-    };
-
-    const savedOrg = manager
-      ? await save(manager)
-      : await this.organizationRepository.manager.transaction(save);
-
-    // Post-commit: modules that need to set up per-org state (bookkeeping, locale defaults)
-    // listen to this event instead of being called directly from here. The provisioning is
-    // non-transactional by design — if it fails the org still exists and can be re-provisioned
-    // from the settings screen.
-    const event: OrganizationCreatedEvent = {
-      organizationId: savedOrg.id,
-      country: savedOrg.country ?? '',
-    };
-    this.eventEmitter.emit('organization.created', event);
-
+    // El identificador de la URL se asigna AQUÍ, que es el único sitio que crea empresas. La
+    // columna es NOT NULL, así que un camino que lo olvidara fallaría en la base en vez de
+    // crear una empresa sin enlace — y eso es exactamente lo que pasó al añadir la columna: el
+    // alta de desarrollo se rompió al instante, que es la forma correcta de fallar.
+    const org = manager.create(Organization, {
+      ...attributes,
+      slug: attributes.slug ?? (await this.nextSlug(manager, attributes)),
+    });
+    const savedOrg = await manager.save(org);
+    // Desde aquí la transacción actúa COMO la empresa que acaba de crear. Sin esto, todo lo que
+    // se escribe a continuación —los segmentos del catálogo, y después el catálogo entero y los
+    // impuestos— lo rechazan las políticas de aislamiento: son filas de un inquilino que no
+    // existía cuando la petición empezó, así que no había contexto que heredar. El alta fallaba
+    // con «new row violates row-level security policy», que es la respuesta correcta a escribir
+    // sin contexto y la razón por la que hay que darlo explícitamente.
+    await stampTenantOnTransaction(manager, savedOrg.id);
+    await this.accountCodes.establish(savedOrg.id, savedOrg.country ?? '', manager);
     return savedOrg;
   }
 
@@ -516,8 +477,7 @@ export class OrganizationsService {
    * «no tienes acceso»; esa distinción revelaría qué empresas hay en el producto.
    */
   async findIdByRef(ref: string): Promise<string | null> {
-    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const where = UUID.test(ref) ? { id: ref } : { slug: ref };
+    const where = isUuid(ref) ? { id: ref } : { slug: ref };
     const found = await this.organizationRepository.findOne({ where, select: { id: true } });
     return found?.id ?? null;
   }

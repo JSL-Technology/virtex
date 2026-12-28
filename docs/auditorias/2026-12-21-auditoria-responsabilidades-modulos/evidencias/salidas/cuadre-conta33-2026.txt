@@ -1,0 +1,14 @@
+estados de asientos: Pending Approval MANUAL 3 | Posted MANUAL 158 | Posted CLOSING_ENTRY 1 | Posted OPENING_BALANCE 1 | Posted SYSTEM_GENERATED 20 | Posted AUDIT_ADJUSTMENT 1 | Modified MANUAL 2 | Modified SYSTEM_GENERATED 1
+asientos descuadrados en la base: 0
+balanza: 19 cuentas, 0 distintas de la base
+cuadra  activo: API 1,818,345.00 · base 1,818,345.00
+cuadra  pasivo: API 821,601.00 · base 821,601.00
+cuadra  resultado (estado de resultados): API -926,256.00 · base -926,256.00
+DIFIERE resultado con TODOS los asientos del año: API -926,256.00 · base -1,003,256.00 · diferencia 77,000.00
+resultado del ejercicio en el balance: -1,003,256.00
+cuadra  mayor 1110: API 48,000.00 · base 48,000.00
+cuadra  mayor 1120: API 1,486,745.00 · base 1,486,745.00 · la respuesta trae 100 de 169 líneas
+cuadra  mayor 1130: API 63,600.00 · base 63,600.00
+cuadra  mayor 2110: API 18,000.00 · base 18,000.00
+variación de caja y bancos en la base 1,534,745.00 · API {"inicio":0,"fin":1534745,"sin":77000}
+facturas de clientes pendientes según documentos: 13600.00

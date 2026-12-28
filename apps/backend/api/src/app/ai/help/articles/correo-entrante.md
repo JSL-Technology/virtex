@@ -1,6 +1,6 @@
 ---
 title: Facturas y pedidos que llegan por correo
-route: /settings/integrations
+opens: settings_integrations
 ---
 
 ## Las direcciones

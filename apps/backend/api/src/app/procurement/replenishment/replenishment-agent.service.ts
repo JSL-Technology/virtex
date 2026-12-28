@@ -3,6 +3,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import type { AgentRunStatus, AgentRunTrigger } from '@virtex/shared/types';
 import { AgentProposal, AgentRunLogPort } from '../../contracts/ai/agent-runs.contract';
 import { ReorderSuggestionRegistry } from '../../contracts/ai/reorder-suggestions.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
@@ -72,9 +73,7 @@ export class ReplenishmentAgentService {
   @Cron('13 7 * * *')
   @ExclusiveJob()
   async daily(): Promise<void> {
-    // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
-    const runKey = new Date().toISOString().slice(0, 10);
-    await this.lock.runOnce('replenishment-agent', runKey, async () => {
+    await this.lock.runDaily('replenishment-agent', async () => {
       await forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -88,7 +87,7 @@ export class ReplenishmentAgentService {
     });
   }
 
-  async run(organizationId: string, userId: string | null, trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW'): Promise<ReplenishmentRunResult> {
+  async run(organizationId: string, userId: string | null, trigger: AgentRunTrigger): Promise<ReplenishmentRunResult> {
     const startedAt = new Date();
     const settings = await this.settings(organizationId);
     const proposals: AgentProposal[] = [];
@@ -126,6 +125,7 @@ export class ReplenishmentAgentService {
           },
           organizationId,
           userId,
+          { carriedOver: true },
         );
         let state = 'DRAFT';
         if (settings.submitForApproval && planned.withinLimit) {
@@ -134,7 +134,7 @@ export class ReplenishmentAgentService {
         } else if (settings.submitForApproval) {
           notes.push({ key: 'over_limit', params: { number: order.number, amount: planned.amount, limit: settings.maxOrderAmount } });
         }
-        proposals.push({ kind: 'purchase_order', id: order.id, label: order.number, link: `/purchasing/orders/${order.id}/edit`, state });
+        proposals.push({ kind: 'purchase_order', id: order.id, label: order.number, state });
       }
       const noSupplier = plan.skipped.filter((item) => item.reason === 'no_supplier');
       if (noSupplier.length) {
@@ -163,9 +163,9 @@ export class ReplenishmentAgentService {
   private async record(
     organizationId: string,
     userId: string | null,
-    trigger: 'SCHEDULED' | 'MANUAL' | 'WORKFLOW',
+    trigger: AgentRunTrigger,
     startedAt: Date,
-    status: 'SUCCEEDED' | 'FAILED' | 'NOTHING_TO_DO',
+    status: AgentRunStatus,
     summary: Record<string, number>,
     proposals: AgentProposal[],
     notes: Array<{ key: string; params?: Record<string, unknown> }>,

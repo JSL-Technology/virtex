@@ -1,9 +1,6 @@
-@use '../../../../assets/styles/list-page' as list;
 @use '../../../../assets/styles/design-system' as ds;
 
 :host {
-  @include list.list-page;
-
   //  Filtro de estado. Va en la barra del armazón, junto a la búsqueda, porque
   //  ambos hacen lo mismo —reducir el conjunto— y separarlos obliga a buscarlos
   //  en dos sitios.
@@ -25,8 +22,6 @@
     }
   }
 
-  //  Un vencimiento pasado en una factura por cobrar se lee antes que la fecha.
-  .text-danger { color: var(--error-text); font-weight: var(--font-semibold); }
   .font-semibold { font-weight: var(--font-semibold); }
 
   //  The fiscal number lines up digit for digit, so a series reads at a glance.
@@ -45,7 +40,7 @@
 .row-action {
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
-  color: var(--primary);
+  color: var(--accent-text);
   text-decoration: none;
   padding: 4px 8px;
   border-radius: var(--radius-sm, 6px);

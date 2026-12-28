@@ -1,0 +1,552 @@
+{
+ "telefono_390": [
+  {
+   "ruta": "/overview",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 47,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/invoices",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 53,
+   "fuera_de_la_ventana": 30,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/contacts/customers",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 49,
+   "fuera_de_la_ventana": 30,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/inventory/products",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 55,
+   "fuera_de_la_ventana": 34,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 95,
+   "fuera_de_la_ventana": 76,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/accounting/reconciliation",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 39,
+   "fuera_de_la_ventana": 22,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/accounting/treasury",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 40,
+   "fuera_de_la_ventana": 22,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/purchasing/orders",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 50,
+   "fuera_de_la_ventana": 36,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/documents",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 32,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "/approvals",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 34,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras 1",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "#settings/users",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 84,
+   "fuera_de_la_ventana": 25,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  },
+  {
+   "ruta": "#settings/company",
+   "ancho": 390,
+   "desborde_de_pagina": 0,
+   "controles": 49,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 390
+  }
+ ],
+ "reflujo_320": [
+  {
+   "ruta": "/overview",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 47,
+   "fuera_de_la_ventana": 26,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/invoices",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 53,
+   "fuera_de_la_ventana": 32,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/contacts/customers",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 49,
+   "fuera_de_la_ventana": 32,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/inventory/products",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 55,
+   "fuera_de_la_ventana": 36,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 95,
+   "fuera_de_la_ventana": 78,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/accounting/reconciliation",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 39,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/accounting/treasury",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 40,
+   "fuera_de_la_ventana": 24,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/purchasing/orders",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 50,
+   "fuera_de_la_ventana": 38,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/documents",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 32,
+   "fuera_de_la_ventana": 26,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "/approvals",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 34,
+   "fuera_de_la_ventana": 26,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras 1",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "#settings/users",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 84,
+   "fuera_de_la_ventana": 28,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  },
+  {
+   "ruta": "#settings/company",
+   "ancho": 320,
+   "desborde_de_pagina": 0,
+   "controles": 49,
+   "fuera_de_la_ventana": 26,
+   "ejemplos": [
+    "Mi trabajo",
+    "Ventas",
+    "Compras",
+    "Inventario",
+    "Tesorería",
+    "Contabilidad"
+   ],
+   "ancho_del_contenido": 320
+  }
+ ],
+ "oscuro": [
+  {
+   "ruta": "/overview",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/invoices",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/contacts/customers",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/inventory/products",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/journal-entries",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/reconciliation",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/accounting/treasury",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/purchasing/orders",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "/documents",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 0,
+   "ejemplos": []
+  },
+  {
+   "ruta": "/approvals",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "#settings/users",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active.menu-item[aria-current=\"page\"] > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  },
+  {
+   "ruta": "#settings/company",
+   "fondo": "rgb(20, 20, 20)",
+   "fallos_de_contraste": 1,
+   "ejemplos": [
+    {
+     "en": ".active > .label[_ngcontent-ng-c1240219949=\"\"]",
+     "fgColor": "#6a47e8",
+     "bgColor": "#32303e",
+     "contrastRatio": 2.26,
+     "expectedContrastRatio": "4.5:1"
+    }
+   ]
+  }
+ ]
+}

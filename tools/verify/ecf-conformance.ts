@@ -29,14 +29,14 @@ import {
 } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-validator.service';
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
+import { environmentWith } from '../../apps/backend/api/src/app/config/testing/environment';
 import { CertificateVaultService } from '../../apps/backend/api/src/app/einvoicing/services/certificate-vault.service';
 import {
   municipalityCode,
   provinceCode,
-  paymentFormCode,
   unitOfMeasureCode,
 } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-catalogues';
-import { PaymentMethod } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
+import { ECF_PAYMENT_FORMS } from '@virtex/shared/ecf';
 import { DgiiEventXmlBuilder } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-schema-validator.service';
 import { dayFirstTimestamp, fiscalDate, organizationTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
@@ -55,9 +55,11 @@ function baseContext(): EcfBuildContext {
     fechaVencimientoSecuencia: '31-12-2027',
     tipoIngresos: '01',
     tipoPago: '1',
-    formasPago: [{ forma: paymentFormCode(PaymentMethod.CASH), monto: 3540 }],
+    formasPago: [{ forma: ECF_PAYMENT_FORMS.CASH, monto: 3540 }],
     fechaEmision: '31-08-2026',
     fechaHoraFirma: '31-08-2026 10:15:00',
+    // Ley 253-12, in force on the date of the document.
+    itbis: { general: 0.18, reduced: 0.16 },
     emisor: {
       rnc: '131190316',
       razonSocial: 'Sonda Comercial SRL',
@@ -95,8 +97,7 @@ async function main(): Promise<void> {
   const builder = new EcfXmlBuilderService();
   const validator = new EcfValidatorService();
   // ITBIS rates in force (Ley 253-12), as statutory_tax_rates returns them for a 2026 date.
-  const DO_ITBIS = [0.18, 0.16, 0];
-  const signer = new EcfSignerService();
+    const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();
 
   const ctx = baseContext();
@@ -149,29 +150,29 @@ async function main(): Promise<void> {
 
   // ── Validation ──────────────────────────────────────────────────────────────
   check('un comprobante completo pasa la validación previa',
-    validator.validate(ctx, montoTotal, DO_ITBIS).length === 0,
-    validator.validate(ctx, montoTotal, DO_ITBIS).map((i) => i.field).join(','));
+    validator.validate(ctx, montoTotal).length === 0,
+    validator.validate(ctx, montoTotal).map((i) => i.field).join(','));
 
   const noExpiry = { ...baseContext(), fechaVencimientoSecuencia: undefined };
   check('se rechaza un comprobante sin vencimiento de secuencia',
-    validator.validate(noExpiry, montoTotal, DO_ITBIS).some((i) => i.field === 'FechaVencimientoSecuencia'));
+    validator.validate(noExpiry, montoTotal).some((i) => i.field === 'FechaVencimientoSecuencia'));
 
   const noBuyer = { ...baseContext(), comprador: undefined };
   check('se rechaza un crédito fiscal sin comprador identificado',
-    validator.validate(noBuyer, montoTotal, DO_ITBIS).some((i) => i.field === 'RNCComprador'));
+    validator.validate(noBuyer, montoTotal).some((i) => i.field === 'RNCComprador'));
 
   const bigConsumo = { ...baseContext(), tipoECF: '32', eNCF: 'E320000000001', comprador: undefined };
   check('se exige identificar al comprador en consumo sobre el umbral',
-    validator.validate(bigConsumo, 300_000, DO_ITBIS).some((i) => i.field === 'RNCComprador'));
+    validator.validate(bigConsumo, 300_000).some((i) => i.field === 'RNCComprador'));
 
   const mismatchedPayment = baseContext();
   mismatchedPayment.formasPago = [{ forma: '01', monto: 1 }];
   check('se rechaza un desglose de pago que no suma el total',
-    validator.validate(mismatchedPayment, montoTotal, DO_ITBIS).some((i) => i.field === 'TablaFormasPago'));
+    validator.validate(mismatchedPayment, montoTotal).some((i) => i.field === 'TablaFormasPago'));
 
   const creditNote = { ...baseContext(), tipoECF: '34', eNCF: 'E340000000001' };
   check('se exige la referencia al comprobante modificado en una nota',
-    validator.validate(creditNote, montoTotal, DO_ITBIS).some((i) => i.field === 'InformacionReferencia'));
+    validator.validate(creditNote, montoTotal).some((i) => i.field === 'InformacionReferencia'));
 
   // ── Foreign currency ────────────────────────────────────────────────────────
   const foreign = baseContext();
@@ -184,9 +185,7 @@ async function main(): Promise<void> {
   // ── Signature ───────────────────────────────────────────────────────────────
   {
     const { pfx, password, certPem } = makeTestCertificate();
-    const vault = new CertificateVaultService({
-      get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
-    } as never);
+    const vault = new CertificateVaultService(environmentWith({ SIGNING_CERT_ENCRYPTION_KEY: 'clave-de-prueba-para-certificados' }));
 
     check('el certificado sobrevive el cifrado en reposo', (await vault.decrypt(await vault.encrypt(pfx))).equals(pfx));
 

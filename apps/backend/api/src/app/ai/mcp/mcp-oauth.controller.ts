@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
@@ -11,9 +11,10 @@ import { HasPermission } from '../../security/decorators/permissions.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
-import { ForbiddenError } from '../../i18n/localized.exception';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception';
+import { PERMISSIONS } from '../../shared/permissions';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
+import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { AuthorizeParams, McpOAuthService, OAuthError } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
@@ -40,8 +41,9 @@ export class McpConsentDto implements AuthorizeParams {
 export class McpOAuthController {
   constructor(
     private readonly oauth: McpOAuthService,
+    private readonly links: FrontendUrlService,
     private readonly entitlements: EntitlementsPort,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   private fail(reply: FastifyReply, error: unknown) {
@@ -80,16 +82,16 @@ export class McpOAuthController {
       return this.fail(reply, error);
     }
     const params = new URLSearchParams(Object.entries(query).filter(([, value]) => typeof value === 'string') as Array<[string, string]>);
-    return reply.redirect(`${this.oauth.frontendUrl()}/oauth/consent?${params.toString()}`, 302);
+    return reply.redirect(this.links.agentConsent(params), 302);
   }
 
   @Get('consent')
   @ApiBearerAuth()
-  @HasPermission(AI_PERMISSIONS.AI_COPILOT_USE)
+  @HasPermission(PERMISSIONS.AI_COPILOT_USE)
   @ApiOperation({ summary: 'What an MCP agent asks for, to show the person before they decide.' })
   async consentInfo(@Query() query: AuthorizeParams) {
     const { client, scopes, redirectUri } = await this.oauth.validateAuthorize(query).catch((error) => {
-      throw error instanceof OAuthError ? new ForbiddenError('ai.mcp.invalid_request') : error;
+      throw error instanceof OAuthError ? new BadRequestError('ai.mcp.invalid_request') : error;
     });
     return { clientName: client.name, redirectHost: new URL(redirectUri).host, scopes };
   }
@@ -97,17 +99,17 @@ export class McpOAuthController {
   @Post('consent')
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @HasPermission(AI_PERMISSIONS.AI_COPILOT_USE)
+  @HasPermission(PERMISSIONS.AI_COPILOT_USE)
   @ApiOperation({ summary: "The person's answer: where to send their browser back to the agent." })
   async consent(@CurrentUser() user: AuthenticatedUser, @Body() dto: McpConsentDto, @Req() request: FastifyRequest) {
     try {
       await this.oauth.validateAuthorize(dto);
     } catch (error) {
-      throw error instanceof OAuthError ? new ForbiddenError('ai.mcp.invalid_request') : error;
+      throw error instanceof OAuthError ? new BadRequestError('ai.mcp.invalid_request') : error;
     }
     const iss = publicOrigin(this.config, request);
     if (!dto.approve) return { redirect: this.oauth.redirectWith(dto.redirect_uri, { error: 'access_denied', state: dto.state, iss }) };
-    if (!hasPermission(user.permissions ?? [], [AI_PERMISSIONS.AI_COPILOT_USE]) || !(await this.entitlements.checkFeature(user.organizationId, 'ai_assistant'))) {
+    if (!hasPermission(user.permissions ?? [], [PERMISSIONS.AI_COPILOT_USE]) || !(await this.entitlements.checkFeature(user.organizationId, 'ai_assistant'))) {
       throw new ForbiddenError('auth.you_do_not_have_permission_perform');
     }
     const code = await this.oauth.issueCode(dto, user.id, user.organizationId);
@@ -144,7 +146,7 @@ export class McpOAuthController {
 
   @Get('grants')
   @ApiBearerAuth()
-  @HasPermission(AI_PERMISSIONS.AI_COPILOT_USE)
+  @HasPermission(PERMISSIONS.AI_COPILOT_USE)
   @ApiOperation({ summary: 'The agents this person has connected in this company.' })
   grants(@CurrentUser() user: AuthenticatedUser) {
     return this.oauth.grants(user.id, user.organizationId);
@@ -153,7 +155,7 @@ export class McpOAuthController {
   @Delete('grants/:id')
   @ApiBearerAuth()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @HasPermission(AI_PERMISSIONS.AI_COPILOT_USE)
+  @HasPermission(PERMISSIONS.AI_COPILOT_USE)
   @ApiOperation({ summary: 'Disconnect an agent: its tokens stop working at once.' })
   async revokeGrant(@CurrentUser() user: AuthenticatedUser, @Param('id', UuidParamPipe) id: string) {
     await this.oauth.revokeGrant(user.id, user.organizationId, id);

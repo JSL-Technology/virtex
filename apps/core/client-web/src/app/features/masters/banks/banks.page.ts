@@ -7,12 +7,14 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { Bank, ReferenceBanksStatus, TreasuryService } from '../../../core/api/treasury.service';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The tenant's bank catalogue: the institutions it deals with.
@@ -35,7 +37,7 @@ import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 @Component({
   selector: 'app-banks-page',
   standalone: true,
-  imports: [CountryNamePipe, ...VX_SORT, RouterLink, HasPermissionDirective, CanOpenDirective, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent, ...FORMAT_PIPES],
+  imports: [VxEmptyStateComponent, CountryNamePipe, ...VX_SORT, RouterLink, HasPermissionDirective, CanOpenDirective, LucideAngularModule, TranslateModule, ListShellComponent, VxBadgeComponent, ...FORMAT_PIPES],
   templateUrl: './banks.page.html',
   styleUrls: ['./banks.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,19 +45,22 @@ import { CountryNamePipe } from '../../../shared/pipes/country-name.pipe';
 export class BanksPage implements OnInit {
   private readonly treasury = inject(TreasuryService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly countryNames = inject(CountryNamesService);
 
   protected readonly PlusCircleIcon = PlusCircle;
   protected readonly DeleteIcon = Trash2;
   protected readonly ImportIcon = Landmark;
 
-  readonly banks = signal<Bank[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly banksRead = refreshable(() => this.treasury.listBanks(), { failed: 'masters.banks.load_failed' });
+  readonly banks = computed<Bank[]>(() => this.banksRead.value() ?? []);
   readonly busy = signal(false);
+  protected readonly referenceRead = refreshable(() => this.treasury.referenceBanks());
   /** What the official list for the company's country would add; null until known or when absent. */
-  readonly reference = signal<ReferenceBanksStatus | null>(null);
+  readonly reference = computed<ReferenceBanksStatus | null>(() => {
+    const status = this.referenceRead.value();
+    return status === undefined ? null : status.available > 0 ? status : null;
+  });
   readonly importing = signal(false);
   /** «República Dominicana», in the reader's language. */
   readonly referenceCountry = computed(() => this.countryNames.nameOf(this.reference()?.country));
@@ -69,27 +74,8 @@ export class BanksPage implements OnInit {
   }
 
   load(): void {
-    this.loadReference();
-    this.loading.set(true);
-    this.error.set(null);
-    this.treasury.listBanks().subscribe({
-      next: (banks) => {
-        this.banks.set(banks);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(error, 'masters.banks.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  /** Whether there is an official list to import from; a failure only hides the offer. */
-  loadReference(): void {
-    this.treasury.referenceBanks().subscribe({
-      next: (status) => this.reference.set(status.available > 0 ? status : null),
-      error: () => this.reference.set(null),
-    });
+    this.referenceRead.load();
+    this.banksRead.load();
   }
 
   importReference(): void {
@@ -117,16 +103,10 @@ export class BanksPage implements OnInit {
 
   /** Refused by the server while an account is held there — the message says to deactivate. */
   async remove(bank: Bank): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'masters.banks.delete_title',
-      message: 'masters.banks.delete_message',
-      messageParams: { name: bank.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_bank', { name: bank.name });
+    if (!consent) return;
     this.busy.set(true);
-    this.treasury.removeBank(bank.id).subscribe({
+    this.treasury.removeBank(bank.id, consent).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess('masters.banks.deleted', { name: bank.name });

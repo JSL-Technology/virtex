@@ -11,6 +11,7 @@ import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import { DgiiCounterpartyDeliveryService, MAX_DELIVERY_ATTEMPTS } from './dgii-counterparty-delivery.service';
 import { DirectoryUnavailableError } from './dgii-directory.service';
 import { CounterpartyServiceError } from './dgii-counterparty-client';
+import { environmentWith } from '../../../config/testing/environment';
 
 const ISSUER = '130862346';
 const BUYER = '131246753';
@@ -58,7 +59,7 @@ describeWithDb('delivery of an accepted e-CF to the buyer, against the real sche
       { deliver } as never,
       { verify: () => true } as never,
       { validate: async () => [] } as never,
-      { get: () => undefined } as never,
+      environmentWith(),
     );
     jest.spyOn(service as unknown as { certificate: () => Promise<unknown> }, 'certificate').mockResolvedValue({});
   });

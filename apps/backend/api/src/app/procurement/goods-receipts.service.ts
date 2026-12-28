@@ -1,9 +1,12 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { MovedLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { DataSource } from 'typeorm';
-import { GoodsReceiptStatus, PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
-import { PurchaseOrder, PurchaseOrderStatus } from './entities/purchase-order.entity';
+import { GoodsReceiptStatus, PurchaseOrderStatus } from '@virtex/shared/types';
+import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
+import { PurchaseOrder } from './entities/purchase-order.entity';
 import { PurchaseOrderLine } from './entities/purchase-order-line.entity';
 import { CreateGoodsReceiptDto, GoodsReceiptQueryDto, ReturnGoodsDto, VoidGoodsReceiptDto } from './dto/goods-receipt.dto';
 import { PurchaseReturn, PurchaseReturnLine } from './entities/purchase-return.entity';
@@ -12,12 +15,10 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 import { GoodsReceiptPort } from '../inventory/contracts/goods-receipt.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { applyBranchScope, assertDocumentInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { organizationToday, organizationDays } from '../organizations/contracts/fiscal-today.contract';
+import { exceedsQuantity, quantityLeft, roundAmount, roundQuantity } from '../common/money';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
-const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 export interface Paged<T> {
   items: T[];
@@ -56,6 +57,8 @@ export interface GoodsReceiptLineView {
   stocked: boolean;
   /** Units of this line already sent back to the supplier (CMP-15). */
   returnedQuantity?: number;
+  /** The lots or serial numbers it brought in, in stock units (V4); absent for an untracked product. */
+  lots?: MovedLot[];
   ordered: number | null;
   receivedOnOrder: number | null;
   billedOnOrder: number | null;
@@ -100,7 +103,7 @@ export class GoodsReceiptsService {
     private readonly dataSource: DataSource,
     private readonly orders: PurchaseOrdersService,
     private readonly inventory: GoodsReceiptPort,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /** Record a delivery against an order and answer with the receipt it became. */
@@ -110,7 +113,7 @@ export class GoodsReceiptsService {
     await this.orders.findOne(orderId, organizationId, actorUserId);
     const { receipt } = await this.orders.receiveDocument(orderId, delivery, organizationId, actorUserId);
     const view = await this.findOne(receipt.id, organizationId);
-    this.events?.emit(BUSINESS_EVENTS.GOODS_RECEIPT_CREATED, {
+    announce(this.events, BUSINESS_EVENTS.GOODS_RECEIPT_CREATED, {
       organizationId,
       actorUserId,
       receiptId: view.id,
@@ -140,8 +143,9 @@ export class GoodsReceiptsService {
     if (query.orderId) qb.andWhere('receipt.orderId = :orderId', { orderId: query.orderId });
     if (query.warehouseId) qb.andWhere('receipt.warehouseId = :warehouseId', { warehouseId: query.warehouseId });
     if (query.status) qb.andWhere('receipt.status = :status', { status: query.status });
-    if (query.from) qb.andWhere('receipt.receivedAt >= :from', { from: `${query.from.slice(0, 10)}T00:00:00.000Z` });
-    if (query.to) qb.andWhere(`receipt.receivedAt < CAST(:to AS date) + 1`, { to: query.to.slice(0, 10) });
+    const { start, end } = await organizationDays(this.dataSource.manager, organizationId, query);
+    if (start) qb.andWhere('receipt.receivedAt >= :start', { start });
+    if (end) qb.andWhere('receipt.receivedAt < :end', { end });
     if (actorUserId || query.branchId) {
       const scope = await loadBranchScope(this.dataSource.manager, organizationId, actorUserId ?? null);
       applyBranchScope(qb, 'receipt', scope, query.branchId);
@@ -266,12 +270,11 @@ export class GoodsReceiptsService {
       const byId = new Map(order.lines.map((line) => [line.id, line]));
 
       // What is still in from this receipt: a return already sent part of it back (CMP-15).
-      const stillIn = (line: (typeof receipt.lines)[number]) => roundQuantity(line.quantity - (line.returnedQuantity ?? 0));
+      const stillIn = (line: (typeof receipt.lines)[number]) => quantityLeft(line.quantity, line.returnedQuantity ?? 0);
       for (const line of receipt.lines) {
         const orderLine = byId.get(line.lineId);
         if (!orderLine) continue;
-        const remaining = roundQuantity(Number(orderLine.receivedQuantity) - stillIn(line));
-        if (Number(orderLine.billedQuantity) - remaining > QUANTITY_EPSILON) {
+        if (exceedsQuantity(Number(orderLine.billedQuantity), quantityLeft(Number(orderLine.receivedQuantity), stillIn(line)))) {
           throw new BadRequestError('procurement.receipt_already_billed', {
             number: receipt.number,
             description: orderLine.description,
@@ -292,8 +295,10 @@ export class GoodsReceiptsService {
           warehouseId: receipt.warehouseId,
           posted: receipt.journalEntryId !== null,
           lines: receipt.lines
-            .filter((line) => line.stocked && line.productId && stillIn(line) > QUANTITY_EPSILON)
-            .map((line) => ({ productId: line.productId as string, quantity: stillIn(line), unitCost: line.unitCost })),
+            .filter((line) => line.stocked && line.productId && stillIn(line) > 0)
+            .map((line) => ({ productId: line.productId as string, quantity: stillIn(line), unitCost: line.unitCost, stockFactor: line.stockFactor ?? 1 })),
+          // The lots this receipt brought in and are still in go back out (V4).
+          reverseOf: { sourceType: 'purchase_order_receipt', sourceId: receipt.id },
         },
         actorUserId,
       );
@@ -301,12 +306,12 @@ export class GoodsReceiptsService {
       for (const line of receipt.lines) {
         const orderLine = byId.get(line.lineId);
         if (!orderLine) continue;
-        orderLine.receivedQuantity = Math.max(0, roundQuantity(Number(orderLine.receivedQuantity) - stillIn(line)));
+        orderLine.receivedQuantity = quantityLeft(Number(orderLine.receivedQuantity), stillIn(line));
         await manager.save(PurchaseOrderLine, orderLine);
       }
       // The order is owed those goods again — unless it was cancelled meanwhile, which stays.
       if (order.status === PurchaseOrderStatus.RECEIVED || order.status === PurchaseOrderStatus.PARTIALLY_RECEIVED) {
-        const anyReceived = order.lines.some((line) => Number(line.receivedQuantity) > QUANTITY_EPSILON);
+        const anyReceived = order.lines.some((line) => Number(line.receivedQuantity) > 0);
         await manager.update(
           PurchaseOrder,
           { id: order.id, organizationId },
@@ -356,15 +361,22 @@ export class GoodsReceiptsService {
       for (const requested of dto.lines) {
         const line = receipt.lines.find((l) => l.lineId === requested.lineId);
         if (!line) throw new BadRequestError('procurement.order_line_not_found', { id: requested.lineId });
-        const available = roundQuantity(line.quantity - (line.returnedQuantity ?? 0));
-        if (requested.quantity - available > QUANTITY_EPSILON) {
+        const available = quantityLeft(line.quantity, line.returnedQuantity ?? 0);
+        if (exceedsQuantity(requested.quantity, available)) {
           throw new BadRequestError('procurement.return_exceeds_received', { description: line.description, received: available, returned: requested.quantity });
         }
         const orderLine = orderLines.get(line.lineId);
-        if (orderLine && Number(orderLine.billedQuantity) - roundQuantity(Number(orderLine.receivedQuantity) - requested.quantity) > QUANTITY_EPSILON) {
+        if (orderLine && exceedsQuantity(Number(orderLine.billedQuantity), quantityLeft(Number(orderLine.receivedQuantity), requested.quantity))) {
           throw new BadRequestError('procurement.return_of_billed_goods_needs_debit_note', { description: line.description });
         }
-        returned.push({ lineId: line.lineId, productId: line.productId, description: line.description, quantity: requested.quantity, unitCost: line.unitCost });
+        returned.push({
+          lineId: line.lineId,
+          productId: line.productId,
+          description: line.description,
+          quantity: requested.quantity,
+          unitCost: line.unitCost,
+          ...(requested.lots?.length ? { lots: normaliseDocumentLots(requested.lots) ?? undefined } : {}),
+        });
       }
 
       const date = dto.date ? dto.date.slice(0, 10) : await organizationToday(manager, organizationId);
@@ -382,7 +394,16 @@ export class GoodsReceiptsService {
           posted: receipt.journalEntryId !== null,
           lines: returned
             .filter((line) => line.productId && receipt.lines.find((l) => l.lineId === line.lineId)?.stocked)
-            .map((line) => ({ productId: line.productId as string, quantity: line.quantity, unitCost: line.unitCost })),
+            .map((line) => ({
+              productId: line.productId as string,
+              quantity: line.quantity,
+              unitCost: line.unitCost,
+              // In the unit the goods were received in (INV-14).
+              stockFactor: receipt.lines.find((l) => l.lineId === line.lineId)?.stockFactor ?? 1,
+              // The lots going back, when the return names them; otherwise the receipt's own (V4).
+              lots: line.lots ?? null,
+            })),
+          reverseOf: { sourceType: 'purchase_order_receipt', sourceId: receipt.id },
         },
         actorUserId,
       );
@@ -390,7 +411,7 @@ export class GoodsReceiptsService {
       for (const line of returned) {
         const orderLine = orderLines.get(line.lineId);
         if (orderLine) {
-          orderLine.receivedQuantity = Math.max(0, roundQuantity(Number(orderLine.receivedQuantity) - line.quantity));
+          orderLine.receivedQuantity = quantityLeft(Number(orderLine.receivedQuantity), line.quantity);
           await manager.save(PurchaseOrderLine, orderLine);
         }
         const receiptLine = receipt.lines.find((l) => l.lineId === line.lineId)!;
@@ -399,7 +420,7 @@ export class GoodsReceiptsService {
       await manager.save(PurchaseOrderReceipt, receipt);
       // A closed order stays closed: what goes back is not owed again. An open one is owed it again.
       if (order.status === PurchaseOrderStatus.RECEIVED || order.status === PurchaseOrderStatus.PARTIALLY_RECEIVED) {
-        const nothingLeft = order.lines.every((l) => Number(l.receivedQuantity) <= QUANTITY_EPSILON);
+        const nothingLeft = order.lines.every((l) => Number(l.receivedQuantity) === 0);
         await manager.update(PurchaseOrder, { id: order.id, organizationId }, {
           status: nothingLeft ? PurchaseOrderStatus.SENT : PurchaseOrderStatus.PARTIALLY_RECEIVED,
         });

@@ -63,13 +63,10 @@
   />
 
   @if (asOf()) {
-    <p listCreate class="ls__state-help" role="status">{{ 'fixed_assets.page.as_of_hint' | translate: ({ date: asOf() } | vxParams) }}</p>
+    <p listCreate class="section-note" role="status">{{ 'fixed_assets.page.as_of_hint' | translate: ({ date: asOf() } | vxParams) }}</p>
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'fixed_assets.page.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'fixed_assets.page.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="fixed_assets.page.empty_title" descriptionKey="fixed_assets.page.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="assetsMenu" class="data-table">

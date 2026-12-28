@@ -1,18 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
+import { FiscalSubmissionStatus, UNSETTLED_SUBMISSION_STATUSES } from '@virtex/shared/types';
 import { ClusterGauges } from '../../shared/observability/cluster-gauges';
 import { processIsEnding } from '../../shared/process/ending';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
+import { processEnvironment } from '../../config/environment';
 import { externalEffectAllowed, ExternalEffect } from '../../config/external-effects';
 import { DueCursor, FiscalSubmissionService, foundAuthorityUnreachable } from './fiscal-submission.service';
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { OwedBacklog, RECOVERY_PROBES, RecoveryGate } from './contingency-recovery';
-import { UNSETTLED_STATUSES } from './fiscal-metrics';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents read per query; a tenant with more due is read again in the same pass. */
 const BATCH = 50;
 /**
@@ -23,10 +23,7 @@ const BATCH = 50;
  */
 const PASS_BUDGET_MS = 4 * 60 * 1000 + 30 * 1000;
 /** Companies reconciled at once: each on its own connection (see `forEachTenant`). */
-export function reconcilerConcurrency(raw = process.env.FISCAL_RECONCILE_CONCURRENCY): number {
-  const parsed = Number.parseInt(raw ?? '', 10);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 16) : 4;
-}
+export const reconcilerConcurrency = (): number => processEnvironment().get('FISCAL_RECONCILE_CONCURRENCY');
 
 /**
  * Transmits what the after-commit attempt did not, and asks for the verdicts still outstanding
@@ -50,7 +47,7 @@ export class FiscalSubmissionReconciler {
   async reconcile(): Promise<void> {
     // With fiscal-authority calls disabled every attempt would end NOT_CONFIGURED: do not start.
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
-    await this.schedulerLock.pruneFinished('fiscal-submissions', ONE_DAY_MS);
+    await this.schedulerLock.pruneFinished('fiscal-submissions', DAY_MS);
     // An authority found unreachable is not called again in the same pass, for any tenant: every
     // tenant reaches it through this server, and the DGII asks for no bursts against a service that
     // is down (Estándares de Comportamiento Esperado en la Integración, §4 and §5.2). What waits is
@@ -58,7 +55,7 @@ export class FiscalSubmissionReconciler {
     const unreachable = new Set<string>();
     const tallies: Tallies = { backlog: new Map(), oldest: new Map(), suspended: new Map(), review: new Map(), staleAttempts: new Map() };
     const deadline = Date.now() + PASS_BUDGET_MS;
-    await this.schedulerLock.runOnce('fiscal-submissions', slot(5), () =>
+    await this.schedulerLock.runEvery('fiscal-submissions', 5, () =>
       forEachTenant(
         this.dataSource,
         async (organizationId) => {
@@ -217,7 +214,7 @@ export class FiscalSubmissionReconciler {
          FROM fiscal_submissions
         WHERE organization_id = $1 AND status = ANY($2)
         GROUP BY country_code, status`,
-      [organizationId, [...UNSETTLED_STATUSES]],
+      [organizationId, [...UNSETTLED_SUBMISSION_STATUSES]],
     );
     for (const row of rows) {
       const key = `${row.country_code}|${row.status}`;
@@ -277,9 +274,4 @@ interface Tallies {
   suspended: Map<string, number>;
   review: Map<string, number>;
   staleAttempts: Map<string, number>;
-}
-
-function slot(minutes: number): string {
-  const size = minutes * 60 * 1000;
-  return new Date(Math.floor(Date.now() / size) * size).toISOString();
 }

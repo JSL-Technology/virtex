@@ -67,7 +67,7 @@
                 · <a [routerLink]="link">{{ 'fixed_assets.document.view_entry' | translate }}</a>
               }
               @if (inUse() || doc.capitalizationMethod === 'UNLINKED') {
-                <a *appHasPermission="'fixed_assets:manage'" class="field__note" [routerLink]="['/accounting/fixed-assets', doc.id, 'capitalization']">
+                <a *appHasPermission="'fixed_assets:manage'" class="field-hint" [routerLink]="['/accounting/fixed-assets', doc.id, 'capitalization']">
                   · {{ 'fixed_assets.capitalization.change' | translate }}
                 </a>
               }
@@ -223,11 +223,11 @@
           </div>
         }
         @if (events().length === 0) {
-          <p class="form-hint">{{ 'fixed_assets.events.history_empty' | translate }}</p>
+          <p class="section-note">{{ 'fixed_assets.events.history_empty' | translate }}</p>
         } @else {
           <div class="table-container">
             <table class="data-table">
-              <caption class="visually-hidden">{{ 'fixed_assets.events.history_title' | translate }}</caption>
+              <caption class="sr-only">{{ 'fixed_assets.events.history_title' | translate }}</caption>
               <thead>
                 <tr>
                   <th>{{ 'fixed_assets.events.date' | translate }}</th>
@@ -310,7 +310,7 @@
                     </td>
                     <td>
                       @if (event.voidable) {
-                        <button *appHasPermission="voidPermissions(event)" type="button" class="link-button" [disabled]="busy()" (click)="voidEvent(event)">
+                        <button *appHasPermission="voidPermissions(event)" type="button" class="text-button" [disabled]="busy()" (click)="voidEvent(event)">
                           {{ 'fixed_assets.events.void' | translate }}
                         </button>
                       }
@@ -327,7 +327,7 @@
         <h2 class="form-section-title">{{ 'fixed_assets.document.schedule' | translate }}</h2>
         @if (schedule(); as board) {
           @if (inUse() && remaining().months > 0) {
-            <p class="form-hint">
+            <p class="section-note">
               {{ 'fixed_assets.document.remaining' | translate: { months: remaining().months, end: (remaining().endsOn | vxDate: 'monthYear' : true) } }}
             </p>
           }
@@ -361,7 +361,7 @@
                 }
                 @if (showProjection()) {
                   @for (row of board.projected; track row.periodEnd) {
-                    <tr class="muted">
+                    <tr class="text-tertiary">
                       <td>{{ row.periodEnd | vxDate: 'monthYear' : true }}</td>
                       <td class="numeric"><vx-amount [value]="row.amount" /></td>
                       <td class="numeric"><vx-amount [value]="row.accumulatedAfter" /></td>
@@ -374,7 +374,7 @@
             </table>
           </div>
           @if (board.posted.length === 0 && !showProjection()) {
-            <p class="form-hint">{{ 'fixed_assets.document.nothing_charged' | translate }}</p>
+            <p class="section-note">{{ 'fixed_assets.document.nothing_charged' | translate }}</p>
           }
           @if (board.projected.length > 0) {
             <button type="button" class="secondary-button" (click)="showProjection.set(!showProjection())" [attr.aria-expanded]="showProjection()">
@@ -387,7 +387,7 @@
       @if (doc.taxBook; as book) {
         <section class="doc-card">
           <h2 class="form-section-title">{{ 'fixed_assets.tax_book.title' | translate }}</h2>
-          <p class="form-hint">{{ 'fixed_assets.tax_book.memo_hint' | translate }}</p>
+          <p class="section-note">{{ 'fixed_assets.tax_book.memo_hint' | translate }}</p>
           <dl class="doc-facts">
             <div>
               <dt>{{ 'fixed_assets.tax_book.category' | translate }}</dt>
@@ -442,7 +442,7 @@
                 </thead>
                 <tbody>
                   @for (year of taxYears(); track year.label) {
-                    <tr [class.muted]="year.state === 'projected'">
+                    <tr [class.text-tertiary]="year.state === 'projected'">
                       <td>{{ year.label }}</td>
                       <td class="numeric"><vx-amount [value]="year.deduction" /></td>
                       <td class="numeric"><vx-amount [value]="year.accumulatedAfter" /></td>

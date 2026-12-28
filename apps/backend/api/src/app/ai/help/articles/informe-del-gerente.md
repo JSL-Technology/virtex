@@ -1,6 +1,6 @@
 ---
 title: Informe del gerente
-route: /reports/manager-report
+opens: manager_reports
 ---
 
 ## Qué es

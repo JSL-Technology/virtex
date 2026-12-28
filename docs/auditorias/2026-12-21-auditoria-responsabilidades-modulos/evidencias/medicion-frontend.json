@@ -1,0 +1,1707 @@
+{
+ "tamano": {
+  "app.config.ts": {
+   "files": 1,
+   "loc": 164,
+   "html": 0,
+   "specFiles": 0
+  },
+  "app.html": {
+   "files": 0,
+   "loc": 0,
+   "html": 22,
+   "specFiles": 0
+  },
+  "app.routes.links.spec.ts": {
+   "files": 0,
+   "loc": 0,
+   "html": 0,
+   "specFiles": 1
+  },
+  "app.routes.reachability.spec.ts": {
+   "files": 0,
+   "loc": 0,
+   "html": 0,
+   "specFiles": 1
+  },
+  "app.routes.ts": {
+   "files": 1,
+   "loc": 357,
+   "html": 0,
+   "specFiles": 0
+  },
+  "app.ts": {
+   "files": 1,
+   "loc": 114,
+   "html": 0,
+   "specFiles": 0
+  },
+  "core": {
+   "files": 189,
+   "loc": 21251,
+   "html": 101,
+   "specFiles": 76
+  },
+  "features/accounting": {
+   "files": 71,
+   "loc": 14203,
+   "html": 7370,
+   "specFiles": 30
+  },
+  "features/accounts-payable": {
+   "files": 10,
+   "loc": 2777,
+   "html": 1467,
+   "specFiles": 5
+  },
+  "features/ai": {
+   "files": 28,
+   "loc": 3885,
+   "html": 1289,
+   "specFiles": 17
+  },
+  "features/approvals": {
+   "files": 3,
+   "loc": 275,
+   "html": 43,
+   "specFiles": 1
+  },
+  "features/auth": {
+   "files": 26,
+   "loc": 3482,
+   "html": 1811,
+   "specFiles": 8
+  },
+  "features/company-unavailable": {
+   "files": 1,
+   "loc": 146,
+   "html": 53,
+   "specFiles": 1
+  },
+  "features/contacts": {
+   "files": 8,
+   "loc": 1285,
+   "html": 645,
+   "specFiles": 4
+  },
+  "features/customer-receipts": {
+   "files": 2,
+   "loc": 622,
+   "html": 263,
+   "specFiles": 1
+  },
+  "features/dashboard": {
+   "files": 24,
+   "loc": 2767,
+   "html": 887,
+   "specFiles": 16
+  },
+  "features/data-exports": {
+   "files": 2,
+   "loc": 147,
+   "html": 91,
+   "specFiles": 1
+  },
+  "features/data-imports": {
+   "files": 1,
+   "loc": 235,
+   "html": 199,
+   "specFiles": 1
+  },
+  "features/datasheets": {
+   "files": 7,
+   "loc": 849,
+   "html": 0,
+   "specFiles": 0
+  },
+  "features/documents": {
+   "files": 2,
+   "loc": 458,
+   "html": 205,
+   "specFiles": 1
+  },
+  "features/extensions": {
+   "files": 4,
+   "loc": 750,
+   "html": 201,
+   "specFiles": 1
+  },
+  "features/global-search": {
+   "files": 1,
+   "loc": 108,
+   "html": 50,
+   "specFiles": 1
+  },
+  "features/hcm": {
+   "files": 4,
+   "loc": 1021,
+   "html": 438,
+   "specFiles": 1
+  },
+  "features/inbound-mail": {
+   "files": 3,
+   "loc": 336,
+   "html": 120,
+   "specFiles": 1
+  },
+  "features/inventory": {
+   "files": 20,
+   "loc": 4570,
+   "html": 2389,
+   "specFiles": 9
+  },
+  "features/invoices": {
+   "files": 6,
+   "loc": 3127,
+   "html": 1638,
+   "specFiles": 7
+  },
+  "features/legal": {
+   "files": 1,
+   "loc": 145,
+   "html": 105,
+   "specFiles": 0
+  },
+  "features/manufacturing": {
+   "files": 1,
+   "loc": 43,
+   "html": 0,
+   "specFiles": 0
+  },
+  "features/masters": {
+   "files": 18,
+   "loc": 2522,
+   "html": 1310,
+   "specFiles": 8
+  },
+  "features/notifications": {
+   "files": 1,
+   "loc": 84,
+   "html": 51,
+   "specFiles": 1
+  },
+  "features/overview": {
+   "files": 2,
+   "loc": 462,
+   "html": 192,
+   "specFiles": 0
+  },
+  "features/payroll": {
+   "files": 6,
+   "loc": 1668,
+   "html": 1082,
+   "specFiles": 0
+  },
+  "features/projects": {
+   "files": 1,
+   "loc": 29,
+   "html": 0,
+   "specFiles": 0
+  },
+  "features/purchasing": {
+   "files": 11,
+   "loc": 3043,
+   "html": 1520,
+   "specFiles": 3
+  },
+  "features/relationship-map": {
+   "files": 4,
+   "loc": 786,
+   "html": 457,
+   "specFiles": 1
+  },
+  "features/reports": {
+   "files": 11,
+   "loc": 1192,
+   "html": 1064,
+   "specFiles": 8
+  },
+  "features/sales": {
+   "files": 8,
+   "loc": 1594,
+   "html": 636,
+   "specFiles": 3
+  },
+  "features/settings": {
+   "files": 55,
+   "loc": 10512,
+   "html": 4697,
+   "specFiles": 23
+  },
+  "features/unauthorized": {
+   "files": 1,
+   "loc": 120,
+   "html": 100,
+   "specFiles": 1
+  },
+  "features/wms": {
+   "files": 1,
+   "loc": 39,
+   "html": 0,
+   "specFiles": 0
+  },
+  "features/workflow": {
+   "files": 24,
+   "loc": 8272,
+   "html": 662,
+   "specFiles": 0
+  },
+  "layout": {
+   "files": 8,
+   "loc": 1465,
+   "html": 1002,
+   "specFiles": 5
+  },
+  "relative-router-links.spec.ts": {
+   "files": 0,
+   "loc": 0,
+   "html": 0,
+   "specFiles": 1
+  },
+  "shared": {
+   "files": 133,
+   "loc": 11415,
+   "html": 2224,
+   "specFiles": 46
+  }
+ },
+ "entreFeatures": {
+  "features/accounting → features/ai": {
+   "n": 1,
+   "muestras": [
+    "features/accounting/closing/checklist/checklist.page.ts:17 → features/ai/close/close-assistant.component"
+   ]
+  },
+  "features/accounting → features/contacts": {
+   "n": 2,
+   "muestras": [
+    "features/accounting/partner-ledger/partner-ledger.page.ts:11 → features/contacts/data/customers.service",
+    "features/accounting/partner-ledger/partner-ledger.page.ts:12 → features/contacts/data/suppliers.service"
+   ]
+  },
+  "features/accounting → features/settings": {
+   "n": 2,
+   "muestras": [
+    "features/accounting/account-form/account-form.page.ts:26 → features/settings/data/organization-settings.service",
+    "features/accounting/inflation-adjustment/inflation-adjustment.page.ts:17 → features/settings/data/organization-settings.service"
+   ]
+  },
+  "features/accounts-payable → features/accounting": {
+   "n": 2,
+   "muestras": [
+    "features/accounts-payable/detail/detail.page.ts:31 → features/accounting/data/fixed-assets.service",
+    "features/accounts-payable/payment/payment.page.ts:15 → features/accounting/data/treasury.service"
+   ]
+  },
+  "features/accounts-payable → features/ai": {
+   "n": 2,
+   "muestras": [
+    "features/accounts-payable/detail/detail.page.ts:30 → features/ai/provenance/ai-provenance-badge.component",
+    "features/accounts-payable/form/form.page.ts:50 → features/ai/data/ai.service"
+   ]
+  },
+  "features/accounts-payable → features/inbound-mail": {
+   "n": 2,
+   "muestras": [
+    "features/accounts-payable/form/form.page.ts:53 → features/inbound-mail/inbound-mail.service",
+    "features/accounts-payable/list/list.page.ts:20 → features/inbound-mail/inbound-mail-inbox.component"
+   ]
+  },
+  "features/accounts-payable → features/purchasing": {
+   "n": 1,
+   "muestras": [
+    "features/accounts-payable/form/form.page.ts:35 → features/purchasing/data/purchasing.service"
+   ]
+  },
+  "features/ai → features/masters": {
+   "n": 1,
+   "muestras": [
+    "features/ai/predictions/predictions.page.ts:14 → features/masters/data/warehouses.service"
+   ]
+  },
+  "features/ai → features/settings": {
+   "n": 1,
+   "muestras": [
+    "features/ai/policy/ai-policy-panel.component.ts:10 → features/settings/shell/settings-shell.service"
+   ]
+  },
+  "features/contacts → features/masters": {
+   "n": 1,
+   "muestras": [
+    "features/contacts/customer-form/customer-form.page.ts:22 → features/masters/data/price-lists.service"
+   ]
+  },
+  "features/dashboard → features/ai": {
+   "n": 1,
+   "muestras": [
+    "features/dashboard/dashboard.page.ts:31 → features/ai/copilot/pinned-charts.component"
+   ]
+  },
+  "features/dashboard → features/overview": {
+   "n": 1,
+   "muestras": [
+    "features/dashboard/widgets/recent-activity/recent-activity.ts:8 → features/overview/overview.service"
+   ]
+  },
+  "features/data-imports → features/data-exports": {
+   "n": 1,
+   "muestras": [
+    "features/data-imports/data-imports.page.ts:17 → features/data-exports/transfer-status"
+   ]
+  },
+  "features/inventory → features/ai": {
+   "n": 2,
+   "muestras": [
+    "features/inventory/product-form/product-form.page.ts:12 → features/ai/data/ai.service",
+    "features/inventory/product-form/product-form.page.ts:13 → features/ai/barcode-scanner/barcode-scanner.component"
+   ]
+  },
+  "features/inventory → features/masters": {
+   "n": 8,
+   "muestras": [
+    "features/inventory/adjustments/adjustment-form.page.ts:33 → features/masters/data/warehouses.service",
+    "features/inventory/lots/lots.page.ts:12 → features/masters/data/warehouses.service",
+    "features/inventory/movements/movements.page.ts:17 → features/masters/data/warehouses.service",
+    "features/inventory/product-form/product-form.page.ts:5 → features/masters/data/warehouses.service",
+    "features/inventory/product-form/product-form.page.ts:27 → features/masters/data/units-of-measure.service",
+    "features/inventory/reservations/reservations.page.ts:16 → features/masters/data/warehouses.service"
+   ]
+  },
+  "features/invoices → features/ai": {
+   "n": 2,
+   "muestras": [
+    "features/invoices/components/invoice-email-dialog/invoice-email-dialog.component.ts:10 → features/ai/data/ai.service",
+    "features/invoices/detail/detail.page.ts:44 → features/ai/provenance/ai-provenance-badge.component"
+   ]
+  },
+  "features/invoices → features/contacts": {
+   "n": 1,
+   "muestras": [
+    "features/invoices/new/new.page.ts:42 → features/contacts/customer-quick-create/customer-quick-create.component"
+   ]
+  },
+  "features/invoices → features/inventory": {
+   "n": 3,
+   "muestras": [
+    "features/invoices/new/new.page.ts:2 → features/inventory/lots/lot-lines-editor.component",
+    "features/invoices/new/new.page.ts:3 → features/inventory/data/stock.service",
+    "features/invoices/new/new.page.ts:33 → features/inventory/data/product-units.service"
+   ]
+  },
+  "features/invoices → features/masters": {
+   "n": 1,
+   "muestras": [
+    "features/invoices/new/new.page.ts:16 → features/masters/data/price-lists.service"
+   ]
+  },
+  "features/legal → features/auth": {
+   "n": 1,
+   "muestras": [
+    "features/legal/legal.page.ts:10 → features/auth/components/auth-layout/auth-layout.component"
+   ]
+  },
+  "features/overview → features/dashboard": {
+   "n": 1,
+   "muestras": [
+    "features/overview/overview.page.ts:24 → features/dashboard/dashboard.page"
+   ]
+  },
+  "features/payroll → features/accounting": {
+   "n": 1,
+   "muestras": [
+    "features/payroll/runs/detail/detail.page.ts:9 → features/accounting/data/treasury.service"
+   ]
+  },
+  "features/purchasing → features/ai": {
+   "n": 1,
+   "muestras": [
+    "features/purchasing/orders/form/form.page.ts:35 → features/ai/provenance/ai-provenance-badge.component"
+   ]
+  },
+  "features/purchasing → features/inventory": {
+   "n": 5,
+   "muestras": [
+    "features/purchasing/data/purchasing.service.ts:6 → features/inventory/data/stock.service",
+    "features/purchasing/orders/form/form.page.ts:26 → features/inventory/data/product-units.service",
+    "features/purchasing/receipts/receipt-new.page.ts:15 → features/inventory/lots/lot-lines-editor.component",
+    "features/purchasing/receipts/receipt-new.page.ts:16 → features/inventory/data/stock.service",
+    "features/purchasing/requisitions/form/form.page.ts:20 → features/inventory/data/product-units.service"
+   ]
+  },
+  "features/purchasing → features/masters": {
+   "n": 3,
+   "muestras": [
+    "features/purchasing/receipts/receipt-new.page.ts:13 → features/masters/data/warehouses.service",
+    "features/purchasing/receipts/receipt.page.ts:15 → features/masters/data/warehouses.service",
+    "features/purchasing/receipts/receipts.page.ts:22 → features/masters/data/warehouses.service"
+   ]
+  },
+  "features/reports → features/accounting": {
+   "n": 2,
+   "muestras": [
+    "features/reports/financial-statements/balance-sheet/balance-sheet.page.ts:14 → features/accounting/dimensions/dimension-filter.component",
+    "features/reports/financial-statements/income-statement/income-statement.page.ts:13 → features/accounting/dimensions/dimension-filter.component"
+   ]
+  },
+  "features/sales → features/ai": {
+   "n": 1,
+   "muestras": [
+    "features/sales/quotes/form/quote-form.page.ts:32 → features/ai/provenance/ai-provenance-badge.component"
+   ]
+  },
+  "features/sales → features/inbound-mail": {
+   "n": 2,
+   "muestras": [
+    "features/sales/quotes/form/quote-form.page.ts:33 → features/inbound-mail/inbound-mail.service",
+    "features/sales/quotes/list/quotes.page.ts:19 → features/inbound-mail/inbound-mail-inbox.component"
+   ]
+  },
+  "features/sales → features/inventory": {
+   "n": 1,
+   "muestras": [
+    "features/sales/quotes/form/quote-form.page.ts:22 → features/inventory/data/product-units.service"
+   ]
+  },
+  "features/sales → features/masters": {
+   "n": 1,
+   "muestras": [
+    "features/sales/quotes/form/quote-form.page.ts:10 → features/masters/data/price-lists.service"
+   ]
+  },
+  "features/settings → features/accounting": {
+   "n": 1,
+   "muestras": [
+    "features/settings/organization/subsidiaries/subsidiaries.page.ts:15 → features/accounting/data/chart-of-accounts.service"
+   ]
+  },
+  "features/settings → features/ai": {
+   "n": 4,
+   "muestras": [
+    "features/settings/system/ai/ai-settings.page.ts:6 → features/ai/data/ai.service",
+    "features/settings/system/ai/ai-settings.page.ts:10 → features/ai/agents/agents-panel.component",
+    "features/settings/system/ai/ai-settings.page.ts:11 → features/ai/policy/ai-policy-panel.component",
+    "features/settings/system/integrations/integrations.page.ts:12 → features/ai/mcp/mcp-agents-panel.component"
+   ]
+  },
+  "features/settings → features/auth": {
+   "n": 4,
+   "muestras": [
+    "features/settings/account/organizations/add-company.component.ts:8 → features/auth/register/steps/step-configuration/step-configuration",
+    "features/settings/account/organizations/add-company.component.ts:9 → features/auth/register/steps/step-business/step-business",
+    "features/settings/account/organizations/add-company.component.ts:10 → features/auth/register/steps/step-plan/step-plan",
+    "features/settings/account/organizations/add-company.component.ts:17 → features/auth/register/company-form"
+   ]
+  },
+  "features/settings → features/extensions": {
+   "n": 2,
+   "muestras": [
+    "features/settings/shell/settings-registry.ts:283 → features/extensions/extensions.page",
+    "features/settings/system/integrations/integrations.page.ts:10 → features/extensions/extensions.service"
+   ]
+  },
+  "features/settings → features/inbound-mail": {
+   "n": 1,
+   "muestras": [
+    "features/settings/system/integrations/integrations.page.ts:11 → features/inbound-mail/inbound-mailboxes-panel.component"
+   ]
+  },
+  "features/settings → features/masters": {
+   "n": 1,
+   "muestras": [
+    "features/settings/organization/branches/branches.page.ts:18 → features/masters/data/warehouses.service"
+   ]
+  }
+ },
+ "baseHaciaFeatures": {
+  "app.routes.ts → features/company-unavailable": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "app.routes.ts:289 → features/company-unavailable/company-unavailable.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "app.routes.ts → features/unauthorized": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "app.routes.ts:271 → features/unauthorized/unauthorized.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/accounting": {
+   "n": 71,
+   "composicion": 61,
+   "barril": 10,
+   "estatico": 0,
+   "muestras": [
+    "core/api/accounting-periods.service.ts:7 → features/accounting/data/accounting-periods.service",
+    "core/api/accounting.service.ts:7 → features/accounting/data/accounting.service",
+    "core/api/audit-adjustments.service.ts:7 → features/accounting/data/audit-adjustments.service",
+    "core/api/chart-of-accounts.service.ts:7 → features/accounting/data/chart-of-accounts.service",
+    "core/api/fiscal-years.service.ts:7 → features/accounting/data/fiscal-years.service",
+    "core/api/journal-entries.service.ts:7 → features/accounting/data/journal-entries.service"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/accounting-periods.service.ts:7 → features/accounting/data/accounting-periods.service",
+    "core/api/accounting.service.ts:7 → features/accounting/data/accounting.service",
+    "core/api/audit-adjustments.service.ts:7 → features/accounting/data/audit-adjustments.service",
+    "core/api/chart-of-accounts.service.ts:7 → features/accounting/data/chart-of-accounts.service",
+    "core/api/fiscal-years.service.ts:7 → features/accounting/data/fiscal-years.service",
+    "core/api/journal-entries.service.ts:7 → features/accounting/data/journal-entries.service"
+   ]
+  },
+  "core → features/accounts-payable": {
+   "n": 11,
+   "composicion": 11,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/compras.manifest.ts:27 → features/accounts-payable/list/list.page",
+    "core/modules/manifests/compras.manifest.ts:36 → features/accounts-payable/form/form.page",
+    "core/modules/manifests/compras.manifest.ts:49 → features/accounts-payable/payments/payments.page",
+    "core/modules/manifests/compras.manifest.ts:58 → features/accounts-payable/payment/payment.page",
+    "core/modules/manifests/compras.manifest.ts:67 → features/accounts-payable/payments/payment-detail.page",
+    "core/modules/manifests/compras.manifest.ts:78 → features/accounts-payable/received/received.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/ai": {
+   "n": 7,
+   "composicion": 7,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/analisis.manifest.ts:43 → features/ai/data-quality/data-quality.page",
+    "core/modules/manifests/analisis.manifest.ts:59 → features/ai/manager-report/manager-report.page",
+    "core/modules/manifests/analisis.manifest.ts:74 → features/ai/anomalies/anomalies.page",
+    "core/modules/manifests/inventario.manifest.ts:61 → features/ai/predictions/predictions.page",
+    "core/modules/manifests/tesoreria.manifest.ts:43 → features/ai/cashflow/cashflow.page",
+    "core/modules/manifests/workspace.manifest.ts:36 → features/ai/mcp/mcp-consent.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/approvals": {
+   "n": 2,
+   "composicion": 1,
+   "barril": 1,
+   "estatico": 0,
+   "muestras": [
+    "core/api/workflows.service.ts:7 → features/approvals/data/workflows.service",
+    "core/modules/manifests/workspace.manifest.ts:74 → features/approvals/approvals.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/workflows.service.ts:7 → features/approvals/data/workflows.service"
+   ]
+  },
+  "core → features/contacts": {
+   "n": 9,
+   "composicion": 6,
+   "barril": 3,
+   "estatico": 0,
+   "muestras": [
+    "core/api/aging.service.ts:7 → features/contacts/data/aging.service",
+    "core/api/customers.service.ts:7 → features/contacts/data/customers.service",
+    "core/api/suppliers.service.ts:7 → features/contacts/data/suppliers.service",
+    "core/modules/manifests/compras.manifest.ts:136 → features/contacts/suppliers/suppliers.page",
+    "core/modules/manifests/compras.manifest.ts:145 → features/contacts/supplier-form/supplier-form",
+    "core/modules/manifests/compras.manifest.ts:154 → features/contacts/supplier-form/supplier-form"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/aging.service.ts:7 → features/contacts/data/aging.service",
+    "core/api/customers.service.ts:7 → features/contacts/data/customers.service",
+    "core/api/suppliers.service.ts:7 → features/contacts/data/suppliers.service"
+   ]
+  },
+  "core → features/customer-receipts": {
+   "n": 2,
+   "composicion": 2,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/ventas.manifest.ts:113 → features/customer-receipts/list/list.page",
+    "core/modules/manifests/ventas.manifest.ts:122 → features/customer-receipts/form/form.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/dashboard": {
+   "n": 2,
+   "composicion": 0,
+   "barril": 2,
+   "estatico": 0,
+   "muestras": [
+    "core/api/dashboard-api.service.ts:7 → features/dashboard/data/dashboard-api.service",
+    "core/api/dashboard.service.ts:7 → features/dashboard/data/dashboard.service"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/dashboard-api.service.ts:7 → features/dashboard/data/dashboard-api.service",
+    "core/api/dashboard.service.ts:7 → features/dashboard/data/dashboard.service"
+   ]
+  },
+  "core → features/data-exports": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:168 → features/data-exports/data-exports.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/data-imports": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:157 → features/data-imports/data-imports.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/datasheets": {
+   "n": 2,
+   "composicion": 2,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/analisis.manifest.ts:143 → features/datasheets/pages/datasheet-list/datasheet-list.page",
+    "core/modules/manifests/analisis.manifest.ts:156 → features/datasheets/pages/datasheet-editor/datasheet-editor.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/documents": {
+   "n": 2,
+   "composicion": 1,
+   "barril": 1,
+   "estatico": 0,
+   "muestras": [
+    "core/api/documents.service.ts:7 → features/documents/data/documents.service",
+    "core/modules/manifests/workspace.manifest.ts:180 → features/documents/repository/repository.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/documents.service.ts:7 → features/documents/data/documents.service"
+   ]
+  },
+  "core → features/extensions": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:192 → features/extensions/extensions-runtime.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/global-search": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:146 → features/global-search/global-search.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/hcm": {
+   "n": 5,
+   "composicion": 4,
+   "barril": 1,
+   "estatico": 0,
+   "muestras": [
+    "core/api/hcm.service.ts:7 → features/hcm/data/hcm.service",
+    "core/modules/manifests/rrhh.manifest.ts:70 → features/hcm/employees/employees.page",
+    "core/modules/manifests/rrhh.manifest.ts:79 → features/hcm/employees/form/form.page",
+    "core/modules/manifests/rrhh.manifest.ts:88 → features/hcm/employees/form/form.page",
+    "core/modules/manifests/rrhh.manifest.ts:98 → features/hcm/departments/departments.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/hcm.service.ts:7 → features/hcm/data/hcm.service"
+   ]
+  },
+  "core → features/inventory": {
+   "n": 20,
+   "composicion": 16,
+   "barril": 2,
+   "estatico": 2,
+   "muestras": [
+    "core/api/inventory.service.ts:7 → features/inventory/data/inventory.service",
+    "core/api/product-categories.service.ts:7 → features/inventory/data/product-categories.service",
+    "core/models/product.model.ts:7 → features/inventory/data/product.model",
+    "core/modules/manifests/inventario.manifest.ts:27 → features/inventory/products/products.page",
+    "core/modules/manifests/inventario.manifest.ts:36 → features/inventory/product-form/product-form.page",
+    "core/modules/manifests/inventario.manifest.ts:45 → features/inventory/product-form/product-form.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/inventory.service.ts:7 → features/inventory/data/inventory.service",
+    "core/api/product-categories.service.ts:7 → features/inventory/data/product-categories.service",
+    "core/models/product.model.ts:7 → features/inventory/data/product.model",
+    "core/services/invoices.ts:2 → features/inventory/data/stock.service"
+   ]
+  },
+  "core → features/invoices": {
+   "n": 4,
+   "composicion": 4,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/ventas.manifest.ts:27 → features/invoices/list/list.page",
+    "core/modules/manifests/ventas.manifest.ts:37 → features/invoices/new/new.page",
+    "core/modules/manifests/ventas.manifest.ts:48 → features/invoices/new/new.page",
+    "core/modules/manifests/ventas.manifest.ts:61 → features/invoices/detail/detail.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/masters": {
+   "n": 19,
+   "composicion": 14,
+   "barril": 5,
+   "estatico": 0,
+   "muestras": [
+    "core/api/currencies.service.ts:7 → features/masters/data/currencies.service",
+    "core/api/price-lists.service.ts:7 → features/masters/data/price-lists.service",
+    "core/api/taxes.service.ts:7 → features/masters/data/taxes.service",
+    "core/api/units-of-measure.service.ts:7 → features/masters/data/units-of-measure.service",
+    "core/api/warehouses.service.ts:7 → features/masters/data/warehouses.service",
+    "core/modules/manifests/contabilidad.manifest.ts:691 → features/masters/taxes/taxes.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/currencies.service.ts:7 → features/masters/data/currencies.service",
+    "core/api/price-lists.service.ts:7 → features/masters/data/price-lists.service",
+    "core/api/taxes.service.ts:7 → features/masters/data/taxes.service",
+    "core/api/units-of-measure.service.ts:7 → features/masters/data/units-of-measure.service",
+    "core/api/warehouses.service.ts:7 → features/masters/data/warehouses.service"
+   ]
+  },
+  "core → features/notifications": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:137 → features/notifications/notifications.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/overview": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:64 → features/overview/overview.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/payroll": {
+   "n": 6,
+   "composicion": 5,
+   "barril": 1,
+   "estatico": 0,
+   "muestras": [
+    "core/api/payroll.service.ts:7 → features/payroll/data/payroll.service",
+    "core/modules/manifests/rrhh.manifest.ts:41 → features/payroll/my-payslips/my-payslips.page",
+    "core/modules/manifests/rrhh.manifest.ts:51 → features/payroll/runs/runs.page",
+    "core/modules/manifests/rrhh.manifest.ts:60 → features/payroll/runs/detail/detail.page",
+    "core/modules/manifests/rrhh.manifest.ts:108 → features/payroll/concepts/concepts.page",
+    "core/modules/manifests/rrhh.manifest.ts:118 → features/payroll/parameters/parameters.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/payroll.service.ts:7 → features/payroll/data/payroll.service"
+   ]
+  },
+  "core → features/purchasing": {
+   "n": 13,
+   "composicion": 12,
+   "barril": 1,
+   "estatico": 0,
+   "muestras": [
+    "core/api/purchasing.service.ts:7 → features/purchasing/data/purchasing.service",
+    "core/modules/manifests/compras.manifest.ts:166 → features/purchasing/orders/orders.page",
+    "core/modules/manifests/compras.manifest.ts:175 → features/purchasing/orders/form/form.page",
+    "core/modules/manifests/compras.manifest.ts:184 → features/purchasing/orders/form/form.page",
+    "core/modules/manifests/compras.manifest.ts:196 → features/purchasing/receipts/receipts.page",
+    "core/modules/manifests/compras.manifest.ts:207 → features/purchasing/landed-costs/landed-costs.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/purchasing.service.ts:7 → features/purchasing/data/purchasing.service"
+   ]
+  },
+  "core → features/relationship-map": {
+   "n": 2,
+   "composicion": 2,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/analisis.manifest.ts:107 → features/relationship-map/relationship-map.page",
+    "core/modules/manifests/analisis.manifest.ts:120 → features/relationship-map/relationship-map.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/reports": {
+   "n": 12,
+   "composicion": 9,
+   "barril": 2,
+   "estatico": 1,
+   "muestras": [
+    "core/api/financial-reporting.service.ts:7 → features/reports/data/financial-reporting.service",
+    "core/api/profitability.service.ts:7 → features/reports/data/profitability.service",
+    "core/export/statement-export.service.ts:11 → features/reports/data/financial-reporting.service",
+    "core/modules/manifests/analisis.manifest.ts:28 → features/reports/hub/reports-hub.page",
+    "core/modules/manifests/analisis.manifest.ts:84 → features/reports/profitability-by-product/profitability-by-product.page",
+    "core/modules/manifests/analisis.manifest.ts:94 → features/reports/profitability-by-customer/profitability-by-customer.page"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/financial-reporting.service.ts:7 → features/reports/data/financial-reporting.service",
+    "core/api/profitability.service.ts:7 → features/reports/data/profitability.service",
+    "core/export/statement-export.service.ts:11 → features/reports/data/financial-reporting.service"
+   ]
+  },
+  "core → features/sales": {
+   "n": 6,
+   "composicion": 6,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/ventas.manifest.ts:72 → features/sales/quotes/list/quotes.page",
+    "core/modules/manifests/ventas.manifest.ts:81 → features/sales/quotes/form/quote-form.page",
+    "core/modules/manifests/ventas.manifest.ts:90 → features/sales/quotes/form/quote-form.page",
+    "core/modules/manifests/ventas.manifest.ts:103 → features/sales/collections/collections.page",
+    "core/modules/manifests/ventas.manifest.ts:191 → features/sales/history/history.page",
+    "core/modules/manifests/ventas.manifest.ts:205 → features/sales/pos-launcher/pos-launcher.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/settings": {
+   "n": 6,
+   "composicion": 0,
+   "barril": 5,
+   "estatico": 1,
+   "muestras": [
+    "core/api/fiscal-settings.service.ts:7 → features/settings/data/fiscal-settings.service",
+    "core/api/localization.service.ts:7 → features/settings/data/localization.service",
+    "core/api/roles.service.ts:7 → features/settings/data/roles.service",
+    "core/api/security.service.ts:7 → features/settings/data/security.service",
+    "core/api/users.service.ts:7 → features/settings/data/users.service",
+    "core/services/regional-format.service.ts:7 → features/settings/data/users.service"
+   ],
+   "muestrasNoComposicion": [
+    "core/api/fiscal-settings.service.ts:7 → features/settings/data/fiscal-settings.service",
+    "core/api/localization.service.ts:7 → features/settings/data/localization.service",
+    "core/api/roles.service.ts:7 → features/settings/data/roles.service",
+    "core/api/security.service.ts:7 → features/settings/data/security.service",
+    "core/api/users.service.ts:7 → features/settings/data/users.service",
+    "core/services/regional-format.service.ts:7 → features/settings/data/users.service"
+   ]
+  },
+  "core → features/unauthorized": {
+   "n": 1,
+   "composicion": 1,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:203 → features/unauthorized/unauthorized.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "core → features/workflow": {
+   "n": 5,
+   "composicion": 5,
+   "barril": 0,
+   "estatico": 0,
+   "muestras": [
+    "core/modules/manifests/workspace.manifest.ts:85 → features/workflow/list/workflow-list.page",
+    "core/modules/manifests/workspace.manifest.ts:96 → features/workflow/designer/workflow-designer.page",
+    "core/modules/manifests/workspace.manifest.ts:106 → features/workflow/instances/workflow-instances.page",
+    "core/modules/manifests/workspace.manifest.ts:116 → features/workflow/instances/workflow-instance.page",
+    "core/modules/manifests/workspace.manifest.ts:126 → features/workflow/tasks/workflow-tasks.page"
+   ],
+   "muestrasNoComposicion": []
+  },
+  "layout → features/ai": {
+   "n": 1,
+   "composicion": 0,
+   "barril": 0,
+   "estatico": 1,
+   "muestras": [
+    "layout/main/main.layout.ts:108 → features/ai/copilot/copilot-panel.component"
+   ],
+   "muestrasNoComposicion": [
+    "layout/main/main.layout.ts:108 → features/ai/copilot/copilot-panel.component"
+   ]
+  },
+  "layout → features/settings": {
+   "n": 1,
+   "composicion": 0,
+   "barril": 0,
+   "estatico": 1,
+   "muestras": [
+    "layout/main/main.layout.ts:26 → features/settings/modal/settings-modal.component"
+   ],
+   "muestrasNoComposicion": [
+    "layout/main/main.layout.ts:26 → features/settings/modal/settings-modal.component"
+   ]
+  }
+ },
+ "barrilesCoreApi": [
+  {
+   "barril": "core/api/accounting-periods.service.ts",
+   "apunta": [
+    "../../features/accounting/data/accounting-periods.service"
+   ],
+   "usuarios": [
+    "features/accounting/closing/checklist/checklist.page.ts",
+    "features/accounting/periods/periods.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/accounting.service.ts",
+   "apunta": [
+    "../../features/accounting/data/accounting.service"
+   ],
+   "usuarios": [
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.spec.ts",
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+    "features/accounting/entry-templates/entry-template-form.page.ts",
+    "features/accounting/general-ledger/general-ledger.page.ts",
+    "features/accounting/journal-entry-form/journal-entry-form.page.ts",
+    "features/accounting/recurring/recurring-entry-form.page.ts",
+    "features/accounting/recurring/recurring.spec.ts",
+    "features/settings/shared/settings-section.component.ts"
+   ]
+  },
+  {
+   "barril": "core/api/aging.service.ts",
+   "apunta": [
+    "../../features/contacts/data/aging.service"
+   ],
+   "usuarios": [
+    "features/reports/aging/aging.page.spec.ts",
+    "features/reports/aging/aging.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/audit-adjustments.service.ts",
+   "apunta": [
+    "../../features/accounting/data/audit-adjustments.service"
+   ],
+   "usuarios": [
+    "features/accounting/audit-adjustments/audit-adjustment-detail/audit-adjustment-detail.page.ts",
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.spec.ts",
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+    "features/accounting/audit-adjustments/audit-adjustments.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/chart-of-accounts.service.ts",
+   "apunta": [
+    "../../features/accounting/data/chart-of-accounts.service"
+   ],
+   "usuarios": [
+    "features/accounting/account-form/account-form.page.ts",
+    "features/accounting/budgets/budget-form.page.spec.ts",
+    "features/accounting/budgets/budget-form.page.ts",
+    "features/accounting/chart-of-accounts/segment-configuration/segment-configuration.page.spec.ts",
+    "features/accounting/chart-of-accounts/segment-configuration/segment-configuration.page.ts",
+    "features/accounting/daily-journal/daily-journal.page.ts",
+    "features/accounting/dimensions/dimensions.page.ts",
+    "features/accounting/dimensions/dimensions.spec.ts",
+    "features/accounting/entry-templates/entry-template-form.page.ts",
+    "features/accounting/fixed-assets/capitalization-fields.component.ts",
+    "features/accounting/fixed-assets/fixed-asset-capitalization.spec.ts",
+    "features/accounting/fixed-assets/fixed-asset-category-form.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-class-revaluation.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-dispose.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-event.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-events.spec.ts",
+    "features/accounting/fixed-assets/fixed-asset-form.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-partial-disposal.spec.ts",
+    "features/accounting/fixed-assets/fixed-asset-revaluation.spec.ts",
+    "features/accounting/fixed-assets/fixed-asset-tax-book.spec.ts",
+    "features/accounting/fixed-assets/fixed-assets.spec.ts",
+    "features/accounting/recurring/recurring-entry-form.page.ts",
+    "features/accounting/recurring/recurring.spec.ts",
+    "features/accounting/state/chart-of-accounts.state.ts",
+    "features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+    "features/accounts-payable/debit-notes/debit-note-form.page.ts",
+    "features/accounts-payable/debit-notes/debit-notes.spec.ts",
+    "features/accounts-payable/form/form.page.ts",
+    "features/contacts/supplier-form/supplier-form.ts",
+    "features/purchasing/landed-costs/landed-costs.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/currencies.service.ts",
+   "apunta": [
+    "../../features/masters/data/currencies.service"
+   ],
+   "usuarios": [
+    "features/accounting/account-form/account-form.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-event.page.ts",
+    "features/accounting/fixed-assets/fixed-asset-form.page.ts",
+    "features/accounting/fixed-assets/fixed-assets.spec.ts",
+    "features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+    "features/accounts-payable/form/form.page.ts",
+    "features/invoices/new/new.edit.spec.ts",
+    "features/invoices/new/new.page.ts",
+    "features/invoices/new/new.spec.ts",
+    "features/masters/currencies/currencies.page.ts",
+    "features/masters/price-lists/price-lists-form/price-list-form.page.ts",
+    "features/purchasing/orders/form/form.page.ts",
+    "features/sales/quotes/form/quote-form.page.spec.ts",
+    "features/sales/quotes/form/quote-form.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/customers.service.ts",
+   "apunta": [
+    "../../features/contacts/data/customers.service"
+   ],
+   "usuarios": [
+    "features/contacts/customer-form/customer-form.page.ts",
+    "features/contacts/customer-form/customer-form.spec.ts",
+    "features/contacts/customers/customers.page.ts",
+    "features/contacts/customers/customers.spec.ts",
+    "features/customer-receipts/form/form.page.ts",
+    "features/customer-receipts/list/list.page.ts",
+    "features/invoices/new/new.edit.spec.ts",
+    "features/invoices/new/new.page.ts",
+    "features/invoices/new/new.spec.ts",
+    "features/masters/payment-terms/payment-terms.page.ts",
+    "features/sales/quotes/form/quote-form.page.spec.ts",
+    "features/sales/quotes/form/quote-form.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/dashboard-api.service.ts",
+   "apunta": [
+    "../../features/dashboard/data/dashboard-api.service"
+   ],
+   "usuarios": [
+    "features/dashboard/widgets/alerts-panel/alerts-panel.ts",
+    "features/dashboard/widgets/cashflow-chart/cashflow-chart.ts",
+    "features/dashboard/widgets/comparison-chart/comparison-chart.ts",
+    "features/dashboard/widgets/expenses-chart/expenses-chart.ts",
+    "features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+    "features/dashboard/widgets/invoice-status/invoice-status.ts",
+    "features/dashboard/widgets/kpi-current-ratio/kpi-current-ratio.ts",
+    "features/dashboard/widgets/kpi-ebitda/kpi-ebitda.ts",
+    "features/dashboard/widgets/kpi-fcf/kpi-fcf.ts",
+    "features/dashboard/widgets/kpi-leverage/kpi-leverage.ts",
+    "features/dashboard/widgets/kpi-net-margin/kpi-net-margin.ts",
+    "features/dashboard/widgets/kpi-quick-ratio/kpi-quick-ratio.ts",
+    "features/dashboard/widgets/kpi-roa/kpi-roa.ts",
+    "features/dashboard/widgets/kpi-roe/kpi-roe.ts",
+    "features/dashboard/widgets/kpi-working-capital/kpi-working-capital.ts",
+    "features/dashboard/widgets/low-stock-products/low-stock-products.ts",
+    "features/dashboard/widgets/sales-chart/sales-chart.ts",
+    "features/dashboard/widgets/stat-summary/stat-summary.ts",
+    "features/dashboard/widgets/top-products-chart/top-products-chart.ts"
+   ]
+  },
+  {
+   "barril": "core/api/dashboard.service.ts",
+   "apunta": [
+    "../../features/dashboard/data/dashboard.service"
+   ],
+   "usuarios": []
+  },
+  {
+   "barril": "core/api/documents.service.ts",
+   "apunta": [
+    "../../features/documents/data/documents.service"
+   ],
+   "usuarios": []
+  },
+  {
+   "barril": "core/api/financial-reporting.service.ts",
+   "apunta": [
+    "../../features/reports/data/financial-reporting.service"
+   ],
+   "usuarios": [
+    "features/reports/financial-statements/balance-sheet/balance-sheet.page.spec.ts",
+    "features/reports/financial-statements/balance-sheet/balance-sheet.page.ts",
+    "features/reports/financial-statements/cash-flow/cash-flow.page.spec.ts",
+    "features/reports/financial-statements/cash-flow/cash-flow.page.ts",
+    "features/reports/financial-statements/income-statement/income-statement.page.spec.ts",
+    "features/reports/financial-statements/income-statement/income-statement.page.ts",
+    "features/reports/financial-statements/trial-balance/trial-balance.page.spec.ts",
+    "features/reports/financial-statements/trial-balance/trial-balance.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/fiscal-settings.service.ts",
+   "apunta": [
+    "../../features/settings/data/fiscal-settings.service"
+   ],
+   "usuarios": [
+    "features/masters/taxes/taxes.page.ts",
+    "features/settings/finance/einvoicing-regime/einvoicing-regime.page.spec.ts",
+    "features/settings/finance/tax-jurisdictions/tax-jurisdictions.page.spec.ts",
+    "features/settings/finance/tax-jurisdictions/tax-jurisdictions.page.ts",
+    "features/settings/finance/withholding-regimes/withholding-regimes.page.spec.ts",
+    "features/settings/finance/withholding-regimes/withholding-regimes.page.ts",
+    "features/settings/fiscal/fiscal.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/fiscal-years.service.ts",
+   "apunta": [
+    "../../features/accounting/data/fiscal-years.service"
+   ],
+   "usuarios": [
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.spec.ts",
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+    "features/accounting/audit-adjustments/audit-adjustments.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/hcm.service.ts",
+   "apunta": [
+    "../../features/hcm/data/hcm.service"
+   ],
+   "usuarios": [
+    "features/hcm/departments/departments.page.ts",
+    "features/hcm/employees/employees.page.ts",
+    "features/hcm/employees/form/form.page.ts",
+    "features/payroll/runs/detail/detail.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/inventory.service.ts",
+   "apunta": [
+    "../../features/inventory/data/inventory.service"
+   ],
+   "usuarios": [
+    "features/inventory/adjustments/adjustment-form.page.spec.ts",
+    "features/inventory/adjustments/adjustment-form.page.ts",
+    "features/inventory/movements/movements.page.ts",
+    "features/inventory/product-form/product-form.ai.spec.ts",
+    "features/inventory/product-form/product-form.page.ts",
+    "features/inventory/product-form/product-form.spec.ts",
+    "features/inventory/products/products.page.ts",
+    "features/inventory/transfers/transfer-form.page.spec.ts",
+    "features/inventory/transfers/transfer-form.page.ts",
+    "features/invoices/new/new.edit.spec.ts",
+    "features/invoices/new/new.page.ts",
+    "features/invoices/new/new.spec.ts",
+    "features/masters/price-lists/price-lists-form/price-list-form.page.ts",
+    "features/purchasing/orders/form/form.page.ts",
+    "features/purchasing/requisitions/form/form.page.ts",
+    "features/sales/quotes/form/quote-form.page.spec.ts",
+    "features/sales/quotes/form/quote-form.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/journal-entries.service.ts",
+   "apunta": [
+    "../../features/accounting/data/journal-entries.service"
+   ],
+   "usuarios": [
+    "core/services/journal-entries.ts",
+    "features/accounting/daily-journal/daily-journal.page.ts",
+    "features/accounting/journal-entries/journal-entries.page.ts",
+    "features/accounting/journal-entry-form/journal-entry-form.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/journals.service.ts",
+   "apunta": [
+    "../../features/accounting/data/journals.service"
+   ],
+   "usuarios": [
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.spec.ts",
+    "features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+    "features/accounting/dimensions/dimensions.spec.ts",
+    "features/accounting/entry-templates/entry-template-form.page.ts",
+    "features/accounting/journal-entry-form/journal-entry-form.page.ts",
+    "features/accounting/journal-form/journal-form.page.ts",
+    "features/accounting/journal-list/journal-list.page.ts",
+    "features/accounting/recurring/recurring-entry-form.page.ts",
+    "features/accounting/recurring/recurring.spec.ts"
+   ]
+  },
+  {
+   "barril": "core/api/ledgers.service.ts",
+   "apunta": [
+    "../../features/accounting/data/ledgers.service"
+   ],
+   "usuarios": [
+    "features/accounting/dimensions/dimensions.spec.ts",
+    "features/accounting/general-ledger/general-ledger.page.ts",
+    "features/accounting/journal-entry-form/journal-entry-form.page.ts",
+    "features/accounting/ledger-form/app-ledger-form-page.ts",
+    "features/accounting/ledger-list/ledger-list.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/localization.service.ts",
+   "apunta": [
+    "../../features/settings/data/localization.service"
+   ],
+   "usuarios": []
+  },
+  {
+   "barril": "core/api/payroll.service.ts",
+   "apunta": [
+    "../../features/payroll/data/payroll.service"
+   ],
+   "usuarios": [
+    "features/hcm/employees/form/form.page.ts",
+    "features/payroll/concepts/concepts.page.ts",
+    "features/payroll/my-payslips/my-payslips.page.ts",
+    "features/payroll/parameters/parameters.page.ts",
+    "features/payroll/runs/detail/detail.page.ts",
+    "features/payroll/runs/runs.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/price-lists.service.ts",
+   "apunta": [
+    "../../features/masters/data/price-lists.service"
+   ],
+   "usuarios": [
+    "features/masters/price-lists/price-lists-form/price-list-form.page.ts",
+    "features/masters/price-lists/price-lists.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/product-categories.service.ts",
+   "apunta": [
+    "../../features/inventory/data/product-categories.service"
+   ],
+   "usuarios": [
+    "features/inventory/categories/categories.page.ts",
+    "features/inventory/product-form/product-form.ai.spec.ts",
+    "features/inventory/product-form/product-form.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/profitability.service.ts",
+   "apunta": [
+    "../../features/reports/data/profitability.service"
+   ],
+   "usuarios": [
+    "core/export/statement-export.service.ts",
+    "features/reports/profitability-by-customer/profitability-by-customer.page.ts",
+    "features/reports/profitability-by-product/profitability-by-product.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/purchasing.service.ts",
+   "apunta": [
+    "../../features/purchasing/data/purchasing.service"
+   ],
+   "usuarios": [
+    "features/purchasing/orders/form/form.page.ts",
+    "features/purchasing/orders/orders.page.ts",
+    "features/purchasing/requisitions/form/form.page.ts",
+    "features/purchasing/requisitions/requisitions.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/reconciliation.service.ts",
+   "apunta": [
+    "../../features/accounting/data/reconciliation.service"
+   ],
+   "usuarios": []
+  },
+  {
+   "barril": "core/api/roles.service.ts",
+   "apunta": [
+    "../../features/settings/data/roles.service"
+   ],
+   "usuarios": [
+    "features/settings/roles/roles.page.ts",
+    "features/settings/user-management/user-management.page.spec.ts",
+    "features/settings/user-management/user-management.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/security.service.ts",
+   "apunta": [
+    "../../features/settings/data/security.service"
+   ],
+   "usuarios": [
+    "features/settings/components/security-settings/register-passkey.spec.ts",
+    "features/settings/components/security-settings/security-settings.component.ts",
+    "features/settings/my-profile/my-profile.page.spec.ts"
+   ]
+  },
+  {
+   "barril": "core/api/suppliers.service.ts",
+   "apunta": [
+    "../../features/contacts/data/suppliers.service"
+   ],
+   "usuarios": [
+    "features/accounts-payable/debit-notes/debit-notes.page.ts",
+    "features/accounts-payable/form/form.page.ts",
+    "features/accounts-payable/payments/payments.page.ts",
+    "features/accounts-payable/payments/payments.spec.ts",
+    "features/contacts/supplier-form/supplier-form.ts",
+    "features/contacts/suppliers/suppliers.page.ts",
+    "features/contacts/suppliers/suppliers.spec.ts",
+    "features/purchasing/agreements/agreements.page.ts",
+    "features/purchasing/orders/form/form.page.ts",
+    "features/purchasing/receipts/receipts.page.ts",
+    "features/purchasing/requisitions/form/form.page.ts",
+    "features/purchasing/rfqs/rfqs.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/taxes.service.ts",
+   "apunta": [
+    "../../features/masters/data/taxes.service"
+   ],
+   "usuarios": [
+    "features/masters/taxes/tax-form/tax-form.page.ts",
+    "features/masters/taxes/taxes.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/treasury.service.ts",
+   "apunta": [
+    "../../features/accounting/data/treasury.service"
+   ],
+   "usuarios": [
+    "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.spec.ts",
+    "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.ts",
+    "features/accounting/reconciliation/statement-import/statement-import.page.ts",
+    "features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+    "features/accounting/treasury/treasury.page.spec.ts",
+    "features/accounting/treasury/treasury.page.ts",
+    "features/accounts-payable/form/form.page.ts",
+    "features/accounts-payable/payment/payment.page.ts",
+    "features/accounts-payable/payments/payments.page.ts",
+    "features/accounts-payable/payments/payments.spec.ts",
+    "features/customer-receipts/form/form.page.ts",
+    "features/masters/banks/bank-form/bank-form.page.ts",
+    "features/masters/banks/banks.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/units-of-measure.service.ts",
+   "apunta": [
+    "../../features/masters/data/units-of-measure.service"
+   ],
+   "usuarios": [
+    "features/masters/units-of-measure/units-of-measure.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/users.service.ts",
+   "apunta": [
+    "../../features/settings/data/users.service"
+   ],
+   "usuarios": [
+    "core/services/language.ts",
+    "features/auth/register/register.fiscal-fields.spec.ts",
+    "features/auth/register/register.page.spec.ts",
+    "features/settings/my-profile/my-profile.page.spec.ts",
+    "features/settings/my-profile/my-profile.page.ts",
+    "features/settings/user-management/user-management.page.spec.ts",
+    "features/settings/user-management/user-management.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/warehouses.service.ts",
+   "apunta": [
+    "../../features/masters/data/warehouses.service"
+   ],
+   "usuarios": [
+    "features/masters/warehouses/warehouses.page.ts"
+   ]
+  },
+  {
+   "barril": "core/api/workflows.service.ts",
+   "apunta": [
+    "../../features/approvals/data/workflows.service"
+   ],
+   "usuarios": []
+  }
+ ],
+ "recursosHttp": {
+  "core": [
+   "access",
+   "accounts-payable",
+   "add-company-checkout",
+   "advances",
+   "attachments",
+   "auth",
+   "capture",
+   "certificates",
+   "change-password",
+   "confirm-email-magic-link",
+   "context",
+   "customer-payments",
+   "data-transfer",
+   "datasets",
+   "desktop",
+   "domains",
+   "einvoicing",
+   "exports",
+   "forgot-password",
+   "geo",
+   "impersonate",
+   "import",
+   "imports",
+   "invitation",
+   "invitations",
+   "invoices",
+   "journal-entries",
+   "lifecycles",
+   "localization",
+   "login",
+   "me",
+   "mine",
+   "notifications",
+   "organizations",
+   "payment",
+   "payments",
+   "preview",
+   "providers",
+   "push",
+   "read-all",
+   "received",
+   "received-documents",
+   "refresh",
+   "regime",
+   "register-checkout",
+   "register-confirm",
+   "reset-password",
+   "runs",
+   "saas",
+   "search",
+   "send-phone-otp",
+   "send-public-verification",
+   "session",
+   "set-password-from-invitation",
+   "social-register-info",
+   "sso",
+   "step-up",
+   "stop-impersonation",
+   "treasury",
+   "unlock-account",
+   "users",
+   "vendor-debit-notes",
+   "vendor-payments",
+   "verify-2fa",
+   "verify-phone",
+   "verify-public-code",
+   "webauthn"
+  ],
+  "features/accounting": [
+   "accounting",
+   "approval-route",
+   "audit",
+   "bank-accounts",
+   "bank-transfers",
+   "banks",
+   "budgets",
+   "cash-position",
+   "chart-of-accounts",
+   "close-period",
+   "column-mapping",
+   "compliance",
+   "consolidation",
+   "dimensions",
+   "fixed-assets",
+   "general-ledger",
+   "journal-entries",
+   "journal-entry-templates",
+   "journals",
+   "matches",
+   "merge",
+   "periods",
+   "price-indices",
+   "reconciliation",
+   "recurring-journal-entries",
+   "reopen-period",
+   "segment-definitions",
+   "settings",
+   "statements",
+   "transactions",
+   "treasury",
+   "tree"
+  ],
+  "features/ai": [
+   "ai",
+   "mcp"
+  ],
+  "features/approvals": [
+   "approvals",
+   "approve",
+   "reject",
+   "workflows"
+  ],
+  "features/auth": [
+   "auth",
+   "legal"
+  ],
+  "features/contacts": [
+   "accounts-payable",
+   "customer-payments",
+   "customers",
+   "suppliers"
+  ],
+  "features/dashboard": [
+   "alerts",
+   "budget-vs-actual",
+   "consolidated-cash-flow-waterfall",
+   "dashboard",
+   "expense-breakdown",
+   "invoice-status",
+   "kpi",
+   "low-stock",
+   "sales-trend",
+   "summary",
+   "top-products"
+  ],
+  "features/datasheets": [
+   "data",
+   "datasheets",
+   "modules",
+   "resolve-variables",
+   "variables"
+  ],
+  "features/documents": [
+   "documents",
+   "folders",
+   "upload"
+  ],
+  "features/extensions": [
+   "consents",
+   "execute",
+   "extensions",
+   "runtime"
+  ],
+  "features/hcm": [
+   "departments",
+   "employees",
+   "hcm",
+   "identity-document-types",
+   "statutory-identifier-types"
+  ],
+  "features/inbound-mail": [
+   "inbound-mail"
+  ],
+  "features/inventory": [
+   "images",
+   "inventory"
+  ],
+  "features/legal": [
+   "legal"
+  ],
+  "features/masters": [
+   "company",
+   "currencies",
+   "exchange-rates",
+   "price-lists",
+   "resolve",
+   "taxes",
+   "units-of-measure",
+   "wms"
+  ],
+  "features/overview": [
+   "activity",
+   "events",
+   "overview"
+  ],
+  "features/payroll": [
+   "company-parameters",
+   "concepts",
+   "employees",
+   "me",
+   "parameters",
+   "payroll",
+   "runs"
+  ],
+  "features/purchasing": [
+   "procurement",
+   "wms"
+  ],
+  "features/relationship-map": [
+   "relationship-map",
+   "search",
+   "types"
+  ],
+  "features/reports": [
+   "balance-sheet",
+   "by-customer",
+   "by-product",
+   "cash-flow-statement",
+   "financial-reporting",
+   "income-statement",
+   "reports",
+   "trial-balance"
+  ],
+  "features/sales": [
+   "activities",
+   "collections",
+   "drafts",
+   "invoices",
+   "pos",
+   "sales",
+   "worklist"
+  ],
+  "features/settings": [
+   "audit",
+   "auth",
+   "available-permissions",
+   "clone",
+   "document-sequences",
+   "einvoicing",
+   "fiscal-regions",
+   "invitations",
+   "invite",
+   "job-titles",
+   "link",
+   "localization",
+   "organizations",
+   "pos",
+   "profile",
+   "roles",
+   "sessions",
+   "users",
+   "workflows"
+  ],
+  "features/unauthorized": [
+   "notifications"
+  ],
+  "features/workflow": [
+   "actions",
+   "assignees",
+   "definitions",
+   "events",
+   "instances",
+   "people",
+   "tasks",
+   "workflow-engine"
+  ],
+  "layout": [
+   "accounting"
+  ],
+  "shared": [
+   "config",
+   "memberships",
+   "organizations",
+   "profile",
+   "switch"
+  ]
+ },
+ "totales": {
+  "features": 34,
+  "paresEntreFeatures": 36,
+  "importsEntreFeatures": 67,
+  "paresBaseHaciaFeatures": 31,
+  "importsBaseHaciaFeatures": 217,
+  "importsBaseHaciaFeaturesComposicion": 177,
+  "importsBaseHaciaFeaturesBarril": 34,
+  "importsBaseHaciaFeaturesEstaticos": 6,
+  "barriles": 34,
+  "barrilesSinUso": 5
+ }
+}

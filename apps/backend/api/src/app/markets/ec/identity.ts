@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Ecuador: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +8,7 @@ import { numericOnly } from '../kit/check-digits';
 
 // Ecuador — RUC, SRI. 13 digits; the rule depends on the third digit.
 export function isValidEcuadorianRuc(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null) return false;
   if (digits.length !== 13) return false;
 
@@ -59,13 +59,13 @@ export function isValidEcuadorianRuc(value: string): boolean {
 /** RUC of a company (third digit 9) or public entity (6). */
 export function isValidEcuadorianRucCompany(value: string): boolean {
   if (!isValidEcuadorianRuc(value)) return false;
-  return Number((numericOnly(value) ?? '')[2]) >= 6;
+  return Number((digitsOf(value) ?? '')[2]) >= 6;
 }
 
 /** RUC of a natural person (third digit below 6). */
 export function isValidEcuadorianRucIndividual(value: string): boolean {
   if (!isValidEcuadorianRuc(value)) return false;
-  return Number((numericOnly(value) ?? '')[2]) < 6;
+  return Number((digitsOf(value) ?? '')[2]) < 6;
 }
 
 const DOCUMENTS: readonly MarketIdentityDocument[] = [

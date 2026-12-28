@@ -5,27 +5,10 @@
 
 :host { display: block; }
 
-.settings-page-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding-bottom: var(--space-4);
-}
-
-.branding-note {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--info-border);
-  border-radius: var(--radius-md);
-  background: var(--info-surface);
-  color: var(--info-text);
-  font-size: var(--text-sm);
-}
-
 // ── Layout ──────────────────────────────────────────────────────────────────────────────────────
 .branding-grid {
   display: grid;
-  grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
   gap: var(--space-6);
   align-items: start;
 
@@ -37,57 +20,6 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-}
-
-// ── Cards ───────────────────────────────────────────────────────────────────────────────────────
-.form-section {
-  @include ds.surface-card;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  min-width: 0;
-}
-
-.section-title {
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: var(--font-semibold);
-  color: var(--content-primary);
-}
-
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-
-  label,
-  .input-label { @include ds.field-label; }
-
-  select { @include ds.input-base; }
-}
-
-.field-hint { @include ds.field-hint; }
-
-.form-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-4);
-}
-
-.form-field .switch-field,
-.switch-field {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--content-primary);
-  cursor: pointer;
-
-  input { width: 1rem; height: 1rem; accent-color: var(--accent-solid); }
-  input:focus-visible { @include ds.focus-ring; }
 }
 
 // ── Logo ────────────────────────────────────────────────────────────────────────────────────────
@@ -122,21 +54,8 @@
   flex: 1 1 10rem;
 
   label.secondary-button { cursor: pointer; }
-  label.secondary-button:focus-within { @include ds.focus-ring; }
   .is-busy { opacity: 0.6; pointer-events: none; }
 }
-
-.ghost-button {
-  @include ds.button-link;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--error-text);
-  font-size: var(--text-sm);
-}
-
-// The file input stays reachable by keyboard and screen reader; only its native look is hidden.
-.sr-only { @include ds.visually-hidden; }
 
 // ── Colour ──────────────────────────────────────────────────────────────────────────────────────
 .color-row {
@@ -188,39 +107,6 @@ input[type='range'] {
   &:disabled { cursor: not-allowed; }
 }
 
-// ── Segmented control ───────────────────────────────────────────────────────────────────────────
-.button-group {
-  display: flex;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-
-  button {
-    flex: 1;
-    min-height: 2.25rem;
-    padding: 0 0.75rem;
-    border: none;
-    background: var(--bg-card);
-    color: var(--content-secondary);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: var(--font-medium);
-    cursor: pointer;
-    transition: background-color 0.15s, color 0.15s;
-
-    &:not(:last-child) { border-right: 1px solid var(--border-color); }
-    &:hover:not(.active) { background: var(--bg-hover); color: var(--content-primary); }
-    &:focus-visible { @include ds.focus-ring-inset; }
-
-    // Solid accent with its own text colour: legible whatever accent the company picked.
-    &.active {
-      background: var(--accent-solid);
-      color: var(--accent-on-solid);
-      font-weight: var(--font-semibold);
-    }
-  }
-}
-
 // ── Preview ─────────────────────────────────────────────────────────────────────────────────────
 .preview-column {
   position: sticky;
@@ -231,8 +117,4 @@ input[type='range'] {
   min-width: 0;
 
   @include ds.bp-down('lg') { position: static; }
-}
-
-@include ds.bp-reduced-motion {
-  .button-group button { transition: none; }
 }

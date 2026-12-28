@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { isEcfDate, isEcfMoment } from '@virtex/shared/ecf';
+import { isCurrencyCode } from '@virtex/shared/formats';
 import { EcfBuildContext, EcfDeclaredAmounts, EcfItemInput } from './ecf-xml-builder.service';
 import { roundAmount, toCents } from '../../../common/money';
 import { DGII_TERRITORIAL_CODE_SET } from './dgii-catalogues';
@@ -82,15 +84,12 @@ export class EcfValidatorService {
   private static readonly FOREIGN_ID_MAX_LENGTH = 20;
 
   /** Throws {@link EcfValidationError} when the document cannot be accepted. */
-  assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts, itbisRatesInForce: readonly number[]): void {
-    const issues = this.validate(ctx, declared, itbisRatesInForce);
+  assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts): void {
+    const issues = this.validate(ctx, declared);
     if (issues.length > 0) throw new EcfValidationError(issues);
   }
 
   /**
-   * @param itbisRatesInForce The ITBIS rates in force on the document's date, as fractions, from
-   *   `statutory_tax_rates` (audit 2026-11-07, SP-03). They were the literal `[0, 0.16, 0.18]`, so a
-   *   rate change by law would have needed a release and would have rewritten the past.
    * @param declared What the comprobante declares (`EcfXmlBuilderService.declaredAmounts`), or
    *   only its `MontoTotal` in pesos. The payments are checked against the total in the currency
    *   they are stated in, which only the full amounts carry for a document in another currency.
@@ -98,7 +97,6 @@ export class EcfValidatorService {
   validate(
     ctx: EcfBuildContext,
     declared: number | EcfDeclaredAmounts,
-    itbisRatesInForce: readonly number[],
   ): EcfValidationIssue[] {
     const issues: EcfValidationIssue[] = [];
     const montoTotal = typeof declared === 'number' ? declared : declared.dop.montoTotal;
@@ -129,10 +127,10 @@ export class EcfValidatorService {
     }
 
     // ── Dates ────────────────────────────────────────────────────────────────
-    if (!this.isDgiiDate(ctx.fechaEmision)) {
+    if (!isEcfDate(ctx.fechaEmision)) {
       issues.push({ field: 'FechaEmision', messageKey: 'einvoicing.do.date_must_dd_mm_yyyy_format' });
     }
-    if (ctx.fechaVencimientoSecuencia && !this.isDgiiDate(ctx.fechaVencimientoSecuencia)) {
+    if (ctx.fechaVencimientoSecuencia && !isEcfDate(ctx.fechaVencimientoSecuencia)) {
       issues.push({
         field: 'FechaVencimientoSecuencia',
         messageKey: 'einvoicing.do.date_must_dd_mm_yyyy_format',
@@ -141,7 +139,7 @@ export class EcfValidatorService {
     // The signing time is printed for the buyer: stated by whoever signs, never left to a default (R-21).
     if (!ctx.fechaHoraFirma) {
       issues.push({ field: 'FechaHoraFirma', messageKey: 'einvoicing.do.signing_time_required' });
-    } else if (!/^\d{2}-\d{2}-\d{4} \d{2}:\d{2}:\d{2}$/.test(ctx.fechaHoraFirma)) {
+    } else if (!isEcfMoment(ctx.fechaHoraFirma)) {
       issues.push({
         field: 'FechaHoraFirma',
         messageKey: 'einvoicing.do.must_dd_mm_yyyy_hh_mm',
@@ -359,13 +357,6 @@ export class EcfValidatorService {
         }
       }
       issues.push(...exciseIssues(item, line));
-      if (!itbisRatesInForce.some((rate) => Math.abs(rate - item.itbisTasa) < 1e-6)) {
-        issues.push({
-          field: 'IndicadorFacturacion',
-          messageKey: 'einvoicing.do.item_tax_rate_not_in_force',
-          params: { line, rate: item.itbisTasa },
-        });
-      }
     });
 
     // ── Notes ────────────────────────────────────────────────────────────────
@@ -408,14 +399,14 @@ export class EcfValidatorService {
           params: { value: replaced, type: `E${ctx.tipoECF}`, expected: equivalent ?? '—' },
         });
       }
-      if (!/^\d{2}-\d{2}-\d{4}$/.test(ctx.modifica?.fechaEmisionModificado ?? '')) {
+      if (!isEcfDate(ctx.modifica?.fechaEmisionModificado)) {
         issues.push({ field: 'FechaNCFModificado', messageKey: 'einvoicing.do.replacement_needs_replaced_issue_date' });
       }
     }
 
     // ── Foreign currency ─────────────────────────────────────────────────────
     if (ctx.otraMoneda) {
-      if (!/^[A-Z]{3}$/.test(ctx.otraMoneda.tipoMoneda)) {
+      if (!isCurrencyCode(ctx.otraMoneda.tipoMoneda)) {
         issues.push({ field: 'TipoMoneda', messageKey: 'einvoicing.do.currency_code_must_iso_4217' });
       }
       if (!(ctx.otraMoneda.tipoCambio > 0)) {
@@ -428,13 +419,6 @@ export class EcfValidatorService {
     }
 
     return issues;
-  }
-
-  private isDgiiDate(value: string): boolean {
-    if (!/^\d{2}-\d{2}-\d{4}$/.test(value)) return false;
-    const [day, month, year] = value.split('-').map(Number);
-    if (month < 1 || month > 12 || day < 1) return false;
-    return day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
   /**
@@ -477,7 +461,7 @@ function exciseIssues(item: EcfItemInput, line: number): EcfValidationIssue[] {
     const fixed = FIXED_ADDITIONAL_RATES[tax.tipo];
     const code = Number(tax.tipo);
     const expected = fixed ?? (code >= 23 && code <= 35 ? 10 : code >= 36 && code <= 39 ? 20 : null);
-    if (expected !== null && Math.abs(tax.tasa - expected) > 1e-6) {
+    if (expected !== null && Number(tax.tasa) !== expected) {
       push('TasaImpuestoAdicional', 'einvoicing.do.additional_tax_rate_mismatch', { code: tax.tipo, rate: tax.tasa, expected });
     }
     if (code >= 6 && code <= 22 && !(tax.tasa > 0)) {

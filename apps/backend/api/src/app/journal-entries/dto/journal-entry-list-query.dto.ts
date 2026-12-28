@@ -1,5 +1,5 @@
 import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 import { JournalEntryStatus } from '../entities/journal-entry.entity';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 

@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Uruguay: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +8,7 @@ import { numericOnly } from '../kit/check-digits';
 
 // Uruguay — RUT, DGI. 12 digits, modulus 11.
 export function isValidUruguayanRut(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null) return false;
   if (digits.length !== 12) return false;
 

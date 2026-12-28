@@ -1,0 +1,175 @@
+document:
+Quiero modificar una instrucción fundamental: NO quiero que dejes funcionalidades para el futuro, fases futuras, versiones posteriores ni mejoras pendientes por decisión de alcance. Quiero que hagas TODO AHORA.
+
+Mi autorización es para ejecutar el proyecto completo, tanto las correcciones de VIRTEX como la implementación integral de Enterprise Document Platform.
+
+El costo no es un problema. No limites el alcance para ahorrar tiempo, infraestructura, herramientas, capacidad de procesamiento o esfuerzo de desarrollo.
+
+1. Alcance completo, sin aplazamientos
+
+Quiero que implementes todas las capacidades descritas en la propuesta original y todas las mejoras identificadas en la evaluación posterior.
+
+Esto incluye obligatoriamente:
+
+- Document Management.
+- Template Management.
+- Schema Registry.
+- Output Management.
+- Document Generation.
+- Document Archive.
+- Document Lifecycle Management.
+- Governance & Evidence.
+- Editor visual de arrastrar y soltar.
+- Editor avanzado HTML/CSS.
+- Document AST.
+- Biblioteca de componentes reutilizables.
+- Versionado inmutable.
+- Publicaciones y asignaciones por empresa y sucursal.
+- Generación reproducible.
+- Generation Manifest.
+- Snapshot de datos históricos.
+- Localización.
+- Perfiles regulatorios.
+- Documentos electrónicos estructurados.
+- Firma electrónica y digital.
+- Sellado de tiempo.
+- Validación de certificados.
+- Búsqueda documental.
+- Retención.
+- Legal Hold.
+- Disposición documental.
+- Auditoría verificable.
+- Distribución multicanal.
+- API pública e integración interna.
+- Eventos y procesamiento asíncrono.
+- Transactional Outbox e Inbox.
+- Aislamiento multi-tenant.
+- Seguridad avanzada.
+- Observabilidad.
+- SLO.
+- Recuperación ante desastres.
+
+El editor visual C deja de ser una capacidad futura y pasa a ser un requisito obligatorio de esta ejecución.
+
+Quiero ambos editores funcionando y compartiendo el mismo modelo documental, con compatibilidad, validación y control de versiones.
+
+2. Corregir absolutamente todos los hallazgos de la auditoría
+
+No quiero que se solucionen solamente los cinco o siete problemas más graves.
+
+Quiero cerrar los 20 hallazgos identificados, incluidos los 12 nuevos, además de cualquier otro defecto que descubras durante la implementación.
+
+Esto incluye:
+
+- Aprobaciones con importes incorrectos.
+- Antigüedad de saldos históricos.
+- Facturas emitidas que cambian al modificar datos maestros.
+- Plantillas que no se utilizan realmente.
+- Cuentas bancarias de proveedores.
+- Permisos sin efecto.
+- Operaciones sin autorización efectiva.
+- Auditoría incompleta.
+- Normalización de importes y fechas.
+- Cualquier otra inconsistencia detectada en los 79 módulos del servidor y los 31 grupos de pantallas.
+
+No quiero hallazgos documentados que sigan existiendo en el producto.
+
+3. No acepto soluciones provisionales
+
+No quiero:
+
+- Funcionalidades simuladas.
+- Pantallas sin backend funcional.
+- Tablas sin consumidores.
+- Campos que se almacenan pero no tienen efecto.
+- Permisos decorativos.
+- Botones sin operaciones reales.
+- Integraciones ficticias.
+- Adaptadores vacíos presentados como funcionalidades terminadas.
+- Datos históricos reconstruidos a partir de datos actuales.
+- Pruebas que solamente comprueban que una función devuelve un resultado esperado sin verificar el flujo real.
+
+Cada capacidad debe funcionar de extremo a extremo.
+
+Si se requiere contratar un proveedor externo para firma, sellado de tiempo, servicios fiscales u otra integración, implementa la integración real hasta donde permitan las credenciales y los contratos disponibles. Si falta una cuenta, certificado o autorización externa, deja la integración técnicamente terminada y documenta exactamente el único requisito externo pendiente. No simules su funcionamiento.
+
+4. Calidad de implementación obligatoria
+
+No reduzcas el nivel de calidad para terminar más rápido.
+
+Quiero:
+
+- Modelo de datos completo.
+- DDL real.
+- Restricciones e índices.
+- Seguridad multinivel.
+- RLS cuando corresponda.
+- Integridad transaccional.
+- Recuperación ante fallos.
+- Idempotencia.
+- Reintentos.
+- Pruebas automatizadas exhaustivas.
+- Pruebas de regresión.
+- Pruebas de seguridad.
+- Pruebas de rendimiento y carga.
+- Pruebas de aislamiento entre empresas.
+- Pruebas visuales.
+- Pruebas reales de generación documental.
+- Pruebas de restauración.
+- CI satisfactorio.
+
+Corrige todos los errores que encuentres durante estas pruebas.
+
+5. No quiero una arquitectura teórica
+
+Quiero el producto implementado.
+
+El AES v1.0 debe servir como documentación fiel de lo que realmente construyas, no como sustituto de la implementación.
+
+Todos los dominios deben estar conectados, todas las APIs deben funcionar, todos los eventos deben tener consumidores reales cuando corresponda y todos los flujos deben poder ejecutarse desde la interfaz de VIRTEX.
+
+No dejes el trabajo en diagramas, ADR, especificaciones o planes.
+
+6. Autonomía total
+
+Tienes autorización para tomar decisiones técnicas, investigar alternativas, seleccionar tecnologías, modificar el diseño y realizar los cambios necesarios para alcanzar el resultado.
+
+No esperes a que yo te indique cada defecto.
+
+Si encuentras problemas adicionales, investígalos y resuélvelos.
+
+Si una decisión técnica tiene varias alternativas, elige la mejor por seguridad, integridad, escalabilidad, rendimiento y mantenibilidad.
+
+No introduzcas microservicios innecesarios, pero tampoco comprometas la solución por mantener una decisión arquitectónica anterior.
+
+Protege los datos y el trabajo existente. Las modificaciones destructivas de producción o las operaciones que requieran autorizaciones externas deben manejarse de forma segura y explícita.
+
+7. Criterio de finalización
+
+El proyecto no estará terminado hasta que:
+
+1. Los 20 hallazgos estén corregidos y verificados.
+2. Los nuevos problemas descubiertos también estén resueltos.
+3. Todas las funcionalidades de EDP estén implementadas.
+4. Los dos editores funcionen realmente.
+5. Las plantillas se utilicen en las operaciones reales del ERP.
+6. Los documentos históricos sean inmutables y reproducibles.
+7. El sistema garantice el aislamiento multiempresa.
+8. Los permisos y las auditorías funcionen efectivamente.
+9. Todas las integraciones internas estén operativas.
+10. Las integraciones externas estén implementadas y verificadas hasta donde permitan sus dependencias.
+11. Las pruebas funcionales, de seguridad, rendimiento y recuperación sean satisfactorias.
+12. Todos los cambios estén integrados en el repositorio y tengan CI satisfactorio.
+13. No existan funcionalidades pendientes simplemente porque se hayan aplazado a otra fase.
+
+Quiero el informe final con los commits, PR, funcionalidades implementadas, hallazgos cerrados, pruebas ejecutadas, resultados, evidencias y cualquier bloqueo externo real.
+
+No confundas tener una arquitectura preparada para hacer algo con tener esa funcionalidad construida y funcionando.
+
+No quiero un roadmap para construir EDP. Quiero EDP construida.
+
+No quiero un plan para corregir VIRTEX. Quiero VIRTEX corregido.
+
+No quiero un 10/10 conceptual. Quiero que trabajes hasta conseguir el máximo nivel de calidad técnica y funcional que pueda demostrarse con evidencia.
+
+Ejecuta el alcance completo ahora. No aplaces deliberadamente ninguna capacidad a versiones futuras.

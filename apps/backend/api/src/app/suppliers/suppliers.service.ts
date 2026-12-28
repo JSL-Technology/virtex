@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Supplier, SupplierStatus } from './entities/supplier.entity';
+import { Supplier } from './entities/supplier.entity';
 import { CreateSupplierDto } from './dto/create-supplier.dto';
 import { UpdateSupplierDto } from './dto/update-supplier.dto';
 import { DataSource, EntityManager } from 'typeorm';
+import { SupplierStatus } from '@virtex/shared/types';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
@@ -12,6 +13,8 @@ import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
+import { SUPPLIER_MATCHES } from './supplier-matches';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 
@@ -146,10 +149,7 @@ export class SuppliersService {
 
     const term = likeTerm(options.search);
     if (term) {
-      query.andWhere(
-        '(supplier.name ILIKE :term OR supplier.taxId ILIKE :term OR supplier.email ILIKE :term)',
-        { term },
-      );
+      query.andWhere(SUPPLIER_MATCHES, { term });
     }
 
     if (options.limit !== undefined && options.limit > 0) {
@@ -200,7 +200,9 @@ export class SuppliersService {
       updateSupplierDto.country !== undefined;
 
     await this.assertCommercialTerms(this.dataSource.manager, organizationId, {
-      ...updateSupplierDto,
+      // Only a new one is asked about: an account withdrawn since does not keep the rest from being edited.
+      defaultExpenseAccountId:
+        updateSupplierDto.defaultExpenseAccountId === supplier.defaultExpenseAccountId ? undefined : updateSupplierDto.defaultExpenseAccountId,
       status: updateSupplierDto.status ?? supplier.status,
       blockedReason: updateSupplierDto.blockedReason !== undefined ? updateSupplierDto.blockedReason : supplier.blockedReason,
     });
@@ -235,21 +237,14 @@ export class SuppliersService {
 
   /**
    * The commercial terms a supplier record may carry (audit 2026-11-07, CMP-17): the default
-   * expense account must be one of the tenant's postable accounts (404 otherwise, so another
-   * tenant's id is not confirmed to exist), and a block must say why.
+   * expense account must be one a purchase can be charged to, and a block must say why.
    */
   private async assertCommercialTerms(
     manager: EntityManager,
     organizationId: string,
     dto: Pick<CreateSupplierDto, 'defaultExpenseAccountId' | 'status' | 'blockedReason'>,
   ): Promise<void> {
-    if (dto.defaultExpenseAccountId) {
-      const [account] = await manager.query(
-        `SELECT 1 FROM "accounts" WHERE "id" = $1 AND "organization_id" = $2 AND "isPostable"`,
-        [dto.defaultExpenseAccountId, organizationId],
-      );
-      if (!account) throw new NotFoundError('masters.supplier_form.expense_account_not_found');
-    }
+    await assertAccountServes(manager, organizationId, dto.defaultExpenseAccountId, 'purchase');
     if (dto.status === SupplierStatus.BLOCKED && !dto.blockedReason?.trim()) {
       throw new UnprocessableEntityError('masters.supplier_form.blocked_reason_required');
     }

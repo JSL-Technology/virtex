@@ -1,3 +1,4 @@
+import { TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -17,6 +18,9 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsFiscalNumber } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /**
  * One line as the till SENDS it: which product, how many, and the price it SHOWED.
@@ -33,14 +37,32 @@ export class PosSaleItemDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   productName?: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   price: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsQuantity()
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
+
+  /**
+   * The discount the till granted on the line, in the currency, off its amount before tax (price ×
+   * quantity) (audit 2026-11-07, INV-04). A discount on the whole ticket arrives spread over its
+   * lines. The server checks it against the line, and against the cashier's limit.
+   */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  discountAmount?: number;
+  /**
+   * The lots or serial numbers of the line (V4) — scanned at the till. Omitted for a product
+   * tracked by lot, the lots that expire first; a product tracked by serial always names them.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 
   /** The rate the till taxed it at, as a fraction. Read only of a sale rung offline: it was charged. */
   @IsOptional()
@@ -57,8 +79,8 @@ export class PosSaleItemDto {
 
 /** One tender: how part (or all) of the sale was paid. */
 export class PosPaymentDto {
-  @IsIn(['cash', 'card', 'transfer', 'other'], { message: 'validation.constraints.is_in' })
-  method: 'cash' | 'card' | 'transfer' | 'other';
+  @IsIn(TENDER_METHODS, { message: 'validation.constraints.is_in' })
+  method: TenderMethod;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
@@ -88,7 +110,7 @@ export class TillSignedDocumentDto {
  */
 export class OfflineSaleDto {
   @IsString()
-  @Matches(/^[A-Z0-9]{1,19}$/, { message: 'validation.constraints.matches' })
+  @IsFiscalNumber()
   fiscalNumber: string;
 
   @Type(() => Date)

@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
-import {
-  FiscalDocumentRange,
-  FiscalRangeSecretKind,
-} from '../entities/fiscal-document-range.entity';
+import type { FiscalRangeSecretKind, UnusedNumbersOrigin } from '@virtex/shared/types';
+import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 import { FiscalReusableNumber, NEVER_VALID } from '../entities/fiscal-reusable-number.entity';
 import { CertificateVaultService } from './certificate-vault.service';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../../i18n/localized.exception';
@@ -54,15 +52,6 @@ export interface FiscalRangeCriteria {
   /** An exact series, or a prefix it must begin with. Absent: the company's active range of the type. */
   series?: string | SeriesSelector;
 }
-
-/** Why a stretch of numbers is unused. */
-export type UnusedNumbersOrigin =
-  /** Past the last number the range handed out. */
-  | 'UNISSUED'
-  /** Given back: by a document withdrawn, or annulled after the authority rejected it, or by a till that did not use its reserve. */
-  | 'RELEASED'
-  /** Set aside after a restore: a document lost with the database may carry them (R-14). */
-  | 'RECOVERED';
 
 /** Consecutive numbers of a range no document carries, which the company may declare void (QA-15). */
 export interface UnusedStretch {

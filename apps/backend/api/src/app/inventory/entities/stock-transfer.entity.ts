@@ -1,15 +1,11 @@
+import type { DocumentLot, MovedLot } from '../contracts/stock-lots.contract';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { StockDocumentStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { Warehouse } from '../../supply-chain/entities/warehouse.entity';
 import { Product } from './product.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
-
-export enum StockTransferStatus {
-  DRAFT = 'DRAFT',
-  POSTED = 'POSTED',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * Goods moved from one warehouse to another inside the same company.
@@ -47,8 +43,8 @@ export class StockTransfer extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
-  @Column({ type: 'varchar', length: 16, default: StockTransferStatus.DRAFT })
-  status: StockTransferStatus;
+  @Column({ type: 'varchar', length: 16, default: StockDocumentStatus.DRAFT })
+  status: StockDocumentStatus;
 
   @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
   createdByUserId: string | null;
@@ -89,4 +85,15 @@ export class StockTransferLine {
 
   @Column({ type: 'decimal', precision: 18, scale: 6, transformer: numericTransformerNotNull })
   quantity: number;
+
+  /**
+   * The lots or serial numbers to move, in stock units, adding up to `quantity` (V4). Null, the lots
+   * that expire first — except for a product tracked by serial number, which names them.
+   */
+  @Column({ type: 'jsonb', nullable: true })
+  lots: DocumentLot[] | null;
+
+  /** The lots that did move, as the stock ledger recorded them: set when the transfer is posted. */
+  @Column({ name: 'moved_lots', type: 'jsonb', nullable: true })
+  movedLots: MovedLot[] | null;
 }

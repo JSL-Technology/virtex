@@ -43,6 +43,7 @@ let nextId = 0;
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => VxBranchPickerComponent), multi: true },
   ],
   host: {
+    class: 'vx-control',
     '[class.vx-branch-picker--filter]': "mode() === 'filter'",
     '[hidden]': '!visible()',
   },
@@ -79,7 +80,7 @@ export class VxBranchPickerComponent implements ControlValueAccessor {
   private readonly written = signal(false);
 
   constructor() {
-    void this.branches.ensureMine();
+    this.branches.ensureMine();
 
     // A document form starts on the branch the server would choose, so the screen shows what will
     // be recorded. Only when the form holds no branch of its own: an existing document keeps its.

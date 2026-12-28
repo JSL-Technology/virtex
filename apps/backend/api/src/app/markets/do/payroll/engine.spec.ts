@@ -1,5 +1,6 @@
+import { ContributionBase } from '@virtex/shared/types';
 import { DO_CONTRIBUTION as C, DominicanPayrollEngine } from './index';
-import { ContributionBase, ResolvedParameters, StatutoryResult } from '../../contracts';
+import { ResolvedParameters, StatutoryResult } from '../../contracts';
 
 /** One fund's share, by its code — the result is a list, not one column per Dominican fund. */
 const ee = (r: StatutoryResult, code: string) => r.contributions.find((c) => c.code === code)?.employeeAmount ?? 0;

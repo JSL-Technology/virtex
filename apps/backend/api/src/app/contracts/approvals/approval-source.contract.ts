@@ -1,3 +1,5 @@
+import type { Destination, Permission } from '@virtex/shared/types';
+
 /**
  * A place where documents wait for someone's decision (QA A-11).
  *
@@ -29,8 +31,8 @@ export interface PendingDecision {
   readonly amount: number | null;
   readonly currencyCode: string | null;
   readonly requestedAt: string | null;
-  /** Where the document lives in the client, so the reviewer can read it before deciding. */
-  readonly route: string | null;
+  /** The document itself, so the reviewer can read it before deciding. Null when it has no screen. */
+  readonly destination: Destination | null;
   /** For multi-step workflows: the step now waiting. */
   readonly step: number | null;
   /**
@@ -44,7 +46,7 @@ export interface PendingDecision {
 export interface ApprovalSource {
   readonly sourceId: string;
   /** The permission deciding on this source requires; viewers without it never see its items. */
-  readonly decidePermission: string;
+  readonly decidePermission: Permission;
   pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]>;
   approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void>;
   /** A rejection always carries its reason: a refusal without one is not a decision. */

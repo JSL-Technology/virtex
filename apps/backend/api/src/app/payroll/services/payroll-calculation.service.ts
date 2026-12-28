@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { ConceptCalculation, ConceptType, PayslipLineKind } from '@virtex/shared/types';
 import { daysBetween } from '../../common/dates';
 import { roundAmount, sumAmounts } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
-import { ConceptCalculation, ConceptType } from '../entities/payroll-concept.entity';
-import { PayslipLineKind } from '../entities/payslip-line.entity';
 import {
   ContributionResult,
   PayrollEngine,

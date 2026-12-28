@@ -38,6 +38,7 @@
 import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
+import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
 import { inService } from '../../apps/backend/api/src/app/saas/plan-change';
@@ -454,7 +455,7 @@ async function main(): Promise<void> {
   await a.query(`CREATE DATABASE "${PROBE_DB}"`);
   await a.end();
 
-  const ds = new DataSource({ ...(AppDataSource.options as never), database: PROBE_DB, logging: false });
+  const ds = new DataSource({ ...(AppDataSource.options as PostgresConnectionOptions), database: PROBE_DB, logging: false });
   await ds.initialize();
   const stampOf = (m: MigrationInterface): number => Number(/(\d{13,})$/.exec(m.name ?? m.constructor.name)?.[1]);
   const nameOf = (m: MigrationInterface) => m.name ?? m.constructor.name;

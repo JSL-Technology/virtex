@@ -23,6 +23,9 @@
     flex-direction: column;
     gap: var(--space-6);
     max-width: 60rem;
+
+    //  Con líneas, el ancho es de la tabla: ocho columnas no caben en el de lectura.
+    &:has(.lines-table) { max-width: 90rem; }
   }
 
   .form-section {
@@ -35,19 +38,23 @@
 
   .form-section-title {
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--text-base);
     font-weight: var(--font-semibold);
     color: var(--content-primary);
+
+    //  De qué trata la sección, junto a su título y no a la distancia de un campo.
+    + .section-note { margin-top: calc(var(--space-3) * -1); }
   }
 
   .form-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
     gap: var(--space-4);
 
     //  Un período son dos fechas y necesita el ancho de dos columnas: va en su fila (el campo
     //  mismo no pasa del ancho en que las dos se leen juntas). Con una sola columna es esa.
-    > vx-date-range {
+    > vx-date-range,
+    > .field--wide {
       grid-column: 1 / -1;
     }
   }
@@ -58,7 +65,7 @@
   //  en 700 px no son dos columnas, son dos campos estrechos.
   .form-columns {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
     gap: var(--space-5);
     align-items: start;
   }
@@ -80,21 +87,28 @@
     @include ds.bp-down('sm') { grid-template-columns: 1fr; }
   }
 
-  .form-field {
+  //  Un campo: `<div class="form-field"><label for>…` o `<label class="field"><span>…`. Son dos
+  //  maneras válidas de unir el rótulo a su control y se ven igual: lo eran en la intención, pero
+  //  `.field` lo definía cada página y había catorce versiones, de 12 a 15 px (auditoría V-16).
+  .form-field,
+  .field {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
     min-width: 0;
 
-    label {
+    label:where(:not(.checkbox-field, .checkbox-field *, .vx-control *)) {
       @include ds.field-label;
       //  El mixin trae su propio margen inferior; aquí el espaciado lo pone el
       //  `gap` del campo, y dos separaciones sumadas descuadran la rejilla.
       margin-bottom: 0;
     }
 
-    input:not([type='checkbox']):not([type='radio']),
-    select,
+    //  `:where()`: la exclusión no suma especificidad, y la hoja de una página puede matizar su campo.
+    //  `.vx-control`: un control compuesto —fecha, selector con búsqueda, teléfono— ya dibuja su caja;
+    //  la entrada que lleva dentro no es un campo suelto y no recibe una segunda.
+    input:where(:not([type='checkbox'], [type='radio'], [type='file'], .vx-control *)),
+    select:where(:not(.vx-control *)),
     textarea {
       @include ds.input-base;
     }
@@ -111,22 +125,43 @@
       border-color: var(--error-text);
     }
 
-    .field-error {
-      @include ds.field-error;
-    }
-
-    .field-hint {
-      @include ds.field-hint;
-    }
+    .field-error,
+    .field-hint { margin: 0; }
   }
+
+  //  `.field-label`: el rótulo de lo que no es un solo control —un grupo de opciones, un dato que
+  //  solo se lee— y al que el grupo apunta con `aria-labelledby`.
+  .field > span:where(:not([class])),
+  .field-label {
+    @include ds.field-label;
+    margin-bottom: 0;
+  }
+
+  .field--wide { grid-column: 1 / -1; }
+
+  //  Fuera de `.form-field` también: el aviso de una línea de la tabla o de un grupo de campos.
+  .field-error { @include ds.field-error; }
+  .field-hint { @include ds.field-hint; }
 
   //  Casilla: el control y su rótulo en la misma línea, y el rótulo entero es
   //  la zona pulsable —una diana de 12 px es una diana fallada.
   .checkbox-field {
     display: flex;
     flex-direction: row;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
+    font-size: var(--text-sm);
+
+    //  Un rótulo de tres líneas empieza a la altura de su casilla, no por encima de ella.
+    > input {
+      flex-shrink: 0;
+      margin-top: 3px;
+      accent-color: var(--accent-solid);
+    }
+
+    small { display: block; margin-top: var(--space-1); }
+
+    &:is(label) { cursor: pointer; }
 
     label {
       margin: 0;
@@ -135,5 +170,46 @@
       text-transform: none;
       letter-spacing: normal;
     }
+  }
+
+  //  Una pregunta con varias respuestas: `<fieldset class="choice-list"><legend>…` y una opción por
+  //  línea, con la casilla o el botón delante. El marco del navegador no se dibuja.
+  .choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      @include ds.field-label;
+      margin-bottom: var(--space-2);
+      padding: 0;
+    }
+
+    label {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-2);
+      cursor: pointer;
+
+      &:has(> input:disabled) {
+        color: var(--content-secondary);
+        cursor: not-allowed;
+      }
+    }
+
+    label > input {
+      flex-shrink: 0;
+      margin-top: 3px;
+      accent-color: var(--accent-solid);
+    }
+  }
+
+  //  Un `<fieldset [disabled]>` que bloquea de una vez lo que la persona solo puede leer: no se ve.
+  .form-lock {
+    display: contents;
   }
 }

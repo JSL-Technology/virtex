@@ -1,19 +1,23 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../../common/events/domain-event';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DAY_MS } from '@virtex/shared/formats';
+import { UserStatus } from '@virtex/shared/types';
 import {
   OrganizationInvitation,
   OrganizationInvitationStatus,
 } from '../../organizations/entities/organization-invitation.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { User, UserStatus } from '../entities/user.entity/user.entity';
+import { User } from '../entities/user.entity/user.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import { RolesService } from '../../roles/roles.service';
 import { AuthenticatedUser } from '../../security/principal';
 import { Role } from '../../roles/entities/role.entity';
+import { permissionsIn, roleCountsHere } from '../../roles/contracts/role-scope.contract';
 import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { SaasService } from '../../saas/saas.service';
@@ -23,7 +27,7 @@ import { replaceRolesInOrganization } from '../persistence/identity-writes';
 import { NotFoundError } from '../../i18n/localized.exception';
 
 /** How long an invitation stays answerable. Matches the set-your-password link of a new account. */
-export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const ORGANIZATION_INVITATION_TTL_MS = 7 * DAY_MS;
 
 /** An invitation as its ADDRESSEE sees it: who is asking, for what, until when. */
 export interface ReceivedInvitationView {
@@ -69,8 +73,8 @@ export class OrganizationInvitationsService {
     private readonly saasService: SaasService,
     private readonly dataSource: DataSource,
     private readonly rolesService: RolesService,
-    /** The inviter hears that the invitation was accepted (QA R3-M09). Optional for hand-built suites. */
-    @Optional() private readonly events?: EventEmitter2,
+    /** The inviter hears that the invitation was accepted (QA R3-M09). */
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -239,7 +243,7 @@ export class OrganizationInvitationsService {
       email: member.email,
       invitedById: invitation.invitedById ?? null,
     };
-    this.events?.emit(MEMBER_JOINED, joined);
+    announce(this.events, MEMBER_JOINED, joined);
     this.logger.log(
       { event: 'organization_invitation_accepted', invitationId, userId, organizationId: invitation.organizationId },
       'Invitation accepted',
@@ -273,7 +277,7 @@ export class OrganizationInvitationsService {
       .leftJoinAndSelect(
         'user.roles',
         'roles',
-        'roles.organizationId = :organizationId OR roles.organizationId IS NULL',
+        roleCountsHere('roles'),
         { organizationId: invitation.organizationId },
       )
       .where('user.id = :id', { id: invitation.invitedById })
@@ -282,7 +286,7 @@ export class OrganizationInvitationsService {
     if (!inviter) {
       throw new NotFoundError('users.invitation_not_found_or_expired');
     }
-    const permissions = [...new Set((inviter.roles ?? []).flatMap((r) => r.permissions ?? []))];
+    const permissions = permissionsIn(inviter.roles, invitation.organizationId);
     try {
       this.rolesService.assertCanAssignRole(
         { id: inviter.id, permissions } as AuthenticatedUser,

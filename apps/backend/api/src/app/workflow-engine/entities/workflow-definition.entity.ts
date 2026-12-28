@@ -6,17 +6,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { WorkflowDefinitionStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
-
-export enum WorkflowDefinitionStatus {
-  /** Editable. Cannot start instances. */
-  DRAFT = 'DRAFT',
-  /** The live version. At most one PUBLISHED per `key` per tenant. */
-  PUBLISHED = 'PUBLISHED',
-  /** A former PUBLISHED, kept so its running instances still resolve their definition. */
-  ARCHIVED = 'ARCHIVED',
-}
 
 /**
  * A workflow design: a named, versioned process graph.

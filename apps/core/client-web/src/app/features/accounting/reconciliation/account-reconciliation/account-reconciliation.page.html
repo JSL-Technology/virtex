@@ -1,43 +1,12 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ 'accounting.reconciliation.bank_reconciliation' | translate }}</h1>
-    <div class="header-actions">
-      <a class="primary-button" routerLink="/accounting/reconciliation/import">
-        <lucide-icon [img]="ImportIcon" size="16"></lucide-icon>
-        <span>{{ 'accounting.reconciliation.import_statement' | translate }}</span>
-      </a>
-      @if (selectedStatementId()) {
-        @if (statement()?.status !== 'RECONCILED' && safeCount() > 0) {
-          <button class="secondary-button" type="button" (click)="applySafe()" [disabled]="working()">
-            <lucide-icon [img]="SafeIcon" size="16"></lucide-icon>
-            <span>{{ 'accounting.reconciliation.apply_safe' | translate: { count: safeCount() } }}</span>
-          </button>
-        }
-        @if (statement()?.status !== 'RECONCILED') {
-          <button class="secondary-button" type="button" (click)="undoAutomatic()" [disabled]="working()"
-                  [title]="'accounting.reconciliation.undo_automatic_hint' | translate">
-            <lucide-icon [img]="UndoIcon" size="16"></lucide-icon>
-            <span>{{ 'accounting.reconciliation.undo_automatic' | translate }}</span>
-          </button>
-        }
-        <button class="secondary-button" type="button" (click)="applyRules()" [disabled]="working()">
-          <lucide-icon [img]="RulesIcon" size="16"></lucide-icon>
-          <span>{{ 'accounting.reconciliation.apply_rules' | translate }}</span>
-        </button>
-        @if (statement()?.status === 'RECONCILED') {
-          <button class="secondary-button" type="button" (click)="reopen()" [disabled]="working()">
-            <lucide-icon [img]="UndoIcon" size="16"></lucide-icon>
-            <span>{{ 'accounting.reconciliation.reopen' | translate }}</span>
-          </button>
-        } @else {
-          <button class="primary-button" type="button" (click)="close()" [disabled]="!canClose() || working()">
-            <lucide-icon [img]="ReconciledIcon" size="16"></lucide-icon>
-            <span>{{ 'accounting.reconciliation.close_reconciliation' | translate }}</span>
-          </button>
-        }
-      }
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="accounting.reconciliation.bank_reconciliation"
+  [loading]="loading()"
+  [error]="failed() ? 'accounting.reconciliation.operation_could_not_completed' : null"
+  (reload)="loadBankAccounts()"
+>
+  <ng-container pageActions>
+    <vx-action-bar [actions]="actions()" [busy]="working()" />
+  </ng-container>
 
   @if (errorMessage(); as message) {
     <p class="reconciliation-error" role="alert">{{ message }}</p>
@@ -47,23 +16,9 @@
       {{ 'accounting.reconciliation.automatic_undone' | translate: { count: lastUndone() } }}
     </p>
   }
-  @if (lastApplied() !== null) {
-    <p class="reconciliation-note" role="status">
-      {{ 'accounting.reconciliation.safe_applied' | translate: { count: lastApplied() } }}
-    </p>
-  }
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'accounting.reconciliation.operation_could_not_completed' | translate }}
-      <button class="secondary-button" type="button" (click)="loadBankAccounts()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (bankAccounts().length === 0) {
-    <p class="report-state">{{ 'treasury.no_bank_accounts_have_registered' | translate }}</p>
+  @if (bankAccounts().length === 0) {
+    <vx-empty-state titleKey="treasury.no_bank_accounts_have_registered" />
   } @else {
     <div class="reconciliation-toolbar">
       <label class="field">
@@ -95,15 +50,16 @@
       }
 
       @if (settings(); as current) {
-        <label class="field field--checkbox auto-confirm">
+        <label class="checkbox-field auto-confirm">
           <input
             type="checkbox"
             [checked]="current.autoConfirm"
+            [disabled]="!access.canEdit()"
             (change)="toggleAutoConfirm($any($event.target).checked)"
           />
           <span>
             {{ 'accounting.reconciliation.auto_confirm' | translate }}
-            <small class="field__note">{{ 'accounting.reconciliation.auto_confirm_hint' | translate: { score: current.minScore } }}</small>
+            <small class="field-hint">{{ 'accounting.reconciliation.auto_confirm_hint' | translate: { score: current.minScore } }}</small>
           </span>
         </label>
       }
@@ -113,13 +69,14 @@
           <label class="field">
             <span>{{ 'accounting.reconciliation.account_auto_confirm' | translate }}</span>
             <select [value]="account.inherits.autoConfirm ? 'inherit' : account.autoConfirm ? 'on' : 'off'"
+                    [disabled]="!access.canEdit()"
                     (change)="setAccountAutoConfirm($any($event.target).value)">
               <option value="inherit" [selected]="account.inherits.autoConfirm">{{ 'accounting.reconciliation.account_auto_confirm_inherit' | translate }}</option>
               <option value="on" [selected]="!account.inherits.autoConfirm && account.autoConfirm">{{ 'accounting.reconciliation.account_auto_confirm_on' | translate }}</option>
               <option value="off" [selected]="!account.inherits.autoConfirm && !account.autoConfirm">{{ 'accounting.reconciliation.account_auto_confirm_off' | translate }}</option>
             </select>
           </label>
-          <p class="field__note account-autopilot__calibration">
+          <p class="field-hint">
             @if (account.precision !== null) {
               {{ 'accounting.reconciliation.calibration' | translate: { score: account.minScore, precision: (account.precision | vxPercent), samples: account.samples } }}
             } @else {
@@ -130,7 +87,7 @@
             <p class="account-autopilot__paused" role="status">
               <vx-badge size="sm" tone="warning">{{ 'accounting.reconciliation.paused' | translate }}</vx-badge>
               {{ 'accounting.reconciliation.paused_hint' | translate }}
-              <button class="secondary-button" type="button" (click)="resumeAccount()">{{ 'accounting.reconciliation.resume' | translate }}</button>
+              <button appEditOnly class="secondary-button" type="button" (click)="resumeAccount()">{{ 'accounting.reconciliation.resume' | translate }}</button>
             </p>
           }
         </div>
@@ -138,7 +95,7 @@
     </div>
 
     @if (statements().length === 0) {
-      <p class="report-state">{{ 'accounting.reconciliation.no_statements_have_imported_account' | translate }}</p>
+      <vx-empty-state titleKey="accounting.reconciliation.no_statements_have_imported_account" />
     }
 
     <!--
@@ -148,7 +105,7 @@
     @if (summary(); as proof) {
       <div class="proof card">
         <div class="proof__header">
-          <h4>{{ 'accounting.reconciliation.proof' | translate }}</h4>
+          <h2>{{ 'accounting.reconciliation.proof' | translate }}</h2>
           @if (statement(); as current) {
             <vx-badge [tone]="statusTone(current.status)">
               <lucide-icon [img]="statusIcon(current.status)" size="14"></lucide-icon>
@@ -164,7 +121,7 @@
         }
 
         <div class="proof__columns">
-          <div class="proof__column">
+          <div>
             <div class="proof__line">
               <span>{{ 'accounting.reconciliation.balance_per_books' | translate }}</span>
               <vx-amount class="amount" [value]="proof.bookBalance" />
@@ -182,7 +139,7 @@
             </div>
           </div>
 
-          <div class="proof__column">
+          <div>
             <div class="proof__line">
               <span>{{ 'accounting.reconciliation.balance_per_bank' | translate }}</span>
               <vx-amount class="amount" [value]="proof.statementEndingBalance" />
@@ -252,16 +209,16 @@
                         <lucide-icon [img]="AiIcon" size="14" aria-hidden="true"></lucide-icon>
                         {{ 'accounting.reconciliation.category_suggested' | translate: { account: category.accountCode + ' ' + (category.accountName | vxName), probability: (category.probability | vxPercent) } }}
                       </span>
-                      <button class="secondary-button" type="button" [disabled]="working()" (click)="applyCategory(category)">
+                      <button appEditOnly class="secondary-button" type="button" [disabled]="working()" (click)="applyCategory(category)">
                         {{ 'accounting.reconciliation.category_apply' | translate }}
                       </button>
                     }
-                    <button class="secondary-button" type="button" (click)="openTransaction(movement.id)">
+                    <button appEditOnly class="secondary-button" type="button" (click)="openTransaction(movement.id)">
                       <lucide-icon [img]="MatchIcon" size="14"></lucide-icon>
                       <span>{{ 'accounting.reconciliation.match' | translate }}</span>
                     </button>
                   } @else if (movement.status === 'MATCHED' && movement.matchId && current.status !== 'RECONCILED') {
-                    <button class="secondary-button" type="button" (click)="unmatch(movement.matchId!)">
+                    <button appEditOnly class="secondary-button" type="button" (click)="unmatch(movement.matchId!)">
                       <lucide-icon [img]="UndoIcon" size="14"></lucide-icon>
                       <span>{{ 'accounting.reconciliation.undo' | translate }}</span>
                     </button>
@@ -272,10 +229,10 @@
               @if (openTransactionId() === movement.id) {
                 @for (suggestion of suggestions(); track suggestion.bankTransactionId) {
                   @if (suggestion.bankTransactionId === movement.id) {
-                    <tr class="candidates-row">
+                    <tr>
                       <td colspan="6">
                         <div class="candidates">
-                          <h5>{{ 'accounting.reconciliation.ledger_lines_could_correspond' | translate }}</h5>
+                          <h3>{{ 'accounting.reconciliation.ledger_lines_could_correspond' | translate }}</h3>
 
                           @if (suggestion.candidates.length === 0 && suggestion.candidateGroups.length === 0) {
                             <p class="candidates__empty">
@@ -292,7 +249,7 @@
                               />
                               <span class="candidate__entry">{{ candidate.entryNumber ?? '—' }}</span>
                               <span class="candidate__date">{{ candidate.date | vxDate: 'date' : true }}</span>
-                              <span class="candidate__description">
+                              <span>
                                 {{ (candidate.description | vxNarrative: candidate.descriptionKey : candidate.descriptionParams) || '—' }}
                                 @if (candidate.reasons.length) {
                                   <span class="candidate__reasons">
@@ -318,10 +275,10 @@
                           }
 
                           @if (suggestion.candidateGroups.length > 0) {
-                            <h5>{{ 'accounting.reconciliation.combinations_add_up_movement' | translate }}</h5>
+                            <h3>{{ 'accounting.reconciliation.combinations_add_up_movement' | translate }}</h3>
                             @for (group of suggestion.candidateGroups; track group.journalEntryLineIds.join('|')) {
                               <button class="candidate candidate--group" type="button" (click)="selectGroup(group)">
-                                <span class="candidate__description">
+                                <span>
                                   {{ group.journalEntryLineIds.length }} × {{ 'reports.common.account' | translate }}
                                 </span>
                                 <vx-amount class="candidate__amount" [value]="group.amount" />
@@ -329,7 +286,7 @@
                             }
                           }
 
-                          <div class="candidates__actions">
+                          <div appEditOnly class="candidates__actions">
                             <button
                               class="primary-button"
                               type="button"
@@ -351,7 +308,7 @@
                               </button>
                             }
 
-                            <label class="field field--inline">
+                            <label class="field">
                               <span>{{ 'accounting.reconciliation.reason' | translate }}</span>
                               <input type="text" #reason maxlength="500" />
                             </label>
@@ -377,4 +334,4 @@
       </div>
     }
   }
-</div>
+</vx-page-shell>

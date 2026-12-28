@@ -46,6 +46,10 @@ const PARTS: Record<string, Record<string, string>> = {
       'CodigosItem!*',
     'ECF/DetallesItems/Item/TablaCodigosItem/CodigosItem':
       'TipoCodigo! CodigoItem!',
+    'ECF/DetallesItems/Item/TablaSubDescuento':
+      'SubDescuento!*',
+    'ECF/DetallesItems/Item/TablaSubDescuento/SubDescuento':
+      'TipoSubDescuento! SubDescuentoPorcentaje MontoSubDescuento',
     'ECF/DetallesItems/Item/OtraMonedaDetalle':
       'PrecioOtraMoneda DescuentoOtraMoneda RecargoOtraMoneda MontoItemOtraMoneda',
   },
@@ -91,6 +95,10 @@ const PARTS: Record<string, Record<string, string>> = {
       'CodigosItem!*',
     'ECF/DetallesItems/Item/TablaCodigosItem/CodigosItem':
       'TipoCodigo! CodigoItem!',
+    'ECF/DetallesItems/Item/TablaSubDescuento':
+      'SubDescuento!*',
+    'ECF/DetallesItems/Item/TablaSubDescuento/SubDescuento':
+      'TipoSubDescuento! SubDescuentoPorcentaje MontoSubDescuento',
     'ECF/DetallesItems/Item/OtraMonedaDetalle':
       'PrecioOtraMoneda DescuentoOtraMoneda RecargoOtraMoneda MontoItemOtraMoneda',
   },

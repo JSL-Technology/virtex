@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHandlerFn, HttpRequest } from '@angular/common/http';
-import { Router } from '@angular/router';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { authInterceptor } from './auth.interceptor';
+import { Destinations } from '../navigation/destinations.service';
 import { AuthService } from '../services/auth';
+import { NotificationService } from '../services/notification';
 import { AuthQueueService } from '../services/auth-queue.service';
 import { HttpXsrfTokenExtractor } from '@angular/common/http';
 
@@ -14,13 +15,15 @@ import { HttpXsrfTokenExtractor } from '@angular/common/http';
  * where they can fix it.
  */
 describe('authInterceptor — subscription handling', () => {
-  const navigate = jest.fn();
+  const open = jest.fn();
+  const showHttpError = jest.fn();
 
-  const run = (error: HttpErrorResponse, currentUrl = '/dashboard') => {
+  const run = (error: HttpErrorResponse, alreadyThere = false) => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: Router, useValue: { url: currentUrl, navigate } },
+        { provide: Destinations, useValue: { isOpen: () => alreadyThere, open } },
+        { provide: NotificationService, useValue: { showHttpError } },
         { provide: AuthService, useValue: { refreshAccessToken: jest.fn() } },
         { provide: AuthQueueService, useValue: { isRefreshingToken: false } },
         { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => null } },
@@ -35,35 +38,34 @@ describe('authInterceptor — subscription handling', () => {
     );
   };
 
-  beforeEach(() => navigate.mockClear());
+  beforeEach(() => {
+    open.mockClear();
+    showHttpError.mockClear();
+  });
 
   it('sends a suspended tenant to billing', async () => {
     await run(
       new HttpErrorResponse({ status: 403, error: { code: 'FORBIDDEN', messageKey: 'saas.subscription_suspended', params: { status: 'unpaid' } } }),
     );
 
-    expect(navigate).toHaveBeenCalledWith(['/settings/billing'], {
-      queryParams: { reason: 'SUBSCRIPTION_SUSPENDED' },
-    });
+    expect(open).toHaveBeenCalledWith({ type: 'settings_billing' });
   });
 
   it('sends a tenant with no subscription there too', async () => {
     await run(new HttpErrorResponse({ status: 403, error: { code: 'FORBIDDEN', messageKey: 'saas.subscription_required', params: {} } }));
 
-    expect(navigate).toHaveBeenCalledWith(['/settings/billing'], {
-      queryParams: { reason: 'SUBSCRIPTION_REQUIRED' },
-    });
+    expect(open).toHaveBeenCalledWith({ type: 'settings_billing' });
   });
 
-  it('does not navigate when already on the billing page', async () => {
+  it('does not open when already on the billing page', async () => {
     // A dashboard fires a dozen calls in parallel and they all fail together; navigating per
     // failed request would fight the router.
     await run(
       new HttpErrorResponse({ status: 403, error: { code: 'FORBIDDEN', messageKey: 'saas.subscription_suspended', params: { status: 'unpaid' } } }),
-      '/settings/billing',
+      true,
     );
 
-    expect(navigate).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   describe('una sesión retenida hasta activar el segundo factor', () => {
@@ -80,9 +82,9 @@ describe('authInterceptor — subscription handling', () => {
         }),
       );
 
-      expect(navigate).toHaveBeenCalledWith(['/settings/security'], {
-        queryParams: { reason: 'MFA_REQUIRED' },
-      });
+      // La suya: «Seguridad» es la política de la empresa, y a quien no la administra no se le abre.
+      expect(open).toHaveBeenCalledWith({ type: 'settings_account_security' });
+      expect(showHttpError).toHaveBeenCalledTimes(1);
     });
 
     it('no navega si ya está allí', async () => {
@@ -91,10 +93,10 @@ describe('authInterceptor — subscription handling', () => {
           status: 403,
           error: { messageKey: 'auth.mfa_required_by_organization' },
         }),
-        '/settings/security',
+        true,
       );
 
-      expect(navigate).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
     });
 
     /**
@@ -114,7 +116,7 @@ describe('authInterceptor — subscription handling', () => {
   it('leaves an ordinary permission denial alone', async () => {
     await run(new HttpErrorResponse({ status: 403, error: { message: 'Forbidden resource' } }));
 
-    expect(navigate).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('re-throws so the caller still sees the failure', async () => {
@@ -138,7 +140,6 @@ describe('authInterceptor — step-up challenges', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: Router, useValue: { url: '/payroll', navigate: jest.fn() } },
         { provide: AuthService, useValue: { refreshAccessToken, authStatus: () => 'authenticated' } },
         { provide: AuthQueueService, useValue: { isRefreshingToken: false } },
         { provide: HttpXsrfTokenExtractor, useValue: { getToken: () => null } },
@@ -168,7 +169,6 @@ describe('authInterceptor — credential checks', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: Router, useValue: { url: '/x', navigate: jest.fn() } },
         {
           provide: AuthService,
           useValue: {

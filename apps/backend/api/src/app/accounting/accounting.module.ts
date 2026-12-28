@@ -38,7 +38,6 @@ import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.mo
 import { FiscalCalendarService } from './fiscal-calendar.service';
 import { LedgerLookupService } from './services/ledger-lookup.service';
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
-import { OrganizationProvisioningHandler } from './handlers/organization-provisioning.handler';
 import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
 
 
@@ -89,7 +88,6 @@ import { AccountingInboxProvider } from './inbox/accounting-inbox.provider';
     FiscalCalendarService,
     LedgerLookupService,
     CurrencyRevaluationService,
-    OrganizationProvisioningHandler,
   ],
   controllers: [
     AccountingController,

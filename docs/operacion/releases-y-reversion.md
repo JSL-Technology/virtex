@@ -16,6 +16,7 @@
 ## Versionado (SemVer)
 
 Formato `vMAYOR.MENOR.PARCHE`. La etiqueta es lo único que publica una versión.
+El programa de escritorio se publica aparte, con su propio número (`apps/desktop/package.json`, [desktop-release.md](../desktop-release.md)): quien lo tiene instalado no se actualiza cada vez que cambia el servidor.
 
 - **MAYOR**: un cambio que obliga a una acción del operador antes o después de desplegar, por ejemplo:
   - una variable de entorno nueva obligatoria;
@@ -75,6 +76,8 @@ Un cambio que quita algo se hace en dos versiones:
 
 1. La versión que deja de usarlo lo conserva en el esquema. Si la anterior lo lee y sigue cambiando, lo mantiene escrito. Se anota en `tools/db/awaiting-removal.json`.
 2. La versión siguiente lo borra con una migración, y quita su línea de esa lista.
+
+Lo mismo vale para una variable que la versión anterior exige para arrancar y esta ya no lee. Volver atrás es aplicar las imágenes anteriores con el Terraform de esta versión, así que Terraform la sigue entregando una versión más. Se anota en `variables`, en ese mismo archivo, y `release-check` no deja publicar la siguiente con ella dentro.
 
 `npm run check:schema-drift` lee la lista: un sobrante que no esté anotado es un error, y una línea cuyo objeto ya no existe, también.
 

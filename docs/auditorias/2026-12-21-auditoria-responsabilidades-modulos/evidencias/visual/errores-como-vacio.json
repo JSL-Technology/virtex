@@ -1,0 +1,1891 @@
+{
+ "resumen": {
+  "archivos_leidos": 703,
+  "casos": 231,
+  "en_componentes": 213,
+  "componentes": 115,
+  "por_forma": {
+   "error → lista vacía": 112,
+   "catchError → vacío": 91,
+   "error ignorado": 24,
+   "solo apaga el indicador de carga": 4
+  },
+  "por_area": {
+   "features/accounting": 43,
+   "features/ai": 25,
+   "features/inventory": 20,
+   "features/settings": 19,
+   "features/accounts-payable": 14,
+   "features/dashboard": 14,
+   "features/payroll": 13,
+   "features/invoices": 9,
+   "features/purchasing": 8,
+   "features/hcm": 7,
+   "features/contacts": 5,
+   "features/masters": 5,
+   "features/sales": 5,
+   "features/customer-receipts": 4,
+   "layout/main": 4,
+   "features/inbound-mail": 3,
+   "features/workflow": 3,
+   "features/data-imports": 2,
+   "features/extensions": 2,
+   "features/relationship-map": 2,
+   "shared/components": 2,
+   "features/auth": 1,
+   "features/data-exports": 1,
+   "features/documents": 1,
+   "features/legal": 1
+  }
+ },
+ "casos": [
+  {
+   "archivo": "apps/core/client-web/src/app/core/api/country-pack.service.ts",
+   "linea": 44,
+   "forma": "catchError → vacío",
+   "clase": "CountryPackService",
+   "componente": false,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/auth/recaptcha-token.ts",
+   "linea": 48,
+   "forma": "catchError → vacío",
+   "clase": null,
+   "componente": false,
+   "codigo": "catchError(() => of(''))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/billing.ts",
+   "linea": 116,
+   "forma": "catchError → vacío",
+   "clase": "BillingService",
+   "componente": false,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/branding.ts",
+   "linea": 164,
+   "forma": "catchError → vacío",
+   "clase": "BrandingService",
+   "componente": false,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/country.service.ts",
+   "linea": 192,
+   "forma": "error ignorado",
+   "clase": "CountryService",
+   "componente": false,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/country.service.ts",
+   "linea": 200,
+   "forma": "error ignorado",
+   "clase": "CountryService",
+   "componente": false,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/geo-location.service.ts",
+   "linea": 38,
+   "forma": "catchError → vacío",
+   "clase": "GeoLocationService",
+   "componente": false,
+   "codigo": "catchError(() => { return of({ country: null, ip: '' }); })"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/notification-center.service.ts",
+   "linea": 69,
+   "forma": "error ignorado",
+   "clase": "NotificationCenterService",
+   "componente": false,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/search-result-text.service.ts",
+   "linea": 65,
+   "forma": "catchError → vacío",
+   "clase": "SearchResultTextService",
+   "componente": false,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/core/services/step-up.service.ts",
+   "linea": 348,
+   "forma": "catchError → vacío",
+   "clase": "StepUpService",
+   "componente": false,
+   "codigo": "catchError(() => of(false))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/account-form/account-form.page.ts",
+   "linea": 188,
+   "forma": "error → lista vacía",
+   "clase": "AccountFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencyCodes.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/account-form/account-form.page.ts",
+   "linea": 199,
+   "forma": "error → lista vacía",
+   "clase": "AccountFormPage",
+   "componente": true,
+   "codigo": "error: () => this.inflationApplies.set(false)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-detail/audit-adjustment-detail.page.ts",
+   "linea": 124,
+   "forma": "catchError → vacío",
+   "clase": "AuditAdjustmentDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+   "linea": 151,
+   "forma": "catchError → vacío",
+   "clase": "AuditAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as FiscalYear[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+   "linea": 167,
+   "forma": "error → lista vacía",
+   "clase": "AuditAdjustmentFormPage",
+   "componente": true,
+   "codigo": "error: () => this.journalOptions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-form/audit-adjustment-form.page.ts",
+   "linea": 230,
+   "forma": "catchError → vacío",
+   "clase": "AuditAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustments.page.ts",
+   "linea": 79,
+   "forma": "catchError → vacío",
+   "clase": "AuditAdjustmentsPage",
+   "componente": true,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustments.page.ts",
+   "linea": 118,
+   "forma": "catchError → vacío",
+   "clase": "AuditAdjustmentsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/budgets/budget-form.page.ts",
+   "linea": 209,
+   "forma": "error → lista vacía",
+   "clase": "BudgetFormPage",
+   "componente": true,
+   "codigo": "error: () => this.report.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/consolidation/consolidation.page.ts",
+   "linea": 79,
+   "forma": "error → lista vacía",
+   "clase": "ConsolidationPage",
+   "componente": true,
+   "codigo": "error: () => this.runs.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/daily-journal/daily-journal.page.ts",
+   "linea": 167,
+   "forma": "error → lista vacía",
+   "clase": "DailyJournalPage",
+   "componente": true,
+   "codigo": "error: () => this.accountLabels.set(new Map())"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/dimensions/dimension-filter.component.ts",
+   "linea": 74,
+   "forma": "error → lista vacía",
+   "clase": "VxDimensionFilterComponent",
+   "componente": true,
+   "codigo": "error: () => this.dimensions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/dimensions/dimension-tags.component.ts",
+   "linea": 58,
+   "forma": "error → lista vacía",
+   "clase": "VxDimensionTagsComponent",
+   "componente": true,
+   "codigo": "error: () => this.dimensions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/dimensions/dimensions.page.ts",
+   "linea": 126,
+   "forma": "error → lista vacía",
+   "clase": "DimensionsPage",
+   "componente": true,
+   "codigo": "error: () => this.rules.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/entry-templates/entry-template-form.page.ts",
+   "linea": 147,
+   "forma": "error → lista vacía",
+   "clase": "EntryTemplateFormPage",
+   "componente": true,
+   "codigo": "error: () => this.journals.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fiscal-returns/fiscal-returns.page.ts",
+   "linea": 167,
+   "forma": "catchError → vacío",
+   "clase": "FiscalReturnsPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as ReturnFiling[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fiscal-returns/fiscal-returns.page.ts",
+   "linea": 170,
+   "forma": "catchError → vacío",
+   "clase": "FiscalReturnsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-category-form.page.ts",
+   "linea": 154,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetCategoryFormPage",
+   "componente": true,
+   "codigo": "error: () => this.catalogue.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-dispose.page.ts",
+   "linea": 109,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetDisposePage",
+   "componente": true,
+   "codigo": "error: () => this.schedule.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-event.page.ts",
+   "linea": 220,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetEventPage",
+   "componente": true,
+   "codigo": "error: () => this.currencies.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts",
+   "linea": 273,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencies.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts",
+   "linea": 280,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetFormPage",
+   "componente": true,
+   "codigo": "error: () => this.categories.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts",
+   "linea": 281,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetFormPage",
+   "componente": true,
+   "codigo": "error: () => this.catalogue.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-asset-form.page.ts",
+   "linea": 411,
+   "forma": "error ignorado",
+   "clase": "FixedAssetFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/fixed-assets.page.ts",
+   "linea": 140,
+   "forma": "error → lista vacía",
+   "clase": "FixedAssetsPage",
+   "componente": true,
+   "codigo": "error: () => this.categories.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/fixed-assets/tax-depreciation.page.ts",
+   "linea": 78,
+   "forma": "error → lista vacía",
+   "clase": "TaxDepreciationPage",
+   "componente": true,
+   "codigo": "error: () => this.catalogue.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/inflation-adjustment/inflation-adjustment.page.ts",
+   "linea": 100,
+   "forma": "catchError → vacío",
+   "clase": "InflationAdjustmentPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as PriceIndexSeries[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/inflation-adjustment/inflation-adjustment.page.ts",
+   "linea": 133,
+   "forma": "catchError → vacío",
+   "clase": "InflationAdjustmentPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as PriceIndexValue[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/journal-entry-form/journal-entry-form.page.ts",
+   "linea": 248,
+   "forma": "solo apaga el indicador de carga",
+   "clase": "JournalEntryFormPage",
+   "componente": true,
+   "codigo": "error: () => { this.isLoading.set(false); this.editBlockedKey.set('accounting.journal_entry_form.entry_not_found'); this.lockForm(); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/journal-entry-form/journal-entry-form.page.ts",
+   "linea": 308,
+   "forma": "error → lista vacía",
+   "clase": "JournalEntryFormPage",
+   "componente": true,
+   "codigo": "error: () => this.tagDimensions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/journal-entry-form/journal-entry-form.page.ts",
+   "linea": 320,
+   "forma": "error → lista vacía",
+   "clase": "JournalEntryFormPage",
+   "componente": true,
+   "codigo": "error: () => this.requiredByAccount.set(new Map())"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.ts",
+   "linea": 158,
+   "forma": "error → lista vacía",
+   "clase": "AccountReconciliationPage",
+   "componente": true,
+   "codigo": "error: () => this.settings.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.ts",
+   "linea": 186,
+   "forma": "error → lista vacía",
+   "clase": "AccountReconciliationPage",
+   "componente": true,
+   "codigo": "error: () => this.accountSettings.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.ts",
+   "linea": 230,
+   "forma": "error → lista vacía",
+   "clase": "AccountReconciliationPage",
+   "componente": true,
+   "codigo": "error: () => this.categories.set(new Map())"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.ts",
+   "linea": 401,
+   "forma": "error ignorado",
+   "clase": "AccountReconciliationPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/statement-import/statement-import.page.ts",
+   "linea": 134,
+   "forma": "error → lista vacía",
+   "clase": "StatementImportPage",
+   "componente": true,
+   "codigo": "error: () => this.bankAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/reconciliation/statement-import/statement-import.page.ts",
+   "linea": 182,
+   "forma": "error → lista vacía",
+   "clase": "StatementImportPage",
+   "componente": true,
+   "codigo": "error: () => { // Detection is a convenience: without it the person maps the CSV by hand, as before. this.detecting.set(false); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/recurring/recurring-entry-form.page.ts",
+   "linea": 124,
+   "forma": "error → lista vacía",
+   "clase": "RecurringEntryFormPage",
+   "componente": true,
+   "codigo": "error: () => this.journals.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/recurring/recurring-entry-form.page.ts",
+   "linea": 134,
+   "forma": "error → lista vacía",
+   "clase": "RecurringEntryFormPage",
+   "componente": true,
+   "codigo": "error: () => this.posted.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+   "linea": 138,
+   "forma": "error → lista vacía",
+   "clase": "BankAccountFormPage",
+   "componente": true,
+   "codigo": "error: () => this.banks.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+   "linea": 182,
+   "forma": "error → lista vacía",
+   "clase": "BankAccountFormPage",
+   "componente": true,
+   "codigo": "error: () => this.allAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+   "linea": 186,
+   "forma": "error → lista vacía",
+   "clase": "BankAccountFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencyCodes.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.ts",
+   "linea": 195,
+   "forma": "error ignorado",
+   "clase": "BankAccountFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/debit-notes/debit-note-form.page.ts",
+   "linea": 129,
+   "forma": "error → lista vacía",
+   "clase": "VendorDebitNoteFormPage",
+   "componente": true,
+   "codigo": "error: () => this.bills.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/detail/detail.page.ts",
+   "linea": 198,
+   "forma": "catchError → vacío",
+   "clase": "VendorBillDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of({ rows: [] as CapitalizationSource[] }))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/detail/detail.page.ts",
+   "linea": 231,
+   "forma": "catchError → vacío",
+   "clase": "VendorBillDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as VendorPayment[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/detail/detail.page.ts",
+   "linea": 234,
+   "forma": "catchError → vacío",
+   "clase": "VendorBillDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of({ items: [] as VendorDebitNoteRow[] }))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 436,
+   "forma": "catchError → vacío",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 502,
+   "forma": "error ignorado",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 720,
+   "forma": "error → lista vacía",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencies.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 736,
+   "forma": "error ignorado",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 821,
+   "forma": "error → lista vacía",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "error: () => this.attachments.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts",
+   "linea": 953,
+   "forma": "error ignorado",
+   "clase": "VendorBillFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/payment/payment.page.ts",
+   "linea": 152,
+   "forma": "error → lista vacía",
+   "clase": "VendorPaymentPage",
+   "componente": true,
+   "codigo": "error: () => this.bankAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/payment/payment.page.ts",
+   "linea": 159,
+   "forma": "error → lista vacía",
+   "clase": "VendorPaymentPage",
+   "componente": true,
+   "codigo": "error: () => this.bills.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/payment/payment.page.ts",
+   "linea": 166,
+   "forma": "error → lista vacía",
+   "clase": "VendorPaymentPage",
+   "componente": true,
+   "codigo": "error: () => this.baseCurrency.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/accounts-payable/payments/payments.page.ts",
+   "linea": 120,
+   "forma": "error → lista vacía",
+   "clase": "VendorPaymentsPage",
+   "componente": true,
+   "codigo": "error: () => this.bankAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.ts",
+   "linea": 46,
+   "forma": "error → lista vacía",
+   "clase": "AiAgentsPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.settings.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.ts",
+   "linea": 52,
+   "forma": "error → lista vacía",
+   "clase": "AiAgentsPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.runs.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.ts",
+   "linea": 53,
+   "forma": "error → lista vacía",
+   "clase": "AiAgentsPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.proposals.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/agents/agents-panel.component.ts",
+   "linea": 54,
+   "forma": "error → lista vacía",
+   "clase": "AiAgentsPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.feedback.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts",
+   "linea": 79,
+   "forma": "catchError → vacío",
+   "clase": "AnomaliesPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/anomalies/anomalies.page.ts",
+   "linea": 106,
+   "forma": "error → lista vacía",
+   "clase": "AnomaliesPage",
+   "componente": true,
+   "codigo": "error: () => this.lastRun.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/cashflow/cashflow.page.ts",
+   "linea": 88,
+   "forma": "error ignorado",
+   "clase": "CashflowPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/cashflow/cashflow.page.ts",
+   "linea": 139,
+   "forma": "error → lista vacía",
+   "clase": "CashflowPage",
+   "componente": true,
+   "codigo": "error: () => this.documents.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/cashflow/cashflow.page.ts",
+   "linea": 198,
+   "forma": "error → lista vacía",
+   "clase": "CashflowPage",
+   "componente": true,
+   "codigo": "error: () => this.plan.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/cashflow/cashflow.page.ts",
+   "linea": 222,
+   "forma": "error ignorado",
+   "clase": "CashflowPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/cashflow/cashflow.page.ts",
+   "linea": 234,
+   "forma": "error → lista vacía",
+   "clase": "CashflowPage",
+   "componente": true,
+   "codigo": "error: () => this.scenarioRunning.set(false)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/close/close-assistant.component.ts",
+   "linea": 54,
+   "forma": "error → lista vacía",
+   "clase": "CloseAssistantComponent",
+   "componente": true,
+   "codigo": "error: () => this.view.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/close/close-assistant.component.ts",
+   "linea": 56,
+   "forma": "error → lista vacía",
+   "clase": "CloseAssistantComponent",
+   "componente": true,
+   "codigo": "error: () => this.plan.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/close/close-assistant.component.ts",
+   "linea": 82,
+   "forma": "error ignorado",
+   "clase": "CloseAssistantComponent",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/copilot/copilot-panel.component.ts",
+   "linea": 162,
+   "forma": "error → lista vacía",
+   "clase": "CopilotPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.conversations.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/copilot/pinned-charts.component.ts",
+   "linea": 65,
+   "forma": "error → lista vacía",
+   "clase": "PinnedChartsComponent",
+   "componente": true,
+   "codigo": "error: () => this.charts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/manager-report/manager-report.page.ts",
+   "linea": 110,
+   "forma": "error ignorado",
+   "clase": "ManagerReportPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/mcp/mcp-agents-panel.component.ts",
+   "linea": 55,
+   "forma": "error → lista vacía",
+   "clase": "McpAgentsPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.grants.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/policy/ai-policy-panel.component.ts",
+   "linea": 55,
+   "forma": "error → lista vacía",
+   "clase": "AiPolicyPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.policy.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/predictions/predictions.page.ts",
+   "linea": 127,
+   "forma": "error → lista vacía",
+   "clase": "PredictionsPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/predictions/predictions.page.ts",
+   "linea": 132,
+   "forma": "error ignorado",
+   "clase": "PredictionsPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/predictions/predictions.page.ts",
+   "linea": 138,
+   "forma": "error → lista vacía",
+   "clase": "PredictionsPage",
+   "componente": true,
+   "codigo": "error: () => this.summary.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/predictions/predictions.page.ts",
+   "linea": 142,
+   "forma": "error → lista vacía",
+   "clase": "PredictionsPage",
+   "componente": true,
+   "codigo": "error: () => this.topSellers.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/predictions/predictions.page.ts",
+   "linea": 146,
+   "forma": "error → lista vacía",
+   "clase": "PredictionsPage",
+   "componente": true,
+   "codigo": "error: () => this.leadTimes.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/ai/provenance/ai-provenance-badge.component.ts",
+   "linea": 58,
+   "forma": "error → lista vacía",
+   "clase": "AiProvenanceBadgeComponent",
+   "componente": true,
+   "codigo": "error: () => this.provenance.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/auth/register/steps/step-configuration/step-configuration.ts",
+   "linea": 198,
+   "forma": "error ignorado",
+   "clase": "StepConfiguration",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/contacts/customer-form/customer-form.page.ts",
+   "linea": 175,
+   "forma": "catchError → vacío",
+   "clase": "CustomerFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as PriceList[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/contacts/customer-form/customer-form.page.ts",
+   "linea": 187,
+   "forma": "catchError → vacío",
+   "clase": "CustomerFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as IdentityDocumentTypeOption[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/contacts/customer-quick-create/customer-quick-create.component.ts",
+   "linea": 95,
+   "forma": "catchError → vacío",
+   "clase": "CustomerQuickCreateComponent",
+   "componente": true,
+   "codigo": "catchError(() => of([] as IdentityDocumentTypeOption[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/contacts/supplier-form/supplier-form.ts",
+   "linea": 174,
+   "forma": "catchError → vacío",
+   "clase": "SupplierForm",
+   "componente": true,
+   "codigo": "catchError(() => of([] as IdentityDocumentTypeOption[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/contacts/supplier-form/supplier-form.ts",
+   "linea": 229,
+   "forma": "error → lista vacía",
+   "clase": "SupplierForm",
+   "componente": true,
+   "codigo": "error: () => this.bankAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/customer-receipts/form/form.page.ts",
+   "linea": 177,
+   "forma": "error → lista vacía",
+   "clase": "CustomerReceiptFormPage",
+   "componente": true,
+   "codigo": "error: () => this.bankAccounts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/customer-receipts/form/form.page.ts",
+   "linea": 269,
+   "forma": "error → lista vacía",
+   "clase": "CustomerReceiptFormPage",
+   "componente": true,
+   "codigo": "error: () => this.receivableInvoices.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/customer-receipts/form/form.page.ts",
+   "linea": 275,
+   "forma": "error → lista vacía",
+   "clase": "CustomerReceiptFormPage",
+   "componente": true,
+   "codigo": "error: () => this.advances.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/customer-receipts/list/list.page.ts",
+   "linea": 144,
+   "forma": "error → lista vacía",
+   "clase": "CustomerReceiptsListPage",
+   "componente": true,
+   "codigo": "error: () => this.customerList.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/alerts-panel/alerts-panel.ts",
+   "linea": 41,
+   "forma": "catchError → vacío",
+   "clase": "AlertsPanel",
+   "componente": true,
+   "codigo": "catchError(() => of([] as DashboardAlert[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/comparison-chart/comparison-chart.ts",
+   "linea": 46,
+   "forma": "catchError → vacío",
+   "clase": "ComparisonChart",
+   "componente": true,
+   "codigo": "catchError(() => of([] as BudgetVsActualPoint[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/expenses-chart/expenses-chart.ts",
+   "linea": 93,
+   "forma": "catchError → vacío",
+   "clase": "ExpensesChart",
+   "componente": true,
+   "codigo": "catchError(() => of([] as BreakdownSlice[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+   "linea": 55,
+   "forma": "catchError → vacío",
+   "clase": "FinancialRatios",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+   "linea": 56,
+   "forma": "catchError → vacío",
+   "clase": "FinancialRatios",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+   "linea": 57,
+   "forma": "catchError → vacío",
+   "clase": "FinancialRatios",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+   "linea": 58,
+   "forma": "catchError → vacío",
+   "clase": "FinancialRatios",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/financial-ratios/financial-ratios.ts",
+   "linea": 59,
+   "forma": "catchError → vacío",
+   "clase": "FinancialRatios",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/invoice-status/invoice-status.ts",
+   "linea": 68,
+   "forma": "catchError → vacío",
+   "clase": "InvoiceStatus",
+   "componente": true,
+   "codigo": "catchError(() => of([] as InvoiceStatusSlice[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/low-stock-products/low-stock-products.ts",
+   "linea": 40,
+   "forma": "catchError → vacío",
+   "clase": "LowStockProducts",
+   "componente": true,
+   "codigo": "catchError(() => of([] as LowStockItem[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/recent-activity/recent-activity.ts",
+   "linea": 38,
+   "forma": "catchError → vacío",
+   "clase": "RecentActivity",
+   "componente": true,
+   "codigo": "catchError(() => of([] as ActivityItem[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/sales-chart/sales-chart.ts",
+   "linea": 39,
+   "forma": "catchError → vacío",
+   "clase": "SalesChart",
+   "componente": true,
+   "codigo": "catchError(() => of([] as TrendPoint[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/stat-summary/stat-summary.ts",
+   "linea": 46,
+   "forma": "catchError → vacío",
+   "clase": "StatSummary",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/dashboard/widgets/top-products-chart/top-products-chart.ts",
+   "linea": 61,
+   "forma": "catchError → vacío",
+   "clase": "TopProductsChart",
+   "componente": true,
+   "codigo": "catchError(() => of([] as BreakdownSlice[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/data-exports/data-exports.page.ts",
+   "linea": 116,
+   "forma": "error → lista vacía",
+   "clase": "DataExportsPage",
+   "componente": true,
+   "codigo": "error: () => { this.history.set([]); this.loading.set(false); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/data-imports/data-imports.page.ts",
+   "linea": 172,
+   "forma": "error → lista vacía",
+   "clase": "DataImportsPage",
+   "componente": true,
+   "codigo": "error: () => this.detecting.set(false)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/data-imports/data-imports.page.ts",
+   "linea": 231,
+   "forma": "error → lista vacía",
+   "clase": "DataImportsPage",
+   "componente": true,
+   "codigo": "error: () => this.history.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/datasheets/services/datasheet-import.service.ts",
+   "linea": 24,
+   "forma": "catchError → vacío",
+   "clase": "DatasheetImportService",
+   "componente": false,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/datasheets/services/datasheet-import.service.ts",
+   "linea": 30,
+   "forma": "catchError → vacío",
+   "clase": "DatasheetImportService",
+   "componente": false,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/datasheets/services/datasheet-variables.service.ts",
+   "linea": 43,
+   "forma": "catchError → vacío",
+   "clase": "DatasheetVariablesService",
+   "componente": false,
+   "codigo": "catchError(() => of([]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/datasheets/services/datasheet-variables.service.ts",
+   "linea": 49,
+   "forma": "catchError → vacío",
+   "clase": "DatasheetVariablesService",
+   "componente": false,
+   "codigo": "catchError(() => of({}))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/documents/repository/repository.page.ts",
+   "linea": 333,
+   "forma": "error → lista vacía",
+   "clase": "RepositoryPage",
+   "componente": true,
+   "codigo": "error: () => this.breadcrumb.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/extensions/extensions-runtime.page.ts",
+   "linea": 152,
+   "forma": "error → lista vacía",
+   "clase": "ExtensionsRuntimePage",
+   "componente": true,
+   "codigo": "error: () => { this.extensions.set([]); this.loading.set(false); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/extensions/extensions.page.ts",
+   "linea": 123,
+   "forma": "error ignorado",
+   "clase": "ExtensionsPage",
+   "componente": true,
+   "codigo": "error: () => void 0"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/departments/departments.page.ts",
+   "linea": 128,
+   "forma": "catchError → vacío",
+   "clase": "DepartmentsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/employees.page.ts",
+   "linea": 111,
+   "forma": "catchError → vacío",
+   "clase": "EmployeesPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/employees.page.ts",
+   "linea": 112,
+   "forma": "catchError → vacío",
+   "clase": "EmployeesPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as Department[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/form/form.page.ts",
+   "linea": 184,
+   "forma": "catchError → vacío",
+   "clase": "EmployeeFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as Department[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/form/form.page.ts",
+   "linea": 190,
+   "forma": "catchError → vacío",
+   "clase": "EmployeeFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as IdentityDocumentTypeOption[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/form/form.page.ts",
+   "linea": 195,
+   "forma": "catchError → vacío",
+   "clase": "EmployeeFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as StatutoryIdentifierTypeOption[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/hcm/employees/form/form.page.ts",
+   "linea": 494,
+   "forma": "catchError → vacío",
+   "clase": "EmployeeFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as EmployeeCompensation[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inbound-mail/inbound-mail-inbox.component.ts",
+   "linea": 116,
+   "forma": "solo apaga el indicador de carga",
+   "clase": "InboundMailInboxComponent",
+   "componente": true,
+   "codigo": "error: () => this.busy.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inbound-mail/inbound-mail-inbox.component.ts",
+   "linea": 127,
+   "forma": "solo apaga el indicador de carga",
+   "clase": "InboundMailInboxComponent",
+   "componente": true,
+   "codigo": "error: () => this.busy.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inbound-mail/inbound-mailboxes-panel.component.ts",
+   "linea": 48,
+   "forma": "error → lista vacía",
+   "clase": "InboundMailboxesPanelComponent",
+   "componente": true,
+   "codigo": "error: () => this.canManage.set(false)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 265,
+   "forma": "error → lista vacía",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 272,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 297,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 332,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 536,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 701,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/adjustments/adjustment-form.page.ts",
+   "linea": 705,
+   "forma": "catchError → vacío",
+   "clase": "InventoryAdjustmentFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/categories/categories.page.ts",
+   "linea": 204,
+   "forma": "catchError → vacío",
+   "clase": "CategoriesPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/data/product-units.service.ts",
+   "linea": 62,
+   "forma": "catchError → vacío",
+   "clase": "ProductUnitsService",
+   "componente": false,
+   "codigo": "catchError(() => { this.cache.delete(productId); return of(null); })"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/lots/lot-lines-editor.component.ts",
+   "linea": 119,
+   "forma": "catchError → vacío",
+   "clase": "LotLinesEditorComponent",
+   "componente": true,
+   "codigo": "catchError(() => of([] as StockLotRow[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/lots/lots.page.ts",
+   "linea": 79,
+   "forma": "error → lista vacía",
+   "clase": "StockLotsPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/movements/movements.page.ts",
+   "linea": 106,
+   "forma": "error → lista vacía",
+   "clase": "StockMovementsPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts",
+   "linea": 93,
+   "forma": "catchError → vacío",
+   "clase": "ProductFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts",
+   "linea": 235,
+   "forma": "error → lista vacía",
+   "clase": "ProductFormPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts",
+   "linea": 357,
+   "forma": "error → lista vacía",
+   "clase": "ProductFormPage",
+   "componente": true,
+   "codigo": "error: () => this.units.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts",
+   "linea": 364,
+   "forma": "error → lista vacía",
+   "clase": "ProductFormPage",
+   "componente": true,
+   "codigo": "error: () => this.categories.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts",
+   "linea": 564,
+   "forma": "error → lista vacía",
+   "clase": "ProductFormPage",
+   "componente": true,
+   "codigo": "error: () => this.scanMatches.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/reservations/reservations.page.ts",
+   "linea": 69,
+   "forma": "error → lista vacía",
+   "clase": "StockReservationsPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/stock/stock.page.ts",
+   "linea": 59,
+   "forma": "error → lista vacía",
+   "clase": "StockPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/transfers/transfer-form.page.ts",
+   "linea": 124,
+   "forma": "error → lista vacía",
+   "clase": "StockTransferFormPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/inventory/transfers/transfer-form.page.ts",
+   "linea": 302,
+   "forma": "catchError → vacío",
+   "clase": "StockTransferFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/components/invoice-email-dialog/invoice-email-dialog.component.ts",
+   "linea": 65,
+   "forma": "catchError → vacío",
+   "clase": "InvoiceEmailDialogComponent",
+   "componente": true,
+   "codigo": "catchError(() => of(false))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/components/invoice-selection-dialog/invoice-selection-dialog.component.ts",
+   "linea": 68,
+   "forma": "catchError → vacío",
+   "clase": "InvoiceSelectionDialogComponent",
+   "componente": true,
+   "codigo": "catchError(() => of({ items: [] as Invoice[] }))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/components/invoice-selection-dialog/invoice-selection-dialog.component.ts",
+   "linea": 98,
+   "forma": "error → lista vacía",
+   "clase": "InvoiceSelectionDialogComponent",
+   "componente": true,
+   "codigo": "error: () => { this.invoices.set([]); this.isLoading.set(false); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts",
+   "linea": 310,
+   "forma": "error ignorado",
+   "clase": "InvoiceDetailPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts",
+   "linea": 349,
+   "forma": "error → lista vacía",
+   "clase": "InvoiceDetailPage",
+   "componente": true,
+   "codigo": "error: () => this.submission.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts",
+   "linea": 362,
+   "forma": "error → lista vacía",
+   "clase": "InvoiceDetailPage",
+   "componente": true,
+   "codigo": "error: () => this.delivery.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/detail/detail.page.ts",
+   "linea": 409,
+   "forma": "error → lista vacía",
+   "clase": "InvoiceDetailPage",
+   "componente": true,
+   "codigo": "error: () => this.rejection.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/new/new.page.ts",
+   "linea": 376,
+   "forma": "catchError → vacío",
+   "clase": "NewInvoicePage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/invoices/new/new.page.ts",
+   "linea": 483,
+   "forma": "error → lista vacía",
+   "clase": "NewInvoicePage",
+   "componente": true,
+   "codigo": "error: () => this.paymentMethods.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/legal/legal.page.ts",
+   "linea": 94,
+   "forma": "catchError → vacío",
+   "clase": "LegalPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/masters/banks/banks.page.ts",
+   "linea": 90,
+   "forma": "error → lista vacía",
+   "clase": "BanksPage",
+   "componente": true,
+   "codigo": "error: () => this.reference.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/masters/exchange-rates/exchange-rates.page.ts",
+   "linea": 130,
+   "forma": "error → lista vacía",
+   "clase": "ExchangeRatesPage",
+   "componente": true,
+   "codigo": "error: () => this.officialSource.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/masters/exchange-rates/exchange-rates.page.ts",
+   "linea": 134,
+   "forma": "error → lista vacía",
+   "clase": "ExchangeRatesPage",
+   "componente": true,
+   "codigo": "error: () => this.currencies.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/masters/price-lists/price-lists-form/price-list-form.page.ts",
+   "linea": 110,
+   "forma": "error → lista vacía",
+   "clase": "PriceListFormPage",
+   "componente": true,
+   "codigo": "error: () => this.tenantCurrencies.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/masters/taxes/taxes.page.ts",
+   "linea": 120,
+   "forma": "error → lista vacía",
+   "clase": "TaxesPage",
+   "componente": true,
+   "codigo": "error: () => this.jurisdictions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/concepts/concepts.page.ts",
+   "linea": 163,
+   "forma": "catchError → vacío",
+   "clase": "PayrollConceptsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/my-payslips/my-payslips.page.ts",
+   "linea": 42,
+   "forma": "catchError → vacío",
+   "clase": "MyPayslipsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/parameters/parameters.page.ts",
+   "linea": 386,
+   "forma": "catchError → vacío",
+   "clase": "PayrollParametersPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as StatutoryContribution[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/parameters/parameters.page.ts",
+   "linea": 387,
+   "forma": "catchError → vacío",
+   "clase": "PayrollParametersPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as ContributionConcept[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/parameters/parameters.page.ts",
+   "linea": 388,
+   "forma": "catchError → vacío",
+   "clase": "PayrollParametersPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as StatutoryReference[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/parameters/parameters.page.ts",
+   "linea": 389,
+   "forma": "catchError → vacío",
+   "clase": "PayrollParametersPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as IncomeTaxBracket[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/parameters/parameters.page.ts",
+   "linea": 390,
+   "forma": "catchError → vacío",
+   "clase": "PayrollParametersPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as CompanyPayrollParameter[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/detail/detail.page.ts",
+   "linea": 368,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/detail/detail.page.ts",
+   "linea": 369,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as Payslip[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/detail/detail.page.ts",
+   "linea": 370,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as PayrollInput[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/detail/detail.page.ts",
+   "linea": 371,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as PayrollConcept[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/detail/detail.page.ts",
+   "linea": 372,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunDetailPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/payroll/runs/runs.page.ts",
+   "linea": 160,
+   "forma": "catchError → vacío",
+   "clase": "PayrollRunsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/orders/form/form.page.ts",
+   "linea": 245,
+   "forma": "error → lista vacía",
+   "clase": "PurchaseOrderFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencyCodes.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/orders/form/form.page.ts",
+   "linea": 440,
+   "forma": "error → lista vacía",
+   "clase": "PurchaseOrderFormPage",
+   "componente": true,
+   "codigo": "error: () => this.receipts.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/orders/orders.page.ts",
+   "linea": 117,
+   "forma": "catchError → vacío",
+   "clase": "OrdersPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/receipts/receipt-new.page.ts",
+   "linea": 91,
+   "forma": "error → lista vacía",
+   "clase": "GoodsReceiptNewPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/receipts/receipt-new.page.ts",
+   "linea": 96,
+   "forma": "error → lista vacía",
+   "clase": "GoodsReceiptNewPage",
+   "componente": true,
+   "codigo": "error: () => this.orders.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/receipts/receipt.page.ts",
+   "linea": 85,
+   "forma": "error → lista vacía",
+   "clase": "GoodsReceiptPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/receipts/receipts.page.ts",
+   "linea": 112,
+   "forma": "error → lista vacía",
+   "clase": "GoodsReceiptsPage",
+   "componente": true,
+   "codigo": "error: () => this.warehouses.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/purchasing/requisitions/requisitions.page.ts",
+   "linea": 96,
+   "forma": "catchError → vacío",
+   "clase": "RequisitionsPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/relationship-map/relationship-map.page.ts",
+   "linea": 369,
+   "forma": "error → lista vacía",
+   "clase": "RelationshipMapPage",
+   "componente": true,
+   "codigo": "error: () => this.types.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/relationship-map/relationship-map.page.ts",
+   "linea": 384,
+   "forma": "catchError → vacío",
+   "clase": "RelationshipMapPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as FlowDocumentSearchHit[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/sales/collections/collections.page.ts",
+   "linea": 160,
+   "forma": "error → lista vacía",
+   "clase": "CollectionsPage",
+   "componente": true,
+   "codigo": "error: () => this.activities.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/sales/quotes/form/quote-form.page.ts",
+   "linea": 193,
+   "forma": "error → lista vacía",
+   "clase": "QuoteFormPage",
+   "componente": true,
+   "codigo": "error: () => this.currencyCodes.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/sales/quotes/form/quote-form.page.ts",
+   "linea": 201,
+   "forma": "catchError → vacío",
+   "clase": "QuoteFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/sales/quotes/form/quote-form.page.ts",
+   "linea": 239,
+   "forma": "catchError → vacío",
+   "clase": "QuoteFormPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/sales/quotes/form/quote-form.page.ts",
+   "linea": 451,
+   "forma": "error ignorado",
+   "clase": "QuoteFormPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/account/organizations/add-company.component.ts",
+   "linea": 72,
+   "forma": "error ignorado",
+   "clase": "AddCompanyComponent",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/company-profile/company-profile.page.ts",
+   "linea": 185,
+   "forma": "catchError → vacío",
+   "clase": "CompanyProfilePage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/components/security-settings/security-settings.component.ts",
+   "linea": 288,
+   "forma": "solo apaga el indicador de carga",
+   "clase": "SecuritySettingsComponent",
+   "componente": true,
+   "codigo": "error: () => this.passkeysLoading.set(false)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/finance/einvoicing-regime/einvoicing-regime.page.ts",
+   "linea": 161,
+   "forma": "error → lista vacía",
+   "clase": "EinvoicingRegimePage",
+   "componente": true,
+   "codigo": "error: () => this.coverage.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/finance/einvoicing-regime/einvoicing-regime.page.ts",
+   "linea": 184,
+   "forma": "error → lista vacía",
+   "clase": "EinvoicingRegimePage",
+   "componente": true,
+   "codigo": "error: () => this.invoicing.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/finance/einvoicing-regime/einvoicing-regime.page.ts",
+   "linea": 207,
+   "forma": "error → lista vacía",
+   "clase": "EinvoicingRegimePage",
+   "componente": true,
+   "codigo": "error: () => this.transmission.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/finance/withholding-regimes/withholding-regimes.page.ts",
+   "linea": 100,
+   "forma": "error → lista vacía",
+   "clase": "WithholdingRegimesPage",
+   "componente": true,
+   "codigo": "error: () => this.coverage.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/fiscal.page.ts",
+   "linea": 101,
+   "forma": "error → lista vacía",
+   "clase": "FiscalSettingsPage",
+   "componente": true,
+   "codigo": "error: () => this.coverage.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/fiscal.page.ts",
+   "linea": 119,
+   "forma": "error → lista vacía",
+   "clase": "FiscalSettingsPage",
+   "componente": true,
+   "codigo": "error: () => this.invoicing.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/shared/authority-conduct-card.component.ts",
+   "linea": 107,
+   "forma": "error → lista vacía",
+   "clase": "AuthorityConductCardComponent",
+   "componente": true,
+   "codigo": "error: () => { this.offered.set([]); this.limitations.set({}); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/shared/authority-conduct-card.component.ts",
+   "linea": 115,
+   "forma": "error → lista vacía",
+   "clase": "AuthorityConductCardComponent",
+   "componente": true,
+   "codigo": "error: () => this.suspension.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/shared/authority-conduct-card.component.ts",
+   "linea": 119,
+   "forma": "error → lista vacía",
+   "clase": "AuthorityConductCardComponent",
+   "componente": true,
+   "codigo": "error: () => this.review.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/fiscal/shared/receptor-services-card.component.ts",
+   "linea": 45,
+   "forma": "error → lista vacía",
+   "clase": "ReceptorServicesCardComponent",
+   "componente": true,
+   "codigo": "error: () => this.services.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/organization/branches/branches.page.ts",
+   "linea": 107,
+   "forma": "catchError → vacío",
+   "clase": "BranchesSettingsPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as Warehouse[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/organization/subsidiaries/subsidiaries.page.ts",
+   "linea": 169,
+   "forma": "catchError → vacío",
+   "clase": "SubsidiariesPage",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/organization/subsidiaries/subsidiaries.page.ts",
+   "linea": 221,
+   "forma": "catchError → vacío",
+   "clase": "SubsidiariesPage",
+   "componente": true,
+   "codigo": "catchError(() => of([] as SupportedCountry[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/system/security/security.page.ts",
+   "linea": 158,
+   "forma": "error → lista vacía",
+   "clase": "SecuritySettingsPage",
+   "componente": true,
+   "codigo": "error: () => this.entities.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/system/security/security.page.ts",
+   "linea": 167,
+   "forma": "error → lista vacía",
+   "clase": "SecuritySettingsPage",
+   "componente": true,
+   "codigo": "error: () => this.people.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/settings/user-management/user-management.page.ts",
+   "linea": 299,
+   "forma": "error → lista vacía",
+   "clase": "UserManagementPage",
+   "componente": true,
+   "codigo": "error: () => this.sentInvitations.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/workflow/designer/designer-catalogs.ts",
+   "linea": 95,
+   "forma": "error ignorado",
+   "clase": "DesignerCatalogs",
+   "componente": false,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/workflow/designer/designer-catalogs.ts",
+   "linea": 116,
+   "forma": "error ignorado",
+   "clase": "DesignerCatalogs",
+   "componente": false,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+   "linea": 666,
+   "forma": "error → lista vacía",
+   "clase": "WorkflowDesignerPage",
+   "componente": true,
+   "codigo": "error: () => { if (seq === this.validateSeq) this.validating.set(false); }"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts",
+   "linea": 797,
+   "forma": "error → lista vacía",
+   "clase": "WorkflowDesignerPage",
+   "componente": true,
+   "codigo": "error: () => this.versions.set([])"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/features/workflow/instances/workflow-instances.page.ts",
+   "linea": 214,
+   "forma": "error ignorado",
+   "clase": "WorkflowInstancesPage",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/layout/main/components/company-switcher/company-switcher.component.ts",
+   "linea": 79,
+   "forma": "error ignorado",
+   "clase": "CompanySwitcherComponent",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/layout/main/components/company-switcher/company-switcher.component.ts",
+   "linea": 95,
+   "forma": "error → lista vacía",
+   "clase": "CompanySwitcherComponent",
+   "componente": true,
+   "codigo": "error: () => this.answering.set(null)"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/layout/main/components/company-switcher/company-switcher.component.ts",
+   "linea": 101,
+   "forma": "error ignorado",
+   "clase": "CompanySwitcherComponent",
+   "componente": true,
+   "codigo": "error: () => undefined"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/layout/main/main.layout.ts",
+   "linea": 235,
+   "forma": "catchError → vacío",
+   "clase": "MainLayout",
+   "componente": true,
+   "codigo": "catchError(() => of([] as SearchResultGroup[]))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/layout/status-bar/status-bar.service.ts",
+   "linea": 37,
+   "forma": "catchError → vacío",
+   "clase": "StatusBarService",
+   "componente": false,
+   "codigo": "catchError(() => of({ period: null }))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/shared/components/select/select.component.ts",
+   "linea": 430,
+   "forma": "catchError → vacío",
+   "clase": "VxSelectComponent",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  },
+  {
+   "archivo": "apps/core/client-web/src/app/shared/components/select/select.component.ts",
+   "linea": 723,
+   "forma": "catchError → vacío",
+   "clase": "VxSelectComponent",
+   "componente": true,
+   "codigo": "catchError(() => of(null))"
+  }
+ ]
+}

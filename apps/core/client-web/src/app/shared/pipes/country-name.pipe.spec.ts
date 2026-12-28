@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
-import { CountryNamePipe } from './country-name.pipe';
+import { CountryNamePipe, PlacePipe } from './country-name.pipe';
 
 describe('a country reads by its name, not by its code (QA-23)', () => {
   const pipe = () => TestBed.runInInjectionContext(() => new CountryNamePipe());
@@ -21,6 +21,14 @@ describe('a country reads by its name, not by its code (QA-23)', () => {
     expect(pipe().transform(null)).toBe('');
     expect(pipe().transform('')).toBe('');
     expect(pipe().transform('Dominican Republic')).toBe('Dominican Republic');
+  });
+
+  it('names a place with what is known of it', () => {
+    TestBed.inject(LocaleStore).setLanguage('es');
+    const place = TestBed.runInInjectionContext(() => new PlacePipe());
+    expect(place.transform({ city: 'Madrid', country: 'ES' })).toBe('Madrid, España');
+    expect(place.transform({ country: 'ES' })).toBe('España');
+    expect(place.transform({ city: null, country: null })).toBe('');
   });
 
   it('no template prints the code', () => {

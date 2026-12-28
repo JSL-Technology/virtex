@@ -1,17 +1,21 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThan, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
+import { InvoiceStatus } from '@virtex/shared/types';
 
 import {
   INBOX_ITEM_LIMIT,
-  InboxItem,
-  ModuleInbox,
+  InboxAnswer,
+  InboxQueue,
   ModuleInboxPort,
+  inboxTitle,
 } from '../../shared/inbox/module-inbox.port';
-import { toIsoDate } from '../../common/dates';
+import { PERMISSIONS } from '../../shared/permissions';
+import { type Viewer, withinBranches } from '../../shared/viewer';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
-import { Invoice, InvoiceStatus } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { RECEIVABLES } from '../contracts/receivables.contract';
 
 /**
  * Lo que tiene bloqueado Ventas.
@@ -28,6 +32,19 @@ import { organizationToday } from '../../organizations/contracts/fiscal-today.co
 export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit {
   readonly moduleId = 'ventas';
 
+  readonly queues: readonly InboxQueue[] = [
+    {
+      id: 'ventas.overdue',
+      permissions: [PERMISSIONS.INVOICES_VIEW],
+      pending: (viewer) => this.overdue(viewer),
+    },
+    {
+      id: 'ventas.drafts',
+      permissions: [PERMISSIONS.INVOICES_VIEW, PERMISSIONS.INVOICES_EDIT],
+      pending: (viewer) => this.drafts(viewer),
+    },
+  ];
+
   constructor(
     @InjectRepository(Invoice)
     private readonly invoices: Repository<Invoice>,
@@ -41,48 +58,56 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
     this.registry.register(this);
   }
 
-  async pending(organizationId: string): Promise<ModuleInbox> {
-    const [drafts, draftCount] = await this.invoices.findAndCount({
-      where: { organizationId, status: InvoiceStatus.DRAFT },
-      order: { issueDate: 'ASC' },
-      take: INBOX_ITEM_LIMIT,
-    });
-
-    const hoy = await organizationToday(this.invoices.manager, organizationId);
-    const [overdue, overdueCount] = await this.invoices.findAndCount({
+  private async overdue(viewer: Viewer): Promise<InboxAnswer> {
+    const today = await organizationToday(this.invoices.manager, viewer.organizationId);
+    const [rows, count] = await this.invoices.findAndCount({
       where: {
-        organizationId,
-        status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-        dueDate: LessThan(hoy),
+        organizationId: viewer.organizationId,
+        ...withinBranches(viewer),
+        ...RECEIVABLES.whereOverdue(today),
       },
-      order: { dueDate: 'ASC' },
+      order: { dueDate: 'ASC', id: 'ASC' },
       take: INBOX_ITEM_LIMIT,
     });
 
-    const items: InboxItem[] = [
-      ...overdue.map((invoice) => ({
+    return {
+      count,
+      items: rows.map((invoice) => ({
         id: invoice.id,
         titleKey: 'inbox.sales.overdue_invoice',
-        titleParams: { number: nameOf(invoice) },
-        route: `/invoices/${invoice.id}`,
+        titleParams: { number: invoice.invoiceNumber },
+        destination: { type: 'invoice' as const, id: invoice.id },
         blockedSince: new Date(invoice.dueDate).toISOString(),
+        counterparty: invoice.customerName || null,
+        // Lo que falta por cobrar, no el total de la factura.
+        amount: Number(invoice.balance),
+        currencyCode: invoice.currencyCode,
+        action: {
+          labelKey: 'inbox.sales.collect',
+          destination: { type: 'collect_invoice' as const, id: invoice.id },
+        },
       })),
-      ...drafts.map((invoice) => ({
-        id: invoice.id,
-        titleKey: 'inbox.sales.draft_invoice',
-        titleParams: { number: nameOf(invoice) },
-        route: `/invoices/${invoice.id}`,
-        blockedSince: new Date(invoice.issueDate).toISOString(),
-      })),
-    ]
-      .sort((a, b) => a.blockedSince.localeCompare(b.blockedSince))
-      .slice(0, INBOX_ITEM_LIMIT);
-
-    return { moduleId: this.moduleId, count: draftCount + overdueCount, items };
+    };
   }
-}
 
-/** A draft has no number yet: whose it is and from when tell it apart, not eight characters of its id. */
-function nameOf(invoice: Pick<Invoice, 'invoiceNumber' | 'customerName' | 'issueDate'>): string {
-  return invoice.invoiceNumber || [invoice.customerName, toIsoDate(invoice.issueDate)].filter(Boolean).join(' · ');
+  private async drafts(viewer: Viewer): Promise<InboxAnswer> {
+    const [rows, count] = await this.invoices.findAndCount({
+      where: { organizationId: viewer.organizationId, ...withinBranches(viewer), status: InvoiceStatus.DRAFT },
+      order: { issueDate: 'ASC', id: 'ASC' },
+      take: INBOX_ITEM_LIMIT,
+    });
+
+    return {
+      count,
+      items: rows.map((invoice) => ({
+        id: invoice.id,
+        ...inboxTitle(invoice.invoiceNumber, 'inbox.sales.draft_invoice', 'inbox.sales.draft_invoice_unnumbered'),
+        destination: { type: 'invoice' as const, id: invoice.id },
+        blockedSince: new Date(invoice.issueDate).toISOString(),
+        counterparty: invoice.customerName || null,
+        amount: Number(invoice.total),
+        currencyCode: invoice.currencyCode,
+      })),
+    };
+  }
 }

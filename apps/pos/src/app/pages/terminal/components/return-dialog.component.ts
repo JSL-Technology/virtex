@@ -9,16 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import { LucideAngularModule, Printer } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { Consent, TENDER_METHODS, type TenderMethod } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
+import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
 import { DocumentsService } from '../../../core/documents.service';
-import { PosSale, PosSaleReturn, TenderMethod } from '../../../core/pos-api.service';
+import { PosSale, PosSaleReturn } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
 import { newIdempotencyKey } from '../../../domain/idempotency';
 import { isLateReturn, previewRefund, returnableLines, ReturnableLine } from '../../../domain/sale-return';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
-
-const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 
 /**
  * Return goods of a sale, whole or in part: which lines and how many, how the money goes back and
@@ -31,7 +31,7 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 @Component({
   selector: 'pos-return-dialog',
   standalone: true,
-  imports: [LucideAngularModule, TranslateModule, DialogComponent, ...FORMAT_PIPES],
+  imports: [ConsentDirective, LucideAngularModule, TranslateModule, DialogComponent, ...FORMAT_PIPES],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <pos-dialog [title]="'pos.return.title'" [wide]="true" (closed)="closed.emit()">
@@ -61,10 +61,20 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
                 <tr [class.done]="line.remaining === 0">
                   <td>
                     {{ line.productName }}
-                    <span class="muted">· {{ line.price | vxMoney: till.currency() }}</span>
+                    <span class="muted">· {{ line.sold.unitPrice | vxMoney: till.currency() }}</span>
+                    @if (line.sold.discount > 0) {
+                      <!-- The refund gives back the price less this line's discount, in proportion (INV-04). -->
+                      <span class="muted">
+                        ·
+                        {{
+                          'pos.discount.line_off'
+                            | translate: { amount: (line.sold.discount | vxMoney: till.currency()) }
+                        }}
+                      </span>
+                    }
                   </td>
-                  <td class="r num">{{ line.sold }}</td>
-                  <td class="r num">{{ line.returned }}</td>
+                  <td class="r num">{{ line.sold.quantity }}</td>
+                  <td class="r num">{{ line.returned.quantity }}</td>
                   <td class="r">
                     <input
                       type="number"
@@ -152,7 +162,7 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
 
       <div dialog-actions class="actions">
         <button type="button" class="btn" (click)="closed.emit()">{{ 'pos.cancel' | translate }}</button>
-        <button type="button" class="btn btn-danger" [disabled]="!ready() || busy()" (click)="confirm()">
+        <button type="button" class="btn btn-danger" [disabled]="!ready() || busy()" vxConsent="return_till_sale" (given)="confirm($event)">
           {{ 'pos.return.confirm' | translate: { amount: (preview().total | vxMoney: till.currency()) } }}
         </button>
       </div>
@@ -171,9 +181,6 @@ const METHODS: TenderMethod[] = ['cash', 'card', 'transfer', 'other'];
       .done td { color: var(--pos-faint); }
       td input { width: 7rem; text-align: right; }
       .grid { display: grid; grid-template-columns: minmax(160px, 1fr) 2fr; gap: 12px; margin: 12px 0; }
-      .kv { display: grid; gap: 4px; margin: 0; }
-      .kv div { display: flex; justify-content: space-between; }
-      .kv dd { margin: 0; }
       .strong { font-weight: 700; }
       .previous { list-style: none; padding: 0; margin: 0; }
       .previous li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 4px 0; }
@@ -185,13 +192,14 @@ export class ReturnDialogComponent implements OnInit {
   protected readonly till = inject(TillStore);
   private readonly documents = inject(DocumentsService);
   private readonly toast = inject(ToastService);
+  private readonly locale = inject(LocaleStore);
 
   readonly sale = input.required<PosSale>();
   readonly closed = output<void>();
   readonly returned = output<PosSaleReturn>();
 
   protected readonly PrintIcon = Printer;
-  protected readonly methods = METHODS;
+  protected readonly methods = TENDER_METHODS;
 
   protected readonly loading = signal(true);
   protected readonly previous = signal<PosSaleReturn[]>([]);
@@ -199,12 +207,12 @@ export class ReturnDialogComponent implements OnInit {
   protected readonly method = signal<TenderMethod>('cash');
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
-  /** Previewed on the till's calendar; the server decides on the company's. */
+  /** Previewed on the company's calendar, as the server decides it. */
   protected late = false;
 
-  protected readonly lines = computed<ReturnableLine[]>(() => returnableLines(this.sale(), this.previous()));
+  protected readonly lines = computed<ReturnableLine[]>(() => returnableLines(this.sale(), this.previous(), this.till.currency()));
   protected readonly nothingLeft = computed(() => this.lines().every((line) => line.remaining === 0));
-  protected readonly preview = computed(() => previewRefund(this.lines(), this.quantities(), this.late));
+  protected readonly preview = computed(() => previewRefund(this.lines(), this.quantities(), this.late, this.till.currency()));
   protected readonly ready = computed(
     () =>
       !this.loading() &&
@@ -217,10 +225,14 @@ export class ReturnDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const sale = this.sale();
-    this.late = isLateReturn(sale, this.till.context()?.creditNoteTaxRefundWindowDays);
+    this.late = isLateReturn(
+      this.locale.today(new Date(sale.createdAt)),
+      this.till.context()?.creditNoteTaxRefundWindowDays,
+      this.locale.today(),
+    );
     // The money goes back the way it came, unless the supervisor says otherwise.
     const first = sale.payments?.[0]?.method;
-    if (first && METHODS.includes(first)) this.method.set(first);
+    if (first && TENDER_METHODS.includes(first)) this.method.set(first);
     this.till.saleReturns(sale.id).subscribe({
       next: (previous) => {
         this.previous.set(previous);
@@ -242,7 +254,7 @@ export class ReturnDialogComponent implements OnInit {
     this.quantities.set(new Map(this.lines().map((line) => [line.lineIndex, line.remaining])));
   }
 
-  protected confirm(): void {
+  protected confirm(consent: Consent<'return_till_sale'>): void {
     if (!this.ready() || this.busy()) return;
     const lines = [...this.quantities().entries()]
       .filter(([, quantity]) => quantity > 0)
@@ -252,10 +264,11 @@ export class ReturnDialogComponent implements OnInit {
     const body = JSON.stringify({ lines, method: this.method(), reason });
     if (this.attempt?.body !== body) this.attempt = { body, key: newIdempotencyKey() };
     this.busy.set(true);
-    this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key).subscribe({
+    this.till.returnSale(this.sale(), lines, this.method(), reason, this.attempt.key, consent).subscribe({
       next: (saleReturn) => {
         this.busy.set(false);
-        void this.documents.printReturn(saleReturn, this.sale());
+        // Cash going back to the customer leaves the drawer: it opens with the slip (V6).
+        void this.documents.printReturn(saleReturn, this.sale(), { openDrawer: saleReturn.refundMethod === 'cash' }).catch(() => undefined);
         this.returned.emit(saleReturn);
         this.closed.emit();
       },

@@ -1,6 +1,6 @@
 ---
 title: Calidad de datos (duplicados)
-route: /reports/data-quality
+opens: data_quality
 ---
 
 ## Qué busca

@@ -54,6 +54,9 @@ const MAX_SAFE_MINOR = Number.MAX_SAFE_INTEGER;
 
 export class MoneyError extends Error {}
 
+/** Figures that come to more than this module, or a column, can hold: each may be valid by itself. */
+export class AmountOutOfRangeError extends MoneyError {}
+
 /**
  * A finite number, or a throw.
  *
@@ -74,7 +77,7 @@ export function requireFiniteAmount(value: unknown, field: string): number {
     );
   }
   if (Math.abs(parsed) * 100 > MAX_SAFE_MINOR) {
-    throw new MoneyError(`${field} exceeds the representable range`);
+    throw new AmountOutOfRangeError(`${field} exceeds the representable range`);
   }
   return parsed;
 }
@@ -118,7 +121,7 @@ function roundToScale(decimal: { digits: bigint; exponent: number }, scale: numb
 
 function toSafeNumber(minor: bigint): number {
   if (minor > BigInt(MAX_SAFE_MINOR) || minor < -BigInt(MAX_SAFE_MINOR)) {
-    throw new MoneyError('Amount exceeds the representable range');
+    throw new AmountOutOfRangeError('Amount exceeds the representable range');
   }
   const result = Number(minor);
   return result === 0 ? 0 : result;
@@ -150,6 +153,47 @@ export function percentageOf(base: number, percent: number, scale = 2): number {
   const y = exactDecimal(percent);
   const product = { digits: x.digits * y.digits, exponent: x.exponent + y.exponent - 2 };
   return fromCents(toSafeNumber(roundToScale(product, scale)), scale);
+}
+
+/** The decimals a rate written as a fraction keeps: a percentage with up to six of its own. */
+const FRACTION_SCALE = 8;
+
+/**
+ * 18 → 0.18: a rate as a person writes it, into the fraction the product keeps. `0.35 / 100` is
+ * 0.0034999999999999996, and a rate compared or shown before a column rounds it is then another one.
+ */
+export function toFraction(percent: number): number {
+  return percentageOf(1, percent, FRACTION_SCALE);
+}
+
+/** 0.18 → 18, without the 7.000000000000001 of `0.07 * 100`. */
+export function toPercent(fraction: number): number {
+  return multiplyAmount(fraction, 100, FRACTION_SCALE - 2);
+}
+
+/** A fraction as the product compares it, without what a multiplication or a division leaves behind. */
+export function roundFraction(fraction: number): number {
+  return roundAmount(fraction, FRACTION_SCALE);
+}
+
+/** Whether two rates are the same one: `1.18 - 1` is not 0.18 until it is rounded. */
+export function sameFraction(one: number, other: number): boolean {
+  return roundFraction(one) === roundFraction(other);
+}
+
+/** Whether a rate is one of these. */
+export function isAmongRates(rates: readonly number[], rate: number): boolean {
+  return rates.some((known) => sameFraction(known, rate));
+}
+
+/** A proportion read as a percentage with two decimals: how much of a budget is spent. */
+export function roundRatio(ratio: number): number {
+  return roundAmount(ratio, 4);
+}
+
+/** An exchange rate as it is stored, with six decimals. */
+export function roundExchangeRate(rate: number): number {
+  return roundAmount(rate, 6);
 }
 
 /**

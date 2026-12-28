@@ -1,9 +1,9 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -11,14 +11,16 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { PurchaseOrderStatus } from '../entities/purchase-order.entity';
+import { PurchaseOrderStatus } from '@virtex/shared/types';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class PurchaseOrderLineDto {
   @IsUUID()
@@ -31,12 +33,10 @@ export class PurchaseOrderLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice: number;
 
   /** A fraction, not a percentage: 0.18, never 18. */
@@ -62,17 +62,16 @@ export class CreatePurchaseOrderDto {
   @IsNotEmpty()
   supplierId: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   orderDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsString()
@@ -98,17 +97,16 @@ export class UpdatePurchaseOrderDto {
   @IsOptional()
   branchId?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   orderDate?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   expectedDate?: string;
 
-  @IsString()
   @IsOptional()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   currencyCode?: string;
 
   @IsString()
@@ -164,9 +162,19 @@ export class ReceiptLineDto {
   @IsNotEmpty()
   lineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity('from-none')
   quantity: number;
+
+  /**
+   * The lots or serial numbers that arrived, in the order line's unit, adding up to `quantity` —
+   * required for a product tracked by lot or serial (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 export class ReceivePurchaseOrderDto {
@@ -178,7 +186,7 @@ export class ReceivePurchaseOrderDto {
   lines?: ReceiptLineDto[];
 
   /** When the goods arrived. Defaults to now; decides the date of the receipt entry. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   receivedAt?: string;
 
@@ -199,4 +207,14 @@ export class RejectDto {
   @MinLength(3, { message: 'validation.constraints.min_length|{"min":3}' })
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   reason: string;
+}
+
+/** Which purchase the rates are asked for: its day, and who sells. */
+export class PurchaseTaxRatesQueryDto {
+  @IsIsoDate()
+  date: string;
+
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
 }

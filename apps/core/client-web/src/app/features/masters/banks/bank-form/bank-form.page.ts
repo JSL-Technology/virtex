@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { bicField, countryField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { BANK_KINDS, TreasuryService } from '../../../../core/api/treasury.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { DraftProblem, DraftShellComponent, draftProblems } from '../../../../shared/components/gestures';
-import { bicValidator } from '../../../../shared/validators/bank-identifiers.validator';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * One institution in the bank catalogue.
@@ -22,7 +23,6 @@ import { bicValidator } from '../../../../shared/validators/bank-identifiers.val
   standalone: true,
   imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
   templateUrl: './bank-form.page.html',
-  styleUrls: ['./bank-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BankFormPage implements OnInit {
@@ -37,9 +37,26 @@ export class BankFormPage implements OnInit {
   @Input() id?: string;
 
   form!: FormGroup;
+  private readonly bankRead = refreshable(() => this.treasury.findBank(this.id!), {
+    answered: (bank) => {
+      this.form.patchValue({
+        name: bank.name,
+        legalName: bank.legalName ?? '',
+        taxId: bank.taxId ?? '',
+        kind: bank.kind ?? '',
+        swiftBic: bank.swiftBic ?? '',
+        countryCode: bank.countryCode ?? '',
+        localCode: bank.localCode ?? '',
+        isActive: bank.isActive,
+      });
+      this.form.markAsPristine();
+    },
+  });
   readonly isEditMode = signal(false);
   readonly saving = signal(false);
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = computed<string | null>(() => this.bankRead.value()?.name ?? null);
   protected readonly kinds = BANK_KINDS;
 
   ngOnInit(): void {
@@ -48,31 +65,16 @@ export class BankFormPage implements OnInit {
       legalName: ['', [Validators.maxLength(200)]],
       taxId: ['', [Validators.maxLength(20)]],
       kind: [''],
-      swiftBic: ['', [Validators.maxLength(11), bicValidator]],
+      swiftBic: ['', [Validators.maxLength(11), bicField]],
       // The tenant's own country as the starting point: most of its banks are local.
-      countryCode: [this.locale.tenantContext()?.countryCode ?? '', [Validators.pattern(/^[A-Za-z]{2}$/)]],
+      countryCode: [this.locale.tenantContext()?.countryCode ?? '', [countryField]],
       localCode: ['', [Validators.maxLength(20)]],
       isActive: [true],
     });
 
     if (this.id) {
       this.isEditMode.set(true);
-      this.treasury.findBank(this.id).subscribe({
-        next: (bank) => {
-          this.form.patchValue({
-            name: bank.name,
-            legalName: bank.legalName ?? '',
-            taxId: bank.taxId ?? '',
-            kind: bank.kind ?? '',
-            swiftBic: bank.swiftBic ?? '',
-            countryCode: bank.countryCode ?? '',
-            localCode: bank.localCode ?? '',
-            isActive: bank.isActive,
-          });
-          this.form.markAsPristine();
-        },
-        error: (error: unknown) => this.notifications.showHttpError(error, 'masters.banks.load_failed'),
-      });
+      this.bankRead.load();
     }
   }
 

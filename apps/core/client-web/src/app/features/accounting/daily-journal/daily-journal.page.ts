@@ -13,6 +13,7 @@ import { VxBooksViewToggleComponent } from '../../../shared/components/books-vie
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { DatasetExportService } from '../../../core/export/dataset-export';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 /**
  * The journal, entry by entry, with every line shown.
@@ -36,7 +37,7 @@ const PAGE_SIZE = 50;
 @Component({
   selector: 'app-daily-journal-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...VX_FORM_A11Y, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxDateRangeComponent, VxBooksViewToggleComponent],
+  imports: [VxEmptyStateComponent, CommonModule, FormsModule, ...VX_FORM_A11Y, LucideAngularModule, RouterLink, TranslateModule, ...FORMAT_PIPES, ListShellComponent, VxPagerComponent, VxDateRangeComponent, VxBooksViewToggleComponent],
   templateUrl: './daily-journal.page.html',
   styleUrls: ['./daily-journal.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

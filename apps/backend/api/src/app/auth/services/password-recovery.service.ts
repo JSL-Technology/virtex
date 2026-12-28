@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, MoreThan } from 'typeorm';
-import * as crypto from 'crypto';
-import ms from 'ms';
+import { UserStatus } from '@virtex/shared/types';
 import { saveIdentity } from '../../users/persistence/identity-writes';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { MailService } from '../../mail/mail.service';
@@ -11,24 +10,12 @@ import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { SetPasswordFromInvitationDto } from '../dto/set-password-from-invitation.dto';
 import { AuthConfig } from '../auth.config';
-import { UserStatus } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { PasswordService } from './password.service';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { SessionInvalidatorPort } from '../ports/session-invalidator.port';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../../i18n/localized.exception';
-
-/**
- * The stored form of a reset or invitation token.
- *
- * These tokens are 256 bits from `randomBytes`, not something a person chose: there is nothing to
- * brute-force, so a fast unsalted hash is the right lookup key — a slow KDF would only make the
- * lookup impossible (it needs a deterministic value to query by) without adding any strength.
- */
-function hashOpaqueToken(token: string): string {
-  // codeql[js/insufficient-password-hash] The input is a 256-bit random token, not a password (see above).
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
+import { newToken, tokenDigest } from '../../common/security/tokens';
 
 @Injectable()
 export class PasswordRecoveryService {
@@ -71,21 +58,20 @@ export class PasswordRecoveryService {
   }
 
   private async issueResetToken(user: User): Promise<void> {
-    const rawToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = hashOpaqueToken(rawToken);
-    const expirationTime = AuthConfig.JWT_RESET_PASSWORD_EXPIRATION;
+    const { token, digest: tokenHash } = newToken();
+    const lifetime = AuthConfig.PASSWORD_RESET_LIFETIME;
     if (!user.security) user.security = new UserSecurity();
     user.security.passwordResetToken = tokenHash;
-    user.security.passwordResetExpires = new Date(Date.now() + this.convertToMs(expirationTime));
+    user.security.passwordResetExpires = new Date(Date.now() + lifetime);
     await saveIdentity(this.userRepository.manager, user);
 
-    await this.mailService.sendPasswordResetEmail(user, rawToken, expirationTime);
+    await this.mailService.sendPasswordResetEmail(user, token, lifetime);
   }
 
   async resetPassword(resetPasswordDto: ResetPasswordDto): Promise<User> {
     const { token, password, twoFactorCode } = resetPasswordDto;
 
-    const tokenHash = hashOpaqueToken(token);
+    const tokenHash = tokenDigest(token);
 
     const user = await this.userRepository
       // tenant-scope-guard-allow: recuperación de contraseña. Se busca por correo, que es global, y
@@ -168,7 +154,7 @@ export class PasswordRecoveryService {
 
   async getInvitationDetails(token: string) {
     // M-03 FIX: invitation tokens are stored hashed; look up by the SHA-256 of the raw token.
-    const tokenHash = hashOpaqueToken(token);
+    const tokenHash = tokenDigest(token);
     const user = await this.userRepository.findOne({
       where: {
         invitationToken: tokenHash,
@@ -188,7 +174,7 @@ export class PasswordRecoveryService {
     const { token, password } = setPasswordDto;
 
     // M-03 FIX: match against the stored SHA-256 hash of the invitation token.
-    const tokenHash = hashOpaqueToken(token);
+    const tokenHash = tokenDigest(token);
     const user = await this.userRepository.findOne({
       where: {
         invitationToken: tokenHash,
@@ -240,13 +226,5 @@ export class PasswordRecoveryService {
 
   private async simulateDelay() {
     return new Promise((resolve) => setTimeout(resolve, AuthConfig.SIMULATED_DELAY_MS));
-  }
-
-  private convertToMs(time: string): number {
-    const value = ms(time as ms.StringValue);
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-      throw new Error(`Invalid duration: ${time}`);
-    }
-    return value;
   }
 }

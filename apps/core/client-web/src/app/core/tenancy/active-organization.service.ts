@@ -52,7 +52,7 @@ export class ActiveOrganizationService {
    * emite `NavigationEnd`, y sin eso la primera lectura tras un `skipLocationChange` se queda con
    * el valor anterior.
    */
-  private readonly url = toSignal(
+  readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd || e instanceof NavigationSkipped),
       map(() => this.router.url),
@@ -62,7 +62,7 @@ export class ActiveOrganizationService {
   );
 
   /** El segmento de empresa de la URL, o null si la URL no lo lleva (login, pago, raíz). */
-  readonly slug = computed<string | null>(() => slugFromUrl(this.url()));
+  readonly slug = computed<string | null>(() => slugFromUrl(this.currentUrl()));
 
   /** Todas las empresas en las que esta persona puede actuar. Siempre incluye la activa. */
   readonly available = computed<Organization[]>(() => this.auth.currentUser()?.organizations ?? []);
@@ -102,7 +102,7 @@ export class ActiveOrganizationService {
 
   /** La misma página, en otra empresa. Lo que hace el selector de empresa. */
   urlInOrganization(slug: string): string {
-    return this.urlFor(pathWithoutOrganization(this.url()), slug);
+    return this.urlFor(pathWithoutOrganization(this.currentUrl()), slug);
   }
 
   /**

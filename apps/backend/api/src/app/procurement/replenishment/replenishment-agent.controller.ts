@@ -45,8 +45,9 @@ export class ReplenishmentSettingsDto {
 export class ReplenishmentAgentController {
   constructor(private readonly agent: ReplenishmentAgentService) {}
 
+  /** What the agent may do is read with what it did (`GET /ai/agents/runs`): to change it is another permission. */
   @Get('settings')
-  @HasPermission(PERMISSIONS.AI_AGENTS_MANAGE)
+  @HasPermission(PERMISSIONS.AI_USAGE_VIEW)
   settings(@CurrentUser() user: AuthenticatedUser) {
     return this.agent.settings(user.organizationId);
   }

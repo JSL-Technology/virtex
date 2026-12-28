@@ -1,11 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import type { FiscalContingencyScope } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-/** For the whole company, or for some of its branches (DGII, Instructivo de Contingencia de FE). */
-export enum FiscalContingencyScope {
-  TOTAL = 'TOTAL',
-  PARTIAL = 'PARTIAL',
-}
 
 /**
  * A contingency the company declared to its authority because it cannot issue electronic documents

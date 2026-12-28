@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Brazil: the identity documents the market issues, and the arithmetic that checks them.
@@ -12,7 +12,7 @@ import { numericOnly } from '../kit/check-digits';
  * has to accept one, and NF-e carries whichever the issuer holds.
  */
 export function isValidBrazilianCpf(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 11) return false;
   if (/^(\d)\1{10}$/.test(digits)) return false;
 
@@ -29,7 +29,7 @@ export function isValidBrazilianCpf(value: string): boolean {
 
 // Brazil — CNPJ, Receita Federal. 14 digits, two check digits.
 export function isValidBrazilianCnpj(value: string): boolean {
-  const digits = numericOnly(value);
+  const digits = digitsOf(value);
   if (digits === null || digits.length !== 14) return false;
   // All-identical digits pass the arithmetic but are never issued.
   if (/^(\d)\1{13}$/.test(digits)) return false;

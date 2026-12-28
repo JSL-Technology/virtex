@@ -291,6 +291,19 @@ CI del PR #175 con las herramientas MCP de GitHub (`actions_list`, `get_job_logs
 - El contenedor se reinicia y los límites de uso cortan sesiones largas: commit y push frecuentes, y trabaja por bloques cerrados.
 - Las suites largas mándalas a segundo plano y no lances dos a la vez.
 
+## 9b. Defectos hallados durante la remediación, fuera del inventario
+
+Se encontraron al verificar otros hallazgos y no están en las fichas. Se cierran como cualquier otro
+hallazgo: commit con la corrección, pruebas y evidencia.
+
+- **Las líneas de un asiento no conservan su orden** (hallado en vivo al verificar INV-03, 2026-12-13).
+  `journal_entry_lines` no tiene columna de posición y `JournalEntriesService.findOne` carga
+  `lines` sin `ORDER BY`, así que el orden en pantalla es el que devuelva PostgreSQL: el asiento del
+  sobrante de caja (débito a caja primero, crédito a 5160 después) se mostró con el crédito arriba.
+  Afecta a todo asiento, también a los manuales. Corrección prevista: `line_number` con migración
+  (débitos primero para los asientos antiguos, cuyo orden de captura no se puede recuperar), asignado
+  en toda ruta que cree líneas y usado al leer. Severidad propuesta: Media.
+
 ## 10. Prompt para la siguiente IA
 
 > Continúas el trabajo de cierre de la auditoría de Virteex ERP en el repositorio `JSL-Technology/virtex`,

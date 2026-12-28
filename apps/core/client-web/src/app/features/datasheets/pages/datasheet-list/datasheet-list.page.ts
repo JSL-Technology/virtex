@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, OnInit, inject, computed } from '@angular/core';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DatasheetSummary, DatasheetVariablesService } from '../../services/datasheet-variables.service';
-import { NotificationService } from '../../../../core/services/notification';
 import { RouterModule } from '@angular/router';
 
 import { LucideAngularModule, Plus, FileSpreadsheet } from 'lucide-angular';
+import { CanOpenDirective } from '../../../../core/modules/can-open.directive';
 import { ListShellComponent } from '../../../../shared/components/gestures';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Las hojas de datos, listadas.
@@ -25,7 +25,7 @@ import { ListShellComponent } from '../../../../shared/components/gestures';
 @Component({
   selector: 'app-datasheet-list',
   standalone: true,
-  imports: [RouterModule, TranslateModule, LucideAngularModule, ListShellComponent, ...FORMAT_PIPES],
+  imports: [CanOpenDirective, RouterModule, TranslateModule, LucideAngularModule, ListShellComponent, ...FORMAT_PIPES],
   styleUrl: './datasheet-list.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -33,8 +33,8 @@ import { ListShellComponent } from '../../../../shared/components/gestures';
       titleKey="datasheets.title"
       subtitleKey="datasheets.analysis_spreadsheets_connected_erp_real_time"
       [count]="documents().length"
-      [loading]="loading()"
-      [empty]="!loading() && documents().length === 0"
+      [read]="documentsRead"
+      [empty]="!documentsRead.loading() && documents().length === 0"
     >
       <!--
         Absolute, because this page is mounted as a window rather than by a router outlet: the
@@ -76,33 +76,19 @@ import { ListShellComponent } from '../../../../shared/components/gestures';
 })
 export class DatasheetListPage implements OnInit {
   private readonly books = inject(DatasheetVariablesService);
-  private readonly notifications = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly PlusIcon = Plus;
   protected readonly FileIcon = FileSpreadsheet;
 
+  protected readonly documentsRead = refreshable(() => this.books.listBooks(), { failed: 'datasheets.list_failed' });
   /**
    * The caller's real books. This was two invented rows — «Estado de Resultados Q1 — Juan Pérez»,
    * «Análisis de Rentabilidad - Laptops» — dated «now» on every visit and opening nothing (QA A-10).
    */
-  readonly documents = signal<DatasheetSummary[]>([]);
-  readonly loading = signal(true);
+  readonly documents = computed<DatasheetSummary[]>(() => this.documentsRead.value() ?? []);
 
   ngOnInit(): void {
-    this.books
-      .listBooks()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (books) => {
-          this.documents.set(books);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => {
-          this.loading.set(false);
-          this.notifications.showHttpError(error, 'datasheets.list_failed');
-        },
-      });
+    this.documentsRead.load();
   }
 
   ownerOf(book: DatasheetSummary): string {

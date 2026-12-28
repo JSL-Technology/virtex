@@ -17,6 +17,9 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ExportLanguagePreference } from '../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../shared/components/export-language';
 import { NotificationService } from '../../../core/services/notification';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Gross margin by customer.
@@ -28,7 +31,7 @@ import { NotificationService } from '../../../core/services/notification';
 @Component({
   selector: 'app-profitability-by-customer-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [PageShellComponent, NonePipe, VxExportLanguageComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxDateRangeComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './profitability-by-customer.page.html',
   styleUrls: ['./profitability-by-customer.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,36 +54,20 @@ export class ProfitabilityByCustomerPage {
   readonly endDate = signal(defaultPeriod().endDate);
   /** Empty: every branch the reader may see. */
   readonly branchFilter = signal<string | null>(null);
-  readonly report = signal<ProfitabilityReport | null>(null);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly reportRead = refreshable(() =>
+    this.api.byCustomer({ startDate: this.startDate(), endDate: this.endDate(), branchId: this.branchFilter() }),
+  );
+  readonly report = computed<ProfitabilityReport | null>(() => this.reportRead.value() ?? null);
 
   readonly isEmpty = computed(() => (this.report()?.rows.length ?? 0) === 0);
 
   constructor() {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-    this.api
-      .byCustomer({ startDate: this.startDate(), endDate: this.endDate(), branchId: this.branchFilter() })
-      .subscribe({
-        next: (report) => {
-          this.report.set(report);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.failed.set(true);
-          this.loading.set(false);
-        },
-      });
+    this.reportRead.load();
   }
 
   onBranchChange(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
+    this.reportRead.load();
   }
 
   /** The accounting periods offered beside the calendar; the year to date is the one it opens on. */
@@ -95,7 +82,7 @@ export class ProfitabilityByCustomerPage {
     if (!period) return;
     this.startDate.set(period.from);
     this.endDate.set(period.to);
-    this.load();
+    this.reportRead.load();
   }
 
   /** The report on screen, as a file. Disabled until there is one. */

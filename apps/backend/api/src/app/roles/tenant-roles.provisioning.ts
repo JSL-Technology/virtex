@@ -1,6 +1,6 @@
 import { EntityManager } from 'typeorm';
+import { RoleEnum } from '@virtex/shared/types';
 import { Role } from './entities/role.entity';
-import { RoleEnum } from './enums/role.enum';
 import { DEFAULT_ROLES } from '../config/roles.config';
 import { replaceRolesInOrganization } from '../users/persistence/identity-writes';
 import { InternalServerError } from '../i18n/localized.exception';

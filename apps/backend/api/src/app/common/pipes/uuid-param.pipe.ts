@@ -1,5 +1,5 @@
-import { humanizeProperty } from '../../i18n/validation-messages';
 import { ArgumentMetadata, BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
+import { isUuid, readableName } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 
@@ -33,14 +33,10 @@ import { I18nService } from '../../i18n/i18n.service';
  */
 @Injectable()
 export class UuidParamPipe implements PipeTransform<unknown, string> {
-  /** RFC 4122, any version — the same breadth `UuidParamPipe` allows when no version is named. */
-  private static readonly UUID =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
   constructor(private readonly i18n: I18nService) {}
 
   transform(value: unknown, metadata: ArgumentMetadata): string {
-    if (typeof value === 'string' && UuidParamPipe.UUID.test(value)) return value;
+    if (isUuid(value)) return value;
 
     // `metadata.data` is the parameter's name as the route declares it — `id`, `invoiceId`,
     // `lineId`. Without it the message could only say "the identifier", which on a route with
@@ -57,7 +53,7 @@ export class UuidParamPipe implements PipeTransform<unknown, string> {
         {
           property: name,
           key: 'validation.constraints.malformed_identifier',
-          params: { property: this.i18n.has(labelKey) ? labelKey : humanizeProperty(name) },
+          params: { property: this.i18n.has(labelKey) ? labelKey : readableName(name) },
         },
       ],
     });

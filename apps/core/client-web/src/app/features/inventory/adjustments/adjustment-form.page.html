@@ -16,11 +16,11 @@
   <!-- The document's own actions sit beside «Save», where the eye already is. -->
   <ng-container draftActions>
     @if (current() && status() === 'DRAFT' && editable()) {
-      <button class="danger-button adj-action" type="button" [disabled]="saving()" (click)="cancelDocument()">
+      <button class="danger-button" type="button" [disabled]="saving()" (click)="cancelDocument()">
         {{ 'inventory.adjustments.cancel_document' | translate }}
       </button>
       <button
-        class="primary-button adj-action"
+        class="primary-button"
         type="button"
         [disabled]="saving() || form.dirty"
         [attr.aria-describedby]="form.dirty ? 'adj-post-hint' : null"
@@ -30,7 +30,7 @@
       </button>
     }
     @if (canReverse()) {
-      <button class="secondary-button adj-action" type="button" [disabled]="saving()" (click)="reverse()">
+      <button class="secondary-button" type="button" [disabled]="saving()" (click)="reverse()">
         <lucide-icon [img]="ReverseIcon" size="16" aria-hidden="true"></lucide-icon>
         <span>{{ 'inventory.adjustments.reverse' | translate }}</span>
       </button>
@@ -39,7 +39,7 @@
 
   <div class="form-body" [formGroup]="form">
     @if (current() && status() === 'DRAFT' && editable() && form.dirty) {
-      <p class="form-hint adj-post-hint" id="adj-post-hint">{{ 'inventory.common.save_first' | translate }}</p>
+      <p class="section-note adj-post-hint" id="adj-post-hint">{{ 'inventory.common.save_first' | translate }}</p>
     }
 
     <!-- What happened to this document, and who did it. -->
@@ -69,15 +69,15 @@
     }
 
     @if (!canAdjust() && (!current() || status() === 'DRAFT')) {
-      <div class="adj-banner adj-banner--info" role="note">
+      <div class="banner-info" role="note">
         <p>{{ 'inventory.adjustments.read_only_permission' | translate }}</p>
       </div>
     }
 
     @if (recovered(); as found) {
-      <div class="adj-banner adj-banner--info" role="status">
+      <div class="banner-info adj-recovered" role="status">
         <p>{{ 'inventory.adjustments.recovered' | translate: { date: (found.savedAt | vxDate: 'dateTime') } }}</p>
-        <div class="adj-banner__actions">
+        <div class="doc-actions">
           <button type="button" class="primary-button" (click)="restoreRecovered()">{{ 'inventory.adjustments.recovered_restore' | translate }}</button>
           <button type="button" class="secondary-button" (click)="discardRecovered()">{{ 'inventory.adjustments.recovered_discard' | translate }}</button>
         </div>
@@ -85,23 +85,23 @@
     }
 
     @if (editable() && current()?.readiness?.accountsConfigured === false) {
-      <div class="adj-banner adj-banner--warning" role="alert">
+      <div class="banner-warning" role="alert">
         <lucide-icon [img]="WarnIcon" size="18" aria-hidden="true"></lucide-icon>
         <p>
           {{ 'inventory.adjustments.accounts_missing' | translate }}
-          <a [href]="settingsLink">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
+          <a [appOpens]="{ type: 'settings_inventory_accounts' }">{{ 'inventory.adjustments.accounts_missing_link' | translate }}</a>
         </p>
       </div>
     }
 
     <!-- A count whose balance moved since it was taken: a decision, not an error. -->
     @if (conflicts(); as moved) {
-      <section class="adj-banner adj-banner--warning adj-conflicts" role="alert" aria-labelledby="adj-conflicts-title">
+      <section class="banner-warning" role="alert" aria-labelledby="adj-conflicts-title">
         <lucide-icon [img]="WarnIcon" size="18" aria-hidden="true"></lucide-icon>
         <div class="adj-conflicts__body">
           <h2 id="adj-conflicts-title" class="adj-conflicts__title">{{ 'inventory.adjustments.conflicts_title' | translate: { count: moved.length } }}</h2>
           <p>{{ 'inventory.adjustments.conflicts_help' | translate }}</p>
-          <table class="lines-table adj-conflicts__table">
+          <div class="lines-scroll"><table class="lines-table adj-conflicts__table">
             <thead>
               <tr>
                 <th scope="col">{{ 'inventory.common.product' | translate }}</th>
@@ -124,8 +124,8 @@
                 </tr>
               }
             </tbody>
-          </table>
-          <div class="adj-banner__actions">
+          </table></div>
+          <div class="doc-actions">
             <button type="button" class="primary-button" [disabled]="saving()" (click)="post('apply_count')">{{ 'inventory.adjustments.conflict_apply_count_action' | translate }}</button>
             <button type="button" class="secondary-button" [disabled]="saving()" (click)="post('keep_difference')">{{ 'inventory.adjustments.conflict_keep_difference_action' | translate }}</button>
             <button type="button" class="secondary-button" (click)="dismissConflicts()">{{ 'common.cancel' | translate }}</button>
@@ -184,9 +184,9 @@
     <section class="form-section" aria-labelledby="adj-lines-title">
       <h2 class="form-section-title" id="adj-lines-title">{{ 'inventory.common.lines' | translate }}</h2>
       @if (editable()) {
-        <p class="form-hint">{{ 'inventory.adjustments.lines_hint' | translate }}</p>
+        <p class="section-note">{{ 'inventory.adjustments.lines_hint' | translate }}</p>
       }
-      <div class="table-wrapper adj-table-wrapper">
+      <div class="lines-scroll adj-table-wrapper">
         <table class="lines-table adj-lines" formArrayName="lines">
           <thead>
             <tr>
@@ -206,14 +206,13 @@
           <tbody>
             @for (line of lines.controls; track line; let i = $index) {
               @let figure = figures()[i];
-              @let product = lineProducts()[i];
+              @let product = productOf(i);
               <tr [formGroupName]="i">
                 <td class="adj-col-product">
                   @if (editable()) {
-                    <vx-select formControlName="productId" [inputId]="lineFieldId(i, 'productId')" [search]="searchProducts" [resolveWith]="resolveProduct"
-                      [displayWith]="productName" [valueWith]="productValue"
+                    <vx-select formControlName="productId" [inputId]="lineFieldId(i, 'productId')" [source]="productChoices"
                       [ariaLabel]="('inventory.common.product' | translate) + ' · ' + ('inventory.adjustments.line_n' | translate: { line: i + 1 })"
-                      (optionSelected)="onProductChange(i)" />
+                      (optionSelected)="stockHeld.refresh(i)" />
                     <vx-field-error [control]="line.get('productId')" [fieldId]="lineFieldId(i, 'productId')" labelKey="inventory.common.product" />
                   } @else {
                     @let saved = current()?.lines?.[i];
@@ -225,11 +224,11 @@
                   @if (product?.unitOfMeasure || current()?.lines?.[i]?.unitOfMeasure) {
                     <span class="adj-uom" [attr.aria-label]="'inventory.adjustments.unit' | translate">{{ product?.unitOfMeasure ?? current()?.lines?.[i]?.unitOfMeasure }}</span>
                   }
-                  @if (product && !product.active) {
+                  @if (editable() && product?.withdrawn) {
                     <span class="adj-inactive">{{ 'inventory.adjustments.product_inactive' | translate }}</span>
                   }
                 </td>
-                <td class="numeric muted">{{ onHand()[i] !== null && onHand()[i] !== undefined ? (onHand()[i]! | vxNumber: '1.0-6') : '—' }}</td>
+                <td class="numeric text-tertiary">{{ onHand()[i] === null ? '—' : (onHand()[i] | vxNumber: '1.0-6') }}</td>
                 <td class="numeric">
                   @if (editable()) {
                     <input type="number" step="any" min="0" inputmode="decimal" formControlName="countedQuantity" [id]="lineFieldId(i, 'countedQuantity')"
@@ -250,16 +249,16 @@
                   }
                 </td>
                 <td class="numeric adj-col-calc">
-                  @if (figure?.difference === null) {
-                    <span class="muted" [title]="'inventory.adjustments.difference_unknown' | translate">—</span>
-                  } @else if (figure && figure.difference !== 0) {
+                  @if (!figure || figure.difference === 0) {
+                    <span class="text-tertiary">0</span>
+                  } @else if (figure.difference === null) {
+                    <span class="text-tertiary" [title]="'inventory.adjustments.difference_unknown' | translate">—</span>
+                  } @else {
                     <span class="adj-diff" [class]="signClass(figure.difference)">
                       <lucide-icon [img]="figure.difference > 0 ? UpIcon : DownIcon" size="14" aria-hidden="true"></lucide-icon>
                       <span class="sr-only">{{ (figure.difference > 0 ? 'inventory.adjustments.surplus' : 'inventory.adjustments.shortfall') | translate }}</span>
                       {{ figure.difference > 0 ? '+' : '' }}{{ figure.difference | vxNumber: '1.0-6' }}
                     </span>
-                  } @else {
-                    <span class="muted">0</span>
                   }
                 </td>
                 <td class="numeric">
@@ -293,7 +292,7 @@
                       <span class="adj-cell-hint">{{ 'inventory.adjustments.split_hint' | translate: { quantity: (figure.quantityValue | vxMoney), revaluation: (figure.revaluationValue | vxMoney) } }}</span>
                     }
                   } @else {
-                    <span class="muted">—</span>
+                    <span class="text-tertiary">—</span>
                   }
                 </td>
                 @if (editable()) {
@@ -306,6 +305,20 @@
                   </td>
                 }
               </tr>
+              @if (line.get('productId')?.value) {
+                <!-- El lote o la serie que cuenta o mueve la línea (V4); oculto si el artículo no lleva lotes. -->
+                <tr class="lot-row" [formGroupName]="i">
+                  <td [attr.colspan]="editable() ? 9 : 8">
+                    <vx-lot-lines
+                      formControlName="lots"
+                      mode="identity"
+                      [productId]="line.get('productId')?.value"
+                      [warehouseId]="form.get('warehouseId')?.value || null"
+                      [readonly]="!editable()"
+                    />
+                  </td>
+                </tr>
+              }
             }
           </tbody>
           @if (lines.length > 0) {
@@ -353,7 +366,7 @@
           <dd [class]="signClass(impact().net)">{{ impact().net | vxMoney }}</dd>
         </div>
       </dl>
-      <p class="form-hint">
+      <p class="section-note">
         {{ 'inventory.adjustments.impact_hint' | translate }}
         @if (impact().unknown && editable()) {
           {{ 'inventory.adjustments.impact_unknown' | translate }}

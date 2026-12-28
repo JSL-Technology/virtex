@@ -18,11 +18,7 @@
         <vx-select
           inputId="customerId"
           formControlName="customerId"
-          [search]="searchCustomers"
-          [resolveWith]="resolveCustomer"
-          [displayWith]="customerName"
-          [valueWith]="customerId"
-          [describeWith]="customerTaxId"
+          [source]="customerChoices"
           [required]="true"
           placeholderKey="invoices.new.customer_placeholder"
           emptyLabelKey="invoices.new.customer_empty"
@@ -68,10 +64,10 @@
             [max]="availableAdvance()"
             formControlName="advanceApplied"
           />
-          <small class="field__note">
+          <small class="field-hint">
             {{ 'customer_receipts.form.available_account' | translate }}:
             {{ availableAdvance() | vxMoney: form.get('currencyCode')?.value }}
-            <button class="link-button" type="button" (click)="applyFullAdvance()">
+            <button class="text-button" type="button" (click)="applyFullAdvance()">
               {{ 'customer_receipts.form.use_advance' | translate }}
             </button>
           </small>
@@ -81,18 +77,12 @@
       <label class="field">
         <span>{{ 'treasury.currency' | translate }}</span>
         <input type="text" formControlName="currencyCode" readonly />
-        <small class="field__note">{{ 'customer_receipts.form.bank_account_decides_currency' | translate }}</small>
+        <small class="field-hint">{{ 'customer_receipts.form.bank_account_decides_currency' | translate }}</small>
       </label>
 
-      <label class="field">
+      <label class="field" for="paymentMethod">
         <span>{{ 'customer_receipts.form.payment_method' | translate }}</span>
-        <select formControlName="paymentMethod">
-          <option value="BANK_TRANSFER">{{ 'customer_receipts.method.bank_transfer' | translate }}</option>
-          <option value="CASH">{{ 'customer_receipts.method.cash' | translate }}</option>
-          <option value="CHEQUE">{{ 'customer_receipts.method.cheque' | translate }}</option>
-          <option value="CARD">{{ 'customer_receipts.method.card' | translate }}</option>
-          <option value="OTHER">{{ 'customer_receipts.method.other' | translate }}</option>
-        </select>
+        <vx-payment-method inputId="paymentMethod" formControlName="payment" [choices]="payments" />
       </label>
 
       <label class="field">
@@ -110,7 +100,7 @@
     @if (!customerChosen()) {
       <p class="section-note">{{ 'customer_receipts.form.choose_customer_to_see_invoices' | translate }}</p>
     } @else if (openInvoices().length === 0) {
-      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | translate }}</p>
+      <p class="section-note">{{ 'customer_receipts.form.customer_has_no_invoices_with_outstanding' | vxNone }}</p>
     } @else {
       <!--
         Se pulsan. Parecían etiquetas: mismo tamaño, mismo color, sin icono y sin nada que dijera
@@ -121,7 +111,7 @@
       <div class="invoice-picker">
         @for (invoice of openInvoices(); track invoice.id) {
           <button
-            class="chip"
+            class="invoice-picker__item"
             type="button"
             (click)="addInvoice(invoice)"
             [attr.aria-label]="
@@ -137,7 +127,7 @@
     }
 
     @if (lines.length > 0) {
-      <div class="table-wrapper">
+      <div class="lines-scroll">
         <table class="lines-table" formArrayName="lines">
           <thead>
             <tr>
@@ -156,20 +146,20 @@
               <tr [formGroupName]="i">
                 <td>{{ line.value.invoiceNumber }}</td>
                 <td class="numeric"><vx-amount [value]="line.value.balance" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="amount" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="taxWithheld" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="incomeTaxWithheld" /></td>
-                <td class="numeric"><input type="number" step="0.01" formControlName="discount" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="amount" [attr.aria-label]="'customer_receipts.form.cash' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="taxWithheld" [attr.aria-label]="'customer_receipts.form.consumption_tax_withheld' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="incomeTaxWithheld" [attr.aria-label]="'customer_receipts.form.income_tax_withheld' | translate" /></td>
+                <td class="numeric"><input type="number" step="0.01" formControlName="discount" [attr.aria-label]="'customer_receipts.form.discount' | translate" /></td>
                 <!--
                   What the line actually settles: cash plus what the customer withheld and paid to
                   the authority on our behalf, plus any discount granted. Withholding relieves the
                   invoice without cash arriving, which is the case the old model could not express.
                 -->
-                <td class="numeric settled" [class.over]="settledBy(line.value) > line.value.balance">
+                <td class="numeric" [class.text-error]="settledBy(line.value) > line.value.balance">
                   <vx-amount [value]="settledBy(line.value)" />
                 </td>
                 <td>
-                  <button class="icon-button" type="button" (click)="removeLine(i)">×</button>
+                  <button class="icon-button" type="button" (click)="removeLine(i)" [attr.aria-label]="'common.delete' | translate">×</button>
                 </td>
               </tr>
             }
@@ -181,12 +171,12 @@
     <div class="totals">
       <div class="totals__line">
         <span>{{ 'customer_receipts.form.applied_invoices' | translate }}</span>
-        <vx-amount class="amount" [value]="totals().applied" />
+        <vx-amount [value]="totals().applied" />
       </div>
       <!-- What the receipt will carry as a customer credit. Worth seeing before it is posted. -->
       <div class="totals__line" [class.totals__line--warn]="totals().unapplied !== 0">
         <span>{{ 'customer_receipts.form.unapplied_advance_overpayment' | translate }}</span>
-        <vx-amount class="amount" [value]="totals().unapplied" />
+        <vx-amount [value]="totals().unapplied" />
       </div>
     </div>
     </section>

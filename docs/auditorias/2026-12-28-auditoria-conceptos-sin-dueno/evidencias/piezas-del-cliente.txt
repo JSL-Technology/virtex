@@ -1,0 +1,45 @@
+1141 archivos, 404 componentes y directivas, 596 entradas y salidas
+
+## entradas: 0
+
+
+## salidas: 4
+web/features/workflow/designer/workflow-canvas.component.ts	app-workflow-canvas	rendered
+web/shared/components/gestures/document-shell.component.ts	vx-document-shell	toggleAside
+web/shared/components/gestures/draft-shell.component.ts	vx-draft-shell	focusField
+caja/pages/terminal/components/return-dialog.component.ts	pos-return-dialog	returned
+
+## metodos: 5
+web/features/accounts-payable/detail/detail.page.ts	backToList()
+web/features/extensions/extensions.page.ts	grantAll()
+web/features/global-search/global-search.page.ts	performSearch()
+web/layout/main/main.layout.ts	closeSettings()
+web/shared/components/otp/otp.component.ts	clearInputs()
+
+## datos: 22
+web/core/services/branding.ts	resetToDefaults()
+web/core/services/country.service.ts	lookupTaxId()
+web/core/services/error-handler.service.ts	messageFor()
+web/core/tabs/tab-persistence.service.ts	setRemember()
+web/core/tabs/tab-registry.service.ts	getDefinitionByRoute()
+web/core/tabs/tab-registry.service.ts	getRouteParams()
+web/core/tabs/tab-router.service.ts	navigateToTab()
+web/core/tabs/tab-state.service.ts	setBadge()
+web/core/tabs/tab-state.service.ts	updateViewState()
+web/core/tabs/workspace-sync.service.ts	resetRevision()
+web/features/accounting/data/chart-of-accounts.service.ts	getAccountTree()
+web/features/accounting/data/dimensions.service.ts	rulesForAccount()
+web/features/hcm/data/hcm.service.ts	removeEmployee()
+web/features/purchasing/data/purchasing.service.ts	deleteRequisition()
+web/features/purchasing/data/purchasing.service.ts	deleteOrder()
+web/features/settings/data/fiscal-settings.service.ts	updateJurisdiction()
+web/features/settings/data/localization.service.ts	getFiscalRegions()
+web/features/settings/data/security.service.ts	generateBackupCodes()
+web/shared/components/context-menu/list-selection.service.ts	selectRange()
+web/shared/service/organization.service.ts	getMemberships()
+caja/state/till.store.ts	shiftOverview()
+libs/shared/ui-i18n/src/lib/locale.store.ts	hasStoredChoice()
+
+## botones: 2
+web/shared/components/live-preview/live-preview.html:10	<button class="secondary-button">
+web/shared/components/live-preview/live-preview.html:11	<button class="primary-button">

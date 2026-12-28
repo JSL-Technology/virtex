@@ -5,6 +5,8 @@ import {
   LANGUAGE_DIRECTION,
   LanguageCode,
   isLanguageCode,
+  isPlace,
+  placeName, regionNames,
   resolveLocale,
   normaliseRegionalFormat,
   withNumberSymbols,
@@ -33,6 +35,8 @@ import { MAIL_BRAND, MailBrandKey } from './mail-brand';
  *     {{t 'mail.password_reset.greeting' name=name}}    translate, with parameters
  *     {{money amount currency}}                          format in the recipient's locale
  *     {{date value}}                                     format in the recipient's locale
+ *     {{moment value}}                                   the same, with the time, in UTC
+ *     {{place value}}                                    «Madrid, España», in the recipient's language
  *
  * `language` is read off the template context, which `MailProcessor` always sets, so a template
  * never has to thread it through by hand.
@@ -106,6 +110,18 @@ export function mailTemplateHelpers(i18n: I18nService): HelperDeclareSpec {
         dateStyle: 'long',
         timeZone: 'UTC',
       }).format(parsed);
+    },
+
+    /** An instant to the minute, in UTC: the text beside it must say so. */
+    moment(value: unknown, options: HelperOptions): string {
+      const parsed = value instanceof Date ? value : new Date(String(value));
+      if (Number.isNaN(parsed.getTime())) return '';
+      return new Intl.DateTimeFormat(localeOf(options), { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(parsed);
+    },
+
+    /** A place on the map, its country named in the recipient's language. */
+    place(value: unknown, options: HelperOptions): string {
+      return isPlace(value) ? placeName(value, regionNames(localeOf(options))) : '';
     },
 
     /** The reader's writing direction, for the `<html dir>` attribute. */

@@ -1,6 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import type { AiProvenanceSource } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-import type { AiProvenanceFields, AiProvenanceSource } from '../../contracts/ai/provenance.contract';
+import type { AiProvenanceFields } from '../../contracts/ai/provenance.contract';
 
 /**
  * A record the AI proposed or filled in, and what stands behind it. Written through

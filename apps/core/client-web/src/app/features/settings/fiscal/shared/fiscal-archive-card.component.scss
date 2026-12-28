@@ -1,15 +1,7 @@
-@use 'fiscal-ui';
-
-:host {
-  display: block;
-}
-
-.data-table :is(th, td) {
-  vertical-align: middle;
-}
+:host { display: block; }
 
 // Under its year, and lighter than it.
-.data-table tbody .archive__month {
+th.archive__month {
   padding-left: var(--space-8);
   font-weight: var(--font-regular);
 

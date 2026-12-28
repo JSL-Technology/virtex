@@ -1,0 +1,125 @@
+{
+  "_": "Rutas que actúan y todavía no declaran su nivel de aviso (auditoría V-31). Solo puede acortarse: una ruta declarada, o que nadie llama ya, hace fallar el control hasta que se quita de aquí.",
+  "pendientes": [
+    {
+      "ruta": "POST chart-of-accounts/merge",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST chart-of-accounts/segment-definitions/initialize",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE fixed-assets/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST fixed-assets/:id/dispose",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST fixed-assets/:id/capitalization",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST fixed-assets/:id/events/preview",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST fixed-assets/:id/events/:eventId/void",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST fixed-assets/categories/:id/revaluation/preview",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE fixed-assets/categories/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST journal-entries/:id/reverse",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST journal-entries/import/headers",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST journal-entries/import/preview",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST journal-entries/import/confirm",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE journals/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE dimensions/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE dimensions/rules/:accountId/:dimensionId",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST consolidation/run",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE recurring-journal-entries/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE journal-entry-templates/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST journal-entry-templates/:id/create-entry",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST accounting/close-period",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST accounting/reopen-period",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST accounting/inflation-adjustment/runs/:id/reverse",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE budgets/:id",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST budgets/:id/copy",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST accounting/year-end-close",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST accounting/year-end-close/reopen",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST audit/adjustments/:id/evidence",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "POST compliance/filings/:kind/:year/:month/check",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    },
+    {
+      "ruta": "DELETE compliance/filings/:kind/:year/:month/submission",
+      "motivo": "Contabilidad: se corrige en claude/contabilidad-remediacion-c01-c41 (hallazgos C-xx del documento 08)."
+    }
+  ]
+}

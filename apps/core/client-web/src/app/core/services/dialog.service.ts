@@ -1,8 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-
-/** Visual emphasis for a confirm dialog's primary action. */
-export type DialogVariant = 'primary' | 'danger' | 'warning';
+import type { ConsequenceTone } from '@virtex/shared/types';
 
 /** Result of a three-way "unsaved changes" prompt. */
 export type CloseDecision = 'save' | 'discard' | 'cancel';
@@ -15,7 +13,7 @@ export interface ConfirmDialogConfig {
   messageParams?: Record<string, unknown>;
   confirmText?: string;
   cancelText?: string;
-  variant?: DialogVariant;
+  variant?: ConsequenceTone;
   icon?: string; // lucide icon name
 }
 
@@ -27,7 +25,7 @@ export interface PromptConfig {
   placeholder?: string;
   confirmText?: string;
   cancelText?: string;
-  variant?: DialogVariant;
+  variant?: ConsequenceTone;
   icon?: string;
   /**
    * Reject anything shorter than this, with `tooShort` as the reason shown. Defaults to 1: most
@@ -35,6 +33,8 @@ export interface PromptConfig {
    */
   minLength?: number;
   tooShort?: string;
+  /** Parameters for `tooShort`: the least it may measure, said in the sentence. */
+  tooShortParams?: Record<string, unknown>;
   /** Text the field starts with — a suggestion the reader can accept as is (literal, not a key). */
   defaultValue?: string;
 }
@@ -71,7 +71,7 @@ export interface ActiveDialog {
   kind: DialogKind;
   title: string;
   message: string;
-  variant: DialogVariant;
+  variant: ConsequenceTone;
   icon?: string;
   // confirm
   confirmText: string;
@@ -131,7 +131,7 @@ export class DialogService {
    * The message here is PROSE, not a key. The one real caller relays a reason the server wrote
    * and already localised; looking that up in the client's catalogue would print the key back.
    */
-  alert(config: { title: string; message: string; acceptText?: string; variant?: DialogVariant }): Promise<void> {
+  alert(config: { title: string; message: string; acceptText?: string; variant?: ConsequenceTone }): Promise<void> {
     return new Promise<void>((resolve) => {
       this._active.set({
         kind: 'alert',
@@ -222,7 +222,7 @@ export class DialogService {
         minLength: config.minLength ?? 1,
         defaultValue: config.defaultValue ?? '',
         // Never an empty reason: a refused answer with no explanation reads as a broken button.
-        tooShort: this.t(config.tooShort ?? 'dialog.prompt.required'),
+        tooShort: this.t(config.tooShort ?? 'dialog.prompt.required', config.tooShortParams),
         resolve: (v) => resolve(typeof v === 'string' ? v : null),
       });
     });

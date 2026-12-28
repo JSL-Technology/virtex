@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req, Res, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { hasPermission } from '@virtex/shared/util-auth';
+import { INBOUND_MAIL_PURPOSES, InboundMailPurpose, InboundMessageStatus, type Permission } from '@virtex/shared/types';
 import { Public } from '../security/decorators/public.decorator';
 import { SkipCsrf } from '../security/decorators/skip-csrf.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
@@ -15,9 +16,7 @@ import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { storedFileResponse } from '../common/http/file-response';
 import type { HttpResponse } from '../common/http/http.types';
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../i18n/localized.exception';
-import { INBOUND_MAIL_PURPOSES, InboundMailPurpose } from '../contracts/inbound-mail/inbound-mail.contract';
 import { InboundMailService } from './inbound-mail.service';
-import { InboundMessageStatus } from './entities/inbound-message.entity';
 import { parseInboundMail, verifySignature } from './inbound-payload';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -35,8 +34,8 @@ export class UpdateMailboxDto {
 }
 
 /** What reading, and acting on, each purpose's mail requires: the permissions of the records it becomes. */
-const READ: Record<InboundMailPurpose, string> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW, ORDERS: PERMISSIONS.INVOICES_VIEW };
-const ACT: Record<InboundMailPurpose, string> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, ORDERS: PERMISSIONS.INVOICES_CREATE };
+const READ: Record<InboundMailPurpose, Permission> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_VIEW, ORDERS: PERMISSIONS.INVOICES_VIEW };
+const ACT: Record<InboundMailPurpose, Permission> = { BILLS: PERMISSIONS.ACCOUNTS_PAYABLE_CREATE, ORDERS: PERMISSIONS.INVOICES_CREATE };
 
 function purposeOf(value: string): InboundMailPurpose {
   const purpose = value?.toUpperCase() as InboundMailPurpose;
@@ -44,7 +43,7 @@ function purposeOf(value: string): InboundMailPurpose {
   return purpose;
 }
 
-function requirePermission(user: AuthenticatedUser, permission: string): void {
+function requirePermission(user: AuthenticatedUser, permission: Permission): void {
   if (!hasPermission(user.permissions ?? [], [permission])) throw new ForbiddenError('auth.you_do_not_have_permission_perform');
 }
 
@@ -54,7 +53,7 @@ function requirePermission(user: AuthenticatedUser, permission: string): void {
 export class InboundMailController {
   constructor(
     private readonly inbound: InboundMailService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {}
 
   /**
@@ -68,7 +67,7 @@ export class InboundMailController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 300, ttl: 60_000 } })
   async webhook(@Headers('x-virtex-signature') signature: string | undefined, @Req() req: unknown) {
-    const secret = this.config.get<string>('INBOUND_MAIL_WEBHOOK_SECRET') ?? '';
+    const secret = this.config.get('INBOUND_MAIL_WEBHOOK_SECRET') ?? '';
     const rawBody = (req as { rawBody?: Buffer }).rawBody;
     if (!secret || !Buffer.isBuffer(rawBody) || !verifySignature(secret, signature, rawBody)) {
       throw new UnauthorizedError('inbound_mail.invalid_signature');
@@ -90,12 +89,20 @@ export class InboundMailController {
     return { configured: this.inbound.configured(), mailboxes: await this.inbound.listMailboxes(user.organizationId) };
   }
 
+  @Post('mailboxes/:purpose')
+  @ApiBearerAuth()
+  @HasPermission(PERMISSIONS.INBOUND_MAIL_MANAGE)
+  @ApiOperation({ summary: 'The address for a purpose, created if the company has none yet.' })
+  create(@CurrentUser() user: AuthenticatedUser, @Param('purpose') purpose: string) {
+    return this.inbound.create(user.organizationId, purposeOf(purpose), user.id);
+  }
+
   @Post('mailboxes/:purpose/rotate')
   @ApiBearerAuth()
   @HasPermission(PERMISSIONS.INBOUND_MAIL_MANAGE)
-  @ApiOperation({ summary: 'Create the address for a purpose, or replace it (the old one stops working at once).' })
+  @ApiOperation({ summary: 'Replace the address of a purpose: the old one stops working at once.' })
   rotate(@CurrentUser() user: AuthenticatedUser, @Param('purpose') purpose: string) {
-    return this.inbound.rotate(user.organizationId, purposeOf(purpose), user.id);
+    return this.inbound.rotate(user.organizationId, purposeOf(purpose));
   }
 
   @Patch('mailboxes/:purpose')
@@ -135,6 +142,17 @@ export class InboundMailController {
     const purpose = purposeOf(raw);
     requirePermission(user, ACT[purpose]);
     return this.inbound.dismiss(user.organizationId, purpose, id, user.id);
+  }
+
+  @Post(':purpose/messages/:id/restore')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @AuthenticatedOnly('Checked inside against the permission that creates the records the purpose produces (ACT).')
+  @ApiOperation({ summary: 'Return an archived message to the inbox, as it was.' })
+  restore(@CurrentUser() user: AuthenticatedUser, @Param('purpose') raw: string, @Param('id', UuidParamPipe) id: string) {
+    const purpose = purposeOf(raw);
+    requirePermission(user, ACT[purpose]);
+    return this.inbound.restore(user.organizationId, purpose, id);
   }
 
   @Get(':purpose/messages/:id/attachments/:attachmentId')

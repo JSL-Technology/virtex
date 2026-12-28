@@ -1,15 +1,42 @@
 import { lastValueFrom, of } from 'rxjs';
 import { plainToInstance } from 'class-transformer';
 import { ExecutionContext, CallHandler } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import type { DataSource } from 'typeorm';
 import { SAAS_FEATURE_KEYS } from '@virtex/shared/types';
 import { SAAS_PLANS } from './saas.config';
 import { SaasService } from './saas.service';
 import { FeatureFlagGuard, FEATURE_FLAG_KEY } from './guards/feature-flag.guard';
 import { PlanFeaturesInterceptor } from '../auth/plan-features.interceptor';
 import { UserResponseDto } from '../auth/dto/user-response.dto';
+import { TenantConnectionInterceptor } from '../shared/tenancy/tenant-connection.interceptor';
+import { currentTenantStore } from '../shared/tenancy/tenant-context';
 import type { EntitlementsPort } from './contracts/entitlements.contract';
 import type { ProductEntitlementsReader } from '../control-plane/subscriptions/product-entitlements.reader';
 import type { CompanyPlacementReader } from '../control-plane/placement/company-placement.reader';
+
+/** The pool, without a database: a connection refuses to be read once it has been given back. */
+function pool() {
+  const opened: Array<{ isReleased: boolean }> = [];
+  const dataSource = {
+    createQueryRunner: () => {
+      const runner = {
+        isReleased: false,
+        isTransactionActive: false,
+        connect: async () => undefined,
+        query: async () => {
+          if (runner.isReleased) throw new Error('Query runner already released. Cannot run queries anymore.');
+          return [];
+        },
+        release: async () => void (runner.isReleased = true),
+      };
+      opened.push(runner);
+      return runner;
+    },
+    createEntityManager: (queryRunner: unknown) => ({ queryRunner }),
+  } as unknown as DataSource;
+  return { dataSource, opened };
+}
 
 /**
  * What a plan includes, told to the client (IA-01, IA-02) and to every check, from one place.
@@ -24,18 +51,29 @@ describe('plan features', () => {
   });
 
   describe('SaasService.features', () => {
-    /** A service with only what `features` reads: the cache and the organization repository. */
+    /** A service with only what `features` reads: the cache, the pool and the organization repository. */
     const service = (planFeatures: Array<{ featureKey: string; isEnabled: boolean }>) => {
       const store = new Map<string, unknown>();
       const cacheManager = {
-        get: jest.fn(async (key: string) => store.get(key)),
+        // Over the network, as Redis is: time enough for a request's connection to be given back.
+        get: jest.fn(async (key: string) => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return store.get(key);
+        }),
         set: jest.fn(async (key: string, value: unknown) => void store.set(key, value)),
       };
-      const orgRepository = { findOne: jest.fn(async () => ({ id: 'org-1', plan: { features: planFeatures } })) };
+      const { dataSource, opened } = pool();
+      const orgRepository = {
+        findOne: jest.fn(async () => {
+          // Every repository reads on the current unit of work's connection (`patchDataAccessForTenancy`).
+          await currentTenantStore()?.manager.queryRunner?.query('SELECT "organizations"');
+          return { id: 'org-1', plan: { features: planFeatures } };
+        }),
+      };
       // Its private collaborators, set on a bare instance: the rest of its constructor is not read.
       const instance = Object.create(SaasService.prototype) as SaasService;
-      Object.assign(instance as unknown as Record<string, unknown>, { cacheManager, orgRepository });
-      return { instance, store, orgRepository };
+      Object.assign(instance as unknown as Record<string, unknown>, { cacheManager, orgRepository, dataSource });
+      return { instance, store, orgRepository, dataSource, opened };
     };
 
     it('the enabled ones, in catalogue order, and checkFeature answers from the same list', async () => {
@@ -61,6 +99,45 @@ describe('plan features', () => {
       orgRepository.findOne.mockResolvedValueOnce({ id: 'org-1', plan: { features: [{ featureKey: 'ai_agents', isEnabled: true }] } } as never);
       await expect(instance.features('org-1')).resolves.toEqual(['ai_agents']);
       expect(orgRepository.findOne).toHaveBeenCalledTimes(2);
+    });
+
+    it('are still in the session a minute after signing in, when the cached answer has expired', async () => {
+      // The session is described after its handler answered, outside the request's unit of work, and
+      // by then the request's connection is back in the pool. The lookup went through it anyway:
+      // «Query runner already released», no features, and the company's paid windows left its menu.
+      const { instance, store, dataSource, opened } = service([{ featureKey: 'ai_cashflow', isEnabled: true }]);
+      const request = {
+        getType: () => 'http',
+        switchToHttp: () => ({ getRequest: () => ({ user: { id: 'u-1', organizationId: 'org-1' } }) }),
+        getHandler: () => () => undefined,
+        getClass: () => class Controller {},
+      } as unknown as ExecutionContext;
+      const plan = new PlanFeaturesInterceptor(
+        instance as unknown as EntitlementsPort,
+        { entitlementsOf: async () => [] } as unknown as ProductEntitlementsReader,
+        { availabilityOf: async () => ({ available: true }) } as unknown as CompanyPlacementReader,
+      );
+      const tenant = new TenantConnectionInterceptor(dataSource, new Reflector());
+      const session = async () => {
+        const user = plainToInstance(
+          UserResponseDto,
+          { id: 'u-1', organization: { id: 'org-1', legalName: 'QA', slug: 'qa' }, organizations: [] },
+          { excludeExtraneousValues: true },
+        );
+        // The application's order: the plan's interceptor wraps the one that holds the connection.
+        await lastValueFrom(plan.intercept(request, { handle: () => tenant.intercept(request, { handle: () => of({ user }) }) }));
+        return user.organization?.features;
+      };
+
+      await expect(session()).resolves.toEqual(['ai_cashflow']);
+      store.clear();
+      await expect(session()).resolves.toEqual(['ai_cashflow']);
+      // Answered from the cache, it takes no connection besides the request's own.
+      const before = opened.length;
+      await expect(session()).resolves.toEqual(['ai_cashflow']);
+      expect(opened.length - before).toBe(1);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(opened.every((runner) => runner.isReleased)).toBe(true);
     });
 
     it('no plan, no features', async () => {

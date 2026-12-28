@@ -3,11 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AgingPage } from './aging.page';
-import { AgingReport } from '../../../core/api/aging.service';
+import type { AgingReport } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { provideTranslateService } from '@ngx-translate/core';
+import { TRANSLATE_STORE_PROVIDERS } from '../../../../testing/api-errors';
 
 /**
  * Ageing existed on neither side of the product. One component serves both, so the assertion that
@@ -32,6 +32,7 @@ describe('AgingPage', () => {
           { label: '90+', from: 91, to: null, amount: 250 },
         ],
         total: 1_750,
+        inFavour: 0,
       },
     ],
     totals: {
@@ -43,6 +44,7 @@ describe('AgingPage', () => {
         { label: '90+', from: 91, to: null, amount: 250 },
       ],
       total: 1_750,
+      inFavour: 0,
     },
     currencyCode: 'DOP',
     controlAccountBalance: 1_750,
@@ -57,6 +59,7 @@ describe('AgingPage', () => {
       imports: [AgingPage],
       providers: [
         provideTranslateService(),
+        ...TRANSLATE_STORE_PROVIDERS,
         provideTestBranches(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -91,6 +94,24 @@ describe('AgingPage', () => {
     httpMock.verify();
   });
 
+  it('never shows the debts of one branch under the name of another, nor when it could not ask', async () => {
+    await build('receivables');
+    const ask = () => httpMock.expectOne((candidate) => candidate.url === `${environment.apiUrl}/customer-payments/aging`);
+    const company = ask();
+    fixture.componentInstance.onBranchChange('b1');
+    expect(company.cancelled).toBe(true);
+    httpMock.expectOne((candidate) => candidate.params.get('branchId') === 'b1').flush(report);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Suplidora del Caribe');
+
+    fixture.componentInstance.onBranchChange('b2');
+    httpMock.expectOne((candidate) => candidate.params.get('branchId') === 'b2').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Suplidora del Caribe');
+    expect(fixture.nativeElement.querySelector('vx-error-state')).not.toBeNull();
+    httpMock.verify();
+  });
+
   it('places each bucket under its own column, whatever order they arrive in', async () => {
     await build('payables');
     const reversed: AgingReport = {
@@ -122,6 +143,27 @@ describe('AgingPage', () => {
     expect(tieout).toBeTruthy();
     expect(tieout.textContent).toContain('1,750');
     expect(tieout.classList).not.toContain('control-tieout--off');
+    expect(fixture.componentInstance.tiesOut()).toBe(true);
+    httpMock.verify();
+  });
+
+  it('says what is owed the other way, and only when something is', async () => {
+    await build('receivables');
+    const ask = () => httpMock.expectOne((candidate) => candidate.url === `${environment.apiUrl}/customer-payments/aging`);
+    ask().flush(report);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('reports.aging.in_favour_of_customer');
+
+    fixture.componentInstance.onDateChange('2026-04-30');
+    ask().flush({
+      ...report,
+      rows: [{ ...report.rows[0], inFavour: 100 }],
+      totals: { ...report.totals, inFavour: 100 },
+      controlAccountBalance: 1_650,
+    } satisfies AgingReport);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.control-tieout').textContent).toContain('reports.aging.in_favour_of_customer');
+    expect(fixture.nativeElement.querySelector('tbody td:last-child').textContent).toContain('100');
     expect(fixture.componentInstance.tiesOut()).toBe(true);
     httpMock.verify();
   });

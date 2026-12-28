@@ -1,5 +1,5 @@
 import { Type } from '@angular/core';
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import type { PlatformModule, SaasFeatureKey, RequiredPermission } from '@virtex/shared/types';
 
 /**
  * A module declares itself once.
@@ -30,23 +30,26 @@ import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
 /**
  * The gestures.
  *
- * Every interaction in the ERP is one of these, and the first three have one canonical treatment in
- * the shared layer — `vx-list-shell`, `vx-document-shell`, `vx-draft-shell`. The point is not
- * taxonomy for its own sake: it is that a user who learns how a list behaves in Sales has learned
- * how it behaves in Purchasing, and a developer arriving in a year cannot invent a second way to
- * show a list, because `gesture-conformance.spec.ts` names the file that tried.
+ * Every interaction in the ERP is one of these, and each has one canonical frame in the shared layer
+ * — `vx-list-shell`, `vx-document-shell`, `vx-draft-shell`, `vx-inbox-shell`, `vx-page-shell`,
+ * `vx-notice-shell`. The
+ * point is not taxonomy for its own sake: it is that a user who learns how a list behaves in Sales
+ * has learned how it behaves in Purchasing, and a developer arriving in a year cannot invent a
+ * second way to show a list, because `gesture-conformance.spec.ts` names the file that tried.
  *
- * ## Why two of them impose no shell
+ * ## What an `OVERVIEW` shares
  *
- * `OVERVIEW` and `CANVAS` deliberately have none, and saying so is more honest than a shell nobody
- * fits into. A balance sheet is a hierarchy of accounts and a cash-flow statement a time series;
- * the common mould between them would be empty. A spreadsheet, a point-of-sale terminal and a
- * three-step import wizard are surfaces the user composes on, where the shape belongs to the
- * content.
+ * Not its content: a balance sheet is a hierarchy of accounts and a cash-flow statement a time
+ * series. What it shares is everything around it — the title, its margins, where the period is
+ * chosen, how it says that it is loading or that it could not be read. It had no frame until V-16
+ * counted what that cost: seven screens with no margins at all, titles of 20, 24 and 30 pixels, and
+ * a failed report that looked like an empty one. `vx-page-shell` draws that and imposes nothing on
+ * the body.
  *
- * The distinction earns its keep the moment it is used to tell the truth rather than to escape:
- * `data-imports` and the datasheet editor were both declared `LIST`, which is how a wizard and a
- * spreadsheet ended up being measured against a list's anatomy.
+ * ## Why one of them has no frame
+ *
+ * `CANVAS` is a surface the user composes on: a spreadsheet, a graph. A header that stays and a body
+ * that scrolls would be in the way, and saying so is more honest than a frame it does not fit.
  */
 export enum WindowKind {
   /** Find a set of records: saved views, configurable columns, virtualised rows. */
@@ -57,14 +60,19 @@ export enum WindowKind {
   DRAFT = 'DRAFT',
   /** A module's inbox: what needs attention here, ordered by what blocks. */
   INBOX = 'INBOX',
-  /** Cross-module aggregate, dashboard or report. Its shape is its own; no shell is imposed. */
-  OVERVIEW = 'OVERVIEW',
   /**
-   * A surface the user composes on: a spreadsheet, a till, a multi-step wizard.
+   * A dashboard, a report, or a task in steps such as an import. The frame is common; the body is
+   * the page's own.
+   */
+  OVERVIEW = 'OVERVIEW',
+  /** One message and what to do about it: no access, an agent asking for permission, a door elsewhere. */
+  NOTICE = 'NOTICE',
+  /**
+   * A surface the user composes on: a spreadsheet, the workflow designer, the relationship map.
    *
    * Narrow on purpose. It is not the escape hatch for a screen that has not been thought about —
-   * a list that "feels different" is still a list. It is for the handful of screens whose whole
-   * value is a free surface, where a fixed header and a fixed body would be in the way.
+   * a list that "feels different" is still a list, and a wizard is an `OVERVIEW`. The conformance
+   * test counts these screens by name.
    */
   CANVAS = 'CANVAS',
 }
@@ -96,7 +104,41 @@ export interface ModuleRoute {
    * that gets skipped. The backend remains the authority; this mirrors it so the UI does not offer
    * a door the server will slam.
    */
-  permission: string;
+  permission: WindowPermission;
+
+  /**
+   * What else a person must hold for the window to be able to read anything at all.
+   *
+   * Collections is a list of what customers owe: its every route asks for `collections:view` and for
+   * `accounts_receivable:view`. Declaring only the first offered the entry to someone the server
+   * refused on opening it. For a window that is only partly useful without another module's reading,
+   * this is not the place: the page asks for that part, and draws it, when the person holds it.
+   */
+  alsoNeeds?: readonly RequiredPermission[];
+
+  /**
+   * At least one of these, for a window that gathers several kinds of record and shows each person
+   * the kinds they may read.
+   *
+   * Data quality lists repeated customers, suppliers and products. It was declared open to anybody
+   * signed in, so somebody who could read none of the three was offered an empty screen — and the
+   * Analysis area with it. Any one of the three is a reason to open it; none of them is not.
+   */
+  anyOf?: readonly RequiredPermission[];
+
+  /**
+   * The permission that changes what this window shows, when it is not the one that opens it.
+   *
+   * Opening a purchase order takes `procurement:view`; changing it takes `procurement:manage`. With
+   * both declared here, once per screen, the shared frame knows what to do for each person: whoever
+   * may only look gets the document read-only, with no «Guardar» and its fields locked, and the page
+   * asks `injectScreenAccess().canEdit` for anything of its own. It is the same pair the settings
+   * sections declare (`viewPermission`, `editPermission`).
+   *
+   * Absent means that whoever opens the window may change it. A draft that opens with a reading
+   * permission has to declare it: `module-manifest.spec.ts` fails otherwise.
+   */
+  editPermission?: RequiredPermission;
 
   /**
    * The plan capability the window needs, when it is one a plan sells as a step up — AI,
@@ -242,7 +284,10 @@ export function fullPath(module: ModuleManifest, route: ModuleRoute): string {
  */
 export const AUTHENTICATED_ONLY = 'authenticated';
 
-/** The permissions a permission check should be given for a declared route permission. */
-export function requiredPermissionsFor(permission: string): string[] {
-  return permission === AUTHENTICATED_ONLY ? [] : [permission];
+/** What a window may ask of whoever opens it: a permission, or only that they are signed in. */
+export type WindowPermission = RequiredPermission | typeof AUTHENTICATED_ONLY;
+
+/** The permissions a permission check should be given for what a route declares. */
+export function requiredPermissionsFor(permission: WindowPermission, alsoNeeds: readonly RequiredPermission[] = []): RequiredPermission[] {
+  return permission === AUTHENTICATED_ONLY ? [...alsoNeeds] : [permission, ...alsoNeeds];
 }

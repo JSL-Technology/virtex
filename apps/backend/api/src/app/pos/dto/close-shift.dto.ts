@@ -1,4 +1,6 @@
-import { IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { CashCountLineDto } from './cash-count-line.dto';
 
 export class CloseShiftDto {
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -11,4 +13,15 @@ export class CloseShiftDto {
   @IsOptional()
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   closingNotes?: string;
+
+  /**
+   * The count, note by note and coin by coin (V5). When given, it must add up to `closingBalance`;
+   * when the company requires it, a closing without it is refused.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => CashCountLineDto)
+  closingCount?: CashCountLineDto[];
 }

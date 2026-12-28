@@ -1,53 +1,47 @@
-<div class="subview-container">
-  <div class="subview-header">
-    <h1>{{ 'reports.income_statement.income_statement' | translate }}</h1>
-    <div class="header-actions">
-      <vx-dimension-filter (filterChange)="onDimensionFilter($event)" />
-      <!--
-        Los dos extremos eran dos `<input type="date">` sueltos: ninguno acotaba al otro y nadie
-        comprobaba el orden, así que un rango invertido devolvía un informe VACÍO y ningún
-        mensaje — que se lee como «no hay datos en este período».
-      -->
-      <vx-date-range
-        class="report-range"
-        [from]="startDate()"
-        [to]="endDate()"
-        fromLabelKey="reports.common.from"
-        toLabelKey="reports.common.to"
-        [required]="true"
-        [presets]="periodPresets"
-        (rangeChange)="onPeriodChange($event)"
-      />
-      <!--
-        A real export.
-        The balance sheet carried the download icon on a button whose handler is `load()`, so the
-        one affordance in the whole reports section that looked like a download refreshed the page.
-      -->
-      <vx-export-language />
-      <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
-        <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.export' | translate }}</span>
-      </button>
-      <button class="primary-button" type="button" (click)="load()">
-        <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
-        <span>{{ 'reports.common.refresh' | translate }}</span>
-      </button>
-    </div>
-  </div>
+<vx-page-shell
+  titleKey="reports.income_statement.income_statement"
+  [loading]="loading()"
+  [error]="failed() ? 'reports.common.report_could_not_loaded' : null"
+  (reload)="load()"
+>
+  <ng-container pageControls>
+    <vx-dimension-filter (filterChange)="onDimensionFilter($event)" />
+    <!--
+      Los dos extremos eran dos `<input type="date">` sueltos: ninguno acotaba al otro y nadie
+      comprobaba el orden, así que un rango invertido devolvía un informe VACÍO y ningún
+      mensaje — que se lee como «no hay datos en este período».
+    -->
+    <vx-date-range
+      [from]="startDate()"
+      [to]="endDate()"
+      fromLabelKey="reports.common.from"
+      toLabelKey="reports.common.to"
+      [required]="true"
+      [presets]="periodPresets"
+      (rangeChange)="onPeriodChange($event)"
+    />
+  </ng-container>
 
-  @if (loading()) {
-    <p class="report-state">{{ 'reports.common.loading' | translate }}</p>
-  } @else if (failed()) {
-    <p class="report-state report-state--error">
-      {{ 'reports.common.report_could_not_loaded' | translate }}
-      <button class="secondary-button" type="button" (click)="load()">
-        {{ 'reports.common.try_again' | translate }}
-      </button>
-    </p>
-  } @else if (report(); as data) {
+  <ng-container pageActions>
+    <!--
+      A real export.
+      The balance sheet carried the download icon on a button whose handler is `load()`, so the
+      one affordance in the whole reports section that looked like a download refreshed the page.
+    -->
+    <vx-export-language />
+    <button class="secondary-button" type="button" [disabled]="!report()" (click)="exportCsv()">
+      <lucide-icon [img]="ExportIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.export' | translate }}</span>
+    </button>
+    <button class="secondary-button" type="button" (click)="load()">
+      <lucide-icon [img]="RefreshIcon" size="16"></lucide-icon>
+      <span>{{ 'reports.common.refresh' | translate }}</span>
+    </button>
+  </ng-container>
+
+  @if (report(); as data) {
     <div class="report-container card">
       <div class="report-header">
-        <h2>{{ 'reports.income_statement.income_statement' | translate }}</h2>
         <p>
           {{ data.period.startDate | vxDate: 'dateLong' }} — {{ data.period.endDate | vxDate: 'dateLong' }}
           · {{ data.ledger.name | vxName: data.ledger.nameTranslations }} ({{ data.ledger.currency }})
@@ -61,13 +55,13 @@
             @for (line of section.accounts; track line.accountId) {
               <div class="report-line">
                 <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
-                <vx-amount class="amount" [value]="line.amount" />
+                <vx-amount [value]="line.amount" />
               </div>
             }
           }
           <div class="report-line subtotal-line">
             <span>{{ 'reports.income_statement.total_revenue' | translate }}</span>
-            <vx-amount class="amount" [value]="data.revenue.total" />
+            <vx-amount [value]="data.revenue.total" />
           </div>
         </div>
 
@@ -76,23 +70,23 @@
           @for (line of data.costOfSales.accounts; track line.accountId) {
             <div class="report-line">
               <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
-              <vx-amount class="amount" [value]="line.amount" />
+              <vx-amount [value]="line.amount" />
             </div>
           }
           <div class="report-line subtotal-line">
             <span>{{ 'reports.income_statement.cost_sales' | translate }}</span>
-            <vx-amount class="amount" [value]="data.costOfSales.total" />
+            <vx-amount [value]="data.costOfSales.total" />
           </div>
           <div class="report-line total-line">
             <span>
               {{ 'reports.income_statement.gross_profit' | translate }}
               @if (grossMargin() !== null) {
-                <span class="margin-hint">
+                <span class="text-secondary">
                   · {{ 'reports.income_statement.gross_margin' | translate }} {{ grossMargin()! | vxPercent: '1.1-1' }}
                 </span>
               }
             </span>
-            <vx-amount class="amount" [value]="data.grossProfit" />
+            <vx-amount [value]="data.grossProfit" />
           </div>
         </div>
 
@@ -101,16 +95,16 @@
           @for (line of data.operatingExpenses.accounts; track line.accountId) {
             <div class="report-line">
               <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
-              <vx-amount class="amount" [value]="line.amount" />
+              <vx-amount [value]="line.amount" />
             </div>
           }
           <div class="report-line subtotal-line">
             <span>{{ 'reports.income_statement.operating_expenses' | translate }}</span>
-            <vx-amount class="amount" [value]="data.operatingExpenses.total" />
+            <vx-amount [value]="data.operatingExpenses.total" />
           </div>
           <div class="report-line total-line">
             <span>{{ 'reports.income_statement.operating_income' | translate }}</span>
-            <vx-amount class="amount" [value]="data.operatingIncome" />
+            <vx-amount [value]="data.operatingIncome" />
           </div>
         </div>
 
@@ -120,12 +114,12 @@
             @for (line of block.accounts; track line.accountId) {
               <div class="report-line">
                 <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
-                <vx-amount class="amount" [value]="line.amount" />
+                <vx-amount [value]="line.amount" />
               </div>
             }
             <div class="report-line subtotal-line">
               <span>{{ block.titleKey | translate }}</span>
-              <vx-amount class="amount" [value]="block.total" />
+              <vx-amount [value]="block.total" />
             </div>
           </div>
         }
@@ -135,26 +129,26 @@
           <div class="report-section">
             <div class="report-line total-line">
               <span>{{ 'reports.income_statement.income_before_tax' | translate }}</span>
-              <vx-amount class="amount" [value]="data.incomeBeforeTax" />
+              <vx-amount [value]="data.incomeBeforeTax" />
             </div>
             @for (line of data.incomeTax.accounts; track line.accountId) {
               <div class="report-line">
                 <span><span class="account-code">{{ line.code }}</span> {{ line.name | vxName }}</span>
-                <vx-amount class="amount" [value]="line.amount" />
+                <vx-amount [value]="line.amount" />
               </div>
             }
             <div class="report-line subtotal-line">
               <span>{{ 'accounting.categories.income_tax_expense' | translate }}</span>
-              <vx-amount class="amount" [value]="data.incomeTax.total" />
+              <vx-amount [value]="data.incomeTax.total" />
             </div>
           </div>
         }
 
-        <div class="report-line total-line grand-total">
+        <div class="report-line total-line">
           <span>{{ 'reports.income_statement.net_income' | translate }}</span>
-          <span class="amount">{{ data.netIncome | vxMoney: data.ledger.currency }}</span>
+          <span>{{ data.netIncome | vxMoney: data.ledger.currency }}</span>
         </div>
       </div>
     </div>
   }
-</div>
+</vx-page-shell>

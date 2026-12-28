@@ -1,6 +1,6 @@
 ---
 title: Assisted bank reconciliation
-route: /accounting/reconciliation
+opens: bank_reconciliation
 ---
 
 ## Which bank files can be imported

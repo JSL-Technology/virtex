@@ -1,11 +1,11 @@
 
 import { Component, OnInit, ChangeDetectionStrategy, inject, signal, DestroyRef, ViewChildren, ViewChild, QueryList, ElementRef, PLATFORM_ID, ViewContainerRef, computed } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { LucideAngularModule, Shield, QrCode, Laptop, Globe, AlertTriangle, CheckCircle, MapPin, Copy, Download, RefreshCw, X, ArrowRight, ImageIcon, User, Mail, Phone, Building, KeyRound, ChevronDown, Fingerprint, Pencil, Trash2, Check, Cloud, HardDrive } from 'lucide-angular';
+import { LucideAngularModule, Shield, AlertTriangle, MapPin, Copy, Download, X, KeyRound, ChevronDown, Pencil, Trash2, Check, Cloud, HardDrive } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../../../core/services/auth';
 import { SecurityService, Session } from '../../../../core/api/security.service';
-import { StepUpService, StepUpScope } from '../../../../core/services/step-up.service';
+import { StepUpService } from '../../../../core/services/step-up.service';
 import { DesktopWindowService } from '../../../../core/windows/desktop-window.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { saveFile } from '../../../../core/files/browser-files';
@@ -23,14 +23,18 @@ import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { DeviceIconComponent } from './device-icon.component';
 import { DeviceIconId, deviceIconFor, isDesktopApp } from './device-presentation';
-import { CountryNamePipe } from '../../../../shared/pipes/country-name.pipe';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { leaveToWindow } from '../../../../core/http/reads/leave-to-window';
+import { authorization } from '../../../../core/services/step-up-actions';
+import { PlacePipe } from '../../../../shared/pipes/country-name.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 type SetupStep = 'INTRO' | 'EMAIL_VERIFY' | 'QR_SETUP' | 'BACKUP_CODES';
 
 @Component({
   selector: 'app-security-settings',
   standalone: true,
-  imports: [CountryNamePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
+  imports: [PlacePipe, NonePipe, CommonModule, LucideAngularModule, TranslateModule, QRCodeComponent, FormsModule, ConfirmationModalComponent, OtpComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDialogComponent, VxBadgeComponent, DeviceIconComponent],
   templateUrl: './security-settings.component.html',
   styleUrls: ['./security-settings.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,28 +83,16 @@ export class SecuritySettingsComponent implements OnInit {
 
   // Icons
   protected readonly ShieldIcon = Shield;
-  protected readonly QrCodeIcon = QrCode;
-  protected readonly LaptopIcon = Laptop;
-  protected readonly GlobeIcon = Globe;
   protected readonly AlertTriangleIcon = AlertTriangle;
-  protected readonly CheckCircleIcon = CheckCircle;
   protected readonly MapPinIcon = MapPin;
   protected readonly ChevronDownIcon = ChevronDown;
   protected readonly CopyIcon = Copy;
   protected readonly DownloadIcon = Download;
-  protected readonly RefreshIcon = RefreshCw;
-  protected readonly ArrowRightIcon = ArrowRight;
   protected readonly XIcon = X;
-  protected readonly ImageIcon = ImageIcon;
-  protected readonly UserIcon = User;
-  protected readonly MailIcon = Mail;
-  protected readonly PhoneIcon = Phone;
-  protected readonly CompanyIcon = Building;
 
   currentUser = this.authService.currentUser;
 
   protected readonly PasskeyIcon = KeyRound;
-  protected readonly FingerprintIcon = Fingerprint;
   protected readonly PencilIcon = Pencil;
   protected readonly TrashIcon = Trash2;
   protected readonly CheckIcon = Check;
@@ -108,9 +100,9 @@ export class SecuritySettingsComponent implements OnInit {
   protected readonly HardDriveIcon = HardDrive;
   readonly registeringPasskey = signal(false);
 
+  protected readonly passkeysRead = refreshable(() => this.authService.listPasskeys());
   /** The account's registered passkeys, and the UI state for renaming/removing them. */
-  readonly passkeys = signal<Passkey[]>([]);
-  readonly passkeysLoading = signal(false);
+  readonly passkeys = computed<Passkey[]>(() => this.passkeysRead.value() ?? []);
   readonly editingPasskeyId = signal<string | null>(null);
   readonly editingPasskeyName = signal('');
   readonly removingPasskeyId = signal<string | null>(null);
@@ -134,13 +126,13 @@ export class SecuritySettingsComponent implements OnInit {
     this.registeringPasskey.set(true);
     try {
       await firstValueFrom(
-        this.stepUpService.requireStepUp(StepUpScope.REGISTER_PASSKEY, this.viewContainerRef, () =>
+        this.stepUpService.requireStepUp(authorization('register_passkey'), this.viewContainerRef, () =>
           from(this.authService.registerPasskey()),
         ),
         { defaultValue: undefined },
       );
       // A new credential was (or may have been) added; refresh the managed list either way.
-      this.loadPasskeys();
+      this.passkeysRead.load();
     } catch {
       // Already reported by AuthService (or the step-up prompt).
     } finally {
@@ -186,8 +178,11 @@ export class SecuritySettingsComponent implements OnInit {
   backupCodes = signal<string[]>([]);
   hasSavedBackupCodes = signal(false);
 
+  protected readonly sessionsRead = refreshable(() =>
+    this.securityService.getActiveSessions().pipe(leaveToWindow(), takeUntilDestroyed(this.destroyRef)),
+  );
   // Sessions
-  sessions = signal<Session[]>([]);
+  sessions = computed<Session[]>(() => this.sessionsRead.value() ?? []);
   expandedSessionId = signal<string | null>(null);
 
   /** Sessions grouped by device — browser, system and kind — current group first (QA M-10). */
@@ -248,12 +243,12 @@ export class SecuritySettingsComponent implements OnInit {
 
   /** Signs out every device but this one, behind the same step-up as revoking one. */
   revokeOtherSessions(): void {
-    this.stepUpService.requireStepUp(StepUpScope.REVOKE_SESSION, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('revoke_other_sessions'), this.viewContainerRef, () => {
       return this.securityService.revokeOtherSessions();
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.loadSessions();
+        this.sessionsRead.load();
         this.notificationService.showSuccess('auth.other_sessions_have_closed');
       },
       error: () => this.notificationService.showError('settings.security.errors.revoke_failed'),
@@ -268,26 +263,8 @@ export class SecuritySettingsComponent implements OnInit {
 
   ngOnInit() {
     this.is2faEnabled.set(!!this.currentUser()?.isTwoFactorEnabled);
-    this.loadSessions();
-    this.loadPasskeys();
-  }
-
-  loadSessions() {
-    this.securityService.getActiveSessions()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(sessions => this.sessions.set(sessions));
-  }
-
-  // --- Passkeys ---
-
-  loadPasskeys() {
-    this.passkeysLoading.set(true);
-    this.authService.listPasskeys()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (passkeys) => { this.passkeys.set(passkeys); this.passkeysLoading.set(false); },
-        error: () => this.passkeysLoading.set(false),
-      });
+    this.sessionsRead.load();
+    this.passkeysRead.load();
   }
 
   /** The label to show: the owner's name, or a fallback derived from the sync state. */
@@ -313,7 +290,7 @@ export class SecuritySettingsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
-          this.passkeys.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
+          this.passkeysRead.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
           this.cancelRenamePasskey();
           this.notificationService.showSuccess('settings.security.passkey_renamed');
         },
@@ -327,12 +304,12 @@ export class SecuritySettingsComponent implements OnInit {
    */
   removePasskey(passkey: Passkey) {
     this.removingPasskeyId.set(passkey.id);
-    this.stepUpService.requireStepUp(StepUpScope.REMOVE_PASSKEY, this.viewContainerRef, () =>
+    this.stepUpService.requireStepUp(authorization('remove_passkey', { passkey: passkey.name }), this.viewContainerRef, () =>
       this.authService.deletePasskey(passkey.id),
     ).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.passkeys.update((list) => list.filter((p) => p.id !== passkey.id));
+        this.passkeysRead.update((list) => list.filter((p) => p.id !== passkey.id));
         this.removingPasskeyId.set(null);
         this.notificationService.showSuccess('settings.security.passkey_removed');
       },
@@ -423,7 +400,7 @@ export class SecuritySettingsComponent implements OnInit {
     const finalCode = code || this.verificationCode();
     if (!finalCode || finalCode.length < 6) return;
 
-    this.stepUpService.requireStepUp(StepUpScope.ENABLE_2FA, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('enable_2fa'), this.viewContainerRef, () => {
       return this.securityService.enable2fa(finalCode);
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -481,7 +458,7 @@ export class SecuritySettingsComponent implements OnInit {
   onDisableConfirmed() {
     this.showDisableConfirmation.set(false);
 
-    this.stepUpService.requireStepUp(StepUpScope.DISABLE_2FA, this.viewContainerRef, () => {
+    this.stepUpService.requireStepUp(authorization('disable_2fa'), this.viewContainerRef, () => {
       return this.securityService.disable2fa();
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
@@ -496,12 +473,14 @@ export class SecuritySettingsComponent implements OnInit {
 
   revokeSession(sessionId: string, event: Event) {
     event.stopPropagation();
-    this.stepUpService.requireStepUp(StepUpScope.REVOKE_SESSION, this.viewContainerRef, () => {
+    const session = this.sessions().find((candidate) => candidate.id === sessionId);
+    const device = session && [session.browser, session.os, session.city].filter(Boolean).join(' · ');
+    this.stepUpService.requireStepUp(authorization('revoke_session', { device }), this.viewContainerRef, () => {
       return this.securityService.revokeSession(sessionId);
     }).pipe(takeUntilDestroyed(this.destroyRef))
     .subscribe({
       next: () => {
-        this.loadSessions();
+        this.sessionsRead.load();
         this.notificationService.showSuccess('settings.security.session_revoked');
       },
       error: () => this.notificationService.showError('settings.security.errors.revoke_failed')

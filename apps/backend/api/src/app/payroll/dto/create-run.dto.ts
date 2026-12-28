@@ -1,15 +1,14 @@
 import {
-  IsDateString,
   IsEnum,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   Min,
 } from 'class-validator';
-import { PayrollRunType } from '../entities/payroll-run.entity';
+import { PayrollRunType } from '@virtex/shared/types';
+import { IsCountryCode, IsIsoDate } from '../../common/validators/formats';
 
 export class CreateRunDto {
   @IsString()
@@ -17,7 +16,7 @@ export class CreateRunDto {
   name?: string;
 
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
+  @IsCountryCode()
   countryCode?: string;
 
   @IsInt()
@@ -30,7 +29,7 @@ export class CreateRunDto {
   @Max(12, { message: 'validation.constraints.max|{"max":12}' })
   periodMonth: number;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   payDate?: string;
 

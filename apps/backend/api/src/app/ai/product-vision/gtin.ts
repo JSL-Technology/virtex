@@ -1,12 +1,4 @@
-/**
- * Whether a barcode read from a photo is a well-formed GTIN (EAN-8, UPC-A, EAN-13, GTIN-14).
- *
- * The last digit of every GTIN is a check digit over the others, so a single misread digit — the
- * commonest way a photo reading goes wrong — is caught arithmetically, with no model involved.
- * Codes of other lengths (internal labels, Code-128 with letters) cannot be checked this way and
- * are reported as `unchecked` rather than as wrong.
- */
-export type GtinCheck = 'valid' | 'invalid' | 'unchecked';
+import type { GtinCheck } from '@virtex/shared/types';
 
 export function checkGtin(code: string | null | undefined): GtinCheck {
   if (!code) return 'unchecked';

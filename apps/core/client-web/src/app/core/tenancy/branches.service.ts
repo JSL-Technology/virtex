@@ -1,7 +1,9 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, firstValueFrom, tap } from 'rxjs';
+import { Observable, tap } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 import { ActiveOrganizationService } from './active-organization.service';
 
 /** A place the company operates from. Not a subsidiary: same legal entity, same books. */
@@ -46,6 +48,9 @@ export type SaveBranch = Partial<Omit<Branch, 'id' | 'restrictedUserCount'>>;
 
 const NONE: MyBranches = { branches: [], closed: [], defaultBranchId: null, restricted: false };
 
+/** A failed branch list is asked for again only after this long. */
+const RETRY_AFTER_FAILURE_MS = 30_000;
+
 /**
  * The company's branches, for the screens that administer them and the ones that pick one.
  *
@@ -53,100 +58,59 @@ const NONE: MyBranches = { branches: [], closed: [], defaultBranchId: null, rest
  * held here, so ten pickers on screen cost one request; switching company clears it, because the
  * branches — and the person's access to them — belong to the company.
  */
-/** A failed branch list is asked for again only after this long. */
-const RETRY_AFTER_FAILURE_MS = 30_000;
-
 @Injectable({ providedIn: 'root' })
 export class BranchesService {
   private readonly http = inject(HttpClient);
   private readonly tenancy = inject(ActiveOrganizationService);
   private readonly apiUrl = `${environment.apiUrl}/organizations/branches`;
 
-  private readonly mineState = signal<MyBranches>(NONE);
-  private loadedFor: string | null = null;
-  private pending: Promise<MyBranches> | null = null;
-  /** When the last load failed; null after a success. */
-  private failedAt: number | null = null;
-  /** Someone asked before the company was resolved. */
-  private wanted = false;
-  private seenOrganization: string | null = null;
+  private readonly company = computed(() => this.tenancy.organization()?.id);
+  /** Somebody shows them. Asked for once the company is known, and again when it is another. */
+  private readonly wanted = signal(false);
+  private failedAt = 0;
 
-  /** The person's branches in the active company; empty until loaded, and for a company without any. */
-  readonly mine = this.mineState.asReadonly();
+  private readonly mineRead = refreshable(() => this.http.get<MyBranches>(`${this.apiUrl}/mine`), {
+    about: this.company,
+    refused: () => (this.failedAt = Date.now()),
+  });
+
+  /**
+   * The person's branches in the active company; empty until loaded, and for a company without any.
+   * Also when they could not be read, which is the safe reading: documents are issued as they always were.
+   */
+  readonly mine = computed(() => this.mineRead.value() ?? NONE);
   /** Whether the company works with branches at all — the pickers and filters hide otherwise. */
-  readonly hasBranches = computed(() => this.mineState().branches.length > 0);
+  readonly hasBranches = computed(() => this.mine().branches.length > 0);
 
   constructor() {
     effect(() => {
-      const organizationId = this.tenancy.organization()?.id ?? null;
-      // Only a real change of company resets. Comparing with `loadedFor` reset the request still in
-      // flight whenever the same company was emitted again, and the next picker started another.
-      if (organizationId !== this.seenOrganization) {
-        this.seenOrganization = organizationId;
-        this.loadedFor = null;
-        this.pending = null;
-        this.failedAt = null;
-        this.mineState.set(NONE);
-      }
-      if (organizationId && this.wanted) {
-        this.wanted = false;
-        queueMicrotask(() => void this.ensureMine());
-      }
+      if (!this.company()) this.mineRead.clear();
+      else if (this.wanted()) this.mineRead.load();
     });
   }
 
   /** `code · name` of any branch the person can see, open or closed; null when unknown. */
   label(branchId: string | null | undefined): string | null {
     if (!branchId) return null;
-    const mine = this.mineState();
+    const mine = this.mine();
     const branch = mine.branches.find((b) => b.id === branchId) ?? mine.closed.find((b) => b.id === branchId);
     return branch ? `${branch.code} · ${branch.name}` : null;
   }
 
   /**
-   * Loads the person's branches for the active company, once.
-   *
-   * The request went out three to five times per page load (QA A-04): every picker that asked
-   * before the company was resolved, or after a failed answer, started its own. Now the answer —
-   * success or failure — is remembered per company, and a failure is retried only after a pause,
-   * so a 429 is not answered with more requests.
+   * What a picker calls when it appears. The request went out three to five times per page load (QA
+   * A-04): every picker that asked before the company was resolved, or after a failed answer, started
+   * its own. A failure is asked again only after a pause, so a 429 is not answered with more requests.
    */
-  ensureMine(): Promise<MyBranches> {
-    const organizationId = this.tenancy.organization()?.id ?? null;
-    if (!organizationId) {
-      // Asked before the company is known: load as soon as it is (see the constructor's effect).
-      this.wanted = true;
-      return Promise.resolve(this.mineState());
-    }
-    if (this.loadedFor === organizationId) {
-      const failedRecently = this.failedAt !== null && Date.now() - this.failedAt < RETRY_AFTER_FAILURE_MS;
-      if (this.failedAt === null || failedRecently) return Promise.resolve(this.mineState());
-    }
-    if (this.pending) return this.pending;
-    this.pending = firstValueFrom(this.http.get<MyBranches>(`${this.apiUrl}/mine`))
-      .then((mine) => {
-        this.mineState.set(mine);
-        this.failedAt = null;
-        return mine;
-      })
-      .catch(() => {
-        // No branches is the safe reading: the form issues documents as it always did.
-        this.mineState.set(NONE);
-        this.failedAt = Date.now();
-        return NONE;
-      })
-      .finally(() => {
-        this.loadedFor = organizationId;
-        this.pending = null;
-      });
-    return this.pending;
+  ensureMine(): void {
+    this.wanted.set(true);
+    const failed = untracked(this.mineRead.state) === 'failed';
+    if (failed && Date.now() - this.failedAt >= RETRY_AFTER_FAILURE_MS) this.mineRead.load();
   }
 
-  /** Forget the cached list; the next picker asks again. After any branch or access change. */
+  /** After any branch or access change: the pickers on screen, and the next ones, show it. */
   invalidate(): void {
-    this.loadedFor = null;
-    this.failedAt = null;
-    this.pending = null;
+    this.mineRead.reload();
   }
 
   list(): Observable<Branch[]> {
@@ -162,7 +126,7 @@ export class BranchesService {
   }
 
   /** Refused once anything was issued from the branch; deactivating is the alternative. */
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_branch'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(tap(() => this.invalidate()));
   }
 

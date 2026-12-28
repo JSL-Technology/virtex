@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { FiscalEnvironment, FISCAL_ENVIRONMENTS } from '../entities/fiscal-regime-settings.entity';
+import { FiscalEnvironment } from '@virtex/shared/types';
+import { FISCAL_ENVIRONMENTS } from '../entities/fiscal-regime-settings.entity';
 import { certificatePolicyFor } from '../contracts/certificate-policy';
 import { fiscalAuthoritySuspensions } from './fiscal-metrics';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';

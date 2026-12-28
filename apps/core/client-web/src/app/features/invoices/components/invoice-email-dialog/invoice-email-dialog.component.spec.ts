@@ -1,3 +1,4 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { InvoiceEmailDialogComponent } from './invoice-email-dialog.component';
@@ -29,6 +30,8 @@ describe('InvoiceEmailDialogComponent', () => {
     fixture.detectChanges();
   });
 
+  const consent = consentGiven('email_invoice');
+
   it('drafts the note in the chosen tone into the box, and sends only what the person sends', () => {
     const sent = jest.fn();
     component.sent.subscribe(sent);
@@ -39,15 +42,15 @@ describe('InvoiceEmailDialogComponent', () => {
     expect(sent).not.toHaveBeenCalled();
 
     component.message.set('Texto editado.');
-    component.send();
-    expect(sent).toHaveBeenCalledWith({ to: undefined, message: 'Texto editado.' });
+    component.send(consent);
+    expect(sent).toHaveBeenCalledWith({ to: undefined, message: 'Texto editado.', consent });
   });
 
   it('will not send to a malformed address', () => {
     const sent = jest.fn();
     component.sent.subscribe(sent);
     component.to.set('no-es-correo');
-    component.send();
+    component.send(consent);
     expect(sent).not.toHaveBeenCalled();
     expect(component.addressInvalid()).toBe(true);
   });

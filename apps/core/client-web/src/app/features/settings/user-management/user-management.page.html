@@ -1,67 +1,62 @@
-<div class="settings-page-container">
-  <div class="page-container">
+<div class="s-page">
     <ng-template appSettingsActions>
       <button type="button" class="primary-button" *appHasPermission="'users:create'" (click)="openInviteModal()">
-        <lucide-icon [name]="UserPlusIcon" size="16" aria-hidden="true"></lucide-icon>
+        <lucide-icon [img]="UserPlusIcon" size="16" aria-hidden="true"></lucide-icon>
         <span>{{ 'settings.user_management.invite_user' | translate }}</span>
       </button>
     </ng-template>
 
-    <div class="card">
-      <div class="toolbar">
-        <div class="view-toggles" style="display: flex; gap: 0.5rem">
-          <button class="btn view-toggle" [class.active]="statusFilter() === 'all'" (click)="applyStatusFilter('all')">
-            {{ "users.views.all" | translate }}
-          </button>
-          <button class="btn view-toggle" [class.active]="statusFilter() === 'ACTIVE'" (click)="applyStatusFilter('ACTIVE')">
-            {{ "user.status.active" | translate }}
-          </button>
-           <button class="btn view-toggle" [class.active]="statusFilter() === 'ARCHIVED'" (click)="applyStatusFilter('ARCHIVED')">
-            {{ "user.status.archived" | translate }}
-          </button>
-          <button class="btn view-toggle" [class.active]="statusFilter() === 'PENDING'" (click)="applyStatusFilter('PENDING')">
-            {{ "user.status.pending" | translate }}
-          </button>
-          <button class="btn view-toggle" [class.active]="statusFilter() === 'BLOCKED'" (click)="applyStatusFilter('BLOCKED')">
-            {{ "user.status.blocked" | translate }}
-          </button>
+    <section class="card users">
+      <div class="users__toolbar">
+        <div class="segmented" role="group" [attr.aria-label]="'users.table.status' | translate">
+          @for (option of statusOptions; track option.value) {
+            <button type="button" [attr.aria-pressed]="statusFilter() === option.value" (click)="applyStatusFilter(option.value)">
+              {{ option.labelKey | translate }}
+            </button>
+          }
         </div>
 
-        <div class="search-bar">
-          <lucide-icon [name]="SearchIcon" class="search-icon" size="18"></lucide-icon>
-          <input type="text" placeholder="{{ 'users.search_users' | translate }}" #searchInput (input)="onSearch($event)" [value]="searchTerm()" />
-        </div>
+        <input type="search" class="users__search" [attr.aria-label]="'users.search_users' | translate" [placeholder]="'users.search_users' | translate" #searchInput (input)="onSearch($event)" [value]="searchTerm()" />
 
-        <button class="btn" id="btnRefresh" (click)="loadUsers()">
-          <lucide-icon [name]="RefreshCwIcon" size="16"></lucide-icon>
+        <button type="button" class="icon-button" [attr.aria-label]="'common.refresh' | translate" [title]="'common.refresh' | translate" (click)="usersRead.load()">
+          <lucide-icon [img]="RefreshCwIcon" size="16" aria-hidden="true"></lucide-icon>
         </button>
       </div>
 
-      <div class="card-body">
-        <div class="loading-overlay" *ngIf="loading()">
-          <vx-spinner size="lg" />
-        </div>
+        @if (usersRead.loading()) {
+          <div class="users__loading"><vx-spinner size="lg" /></div>
+        }
+        @if (usersRead.error(); as why) {
+          <vx-error-state [detail]="why" (retry)="usersRead.load()" />
+        }
 
-        <div class="table-container">
-          <table [appSort]="sort" class="data-table">
+        <div class="table-scroll">
+          <table [appSort]="sort" [appTableMenu]="rowMenus" class="data-table">
             <thead>
               <tr>
-                <th style="width: 30px"><input type="checkbox" /></th>
                 <th appSortHeader="firstName">{{ "users.table.name" | translate }}</th>
                 <th appSortHeader="email">{{ "users.table.email" | translate }}</th>
                 <th>{{ "users.table.role" | translate }}</th>
                 <th appSortHeader="status">{{ "users.table.status" | translate }}</th>
-                <th>{{ "users.table.actions" | translate }}</th>
+                <th class="actions-column">{{ "users.table.actions" | translate }}</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let user of users()">
-                <td><input type="checkbox" /></td>
+              <tr *ngFor="let user of users()" [appRowMenu]="user" #rowMenu="appRowMenu">
                 <td>
                   <div class="user-avatar-container">
                     <div class="user-avatar-small">
                       {{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}
-                      <div class="user-status" [ngClass]="user.isOnline ? 'status-online' : 'status-offline'"></div>
+                      @if (connected(); as connected) {
+                        @let presence = (connected.has(user.id) ? 'users.presence.connected' : 'users.presence.disconnected') | translate;
+                        <div
+                          class="user-status"
+                          role="img"
+                          [ngClass]="connected.has(user.id) ? 'status-online' : 'status-offline'"
+                          [attr.aria-label]="presence"
+                          [title]="presence"
+                        ></div>
+                      }
                     </div>
                     {{ user.firstName }} {{ user.lastName }}
                   </div>
@@ -73,48 +68,52 @@
                     {{ "user.status." + user.status | translate }}
                   </vx-badge>
                 </td>
-                <td>
-                  <div class="actions-container">
-                    <button class="btn-icon" (click)="openUserActions($event, user)">
-                      <lucide-icon [name]="MoreHorizontalIcon" size="20"></lucide-icon>
+                <td class="actions-column">
+                    <button
+                      *ngIf="rowMenu.offers()"
+                      type="button"
+                      class="icon-button"
+                      aria-haspopup="menu"
+                      [attr.aria-label]="'settings.user_management.actions_for' | translate: { name: user.firstName + ' ' + user.lastName }"
+                      (click)="$event.stopPropagation(); rowMenu.open($event)"
+                    >
+                      <lucide-icon [img]="MoreHorizontalIcon" size="20" aria-hidden="true"></lucide-icon>
                     </button>
-                  </div>
                 </td>
               </tr>
-              <tr *ngIf="!loading() && users().length === 0">
-                <td colspan="6" style="text-align: center;">{{ 'settings.user_management.no_users_found' | translate }}</td>
+              <tr *ngIf="usersRead.value() && users().length === 0">
+                <td colspan="5" class="text-center">{{ 'settings.user_management.no_users_found' | vxNone }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
 
       <!--
         Era la ÚNICA de las cinco paginaciones del producto con números de página, y tenía su
         propio `getPageNumbers()` con elipsis a mano. Ahora es la misma que las demás.
       -->
       <vx-pager
-        class="card-footer"
+        class="card__foot"
         [page]="currentPage()"
         [pageSize]="pageSize()"
         [total]="totalUsers()"
-        [disabled]="loading()"
+        [disabled]="usersRead.refreshing()"
         (pageChange)="changePage($event)"
         (pageSizeChange)="changePageSize($event)"
       />
-    </div>
+    </section>
 
     @if (sentInvitations().length) {
       <!--
         Personas que ya tienen cuenta y a las que esta empresa ha INVITADO. No son miembros: se
         les ha pedido, y solo ellas deciden. Por eso no están en la tabla de arriba.
       -->
-      <div class="card sent-invitations">
-        <div class="card-header">
-          <h3>{{ 'settings.user_management.sent_invitations' | translate }}</h3>
-          <p class="sent-invitations-hint">{{ 'settings.user_management.sent_invitations_hint' | translate }}</p>
-        </div>
-        <div class="card-body">
+      <section class="card" aria-labelledby="sent-invitations">
+        <header class="card__head">
+          <h2 id="sent-invitations" class="card__title">{{ 'settings.user_management.sent_invitations' | translate }}</h2>
+          <p class="card__subtitle">{{ 'settings.user_management.sent_invitations_hint' | translate }}</p>
+        </header>
+        <div class="table-scroll">
           <table [appSort]="invitationsTable.sort" class="data-table">
             <thead>
               <tr>
@@ -122,7 +121,7 @@
                 <th appSortHeader="email">{{ 'users.table.email' | translate }}</th>
                 <th appSortHeader="role">{{ 'users.table.role' | translate }}</th>
                 <th appSortHeader="expiresAt">{{ 'settings.user_management.invitation_expires' | translate }}</th>
-                <th>{{ 'users.table.actions' | translate }}</th>
+                <th class="actions-column">{{ 'users.table.actions' | translate }}</th>
               </tr>
             </thead>
             <tbody>
@@ -132,10 +131,10 @@
                   <td>{{ invitation.email }}</td>
                   <td>{{ invitation.roleName | vxRoleName }}</td>
                   <td>{{ invitation.expiresAt | vxDate }}</td>
-                  <td>
+                  <td class="actions-column">
                     <button
                       type="button"
-                      class="btn"
+                      class="text-button text-button--danger"
                       *appHasPermission="'users:create'"
                       (click)="revokeInvitation(invitation)"
                     >{{ 'settings.user_management.revoke_invitation' | translate }}</button>
@@ -145,108 +144,70 @@
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     }
-  </div>
 </div>
 
-<!-- User Invite/Edit Modal -->
-<!-- A dialog, said so (QA R3-B06): it was a bare div, and Escape inside it closed Settings. -->
-<div class="modal" [style.display]="userModalOpen() ? 'flex' : 'none'">
-  <div class="modal-content" role="dialog" aria-modal="true" (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); closeUserModal()" aria-labelledby="user-modal-title" tabindex="-1">
-    <div class="modal-header">
-      <h3 class="modal-title" id="user-modal-title">{{ (isEditMode() ? 'settings.user_management.edit_user' : 'settings.user_management.invite_new_user') | translate }}</h3>
-      <button class="modal-close" type="button" (click)="closeUserModal()" [attr.aria-label]="'common.close' | translate">{{ 'settings.user_management.value' | translate }}</button>
-    </div>
-    <div class="modal-body">
-      <form [formGroup]="userForm">
-        <div class="form-row">
-          <div class="form-col">
-            <label class="form-label" for="firstname">{{ 'settings.user_management.name' | translate }} *</label>
-            <input id="firstname" type="text" class="form-control" [placeholder]="'settings.user_management.name' | translate" formControlName="firstName" required [attr.aria-invalid]="invalid('firstName')" />
-            @if (invalid('firstName')) {
-              <small class="field-error" role="alert">{{ fieldError('firstName') | translate }}</small>
-            }
-          </div>
-          <div class="form-col">
-            <label class="form-label" for="lastname">{{ 'settings.user_management.last_name' | translate }} *</label>
-            <input id="lastname" type="text" class="form-control" [placeholder]="'settings.user_management.last_name' | translate" formControlName="lastName" required [attr.aria-invalid]="invalid('lastName')" />
-            @if (invalid('lastName')) {
-              <small class="field-error" role="alert">{{ fieldError('lastName') | translate }}</small>
-            }
-          </div>
+@if (userModalOpen()) {
+  <vx-dialog
+    [titleKey]="isEditMode() ? 'settings.user_management.edit_user' : 'settings.user_management.invite_new_user'"
+    [busy]="saving()"
+    [closeOnScrim]="false"
+    (dismissed)="closeUserModal()"
+  >
+    <form class="form-body" [formGroup]="userForm">
+      <div class="form-row">
+        <div class="form-field">
+          <label for="firstname">{{ 'settings.user_management.name' | translate }} *</label>
+          <input cdkFocusInitial id="firstname" type="text" [placeholder]="'settings.user_management.name' | translate" formControlName="firstName" required [attr.aria-invalid]="invalid('firstName')" />
+          @if (invalid('firstName')) {
+            <small class="field-error" role="alert">{{ fieldError('firstName') | translate }}</small>
+          }
         </div>
-        <div class="form-group">
-          <label class="form-label" for="email">{{ 'settings.user_management.email' | translate }} *</label>
-          <input id="email" type="email" class="form-control" [placeholder]="'settings.user_management.user_company_com' | translate" formControlName="email" required [attr.aria-invalid]="invalid('email')" />
-            @if (invalid('email')) {
-              <small class="field-error" role="alert">{{ fieldError('email') | translate }}</small>
-            }
+        <div class="form-field">
+          <label for="lastname">{{ 'settings.user_management.last_name' | translate }} *</label>
+          <input id="lastname" type="text" [placeholder]="'settings.user_management.last_name' | translate" formControlName="lastName" required [attr.aria-invalid]="invalid('lastName')" />
+          @if (invalid('lastName')) {
+            <small class="field-error" role="alert">{{ fieldError('lastName') | translate }}</small>
+          }
         </div>
-        <div class="form-group">
-          <label class="form-label" for="roleid">{{ 'settings.user_management.role' | translate }} *</label>
-          <!-- Lista corta y cerrada: los roles de la organización. Filtrado en el cliente. -->
-          <vx-select
-            inputId="roleid"
-            formControlName="roleId"
-            [options]="roles()"
-            [displayWith]="roleName"
-            [valueWith]="roleId"
-            placeholderKey="settings.user_management.select_role"
-          />
-            @if (invalid('roleId')) {
-              <small class="field-error" role="alert">{{ fieldError('roleId') | translate }}</small>
-            }
+      </div>
+      <div class="form-field">
+        <label for="email">{{ 'settings.user_management.email' | translate }} *</label>
+        <input id="email" type="email" [placeholder]="'settings.user_management.user_company_com' | translate" formControlName="email" required [attr.aria-invalid]="invalid('email')" />
+          @if (invalid('email')) {
+            <small class="field-error" role="alert">{{ fieldError('email') | translate }}</small>
+          }
+      </div>
+      <div class="form-field">
+        <label for="roleid">{{ 'settings.user_management.role' | translate }} *</label>
+        <!-- Lista corta y cerrada: los roles de la organización. Filtrado en el cliente. -->
+        <vx-select
+          inputId="roleid"
+          formControlName="roleId"
+          [options]="roles()"
+          [displayWith]="roleName"
+          [valueWith]="roleId"
+          placeholderKey="settings.user_management.select_role"
+        />
+          @if (invalid('roleId')) {
+            <small class="field-error" role="alert">{{ fieldError('roleId') | translate }}</small>
+          }
+      </div>
+       <div class="form-field" *ngIf="!isEditMode()">
+          <label for="invitationmessage">{{ 'settings.user_management.invitation_message_optional' | translate }}</label>
+          <textarea id="invitationmessage" rows="3" [placeholder]="'settings.user_management.custom_message_user' | translate" formControlName="invitationMessage"></textarea>
         </div>
-         <div class="form-group" *ngIf="!isEditMode()">
-            <label class="form-label" for="invitationmessage">{{ 'settings.user_management.invitation_message_optional' | translate }}</label>
-            <textarea id="invitationmessage" class="form-control" rows="3" [placeholder]="'settings.user_management.custom_message_user' | translate" formControlName="invitationMessage"></textarea>
-          </div>
-      </form>
-    </div>
-    <div class="modal-footer">
-      <button class="btn" (click)="closeUserModal()">{{ 'settings.user_management.cancel' | translate }}</button>
+    </form>
+    <ng-container dialogActions>
+      <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeUserModal()">{{ 'settings.user_management.cancel' | translate }}</button>
       <!-- Not disabled while invalid: a disabled button says nothing; pressing it now names each missing field. -->
-      <button class="btn btn-primary" (click)="save()" [disabled]="loading()">
+      <button type="button" class="primary-button" (click)="save()" [disabled]="saving()">
         {{ (isEditMode() ? 'common.save_changes' : 'settings.user_management.send_invitation') | translate }}
       </button>
-    </div>
-  </div>
-</div>
-
-<!-- Delete Confirmation Modal -->
-<div class="modal" [style.display]="deleteModalOpen() ? 'flex' : 'none'">
-  <div class="modal-content" role="alertdialog" aria-modal="true" (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); closeDeleteModal()" aria-labelledby="delete-modal-title" tabindex="-1">
-    <div class="modal-header">
-      <h3 class="modal-title" id="delete-modal-title">{{ 'settings.user_management.delete_user' | translate }}</h3>
-      <button class="modal-close" type="button" (click)="closeDeleteModal()" [attr.aria-label]="'common.close' | translate">{{ 'settings.user_management.value' | translate }}</button>
-    </div>
-    <div class="modal-body">
-      <p>{{ 'settings.user_management.you_sure_you_want_permanently_delete' | translate }} <strong>{{ selectedUser?.firstName }} {{ selectedUser?.lastName }}</strong>?</p>
-      <p class="danger-zone-content">{{ 'settings.user_management.action_cannot_undone' | translate }}</p>
-    </div>
-    <div class="modal-footer">
-      <button class="btn" (click)="closeDeleteModal()">{{ 'settings.user_management.cancel' | translate }}</button>
-      <button class="btn btn-danger" (click)="confirmDelete()">{{ 'settings.user_management.delete_permanently' | translate }}</button>
-    </div>
-  </div>
-</div>
-
-<!-- Context Menu -->
-<div class="windows-menu" *ngIf="showContextMenu" [style.left.px]="contextMenuPosition.x" [style.top.px]="contextMenuPosition.y">
-  <div class="menu-item" (click)="handleAction('edit', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('edit', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('edit', contextMenuUser!)"><lucide-icon [name]="EditIcon" size="16"></lucide-icon> {{ 'settings.user_management.edit_user' | translate }}</div>
-  @if (contextMenuUser?.status === 'PENDING') {
-    <div class="menu-item" (click)="handleAction('resend-invitation', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('resend-invitation', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('resend-invitation', contextMenuUser!)"><lucide-icon [name]="MailIcon" size="16"></lucide-icon> {{ 'settings.user_management.resend_invitation' | translate }}</div>
-  }
-  <div class="menu-item" *appHasPermission="'branches:manage'" (click)="handleAction('branches', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('branches', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('branches', contextMenuUser!)"><lucide-icon [name]="BranchIcon" size="16"></lucide-icon> {{ 'branches.access.menu' | translate }}</div>
-  <div class="menu-item" (click)="handleAction('resetPassword', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('resetPassword', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('resetPassword', contextMenuUser!)"><lucide-icon [name]="KeyIcon" size="16"></lucide-icon> {{ 'settings.user_management.reset_password' | translate }}</div>
-  <div class="menu-divider"></div>
-  <div class="menu-item" (click)="handleAction('impersonate', contextMenuUser!)" *appHasPermission="'users:impersonate'" tabindex="0" role="button" (keydown.enter)="handleAction('impersonate', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('impersonate', contextMenuUser!)"><lucide-icon [name]="UserCogIcon" size="16"></lucide-icon> {{ 'settings.user_management.impersonate_user' | translate }}</div>
-  <div class="menu-item" (click)="handleAction('force-logout', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('force-logout', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('force-logout', contextMenuUser!)"><lucide-icon [name]="PowerOff" size="16"></lucide-icon> {{ 'settings.user_management.force_sign_out' | translate }}</div>
-  <div class="menu-item" (click)="handleAction('block-and-logout', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('block-and-logout', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('block-and-logout', contextMenuUser!)"><lucide-icon [name]="BanIcon" size="16"></lucide-icon> {{ 'settings.user_management.block_sign_out' | translate }}</div>
-  <div class="menu-divider"></div>
-  <div class="menu-item menu-item-danger" (click)="handleAction('delete', contextMenuUser!)" tabindex="0" role="button" (keydown.enter)="handleAction('delete', contextMenuUser!)" (keydown.space)="$event.preventDefault(); handleAction('delete', contextMenuUser!)"><lucide-icon [name]="TrashIcon" size="16"></lucide-icon> {{ 'settings.user_management.delete_account' | translate }}</div>
-</div>
+    </ng-container>
+  </vx-dialog>
+}
 
 @if (branchAccessUser(); as person) {
   <app-user-branch-access-dialog [userId]="person.id" [userName]="person.name" (closed)="branchAccessUser.set(null)" />

@@ -15,9 +15,14 @@
     "pt": "Não há manipulador registrado para documentos do tipo {{documentType}}; a aprovação não teria efeito."
   },
   "workflows.policy_cannot_deleted_has_pending_pending": {
-    "es": "No puedes eliminar la política: tiene {{pending}} solicitudes pendientes. Decídelas primero.",
-    "en": "The policy cannot be deleted: it has {{pending}} pending requests. Decide them first.",
-    "pt": "A política não pode ser excluída: há {{pending}} solicitações pendentes. Decida-as primeiro."
+    "es": "No puedes eliminar la política: tiene {{count}} solicitudes pendientes. Decídelas primero.",
+    "en": "The policy cannot be deleted: it has {{count}} pending requests. Decide them first.",
+    "pt": "A política não pode ser excluída: há {{count}} solicitações pendentes. Decida-as primeiro."
+  },
+  "workflows.policy_cannot_deleted_has_pending_pending_one": {
+    "es": "No puedes eliminar la política: tiene una solicitud pendiente. Decídela primero.",
+    "en": "The policy cannot be deleted: it has one pending request. Decide it first.",
+    "pt": "A política não pode ser excluída: há uma solicitação pendente. Decida-a primeiro."
   },
   "workflows.policy_exists_for_document_type": {
     "es": "Ya existe una política de aprobación para este tipo de documento. Edítala en lugar de crear otra.",
@@ -47,7 +52,7 @@
   "workflows.two_steps_policy_share_same_order": {
     "es": "Dos pasos de la política tienen el mismo orden; cada paso debe tener un orden distinto.",
     "en": "Two steps of the policy share the same order; each step needs a distinct order.",
-    "pt": "Dois passos da política têm a mesma ordem; cada passo precisa de uma ordem distinta."
+    "pt": "Duas etapas da política têm a mesma ordem; cada etapa precisa de uma ordem distinta."
   },
   "workflows.you_cannot_approve_request_you_raised": {
     "es": "No puedes aprobar una solicitud que tú mismo generaste.",

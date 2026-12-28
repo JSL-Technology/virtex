@@ -1,0 +1,304 @@
+../../../../../../..apps/core/client-web/src/app/shared/components/feedback/empty-state.component.ts:29:19 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+29     <lucide-icon [img]="icon()" class="empty-icon" aria-hidden="true"></lucide-icon>
+                     ~~~
+
+../../../../../../..apps/core/client-web/src/app/features/settings/organization/subsidiaries/subsidiaries.page.html:15:29 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+15       <vx-spinner size="lg" withLabel labelKey="settings.subsidiaries.loading_subsidiaries" />
+                               ~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/organization/subsidiaries/subsidiaries.page.ts:29:16
+    29   templateUrl: './subsidiaries.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component SubsidiariesPage.
+../../../../../../..apps/core/client-web/src/app/features/settings/organization/branches/branches.page.html:16:48 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+16     <div class="s-state"><vx-spinner size="lg" withLabel labelKey="branches.settings.loading" /></div>
+                                                  ~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/organization/branches/branches.page.ts:58:16
+    58   templateUrl: './branches.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component BranchesSettingsPage.
+../../../../../../..apps/core/client-web/src/app/features/settings/billing/billing.page.html:150:29 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+150                 <vx-spinner withLabel labelKey="settings.billing.loading_plans" />
+                                ~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/billing/billing.page.ts:20:16
+    20   templateUrl: './billing.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component BillingPage.
+../../../../../../..apps/core/client-web/src/app/features/settings/user-management/branch-access/branch-access.dialog.html:3:17 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+3     <vx-spinner withLabel labelKey="branches.access.loading" />
+                  ~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/user-management/branch-access/branch-access.dialog.ts:34:16
+    34   templateUrl: './branch-access.dialog.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component UserBranchAccessDialogComponent.
+../../../../../../..apps/core/client-web/src/app/features/settings/roles/roles.page.html:23:23 - error TS2551: Property 'descriptionKey' does not exist on type 'RoleContract'. Did you mean 'description'?
+
+23           <td>{{ role.descriptionKey ? (role.descriptionKey | translate) : role.description }}</td>
+                         ~~~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/roles/roles.page.ts:38:16
+    38   templateUrl: './roles.page.html',
+                      ~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RolesManagementPage.
+../../../../../../..apps/core/client-web/src/app/features/settings/roles/roles.page.html:23:46 - error TS2551: Property 'descriptionKey' does not exist on type 'RoleContract'. Did you mean 'description'?
+
+23           <td>{{ role.descriptionKey ? (role.descriptionKey | translate) : role.description }}</td>
+                                                ~~~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/settings/roles/roles.page.ts:38:16
+    38   templateUrl: './roles.page.html',
+                      ~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RolesManagementPage.
+../../../../../../..apps/core/client-web/src/app/features/dashboard/widgets/recent-activity/recent-activity.html:11:35 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+11                     <lucide-icon [img]="activity.icon" size="16"></lucide-icon>
+                                     ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/dashboard/widgets/recent-activity/recent-activity.ts:28:16
+    28   templateUrl: './recent-activity.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RecentActivity.
+../../../../../../..apps/core/client-web/src/app/features/overview/overview.page.html:36:27 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+36             <lucide-icon [img]="action.icon" size="20"></lucide-icon>
+                             ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/overview/overview.page.ts:47:16
+    47   templateUrl: './overview.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component OverviewPage.
+../../../../../../..apps/core/client-web/src/app/features/overview/overview.page.html:88:37 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+88                       <lucide-icon [img]="item.icon" size="16"></lucide-icon>
+                                       ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/overview/overview.page.ts:47:16
+    47   templateUrl: './overview.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component OverviewPage.
+../../../../../../..apps/core/client-web/src/app/features/workflow/list/create-workflow-dialog.component.ts:53:74 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+53                 <span class="wfc__icon" aria-hidden="true"><lucide-icon [img]="icon(template)" [size]="18" /></span>
+                                                                            ~~~
+
+../../../../../../..apps/core/client-web/src/app/features/workflow/designer/designer-palette.component.ts:75:83 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+75                     <span class="pal-item__icon" aria-hidden="true"><lucide-icon [img]="item.icon" [size]="16" /></span>
+                                                                                     ~~~
+
+../../../../../../..apps/core/client-web/src/app/features/workflow/designer/panels/node-panel.component.ts:38:64 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+38       <span class="insp-kind" aria-hidden="true"><lucide-icon [img]="icon()" [size]="16" /></span>
+                                                                  ~~~
+
+../../../../../../..apps/core/client-web/src/app/features/workflow/designer/workflow-canvas.component.ts:247:29 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+247               <lucide-icon [img]="icon(node.type)" [size]="16" />
+                                ~~~
+
+../../../../../../..apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.html:199:76 - error TS2339: Property 'shiftKey' does not exist on type 'Event'.
+
+199                 (keydown.enter)="$event.preventDefault(); nextMatch($event.shiftKey)"
+                                                                               ~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/workflow/designer/workflow-designer.page.ts:205:16
+    205   templateUrl: './workflow-designer.page.html',
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component WorkflowDesignerPage.
+../../../../../../..apps/core/client-web/src/app/features/documents/repository/repository.page.html:129:31 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+129                 <lucide-icon [img]="iconFor(item)" size="20" [class]="item.kind" aria-hidden="true"></lucide-icon>
+                                  ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/documents/repository/repository.page.ts:57:16
+    57   templateUrl: './repository.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RepositoryPage.
+../../../../../../..apps/core/client-web/src/app/features/invoices/components/invoice-selection-dialog/invoice-selection-dialog.component.html:27:21 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+27         <vx-spinner withLabel labelKey="invoices.invoice_selection_dialog.loading_documents" />
+                       ~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/invoices/components/invoice-selection-dialog/invoice-selection-dialog.component.ts:31:16
+    31   templateUrl: './invoice-selection-dialog.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component InvoiceSelectionDialogComponent.
+../../../../../../..apps/core/client-web/src/app/features/accounts-payable/form/form.page.html:164:99 - error TS2339: Property 'nameTranslations' does not exist on type '{ code: string; name: string; }'.
+
+164                 <option [value]="method.code">{{ method.code }} — {{ method.name | vxName: method.nameTranslations }}</option>
+                                                                                                      ~~~~~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/accounts-payable/form/form.page.ts:107:16
+    107   templateUrl: './form.page.html',
+                       ~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component VendorBillFormPage.
+../../../../../../..apps/core/client-web/src/app/features/accounts-payable/received/received.page.html:6:4 - error TS2322: Type 'boolean' is not assignable to type 'string'.
+
+6   [error]="error()"
+     ~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/accounts-payable/received/received.page.ts:19:16
+    19   templateUrl: './received.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component ReceivedPurchaseDocumentsPage.
+../../../../../../..apps/core/client-web/src/app/features/purchasing/landed-costs/landed-costs.page.html:6:4 - error TS2322: Type 'boolean' is not assignable to type 'string'.
+
+6   [error]="error()"
+     ~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/purchasing/landed-costs/landed-costs.page.ts:31:16
+    31   templateUrl: './landed-costs.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component LandedCostsPage.
+../../../../../../..apps/core/client-web/src/app/features/purchasing/rfqs/rfqs.page.html:6:4 - error TS2322: Type 'boolean' is not assignable to type 'string'.
+
+6   [error]="error()"
+     ~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/purchasing/rfqs/rfqs.page.ts:31:16
+    31   templateUrl: './rfqs.page.html',
+                      ~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RfqsPage.
+../../../../../../..apps/core/client-web/src/app/features/purchasing/agreements/agreements.page.html:6:4 - error TS2322: Type 'boolean' is not assignable to type 'string'.
+
+6   [error]="error()"
+     ~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/purchasing/agreements/agreements.page.ts:31:16
+    31   templateUrl: './agreements.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component PurchaseAgreementsPage.
+../../../../../../..apps/core/client-web/src/app/features/inventory/product-form/product-form.page.html:393:72 - error TS2339: Property 'nameTranslations' does not exist on type '{ id: string; name: string; amount: number; }'.
+
+393                   <option [ngValue]="tax.id">{{ tax.name | vxName: tax.nameTranslations }} · {{ tax.amount | vxNumber: '1.2-4' }}</option>
+                                                                           ~~~~~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/inventory/product-form/product-form.page.ts:53:16
+    53   templateUrl: './product-form.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component ProductFormPage.
+../../../../../../..apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.html:102:80 - error TS2322: Type 'string' is not assignable to type 'boolean'.
+
+102             <vx-date-field inputId="openingDate" formControlName="openingDate" required />
+                                                                                   ~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/accounting/treasury/bank-account-form/bank-account-form.page.ts:42:16
+    42   templateUrl: './bank-account-form.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component BankAccountFormPage.
+../../../../../../..apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-detail/audit-adjustment-detail.page.html:47:101 - error TS2339: Property 'nameTranslations' does not exist on type '{ id: string; code: string; name: string; }'.
+
+47             <dd>{{ doc.journal ? doc.journal.code + ' — ' + (doc.journal.name | vxName: doc.journal.nameTranslations) : '—' }}</dd>
+                                                                                                       ~~~~~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/accounting/audit-adjustments/audit-adjustment-detail/audit-adjustment-detail.page.ts:36:16
+    36   templateUrl: './audit-adjustment-detail.page.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component AuditAdjustmentDetailPage.
+../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.html:51:62 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+51                     <span class="rm-hit__icon"><lucide-icon [img]="iconOf(hit.type)" [size]="18" aria-hidden="true" /></span>
+                                                                ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.ts:108:16
+    108   templateUrl: './relationship-map.page.html',
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RelationshipMapPage.
+../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.html:273:39 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+273                         <lucide-icon [img]="row.icon" [size]="15" aria-hidden="true" />
+                                          ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.ts:108:16
+    108   templateUrl: './relationship-map.page.html',
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RelationshipMapPage.
+../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.html:305:56 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+305             <span class="rm-panel__icon"><lucide-icon [img]="iconOf(node.type)" [size]="18" aria-hidden="true" /></span>
+                                                           ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/features/relationship-map/relationship-map.page.ts:108:16
+    108   templateUrl: './relationship-map.page.html',
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component RelationshipMapPage.
+../../../../../../..apps/core/client-web/src/app/layout/sidebar/sidebar.html:51:33 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+51                   <lucide-icon [img]="item.icon" size="16" class="item-icon" aria-hidden="true"></lucide-icon>
+                                   ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/layout/sidebar/sidebar.ts:82:16
+    82   templateUrl: './sidebar.html',
+                      ~~~~~~~~~~~~~~~~
+    Error occurs in the template of component Sidebar.
+../../../../../../..apps/core/client-web/src/app/layout/sidebar/sidebar.html:94:29 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+94               <lucide-icon [img]="entry.icon" size="16" class="item-icon" aria-hidden="true"></lucide-icon>
+                               ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/layout/sidebar/sidebar.ts:82:16
+    82   templateUrl: './sidebar.html',
+                      ~~~~~~~~~~~~~~~~
+    Error occurs in the template of component Sidebar.
+../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-header.component.ts:33:25 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+33           <lucide-icon [img]="icon()" size="15"></lucide-icon>
+                           ~~~
+
+../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-search-panel.component.html:32:29 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+32               <lucide-icon [img]="icon(tab.icon)" size="15" aria-hidden="true" />
+                               ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-search-panel.component.ts:48:16
+    48   templateUrl: './tab-search-panel.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component TabSearchPanelComponent.
+../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-search-panel.component.html:81:33 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+81                   <lucide-icon [img]="icon(item.icon)" size="15" aria-hidden="true" />
+                                   ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-search-panel.component.ts:48:16
+    48   templateUrl: './tab-search-panel.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component TabSearchPanelComponent.
+../../../../../../..apps/core/client-web/src/app/layout/status-bar/status-bar.component.html:16:24 - error TS2551: Property 'baseCurrency' does not exist on type 'OrganizationContract'. Did you mean 'currency'?
+
+16   @if (organization()?.baseCurrency; as currency) {
+                          ~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/layout/status-bar/status-bar.component.ts:28:16
+    28   templateUrl: './status-bar.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component StatusBarComponent.
+../../../../../../..apps/core/client-web/src/app/layout/status-bar/status-bar.component.html:16:24 - error TS2551: Property 'baseCurrency' does not exist on type 'OrganizationContract'. Did you mean 'currency'?
+
+16   @if (organization()?.baseCurrency; as currency) {
+                          ~~~~~~~~~~~~
+
+  ../../../../../../..apps/core/client-web/src/app/layout/status-bar/status-bar.component.ts:28:16
+    28   templateUrl: './status-bar.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component StatusBarComponent.
+../../../../../../..apps/core/client-web/src/app/layout/module-rail/module-rail.component.html:21:21 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+21       <lucide-icon [img]="item.icon" size="18" class="rail__icon" aria-hidden="true"></lucide-icon>
+                       ~~~
+
+  ../../../../../../..apps/core/client-web/src/app/layout/module-rail/module-rail.component.ts:49:16
+    49   templateUrl: './module-rail.component.html',
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    Error occurs in the template of component ModuleRailComponent.
+../../../../../../..apps/core/client-web/src/app/core/tabs/components/tab-switcher.component.ts:51:35 - error TS2740: Type '{}' is missing the following properties from type 'readonly LucideIconNode[]': length, concat, join, slice, and 20 more.
+
+51                     <lucide-icon [img]="icon(tab.icon)" size="16" class="ts-item__icon" aria-hidden="true"></lucide-icon>
+                                     ~~~

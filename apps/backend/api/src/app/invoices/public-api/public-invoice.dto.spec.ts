@@ -1,8 +1,8 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
+import { FiscalSubmissionStatus, InvoiceStatus, InvoiceType } from '@virtex/shared/types';
 import { PUBLIC_FISCAL_STATUSES, publicFiscalStatus } from '../../einvoicing/contracts/fiscal-standing.contract';
-import { Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
+import { Invoice } from '../entities/invoice.entity';
 import { CreatePublicInvoice, PUBLIC_INVOICE_STATUSES, fromPublicInvoice, internalStatusesOf, toPublicInvoice } from './public-invoice.dto';
 
 const invoice = {

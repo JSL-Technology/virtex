@@ -6,8 +6,10 @@ import {
   UpdateEvent,
 } from 'typeorm';
 import { Logger } from '@nestjs/common';
+import type { AuditedRecord } from '@virtex/shared/types';
+import { ActionType } from '@virtex/shared/types';
 import { currentActor, currentOrganizationId } from '../shared/tenancy/tenant-context';
-import { ActionType, AuditLog } from './entities/audit-log.entity';
+import { AuditLog } from './entities/audit-log.entity';
 
 /**
  * Every change to a financial document leaves a row, in the transaction that made it.
@@ -180,7 +182,7 @@ function isPlainJson(value: unknown): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-const AUDITED_TABLES: ReadonlySet<string> = new Set([
+const AUDITED_TABLES: ReadonlySet<string> = new Set<AuditedRecord>([
   // Payables
   'vendor_bills',
   'vendor_payment',

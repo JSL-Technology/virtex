@@ -23,11 +23,15 @@ import { isLocalizedError } from '../../i18n/localized.exception';
 import { ReceivesFile, ReceivesFiles } from './receives-upload.decorator';
 import { FORM_LIMITS, requestCeiling } from './multipart-reader';
 import { registerMultipart } from './multipart-plugin';
-import { InspectedFile, UploadInspector } from './upload-inspector';
+import { InspectedFile, MALWARE_SCAN_UNAVAILABLE, UploadInspector } from './upload-inspector';
 import { UploadInterceptor } from './upload.interceptor';
 import { UPLOAD_POLICIES } from './upload-policy';
 import { UploadsModule } from './uploads.module';
 import { sampleExe, samplePdf } from './testing/sample-files';
+import { MALWARE_SCANNER } from './scanning/malware-scanner';
+import { ClamdScanner } from './scanning/clamd-scanner';
+import { FakeClamd, FakeClamdBehaviour } from './testing/fake-clamd';
+import { pdfCarryingEicar } from './testing/malware-samples';
 
 /** What the routes below answer with: what the handler was handed. */
 const described = (file: InspectedFile) => ({ fileName: file.fileName, kind: file.kind, mimeType: file.mimeType, size: file.size, frozen: Object.isFrozen(file) });
@@ -70,7 +74,10 @@ class DenyGuard implements CanActivate {
   }
 }
 
-/** Answers with the message key and its parameters, which is what the i18n filter renders from. */
+/**
+ * Answers with the message key and its parameters, which is what the i18n filter renders from, and
+ * the code when the error names one of its own (a 5xx's wording is found by it).
+ */
 @Catch(HttpException)
 class KeyFilter implements ExceptionFilter {
   catch(error: HttpException, host: ArgumentsHost): void {
@@ -78,7 +85,11 @@ class KeyFilter implements ExceptionFilter {
       .switchToHttp()
       .getResponse<FastifyReply>()
       .status(error.getStatus())
-      .send(isLocalizedError(error) ? { key: error.messageKey, params: error.params } : { key: error.message, params: {} });
+      .send(
+        isLocalizedError(error)
+          ? { key: error.messageKey, params: error.params, ...(error.code !== error.messageKey ? { code: error.code } : {}) }
+          : { key: error.message, params: {} },
+      );
   }
 }
 
@@ -152,15 +163,18 @@ function send(port: number, path: string, body: { payload: Buffer | string; head
 
 /**
  * The upload path through a real Fastify server: the multipart plugin as `main.ts` registers it,
- * `UploadInterceptor` as `TenancyModule` registers it, a guard in front. Each refusal is asserted
- * with the key a person reads, and with the inspector never having seen the file.
+ * `UploadInterceptor` as `TenancyModule` registers it, a guard in front, and the inspector asking a
+ * clamd over TCP (`FakeClamd`, which speaks its protocol). Each refusal is asserted with the key a
+ * person reads, and with the inspector never having seen the file.
  */
 describe('Uploads over HTTP', () => {
   let app: NestFastifyApplication;
   let port: number;
   let inspect: jest.SpyInstance;
+  let clamd: FakeClamd;
 
   beforeAll(async () => {
+    clamd = await FakeClamd.start();
     const moduleRef = await Test.createTestingModule({
       imports: [UploadsModule],
       controllers: [UploadsTestController],
@@ -169,7 +183,10 @@ describe('Uploads over HTTP', () => {
         { provide: APP_INTERCEPTOR, useClass: UploadInterceptor },
         { provide: APP_FILTER, useClass: KeyFilter },
       ],
-    }).compile();
+    })
+      .overrideProvider(MALWARE_SCANNER)
+      .useValue(new ClamdScanner({ address: clamd.address, scanTimeoutMs: 1_000 }))
+      .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await registerMultipart(app);
     await app.listen(0, '127.0.0.1');
@@ -179,9 +196,13 @@ describe('Uploads over HTTP', () => {
 
   afterAll(async () => {
     await app?.close();
+    await clamd?.stop();
   });
 
-  beforeEach(() => inspect.mockClear());
+  beforeEach(() => {
+    inspect.mockClear();
+    clamd.behaviour = 'scanning';
+  });
 
   const post = (url: string, body: { payload: Buffer | string; headers: Record<string, string> }, headers: Record<string, string> = {}) =>
     send(port, url, body, headers);
@@ -203,6 +224,8 @@ describe('Uploads over HTTP', () => {
       body: { description: '[Borrador] contrato', tags: ['a', 'b'] },
     });
     expect(inspect).toHaveBeenCalledTimes(1);
+    // clamd judged the bytes as they arrived, whatever the file was declared as.
+    expect(clamd.streams.at(-1)?.bytes.equals(samplePdf())).toBe(true);
   });
 
   it('hands a route that takes several files every one of them, inspected', async () => {
@@ -300,6 +323,42 @@ describe('Uploads over HTTP', () => {
     const response = await post('/qa/document', form([{ name: 'file', filename: 'factura.pdf', type: 'application/pdf', data: sampleExe() }]));
     expect(response.status).toBe(415);
     expect(response.json().key).toBe('storage.content_not_allowed');
+  });
+
+  it('refuses a file clamd recognises as malware, naming the file and not what clamd found', async () => {
+    const response = await post('/qa/document', form([{ name: 'file', filename: 'factura.pdf', type: 'application/pdf', data: pdfCarryingEicar() }]));
+    expect(response.status).toBe(422);
+    expect(response.json()).toEqual({ key: 'storage.content_infected', params: { name: 'factura.pdf' } });
+  });
+
+  it('refuses the whole request when one of its files carries malware', async () => {
+    const response = await post(
+      '/qa/support',
+      form([pdfPart('files', 'a.pdf'), { name: 'files', filename: 'b.pdf', type: 'application/pdf', data: pdfCarryingEicar() }]),
+    );
+    expect(response.status).toBe(422);
+    expect(response.json()).toEqual({ key: 'storage.content_infected', params: { name: 'b.pdf' } });
+  });
+
+  it('refuses a file clamd could not judge whole as too large or complex to check, never as malware', async () => {
+    clamd.behaviour = 'file-limit';
+    clamd.maxStreamBytes = 16;
+    const response = await post('/qa/document', form([pdfPart('file', 'catalogo.pdf')]));
+    expect(response.status).toBe(422);
+    expect(response.json()).toEqual({ key: 'storage.content_unscannable', params: { name: 'catalogo.pdf' } });
+  });
+
+  it.each<[string, FakeClamdBehaviour]>([
+    ['does not answer in time', 'silent'],
+    ['drops the connection', 'hang-up'],
+    ['answers something else', 'gibberish'],
+    ['refuses the file’s size', 'size-limit'],
+  ])('answers 503 with the code its wording is found by when clamd %s: nothing is kept', async (_, behaviour) => {
+    clamd.behaviour = behaviour;
+    clamd.maxStreamBytes = 16;
+    const response = await post('/qa/document', form([pdfPart()]));
+    expect(response.status).toBe(503);
+    expect(response.json()).toEqual({ key: 'errors.malware_scan_unavailable', params: {}, code: MALWARE_SCAN_UNAVAILABLE });
   });
 });
 

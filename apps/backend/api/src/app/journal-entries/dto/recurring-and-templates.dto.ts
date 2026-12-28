@@ -16,7 +16,7 @@ import {
   MaxLength,
   ArrayMinSize,
 } from 'class-validator';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 import { Type } from 'class-transformer';
 import { Frequency } from '../entities/recurring-journal-entry.entity';
 import { CreateJournalEntryLineDto } from './create-journal-entry.dto';

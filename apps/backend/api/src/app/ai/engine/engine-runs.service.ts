@@ -3,7 +3,8 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { In, LessThan, MoreThan, Repository } from 'typeorm';
-import { AiModelRun, AiModelRunKind, AiModelRunTrigger } from '../entities/ai-model-run.entity';
+import type { AiRunTrigger, AiRunKind } from '@virtex/shared/types';
+import { AiModelRun } from '../entities/ai-model-run.entity';
 import { ServiceUnavailableError } from '../../i18n/localized.exception';
 
 /** The queue the Python engine (`apps/ai-engine`) consumes. */
@@ -27,7 +28,7 @@ export const RUN_NOT_STARTED = 'not_started: the engine did not pick this run up
 export interface EngineJobData {
   organizationId: string;
   runId: string;
-  kind: AiModelRunKind;
+  kind: AiRunKind;
   params: Record<string, unknown>;
 }
 
@@ -54,14 +55,14 @@ export const CASHFLOW_DEFAULTS = {
   threshold: 0,
 } as const;
 
-const DEFAULTS: Record<AiModelRunKind, Record<string, unknown>> = {
+const DEFAULTS: Record<AiRunKind, Record<string, unknown>> = {
   FORECAST: FORECAST_DEFAULTS,
   ANOMALY: ANOMALY_DEFAULTS,
   CASHFLOW: CASHFLOW_DEFAULTS,
   SCENARIO: CASHFLOW_DEFAULTS,
 };
 
-const JOB_NAMES: Record<AiModelRunKind, string> = {
+const JOB_NAMES: Record<AiRunKind, string> = {
   FORECAST: 'forecast',
   ANOMALY: 'anomalies',
   CASHFLOW: 'cashflow',
@@ -104,8 +105,8 @@ export class EngineRunsService {
 
   async request(
     organizationId: string,
-    kind: AiModelRunKind,
-    trigger: AiModelRunTrigger,
+    kind: AiRunKind,
+    trigger: AiRunTrigger,
     requestedByUserId: string | null,
     extraParams: Record<string, unknown> = {},
   ): Promise<AiModelRun> {
@@ -151,12 +152,12 @@ export class EngineRunsService {
   }
 
   /** The latest run of a kind, with any run that can no longer finish already marked as failed. */
-  async latest(organizationId: string, kind: AiModelRunKind): Promise<AiModelRun | null> {
+  async latest(organizationId: string, kind: AiRunKind): Promise<AiModelRun | null> {
     await this.expireStale(organizationId);
     return this.runs.findOne({ where: { organizationId, kind }, order: { createdAt: 'DESC' } });
   }
 
-  latestSucceeded(organizationId: string, kind: AiModelRunKind): Promise<AiModelRun | null> {
+  latestSucceeded(organizationId: string, kind: AiRunKind): Promise<AiModelRun | null> {
     return this.runs.findOne({
       where: { organizationId, kind, status: 'SUCCEEDED' },
       order: { finishedAt: 'DESC' },
@@ -164,7 +165,7 @@ export class EngineRunsService {
   }
 
   /** Whether a scheduled run of this kind already happened recently enough to skip tonight's. */
-  async ranSince(organizationId: string, kind: AiModelRunKind, since: Date): Promise<boolean> {
+  async ranSince(organizationId: string, kind: AiRunKind, since: Date): Promise<boolean> {
     return (await this.runs.count({ where: { organizationId, kind, createdAt: MoreThan(since) } })) > 0;
   }
 

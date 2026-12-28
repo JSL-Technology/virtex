@@ -1,5 +1,6 @@
 /** The reminder writer's instructions, kept apart so the AI evaluation can load them without the service. */
-import type { MessageTone } from '../invoices/dto/compose-invoice-message.dto';
+
+import type { MessageTone } from '@virtex/shared/types';
 
 /** Stable, so it is served from the prompt cache; everything per-invoice travels as facts. */
 export const REMINDER_SYSTEM =

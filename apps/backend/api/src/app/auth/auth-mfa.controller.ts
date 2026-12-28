@@ -16,6 +16,7 @@ import { ThrottlerGuard, Throttle } from '@nestjs/throttler';
 import { GoogleRecaptchaGuard } from '@nestlab/google-recaptcha';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
+import { ActionType } from '@virtex/shared/types';
 import { AuthService } from './auth.service';
 import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { MfaOrchestratorService } from './services/mfa-orchestrator.service';
@@ -41,7 +42,6 @@ import {
   ConfirmEmailMagicLinkDto,
 } from './dto/auth-payloads.dto';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
 import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-subscription.decorator';
 import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { AllowWithoutMfaEnrolment } from './decorators/allow-without-mfa-enrolment.decorator';

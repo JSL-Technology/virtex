@@ -2,8 +2,7 @@
   titleKey="inventory.movements.title"
   subtitleKey="inventory.movements.subtitle"
   [count]="total()"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
   (reload)="load()"
 >
@@ -13,10 +12,7 @@
       inputId="kardex-product"
       [ngModel]="productFilter()"
       (ngModelChange)="productFilter.set($event || null); applyFilters()"
-      [search]="searchProducts"
-      [resolveWith]="resolveProduct"
-      [displayWith]="productName"
-      [valueWith]="productValue"
+      [source]="productChoices"
       placeholderKey="inventory.movements.all_products"
     />
   </div>
@@ -40,10 +36,7 @@
   </div>
   <vx-date-range listFilters [(from)]="from" [(to)]="to" (rangeChange)="onRangeChange($event)" />
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.movements.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.movements.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inventory.movements.empty_title" descriptionKey="inventory.movements.empty_help" />
 
   <div class="table-container card">
     <table class="data-table" [appSort]="sort">
@@ -56,6 +49,9 @@
           <th appSortHeader="warehouse">{{ 'inventory.common.warehouse' | translate }}</th>
           <th appSortHeader="type">{{ 'inventory.movements.type_label' | translate }}</th>
           <th appSortHeader="reference">{{ 'inventory.movements.reference' | translate }}</th>
+          @if (hasLots()) {
+            <th>{{ 'inventory.lots.lot_or_serial' | translate }}</th>
+          }
           <th appSortHeader="quantity" class="numeric">{{ 'inventory.movements.in' | translate }}</th>
           <th class="numeric">{{ 'inventory.movements.out' | translate }}</th>
           <th appSortHeader="cost" class="numeric">{{ 'inventory.common.unit_cost' | translate }}</th>
@@ -68,7 +64,7 @@
       <tbody>
         @if (showsBalance() && openingBalance() !== null && page() === 1 && chronological()) {
           <tr class="kardex-opening">
-            <td [attr.colspan]="8">{{ 'inventory.movements.opening_balance' | translate }}</td>
+            <td [attr.colspan]="hasLots() ? 9 : 8">{{ 'inventory.movements.opening_balance' | translate }}</td>
             <td class="numeric">{{ openingBalance() | vxNumber: '1.0-6' }}</td>
           </tr>
         }
@@ -83,12 +79,18 @@
             <td>{{ row.warehouseName }}</td>
             <td>{{ typeKey(row.type) | translate }}</td>
             <td>
-              @if (sourceLink(row); as link) {
-                <a class="table-link" [routerLink]="link">{{ row.reference }}</a>
-              } @else {
-                {{ row.reference }}
-              }
+              <a [appRecordLink]="row.sourceType | stockSource: row.sourceId">{{ row.reference }}</a>
             </td>
+            @if (hasLots()) {
+              <td>
+                @if (row.lotId) {
+                  <a class="table-link" [routerLink]="['/inventory/lots', row.lotId]">{{ row.lotCode }}</a>
+                  @if (row.lotExpiryDate) {
+                    <span class="text-tertiary"> · {{ row.lotExpiryDate | vxDate: 'date' }}</span>
+                  }
+                }
+              </td>
+            }
             <td class="numeric">{{ row.quantity > 0 ? (row.quantity | vxNumber: '1.0-6') : '' }}</td>
             <td class="numeric">{{ row.quantity < 0 ? (-row.quantity | vxNumber: '1.0-6') : '' }}</td>
             <td class="numeric">{{ row.unitCost | vxNumber: '1.2-6' }}</td>
@@ -108,7 +110,7 @@
     [pageSize]="limit()"
     [total]="total()"
     [pageSizes]="[50, 100, 250]"
-    [disabled]="loading()"
+    [disabled]="rowsRead.loading()"
     (pageChange)="goToPage($event)"
     (pageSizeChange)="changePageSize($event)"
   />

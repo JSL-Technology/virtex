@@ -1,16 +1,8 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { PurchaseAgreementStatus } from '@virtex/shared/types';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum PurchaseAgreementStatus {
-  DRAFT = 'DRAFT',
-  /** In force: orders can be released against it inside its validity. */
-  ACTIVE = 'ACTIVE',
-  /** Ended early, with a reason; what was released stays. */
-  CLOSED = 'CLOSED',
-  CANCELLED = 'CANCELLED',
-}
 
 /**
  * A purchase agreement, or blanket order (audit 2026-11-07, CMP-15): prices agreed with one

@@ -1,4 +1,6 @@
-import { TaxpayerType } from '../../../markets';
+import { foreignIdentifierOf } from '@virtex/shared/ecf';
+import { countryCodeOf } from '@virtex/shared/formats';
+import { TaxpayerType } from '@virtex/shared/types';
 
 /** The buyer's identifier as a document froze it, with the kind of document it is where known. */
 export interface BuyerIdentity {
@@ -42,7 +44,7 @@ export function dgiiBuyerIdentification(buyer: BuyerIdentity): DgiiBuyerIdentifi
   }
   // As stored: the catalogue's canonical form already removed what is not part of the number. A
   // legacy value keeps its letters and digits, the only characters an identifier is made of.
-  const identifier = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
+  const identifier = foreignIdentifierOf(raw);
   return identifier ? { identificadorExtranjero: identifier } : {};
 }
 
@@ -59,10 +61,8 @@ function isDominican(buyer: BuyerIdentity, raw: string): boolean {
  * (`RAE de Hong Kong (China)`): the element is optional, and a wrong one is worse than none.
  */
 export function dgiiCountryName(code: string | null | undefined): string | null {
-  const iso = (code ?? '').trim().toUpperCase();
-  // ISO 3166-1 leaves AA, QM–QZ, XA–XZ and ZZ to private use (`XX` is the catalogue's own): they
-  // name no country.
-  if (!/^[A-Z]{2}$/.test(iso) || /^(?:AA|Q[M-Z]|X[A-Z]|ZZ)$/.test(iso)) return null;
+  const iso = countryCodeOf(code);
+  if (!iso) return null;
   let name: string | undefined;
   try {
     name = new Intl.DisplayNames(['es'], { type: 'region', fallback: 'none' }).of(iso);

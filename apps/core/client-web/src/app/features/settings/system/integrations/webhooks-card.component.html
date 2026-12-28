@@ -1,6 +1,6 @@
 @if (allowed) {
   <section class="card" id="webhooks" aria-labelledby="webhooks-title" data-testid="webhooks">
-    <div class="card__head integration-bar">
+    <div class="card__head card__head--action">
       <div>
         <h2 id="webhooks-title" class="card__title">{{ 'settings.integrations.webhooks.title' | translate }}</h2>
         <p class="card__subtitle">{{ 'settings.integrations.webhooks.description' | translate }}</p>
@@ -10,12 +10,12 @@
       </button>
     </div>
     <div class="card__body">
-      @if (state() === 'failed') {
+      @if (webhooksRead.error(); as why) {
         <p role="alert">
-          {{ 'common.load_failed' | translate }}
-          <button type="button" class="link-button" (click)="load()">{{ 'common.retry' | translate }}</button>
+          {{ why }}
+          <button type="button" class="text-button" (click)="webhooksRead.load()">{{ 'common.retry' | translate }}</button>
         </p>
-      } @else if (state() === 'ready') {
+      } @else if (webhooksRead.state() === 'ready') {
         <ul class="integration-list">
           @for (webhook of webhooks(); track webhook.id) {
             <li [attr.aria-labelledby]="'webhook-' + webhook.id">
@@ -33,13 +33,13 @@
               </p>
 
               @if (webhook.status === 'DISABLED') {
-                <p class="integration-note" role="note">
+                <p class="banner-warning" role="note">
                   {{ (webhook.disabledReason === 'GONE' ? 'settings.integrations.webhooks.stopped_gone' : 'settings.integrations.webhooks.stopped_unreachable') | translate: { date: (webhook.disabledAt | vxDate: 'dateTime') } }}
                 </p>
               } @else if (webhook.status === 'PAUSED') {
-                <p class="integration-note" role="note">{{ 'settings.integrations.webhooks.paused_note' | translate }}</p>
+                <p class="banner-warning" role="note">{{ 'settings.integrations.webhooks.paused_note' | translate }}</p>
               } @else if (webhook.failingSince) {
-                <p class="integration-note" role="note">{{ 'settings.integrations.webhooks.failing_note' | translate: { date: (webhook.failingSince | vxDate: 'dateTime') } }}</p>
+                <p class="banner-warning" role="note">{{ 'settings.integrations.webhooks.failing_note' | translate: { date: (webhook.failingSince | vxDate: 'dateTime') } }}</p>
               }
 
               <p class="integration-detail">
@@ -60,36 +60,36 @@
               </p>
 
               <div class="integration-actions">
-                <button type="button" class="link-button" [attr.aria-label]="'settings.integrations.webhooks.log_named' | translate: { name: webhook.name }" (click)="reading.set(webhook)">
+                <button type="button" class="text-button" [attr.aria-label]="'settings.integrations.webhooks.log_named' | translate: { name: webhook.name }" (click)="reading.set(webhook)">
                   {{ 'settings.integrations.webhooks.log' | translate }}
                 </button>
                 @if (webhook.status === 'ACTIVE') {
-                  <button type="button" class="link-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.test_named' | translate: { name: webhook.name }" (click)="test(webhook)">
+                  <button type="button" class="text-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.test_named' | translate: { name: webhook.name }" (click)="test(webhook)">
                     {{ 'settings.integrations.webhooks.test' | translate }}
                   </button>
                 }
-                <button type="button" class="link-button" [attr.aria-label]="'settings.integrations.webhooks.edit_named' | translate: { name: webhook.name }" (click)="editing.set({ act: 'edit', webhook })">
+                <button type="button" class="text-button" [attr.aria-label]="'settings.integrations.webhooks.edit_named' | translate: { name: webhook.name }" (click)="editing.set({ act: 'edit', webhook })">
                   {{ 'common.edit' | translate }}
                 </button>
-                <button type="button" class="link-button" [attr.aria-label]="'settings.integrations.webhooks.rotate_named' | translate: { name: webhook.name }" (click)="editing.set({ act: 'rotate', webhook })">
+                <button type="button" class="text-button" [attr.aria-label]="'settings.integrations.webhooks.rotate_named' | translate: { name: webhook.name }" (click)="editing.set({ act: 'rotate', webhook })">
                   {{ 'settings.integrations.webhooks.rotate' | translate }}
                 </button>
                 @if (webhook.status === 'ACTIVE') {
-                  <button type="button" class="link-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.pause_named' | translate: { name: webhook.name }" (click)="pause(webhook)">
+                  <button type="button" class="text-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.pause_named' | translate: { name: webhook.name }" (click)="pause(webhook)">
                     {{ 'settings.integrations.webhooks.pause' | translate }}
                   </button>
                 } @else {
-                  <button type="button" class="link-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.resume_named' | translate: { name: webhook.name }" (click)="resume(webhook)">
+                  <button type="button" class="text-button" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.resume_named' | translate: { name: webhook.name }" (click)="resume(webhook)">
                     {{ 'settings.integrations.webhooks.resume' | translate }}
                   </button>
                 }
-                <button type="button" class="link-danger" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.remove_named' | translate: { name: webhook.name }" (click)="remove(webhook)">
+                <button type="button" class="text-button text-button--danger" [disabled]="busy() === webhook.id" [attr.aria-label]="'settings.integrations.webhooks.remove_named' | translate: { name: webhook.name }" (click)="remove(webhook)">
                   {{ 'common.delete' | translate }}
                 </button>
               </div>
             </li>
           } @empty {
-            <li class="empty">{{ 'settings.integrations.webhooks.none' | translate }}</li>
+            <li class="section-note">{{ 'settings.integrations.webhooks.none' | vxNone }}</li>
           }
         </ul>
       }
@@ -97,7 +97,7 @@
   </section>
 
   @if (editing(); as doing) {
-    <vx-webhook-dialog [act]="doing.act" [webhook]="doing.webhook" (saved)="load()" (dismissed)="editing.set(null)" />
+    <vx-webhook-dialog [act]="doing.act" [webhook]="doing.webhook" (saved)="webhooksRead.load()" (dismissed)="editing.set(null)" />
   }
   @if (reading(); as webhook) {
     <vx-webhook-log-dialog [webhook]="webhook" (dismissed)="closeLog()" />

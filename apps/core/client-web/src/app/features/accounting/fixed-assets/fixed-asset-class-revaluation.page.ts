@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, forkJoin, map } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
+import { forkJoin } from 'rxjs';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -11,9 +11,6 @@ import { VxAmountComponent } from '../../../shared/components/amount';
 import { NotificationService } from '../../../core/services/notification';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { disposalResultAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import {
   ClassMember,
   ClassRevaluationAssessment,
@@ -22,6 +19,7 @@ import {
   FixedAssetEventAssessment,
   FixedAssetsService,
 } from '../data/fixed-assets.service';
+import { Choices } from '../../../shared/choices';
 
 /** One asset's line: its fair value, and what may be revised with it. */
 type MemberLine = FormGroup<{
@@ -51,15 +49,12 @@ type MemberLine = FormGroup<{
     VxAmountComponent,
   ],
   templateUrl: './fixed-asset-class-revaluation.page.html',
-  styleUrls: ['../../../shared/styles/document-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FixedAssetClassRevaluationPage implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly router = inject(Router);
   private readonly assets = inject(FixedAssetsService);
-  private readonly accounts = inject(ChartOfAccountsApiService);
-  private readonly locale = inject(LocaleStore);
   private readonly notifications = inject(NotificationService);
   private readonly organization = inject(ActiveOrganizationService);
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
@@ -90,13 +85,8 @@ export class FixedAssetClassRevaluationPage implements OnInit {
   /** What the preview found, asset by asset, by its id. */
   readonly assessed = computed(() => new Map((this.assessment()?.assets ?? []).map((row) => [row.id, row.assessment])));
 
-  protected readonly searchGainAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'gain')));
-  protected readonly searchLossAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => disposalResultAccounts(list ?? [], 'loss')));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly gainAccounts = inject(Choices).accounts('asset_gain');
+  protected readonly lossAccounts = inject(Choices).accounts('asset_loss');
 
   get lines(): FormArray<MemberLine> {
     return this.form.controls.lines;

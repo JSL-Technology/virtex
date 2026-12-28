@@ -1,4 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
+import { QuoteStatus } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -7,16 +8,6 @@ import { Opportunity } from './opportunity.entity';
 import { QuoteLine } from './quote-line.entity';
 import { Currency } from '../../currencies/entities/currency.entity';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum QuoteStatus {
-  DRAFT = 'DRAFT',
-  SENT = 'SENT',
-  ACCEPTED = 'ACCEPTED',
-  REJECTED = 'REJECTED',
-  INVOICED = 'INVOICED',
-  /** Withdrawn before the customer answered. Kept, numbered, never deleted. */
-  CANCELLED = 'CANCELLED',
-}
 
 // The number is unique per tenant, like every other document number. It was unique across the
 // whole platform, so two companies could not both have a «COT-2026-000001».

@@ -1,45 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { LocaleStore } from '@virtex/shared/ui-i18n';
-
-/**
- * Every ISO 3166-1 alpha-2 country code.
- *
- * Codes only, no names: a country's name in the reader's language is something the platform
- * already knows through `Intl.DisplayNames`, and a hand-maintained list of names in three
- * languages would be 750 strings that go stale the next time a country renames itself.
- *
- * Data, not translation — which is why it lives here and not in the catalogue.
- */
-export const ISO_COUNTRY_CODES: readonly string[] = Object.freeze([
-  'AD','AE','AF','AG','AI','AL','AM','AO','AQ','AR','AS','AT','AU','AW','AX','AZ',
-  'BA','BB','BD','BE','BF','BG','BH','BI','BJ','BL','BM','BN','BO','BQ','BR','BS','BT','BV','BW','BY','BZ',
-  'CA','CC','CD','CF','CG','CH','CI','CK','CL','CM','CN','CO','CR','CU','CV','CW','CX','CY','CZ',
-  'DE','DJ','DK','DM','DO','DZ',
-  'EC','EE','EG','EH','ER','ES','ET',
-  'FI','FJ','FK','FM','FO','FR',
-  'GA','GB','GD','GE','GF','GG','GH','GI','GL','GM','GN','GP','GQ','GR','GS','GT','GU','GW','GY',
-  'HK','HM','HN','HR','HT','HU',
-  'ID','IE','IL','IM','IN','IO','IQ','IR','IS','IT',
-  'JE','JM','JO','JP',
-  'KE','KG','KH','KI','KM','KN','KP','KR','KW','KY','KZ',
-  'LA','LB','LC','LI','LK','LR','LS','LT','LU','LV','LY',
-  'MA','MC','MD','ME','MF','MG','MH','MK','ML','MM','MN','MO','MP','MQ','MR','MS','MT','MU','MV','MW','MX','MY','MZ',
-  'NA','NC','NE','NF','NG','NI','NL','NO','NP','NR','NU','NZ',
-  'OM',
-  'PA','PE','PF','PG','PH','PK','PL','PM','PN','PR','PS','PT','PW','PY',
-  'QA',
-  'RE','RO','RS','RU','RW',
-  'SA','SB','SC','SD','SE','SG','SH','SI','SJ','SK','SL','SM','SN','SO','SR','SS','ST','SV','SX','SY','SZ',
-  'TC','TD','TF','TG','TH','TJ','TK','TL','TM','TN','TO','TR','TT','TV','TW','TZ',
-  'UA','UG','UM','US','UY','UZ',
-  'VA','VC','VE','VG','VI','VN','VU',
-  'WF','WS',
-  'YE','YT',
-  'ZA','ZM','ZW',
-]);
-
-/** The only thing `Intl.DisplayNames` accepts here: it throws at anything else. */
-const ISO_CODE = /^[a-z]{2}$/i;
+import { ISO_COUNTRY_CODES } from '@virtex/shared/formats';
+import { placeName, regionNames, type Place } from '@virtex/shared/types';
+import { FormatService, LocaleStore } from '@virtex/shared/ui-i18n';
 
 /** A country as a picker shows it: the stored code, and the name the reader sees. */
 export interface CountryOption {
@@ -69,46 +31,34 @@ export interface CountryOption {
 @Injectable({ providedIn: 'root' })
 export class CountryNamesService {
   private readonly store = inject(LocaleStore);
+  private readonly format = inject(FormatService);
 
   /**
    * Every country, named in the reader's language, sorted as that language sorts.
    *
-   * Sorted with `Intl.Collator` rather than `localeCompare` defaults so that, for example, Spanish
-   * puts "Ãlbania" where a Spanish reader looks for it.
+   * Sorted by the one comparison the product has (`FormatService.comparator`), so «Åland» is where
+   * a reader of that language looks for it.
    */
   readonly options = computed<CountryOption[]>(() => {
-    const locale = this.store.locale();
     const display = this.display();
-    const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+    const byName = this.format.comparator();
 
     return ISO_COUNTRY_CODES.map((code) => ({ code, name: display(code) })).sort((a, b) =>
-      collator.compare(a.name, b.name),
+      byName(a.name, b.name),
     );
   });
 
   /** Made once per language: a list names a country in every row, at every change on screen. */
-  private readonly display = computed(() => this.displayNames(this.store.locale()));
+  private readonly display = computed(() => regionNames(this.store.locale()));
 
   /** One country's name, for showing a stored code outside a picker. What is not a code is shown as it is. */
   nameOf(code: string | null | undefined): string {
     if (!code) return '';
-    return ISO_CODE.test(code) ? this.display()(code.toUpperCase()) : code;
+    return this.display()(code);
   }
 
-  /**
-   * `Intl.DisplayNames` where it exists, the bare code where it does not.
-   *
-   * Every browser the product supports has it; the fallback is for a server-side render or a test
-   * environment with a trimmed ICU, where showing `ES` is honest and throwing is not.
-   */
-  private displayNames(locale: string): (code: string) => string {
-    const DisplayNames = (Intl as { DisplayNames?: typeof Intl.DisplayNames }).DisplayNames;
-    if (!DisplayNames) return (code) => code;
-    try {
-      const names = new DisplayNames([locale], { type: 'region' });
-      return (code) => names.of(code) ?? code;
-    } catch {
-      return (code) => code;
-    }
+  /** «Madrid, España», for a record that keeps where something happened. */
+  placeOf(place: Partial<Place>): string {
+    return placeName(place, this.display());
   }
 }

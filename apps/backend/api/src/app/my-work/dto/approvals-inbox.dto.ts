@@ -1,12 +1,11 @@
-import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class DecisionParamsDto {
   @IsString()
   @Matches(/^[a-z][a-z_]{1,48}$/)
   source: string;
 
-  @IsString()
-  @Matches(/^[0-9a-f-]{36}$/i)
+  @IsUUID()
   id: string;
 }
 

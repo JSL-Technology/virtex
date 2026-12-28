@@ -34,6 +34,7 @@ describe('DGII IR-3 — conciliación de retenciones de asalariados', () => {
     payslips: async () => payslips,
     employeeEvents: async () => [],
     withholdingsSuffered: async () => [],
+    generalTaxRate: async () => 0.18,
   });
 
   it('is a monthly, untracked draft that needs the payroll permission', () => {

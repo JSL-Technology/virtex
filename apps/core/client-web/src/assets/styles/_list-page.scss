@@ -22,14 +22,19 @@
 
   .data-table {
     @include ds.data-table;
+
+    //  Lo que ya no rige sigue en la lista, porque explica documentos pasados, y se lee apagado: con
+    //  el color de texto terciario y no con `opacity`, que lo dejaba a 3.4:1, donde ya no se lee.
+    tr:is(.is-retired, .voided) td { color: var(--content-tertiary); }
+    tr.voided :is(td, a) { text-decoration: line-through; }
+    tr.voided .actions-column { text-decoration: none; }
   }
 
-  //  Columna de acciones: estrecha, sin envolver, y alineada a la derecha
-  //  porque es donde termina la lectura de la fila.
-  .actions-column {
-    width: 1%;
-    white-space: nowrap;
-    text-align: right;
+  //  Filas de varias líneas —un campo y su aviso, un cambio y su autor—: arriba, para que se lean
+  //  por la primera, y cada nota en su propio renglón.
+  .data-table--stacked {
+    td { vertical-align: top; }
+    small { display: block; }
   }
 
   .table-link {
@@ -37,15 +42,19 @@
     display: inline-flex;
     align-items: center;
     min-height: 24px;
-    color: var(--accent-solid);
+    color: var(--accent-text);
     text-decoration: none;
 
     &:hover { text-decoration: underline; }
     @include ds.focus-ring(2px);
   }
 
-  .text-right { text-align: right; }
-  .text-center { text-align: center; }
+  //  Lo que hay que saber de una lista o de un apartado, dicho en una frase bajo su título.
+  .section-note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--content-secondary);
+  }
 
   //  Paginador. Estaba escrito palabra por palabra en dos hojas y a punto de
   //  estarlo en una tercera; la lista acotada es una propiedad del gesto, no de
@@ -68,6 +77,48 @@
     @include ds.button-secondary('sm');
   }
 
+  //  Filtros en la barra del armazón: el rótulo delante de su control.
+  .doc-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    //  Ninguno pasa del ancho de la ventana: un desplegable mide lo que su opción más larga.
+    max-width: 100%;
+
+    label:where(:not(.vx-control *)),
+    > span {
+      font-size: var(--text-sm);
+      color: var(--content-secondary);
+      white-space: nowrap;
+    }
+
+    select:where(:not(.vx-control *)),
+    input:where(:not([type='checkbox'], [type='radio'], .vx-control *)) {
+      @include ds.input-base;
+      height: var(--control-height-md);
+      width: auto;
+      min-width: 0;
+      max-width: 20rem;
+    }
+
+    //  En un teléfono cada filtro es una fila, con su rótulo encima: al lado no caben los dos.
+    @include ds.bp-down('md') {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-1);
+      width: 100%;
+
+      select:where(:not(.vx-control *)),
+      input:where(:not([type='checkbox'], [type='radio'], .vx-control *)) { width: 100%; max-width: none; }
+    }
+  }
+
+  //  El que busca —proveedor, cliente— necesita sitio para lo que encuentra, y no más del que hay.
+  .doc-filter--wide vx-select { display: block; min-width: min(16rem, 100%); }
+
+  //  La página siguiente de una lista que se lee por páginas, bajo la tabla.
+  .doc-more { align-self: center; margin-top: var(--space-4); }
+
   //  Alta en línea (`listCreate`): una fila de campos con su etiqueta encima y
   //  los botones al final. Cada página la dejaba sin estilo —almacén, unidades
   //  de medida, monedas— y se veía como etiquetas pegadas y campos apilados a
@@ -82,17 +133,14 @@
     margin-bottom: var(--space-4);
 
     > .field {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
       flex: 1 1 12rem;
-      min-width: 0;
 
-      > span { @include ds.field-label; }
       &.field--wide { flex-basis: 100%; }
-
-      input, select, textarea { @include ds.input-base; width: 100%; }
+      &.field--short { flex: 0 1 8rem; }
     }
+
+    //  Editada en su fila de la tabla: el marco ya es la tabla.
+    td > & { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 
     // A group that takes a row of its own — the name in other languages, under the fields.
     > .inline-row__wide { flex: 1 1 100%; min-width: 0; }

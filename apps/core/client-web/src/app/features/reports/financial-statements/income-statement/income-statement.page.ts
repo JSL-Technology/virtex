@@ -16,6 +16,7 @@ import { ACCOUNTING_PRESETS, DateRangeValue, VxDateRangeComponent, completeRange
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
 import { NotificationService } from '../../../../core/services/notification';
+import { PageShellComponent } from '../../../../shared/components/gestures';
 
 /**
  * The income statement.
@@ -31,7 +32,7 @@ import { NotificationService } from '../../../../core/services/notification';
 @Component({
   selector: 'app-income-statement-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDimensionFilterComponent, VxDateRangeComponent],
+  imports: [PageShellComponent, VxExportLanguageComponent, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDimensionFilterComponent, VxDateRangeComponent],
   templateUrl: './income-statement.page.html',
   styleUrls: ['../balance-sheet/balance-sheet.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

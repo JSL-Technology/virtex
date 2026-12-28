@@ -1,12 +1,13 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PartialType } from '@nestjs/swagger';
+import { IsShortCode, IsAlphanumericOrBlank } from '../../common/validators/formats';
 
 export class CreateBranchDto {
   /** Uppercase letters, digits and dashes: it is printed on documents and typed into filters. */
   @IsString()
   @MinLength(1, { message: 'validation.constraints.min_length|{"min":1}' })
   @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
-  @Matches(/^[A-Za-z0-9][A-Za-z0-9-]*$/, { message: 'organizations.branches.code_format' })
+  @IsShortCode({ message: 'organizations.branches.code_format' })
   code: string;
 
   @IsString()
@@ -30,11 +31,11 @@ export class CreateBranchDto {
   phone?: string;
 
   @IsString() @IsOptional() @MaxLength(10, { message: 'validation.constraints.max_length|{"max":10}' })
-  @Matches(/^[0-9A-Za-z]*$/, { message: 'organizations.branches.fiscal_code_format' })
+  @IsAlphanumericOrBlank({ message: 'organizations.branches.fiscal_code_format' })
   fiscalEstablishmentCode?: string;
 
   @IsString() @IsOptional() @MaxLength(10, { message: 'validation.constraints.max_length|{"max":10}' })
-  @Matches(/^[0-9A-Za-z]*$/, { message: 'organizations.branches.fiscal_code_format' })
+  @IsAlphanumericOrBlank({ message: 'organizations.branches.fiscal_code_format' })
   emissionPointCode?: string;
 
   @ValidateIf((_, value) => value !== null)

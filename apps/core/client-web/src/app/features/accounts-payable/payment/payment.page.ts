@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
-import { LucideAngularModule, ChevronLeft } from 'lucide-angular';
+import { LucideAngularModule } from 'lucide-angular';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
@@ -17,7 +17,11 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SELECT } from '../../../shared/components/select';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { StepUpShown } from '../../../core/services/step-up-actions';
 import { roundTyped } from '@virtex/shared/money';
+import { isOwedBill } from '@virtex/shared/types';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Paying supplier invoices.
@@ -36,7 +40,7 @@ import { roundTyped } from '@virtex/shared/money';
 @Component({
   selector: 'app-vendor-payment-page',
   standalone: true,
-  imports: [VxNumberInputDirective, 
+  imports: [NonePipe, VxNumberInputDirective, 
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -62,7 +66,17 @@ export class VendorPaymentPage implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   form!: FormGroup;
-  readonly bankAccounts = signal<BankAccount[]>([]);
+  protected readonly bankAccountsRead = refreshable(() => this.treasury.listBankAccounts(), {
+    answered: (accounts) => {
+      const first = accounts.find((account) => account.isActive);
+      if (first) {
+        this.form.patchValue({ bankAccountId: first.id });
+        this.selectedBankAccountId.set(first.id);
+      }
+      this.preselectBill();
+    },
+  });
+  readonly bankAccounts = computed<BankAccount[]>(() => this.bankAccountsRead.value() ?? []);
 
   /** «BHD Corriente (DOP)»: la moneda importa tanto como el nombre para elegir una cuenta. */
   protected readonly bankAccountLabel = (account: BankAccount): string =>
@@ -78,8 +92,10 @@ export class VendorPaymentPage implements OnInit {
    */
   readonly selectedBankAccountId = signal<string>('');
   private readonly format = inject(FormatService);
-  readonly bills = signal<VendorBill[]>([]);
-  readonly baseCurrency = signal<string | null>(null);
+  protected readonly billsRead = refreshable(() => this.payables.getVendorBills(), { answered: () => this.preselectBill() });
+  readonly bills = computed<VendorBill[]>(() => this.billsRead.value() ?? []);
+  protected readonly baseCurrencyRead = refreshable(() => this.treasury.cashPosition());
+  readonly baseCurrency = computed<string | null>(() => this.baseCurrencyRead.value()?.baseCurrency ?? null);
   readonly saving = signal(false);
 
   readonly activeBankAccounts = computed(() =>
@@ -100,8 +116,7 @@ export class VendorPaymentPage implements OnInit {
     const base = this.baseCurrency();
     return this.bills().filter(
       (bill) =>
-        (bill.status === 'OPEN' || bill.status === 'PARTIALLY_PAID') &&
-        bill.balance > 0 &&
+        isOwedBill(bill) &&
         (bill.currencyCode === account.currencyCode || account.currencyCode === base),
     );
   });
@@ -110,7 +125,7 @@ export class VendorPaymentPage implements OnInit {
 
   private readonly dialog = inject(DialogService);
   /** Each account's balance, to warn before a payment overdraws it (QA M-07). */
-  private readonly positions = signal<CashPositionRow[]>([]);
+  private readonly positions = computed<CashPositionRow[]>(() => this.baseCurrencyRead.value()?.accounts ?? []);
   private readonly selectedAccountId = signal<string | null>(null);
 
   /**
@@ -140,32 +155,9 @@ export class VendorPaymentPage implements OnInit {
       lines: this.fb.array([]),
     });
 
-    this.treasury.listBankAccounts().subscribe({
-      next: (accounts) => {
-        this.bankAccounts.set(accounts);
-        const first = accounts.find((account) => account.isActive);
-        if (first) {
-          this.form.patchValue({ bankAccountId: first.id });
-          this.selectedBankAccountId.set(first.id);
-        }
-        this.preselectBill();
-      },
-      error: () => this.bankAccounts.set([]),
-    });
-    this.payables.getVendorBills().subscribe({
-      next: (bills) => {
-        this.bills.set(bills);
-        this.preselectBill();
-      },
-      error: () => this.bills.set([]),
-    });
-    this.treasury.cashPosition().subscribe({
-      next: (position) => {
-        this.baseCurrency.set(position.baseCurrency);
-        this.positions.set(position.accounts);
-      },
-      error: () => this.baseCurrency.set(null),
-    });
+    this.bankAccountsRead.load();
+    this.billsRead.load();
+    this.baseCurrencyRead.load();
 
     this.form.valueChanges.subscribe(() => this.recomputeTotals());
   }
@@ -257,6 +249,17 @@ export class VendorPaymentPage implements OnInit {
     });
   }
 
+  /** What the password will be asked for: how much leaves, from which account and to whom. */
+  private whatIsPaid(): StepUpShown<'pay_suppliers'> {
+    const account = this.bankAccounts().find((candidate) => candidate.id === this.form.get('bankAccountId')?.value);
+    const vendors = (this.lines.getRawValue() as { vendorName: string }[]).map((line) => line.vendorName);
+    return {
+      amount: this.format.money(this.totals().cash, account?.currencyCode ?? null),
+      from_account: account?.name,
+      supplier: [...new Set(vendors)].filter(Boolean).join(', '),
+    };
+  }
+
   readonly problems = signal<DraftProblem[]>([]);
 
   cancel(): void {
@@ -271,7 +274,7 @@ export class VendorPaymentPage implements OnInit {
     const billId = this.billId();
     if (this.preselected || !billId || this.bankAccounts().length === 0 || this.bills().length === 0) return;
     const bill = this.bills().find((candidate) => candidate.id === billId);
-    if (!bill || bill.balance <= 0 || (bill.status !== 'OPEN' && bill.status !== 'PARTIALLY_PAID')) return;
+    if (!bill || !isOwedBill(bill)) return;
     const active = this.activeBankAccounts();
     const account =
       active.find((candidate) => candidate.currencyCode === bill.currencyCode) ??
@@ -338,7 +341,7 @@ export class VendorPaymentPage implements OnInit {
           incomeTaxWithheld: Number(line['incomeTaxWithheld']) || 0,
           discount: Number(line['discount']) || 0,
         })),
-      })
+      }, this.whatIsPaid())
       .subscribe({
         next: (batch) => {
           this.saving.set(false);

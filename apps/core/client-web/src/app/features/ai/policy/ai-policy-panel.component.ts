@@ -10,6 +10,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { SettingsShellService } from '../../settings/shell/settings-shell.service';
 import { AiPolicy, AiPolicyChange, AiPolicyService } from './ai-policy.service';
 import { roundTyped } from '@virtex/shared/money';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Admin › AI › What the company allows: whether anything is sent to a model provider, feature by
@@ -36,7 +37,8 @@ export class AiPolicyPanelComponent implements OnInit {
   private readonly shell = inject(SettingsShellService, { optional: true });
   protected readonly k = composeKey;
 
-  readonly policy = signal<AiPolicy | null>(null);
+  protected readonly policyRead = refreshable(() => this.api.get());
+  readonly policy = computed<AiPolicy | null>(() => this.policyRead.value() ?? null);
   readonly saving = signal(false);
   readonly canManage = computed(() => this.auth.hasPermissions(['ai_settings:manage']));
 
@@ -49,11 +51,7 @@ export class AiPolicyPanelComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.canManage()) this.shell?.autosaves.set(true);
-    this.load();
-  }
-
-  private load(): void {
-    this.api.get().subscribe({ next: (policy) => this.policy.set(policy), error: () => this.policy.set(null) });
+    this.policyRead.load();
   }
 
   featureEnabled(feature: string): boolean {
@@ -108,7 +106,7 @@ export class AiPolicyPanelComponent implements OnInit {
     this.saving.set(true);
     this.api.update(change).subscribe({
       next: (policy) => {
-        this.policy.set(policy);
+        this.policyRead.set(policy);
         this.saving.set(false);
         this.shell?.markAutosaved();
       },
@@ -116,7 +114,7 @@ export class AiPolicyPanelComponent implements OnInit {
         this.saving.set(false);
         this.notifications.showHttpError(error, 'ai.policy.save_failed');
         // Reload so the screen shows what is actually in effect, not the refused change.
-        this.load();
+        this.policyRead.load();
       },
     });
   }

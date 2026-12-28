@@ -1,5 +1,5 @@
 import { VxEmptyStateComponent } from '../../../../shared/components/feedback/empty-state.component';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
@@ -11,8 +11,10 @@ import {
 } from '../../../../core/services/sso-admin.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * Per-organization enterprise SSO settings: manage verified email domains and OIDC identity
@@ -32,15 +34,19 @@ export class SsoSettingsPage implements OnInit {
   /** Sortable by its headers (QA B-01). */
   readonly domainsTable = sortable(() => this.domains());
   /** Turns the API's error contract (`code`, `messageKey`, `params`) into the reader's sentence. */
+  private readonly consequences = inject(ConsequencesService);
   private readonly errorText = inject(NotificationService);
   private readonly translate = inject(TranslateService);
   private readonly api = inject(SsoAdminService);
   private readonly fb = inject(FormBuilder);
 
-  domains = signal<SsoDomain[]>([]);
-  providers = signal<SsoIdentityProvider[]>([]);
-  loading = signal(false);
-  error = signal<string | null>(null);
+  private readonly domainsRead = refreshable(() => this.api.listDomains(), { failed: 'settings.sso.domains_load_failed' });
+  private readonly providersRead = refreshable(() => this.api.listProviders(), { failed: 'settings.sso.providers_load_failed' });
+  readonly domains = computed<SsoDomain[]>(() => this.domainsRead.value() ?? []);
+  readonly providers = computed<SsoIdentityProvider[]>(() => this.providersRead.value() ?? []);
+  /** What an action was answered. */
+  private readonly refused = signal<string | null>(null);
+  readonly error = computed(() => this.refused() ?? this.domainsRead.error() ?? this.providersRead.error());
   notice = signal<string | null>(null);
 
   // Inline editing: the id of the provider currently being edited, or 'new', or null.
@@ -64,22 +70,8 @@ export class SsoSettingsPage implements OnInit {
   }
 
   refresh(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.listDomains().subscribe({
-      next: (d) => this.domains.set(d),
-      error: () => this.error.set('No se pudieron cargar los dominios.'),
-    });
-    this.api.listProviders().subscribe({
-      next: (p) => {
-        this.providers.set(p);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set('No se pudieron cargar los proveedores.');
-        this.loading.set(false);
-      },
-    });
+    this.domainsRead.load();
+    this.providersRead.load();
   }
 
   // --- Domains ---
@@ -90,35 +82,37 @@ export class SsoSettingsPage implements OnInit {
     this.api.addDomain(this.domainForm.value.domain).subscribe({
       next: () => {
         this.domainForm.reset();
-        this.notice.set('Dominio agregado. Publica el registro DNS TXT y verifícalo.');
+        this.tell('settings.sso.domain_added');
         this.refresh();
       },
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.add_domain')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.add_domain')),
     });
   }
 
   verifyDomain(d: SsoDomain): void {
     this.clearMessages();
-    this.api.verifyDomain(d.id).subscribe({
+    this.api.verifyDomain(d).subscribe({
       next: () => {
-        this.notice.set(`Dominio ${d.domain} verificado.`);
+        this.tell('settings.sso.domain_verified_notice', { domain: d.domain });
         this.refresh();
       },
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.verify_domain')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.verify_domain')),
     });
   }
 
-  deleteDomain(d: SsoDomain): void {
+  async deleteDomain(d: SsoDomain): Promise<void> {
+    const consent = await this.consequences.ask('delete_sso_domain', { domain: d.domain });
+    if (!consent) return;
     this.clearMessages();
-    this.api.deleteDomain(d.id).subscribe({
+    this.api.deleteDomain(d, consent).subscribe({
       next: () => this.refresh(),
-      error: () => this.error.set('No se pudo eliminar el dominio.'),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'settings.sso.domain_delete_failed')),
     });
   }
 
   copy(value: string): void {
     navigator.clipboard?.writeText(value).then(
-      () => this.notice.set('Copiado al portapapeles.'),
+      () => this.tell('settings.sso.copied'),
       () => undefined,
     );
   }
@@ -170,42 +164,44 @@ export class SsoSettingsPage implements OnInit {
 
     if (editing === 'new') {
       if (!raw.clientSecret) {
-        this.error.set('El client secret es obligatorio al crear un proveedor.');
+        this.refused.set(this.translate.instant('settings.sso.client_secret_required'));
         return;
       }
       this.api.createProvider(base).subscribe({
         next: () => {
           this.editingProviderId.set(null);
-          this.notice.set('Proveedor creado. Verifica un dominio y actívalo.');
+          this.tell('settings.sso.provider_created');
           this.refresh();
         },
-        error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.create_sso_provider')),
+        error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.create_sso_provider')),
       });
     } else {
-      this.api.updateProvider(editing, base).subscribe({
+      this.api.updateProvider(editing, base, base.name).subscribe({
         next: () => {
           this.editingProviderId.set(null);
-          this.notice.set('Proveedor actualizado.');
+          this.tell('settings.sso.provider_updated');
           this.refresh();
         },
-        error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.update_sso_provider')),
+        error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.update_sso_provider')),
       });
     }
   }
 
   toggleEnabled(p: SsoIdentityProvider): void {
     this.clearMessages();
-    this.api.updateProvider(p.id, { enabled: !p.enabled }).subscribe({
+    this.api.updateProvider(p.id, { enabled: !p.enabled }, p.name).subscribe({
       next: () => this.refresh(),
-      error: (e) => this.error.set(this.errorText.httpErrorMessage(e, 'errors.change_status')),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'errors.change_status')),
     });
   }
 
-  deleteProvider(p: SsoIdentityProvider): void {
+  async deleteProvider(p: SsoIdentityProvider): Promise<void> {
+    const consent = await this.consequences.ask('delete_identity_provider', { name: p.name });
+    if (!consent) return;
     this.clearMessages();
-    this.api.deleteProvider(p.id).subscribe({
+    this.api.deleteProvider(p, consent).subscribe({
       next: () => this.refresh(),
-      error: () => this.error.set('No se pudo eliminar el proveedor.'),
+      error: (e) => this.refused.set(this.errorText.httpErrorMessage(e, 'settings.sso.provider_delete_failed')),
     });
   }
 
@@ -213,8 +209,12 @@ export class SsoSettingsPage implements OnInit {
     return this.domains().some((d) => d.verified);
   }
 
+  private tell(key: string, params?: Record<string, unknown>): void {
+    this.notice.set(this.translate.instant(key, params));
+  }
+
   private clearMessages(): void {
-    this.error.set(null);
+    this.refused.set(null);
     this.notice.set(null);
   }
 }

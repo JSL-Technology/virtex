@@ -3,14 +3,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { AiGatewayService } from './ai-gateway.service';
 import { costMicroUsd } from './ai-models';
 import { SaasResource } from '../../saas/contracts/entitlements.contract';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
-const settings: Record<string, unknown> = {
+const settings: Variables = {
   ANTHROPIC_API_KEY: 'sk-test',
-  AI_ENABLED: true,
+  AI_ENABLED: 'true',
   AI_MODEL_VISION: 'claude-opus-5-5',
   AI_MODEL_NARRATIVE: 'claude-opus-5-5',
   AI_MODEL_DEEP_ANALYSIS: 'claude-fable-5-1',
-  AI_REQUEST_TIMEOUT_MS: 30_000,
+  AI_REQUEST_TIMEOUT_MS: '30000',
 };
 
 const message = (overrides: Partial<Record<string, unknown>> = {}) => ({
@@ -22,7 +23,7 @@ const message = (overrides: Partial<Record<string, unknown>> = {}) => ({
   ...overrides,
 });
 
-function build(config: Record<string, unknown> = settings) {
+function build(config: Variables = settings) {
   const saved: Array<Record<string, unknown>> = [];
   const requests = {
     create: jest.fn((row) => row),
@@ -34,7 +35,7 @@ function build(config: Record<string, unknown> = settings) {
   const entitlements = { consume: jest.fn().mockResolvedValue(undefined), checkFeature: jest.fn() };
   const policy = { assertCallAllowed: jest.fn().mockResolvedValue(undefined), afterCall: jest.fn().mockResolvedValue(undefined) };
   const service = new AiGatewayService(
-    { get: (key: string) => config[key] } as never,
+    environmentWith(config),
     entitlements as never,
     requests as never,
     fakeTenantDataSource(),

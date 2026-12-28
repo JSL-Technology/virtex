@@ -1,3 +1,5 @@
+import type { ForcedSignOutCause } from '@virtex/shared/types';
+
 /**
  * The session-termination surface UsersService needs when deactivating a user.
  *
@@ -8,6 +10,6 @@
  * UserCacheModule (already a leaf) or directly.
  */
 export abstract class SessionInvalidatorPort {
-  /** Terminate every active session for a user immediately. */
-  abstract terminateAllSessions(userId: string): Promise<void>;
+  /** Terminate every active session for a user immediately. With a `cause`, their open windows say it. */
+  abstract terminateAllSessions(userId: string, cause?: ForcedSignOutCause): Promise<void>;
 }

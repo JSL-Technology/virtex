@@ -1,5 +1,5 @@
 <vx-dialog size="md" [titleKey]="title()" [busy]="busy()" [closeOnScrim]="!secret()" [closeOnEscape]="!secret()" [hideCloseButton]="!!secret()" (dismissed)="dismissed.emit()">
-  <div class="integration-dialog">
+  <div class="form-body">
     @if (secret(); as issued) {
       <vx-issued-secret inputId="webhook-secret" labelKey="settings.integrations.webhooks.secret" noteKey="settings.integrations.webhooks.once" [value]="issued" />
       <p class="hint-message">{{ 'settings.integrations.webhooks.how_to_verify' | translate }}</p>
@@ -52,11 +52,11 @@
         </p>
       </div>
 
-      <fieldset class="integration-choices" [attr.aria-describedby]="checked() && !chosen().length ? 'webhook-events-error' : null">
+      <fieldset class="choice-list" [attr.aria-describedby]="checked() && !chosen().length ? 'webhook-events-error' : null">
         <legend>{{ 'settings.integrations.webhooks.tell_of' | translate }} *</legend>
         @for (event of events; track event.type) {
           <!-- One the person may not see can be taken away, never added. -->
-          <label [class.is-unavailable]="!event.held">
+          <label>
             <input type="checkbox" [value]="event.type" [disabled]="!event.held && !chosen().includes(event.type)" [checked]="chosen().includes(event.type)" (change)="toggle(event.type)" />
             <span>
               {{ eventLabels[event.type] | translate }} <code>{{ event.type }}</code>

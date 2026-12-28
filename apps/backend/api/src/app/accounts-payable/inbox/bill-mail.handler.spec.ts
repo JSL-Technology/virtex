@@ -2,8 +2,11 @@ import sharp from 'sharp';
 import { BillMailHandler, draftFrom, reviewReasons } from './bill-mail.handler';
 import { BillCaptureSuggestion, SupplierDocument } from '../bill-capture.service';
 import { InboundMailAttachment, InboundMailHandlerRegistry, InboundMailMessage } from '../../contracts/inbound-mail/inbound-mail.contract';
-import { UploadInspector } from '../../common/uploads/upload-inspector';
+import { MALWARE_SCAN_UNAVAILABLE, UploadInspector } from '../../common/uploads/upload-inspector';
+import type { MalwareScanner } from '../../common/uploads/scanning/malware-scanner';
 import { brokenPng, sampleHeic, sampleJpeg, samplePdf } from '../../common/uploads/testing/sample-files';
+import { ScriptedScanner, notScanning, unavailableScanner } from '../../common/uploads/testing/scanners';
+import { pdfCarryingEicar } from '../../common/uploads/testing/malware-samples';
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 
 /** The electronic document a supplier mails: what it states needs no model to be read. */
@@ -60,7 +63,7 @@ const message: InboundMailMessage = {
 function build(
   read: BillCaptureSuggestion,
   poRows: unknown[] = [],
-  { inPlan = true, available = true, electronic = read }: { inPlan?: boolean; available?: boolean; electronic?: BillCaptureSuggestion } = {},
+  { inPlan = true, available = true, electronic = read, scanner = notScanning() }: { inPlan?: boolean; available?: boolean; electronic?: BillCaptureSuggestion; scanner?: MalwareScanner } = {},
 ) {
   const dataSource = fakeTenantDataSource();
   (dataSource as unknown as { query: unknown }).query = jest.fn(async () => poRows);
@@ -77,7 +80,7 @@ function build(
     bills as never,
     { checkFeature: async () => inPlan } as never,
     { available: () => available } as never,
-    new UploadInspector(),
+    new UploadInspector(scanner),
     dataSource,
   );
   return { handler, capture, bills };
@@ -93,7 +96,7 @@ describe('BillMailHandler', () => {
     ]);
     const outcome = await handler.handle(message);
     expect(capture.capture).toHaveBeenCalledWith('org-1', null, expect.objectContaining({ fileName: 'f.pdf' }), { kind: 'mail', inboundMessageId: 'msg-1' });
-    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }] });
+    expect(outcome).toEqual({ status: 'PROCESSED', records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123' }] });
     const [dto, , actor] = bills.create.mock.calls[0] as unknown as [Record<string, unknown>, string, unknown];
     expect(dto).toMatchObject({ vendorId: 'sup-1', purchaseOrderId: 'po-1', dueDate: '2026-10-05', attachmentIds: ['att-1'] });
     expect((dto['lines'] as Array<Record<string, unknown>>)[0]).toMatchObject({ productId: 'cement', purchaseOrderLineId: 'pol-1' });
@@ -139,7 +142,7 @@ describe('BillMailHandler', () => {
     // The bill read is a draft; the two it could not read keep the message in front of a person.
     expect(outcome).toEqual({
       status: 'NEEDS_REVIEW',
-      records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }],
+      records: [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123' }],
       review: {
         bills: [],
         unread: [
@@ -160,6 +163,29 @@ describe('BillMailHandler', () => {
       records: [],
       review: { unread: [{ attachmentId: 'h', fileName: 'IMG_0001.heic', reason: 'not_allowed' }] },
     });
+  });
+
+  it('never reads an attachment the scanner recognises as malware, and names it with why', async () => {
+    // Judged again when the message is read: signatures published since it arrived count too.
+    const scanner = new ScriptedScanner((bytes) =>
+      bytes.equals(pdfCarryingEicar()) ? { outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' } : { outcome: 'clean' },
+    );
+    const { handler, capture } = build(suggestion(), [], { scanner });
+    const outcome = await handler.handle({
+      ...message,
+      attachments: [attached('v', 'factura.pdf', pdfCarryingEicar(), 'application/pdf'), attached('a', 'f.pdf', samplePdf(), 'application/pdf')],
+    });
+
+    expect(capture.capture).toHaveBeenCalledTimes(1);
+    expect(readDocument(capture).buffer.equals(samplePdf())).toBe(true);
+    expect(outcome.review).toEqual({ bills: [], unread: [{ attachmentId: 'v', fileName: 'factura.pdf', reason: 'infected' }] });
+  });
+
+  it('fails the message, for the queue to try again, while the scanner gives no verdict', async () => {
+    const { handler, capture, bills } = build(suggestion(), [], { scanner: unavailableScanner() });
+    await expect(handler.handle(message)).rejects.toMatchObject({ status: 503, code: MALWARE_SCAN_UNAVAILABLE });
+    expect(capture.capture).not.toHaveBeenCalled();
+    expect(bills.create).not.toHaveBeenCalled();
   });
 
   it('reads a mailed photo as the form would: rewritten, upright and without where it was taken', async () => {
@@ -183,7 +209,7 @@ describe('BillMailHandler', () => {
     const printed = attached('p', 'E310000000101.pdf', samplePdf(), 'application/pdf');
     const another = attached('o', 'cotizacion.pdf', samplePdf(), 'application/pdf');
     const electronic = suggestion({ bill: { ...suggestion().bill, supplierFiscalNumber: 'E310000000101' } });
-    const drafted = [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123', link: '/accounts-payable/bill-1' }];
+    const drafted = [{ type: 'vendor_bill', id: 'bill-1', label: 'B0100000123' }];
 
     it.each([
       ['the plan has no AI', { inPlan: false }],

@@ -22,6 +22,7 @@ import { EcfSignerService } from './ecf-signer.service';
 import { EcfBuildContext, EcfXmlBuilderService } from './ecf-xml-builder.service';
 import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
+import { environmentWith } from '../../../config/testing/environment';
 
 /**
  * The company as an electronic receptor (audit 2026-12-10, C-04), against a real PostgreSQL, the
@@ -38,25 +39,18 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
   const RECEPTOR = '101010632';
   const SUPPLIER = '131190316';
 
-  const vault = new CertificateVaultService({
-    get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-prueba-para-certificados' : undefined),
-  } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const signer = new EcfSignerService();
   const schema = new DgiiSchemaValidatorService();
   const builder = new EcfXmlBuilderService();
   const pfx = (rnc: string) => readFileSync(join(FIXTURES, `test-ecf-do-${rnc}.p12`));
   const supplierKey: LoadedCertificate = vault.parsePkcs12(pfx(SUPPLIER), PASSWORD);
 
-  const config = {
-    get: (key: string) => ({ API_PUBLIC_URL: 'https://erp.example.do/api/v1/', API_PREFIX: 'api/v1' } as Record<string, string>)[key],
-    getOrThrow: (key: string) => {
-      if (key !== 'JWT_SECRET') throw new Error(key);
-      return 'secreto-de-prueba-para-tokens-de-receptor-0123456789';
-    },
-  };
+  const published = { API_PUBLIC_URL: 'https://erp.example.do/api/v1/' };
+  const environment = environmentWith(published);
   const claimed = new Set<string>();
   const cache = { claimOnce: async (key: string) => (claimed.has(key) ? false : (claimed.add(key), true)) };
-  const authentication = new DgiiReceptorAuthService(config as never, signer, cache as never);
+  const authentication = new DgiiReceptorAuthService(environment, signer, cache as never);
 
   const announced = jest.fn();
   let dataSource: DataSource;
@@ -77,7 +71,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       new DgiiEventXmlBuilder(),
       schema,
       dataSource,
-      config as never,
+      environment,
       { emit: announced } as never,
     );
   });
@@ -116,6 +110,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       tipoECF: '31',
       eNCF,
       fechaVencimientoSecuencia: '31-12-2027',
+      itbis: { general: 0.18, reduced: 0.16 },
       tipoIngresos: '01',
       tipoPago: '1',
       formasPago: [{ forma: '01', monto: 1180 }],
@@ -233,6 +228,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         fechaEmision: '09-11-2026', fechaHoraFirma: '09-11-2026 10:15:00', emisor: { rnc: SUPPLIER, razonSocial: 'P', direccion: 'D' },
         comprador: { rnc: RECEPTOR, razonSocial: 'R' },
         items: [{ nombre: 'X', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1, itbisTasa: 0.18 }],
+        itbis: { general: 0.18, reduced: 0.16 },
       })
       .replace('<TipoIngresos>01</TipoIngresos>', '<TipoIngresos>99</TipoIngresos>');
     const ack = await service.receiveEcf(RECEPTOR, signer.sign(unsigned, supplierKey, 'ECF'));
@@ -283,7 +279,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         new DgiiEventXmlBuilder(),
         schema,
         dataSource,
-        { ...config, get: (key: string) => (key === 'SIGNING_TRUSTED_CA_BUNDLE_DO' ? bundle : config.get(key)) } as never,
+        environmentWith({ ...published, SIGNING_TRUSTED_CA_BUNDLE_DO: bundle }),
         { emit: announced } as never,
       );
       const ack = await anchored.receiveEcf(RECEPTOR, supplierEcf());

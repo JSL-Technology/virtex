@@ -8,11 +8,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { VendorBillFormPage } from './form.page';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ChoicesDouble, accountChoice, partyChoice, provideChoices } from '../../../../testing/choices';
 import { environment } from '../../../../environments/environment';
+import { removeRow, shownInRows, typeInRow } from '../../../shared/forms/form-rows.testing';
 
 /**
  * The request body is the contract, and it was wrong in every field.
@@ -36,82 +38,14 @@ describe('VendorBillFormPage', () => {
 
   const API = environment.apiUrl;
 
-  const suppliers = [
-    { id: 's1', name: 'Suplidora del Caribe' },
-    { id: 's2', name: 'Licencias SA' },
-  ];
+  const lists = () =>
+    new ChoicesDouble({
+      suppliers: [partyChoice('s1', { name: 'Suplidora del Caribe' }), partyChoice('s9', { name: 'Otra Empresa SRL' })],
+      accounts: [accountChoice('a1', { name: { es: 'Gastos operativos', en: 'Operating expenses' } })],
+    });
+  let choices: ChoicesDouble;
 
-  const accounts = [
-    {
-      id: 'a1',
-      code: '5101',
-      name: { es: 'Gastos operativos', en: 'Operating expenses' },
-      type: 'EXPENSE',
-      isPostable: true,
-      isActive: true,
-      isBlockedForPosting: false,
-    },
-    {
-      id: 'a2',
-      code: '4101',
-      name: { es: 'Ingresos' },
-      type: 'REVENUE',
-      isPostable: true,
-      isActive: true,
-      isBlockedForPosting: false,
-    },
-    {
-      id: 'a3',
-      code: '5199',
-      name: { es: 'Gasto bloqueado' },
-      type: 'EXPENSE',
-      isPostable: true,
-      isActive: true,
-      isBlockedForPosting: true,
-    },
-    {
-      id: 'a4',
-      code: '5100',
-      name: { es: 'Encabezado de gastos' },
-      type: 'EXPENSE',
-      isPostable: false,
-      isActive: true,
-      isBlockedForPosting: false,
-    },
-    {
-      // A control account. Postable, unblocked, an asset — and never something a purchase is
-      // charged to: money leaves the till when the bill is PAID, not when it is recorded.
-      id: 'a5',
-      code: '1101',
-      name: { es: 'Efectivo en caja' },
-      type: 'ASSET',
-      isPostable: true,
-      isActive: true,
-      isBlockedForPosting: false,
-      systemRole: 'CASH',
-    },
-    {
-      // The receivables control account. Charging a supplier invoice here would corrupt the
-      // ageing report, and it was offered.
-      id: 'a6',
-      code: '1120',
-      name: { es: 'Cuentas por cobrar' },
-      type: 'ASSET',
-      isPostable: true,
-      isActive: true,
-      isBlockedForPosting: false,
-      systemRole: 'ACCOUNTS_RECEIVABLE',
-    },
-    {
-      id: 'a7',
-      code: '5198',
-      name: { es: 'Gasto dado de baja' },
-      type: 'EXPENSE',
-      isPostable: true,
-      isActive: false,
-      isBlockedForPosting: false,
-    },
-  ];
+  const paymentMethods = [{ code: '03', name: 'Cheque', nameTranslations: { es: 'Cheque', en: 'Cheque QA' } }];
 
   const flushPickers = () => {
     //  Ni la lista de proveedores ni el plan de cuentas se descargan al abrir: los dos selectores
@@ -169,29 +103,19 @@ describe('VendorBillFormPage', () => {
     return request.request.body;
   };
 
-  /**
-   * Los dos selectores piden el nombre del registro cuyo id acaba de entrar en el control, que es
-   * lo que muestran mientras el usuario no busque. Un test que rellena el formulario a mano
-   * dispara lo mismo que la pantalla, así que aquí se responde igual.
-   */
-  const flushResolvedPickers = () => {
-    // A row that was replaced took its question with it.
-    const answer = (url: string, body: object) => httpMock.match(url).forEach((r) => !r.cancelled && r.flush(body));
-    answer(`${API}/suppliers/s1`, suppliers[0]);
-    answer(`${API}/chart-of-accounts/a1`, accounts[0]);
-  };
-
   beforeEach(async () => {
     // Only the clock the form waits on: a promise still settles by itself.
     jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
     pack = provideMutableTestCountryPack();
+    choices = lists();
     route = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [VendorBillFormPage],
       providers: [
         pack.provider,
-        { provide: PaymentMethodsService, useValue: { active: () => of([]), list: () => of([]) } },
+        { provide: PaymentMethodsService, useValue: { active: () => of(paymentMethods), list: () => of(paymentMethods) } },
         provideTestBranches(),provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        provideChoices(choices),
         { provide: ActivatedRoute, useValue: { paramMap: route, snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) } } }],
     }).compileComponents();
 
@@ -202,51 +126,35 @@ describe('VendorBillFormPage', () => {
   });
 
   afterEach(() => {
-    flushResolvedPickers();
     httpMock.verify();
     jest.useRealTimers();
   });
 
-  /**
-   * Postable and unblocked was not enough.
-   *
-   * Cash and Accounts Receivable are postable, unblocked, active asset accounts, so the picker
-   * offered both — it invited the operator to charge a supplier invoice to the till, or to what
-   * customers owe us, which silently corrupts the ageing report. The filter now reads the same
-   * `systemRole` the automatic postings resolve against.
-   */
-  it('offers only accounts a purchase can actually be charged to', (done) => {
+  it('ofrece la forma de pago en el idioma de quien lee, no solo en el del libro (V-23)', () => {
+    // The row was typed without its translations, so the template asked for a field that was always
+    // undefined and nothing said so until the templates were compiled in strict mode.
     flushPickers();
-    //  La búsqueda va al servidor, pero el filtro de qué cuenta admite un gasto sigue siendo del
-    //  cliente: es una regla del producto, la misma que aplican los asientos automáticos.
-    // Protected by design (only the template calls it); a unit test reaching past that on
-    // purpose is the accepted escape hatch, not a visibility bug to fix.
-    (component as any).searchExpenseAccounts('', 20).subscribe((offered: { code: string }[]) => {
-      expect(offered.map((account) => account.code)).toEqual(['5101']);
-      done();
-    });
-    httpMock.expectOne((r) => r.url === `${API}/chart-of-accounts`).flush(accounts);
+    const locale = TestBed.inject(LocaleStore);
+    locale.setTenantContext({ booksLanguage: 'es' } as Parameters<LocaleStore['setTenantContext']>[0]);
+    locale.setLanguage('en');
+    fixture.detectChanges();
+    const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) => option.textContent?.trim());
+    expect(options).toContain('03 — Cheque QA');
   });
 
   /**
-   * The name stays a translation map in the component and `| vxName` resolves it in the template,
-   * so switching language re-renders the list instead of leaving it in the language it was fetched
-   * in. What matters is therefore what the option actually says, not what the signal holds — and
-   * saying it this way is also what catches the defect this guards: an account rendered unguarded
-   * reads `[object Object]` on screen while every assertion about the component still passes.
+   * Which accounts those are is the server's answer, and the same one that refuses the bill
+   * (`account-purposes`): the filter used to be here, over a page already cut (FU-47).
    */
-  it('renders an account name out of its translation map instead of printing an object', () => {
+  it('asks for the accounts a purchase can be charged to, and for the suppliers that take documents', () => {
     flushPickers();
-
-    //  El nombre sigue siendo un mapa de traducciones dentro del componente; quien lo resuelve es
-    //  la función que el campo usa para etiquetar, no el `<option>` que ya no existe. El defecto
-    //  que esto vigila —una cuenta pintada como `[object Object]`— se ve aquí igual de bien.
-    // Same escape hatch as above: `accountLabel` is protected by design.
-    const label = (component as any).accountLabel(accounts[0]);
-
-    expect(label).not.toContain('[object Object]');
-    expect(label.startsWith('5101 — ')).toBe(true);
-    expect(Object.values(accounts[0].name)).toContain(label.replace('5101 — ', ''));
+    const field = (name: string) => fixture.debugElement.query((node) => node.name === 'vx-select' && node.attributes['formControlName'] === name).nativeElement as HTMLElement;
+    choices.asked.length = 0;
+    field('expenseAccountId').querySelector('input')?.click();
+    field('vendorId').querySelector('input')?.click();
+    jest.runOnlyPendingTimers();
+    expect(choices.asked.map(({ list, purpose }) => [list, purpose])).toEqual([['accounts', 'purchase'], ['suppliers', 'document']]);
+    httpMock.match(`${API}/accounts-payable/quote`); // The total, asked for by the same clock.
   });
 
   it('posts the field names the server actually requires', () => {
@@ -279,7 +187,6 @@ describe('VendorBillFormPage', () => {
         product: 'Servicio de hosting',
         quantity: 2,
         unitPrice: 5000,
-        total: 10_000,
         expenseAccountId: 'a1',
         // A free expense line says whether it buys goods or services; services unless chosen.
         nature: 'SERVICES',
@@ -672,6 +579,48 @@ describe('VendorBillFormPage', () => {
     });
   });
 
+  // H-09: la fila visible seguía atada a la línea en blanco con la que se abre el formulario.
+  it('shows what the purchase order brought, and sends what is corrected in the row', () => {
+    flushPickers();
+    component['opening'].purchaseOrderId = 'po-1';
+    component['orderRead'].load();
+    httpMock.expectOne(`${API}/procurement/orders/po-1`).flush({
+      id: 'po-1',
+      number: 'PO-2026-000001',
+      supplierId: 's1',
+      currencyCode: 'DOP',
+      lines: [
+        { id: 'l1', productId: 'p1', description: 'Café molido', quantity: 4, receivedQuantity: 4, billedQuantity: 0, unitPrice: 200, taxRate: 0 },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(shownInRows(fixture, 'product')).toEqual(['Café molido']);
+    expect(shownInRows(fixture, 'quantity')).toEqual(['4']);
+    expect(shownInRows(fixture, 'unitPrice')).toEqual(['200']);
+
+    typeInRow(fixture, 'quantity', 0, '3');
+    typeInRow(fixture, 'unitPrice', 0, '150');
+    component.save();
+
+    const request = httpMock.expectOne((r) => r.method === 'POST' && r.url === `${API}/accounts-payable`);
+    expect(request.request.body.lines[0]).toMatchObject({ product: 'Café molido', quantity: 3, unitPrice: 150 });
+    request.flush({ id: 'b1' });
+  });
+
+  it('takes away the line it was asked to, on screen as well as in the document', () => {
+    flushPickers();
+    component.addLine();
+    component.addLine();
+    fixture.detectChanges();
+    ['A', 'B', 'C'].forEach((name, row) => typeInRow(fixture, 'product', row, name));
+
+    removeRow(fixture, 'product', 1);
+
+    expect(component.lines.value.map((line: { product: string }) => line.product)).toEqual(['A', 'C']);
+    expect(shownInRows(fixture, 'product')).toEqual(['A', 'C']);
+  });
+
   it('will not save a document with nothing on it', () => {
     flushPickers();
     expect(component.canSave()).toBe(false);
@@ -878,7 +827,6 @@ describe('VendorBillFormPage', () => {
       const created = { id: 's9', name: 'Otra Empresa SRL', taxId: '101010632' };
       request.flush(created);
       fixture.detectChanges();
-      httpMock.expectOne(`${API}/suppliers/s9`).flush(created);
       expect(component.form.get('vendorId')?.value).toBe('s9');
       expect(component.newSupplier()).toBeNull();
       expect(component.lines.at(0).value.product).toBe('Mantenimiento de servidores');

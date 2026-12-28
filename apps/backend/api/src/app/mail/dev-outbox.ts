@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { ConfigService } from '@nestjs/config';
-import { isDevLikeEnvironment } from '../config/environment';
+import { slugOf } from '@virtex/shared/formats';
+import { Environment } from '../config/environment';
 
 /**
  * A local mailbox for development, used when no SMTP server is configured.
@@ -14,13 +14,13 @@ import { isDevLikeEnvironment } from '../config/environment';
  * Only in development and test, and only when `MAIL_HOST` is unset: a configured server is always
  * used, and a deployment cannot reach this branch because `MAIL_HOST` is required there.
  */
-export function devOutboxEnabled(config: ConfigService): boolean {
-  return isDevLikeEnvironment() && !config.get<string>('MAIL_HOST');
+export function devOutboxEnabled(config: Environment): boolean {
+  return config.devLike && !config.get('MAIL_HOST');
 }
 
-/** Where the development mailbox writes. `MAIL_OUTBOX_DIR` overrides the default. */
-export function devOutboxDir(config: ConfigService): string {
-  return config.get<string>('MAIL_OUTBOX_DIR') || join(process.cwd(), 'tmp', 'mail-outbox');
+/** Where the development mailbox writes. */
+export function devOutboxDir(config: Environment): string {
+  return config.get('MAIL_OUTBOX_DIR');
 }
 
 /** What nodemailer's `jsonTransport` hands back: the whole message, serialized. */
@@ -45,13 +45,7 @@ export function saveToDevOutbox(info: unknown, dir: string, now = new Date()): s
 
   const message = JSON.parse(raw) as SerializedMessage;
   mkdirSync(dir, { recursive: true });
-  const slug = (message.subject ?? 'message')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 60)
-    .toLowerCase();
+  const slug = slugOf(message.subject ?? '', '-', 60);
   const base = join(dir, `${now.toISOString().replace(/[:.]/g, '-')}-${slug || 'message'}`);
   writeFileSync(`${base}.html`, message.html ?? `<pre>${message.text ?? ''}</pre>`);
   writeFileSync(`${base}.json`, JSON.stringify(message, null, 2));

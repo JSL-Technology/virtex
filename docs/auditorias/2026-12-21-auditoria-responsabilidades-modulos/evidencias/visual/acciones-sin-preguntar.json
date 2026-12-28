@@ -1,0 +1,1028 @@
+{
+ "resumen": {
+  "Eliminar": {
+   "pregunta": 26,
+   "segundo paso": 1,
+   "contraseña": 1,
+   "al pulsar": 9
+  },
+  "Anular o deshacer": {
+   "pregunta": 19,
+   "segundo paso": 2,
+   "contraseña": 1,
+   "al pulsar": 3
+  },
+  "Pagar": {
+   "pregunta": 0,
+   "segundo paso": 1,
+   "contraseña": 0,
+   "al pulsar": 0
+  },
+  "Cerrar": {
+   "pregunta": 4,
+   "segundo paso": 0,
+   "contraseña": 0,
+   "al pulsar": 1
+  },
+  "Decidir": {
+   "pregunta": 4,
+   "segundo paso": 2,
+   "contraseña": 0,
+   "al pulsar": 4
+  },
+  "Enviar fuera": {
+   "pregunta": 0,
+   "segundo paso": 1,
+   "contraseña": 0,
+   "al pulsar": 8
+  },
+  "Contabilizar o emitir": {
+   "pregunta": 1,
+   "segundo paso": 4,
+   "contraseña": 0,
+   "al pulsar": 6
+  }
+ },
+ "acciones": [
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Presupuestos",
+   "ruta": "/accounting/budgets",
+   "accion": "Eliminar",
+   "llamada": "remove(row)",
+   "donde": "features/accounting/budgets/budgets.page.html:40",
+   "operacion": "DELETE /budgets/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Cierre — anual",
+   "ruta": "/accounting/closing/annual-close",
+   "accion": "Reabrir ejercicio",
+   "llamada": "reopen()",
+   "donde": "features/accounting/closing/annual-close/annual-close.page.html:66",
+   "operacion": "POST /accounting/year-end-close/reopen"
+  },
+  {
+   "clase": "Cerrar",
+   "modo": "pregunta",
+   "pantalla": "Cierre de período",
+   "ruta": "/accounting/closing/checklist",
+   "accion": "Cerrar período",
+   "llamada": "closePeriod()",
+   "donde": "features/accounting/closing/checklist/checklist.page.html:25",
+   "operacion": "POST /accounting/close-period"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Dimensiones analíticas",
+   "ruta": "/accounting/dimensions",
+   "accion": "Eliminar dimensión",
+   "llamada": "remove()",
+   "donde": "features/accounting/dimensions/dimensions.page.html:150",
+   "operacion": "DELETE /dimensions/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Dimensiones analíticas",
+   "ruta": "/accounting/dimensions",
+   "accion": "Quitar",
+   "llamada": "removeRule(rule)",
+   "donde": "features/accounting/dimensions/dimensions.page.html:200",
+   "operacion": "DELETE /dimensions/rules/:accountId/:dimensionId"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Plantilla de asiento",
+   "ruta": "/accounting/entry-templates/:id",
+   "accion": "Eliminar plantilla",
+   "llamada": "remove()",
+   "donde": "features/accounting/entry-templates/entry-template-form.page.html:155",
+   "operacion": "DELETE /journal-entry-templates/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Declaraciones fiscales",
+   "ruta": "/reports/fiscal-returns",
+   "accion": "Deshacer presentación",
+   "llamada": "clearSubmission(cell.kind, cell.month)",
+   "donde": "features/accounting/fiscal-returns/fiscal-returns.page.html:201",
+   "operacion": "DELETE /compliance/filings/:kind/:year/:month/submission"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Baja de activo fijo",
+   "ruta": "/accounting/fixed-assets/:id/dispose",
+   "accion": "Guardar",
+   "llamada": "save()",
+   "donde": "features/accounting/fixed-assets/fixed-asset-dispose.page.html:1",
+   "operacion": "POST /fixed-assets/:id/dispose"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Activo fijo",
+   "ruta": "/accounting/fixed-assets/:id",
+   "accion": "Eliminar",
+   "llamada": "remove()",
+   "donde": "features/accounting/fixed-assets/fixed-asset.page.html:27",
+   "operacion": "DELETE /fixed-assets/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Activo fijo",
+   "ruta": "/accounting/fixed-assets/:id",
+   "accion": "Anular",
+   "llamada": "voidEvent(event)",
+   "donde": "features/accounting/fixed-assets/fixed-asset.page.html:313",
+   "operacion": "POST /fixed-assets/:id/events/:eventId/void"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Ajuste por inflación",
+   "ruta": "/accounting/inflation-adjustment",
+   "accion": "Deshacer",
+   "llamada": "reverse(run)",
+   "donde": "features/accounting/inflation-adjustment/inflation-adjustment.page.html:209",
+   "operacion": "POST /accounting/inflation-adjustment/runs/:id/reverse"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Importar asientos contables",
+   "ruta": "/accounting/journal-entries/import",
+   "accion": "Confirmar e importar",
+   "llamada": "confirmImport()",
+   "donde": "features/accounting/journal-entries/import/import.page.html:200",
+   "operacion": "POST /journal-entries/import/confirm"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Diarios",
+   "ruta": "/accounting/journals",
+   "accion": "Eliminar",
+   "llamada": "remove(journal)",
+   "donde": "features/accounting/journal-list/journal-list.page.html:45",
+   "operacion": "DELETE /journals/:id"
+  },
+  {
+   "clase": "Cerrar",
+   "modo": "pregunta",
+   "pantalla": "Periodos contables",
+   "ruta": "/accounting/periods",
+   "accion": "Cerrar período",
+   "llamada": "close(period)",
+   "donde": "features/accounting/periods/periods.page.html:48",
+   "operacion": "POST /accounting/close-period"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Conciliación — manual",
+   "ruta": "/accounting/reconciliation",
+   "accion": "Deshacer",
+   "llamada": "unmatch(movement.matchId!)",
+   "donde": "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.html:264",
+   "operacion": "DELETE /reconciliation/matches/:id"
+  },
+  {
+   "clase": "Cerrar",
+   "modo": "al pulsar",
+   "pantalla": "Conciliación — manual",
+   "ruta": "/accounting/reconciliation",
+   "accion": "Cerrar conciliación",
+   "llamada": "close()",
+   "donde": "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.html:33",
+   "operacion": "POST /reconciliation/statements/:id/close"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "al pulsar",
+   "pantalla": "Conciliación — manual",
+   "ruta": "/accounting/reconciliation",
+   "accion": "Reabrir",
+   "llamada": "reopen()",
+   "donde": "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.html:28",
+   "operacion": "POST /reconciliation/statements/:id/reopen"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "al pulsar",
+   "pantalla": "Conciliación — manual",
+   "ruta": "/accounting/reconciliation",
+   "accion": "Deshacer automáticas",
+   "llamada": "undoAutomatic()",
+   "donde": "features/accounting/reconciliation/account-reconciliation/account-reconciliation.page.html:17",
+   "operacion": "POST /reconciliation/statements/:id/undo-automatic"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Asiento recurrente",
+   "ruta": "/accounting/recurring-entries/:id",
+   "accion": "Eliminar asiento recurrente",
+   "llamada": "remove()",
+   "donde": "features/accounting/recurring/recurring-entry-form.page.html:158",
+   "operacion": "DELETE /recurring-journal-entries/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Nota de débito",
+   "ruta": "/accounts-payable/debit-notes/:id",
+   "accion": "Anular nota",
+   "llamada": "voidNote()",
+   "donde": "features/accounts-payable/debit-notes/debit-note.page.html:16",
+   "operacion": "POST /vendor-debit-notes/:id/void"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Factura de proveedor",
+   "ruta": "/accounts-payable/:id",
+   "accion": "Anular",
+   "llamada": "voidBill()",
+   "donde": "features/accounts-payable/detail/detail.page.html:49",
+   "operacion": "POST /accounts-payable/:id/void"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Pago a proveedor",
+   "ruta": "/accounts-payable/payments/:id",
+   "accion": "Anular pago",
+   "llamada": "voidPayment()",
+   "donde": "features/accounts-payable/payments/payment-detail.page.html:16",
+   "operacion": "POST /vendor-payments/:id/void"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Inteligencia artificial",
+   "ruta": "#settings/ai",
+   "accion": "Ejecutar ahora",
+   "llamada": "runNow()",
+   "donde": "features/ai/agents/agents-panel.component.html:22",
+   "operacion": "POST /procurement/replenishment-agent/run"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Integraciones",
+   "ruta": "#settings/integrations",
+   "accion": "Desconectar",
+   "llamada": "revoke(grant)",
+   "donde": "features/ai/mcp/mcp-agents-panel.component.ts:27",
+   "operacion": "DELETE /mcp/oauth/grants/:id"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "al pulsar",
+   "pantalla": "Aprobaciones",
+   "ruta": "/approvals",
+   "accion": "Aprobar",
+   "llamada": "approve(item.id)",
+   "donde": "features/approvals/approvals.page.html:28",
+   "operacion": "POST /approvals/inbox/:source/:id/approve"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "pregunta",
+   "pantalla": "Aprobaciones",
+   "ruta": "/approvals",
+   "accion": "Rechazar",
+   "llamada": "reject(item.id)",
+   "donde": "features/approvals/approvals.page.html:19",
+   "operacion": "POST /approvals/inbox/:source/:id/reject"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Clientes",
+   "ruta": "/contacts/customers",
+   "accion": "Eliminar",
+   "llamada": "deleteCustomer(customer)",
+   "donde": "features/contacts/customers/customers.page.html:70",
+   "operacion": "DELETE /customers/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "contraseña",
+   "pantalla": "Editar proveedor",
+   "ruta": "/contacts/suppliers/:id/edit",
+   "accion": "Quitar",
+   "llamada": "removeBankAccount(account.id)",
+   "donde": "features/contacts/supplier-form/supplier-form.html:164",
+   "operacion": "DELETE /suppliers/:id/bank-accounts/:accountId"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Proveedores",
+   "ruta": "/contacts/suppliers",
+   "accion": "Eliminar",
+   "llamada": "deleteSupplier(supplier)",
+   "donde": "features/contacts/suppliers/suppliers.page.html:58",
+   "operacion": "DELETE /suppliers/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Todos los documentos",
+   "ruta": "/documents/repository",
+   "accion": "Eliminar",
+   "llamada": "remove(item)",
+   "donde": "features/documents/repository/repository.page.html:174",
+   "operacion": "DELETE /documents/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "contraseña",
+   "pantalla": "Extensiones",
+   "ruta": "#settings/extensions",
+   "accion": "Revocar",
+   "llamada": "revoke(ext)",
+   "donde": "features/extensions/extensions.page.html:71",
+   "operacion": "POST /extensions/:name/revoke"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Departamentos",
+   "ruta": "/hcm/departments",
+   "accion": "Eliminar",
+   "llamada": "remove(department)",
+   "donde": "features/hcm/departments/departments.page.html:73",
+   "operacion": "DELETE /hcm/departments/:id"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Facturas",
+   "ruta": "/accounts-payable",
+   "accion": "Reintentar",
+   "llamada": "retry(message)",
+   "donde": "features/inbound-mail/inbound-mail-inbox.component.html:52",
+   "operacion": "POST /inbound-mail/:purpose/messages/:id/retry"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Categorías",
+   "ruta": "/inventory/categories",
+   "accion": "Eliminar",
+   "llamada": "remove(row.category)",
+   "donde": "features/inventory/categories/categories.page.html:126",
+   "operacion": "DELETE /inventory/categories/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Productos",
+   "ruta": "/inventory/products",
+   "accion": "Eliminar {{n}}",
+   "llamada": "deleteSelected()",
+   "donde": "features/inventory/products/products.page.html:33",
+   "operacion": "DELETE /inventory/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Transferencia de inventario",
+   "ruta": "/inventory/transfers/:id",
+   "accion": "Anular",
+   "llamada": "cancelDocument()",
+   "donde": "features/inventory/transfers/transfer-form.page.html:119",
+   "operacion": "POST /inventory/transfers/:id/cancel"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "pregunta",
+   "pantalla": "Transferencia de inventario",
+   "ruta": "/inventory/transfers/:id",
+   "accion": "Contabilizar",
+   "llamada": "post()",
+   "donde": "features/inventory/transfers/transfer-form.page.html:118",
+   "operacion": "POST /inventory/transfers/:id/post"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Eliminar borrador",
+   "llamada": "discardDraft()",
+   "donde": "features/invoices/detail/detail.page.html:432",
+   "operacion": "DELETE /invoices/:id"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Entregar de nuevo",
+   "llamada": "retryDelivery()",
+   "donde": "features/invoices/detail/detail.page.html:590",
+   "operacion": "POST /einvoicing/invoices/:invoiceId/delivery/retry"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Anular",
+   "llamada": "confirmCancel()",
+   "donde": "features/invoices/detail/detail.page.html:409",
+   "operacion": "POST /invoices/:id/cancel"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Nota de crédito",
+   "llamada": "createCreditNote()",
+   "donde": "features/invoices/detail/detail.page.html:244",
+   "operacion": "POST /invoices/:id/credit-note"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Nota de débito",
+   "llamada": "startDebitNote()",
+   "donde": "features/invoices/detail/detail.page.html:249",
+   "operacion": "POST /invoices/:id/debit-note"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "(confirmed)",
+   "llamada": "issue()",
+   "donde": "features/invoices/detail/detail.page.html:659",
+   "operacion": "POST /invoices/:id/issue"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Anular por rechazo",
+   "llamada": "annulRejected(inv)",
+   "donde": "features/invoices/detail/detail.page.html:507",
+   "operacion": "POST /invoices/:id/rejection/annul"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "Reemitir corregido",
+   "llamada": "openReissue(inv)",
+   "donde": "features/invoices/detail/detail.page.html:503",
+   "operacion": "POST /invoices/:id/rejection/reissue"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "segundo paso",
+   "pantalla": "Factura",
+   "ruta": "/invoices/:id",
+   "accion": "(emailRequested)",
+   "llamada": "emailInvoice()",
+   "donde": "features/invoices/detail/detail.page.html:22",
+   "operacion": "POST /invoices/:id/send"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Editar factura",
+   "ruta": "/invoices/:id/edit",
+   "accion": "Emitir factura",
+   "llamada": "issue()",
+   "donde": "features/invoices/new/new.page.html:23",
+   "operacion": "POST /invoices/:id/issue"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Bancos",
+   "ruta": "/masters/banks",
+   "accion": "Eliminar",
+   "llamada": "remove(bank)",
+   "donde": "features/masters/banks/banks.page.html:74",
+   "operacion": "DELETE /treasury/banks/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Tipos de cambio",
+   "ruta": "/masters/currencies/exchange-rates",
+   "accion": "Eliminar",
+   "llamada": "remove(row)",
+   "donde": "features/masters/exchange-rates/exchange-rates.page.html:237",
+   "operacion": "DELETE /exchange-rates/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Listas de precios",
+   "ruta": "/masters/price-lists",
+   "accion": "Eliminar",
+   "llamada": "deletePriceList(list.id)",
+   "donde": "features/masters/price-lists/price-lists.page.html:53",
+   "operacion": "DELETE /price-lists/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Impuestos",
+   "ruta": "/masters/taxes",
+   "accion": "Eliminar",
+   "llamada": "deleteTax(tax)",
+   "donde": "features/masters/taxes/taxes.page.html:148",
+   "operacion": "DELETE /taxes/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Unidades de medida",
+   "ruta": "/masters/units-of-measure",
+   "accion": "Eliminar la unidad {{name}}",
+   "llamada": "remove(unit)",
+   "donde": "features/masters/units-of-measure/units-of-measure.page.html:113",
+   "operacion": "DELETE /units-of-measure/company/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Conceptos",
+   "ruta": "/payroll/concepts",
+   "accion": "Eliminar",
+   "llamada": "remove(concept)",
+   "donde": "features/payroll/concepts/concepts.page.html:119",
+   "operacion": "DELETE /payroll/concepts/:id"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "pregunta",
+   "pantalla": "Nómina",
+   "ruta": "/payroll/runs/:id",
+   "accion": "Aprobar",
+   "llamada": "approve()",
+   "donde": "features/payroll/runs/detail/detail.page.html:22",
+   "operacion": "POST /payroll/runs/:id/approve"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Nómina",
+   "ruta": "/payroll/runs/:id",
+   "accion": "Anular",
+   "llamada": "cancel()",
+   "donde": "features/payroll/runs/detail/detail.page.html:34",
+   "operacion": "POST /payroll/runs/:id/cancel"
+  },
+  {
+   "clase": "Pagar",
+   "modo": "segundo paso",
+   "pantalla": "Nómina",
+   "ruta": "/payroll/runs/:id",
+   "accion": "Marcar como pagada",
+   "llamada": "pay()",
+   "donde": "features/payroll/runs/detail/detail.page.html:28",
+   "operacion": "POST /payroll/runs/:id/pay"
+  },
+  {
+   "clase": "Cerrar",
+   "modo": "pregunta",
+   "pantalla": "Acuerdos de compra",
+   "ruta": "/purchasing/agreements",
+   "accion": "Cerrar",
+   "llamada": "close()",
+   "donde": "features/purchasing/agreements/agreements.page.html:122",
+   "operacion": "POST /procurement/agreements/:id/close"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Costos de importación",
+   "ruta": "/purchasing/landed-costs",
+   "accion": "Anular",
+   "llamada": "voidApplication(row.id)",
+   "donde": "features/purchasing/landed-costs/landed-costs.page.html:72",
+   "operacion": "POST /procurement/landed-costs/:id/void"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "al pulsar",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Aprobar",
+   "llamada": "approve()",
+   "donde": "features/purchasing/orders/form/form.page.html:201",
+   "operacion": "POST /procurement/orders/:id/approve"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "segundo paso",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Cancelar orden",
+   "llamada": "startCancel()",
+   "donde": "features/purchasing/orders/form/form.page.html:229",
+   "operacion": "POST /procurement/orders/:id/cancel"
+  },
+  {
+   "clase": "Cerrar",
+   "modo": "pregunta",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Cerrar saldo pendiente",
+   "llamada": "closeOrder()",
+   "donde": "features/purchasing/orders/form/form.page.html:224",
+   "operacion": "POST /procurement/orders/:id/close"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "segundo paso",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Rechazar",
+   "llamada": "startReject()",
+   "donde": "features/purchasing/orders/form/form.page.html:204",
+   "operacion": "POST /procurement/orders/:id/reject"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Marcar como enviada al proveedor",
+   "llamada": "send()",
+   "donde": "features/purchasing/orders/form/form.page.html:209",
+   "operacion": "POST /procurement/orders/:id/send"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Orden de compra",
+   "ruta": "/purchasing/orders/:id/edit",
+   "accion": "Enviar a aprobación",
+   "llamada": "submit()",
+   "donde": "features/purchasing/orders/form/form.page.html:196",
+   "operacion": "POST /procurement/orders/:id/submit"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Recepción de mercancía",
+   "ruta": "/purchasing/receipts/:id",
+   "accion": "Anular recepción",
+   "llamada": "voidReceipt()",
+   "donde": "features/purchasing/receipts/receipt.page.html:16",
+   "operacion": "POST /procurement/receipts/:id/void"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "al pulsar",
+   "pantalla": "Requisición",
+   "ruta": "/purchasing/requisitions/:id/edit",
+   "accion": "Aprobar",
+   "llamada": "approve()",
+   "donde": "features/purchasing/requisitions/form/form.page.html:161",
+   "operacion": "POST /procurement/requisitions/:id/approve"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "segundo paso",
+   "pantalla": "Requisición",
+   "ruta": "/purchasing/requisitions/:id/edit",
+   "accion": "Rechazar",
+   "llamada": "startReject()",
+   "donde": "features/purchasing/requisitions/form/form.page.html:164",
+   "operacion": "POST /procurement/requisitions/:id/reject"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "al pulsar",
+   "pantalla": "Requisición",
+   "ruta": "/purchasing/requisitions/:id/edit",
+   "accion": "Devolver a borrador",
+   "llamada": "reopen()",
+   "donde": "features/purchasing/requisitions/form/form.page.html:169",
+   "operacion": "POST /procurement/requisitions/:id/reopen"
+  },
+  {
+   "clase": "Contabilizar o emitir",
+   "modo": "al pulsar",
+   "pantalla": "Requisición",
+   "ruta": "/purchasing/requisitions/:id/edit",
+   "accion": "Enviar a aprobación",
+   "llamada": "submit()",
+   "donde": "features/purchasing/requisitions/form/form.page.html:137",
+   "operacion": "POST /procurement/requisitions/:id/submit"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "pregunta",
+   "pantalla": "Solicitudes de cotización",
+   "ruta": "/purchasing/rfqs",
+   "accion": "Adjudicar",
+   "llamada": "award(q.quoteId, q.cheapest)",
+   "donde": "features/purchasing/rfqs/rfqs.page.html:228",
+   "operacion": "POST /procurement/rfqs/:id/award"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Solicitudes de cotización",
+   "ruta": "/purchasing/rfqs",
+   "accion": "Anular",
+   "llamada": "cancel()",
+   "donde": "features/purchasing/rfqs/rfqs.page.html:127",
+   "operacion": "POST /procurement/rfqs/:id/cancel"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Solicitudes de cotización",
+   "ruta": "/purchasing/rfqs",
+   "accion": "Enviar a los proveedores",
+   "llamada": "send()",
+   "donde": "features/purchasing/rfqs/rfqs.page.html:124",
+   "operacion": "POST /procurement/rfqs/:id/send"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Cobranza",
+   "ruta": "/collections",
+   "accion": "Descartar borrador",
+   "llamada": "discardDraft()",
+   "donde": "features/sales/collections/collections.page.html:209",
+   "operacion": "DELETE /collections/drafts/:id"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Cobranza",
+   "ruta": "/collections",
+   "accion": "Enviar recordatorio",
+   "llamada": "send()",
+   "donde": "features/sales/collections/collections.page.html:212",
+   "operacion": "POST /collections/invoices/:invoiceId/reminder/send"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "al pulsar",
+   "pantalla": "Cotización",
+   "ruta": "/quotes/:id/edit",
+   "accion": "Aceptada por el cliente",
+   "llamada": "accept()",
+   "donde": "features/sales/quotes/form/quote-form.page.html:157",
+   "operacion": "POST /sales/quotes/:id/accept"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Cotización",
+   "ruta": "/quotes/:id/edit",
+   "accion": "Cancelar cotización",
+   "llamada": "cancelQuote()",
+   "donde": "features/sales/quotes/form/quote-form.page.html:166",
+   "operacion": "POST /sales/quotes/:id/cancel"
+  },
+  {
+   "clase": "Decidir",
+   "modo": "pregunta",
+   "pantalla": "Cotización",
+   "ruta": "/quotes/:id/edit",
+   "accion": "Rechazada por el cliente",
+   "llamada": "reject()",
+   "donde": "features/sales/quotes/form/quote-form.page.html:163",
+   "operacion": "POST /sales/quotes/:id/reject"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Cotización",
+   "ruta": "/quotes/:id/edit",
+   "accion": "Marcar como enviada",
+   "llamada": "markSent()",
+   "donde": "features/sales/quotes/form/quote-form.page.html:154",
+   "operacion": "POST /sales/quotes/:id/send"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Preferencias",
+   "ruta": "#settings/preferences",
+   "accion": "Restablecer marca",
+   "llamada": "resetBranding()",
+   "donde": "features/settings/branding/branding.page.html:73",
+   "operacion": "DELETE /organizations/branding"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Preferencias",
+   "ruta": "#settings/preferences",
+   "accion": "Quitar logo",
+   "llamada": "removeLogo()",
+   "donde": "features/settings/branding/branding.page.html:97",
+   "operacion": "DELETE /organizations/branding/logo"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Jurisdicciones fiscales",
+   "ruta": "#settings/tax-jurisdictions",
+   "accion": "Eliminar",
+   "llamada": "remove(row)",
+   "donde": "features/settings/finance/tax-jurisdictions/tax-jurisdictions.page.html:128",
+   "operacion": "DELETE /localization/tax-jurisdictions/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Retenciones",
+   "ruta": "#settings/withholding-regimes",
+   "accion": "Eliminar",
+   "llamada": "remove(row)",
+   "donde": "features/settings/finance/withholding-regimes/withholding-regimes.page.html:102",
+   "operacion": "DELETE /localization/withholding-regimes/:id"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Comprobantes fiscales",
+   "ruta": "#settings/fiscal",
+   "accion": "Consultar de nuevo a {{authority}}",
+   "llamada": "retry(row)",
+   "donde": "features/settings/fiscal/shared/authority-conduct-card.component.html:80",
+   "operacion": "POST /einvoicing/regime/submissions/:id/retry"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Comprobantes fiscales",
+   "ruta": "#settings/fiscal",
+   "accion": "Desactivar",
+   "llamada": "deactivate(c.id)",
+   "donde": "features/settings/fiscal/shared/signing-certificate-card.component.html:85",
+   "operacion": "DELETE /einvoicing/certificates/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Mi perfil",
+   "ruta": "#settings/my-profile",
+   "accion": "Eliminar foto",
+   "llamada": "removeAvatar()",
+   "donde": "features/settings/my-profile/my-profile.page.html:15",
+   "operacion": "DELETE /users/profile/avatar"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Aprobaciones",
+   "ruta": "#settings/approvals",
+   "accion": "Eliminar",
+   "llamada": "remove(policy)",
+   "donde": "features/settings/operations/approvals/approvals.page.html:133",
+   "operacion": "DELETE /workflows/policies/:policyId"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Sucursales",
+   "ruta": "#settings/branches",
+   "accion": "Eliminar",
+   "llamada": "remove(branch)",
+   "donde": "features/settings/organization/branches/branches.page.html:83",
+   "operacion": "DELETE /organizations/branches/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Roles y permisos",
+   "ruta": "#settings/roles",
+   "accion": "Eliminar rol",
+   "llamada": "deleteRole(role)",
+   "donde": "features/settings/roles/roles.page.html:48",
+   "operacion": "DELETE /roles/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "al pulsar",
+   "pantalla": "Usuarios",
+   "ruta": "#settings/users",
+   "accion": "Retirar",
+   "llamada": "revokeInvitation(invitation)",
+   "donde": "features/settings/user-management/user-management.page.html:136",
+   "operacion": "DELETE /invitations/:id"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "segundo paso",
+   "pantalla": "Usuarios",
+   "ruta": "#settings/users",
+   "accion": "Eliminar permanentemente",
+   "llamada": "confirmDelete()",
+   "donde": "features/settings/user-management/user-management.page.html:230",
+   "operacion": "DELETE /users/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Usuarios",
+   "ruta": "#settings/users",
+   "accion": "Bloquear y cerrar sesión",
+   "llamada": "handleAction('block-and-logout', contextMenuUser!)",
+   "donde": "features/settings/user-management/user-management.page.html:246",
+   "operacion": "POST /users/:id/block-and-logout"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Usuarios",
+   "ruta": "#settings/users",
+   "accion": "Forzar cierre de sesión",
+   "llamada": "handleAction('force-logout', contextMenuUser!)",
+   "donde": "features/settings/user-management/user-management.page.html:245",
+   "operacion": "POST /users/:id/force-logout"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Usuarios",
+   "ruta": "#settings/users",
+   "accion": "Resetear contraseña",
+   "llamada": "handleAction('resetPassword', contextMenuUser!)",
+   "donde": "features/settings/user-management/user-management.page.html:242",
+   "operacion": "POST /users/:id/reset-password"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Flujos de trabajo",
+   "ruta": "/workflows/:id/edit",
+   "accion": "Desactivar",
+   "llamada": "unpublish()",
+   "donde": "features/workflow/designer/workflow-designer.page.html:130",
+   "operacion": "POST /workflow-engine/definitions/:id/unpublish"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Ejecuciones",
+   "ruta": "/workflow-instances/:id",
+   "accion": "Cancelar ejecución",
+   "llamada": "cancel()",
+   "donde": "features/workflow/instances/workflow-instance.page.html:46",
+   "operacion": "POST /workflow-engine/instances/:id/cancel"
+  },
+  {
+   "clase": "Enviar fuera",
+   "modo": "al pulsar",
+   "pantalla": "Ejecuciones",
+   "ruta": "/workflow-instances/:id",
+   "accion": "Reintentar",
+   "llamada": "retry()",
+   "donde": "features/workflow/instances/workflow-instance.page.html:41",
+   "operacion": "POST /workflow-engine/instances/:id/retry"
+  },
+  {
+   "clase": "Eliminar",
+   "modo": "pregunta",
+   "pantalla": "Flujos de trabajo",
+   "ruta": "/workflows",
+   "accion": "Eliminar borrador",
+   "llamada": "menuFor.set(null); remove(row.draft, row)",
+   "donde": "features/workflow/list/workflow-list.page.ts:231",
+   "operacion": "DELETE /workflow-engine/definitions/:id"
+  },
+  {
+   "clase": "Anular o deshacer",
+   "modo": "pregunta",
+   "pantalla": "Flujos de trabajo",
+   "ruta": "/workflows",
+   "accion": "Desactivar",
+   "llamada": "menuFor.set(null); unpublish(row.published)",
+   "donde": "features/workflow/list/workflow-list.page.ts:226",
+   "operacion": "POST /workflow-engine/definitions/:id/unpublish"
+  }
+ ]
+}

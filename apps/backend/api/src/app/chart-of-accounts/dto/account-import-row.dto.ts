@@ -82,7 +82,7 @@ export class AccountImportRowDto {
   /** ISO 4217: every line on the account is in it. Blank: lines in any currency. */
   @IsOptional()
   @UpperCaseCode()
-  @Matches(/^[A-Z]{3}$/, { message: 'validation.constraints.currency_code' })
+  @Matches(/^[A-Z]{3}$/, { message: 'validation.constraints.is_currency_code' })
   currency?: string;
 
   @IsOptional()

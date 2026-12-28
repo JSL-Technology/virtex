@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
+import { digitsOf } from '@virtex/shared/formats';
 import type { MarketIdentity, MarketIdentityDocument } from '../contracts';
-import { numericOnly } from '../kit/check-digits';
 
 /**
  * Paraguay: the identity documents the market issues, and the arithmetic that checks them.
@@ -8,7 +8,7 @@ import { numericOnly } from '../kit/check-digits';
 
 // Paraguay — RUC, SET. Body plus a check digit, modulus 11 base 11.
 export function isValidParaguayanRuc(value: string): boolean {
-  const cleaned = numericOnly(value);
+  const cleaned = digitsOf(value);
   if (cleaned === null) return false;
   if (cleaned.length < 6 || cleaned.length > 9) return false;
 

@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
+import { BRANDING_FONTS, BrandingFont } from '@virtex/shared/types';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
@@ -18,11 +19,6 @@ import { Organization } from './entities/organization.entity';
 import { OrgSettingsService } from './services/org-settings.service';
 import { InModule } from '../shared/product-scope/product-scope';
 
-/** The typefaces the client can draw. Anything else would fall back silently to the default. */
-export const BRANDING_FONTS = [
-  'Inter', 'Roboto Slab', 'Source Code Pro', 'Lato', 'Montserrat', 'Merriweather', 'Poppins', 'Roboto', 'Open Sans', 'Playfair Display', 'Nunito',
-] as const;
-
 export class UpdateBrandingDto {
   /** `#rrggbb`. The client recomputes contrast from it; anything else is refused, not guessed. */
   @Matches(/^#[0-9a-fA-F]{6}$/, { message: 'validation.constraints.matches' })
@@ -31,7 +27,7 @@ export class UpdateBrandingDto {
 
   @IsIn(BRANDING_FONTS)
   @IsOptional()
-  fontFamily?: string;
+  fontFamily?: BrandingFont;
 
   @IsInt()
   @Min(0)

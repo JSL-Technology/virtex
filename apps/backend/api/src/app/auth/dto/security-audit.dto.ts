@@ -1,8 +1,7 @@
 import { IsString, Length, IsEnum, IsObject, IsOptional } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VerificationType } from '../entities/verification-code.entity';
-import { IsVerificationTarget } from '../../common/validators/is-verification-target.validator';
-import { NormalizeContactTarget } from '../../common/transformers/normalize-email.transformer';
+import { IsCountryCode, IsVerificationTarget } from '../../common/validators/formats';
 
 // H-03 FIX: tempToken removed — pending session is tracked via httpOnly cookie only.
 export class Verify2faDto {
@@ -26,8 +25,8 @@ export class SendPublicVerificationDto {
   /**
    * Where the code goes: an email address for EMAIL_VERIFY, an E.164 number for PHONE_VERIFY.
    *
-   * This was `@IsString() @Length(3, 320, { message: 'validation.constraints.length|{"min":3,"max":320}' })` and nothing else, on an UNAUTHENTICATED endpoint that
-   * hands the value straight to Twilio. Any string reached the SMS provider, which is the exact
+   * Any text of a reasonable length was accepted, on an UNAUTHENTICATED endpoint that hands the
+   * value straight to Twilio. Any string reached the SMS provider, which is the exact
    * shape of SMS pumping — an operator drives traffic to premium-rate ranges they are paid for and
    * the bill lands on this account. `SmsAbuseGuardService` contains the damage, but the first line
    * of defence is refusing input that is not a phone number at all.
@@ -36,9 +35,6 @@ export class SendPublicVerificationDto {
   // Canonicalised so the code stored against this target on send is found on verify, and the
   // pre-verification token's `sub` matches the (equally canonical) email the checkout submits.
   // Lower-casing an E.164 number is a no-op, so a phone target is unaffected.
-  @NormalizeContactTarget()
-  @IsString()
-  @Length(3, 320, { message: 'validation.constraints.length|{"min":3,"max":320}' })
   @IsVerificationTarget()
   target!: string;
 
@@ -77,9 +73,8 @@ export class SendPublicVerificationDto {
    * Defaults to the product's home market when absent, which is what it always did.
    */
   @ApiProperty({ description: 'Country (ISO 3166-1 alpha-2)', required: false })
-  @IsString()
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.country_code' })
+  @IsCountryCode()
   country?: string;
 
   @ApiProperty({ enum: VerificationType })

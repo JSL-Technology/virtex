@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, signal, computed } from '@angular/core';
 import { CountryPackService } from '../../../core/api/country-pack.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -8,29 +8,27 @@ import { NotificationService } from '../../../core/services/notification';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { CountryNamesService } from '../../../core/i18n/countries';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
+import { currencyField, emailField, phoneField } from '@virtex/shared/formats';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { VX_SELECT } from '../../../shared/components/select';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
-import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
-import { Account } from '../../../core/models/account.model';
 import { SupplierBankAccount } from '../../../core/models/supplier.model';
-import { Observable, map } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import type { SupplierBankAccountTypeValue } from '@virtex/shared/types';
 import {
   IdentityDocumentsService,
   IdentityDocumentTypeOption,
 } from '../../../core/api/identity-documents.service';
 
 import { formPayload } from '../../../shared/utils/form-payload.util';
-import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { Choices } from '../../../shared/choices';
+import { refreshable } from '../../../core/http/reads/refreshable';
 @Component({
   selector: 'app-supplier-form-page',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
+  imports: [EditOnlyDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, ...VX_SELECT],
   templateUrl: './supplier-form.html',
-  styleUrls: ['./supplier-form.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SupplierForm implements OnInit {
@@ -53,7 +51,10 @@ export class SupplierForm implements OnInit {
    * once, with nothing recording which had been entered — while the 606 filing that reports
    * purchases has to state it.
    */
-  protected readonly documentTypes = signal<IdentityDocumentTypeOption[]>([]);
+  private readonly documentTypesRead = refreshable(() => this.identityDocuments.list({ appliesTo: 'both', usedFor: 'invoicing' }), {
+    answered: (types) => this.applyDocumentTypes(types),
+  });
+  protected readonly documentTypes = computed<IdentityDocumentTypeOption[]>(() => this.documentTypesRead.value() ?? []);
 
   /** Every country, in the reader's language. See `CountryNamesService`. */
   protected readonly countries = this.countryNames.options;
@@ -68,7 +69,6 @@ export class SupplierForm implements OnInit {
   /** Asked only where the market has regimes of their own for a supplier to be under. */
   protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
   protected readonly phoneExample = () => this.countryPack.pack()?.examples.phone ?? '';
-
 
   /**
    * The fiscal classifications a supplier can hold, in the order they are met.
@@ -91,11 +91,13 @@ export class SupplierForm implements OnInit {
 
   /** Qué falta antes de guardar. Se llena al pulsar, no mientras se teclea el primer campo. */
   readonly problems = signal<DraftProblem[]>([]);
+  /** The record's name once it is loaded: the window's title, and the heading of whoever only looks. */
+  readonly recordName = computed<string | null>(() => this.supplierRead.value()?.name ?? null);
 
   supplierForm!: FormGroup;
   isEditMode = signal(false);
-  private readonly accounts = inject(ChartOfAccountsApiService);
-  isLoading = signal(true);
+  private readonly saving = signal(false);
+  readonly isLoading = computed(() => this.saving() || this.supplierRead.loading());
   private supplierId: string | null = null;
 
   /**
@@ -103,7 +105,6 @@ export class SupplierForm implements OnInit {
    * existing supplier's recorded type, which would be a data change disguised as a render.
    */
   private applyDocumentTypes(types: IdentityDocumentTypeOption[]): void {
-    this.documentTypes.set(types);
     const control = this.supplierForm?.get('identityDocumentTypeCode');
     if (control && !control.value) {
       const preset = types.find((type) => type.isDefault) ?? types[0];
@@ -142,8 +143,8 @@ export class SupplierForm implements OnInit {
     this.supplierForm = this.fb.group({
       name: ['', Validators.required],
       contactPerson: [''],
-      email: ['', [Validators.email]],
-      phone: ['', [phoneLikeValidator]],
+      email: ['', [emailField]],
+      phone: ['', [phoneField]],
       taxId: [''],
       // Which identifier `taxId` holds. Filled from the catalogue's default for this tenant's
       // country once the list arrives.
@@ -160,7 +161,7 @@ export class SupplierForm implements OnInit {
       taxRegime: [''],
       // Commercial terms (audit 2026-11-07, CMP-17).
       paymentTermDays: [null as number | null, [Validators.min(0), Validators.max(365)]],
-      currencyCode: ['', [Validators.pattern(/^[A-Za-z]{3}$/)]],
+      currencyCode: ['', [currencyField]],
       defaultExpenseAccountId: [null as string | null],
       status: ['ACTIVE'],
       blockedReason: [''],
@@ -172,10 +173,7 @@ export class SupplierForm implements OnInit {
       reason?.updateValueAndValidity();
     });
 
-    this.identityDocuments
-      .list({ appliesTo: 'both', usedFor: 'invoicing' })
-      .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
-      .subscribe((types) => this.applyDocumentTypes(types));
+    this.documentTypesRead.load();
 
     this.supplierForm
       .get('identityDocumentTypeCode')
@@ -184,7 +182,8 @@ export class SupplierForm implements OnInit {
     this.supplierId = this.route.snapshot.paramMap.get('id');
     if (this.supplierId) {
       this.isEditMode.set(true);
-      this.loadSupplierData(this.supplierId);
+      this.supplierRead.load();
+      this.bankAccountsRead.load();
     } else {
       // Opened from a bill read from a photo or its XML: the name and identifier it states. Only these
       // two, and only as a starting point to review. The identifier as it is: one from abroad has
@@ -194,47 +193,27 @@ export class SupplierForm implements OnInit {
       const taxId = query?.get('taxId')?.trim().slice(0, 50);
       if (name) this.supplierForm.patchValue({ name });
       if (taxId) this.supplierForm.patchValue({ taxId });
-      this.isLoading.set(false);
     }
   }
 
-  loadSupplierData(id: string): void {
-    this.suppliersService.getSupplierById(id).subscribe({
-      next: (supplier) => {
-        this.supplierForm.patchValue(supplier);
-        this.isLoading.set(false);
-        this.loadBankAccounts(id);
-      },
-      error: () => {
-        this.notificationService.showError('masters.supplier_form.supplier_could_not_loaded');
-        this.router.navigate(['/contacts/suppliers']);
-      },
-    });
-  }
+  /** The supplier being edited, or none for a new one. The form itself says why its record is not here. */
+  private readonly supplierRead = refreshable(() => this.suppliersService.getSupplierById(this.supplierId!), {
+    answered: (supplier) => this.supplierForm.patchValue(supplier),
+  });
 
   // ── Default expense account (CMP-17) ─────────────────────────────────────────
-  protected readonly searchExpenseAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounts.searchAccounts(query, limit).pipe(map((list) => chargeableExpenseAccounts(list ?? [])));
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.accounts.getAccountById(id);
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('purchase');
 
   // ── Bank accounts (CMP-17) ──────────────────────────────────────────────────
-  readonly bankAccounts = signal<SupplierBankAccount[]>([]);
-  readonly bankDraft = signal<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>({
+  private readonly bankAccountsRead = refreshable(() => this.suppliersService.listBankAccounts(this.supplierId!));
+  readonly bankAccounts = computed<SupplierBankAccount[]>(() => this.bankAccountsRead.value() ?? []);
+  readonly bankDraft = signal<{ bankName: string; accountNumber: string; accountType: SupplierBankAccountTypeValue }>({
     bankName: '',
     accountNumber: '',
     accountType: 'CHECKING',
   });
 
-  private loadBankAccounts(id: string): void {
-    this.suppliersService.listBankAccounts(id).subscribe({
-      next: (accounts) => this.bankAccounts.set(accounts),
-      error: () => this.bankAccounts.set([]),
-    });
-  }
-
-  patchBankDraft(patch: Partial<{ bankName: string; accountNumber: string; accountType: 'CHECKING' | 'SAVINGS' }>): void {
+  patchBankDraft(patch: Partial<{ bankName: string; accountNumber: string; accountType: SupplierBankAccountTypeValue }>): void {
     this.bankDraft.update((draft) => ({ ...draft, ...patch }));
   }
 
@@ -245,21 +224,29 @@ export class SupplierForm implements OnInit {
       this.notificationService.showError('masters.supplier_bank.fill_bank_and_number');
       return;
     }
-    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }).subscribe({
+    this.suppliersService.addBankAccount(id, { ...draft, bankName: draft.bankName.trim() }, this.supplierForm.value.name ?? '').subscribe({
       next: () => {
         this.bankDraft.set({ bankName: '', accountNumber: '', accountType: 'CHECKING' });
         this.notificationService.showSuccess('masters.supplier_bank.added');
-        this.loadBankAccounts(id);
+        this.bankAccountsRead.load();
       },
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
   }
 
+  private accountSubject(accountId: string): { supplier: string; account_number: string | null } {
+    const account = this.bankAccounts().find((candidate) => candidate.id === accountId);
+    return {
+      supplier: this.supplierForm.value.name ?? '',
+      account_number: account ? `${account.bankName} · •••• ${account.accountLast4}` : null,
+    };
+  }
+
   makeDefault(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.makeDefaultBankAccount(id, accountId).subscribe({
-      next: () => this.loadBankAccounts(id),
+    this.suppliersService.makeDefaultBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
+      next: () => this.bankAccountsRead.load(),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
   }
@@ -267,8 +254,8 @@ export class SupplierForm implements OnInit {
   removeBankAccount(accountId: string): void {
     const id = this.supplierId;
     if (!id) return;
-    this.suppliersService.removeBankAccount(id, accountId).subscribe({
-      next: () => this.loadBankAccounts(id),
+    this.suppliersService.removeBankAccount(id, accountId, this.accountSubject(accountId)).subscribe({
+      next: () => this.bankAccountsRead.load(),
       error: (error: unknown) => this.notificationService.showHttpError(error, 'masters.supplier_bank.not_saved'),
     });
   }
@@ -303,7 +290,7 @@ export class SupplierForm implements OnInit {
 
     this.problems.set([]);
 
-    this.isLoading.set(true);
+    this.saving.set(true);
     const { taxpayerType, taxRegime, currencyCode, ...rest } = this.supplierForm.getRawValue();
 
     //  «Sin clasificar» es la opción vacía del select, y `@IsEnum` rechaza la cadena vacía —
@@ -335,7 +322,7 @@ export class SupplierForm implements OnInit {
           err,
           this.isEditMode() ? 'masters.supplier_form.error_updating_supplier' : 'masters.supplier_form.error_creating_supplier',
         );
-        this.isLoading.set(false);
+        this.saving.set(false);
       },
     });
   }

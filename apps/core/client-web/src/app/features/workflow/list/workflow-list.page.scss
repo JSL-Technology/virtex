@@ -1,10 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
 @use 'assets/styles/design-system' as ds;
-
-:host {
-  display: block;
-  @include list.list-page;
-}
 
 .wfl__filters {
   display: flex;
@@ -13,55 +7,12 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.wfl__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-3);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--surface-base);
-  color: var(--content-secondary);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  @include ds.focus-ring(2px);
-
-  &--active {
-    border-color: var(--accent-solid);
-    background: var(--accent-surface);
-    color: var(--accent-text);
-    font-weight: var(--font-semibold);
-  }
-}
-
-.wfl__chip-count {
-  min-width: 18px;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--surface-sunken);
-  color: var(--content-tertiary);
-  font-size: var(--text-xs);
-  text-align: center;
-}
 
 .wfl__select select {
   @include ds.input-base;
   height: var(--control-height-sm);
   font-size: var(--text-sm);
   width: auto;
-}
-
-.wfl__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .wfl__table td {
@@ -124,11 +75,7 @@
 .wfl__icon {
   @include ds.button-icon('sm');
   display: inline-flex;
-  vertical-align: middle;
-
-  &--danger:hover {
-    color: var(--error-text);
-  }
+  vertical-align: middle
 }
 
 .wfl__more {
@@ -138,7 +85,7 @@
 
 .wfl__menu {
   position: fixed;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
   min-width: 220px;
@@ -162,8 +109,4 @@
 
 .wfl__menu-danger {
   color: var(--error-text) !important;
-}
-
-.sr-only {
-  @include ds.visually-hidden;
 }

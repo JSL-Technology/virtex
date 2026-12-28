@@ -27,7 +27,6 @@ import { KeyChord, formatChord, speakChord } from '../../../core/keyboard/keyboa
   styleUrls: ['./kbd.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-kbd',
     role: 'img',
     '[attr.aria-label]': 'ariaLabel()',
   },

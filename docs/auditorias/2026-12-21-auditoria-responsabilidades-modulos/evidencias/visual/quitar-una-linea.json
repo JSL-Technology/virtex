@@ -1,0 +1,487 @@
+{
+ "que_se_hizo": "En cada formulario: tres líneas, se quita la segunda y se mira cuáles quedan a la vista. No se guarda nada.",
+ "antes": [
+  {
+   "nombre": "Factura de venta",
+   "ruta": "/invoices/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-B"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Factura de proveedor",
+   "ruta": "/accounts-payable/new",
+   "campo": "product",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-B"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Orden de compra",
+   "ruta": "/purchasing/orders/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-B"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Requisición",
+   "ruta": "/purchasing/requisitions/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-B"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Asiento contable",
+   "ruta": "/accounting/journal-entries/new",
+   "campo": "debit",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Transferencia de inventario",
+   "ruta": "/inventory/transfers/new",
+   "campo": "quantity",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Lista de precios",
+   "ruta": "/masters/price-lists/new",
+   "campo": "price",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Cotización",
+   "ruta": "/quotes/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-B"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Ajuste de auditoría",
+   "ruta": "/accounting/audit-adjustments/new",
+   "campo": "debit",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Presupuesto",
+   "ruta": "/accounting/budgets/new",
+   "campo": "amount",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  },
+  {
+   "nombre": "Ajuste de inventario",
+   "ruta": "/inventory/adjustments/new",
+   "campo": "quantityChange",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "22"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": false
+  }
+ ],
+ "despues": [
+  {
+   "nombre": "Cotización",
+   "ruta": "/quotes/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Factura de venta",
+   "ruta": "/invoices/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Factura de proveedor",
+   "ruta": "/accounts-payable/new",
+   "campo": "product",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Orden de compra",
+   "ruta": "/purchasing/orders/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Requisición",
+   "ruta": "/purchasing/requisitions/new",
+   "campo": "description",
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "esperado": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Asiento contable",
+   "ruta": "/accounting/journal-entries/new",
+   "campo": "debit",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Ajuste de auditoría",
+   "ruta": "/accounting/audit-adjustments/new",
+   "campo": "debit",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Presupuesto",
+   "ruta": "/accounting/budgets/new",
+   "campo": "amount",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Transferencia de inventario",
+   "ruta": "/inventory/transfers/new",
+   "campo": "quantity",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Ajuste de inventario",
+   "ruta": "/inventory/adjustments/new",
+   "campo": "quantityChange",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Lista de precios",
+   "ruta": "/masters/price-lists/new",
+   "campo": "price",
+   "antes": [
+    "11",
+    "22",
+    "33"
+   ],
+   "despues": [
+    "11",
+    "33"
+   ],
+   "esperado": [
+    "11",
+    "33"
+   ],
+   "bien": true
+  }
+ ],
+ "filas_atadas_a_datos": [
+  {
+   "nombre": "Asiento recurrente",
+   "ruta": "/accounting/recurring-entries/new",
+   "filas": 3,
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Plantilla de asiento",
+   "ruta": "/accounting/entry-templates/new",
+   "filas": 3,
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Solicitud de cotización",
+   "ruta": "/purchasing/rfqs",
+   "filas": 3,
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  },
+  {
+   "nombre": "Acuerdo de compra",
+   "ruta": "/purchasing/agreements",
+   "filas": 3,
+   "antes": [
+    "QA-A",
+    "QA-B",
+    "QA-C"
+   ],
+   "despues": [
+    "QA-A",
+    "QA-C"
+   ],
+   "bien": true
+  }
+ ]
+}

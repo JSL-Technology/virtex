@@ -1,14 +1,7 @@
 import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { SigningDeviceStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-
-export enum PosSigningDeviceStatus {
-  /** It asked; nobody has authorised it yet. */
-  PENDING = 'PENDING',
-  AUTHORIZED = 'AUTHORIZED',
-  /** Withdrawn, for good: the same key is never authorised again. */
-  REVOKED = 'REVOKED',
-}
 
 /**
  * A device the company may let sign its documents without the server, known by the public key it
@@ -54,8 +47,8 @@ export class PosSigningDevice {
   @Column({ name: 'key_fingerprint', type: 'char', length: 64 })
   keyFingerprint: string;
 
-  @Column({ type: 'varchar', length: 10, default: PosSigningDeviceStatus.PENDING })
-  status: PosSigningDeviceStatus;
+  @Column({ type: 'varchar', length: 10, default: SigningDeviceStatus.PENDING })
+  status: SigningDeviceStatus;
 
   @Column({ name: 'requested_by', type: 'uuid', nullable: true })
   requestedBy?: string | null;

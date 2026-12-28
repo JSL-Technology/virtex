@@ -1,10 +1,13 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '@virtex/shared/formats';
 import { CopilotToolContext, CopilotToolRegistry, asValidDto, opt, partyName, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { QuotesService } from './services/quotes.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { type DraftFigures } from '@virtex/shared/types';
 
 const QUOTE_VALID_DAYS = 15;
 
@@ -92,21 +95,22 @@ export class SalesCopilotTools implements OnModuleInit {
               customerName: customer,
               issueDate: dto.issueDate,
               expiryDate: dto.expiryDate,
+              currency: await organizationBaseCurrency(this.dataSource.manager, ctx.organizationId),
               subtotal: computed.subtotal,
               tax: computed.tax,
               total: computed.total,
               lines: dto.lines.map((line, index) => ({
-                description: line.description,
+                description: line.description ?? '',
                 quantity: line.quantity,
                 unitPrice: computed.pricing[index]?.unitPrice ?? line.unitPrice,
-                subtotal: computed.lines[index]?.subtotal ?? null,
+                subtotal: computed.lines[index].subtotal,
               })),
-            },
+            } satisfies DraftFigures,
           };
         },
         commit: async (ctx, input) => {
           const quote = await this.quotes.create(await this.toDto(ctx, input), ctx.organizationId, { id: ctx.user.id });
-          return { id: quote.id, entityType: 'quote', link: `/quotes/${quote.id}/edit`, label: quote.quoteNumber ?? '' };
+          return { id: quote.id, entityType: 'quote', label: quote.quoteNumber ?? '' };
         },
       },
     );
@@ -130,7 +134,7 @@ export class SalesCopilotTools implements OnModuleInit {
     return asValidDto(CreateQuoteDto, {
       customerId: input['customer_id'],
       issueDate,
-      expiryDate: new Date(Date.parse(issueDate) + validDays * 86_400_000).toISOString().slice(0, 10),
+      expiryDate: addDays(issueDate, validDays),
       notes: opt(input, 'notes'),
       lines: lines.map((line) => {
         const product = catalogue.get(opt<string>(line, 'product_id') ?? '');

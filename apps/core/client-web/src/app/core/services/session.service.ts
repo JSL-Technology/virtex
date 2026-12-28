@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { authorizing } from './step-up-actions';
 
 export interface UserSession {
     id: string;
@@ -33,7 +34,7 @@ export class SessionService {
         return this.http.get<UserSession[]>(this.apiUrl);
     }
 
-    revokeSession(sessionId: string): Observable<void> {
-        return this.http.post<void>(`${this.apiUrl}/${sessionId}/revoke`, {});
+    revokeSession(sessionId: string, device: string | undefined): Observable<void> {
+        return this.http.post<void>(`${this.apiUrl}/${sessionId}/revoke`, {}, authorizing('revoke_session', { device }));
     }
 }

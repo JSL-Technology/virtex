@@ -1,4 +1,5 @@
 import { TenantIsolationCheck } from './tenant-isolation.check';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * The boot-time proof that tenant isolation applies to the application's connection.
@@ -7,41 +8,29 @@ import { TenantIsolationCheck } from './tenant-isolation.check';
  * itself runs against Postgres in `verify:rls-runtime`.
  */
 describe('TenantIsolationCheck', () => {
-  const originalEnv = process.env['NODE_ENV'];
-  afterEach(() => {
-    process.env['NODE_ENV'] = originalEnv;
-  });
-
-  /** `bootstrapping` is the one deployment door, read from the validated configuration. */
-  const check = (query: jest.Mock, bootstrapping = false) =>
-    new TenantIsolationCheck({ options: { type: 'postgres' }, query } as never, {
-      get: () => bootstrapping,
-    } as never);
+  const check = (query: jest.Mock, nodeEnv = 'production') =>
+    new TenantIsolationCheck({ options: { type: 'postgres' }, query } as never, environmentWith({ NODE_ENV: nodeEnv }));
 
   const enforcing = { user: 'virtex_app', bypasses: false, policies: 120, exempt: 0 };
 
   it('refuses to start in production when the check itself cannot run', async () => {
     // A role that cannot read the catalogues is exactly the misconfiguration being looked for;
     // it used to disable the check with a warning.
-    process.env['NODE_ENV'] = 'production';
     const query = jest.fn().mockRejectedValue(new Error('permission denied for table pg_authid'));
     await expect(check(query).onApplicationBootstrap()).rejects.toThrow(/could not verify/);
   });
 
   it('tolerates a failing check in development', async () => {
-    process.env['NODE_ENV'] = 'development';
     const query = jest.fn().mockRejectedValue(new Error('boom'));
-    await expect(check(query).onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(check(query, 'development').onApplicationBootstrap()).resolves.toBeUndefined();
   });
 
   it('starts when isolation applies and covers the schema', async () => {
-    process.env['NODE_ENV'] = 'production';
     const query = jest.fn().mockResolvedValueOnce([enforcing]).mockResolvedValueOnce([]);
     await expect(check(query).onApplicationBootstrap()).resolves.toBeUndefined();
   });
 
   it('refuses to start in production for a role that bypasses row-level security', async () => {
-    process.env['NODE_ENV'] = 'production';
     const query = jest
       .fn()
       .mockResolvedValueOnce([{ ...enforcing, user: 'postgres', bypasses: true }])
@@ -50,7 +39,6 @@ describe('TenantIsolationCheck', () => {
   });
 
   it('refuses to start in production when a table is neither covered nor classified', async () => {
-    process.env['NODE_ENV'] = 'production';
     const query = jest
       .fn()
       .mockResolvedValueOnce([enforcing])
@@ -59,7 +47,6 @@ describe('TenantIsolationCheck', () => {
   });
 
   it('takes the control plane\'s tables by their qualified names, and covers them', async () => {
-    process.env['NODE_ENV'] = 'production';
     const controlPlane = ['cells', 'subscriber_organizations', 'tenants', 'organization_members'].map((table) => ({
       schema: 'control_plane',
       table,
@@ -74,7 +61,6 @@ describe('TenantIsolationCheck', () => {
 
   it('refuses to start in production for a table in a schema the application does not declare', async () => {
     // Even one carrying a policy: a schema nobody declared is outside the classification entirely.
-    process.env['NODE_ENV'] = 'production';
     const query = jest
       .fn()
       .mockResolvedValueOnce([enforcing])

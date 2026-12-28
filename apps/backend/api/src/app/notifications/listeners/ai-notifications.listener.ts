@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { OnDomainEvent } from '../../common/events/domain-event';
 import { DataSource } from 'typeorm';
-import { LanguageCode, matchLanguage } from '@virtex/shared/types';
+import { LanguageCode, matchLanguage, asDestination, type Permission } from '@virtex/shared/types';
 import { AI_RUN_FINDINGS, AiRunFindingsEvent } from '../../contracts/ai-insights/ai-run-findings.contract';
 import { AI_REPORT_READY, AiReportReadyEvent } from '../../contracts/ai-insights/ai-report-ready.contract';
 import { AI_BUDGET_THRESHOLD, AiBudgetThresholdEvent } from '../../contracts/ai-insights/ai-budget.contract';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { PERMISSIONS } from '../../shared/permissions';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { NotificationsService } from '../notifications.service';
 import { holdsAll, loadMembersAccess } from '../../roles/contracts/member-access.contract';
@@ -27,7 +27,7 @@ export class AiNotificationsListener {
     private readonly dataSource: DataSource,
   ) {}
 
-  @OnEvent(AI_RUN_FINDINGS, { async: true })
+  @OnDomainEvent(AI_RUN_FINDINGS)
   async onFindings(event: AiRunFindingsEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, async () => {
@@ -44,14 +44,14 @@ export class AiNotificationsListener {
   }
 
   /** The manager's monthly report is written: told to those who may read it. */
-  @OnEvent(AI_REPORT_READY, { async: true })
+  @OnDomainEvent(AI_REPORT_READY)
   async onReportReady(event: AiReportReadyEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, async () => {
         // Told only to those who may read it: the requester of a personal report; for a company-wide
         // one, members holding every source permission and limited to no branch. The same rule as
         // reading it (`canReadReport`), so a notice never points at a report its reader cannot open.
-        const required = [AI_PERMISSIONS.AI_REPORTS_VIEW, ...(event.requiredPermissions ?? [])];
+        const required = [PERMISSIONS.AI_REPORTS_VIEW, ...(event.requiredPermissions ?? [])];
         const members = await loadMembersAccess(this.dataSource, event.organizationId);
         const recipients = members
           .filter((member) => holdsAll(member, required))
@@ -67,13 +67,13 @@ export class AiNotificationsListener {
                   titleKey: 'notifications.ai.close_plan.title',
                   bodyKey: 'notifications.ai.close_plan.body',
                   params: {},
-                  link: `/accounting/closing/checklist?period=${event.sourceRunId ?? ''}`,
+                  destination: asDestination('period_close', event.sourceRunId),
                 }
               : {
                   titleKey: 'notifications.ai.manager_report.title',
                   bodyKey: 'notifications.ai.manager_report.body',
                   params: { month: formatMonth(event.period, language) },
-                  link: `/reports/manager-report?id=${event.reportId}`,
+                  destination: asDestination('manager_report', event.reportId),
                 };
           await this.notifications.createLocalizedNotification(recipient.id, language, { ...notice, organizationId: event.organizationId });
         }
@@ -87,12 +87,12 @@ export class AiNotificationsListener {
   }
 
   /** The company's AI spending crossed 50, 80 or 100 % of its monthly budget: told to who reads the usage. */
-  @OnEvent(AI_BUDGET_THRESHOLD, { async: true })
+  @OnDomainEvent(AI_BUDGET_THRESHOLD)
   async onBudgetThreshold(event: AiBudgetThresholdEvent): Promise<void> {
     try {
       await runAsTenantJob(this.dataSource, event.organizationId, async () => {
         const members = await loadMembersAccess(this.dataSource, event.organizationId);
-        for (const member of members.filter((candidate) => holdsAll(candidate, [AI_PERMISSIONS.AI_USAGE_VIEW]))) {
+        for (const member of members.filter((candidate) => holdsAll(candidate, [PERMISSIONS.AI_USAGE_VIEW]))) {
           const language = languageOf(member.language);
           await this.notifications.createLocalizedNotification(member.userId, language, {
             titleKey: 'notifications.ai.budget.title',
@@ -102,7 +102,7 @@ export class AiNotificationsListener {
               spent: formatMoney(event.spentUsd, 'USD', language),
               budget: formatMoney(event.budgetUsd, 'USD', language),
             },
-            link: '/settings/ai',
+            destination: { type: 'settings_ai' },
             organizationId: event.organizationId,
           });
         }
@@ -117,7 +117,7 @@ export class AiNotificationsListener {
    * the anomalies and the cash projection are drawn from every branch's documents; a person
    * limited to some branches does not see them on screen and is not told them in the bell either.
    */
-  private async companyWideReaders(organizationId: string, required: string[]) {
+  private async companyWideReaders(organizationId: string, required: Permission[]) {
     const members = await loadMembersAccess(this.dataSource, organizationId);
     return members
       .filter((member) => holdsAll(member, required) && member.branches === null)
@@ -126,14 +126,14 @@ export class AiNotificationsListener {
 
   private async stockouts(event: AiRunFindingsEvent): Promise<void> {
     const { count, earliestDate, products } = event.stockouts!;
-    const recipients = await this.companyWideReaders(event.organizationId, [AI_PERMISSIONS.AI_FORECASTS_VIEW]);
+    const recipients = await this.companyWideReaders(event.organizationId, [PERMISSIONS.AI_FORECASTS_VIEW]);
     for (const recipient of recipients) {
       const language = languageOf(recipient.language);
       await this.notifications.createLocalizedNotification(recipient.id, language, {
         titleKey: 'notifications.ai.stockouts.title',
-        bodyKey: count === 1 ? 'notifications.ai.stockouts.body_one' : 'notifications.ai.stockouts.body',
+        bodyKey: 'notifications.ai.stockouts.body',
         params: { count, products: products.join(', '), date: formatDate(earliestDate, language) },
-        link: '/inventory/predictions',
+        destination: { type: 'stock_forecast' },
         organizationId: event.organizationId,
       });
     }
@@ -141,13 +141,13 @@ export class AiNotificationsListener {
 
   private async anomalies(event: AiRunFindingsEvent): Promise<void> {
     const { count, critical } = event.anomalies!;
-    const recipients = await this.companyWideReaders(event.organizationId, [AI_PERMISSIONS.AI_ANOMALIES_VIEW]);
+    const recipients = await this.companyWideReaders(event.organizationId, [PERMISSIONS.AI_ANOMALIES_VIEW]);
     for (const recipient of recipients) {
       await this.notifications.createLocalizedNotification(recipient.id, languageOf(recipient.language), {
         titleKey: critical ? 'notifications.ai.anomalies.title_critical' : 'notifications.ai.anomalies.title',
-        bodyKey: count === 1 ? 'notifications.ai.anomalies.body_one' : 'notifications.ai.anomalies.body',
+        bodyKey: 'notifications.ai.anomalies.body',
         params: { count, critical },
-        link: '/reports/anomalies',
+        destination: { type: 'anomalies' },
         organizationId: event.organizationId,
       });
     }
@@ -155,7 +155,7 @@ export class AiNotificationsListener {
 
   private async cashflow(event: AiRunFindingsEvent): Promise<void> {
     const { probability, date, lowestExpected, currency } = event.cashflow!;
-    const recipients = await this.companyWideReaders(event.organizationId, [AI_PERMISSIONS.AI_CASHFLOW_VIEW]);
+    const recipients = await this.companyWideReaders(event.organizationId, [PERMISSIONS.AI_CASHFLOW_VIEW]);
     for (const recipient of recipients) {
       const language = languageOf(recipient.language);
       await this.notifications.createLocalizedNotification(recipient.id, language, {
@@ -166,7 +166,7 @@ export class AiNotificationsListener {
           date: formatDate(date, language),
           lowest: formatMoney(lowestExpected, currency, language),
         },
-        link: '/accounting/treasury/cash-flow',
+        destination: { type: 'cash_forecast' },
         organizationId: event.organizationId,
       });
     }

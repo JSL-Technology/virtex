@@ -7,18 +7,16 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <div listFilters class="doc-filter" role="group" [attr.aria-label]="'partner_ledger.kind' | translate">
-    <button type="button" class="chip" [class.chip--active]="kind() === 'customer'" (click)="setKind('customer')">{{ 'partner_ledger.customers' | translate }}</button>
-    <button type="button" class="chip" [class.chip--active]="kind() === 'supplier'" (click)="setKind('supplier')">{{ 'partner_ledger.suppliers' | translate }}</button>
+  <div listFilters class="segmented" role="group" [attr.aria-label]="'partner_ledger.kind' | translate">
+    <button type="button" [attr.aria-pressed]="kind() === 'customer'" (click)="setKind('customer')">{{ 'partner_ledger.customers' | translate }}</button>
+    <button type="button" [attr.aria-pressed]="kind() === 'supplier'" (click)="setKind('supplier')">{{ 'partner_ledger.suppliers' | translate }}</button>
   </div>
   <div listFilters class="doc-filter doc-filter--wide">
     <label for="pl-partner">{{ (kind() === 'customer' ? 'partner_ledger.customer' : 'partner_ledger.supplier') | translate }}</label>
     @if (kind() === 'customer') {
-      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [search]="searchPartners"
-                 [resolveWith]="resolvePartner" [displayWith]="partnerName" [valueWith]="partnerValue" placeholderKey="partner_ledger.choose_customer" />
+      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [source]="customers" placeholderKey="partner_ledger.choose_customer" />
     } @else {
-      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [search]="searchPartners"
-                 [resolveWith]="resolvePartner" [displayWith]="partnerName" [valueWith]="partnerValue" placeholderKey="partner_ledger.choose_supplier" />
+      <vx-select inputId="pl-partner" [ngModel]="partner()" (ngModelChange)="setPartner($event)" [source]="suppliers" placeholderKey="partner_ledger.choose_supplier" />
     }
   </div>
   <vx-date-range
@@ -42,10 +40,7 @@
     }
   }
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'partner_ledger.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'partner_ledger.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="partner_ledger.empty_title" descriptionKey="partner_ledger.empty_help" />
 
   @if (!statement() && !loading()) {
     <p class="pl-hint">{{ 'partner_ledger.choose_hint' | translate }}</p>

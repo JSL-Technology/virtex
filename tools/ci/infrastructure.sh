@@ -52,8 +52,13 @@ run --network none -w /repo/deploy/terraform -e HOME=/work "$CHECKOV" --director
 endgroup
 
 group 'Alerts'
-run --network none -w /repo/deploy/monitoring --entrypoint promtool "$PROMETHEUS" check rules fiscal-alerts.yml
-run --network none -w /repo/deploy/monitoring --entrypoint promtool "$PROMETHEUS" test rules fiscal-alerts.test.yml
+(cd deploy/monitoring && ls ./*-alerts.yml ./*-alerts.test.yml) >"$work/rules.txt"
+for rules in $(grep -v test "$work/rules.txt"); do
+  # Rules nobody tried say nothing the day they are needed.
+  grep -qxF "${rules%.yml}.test.yml" "$work/rules.txt" || { echo "deploy/monitoring/$rules has no ${rules%.yml}.test.yml"; exit 1; }
+  run --network none -w /repo/deploy/monitoring --entrypoint promtool "$PROMETHEUS" check rules "$rules"
+  run --network none -w /repo/deploy/monitoring --entrypoint promtool "$PROMETHEUS" test rules "${rules%.yml}.test.yml"
+done
 node -e "
   const { readFileSync, writeFileSync } = require('node:fs');
   for (const line of readFileSync(process.argv[1], 'utf8').split('\n')) {

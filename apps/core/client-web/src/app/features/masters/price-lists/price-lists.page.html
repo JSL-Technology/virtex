@@ -1,9 +1,8 @@
 <vx-list-shell
   titleKey="masters.price_lists.price_lists"
   [count]="priceLists().length"
-  [loading]="isLoading()"
+  [read]="priceListsRead"
   [empty]="priceLists().length === 0"
-  (reload)="loadPriceLists()"
 >
   <a listActions routerLink="/masters/price-lists/new" class="primary-button">
     <lucide-icon [img]="PlusCircleIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -42,19 +41,19 @@
               }
             </td>
             <td class="actions-column">
-              <div class="action-buttons">
-                <a
+              <div class="row-actions">
+                <a *appHasPermission="'price_lists:edit'"
                   [routerLink]="['/masters/price-lists', list.id, 'edit']"
                   class="icon-button"
                   [attr.aria-label]="'masters.price_lists.edit' | translate"
                 >
                   <lucide-icon [img]="EditIcon" size="18" aria-hidden="true"></lucide-icon>
                 </a>
-                <button
+                <button *appHasPermission="'price_lists:delete'"
                   type="button"
-                  class="icon-button delete"
+                  class="icon-button icon-button--danger"
                   [attr.aria-label]="'masters.price_lists.delete' | translate"
-                  (click)="deletePriceList(list.id)"
+                  (click)="deletePriceList(list)"
                 >
                   <lucide-icon [img]="TrashIcon" size="18" aria-hidden="true"></lucide-icon>
                 </button>

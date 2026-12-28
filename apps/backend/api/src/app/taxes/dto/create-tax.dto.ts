@@ -1,11 +1,9 @@
 import {
-  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
   Min,
   Validate,
@@ -16,6 +14,7 @@ import {
 import { TaxType } from '../entities/tax.entity';
 import { IsLocalizedName } from '../../common/validators/is-localized-name.validator';
 import type { LocalizedName } from '@virtex/shared/types';
+import { IsCountryCode, IsIsoDate } from '../../common/validators/formats';
 
 /**
  * A percentage rate is at most 100 (QA M-04: a 150 % tax was accepted, and every invoice line
@@ -69,19 +68,18 @@ export class CreateTaxDto {
   @IsOptional()
   type?: TaxType;
 
-  @IsString()
   @IsOptional()
-  @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.country_code' })
+  @IsCountryCode()
   countryCode?: string;
 
   /** First day the rate may be applied (LOC-06). Omitted: no lower bound. */
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom?: string;
 
   /** Last day the rate may be applied; a rate that ends is closed here, never edited. */
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @Validate(PeriodEndConstraint)
   effectiveTo?: string;
 }

@@ -10,6 +10,8 @@ import { ActiveOrganizationService } from '../../core/tenancy/active-organizatio
 import { mayPassOnItsOwn, unavailableMessageKey } from '../../core/tenancy/company-availability';
 import { pathWithoutOrganization, slugFromUrl } from '../../core/tenancy/organization-url';
 import { sanitizeReturnUrl } from '../../core/auth/return-url';
+import { VxSpinnerComponent } from '../../shared/components/feedback/spinner.component';
+import { NoticeShellComponent } from '../../shared/components/gestures';
 import { Organization } from '../../shared/interfaces/user.interface';
 
 /** Otra empresa de la persona, abierta en la misma página. */
@@ -39,7 +41,7 @@ interface OtherCompany {
 @Component({
   selector: 'app-company-unavailable-page',
   standalone: true,
-  imports: [LucideAngularModule, RouterLink, TranslateModule],
+  imports: [LucideAngularModule, NoticeShellComponent, RouterLink, TranslateModule, VxSpinnerComponent],
   templateUrl: './company-unavailable.page.html',
   styleUrls: ['./company-unavailable.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,6 +124,7 @@ export class CompanyUnavailablePage {
     this.retrying.set(true);
     this.stillUnavailable.set(false);
 
+    // screen-reads-allow: entra en la empresa; el botón espera la respuesta.
     this.auth
       .adoptOrganization(slug)
       .pipe(takeUntilDestroyed(this.destroyRef))

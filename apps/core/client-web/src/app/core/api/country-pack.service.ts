@@ -1,10 +1,9 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, effect, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 import type { CountryPackFiscalField, CountryPackSelfIssuedDocument, TenantCountryPackResponse } from '@virtex/shared/types';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
+import { refreshable } from '../http/reads/refreshable';
 
 /**
  * What the company's market has, for every screen that used to assume the Dominican Republic.
@@ -32,20 +31,17 @@ export class CountryPackService {
     return context ? (context.countryCode ?? '').toUpperCase() : null;
   });
 
-  /** The pack; `undefined` while it loads, `null` when it could not be read. */
-  readonly pack = toSignal(
-    toObservable(this.country).pipe(
-      distinctUntilChanged(),
-      switchMap((country) =>
-        country === null
-          ? of(undefined)
-          : this.http
-              .get<TenantCountryPackResponse>(`${environment.apiUrl}/localization/country-pack`)
-              .pipe(catchError(() => of(null))),
-      ),
-    ),
-    { initialValue: undefined as TenantCountryPackResponse | null | undefined },
+  private readonly read = refreshable(
+    () => this.http.get<TenantCountryPackResponse>(`${environment.apiUrl}/localization/country-pack`),
+    { about: this.country },
   );
+
+  /** The pack; `undefined` while it loads, `null` when it could not be read. */
+  readonly pack = computed(() => (this.read.state() === 'failed' ? null : this.read.value()));
+
+  constructor() {
+    effect(() => (this.country() === null ? this.read.clear() : this.read.load()));
+  }
 
   /** Withholding at source exists in the market (false while unknown). */
   readonly withholding = computed(() => this.pack()?.withholding.applies ?? false);

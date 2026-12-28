@@ -8,12 +8,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { AnomalySeverity, AnomalyStatus, AnomalyCategory } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import type { AiModelRun } from './ai-model-run.entity';
 
-export type AiAnomalySeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-export type AiAnomalyStatus = 'OPEN' | 'CONFIRMED' | 'DISMISSED';
 
 /**
  * Something in the books or the stock that does not look like the rest.
@@ -53,10 +52,10 @@ export class AiAnomaly {
 
   /** The area it concerns: `sales`, `purchases`, `inventory`, `cash`. */
   @Column({ type: 'varchar', length: 32 })
-  category: string;
+  category: AnomalyCategory;
 
   @Column({ type: 'varchar', length: 16 })
-  severity: AiAnomalySeverity;
+  severity: AnomalySeverity;
 
   /** 0 to 1: how unusual, on the detector's own scale, normalised. */
   @Column({ type: 'decimal', precision: 9, scale: 6, default: 0, transformer: numericTransformerNotNull })
@@ -85,7 +84,7 @@ export class AiAnomaly {
   explanation: string | null;
 
   @Column({ type: 'varchar', length: 16, default: 'OPEN' })
-  status: AiAnomalyStatus;
+  status: AnomalyStatus;
 
   @Column({ name: 'resolved_by_user_id', type: 'uuid', nullable: true })
   resolvedByUserId: string | null;

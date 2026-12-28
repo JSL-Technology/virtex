@@ -1,5 +1,6 @@
 import type { CapabilityCoverage } from './coverage';
 import type { WithholdingPartyType } from './taxes';
+import type { Destination, PaymentSettlementKind, FiscalEmissionMode, TaxTreatmentValue, EmployeeNoticeKind, Permission } from '@virtex/shared/types';
 
 /**
  * The periodic returns a market's authority requires, and how the product helps file them.
@@ -24,8 +25,8 @@ import type { WithholdingPartyType } from './taxes';
 export interface ReturnPreparationReport {
   /** Catalogue key of the report's name. */
   labelKey: string;
-  /** Absolute application route (pages mount in tabs, so links must be absolute). */
-  route: string;
+  /** The screen that shows it. */
+  destination: Destination;
 }
 
 /** The period a return covers, in the filer's own fiscal time zone. */
@@ -174,7 +175,7 @@ export type ReturnAuthorityStanding = 'ACCEPTED' | 'AWAITING_VERDICT' | 'NOT_REC
 /** One line of an issued document, as the tax engine stored it. */
 export interface ReturnSalesLine {
   /** `TAXED` at `rate`; `ZERO_RATED` with right to deduct (exports); `EXEMPT` without it. */
-  treatment: 'TAXED' | 'ZERO_RATED' | 'EXEMPT';
+  treatment: TaxTreatmentValue;
   /** The rate as a fraction (0.18), zero unless taxed. */
   rate: number;
   /** What the tax was charged on: the line's amount net of its share of any document discount. */
@@ -202,7 +203,7 @@ export interface ReturnWithholdingSuffered {
   incomeTaxWithheld: number;
   taxWithheld: number;
   /** How the customer paid. */
-  method: 'TRANSFER' | 'CHECK' | 'CASH' | 'CARD' | 'OTHER';
+  method: PaymentSettlementKind;
   /** The transfer or cheque number, as recorded on the receipt. */
   reference: string | null;
   /** The bank the receipt was deposited at. */
@@ -366,7 +367,7 @@ export interface ReturnPayslipRecord extends ReturnWorker {
 
 /** Something the social-security authority must be told about an employee in the period. */
 export interface ReturnEmployeeEventRecord extends ReturnWorker {
-  kind: 'HIRE' | 'TERMINATION' | 'SALARY_CHANGE';
+  kind: EmployeeNoticeKind;
   employeeName: string;
   socialSecurityNumber: string | null;
   /** `YYYY-MM-DD`. */
@@ -405,6 +406,11 @@ export interface ReturnDataset {
   employeeEvents(): Promise<readonly ReturnEmployeeEventRecord[]>;
   /** What customers withheld from the company on receipts dated in the period, in date order. */
   withholdingsSuffered(): Promise<readonly ReturnWithholdingSuffered[]>;
+  /**
+   * The country's general consumption-tax rate in force the day the period closes, as a fraction. A
+   * form that charges it asks for it here; a rate written in its generator would outlive the law.
+   */
+  generalTaxRate(): Promise<number>;
 }
 
 /** Something an authority asks for beyond the period. */
@@ -466,7 +472,7 @@ export interface ReturnDispensation {
  */
 export interface ReturnDispensationFacts {
   /** Which comprobantes the company issues, where its market has two kinds; null if not set. */
-  emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null;
+  emissionMode: FiscalEmissionMode | null;
   /** Who files, with what it declared to its authority: a tax regime of its own files other returns. */
   filer: ReturnFiler;
   sales?: readonly ReturnSalesRecord[];
@@ -510,7 +516,7 @@ export interface MarketReturnFiling {
    * salary: a sales return does not, and whoever may read one should not thereby read the other.
    * Named by the product's own permission key, as `prepareWith` names its routes.
    */
-  permission?: string;
+  permission?: Permission;
   /**
    * Whether the filing is this company's at all: a form that exists only for the taxpayers of a
    * special regime is not offered to the others. Absent, it is every company's of the market.

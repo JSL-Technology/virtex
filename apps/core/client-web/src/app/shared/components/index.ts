@@ -26,6 +26,7 @@ import { VX_FEEDBACK } from './feedback';
 import { VxPagerComponent } from './pager';
 import { VX_SELECT } from './select';
 import { VxTabsComponent } from './tabs';
+import { VxTaxRateComponent } from './tax-rate';
 
 export * from './amount';
 export * from './authority-message';
@@ -38,6 +39,7 @@ export * from './feedback';
 export * from './pager';
 export * from './select';
 export * from './tabs';
+export * from './tax-rate';
 
 export const VX_UI = [
   VxAmountComponent,
@@ -51,4 +53,5 @@ export const VX_UI = [
   VxPagerComponent,
   ...VX_SELECT,
   VxTabsComponent,
+  VxTaxRateComponent,
 ] as const;

@@ -6,12 +6,12 @@ import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuditAdjustmentFormPage } from './audit-adjustment-form.page';
 import { AuditAdjustmentsService } from '../../../../core/api/audit-adjustments.service';
 import { FiscalYearsService } from '../../../../core/api/fiscal-years.service';
-import { AccountingService } from '../../../../core/api/accounting.service';
 import { JournalsService } from '../../../../core/api/journals.service';
 import { ChartOfAccountsApiService } from '../../data/chart-of-accounts.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
+import { provideChoices } from '../../../../../testing/choices';
 
 /**
  * A correction to a closed year: balanced in cents, one side per line, dated the year's last day,
@@ -35,7 +35,7 @@ describe('AuditAdjustmentFormPage', () => {
         provideRouter([]),
         { provide: AuditAdjustmentsService, useValue: adjustments },
         { provide: FiscalYearsService, useValue: { list: () => of(closedYears) } },
-        { provide: AccountingService, useValue: { searchAccounts: () => of([]) } },
+        provideChoices(),
         { provide: ChartOfAccountsApiService, useValue: { getAccountById: (id: string) => of({ id, code: '1', name: 'X' }) } },
         { provide: JournalsService, useValue: { getJournals: () => of([{ id: 'j-gen', code: 'GENERAL', name: 'General', type: 'GENERAL' }]) } },
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn() } },

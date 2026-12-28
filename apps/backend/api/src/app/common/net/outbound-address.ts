@@ -62,6 +62,24 @@ export function isBlockedAddress(address: string): boolean {
   return true;
 }
 
+/** The host of an address, as it is looked up or compared: an IPv6 one comes in brackets, and a name may end in a dot. */
+export function hostOf(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+}
+
+/** Names that lead somewhere only from inside: this machine and the network it is in (RFC 6761, RFC 6762, RFC 9476). */
+const INTERNAL_NAME = /(?:^|\.)(?:localhost|local|internal)$/;
+
+/**
+ * Whether an address, as written, leads inside the deployment: what can be told while somebody
+ * types it, without asking for the name. Of any other name nothing is known until the connection
+ * asks for it, and there {@link guardedLookup} decides.
+ */
+export function leadsInside(url: URL): boolean {
+  const host = hostOf(url);
+  return isIP(host) ? isBlockedAddress(host) : INTERNAL_NAME.test(host);
+}
+
 /**
  * A DNS lookup that refuses blocked addresses at CONNECT time.
  *
@@ -109,7 +127,7 @@ export async function checkPublicHttpsEndpoint(raw: string): Promise<EndpointRej
   if (url.protocol !== 'https:') return 'scheme_not_allowed';
   if (url.username || url.password) return 'credentials_in_url';
   if (!['', '443', '8443'].includes(url.port)) return 'port_not_allowed';
-  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const host = hostOf(url);
   if (isIP(host)) return isBlockedAddress(host) ? 'private_address' : null;
   const addresses = await new Promise<LookupAddress[] | null>((resolve) =>
     dnsLookup(host, { all: true, verbatim: true }, (error, list) => resolve(error ? null : (list as LookupAddress[]))),

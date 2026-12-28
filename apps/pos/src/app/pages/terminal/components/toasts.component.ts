@@ -43,7 +43,7 @@ import { ToastService } from '../../../core/toast.service';
         bottom: 20px;
         left: 50%;
         transform: translateX(-50%);
-        z-index: 80;
+        z-index: var(--pos-z-toast);
         display: flex;
         flex-direction: column;
         gap: 8px;

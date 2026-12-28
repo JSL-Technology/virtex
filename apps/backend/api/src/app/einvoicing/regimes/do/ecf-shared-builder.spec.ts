@@ -6,6 +6,7 @@ import { EcfSigningKey, ecfStampUrl, securityCodeOf, serializeXml, signEcfXml } 
 import { CertificateVaultService } from '../../services/certificate-vault.service';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfBuildContext, EcfBuildError, EcfXmlBuilderService } from './ecf-xml-builder.service';
+import { environmentWith } from '../../../config/testing/environment';
 
 /**
  * A till without a connection writes and signs the e-CF with `@virtex/shared/ecf` (R-05). What it
@@ -14,7 +15,7 @@ import { EcfBuildContext, EcfBuildError, EcfXmlBuilderService } from './ecf-xml-
  */
 describe('the e-CF a till writes and signs is the server’s', () => {
   const FIXTURES = join(__dirname, '../../../../../../../../tools/fixtures/signing-certificates');
-  const vault = new CertificateVaultService({ get: () => undefined } as never);
+  const vault = new CertificateVaultService(environmentWith());
   const certificate = vault.parsePkcs12(readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12')), 'virtex-pruebas');
   const server = new EcfSignerService();
   const builder = new EcfXmlBuilderService();
@@ -72,6 +73,7 @@ describe('the e-CF a till writes and signs is the server’s', () => {
     fechaHoraFirma: '22-12-2026 13:05:09',
     emisor: { rnc: '131190316', razonSocial: 'Empresa de pruebas & Cía', direccion: 'Av. 27 de Febrero 100' },
     items: [{ nombre, indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 13.25, itbisTasa: 0.18 }],
+    itbis: { general: 0.18, reduced: 0.16 },
     ...overrides,
   });
 

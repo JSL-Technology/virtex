@@ -1,11 +1,18 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { currencyCodeOf, isIsoDate } from '@virtex/shared/formats';
+import {
+  Consent,
+  ExchangeRateFeedStatusValue,
+  ExchangeRateMethod,
+  ExchangeRateType,
+  ExchangeRateTypeValue,
+  RateScopeValue,
+  isOneOf,
+} from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
-export type ExchangeRateType = 'OFFICIAL' | 'MARKET' | 'BUY' | 'SELL';
-export const EXCHANGE_RATE_TYPES: readonly ExchangeRateType[] = ['OFFICIAL', 'MARKET', 'BUY', 'SELL'];
-export type RateScope = 'TENANT' | 'SHARED' | 'ALL';
 
 /** A rate in the history: the company's own (`TENANT`) or the shared market table (`SHARED`). */
 export interface ExchangeRateRow {
@@ -16,7 +23,7 @@ export interface ExchangeRateRow {
   /** Units of `toCurrency` for one unit of `fromCurrency`. */
   rate: number;
   date: string;
-  rateType: ExchangeRateType;
+  rateType: ExchangeRateTypeValue;
   source: string;
   recordedByUserId: string | null;
 }
@@ -26,7 +33,7 @@ export interface RecordRate {
   toCurrency: string;
   rate: number;
   date: string;
-  rateType?: ExchangeRateType;
+  rateType?: ExchangeRateTypeValue;
   source?: string;
 }
 
@@ -36,13 +43,13 @@ export interface ResolvedRate {
   from: string;
   to: string;
   date: string;
-  rateType: ExchangeRateType;
-  method: 'IDENTITY' | 'DIRECT' | 'INVERSE' | 'TRIANGULATED';
+  rateType: ExchangeRateTypeValue;
+  method: ExchangeRateMethod;
   via?: string;
   source: string;
   quotedOn: string;
   /** The type asked for, when another answered: OFFICIAL asked, MARKET used for want of it (FINB-06). */
-  substitutedFor?: ExchangeRateType;
+  substitutedFor?: ExchangeRateTypeValue;
 }
 
 /** Who publishes a market's official rate, and whether it arrives on its own (FINB-03). */
@@ -51,13 +58,13 @@ export interface OfficialRateSource {
   publisher: string;
   quoteCurrency: string;
   legalBasis: string;
-  feed: { code: string; publication: string; status: 'SHADOW' | 'ACTIVE' | 'DISABLED'; latestEffectiveOn: string | null } | null;
+  feed: { code: string; publication: string; status: ExchangeRateFeedStatusValue; latestEffectiveOn: string | null } | null;
 }
 
 export interface RateHistoryQuery {
   currency?: string | null;
-  rateType?: ExchangeRateType | null;
-  scope?: RateScope | null;
+  rateType?: ExchangeRateTypeValue | null;
+  scope?: RateScopeValue | null;
   from?: string | null;
   to?: string | null;
   page?: number;
@@ -94,7 +101,7 @@ export class ExchangeRatesService {
     return this.http.post<{ imported: number }>(`${this.url}/import`, { rates });
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_exchange_rate'>): Observable<void> {
     return this.http.delete<void>(`${this.url}/${id}`);
   }
 
@@ -102,7 +109,7 @@ export class ExchangeRatesService {
     return this.http.get<OfficialRateSource[]>(`${this.url}/official-sources`);
   }
 
-  resolve(from: string, to: string, date: string, rateType?: ExchangeRateType | null): Observable<ResolvedRate> {
+  resolve(from: string, to: string, date: string, rateType?: ExchangeRateTypeValue | null): Observable<ResolvedRate> {
     let params = new HttpParams().set('from', from).set('to', to).set('date', date);
     if (rateType) params = params.set('rateType', rateType);
     return this.http.get<ResolvedRate>(this.url, { params });
@@ -126,17 +133,17 @@ export function parseRateTable(text: string): { rates: RecordRate[]; invalidLine
     const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
     const cells = line.split(separator).map((cell) => cell.trim().replace(/^"|"$/g, ''));
     const [date, from, to, rateText, type, source] = cells;
-    const isHeader = index === 0 && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '');
+    const isHeader = index === 0 && !isIsoDate(date);
     if (isHeader) return;
     // With a comma separator the cell cannot hold a comma; otherwise a comma is the decimal mark.
     const rate = Number((rateText ?? '').replace(',', '.'));
-    const rateType = (type ?? '').toUpperCase() as ExchangeRateType;
+    const rateType = (type ?? '').toUpperCase() as ExchangeRateTypeValue;
     if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ||
-      !/^[A-Za-z]{3}$/.test(from ?? '') ||
-      !/^[A-Za-z]{3}$/.test(to ?? '') ||
+      !isIsoDate(date) ||
+      !currencyCodeOf(from) ||
+      !currencyCodeOf(to) ||
       !(rate > 0) ||
-      (type && !EXCHANGE_RATE_TYPES.includes(rateType))
+      (type && !isOneOf(Object.values(ExchangeRateType), rateType))
     ) {
       invalidLines.push(index + 1);
       return;

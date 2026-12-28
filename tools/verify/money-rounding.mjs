@@ -59,7 +59,7 @@ const SANCTIONED = [
   },
   {
     file: join('apps', 'backend', 'api', 'src', 'app', 'ai', 'gateway', 'ai-gateway.service.ts'),
-    contains: 'Math.round(n * 100)',
+    contains: 'const cents = (value: number)',
     why:
       'A lookup key matching the figures quoted by a generated answer against the facts it was ' +
       'given; nothing is stored or shown. It must not throw on an arbitrary number in free text, ' +
@@ -191,16 +191,6 @@ const SANCTIONED = [
     file: join('apps', 'core', 'client-web', 'src', 'app', 'features', 'workflow', 'instances', 'workflow-instances.page.ts'),
     contains: 'Math.round(hours / 2.4) / 10',
     why: 'Days elapsed, to one decimal.',
-  },
-  {
-    file: join('apps', 'core', 'client-web', 'src', 'app', 'shared', 'directives', 'percent-input.directive.ts'),
-    contains: 'Math.round(fraction * 100 * 1e6)',
-    why: 'A rate shown as the percentage it was typed as.',
-  },
-  {
-    file: join('apps', 'core', 'client-web', 'src', 'app', 'shared', 'directives', 'percent-input.directive.ts'),
-    contains: 'Math.round((percent / 100) * 1e8)',
-    why: 'A percentage typed back into a rate.',
   },
   {
     file: join('libs', 'shared', 'ui-i18n', 'src', 'lib', 'format.service.ts'),

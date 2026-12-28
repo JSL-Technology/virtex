@@ -1,27 +1,34 @@
-<div class="billing-page">
+<div class="s-page">
 
-
-    <!-- Success banner (returning from Stripe Checkout) -->
-    @if (successMessage()) {
-    <div class="billing-banner billing-banner--success">
-        <lucide-icon [img]="CheckCircleIcon" size="18"></lucide-icon>
-        <span>{{ successMessage() }}</span>
+    <!-- Back from the provider's page: what we know of what the person did there. -->
+    @if (outcome(); as done) {
+    <div class="billing-outcome" [class.banner-success]="done.state === 'applied'"
+        [class.banner-warning]="done.state === 'unconfirmed'" [class.banner-info]="done.state === 'confirming'" role="status">
+        @switch (done.state) {
+        @case ('applied') { <lucide-icon [img]="CheckCircleIcon" size="18" aria-hidden="true"></lucide-icon> }
+        @case ('unconfirmed') { <lucide-icon [img]="AlertTriangleIcon" size="18" aria-hidden="true"></lucide-icon> }
+        @default { <vx-spinner size="sm" /> }
+        }
+        <span>{{ done.what + '.' + done.state | translate }}</span>
+        @if (done.retry; as retry) {
+        <button type="button" class="secondary-button is-small" (click)="retry()">{{ 'common.retry' | translate }}</button>
+        }
     </div>
     }
 
     <!-- Current Subscription + Payment Method -->
-    @if (!overviewLoading()) {
+    @if (overviewRead.error(); as why) {
+    <vx-error-state [detail]="why" (retry)="overviewRead.load()" />
+    } @else if (overview()) {
     <div class="billing-top-grid">
 
         <!-- Current Plan -->
-        <div class="info-card">
-            <div class="info-card__header">
-                <div class="info-card__icon info-card__icon--plan">
-                    <lucide-icon [img]="ZapIcon" size="16"></lucide-icon>
-                </div>
-                <span class="info-card__label">{{ 'settings.billing.current_plan_heading' | translate }}</span>
-            </div>
-            <div class="info-card__body">
+        <section class="card" aria-labelledby="billing-plan">
+            <header class="card__head billing-head">
+                <lucide-icon class="billing-head__icon" [img]="ZapIcon" size="18" aria-hidden="true"></lucide-icon>
+                <h2 id="billing-plan" class="card__title">{{ 'settings.billing.current_plan_heading' | translate }}</h2>
+            </header>
+            <div class="card__body billing-body">
                 @if (overview()?.plan) {
                     <div class="plan-name">{{ overview()?.plan?.name }}</div>
                     @if (overview()?.plan?.monthlyPrice) {
@@ -30,49 +37,45 @@
                     </div>
                     }
                     @if (overview()?.subscription; as sub) {
-                    <div class="plan-status"
-                         [class.plan-status--activo]="sub.status === 'active' || sub.status === 'trialing'"
-                         [class.plan-status--prueba]="sub.status === 'past_due'">
-                        {{ statusLabel(sub.status) }}
+                    <div class="plan-status">
+                        <vx-badge [tone]="statusTone(sub.status)">{{ statusLabel(sub.status) }}</vx-badge>
                         @if (sub.currentPeriodEnd) {
-                            · {{ sub.cancelAtPeriodEnd ? ('settings.billing.ends_on' | translate) : ('settings.billing.renews_on' | translate) }} {{ formatDate(sub.currentPeriodEnd) }}
+                            <span>{{ sub.cancelAtPeriodEnd ? ('settings.billing.ends_on' | translate) : ('settings.billing.renews_on' | translate) }} {{ formatDate(sub.currentPeriodEnd) }}</span>
                         }
                     </div>
                     @if (sub.managedBy === 'platform') {
-                    <p class="info-card__muted">{{ 'settings.billing.managed_by_platform' | translate }}</p>
+                    <p class="section-note">{{ 'settings.billing.managed_by_platform' | translate }}</p>
                     }
                     @if (billedThrough(); as parent) {
-                    <p class="info-card__muted">{{ 'billing.billed_through_parent' | translate: { name: parent.name } }}</p>
+                    <p class="section-note">{{ 'billing.billed_through_parent' | translate: { name: parent.name } }}</p>
                     }
                     } @else {
-                    <div class="plan-status">{{ 'settings.billing.no_active_subscription' | translate }}</div>
+                    <p class="section-note">{{ 'settings.billing.no_active_subscription' | vxNone }}</p>
                     }
                 } @else {
-                    <div class="plan-name">{{ 'settings.billing.no_plan' | translate }}</div>
-                    <p class="info-card__muted">{{ 'settings.billing.you_do_not_have_plan_yet' | translate }}</p>
+                    <div class="plan-name">{{ 'settings.billing.no_plan' | vxNone }}</div>
+                    <p class="section-note">{{ 'settings.billing.you_do_not_have_plan_yet' | translate }}</p>
                 }
             </div>
-        </div>
+        </section>
 
         <!-- Payment Method -->
-        <div class="info-card">
-            <div class="info-card__header">
-                <div class="info-card__icon info-card__icon--payment">
-                    <lucide-icon [img]="CreditCardIcon" size="16"></lucide-icon>
-                </div>
-                <span class="info-card__label">{{ 'settings.billing.payment_method' | translate }}</span>
-            </div>
-            <div class="info-card__body">
+        <section class="card" aria-labelledby="billing-payment">
+            <header class="card__head billing-head">
+                <lucide-icon class="billing-head__icon" [img]="CreditCardIcon" size="18" aria-hidden="true"></lucide-icon>
+                <h2 id="billing-payment" class="card__title">{{ 'settings.billing.payment_method' | translate }}</h2>
+            </header>
+            <div class="card__body billing-body">
                 @if (billedThrough(); as parent) {
-                <p class="info-card__muted">{{ 'billing.payment_method_of_parent' | translate: { name: parent.name } }}</p>
+                <p class="section-note">{{ 'billing.payment_method_of_parent' | translate: { name: parent.name } }}</p>
                 } @else if (overview()?.paymentMethod; as pm) {
                 <vx-payment-card
-                    class="payment-card-visual"
                     [brand]="pm.brand"
                     [last4]="pm.last4"
                     [expMonth]="pm.expMonth"
                     [expYear]="pm.expYear" />
-                <button class="btn-outline btn-sm" (click)="manageBilling()" [disabled]="isOpeningPortal()">
+                @if (canEdit()) {
+                <button type="button" class="secondary-button is-small" (click)="manageBilling()" [disabled]="isOpeningPortal()">
                     @if (isOpeningPortal()) {
                         <vx-spinner size="sm" />
                         {{ 'billing.opening_portal' | translate }}
@@ -80,10 +83,11 @@
                         {{ 'billing.change_payment_method' | translate }}
                     }
                 </button>
+                }
                 } @else {
-                <p class="info-card__muted">{{ 'settings.billing.no_payment_method_file' | translate }}</p>
-                @if (hasActiveSubscription()) {
-                <button class="btn-outline btn-sm" (click)="manageBilling()" [disabled]="isOpeningPortal()">
+                <p class="section-note">{{ 'settings.billing.no_payment_method_file' | vxNone }}</p>
+                @if (hasActiveSubscription() && canEdit()) {
+                <button type="button" class="secondary-button is-small" (click)="manageBilling()" [disabled]="isOpeningPortal()">
                     @if (isOpeningPortal()) {
                         <vx-spinner size="sm" />
                         {{ 'billing.opening_portal' | translate }}
@@ -94,27 +98,29 @@
                 }
                 }
             </div>
-        </div>
+        </section>
     </div>
+    } @else {
+    <vx-spinner size="lg" withLabel labelKey="settings.sections.loading" />
     }
 
     <!-- Usage Metrics Card -->
     @if (usageMetrics() && usageMetrics().length > 0) {
-    <div class="billing-section">
-        <div class="billing-section__header">
-            <h2 class="billing-section__title">{{ 'settings.billing.resource_usage' | translate }}</h2>
-        </div>
-        <div class="info-card info-card--usage">
+    <section class="card" aria-labelledby="billing-usage">
+        <header class="card__head">
+            <h2 id="billing-usage" class="card__title">{{ 'settings.billing.resource_usage' | translate }}</h2>
+        </header>
+        <div class="card__body">
             <div class="usage-list">
                 @for (metric of usageMetrics(); track metric.resource) {
-                <div class="usage-item">
+                <div>
                     <div class="usage-item__row">
                         <span class="usage-item__name">{{ resourceLabel(metric.resource) }}</span>
                         <span class="usage-item__value">
                             @if (metric.type === 'numeric') {
                                 {{ (metric.isUnlimited ? 'settings.billing.usage_unlimited' : 'settings.billing.usage_of_limit')
                                    | translate: { used: (metric.used | vxNumber), limit: (metric.limit | vxNumber) } }}
-                                <small class="usage-item__period">{{ (metric.period === 'monthly' ? 'settings.billing.period_monthly' : 'settings.billing.period_lifetime') | translate }}</small>
+                                <small>{{ (metric.period === 'monthly' ? 'settings.billing.period_monthly' : 'settings.billing.period_lifetime') | translate }}</small>
                             } @else {
                                 {{ (metric.isEnabled ? 'settings.billing.feature_included' : 'settings.billing.feature_not_included') | translate }}
                             }
@@ -133,45 +139,127 @@
                 }
             </div>
         </div>
-    </div>
+    </section>
     }
 
-    <!-- Plan Selection: the paying company's to change, not a company billed through it -->
-    @if (!billedThrough()) {
-    <div class="billing-section">
-        <div class="billing-section__header">
-            <h2 class="billing-section__title">{{ (hasActiveSubscription() ? 'settings.billing.change_plan' : 'settings.billing.choose_plan') | translate }}</h2>
-            <p class="billing-section__subtitle">{{ 'settings.billing.choose_plan_prompt' | translate }}</p>
-        </div>
-
-        @switch (plansState()) {
-            @case ('loading') {
-            <div class="plans-loading">
-                <vx-spinner withLabel labelKey="settings.billing.loading_plans" />
-            </div>
+    <!-- Plan Selection: the paying company's to change, not a company billed through it. While what
+         it has is not known, nothing here says «choose a plan» to who may already pay for one. -->
+    @if (overview() && !billedThrough()) {
+    <section class="card" aria-labelledby="billing-plans">
+        <header class="card__head">
+            <h2 id="billing-plans" class="card__title">{{ (!canEdit() ? 'settings.billing.plans' : hasActiveSubscription() ? 'settings.billing.change_plan' : 'settings.billing.choose_plan') | translate }}</h2>
+            @if (canEdit()) {
+            <p class="card__subtitle">{{ 'settings.billing.choose_plan_prompt' | translate }}</p>
             }
-            @case ('error') {
-            <div class="plans-error">
-                <lucide-icon [img]="AlertTriangleIcon" size="20"></lucide-icon>
-                <span>{{ 'settings.billing.plans_could_not_loaded_check_your' | translate }}</span>
-                <button class="btn-outline btn-sm" (click)="retryLoadPlans()">
-                    <lucide-icon [img]="RefreshCwIcon" size="14"></lucide-icon> {{ 'settings.billing.try_again' | translate }}
-                </button>
-            </div>
+        </header>
+
+        <div class="card__body">
+        @switch (plansRead.state()) {
+            @case ('loading') {
+            <vx-spinner withLabel labelKey="settings.billing.loading_plans" />
+            }
+            @case ('failed') {
+            <vx-error-state titleKey="settings.billing.plans_could_not_loaded_check_your" (retry)="plansRead.load()" />
             }
             @default {
             @if (availablePlans().length === 0) {
-            <div class="plans-error">
-                <lucide-icon [img]="InfoIcon" size="20"></lucide-icon>
-                <span>{{ 'settings.billing.no_plans_available_moment' | translate }}</span>
-            </div>
+            <vx-empty-state titleKey="settings.billing.no_plans_available_moment" />
             } @else {
             <div class="plans-grid">
                 @for (plan of availablePlans(); track plan.id) {
+                @if (canEdit()) {
                 <div class="plan-card"
                      [class.plan-card--selected]="selectedPlan() === plan.slug"
                      [class.plan-card--current]="currentPlanSlug() === plan.slug"
+                     [attr.aria-pressed]="selectedPlan() === plan.slug"
                      (click)="selectPlan(plan.slug)" tabindex="0" role="button" (keydown.enter)="selectPlan(plan.slug)" (keydown.space)="$event.preventDefault(); selectPlan(plan.slug)">
+                    <ng-container [ngTemplateOutlet]="planBody" [ngTemplateOutletContext]="{ $implicit: plan }" />
+                </div>
+                } @else {
+                <div class="plan-card plan-card--read" [class.plan-card--current]="currentPlanSlug() === plan.slug">
+                    <ng-container [ngTemplateOutlet]="planBody" [ngTemplateOutletContext]="{ $implicit: plan }" />
+                </div>
+                }
+                }
+            </div>
+
+            @if (canEdit() && selectedPlan() && selectedPlan() !== currentPlanSlug()) {
+            <div class="banner-info plan-change">
+                    <lucide-icon [img]="InfoIcon" size="16" aria-hidden="true"></lucide-icon>
+                    <span>{{ (hasActiveSubscription() ? 'billing.plan_change.change_notice' : 'billing.plan_change.subscribe_notice') | translate: { plan: selectedPlanName() } }}</span>
+                <button type="button" class="primary-button plan-change__go" (click)="confirmPlanChange()" [disabled]="isRedirecting()">
+                    @if (isRedirecting()) {
+                        <vx-spinner size="sm" />
+                        <span>{{ 'settings.billing.redirecting' | translate }}</span>
+                    } @else {
+                        <lucide-icon [img]="ExternalLinkIcon" size="16"></lucide-icon>
+                        <span>{{ (hasActiveSubscription() ? 'settings.billing.continue_to_portal' : 'settings.billing.continue_to_payment') | translate }}</span>
+                    }
+                </button>
+            </div>
+            }
+
+            @if (checkoutError()) {
+            <div class="banner-error" role="alert">
+                <lucide-icon [img]="AlertTriangleIcon" size="16" aria-hidden="true"></lucide-icon>
+                <span>{{ checkoutError() }}</span>
+            </div>
+            }
+            }
+            }
+        }
+        </div>
+    </section>
+    }
+
+    <!-- Billing History -->
+    @if (invoices().length > 0) {
+    <section class="card" aria-labelledby="billing-history">
+        <header class="card__head">
+            <h2 id="billing-history" class="card__title">{{ 'settings.billing.billing_history' | translate }}</h2>
+        </header>
+        <div class="table-scroll">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>{{ 'settings.billing.date' | translate }}</th>
+                        <th>{{ 'settings.billing.description' | translate }}</th>
+                        <th class="text-right">{{ 'settings.billing.amount' | translate }}</th>
+                        <th>{{ 'settings.billing.status' | translate }}</th>
+                        <th class="actions-column"><span class="sr-only">{{ 'settings.billing.download_invoice' | translate }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (inv of invoices(); track inv.id) {
+                    <tr>
+                        <td>{{ formatDate(inv.date) }}</td>
+                        <td>{{ invoiceDescription(inv) }}</td>
+                        <td class="text-right">{{ formatInvoiceAmount(inv) }}</td>
+                        <td>
+                            @if (inv.status === 'paid') {
+                                <vx-badge tone="ok">{{ 'settings.billing.paid' | translate }}</vx-badge>
+                            } @else {
+                                <vx-badge tone="warning">{{ invoiceStatusLabel(inv.status) }}</vx-badge>
+                            }
+                        </td>
+                        <td class="actions-column">
+                            @if (inv.pdfUrl) {
+                            <a class="icon-button" [href]="inv.pdfUrl" target="_blank" rel="noopener" [attr.aria-label]="'settings.billing.download_invoice' | translate" [title]="'settings.billing.download_invoice' | translate">
+                                <lucide-icon [img]="DownloadIcon" size="16" aria-hidden="true"></lucide-icon>
+                            </a>
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    }
+</div>
+
+<!-- One plan, drawn the same whether it can be chosen or only read. -->
+<ng-template #planBody let-plan>
 
                     @if (currentPlanSlug() === plan.slug) {
                     <div class="plan-card__badge">{{ 'settings.billing.current_plan_label' | translate }}</div>
@@ -199,95 +287,10 @@
                     <ul class="plan-card__limits">
                         @for (limit of plan.limits; track limit.resource + '-' + limit.period) {
                         <li>
-                            <lucide-icon [img]="CheckCircleIcon" size="13"></lucide-icon>
-                            @if (limit.limit === -1) {
-                                <span>{{ 'billing.unlimited_resource' | translate: { resource: resourceLabel(limit.resource) } }}</span>
-                            } @else {
-                                <span>{{ (limit.period === 'monthly' ? 'settings.billing.limit_monthly' : 'settings.billing.limit_lifetime')
-                                    | translate: { count: (limit.limit | vxNumber), resource: resourceLabel(limit.resource) } }}</span>
-                            }
+                            <lucide-icon [img]="limit.limit === 0 ? NotIncludedIcon : CheckCircleIcon" size="13"></lucide-icon>
+                            <span>{{ limit | vxPlanLimit }}</span>
                         </li>
                         }
                     </ul>
                     }
-                </div>
-                }
-            </div>
-
-            @if (selectedPlan() && selectedPlan() !== currentPlanSlug()) {
-            <div class="plan-change-banner">
-                <div class="plan-change-banner__info">
-                    <lucide-icon [img]="InfoIcon" size="16"></lucide-icon>
-                    <span>{{ (hasActiveSubscription() ? 'billing.plan_change.change_notice' : 'billing.plan_change.subscribe_notice') | translate: { plan: selectedPlanName() } }}</span>
-                </div>
-                <button class="btn-primary btn-checkout" (click)="confirmPlanChange()" [disabled]="isRedirecting()">
-                    @if (isRedirecting()) {
-                        <vx-spinner size="sm" />
-                        <span>{{ 'settings.billing.redirecting' | translate }}</span>
-                    } @else {
-                        <lucide-icon [img]="ExternalLinkIcon" size="16"></lucide-icon>
-                        <span>{{ (hasActiveSubscription() ? 'settings.billing.continue_to_portal' : 'settings.billing.continue_to_payment') | translate }}</span>
-                    }
-                </button>
-            </div>
-            }
-
-            @if (checkoutError()) {
-            <div class="checkout-error">
-                <lucide-icon [img]="InfoIcon" size="16"></lucide-icon>
-                <span>{{ checkoutError() }}</span>
-            </div>
-            }
-            }
-            }
-        }
-    </div>
-
-    }
-
-    <!-- Billing History -->
-    @if (invoices().length > 0) {
-    <div class="billing-section">
-        <div class="billing-section__header">
-            <h2 class="billing-section__title">{{ 'settings.billing.billing_history' | translate }}</h2>
-        </div>
-        <div class="history-card">
-            <table class="history-table">
-                <thead>
-                    <tr>
-                        <th>{{ 'settings.billing.date' | translate }}</th>
-                        <th>{{ 'settings.billing.description' | translate }}</th>
-                        <th>{{ 'settings.billing.amount' | translate }}</th>
-                        <th>{{ 'settings.billing.status' | translate }}</th>
-                        <th class="history-action"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (inv of invoices(); track inv.id) {
-                    <tr>
-                        <td class="history-date">{{ formatDate(inv.date) }}</td>
-                        <td>{{ invoiceDescription(inv) }}</td>
-                        <td class="history-amount">{{ formatInvoiceAmount(inv) }}</td>
-                        <td>
-                            @if (inv.status === 'paid') {
-                                <span class="status-paid">{{ 'settings.billing.paid' | translate }}</span>
-                            } @else {
-                                <span class="status-paid status-paid--pending">{{ invoiceStatusLabel(inv.status) }}</span>
-                            }
-                        </td>
-                        <td class="history-action">
-                            @if (inv.pdfUrl) {
-                            <a class="icon-btn" [href]="inv.pdfUrl" target="_blank" rel="noopener" [title]="'settings.billing.download_invoice' | translate">
-                                <lucide-icon [img]="DownloadIcon" size="16"></lucide-icon>
-                            </a>
-                            }
-                        </td>
-                    </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-    }
-
-</div>
+</ng-template>

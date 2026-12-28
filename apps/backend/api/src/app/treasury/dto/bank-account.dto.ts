@@ -14,8 +14,7 @@ import {
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { BankAccountType } from '../entities/bank-account.entity';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
-import { IsBic, IsIban } from '../../common/validators/bank-identifiers.validator';
+import { IsBic, IsIban, IsIsoDate } from '../../common/validators/formats';
 
 export class CreateBankAccountDto {
   /**

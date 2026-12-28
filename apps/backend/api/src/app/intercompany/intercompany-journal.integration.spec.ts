@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { IntercompanyService } from './intercompany.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
@@ -16,6 +16,13 @@ import { createTestOrganization, describeWithDb, dropTestOrganization, openTestD
 describeWithDb('the intercompany entry finds its journal by code', () => {
   let ds: DataSource;
   let organizationId: string;
+
+  const requireGeneralJournal = (manager: EntityManager) =>
+    (
+      new IntercompanyService(ds, {} as never, {} as never, {} as never, {} as never) as unknown as {
+        requireGeneralJournal: (manager: EntityManager, organizationId: string) => Promise<Journal>;
+      }
+    ).requireGeneralJournal(manager, organizationId);
 
   beforeAll(async () => {
     ds = await openTestDataSource();
@@ -45,20 +52,33 @@ describeWithDb('the intercompany entry finds its journal by code', () => {
       `SELECT COUNT(*)::int AS n FROM journals WHERE organization_id = $1 AND type = 'GENERAL'`,
       [organizationId],
     );
+    // Which of the six a lookup by type returns is not asserted: it asks for no order, so PostgreSQL
+    // answers with whichever its pages hold first, and that depends on what other suites deleted.
     expect(n).toBe(6);
-    // What the lookup by type returned here: not the general journal.
-    const byType = await ds.manager.findOneBy(Journal, { organizationId, type: 'GENERAL' });
-    expect(byType?.code).not.toBe(SYSTEM_JOURNALS.general.code);
   });
 
   it('the intercompany entry is posted to the general journal', async () => {
-    const service = new IntercompanyService(ds, {} as never, {} as never, {} as never, {} as never);
-    const journal = await ds.transaction((manager) =>
-      (service as unknown as { requireGeneralJournal: (m: unknown, id: string) => Promise<Journal> }).requireGeneralJournal(
-        manager,
-        organizationId,
-      ),
-    );
+    const journal = await ds.transaction((manager) => requireGeneralJournal(manager));
     expect(journal.code).toBe(SYSTEM_JOURNALS.general.code);
+  });
+
+  // The test above could pass by luck with a lookup by type. This one cannot: with the general
+  // journal gone, five others of its type remain for such a lookup to return.
+  it('without its general journal the entry is refused, not posted to another of the same type', async () => {
+    const runner = ds.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.query(`DELETE FROM journals WHERE organization_id = $1 AND code = $2`, [
+        organizationId,
+        SYSTEM_JOURNALS.general.code,
+      ]);
+      await expect(requireGeneralJournal(runner.manager)).rejects.toMatchObject({
+        messageKey: 'intercompany.organization_organization_id_has_no_general',
+      });
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
   });
 });

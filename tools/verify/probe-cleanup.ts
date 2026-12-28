@@ -1,5 +1,8 @@
 import { DataSource } from 'typeorm';
 
+/** Longer than any verification takes: what is younger may belong to one that has not finished. */
+const STILL_RUNNING = '20 minutes';
+
 /**
  * Release the fiscal identities a previous verification run is still holding.
  *
@@ -25,12 +28,21 @@ import { DataSource } from 'typeorm';
  *
  * Cleanup runs BEFORE the probes rather than after, so a run that dies half way still leaves a
  * database the next run can use, and so the rows stay inspectable while the failure is being read.
+ *
+ * A verification still running keeps its company: releasing every identity took the RNC from under
+ * it, and its next sale was refused for want of one (`issuer_tax_id_required`) — a product that was
+ * right, blamed by the script beside it. So only what an earlier run left behind is released, and
+ * of the recent ones, those holding an identity this run is about to register (`identities`).
  */
-export async function purgeProbeAccounts(ds: DataSource): Promise<number> {
+export async function purgeProbeAccounts(ds: DataSource, identities: readonly string[] = []): Promise<number> {
   const released: Array<{ id: string }> = await ds.query(
     `UPDATE "organizations" o
         SET "tax_id" = NULL
       WHERE o."tax_id" IS NOT NULL
+        AND (
+          o."created_at" < now() - interval '${STILL_RUNNING}'
+          OR regexp_replace(upper(o."tax_id"), '[^A-Z0-9]', '', 'g') = ANY($1::text[])
+        )
         AND (
           EXISTS (
             SELECT 1 FROM "users" u
@@ -44,6 +56,7 @@ export async function purgeProbeAccounts(ds: DataSource): Promise<number> {
           )
         )
       RETURNING o."id"`,
+    [identities.map((identity) => identity.toUpperCase().replace(/[^A-Z0-9]/g, ''))],
   );
 
   // Signups that never materialised an organization leave only this row behind. It holds the
@@ -51,7 +64,8 @@ export async function purgeProbeAccounts(ds: DataSource): Promise<number> {
   await ds.query(
     `DELETE FROM "pending_registrations"
       WHERE "email" LIKE '%@example.test'
-        AND "organization_id" IS NULL`,
+        AND "organization_id" IS NULL
+        AND "created_at" < now() - interval '${STILL_RUNNING}'`,
   );
 
   return released.length;

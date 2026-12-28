@@ -11,13 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Sparkles, X, Plus, History, Trash2, SendHorizontal, Check, ArrowLeft, Square, ThumbsUp, ThumbsDown, Flag, TriangleAlert } from 'lucide-angular';
 import { Subscription } from 'rxjs';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, CopilotRole, CopilotVerdict } from '@virtex/shared/types';
 import {
   CopilotApiService,
   CopilotCapability,
@@ -27,17 +26,21 @@ import {
   CopilotProposal,
   CopilotRequestError,
   CopilotSource,
-  CopilotVerdict,
 } from './copilot-api.service';
 import { renderCopilotMarkdown } from './copilot-markdown';
 import { CopilotChartComponent } from './copilot-chart.component';
+import { DraftFiguresComponent } from '../proposals/draft-figures.component';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { saveFile } from '../../../core/files/browser-files';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { RecordLinkDirective } from '../../../shared/components/record-link';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** One bubble of the conversation as the panel draws it. */
 interface PanelMessage {
   key: string;
-  role: 'user' | 'assistant';
+  role: CopilotRole;
   text: string;
   toolsUsed: string[];
   proposals: string[];
@@ -78,7 +81,7 @@ const MAX_MESSAGE_CHARS = 4000;
 @Component({
   selector: 'app-copilot-panel',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslatePipe, LucideAngularModule, CopilotChartComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [RecordLinkDirective, NonePipe, FormsModule, TranslatePipe, LucideAngularModule, CopilotChartComponent, DraftFiguresComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './copilot-panel.component.html',
   styleUrl: './copilot-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,6 +90,7 @@ const MAX_MESSAGE_CHARS = 4000;
 export class CopilotPanelComponent implements OnInit, OnDestroy {
   private readonly api = inject(CopilotApiService);
   private readonly translate = inject(TranslateService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
 
   readonly dismissed = output<void>();
@@ -111,10 +115,12 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   private readonly messagesEl = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly inputEl = viewChild<ElementRef<HTMLTextAreaElement>>('input');
 
-  readonly capabilities = signal<CopilotCapability[] | null>(null);
+  private readonly capabilitiesRead = refreshable(() => this.api.capabilities(), { failed: 'ai.copilot.failed' });
+  readonly capabilities = computed<CopilotCapability[] | null>(() => this.capabilitiesRead.value() ?? null);
   /** Why the copilot cannot be used here (not in the plan, not configured), or null. */
-  readonly unavailable = signal<string | null>(null);
-  readonly conversations = signal<CopilotConversation[]>([]);
+  readonly unavailable = this.capabilitiesRead.error;
+  protected readonly conversationsRead = refreshable(() => this.api.conversations());
+  readonly conversations = computed<CopilotConversation[]>(() => this.conversationsRead.value() ?? []);
   readonly showHistory = signal(false);
   readonly conversationId = signal<string | null>(null);
   readonly messages = signal<PanelMessage[]>([]);
@@ -124,7 +130,18 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   readonly pinning = signal<string | null>(null);
   readonly draft = signal('');
   readonly streaming = signal(false);
-  readonly loading = signal(false);
+  private readonly opened = signal<string | null>(null);
+  /** The conversation being opened. Asking for another, or starting one, drops it. */
+  protected readonly transcriptRead = refreshable(() => this.api.transcript(this.opened()!), {
+    failed: 'ai.copilot.failed',
+    answered: (transcript) => {
+      this.conversationId.set(transcript.conversation.id);
+      this.proposals.set(Object.fromEntries(transcript.proposals.map((proposal) => [proposal.id, proposal])));
+      this.charts.set(Object.fromEntries((transcript.charts ?? []).map((chart) => [chart.id, chart])));
+      this.messages.set(transcript.entries.map((entry) => this.fromEntry(entry)));
+      this.scrollToEnd();
+    },
+  });
   readonly deciding = signal<string | null>(null);
   /**
    * What a screen reader announces: a finished answer, once — not every fragment as it streams,
@@ -144,11 +161,8 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   private turn: Subscription | null = null;
 
   ngOnInit(): void {
-    this.api.capabilities().subscribe({
-      next: (tools) => this.capabilities.set(tools),
-      error: (error) => this.unavailable.set(this.messageOf(error)),
-    });
-    this.loadConversations();
+    this.capabilitiesRead.load();
+    this.conversationsRead.load();
     queueMicrotask(() => this.inputEl()?.nativeElement.focus());
   }
 
@@ -156,15 +170,9 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
     this.turn?.unsubscribe();
   }
 
-  loadConversations(): void {
-    this.api.conversations().subscribe({
-      next: (list) => this.conversations.set(list),
-      error: () => this.conversations.set([]),
-    });
-  }
-
   newConversation(): void {
     this.stop();
+    this.transcriptRead.clear();
     this.conversationId.set(null);
     this.messages.set([]);
     this.proposals.set({});
@@ -176,28 +184,17 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   open(conversation: CopilotConversation): void {
     this.stop();
     this.showHistory.set(false);
-    this.loading.set(true);
-    this.api.transcript(conversation.id).subscribe({
-      next: (transcript) => {
-        this.conversationId.set(transcript.conversation.id);
-        this.proposals.set(Object.fromEntries(transcript.proposals.map((proposal) => [proposal.id, proposal])));
-        this.charts.set(Object.fromEntries((transcript.charts ?? []).map((chart) => [chart.id, chart])));
-        this.messages.set(transcript.entries.map((entry) => this.fromEntry(entry)));
-        this.loading.set(false);
-        this.scrollToEnd();
-      },
-      error: (error) => {
-        this.loading.set(false);
-        this.appendError(this.messageOf(error));
-      },
-    });
+    this.opened.set(conversation.id);
+    this.transcriptRead.load();
   }
 
-  remove(conversation: CopilotConversation, event: Event): void {
+  async remove(conversation: CopilotConversation, event: Event): Promise<void> {
     event.stopPropagation();
-    this.api.remove(conversation.id).subscribe({
+    const consent = await this.consequences.ask('delete_ai_conversation', { title: conversation.title });
+    if (!consent) return;
+    this.api.remove(conversation.id, consent).subscribe({
       next: () => {
-        this.conversations.update((list) => list.filter((item) => item.id !== conversation.id));
+        this.conversationsRead.update((list) => list.filter((item) => item.id !== conversation.id));
         if (this.conversationId() === conversation.id) this.newConversation();
       },
     });
@@ -205,6 +202,7 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
 
   /** Downloads, as a JSON file, everything the copilot keeps about this person in this company. */
   downloadMyData(): void {
+    // screen-reads-allow: its answer is a file, not rows on the screen.
     this.api.exportMyData().subscribe({
       next: (data) =>
         saveFile({
@@ -217,16 +215,11 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
 
   /** Deletes every conversation of this person, after asking. What was proposed stays as a record. */
   async deleteMyData(): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'ai.copilot.delete_all_title',
-      message: 'ai.copilot.delete_all_message',
-      confirmText: 'ai.copilot.delete_all',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.api.deleteMyData().subscribe({
+    const consent = await this.consequences.ask('delete_ai_data');
+    if (!consent) return;
+    this.api.deleteMyData(consent).subscribe({
       next: () => {
-        this.conversations.set([]);
+        this.conversationsRead.clear();
         this.newConversation();
       },
       error: (error) => this.appendError(this.messageOf(error)),
@@ -266,7 +259,7 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
     this.api.create().subscribe({
       next: (conversation) => {
         this.conversationId.set(conversation.id);
-        this.conversations.update((list) => [conversation, ...list]);
+        this.conversationsRead.update((list) => [conversation, ...list]);
         this.stream(conversation.id, text);
       },
       error: (error) => {
@@ -315,17 +308,6 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
     };
     if (chart.pinned) this.api.unpin(chart.id).subscribe({ next: () => done(false), error: failed });
     else this.api.pin(chart.id).subscribe({ next: () => done(true), error: failed });
-  }
-
-  /** The lines of a draft's preview, whatever the document. */
-  previewLines(proposal: CopilotProposal): Array<{ description: string; quantity: number; amount: number | null }> {
-    const lines = proposal.preview['lines'];
-    if (!Array.isArray(lines)) return [];
-    return lines.map((line: Record<string, unknown>) => ({
-      description: String(line['description'] ?? ''),
-      quantity: Number(line['quantity'] ?? 0),
-      amount: line['subtotal'] != null ? Number(line['subtotal']) : line['unitPrice'] != null ? Number(line['unitPrice']) * Number(line['quantity'] ?? 0) : null,
-    }));
   }
 
   previewValue(proposal: CopilotProposal, key: string): string | number | null {
@@ -452,7 +434,7 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
   }
 
   private touchConversation(id: string, firstMessage: string): void {
-    this.conversations.update((list) => {
+    this.conversationsRead.update((list) => {
       const current = list.find((item) => item.id === id);
       if (!current) return list;
       const updated = { ...current, title: current.title || firstMessage.slice(0, 80), updatedAt: new Date().toISOString() };

@@ -10,7 +10,6 @@ import {
   switchMap,
   tap,
   of,
-  take,
   firstValueFrom,
   timeout,
 } from 'rxjs';
@@ -28,8 +27,6 @@ import { User } from '../../shared/interfaces/user.interface';
 import { Passkey } from '../../shared/interfaces/passkey.interface';
 import { LoginCredentials } from '../../shared/interfaces/login-credentials.interface';
 import { AuthStatus } from '../../shared/enums/auth-status.enum';
-import { UserStatus } from '../../shared/enums/user-status.enum';
-import { UserPayload } from '../../shared/interfaces/user-payload.interface';
 import { NotificationService } from './notification';
 import { WebSocketService } from './websocket.service';
 import { DialogService } from './dialog.service';
@@ -65,7 +62,7 @@ export interface AddCompanyPayload {
 import { readCsrfCookie } from '../auth/csrf-token';
 import { ReturnUrlService } from '../auth/return-url';
 import { hasPermission } from '@virtex/shared/util-auth';
-import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
+import { Consent, PlatformModule, SaasFeatureKey, CSRF_HEADER, type RequiredPermission } from '@virtex/shared/types';
 import { TranslateService } from '@ngx-translate/core';
 import { LanguageService } from './language';
 import { ActivityTrackerService } from './activity-tracker.service';
@@ -283,25 +280,13 @@ export class AuthService {
     if (this.forcedLogoutListenerAttached) return;
     this.forcedLogoutListenerAttached = true;
 
-    // Espera a que la conexión esté lista
-    this.webSocketService.connectionReady$.pipe(take(1)).subscribe(() => {
-      this.webSocketService
-        .listen<{ reason: string }>('force-logout')
-        .subscribe((data) => {
-          this.logout();
-          //  Este aviso NO SE MOSTRABA NUNCA. Pasaba por `ModalService.open()`, que se suscribe
-          //  a `onConfirm`/`onCancel`/`onCloseModal` mientras `ModalComponent` declara
-          //  `confirmed`/`cancelled`/`closed`: la llamada lanzaba `TypeError` antes de adjuntar
-          //  nada al DOM. El usuario acababa en la pantalla de acceso sin saber por qué.
-          //
-          //  `data.reason` es prosa del servidor, ya localizada por el servidor, así que va como
-          //  mensaje y no como clave. El título sí es del catálogo.
-          void this.dialogService.alert({
-            title: 'dialog.session_ended.title',
-            message: data.reason,
-            variant: 'warning',
-          });
-        });
+    this.webSocketService.listen('force-logout').subscribe(({ cause }) => {
+      this.logout();
+      void this.dialogService.alert({
+        title: 'dialog.session_ended.title',
+        message: `dialog.session_ended.${cause}`,
+        variant: 'warning',
+      });
     });
   }
 
@@ -309,7 +294,7 @@ export class AuthService {
    * Whether the current user holds every one of `requiredPermissions`. Wildcards are honoured
    * (`sales.*` grants `sales.create`, `*` grants everything).
    */
-  hasPermissions(requiredPermissions: string[]): boolean {
+  hasPermissions(requiredPermissions: readonly RequiredPermission[]): boolean {
     const user = this.currentUser();
     return hasPermission(user?.permissions, requiredPermissions);
   }
@@ -708,7 +693,6 @@ export class AuthService {
     this.describeSession(user, policy);
 
     this.webSocketService.connect();
-    this.webSocketService.emit('user-status', { isOnline: true });
     this.listenForForcedLogout();
     return true;
   }
@@ -747,7 +731,6 @@ export class AuthService {
    * next is the caller's: `logout` navigates to the sign-in page, a guard answers with it.
    */
   private endSessionLocally(reason: SignOutReason | undefined, broadcast: boolean): void {
-    this.webSocketService.emit('user-status', { isOnline: false });
     this.applySignedOut();
     this.activity.clear();
     if (broadcast) {
@@ -894,7 +877,7 @@ export class AuthService {
         keepalive: true,
         headers: {
           'Content-Type': 'application/json',
-          'X-XSRF-TOKEN': xsrfToken as string,
+          [CSRF_HEADER]: xsrfToken as string,
         },
         body: '{}',
       })
@@ -938,6 +921,7 @@ export class AuthService {
   async registerPasskey(): Promise<void> {
     try {
       // 1. Get options from backend
+      // screen-reads-allow: one step of an action, not something a screen shows.
       const options = await firstValueFrom(this.http.get<PublicKeyCredentialCreationOptionsJSON>(`${this.apiUrl}/webauthn/register/options`));
 
       // 2. Pass options to browser
@@ -951,8 +935,9 @@ export class AuthService {
 
       this.notificationService.showSuccess('core.services.passkey_registered');
     } catch (error) {
-      // Passkey registration failed
-      this.notificationService.showError('core.services.passkey_could_not_registered');
+      // The device already holds a passkey of this account: the browser says so with this name.
+      const held = error instanceof Error && error.name === 'InvalidStateError';
+      this.notificationService.showError(held ? 'core.services.passkey_already_on_device' : 'core.services.passkey_could_not_registered');
       throw error;
     }
   }
@@ -1137,35 +1122,7 @@ export class AuthService {
       .pipe(catchError((err) => this.errorHandlerService.handleError('getInvitationDetails', err)));
   }
 
-  // --- NUEVOS MÉTODOS ---
-
-  /**
-   * Invita a un nuevo usuario al sistema.
-   */
-  inviteUser(payload: UserPayload): Observable<User> {
-    // Nota: El backend creará este usuario con estado 'PENDING'.
-    return this.http.post<User>(`${this.usersUrl}/invite`, payload);
-  }
-
-  // H6 FIX: User management operations belong to /users not /auth.
-  private get usersUrl(): string {
-    return `${this.baseUrl}/users`;
-  }
-
-  updateUser(id: string, payload: UserPayload): Observable<User> {
-    return this.http.patch<User>(`${this.usersUrl}/${id}`, payload);
-  }
-
-  updateUserStatus(id: string, status: UserStatus): Observable<User> {
-    return this.http.patch<User>(`${this.usersUrl}/${id}/status`, { status });
-  }
-
-  deleteUser(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.usersUrl}/${id}`);
-  }
-
-  // --- NUEVOS MÉTODOS PARA SUPLANTACIÓN ---
-  impersonate(userId: string): Observable<User> {
+  impersonate(userId: string, consent: Consent<'impersonate_user'>): Observable<User> {
     return this.http
       .post<{ user: User }>(
         `${this.apiUrl}/impersonate`,

@@ -22,6 +22,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ControlValueAccessor, NgControl } from '@angular/forms';
+import { comparable } from '@virtex/shared/formats';
+import { CHOICES_LIMIT, type ChoicePage } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ChevronDown, LucideAngularModule, Plus, RotateCcw, Search, X } from 'lucide-angular';
 import { EMPTY, Subject, Subscription, isObservable, merge, of, timer } from 'rxjs';
@@ -32,23 +34,18 @@ import {
   VxSelectDescribeFn,
   VxSelectDisabledFn,
   VxSelectDisplayFn,
-  VxSelectResolveFn,
-  VxSelectSearchFn,
   VxSelectSearchTextFn,
+  VxSelectSource,
   VxSelectStatus,
   VxSelectValueFn,
 } from './select.types';
 
+/** No options yet, or none could be read. */
+const nothing = <TOption>(): ChoicePage<TOption> => ({ rows: [], more: false });
+
 /** Unique per instance, so `aria-activedescendant` and `<label for>` point somewhere real. */
 let nextId = 0;
 
-/**
- * Accent-insensitive, case-insensitive text, for the client-side filter.
- *
- * In a product whose default language is Spanish, matching "jose" against "José" is not a nicety:
- * an operator typing on a keyboard without dead keys — or simply in a hurry — otherwise gets an
- * empty list for a customer that is right there.
- */
 /**
  * Whether a value means "nothing is selected".
  *
@@ -57,15 +54,8 @@ let nextId = 0;
  * native `<select>` needs — hands `writeValue('')` to its accessor the instant the form is built.
  * Read as a real value that would send an empty id to the server on page load, once per field.
  */
-function isEmpty(value: unknown): boolean {
+function isEmpty(value: unknown): value is null | undefined | '' {
   return value === null || value === undefined || value === '';
-}
-
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase();
 }
 
 /**
@@ -81,15 +71,16 @@ function fold(text: string): string {
  * ## What it does NOT know
  *
  * Anything about the thing it is selecting. It has no notion of a customer, a product or an
- * account: it is handed functions — how to draw an option, how to read its value, how to search,
- * how to create one — and calls them. Every hardcoded reference to a particular entity that ends
+ * account: it is handed functions — how to draw an option, how to read its value, how to create
+ * one — or a source that brings them together, and calls them. Every hardcoded reference to a particular entity that ends
  * up in here is a bug, because the next twenty fields that want this component are not customers.
  *
  * ## Two search modes, deliberately
  *
  * A list that can grow without bound (customers, products, accounts) is searched on the SERVER:
- * `[search]` receives the query, debounced, and a response to a superseded query is dropped. A
- * genuinely small, fixed list (five payment terms, three tax treatments) is handed over whole in
+ * `[source]` is asked for the page that matches, debounced, and a response to a superseded query is
+ * dropped. A page is not the whole list, and the panel says so when there are more. A genuinely
+ * small, fixed list (five payment terms, three tax treatments) is handed over whole in
  * `[options]` and filtered here. Loading ten thousand rows into the browser to filter them with
  * `Array.prototype.filter` is the thing this component exists to stop, so the server mode is the
  * one to reach for when in doubt.
@@ -109,7 +100,7 @@ function fold(text: string): string {
   styleUrls: ['./select.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-select',
+    class: 'vx-control',
     '[class.vx-select--disabled]': 'isDisabled()',
     '[class.vx-select--open]': 'panelOpen()',
   },
@@ -133,16 +124,17 @@ export class VxSelectComponent<TOption, TValue = TOption>
   private readonly ngControl = inject(NgControl, { optional: true, self: true });
 
   // ── Contrato ───────────────────────────────────────────────────────────────
-  /** How to draw an option as text. Required: the closed field and screen readers need words. */
-  readonly displayWith = input.required<VxSelectDisplayFn<TOption>>();
+  /**
+   * How to draw an option as text: the closed field and screen readers need words. A source brings
+   * its own; a list handed over in `[options]` needs it (`select.fields.spec.ts` holds it to that).
+   */
+  readonly displayWith = input<VxSelectDisplayFn<TOption> | null>(null);
 
   /** A quieter second line — a tax id, a SKU, an account code. */
   readonly describeWith = input<VxSelectDescribeFn<TOption> | null>(null);
 
-  /** What the form control holds. Defaults to the option itself. */
-  readonly valueWith = input<VxSelectValueFn<TOption, TValue>>(
-    (option) => option as unknown as TValue,
-  );
+  /** What the form control holds. Defaults to the source's, and without one to the option itself. */
+  readonly valueWith = input<VxSelectValueFn<TOption, TValue> | null>(null);
 
   /** Whether an option can be chosen. Listed but refused is a real state: an inactive customer. */
   readonly disabledWith = input<VxSelectDisabledFn<TOption> | null>(null);
@@ -150,14 +142,11 @@ export class VxSelectComponent<TOption, TValue = TOption>
   /** The text the CLIENT-side filter matches. Defaults to the display text. */
   readonly searchTextWith = input<VxSelectSearchTextFn<TOption> | null>(null);
 
-  /** Server-side search. Supplying it chooses server mode; see the class comment. */
-  readonly search = input<VxSelectSearchFn<TOption> | null>(null);
+  /** Where the options are asked for. Supplying it chooses server mode; see the class comment. */
+  readonly source = input<VxSelectSource<TOption, TValue> | null>(null);
 
   /** The whole list, for a small fixed set. Filtered here. */
   readonly options = input<readonly TOption[] | null>(null);
-
-  /** Turns a value that arrived from outside into the option it names. Server mode needs it. */
-  readonly resolveWith = input<VxSelectResolveFn<TOption, TValue> | null>(null);
 
   /** Opens the caller's own creation flow. Absent, the field offers no way to create. */
   readonly createWith = input<VxSelectCreateFn<TOption> | null>(null);
@@ -182,8 +171,8 @@ export class VxSelectComponent<TOption, TValue = TOption>
   // ── Ajustes ────────────────────────────────────────────────────────────────
   /** How long to wait before asking the server. Ignored in client mode. */
   readonly debounceMs = input(250);
-  /** How many rows to ask the server for. Passed through to `search`. */
-  readonly limit = input(50);
+  /** How many rows to ask the server for. */
+  readonly limit = input(CHOICES_LIMIT);
   /** Row height in px, used to virtualize. Overridden at open time by the measured value. */
   readonly optionSize = input(36);
   /** How tall the list may get before it scrolls. */
@@ -198,6 +187,8 @@ export class VxSelectComponent<TOption, TValue = TOption>
    * fetch a row the field is already holding.
    */
   readonly optionSelected = output<TOption | null>();
+  /** The option a value written from outside turned out to name: a saved document, a copied one. */
+  readonly optionResolved = output<TOption>();
   readonly opened = output<void>();
   readonly closed = output<void>();
 
@@ -224,7 +215,9 @@ export class VxSelectComponent<TOption, TValue = TOption>
   protected readonly isDisabled = signal(false);
   protected readonly creating = signal(false);
   protected readonly selectedOption = signal<TOption | null>(null);
-  private readonly serverOptions = signal<readonly TOption[]>([]);
+  private readonly serverPage = signal<ChoicePage<TOption>>(nothing());
+  /** The field holds a value whose record could not be read: it is not empty, and says so. */
+  protected readonly unread = signal(false);
   private readonly value = signal<TValue | null>(null);
   /** The measured row height, so virtualization survives the compact density setting. */
   protected readonly rowHeight = signal(36);
@@ -245,20 +238,36 @@ export class VxSelectComponent<TOption, TValue = TOption>
   protected readonly RetryIcon = RotateCcw;
 
   // ── Derivados ──────────────────────────────────────────────────────────────
-  protected readonly serverMode = computed(() => this.search() !== null);
+  protected readonly serverMode = computed(() => this.source() !== null);
+
+  protected readonly display = computed<VxSelectDisplayFn<TOption>>(() => {
+    const source = this.source();
+    return this.displayWith() ?? (source ? (option) => source.label(option) : String);
+  });
+  protected readonly describe = computed<VxSelectDescribeFn<TOption> | null>(() => {
+    const source = this.source();
+    return this.describeWith() ?? (source ? (option) => source.detail(option) : null);
+  });
+  private readonly read = computed<VxSelectValueFn<TOption, TValue>>(() => {
+    const source = this.source();
+    return this.valueWith() ?? (source ? (option) => source.value(option) : (option) => option as unknown as TValue);
+  });
 
   /** The client-side filter. Accent- and case-insensitive; see `fold`. */
   private readonly clientOptions = computed(() => {
     const all = this.options() ?? [];
-    const needle = fold(this.query().trim());
+    const needle = comparable(this.query().trim());
     if (!needle) return all;
-    const text = this.searchTextWith() ?? this.displayWith();
-    return all.filter((option) => fold(text(option) ?? '').includes(needle));
+    const text = this.searchTextWith() ?? this.display();
+    return all.filter((option) => comparable(text(option) ?? '').includes(needle));
   });
 
   protected readonly visibleOptions = computed(() =>
-    this.serverMode() ? this.serverOptions() : this.clientOptions(),
+    this.serverMode() ? this.serverPage().rows : this.clientOptions(),
   );
+
+  /** Others match too: what is listed is the beginning, and typing is how the rest is reached. */
+  protected readonly hasMore = computed(() => this.serverMode() && this.serverPage().more);
 
   protected readonly canCreate = computed(() => this.createWith() !== null && !this.isDisabled());
 
@@ -304,9 +313,8 @@ export class VxSelectComponent<TOption, TValue = TOption>
       case 'error':
         return 'shared.select.status_error';
       default:
-        return this.visibleOptions().length === 0
-          ? 'shared.select.status_empty'
-          : 'shared.select.status_results';
+        if (this.visibleOptions().length === 0) return 'shared.select.status_empty';
+        return this.hasMore() ? 'shared.select.more' : 'shared.select.status_results';
     }
   });
 
@@ -324,18 +332,18 @@ export class VxSelectComponent<TOption, TValue = TOption>
     )
       .pipe(
         switchMap((query) => {
-          const search = this.search();
-          if (!search) return EMPTY;
+          const source = this.source();
+          if (!source) return EMPTY;
           this.status.set('loading');
-          return search(query, this.limit()).pipe(
-            map((options) => ({ failed: false, options })),
-            catchError(() => of({ failed: true, options: [] as readonly TOption[] })),
+          return source.page(query, this.limit()).pipe(
+            map((page) => ({ failed: false, page })),
+            catchError(() => of({ failed: true, page: nothing<TOption>() })),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(({ failed, options }) => {
-        this.serverOptions.set(failed ? [] : options);
+      .subscribe(({ failed, page }) => {
+        this.serverPage.set(page);
         this.status.set(failed ? 'error' : 'ready');
         this.resetActiveIndex();
       });
@@ -394,12 +402,14 @@ export class VxSelectComponent<TOption, TValue = TOption>
    * Find the option a bare value names, and show it.
    *
    * Three places to look, cheapest first: the list we were handed, the results we already have,
-   * and — only then — the server, through `resolveWith`. Without the last one a server-mode field
-   * patched with an id shows nothing, which reads as "empty" over a control that is not empty.
+   * and — only then — the source. Without the last one a field patched with an id shows nothing,
+   * which reads as "empty" over a control that is not empty; and when the source cannot say, the
+   * field says that instead of looking empty.
    */
   private resolveSelection(): void {
     this.resolution?.unsubscribe();
     this.resolution = null;
+    this.unread.set(false);
 
     const value = this.value();
     if (isEmpty(value)) {
@@ -412,35 +422,41 @@ export class VxSelectComponent<TOption, TValue = TOption>
     //  mismo id —`patchValue` sobre un grupo entero lo hace en cada guardado— no puede costar otra
     //  petición al servidor por un nombre que el campo ya está mostrando.
     const shown = this.selectedOption();
-    if (shown && this.matches(this.valueWith()(shown), value)) return;
+    if (shown && this.matches(this.read()(shown), value)) return;
 
     const known =
       this.findByValue(this.options() ?? [], value) ??
-      this.findByValue(this.serverOptions(), value);
+      this.findByValue(this.serverPage().rows, value);
     if (known) {
       this.showSelection(known);
       return;
     }
 
-    const resolve = this.resolveWith();
-    if (!resolve) return;
+    const source = this.source();
+    if (!source) return;
 
-    this.resolution = resolve(value)
+    //  Lo que se veía era de otro valor: mientras llega el nombre del nuevo no puede seguir ahí.
+    this.selectedOption.set(null);
+    this.text.set('');
+    this.resolution = source
+      .one(value)
       .pipe(
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((option) => {
-        //  Solo si el valor sigue siendo el mismo: una respuesta lenta no puede pintar el nombre
-        //  de un registro que el usuario ya cambió.
-        if (option && this.matches(this.valueWith()(option), this.value())) {
+        //  Una respuesta lenta no llega aquí si el valor cambió: escribir otro cancela la anterior.
+        if (option) {
           this.showSelection(option);
+          this.optionResolved.emit(option);
+        } else {
+          this.unread.set(true);
         }
       });
   }
 
   private findByValue(options: readonly TOption[], value: TValue): TOption | null {
-    const read = this.valueWith();
+    const read = this.read();
     return options.find((option) => this.matches(read(option), value)) ?? null;
   }
 
@@ -451,7 +467,7 @@ export class VxSelectComponent<TOption, TValue = TOption>
 
   private showSelection(option: TOption): void {
     this.selectedOption.set(option);
-    this.text.set(this.displayWith()(option) ?? '');
+    this.text.set(this.display()(option) ?? '');
   }
 
   // ── Apertura y cierre ──────────────────────────────────────────────────────
@@ -482,6 +498,7 @@ export class VxSelectComponent<TOption, TValue = TOption>
       //  desplaza, que es justo lo que un posicionamiento absoluto hecho a mano no hace.
       scrollStrategy: this.overlay.scrollStrategies.reposition({ autoClose: true }),
       width: this.fieldEl().nativeElement.getBoundingClientRect().width,
+      minWidth: PANEL_MIN_WIDTH,
       disposeOnNavigation: true,
       panelClass: 'vx-select-overlay',
     });
@@ -508,7 +525,7 @@ export class VxSelectComponent<TOption, TValue = TOption>
     //  Al cerrar, el campo vuelve a mostrar lo que tiene seleccionado: lo tecleado era una
     //  búsqueda, no un valor, y dejarlo ahí haría creer que el campo guarda ese texto.
     const selected = this.selectedOption();
-    this.text.set(selected ? (this.displayWith()(selected) ?? '') : '');
+    this.text.set(selected ? (this.display()(selected) ?? '') : '');
     this.closed.emit();
   }
 
@@ -646,7 +663,7 @@ export class VxSelectComponent<TOption, TValue = TOption>
     const options = this.visibleOptions();
     const index = selected
       ? options.findIndex((option) =>
-          this.matches(this.valueWith()(option), this.valueWith()(selected)),
+          this.matches(this.read()(option), this.read()(selected)),
         )
       : -1;
     this.activeIndex.set(index >= 0 ? index : 0);
@@ -663,7 +680,7 @@ export class VxSelectComponent<TOption, TValue = TOption>
   protected isSelected(option: TOption): boolean {
     const selected = this.selectedOption();
     if (!selected) return false;
-    const read = this.valueWith();
+    const read = this.read();
     return this.matches(read(option), read(selected));
   }
 
@@ -679,17 +696,20 @@ export class VxSelectComponent<TOption, TValue = TOption>
 
   protected selectOption(option: TOption): void {
     if (this.isOptionDisabled(option)) return;
-    this.commit(option, this.valueWith()(option));
+    this.commit(option, this.read()(option));
     this.inputEl().nativeElement.focus();
   }
 
   private commit(option: TOption | null, value: TValue | null): void {
+    //  Lo que se estuviera leyendo era de lo que había antes: su respuesta ya no pinta nada.
+    this.resolution?.unsubscribe();
+    this.unread.set(false);
     this.value.set(value);
     this.selectedOption.set(option);
     this.onChange(value);
     this.optionSelected.emit(option);
     this.closePanel();
-    this.text.set(option ? (this.displayWith()(option) ?? '') : '');
+    this.text.set(option ? (this.display()(option) ?? '') : '');
   }
 
   protected retry(): void {
@@ -728,10 +748,17 @@ export class VxSelectComponent<TOption, TValue = TOption>
         //  El foco vuelve SIEMPRE, se haya creado algo o se haya cancelado: quien abrió el
         //  diálogo desde este campo tiene que volver a este campo.
         this.inputEl().nativeElement.focus();
-        if (option) this.commit(option, this.valueWith()(option));
+        if (option) this.commit(option, this.read()(option));
       });
   }
 }
+
+/**
+ * La lista mide lo que el campo, y nunca menos que lo que pide un nombre: en la línea de un documento el
+ * campo es estrecho, y «1160 — Gastos Pagados por A» no deja saber qué se está eligiendo. En un teléfono,
+ * lo que cabe dejando el margen de la ventana.
+ */
+const PANEL_MIN_WIDTH = 'min(22rem, calc(100vw - 1rem))';
 
 /**
  * Below the field, or above it when there is no room below.

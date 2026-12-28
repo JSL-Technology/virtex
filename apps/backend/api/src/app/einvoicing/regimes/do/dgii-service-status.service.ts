@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../../config/environment';
 import axios from 'axios';
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { DgiiConfigService } from './dgii-config.service';
@@ -35,13 +35,13 @@ export class DgiiServiceStatusService {
   private readonly cache = new Map<DgiiEnvironment, { available: boolean | null; at: number }>();
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly dgiiConfig: DgiiConfigService,
   ) {}
 
   /** `true` up, `false` reported down, `null` unknown (no key, no answer). */
   async available(organizationId: string): Promise<boolean | null> {
-    const key = this.config.get<string>('EINVOICE_DO_STATUS_API_KEY')?.trim();
+    const key = this.config.get('EINVOICE_DO_STATUS_API_KEY')?.trim();
     if (!key || !externalEffectAllowed(ExternalEffect.FiscalAuthority)) return null;
     const environment = await this.dgiiConfig.environmentFor(organizationId);
     const held = this.cache.get(environment);

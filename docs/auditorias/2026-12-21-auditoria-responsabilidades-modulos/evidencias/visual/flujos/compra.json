@@ -1,0 +1,441 @@
+[
+ {
+  "parte": 1,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "compras",
+    "nombre": "Abrir «Nueva requisición»",
+    "url": "/purchasing/requisitions/new",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "quien": "compras",
+    "nombre": "Elegir producto y cantidad, y guardar",
+    "url": "/purchasing/requisitions/:id/edit",
+    "api": [
+     "201 POST /procurement/requisitions"
+    ],
+    "avisos": [
+     "Éxito Requisición guardada."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "quien": "compras",
+    "nombre": "Enviar a aprobación",
+    "url": "/purchasing/requisitions/:id/edit",
+    "api": [
+     "200 POST /procurement/requisitions/:id/submit"
+    ],
+    "avisos": [
+     "Éxito Requisición guardada."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "quien": "compras",
+    "nombre": "Aprobar su propia requisición (el botón está)",
+    "url": "/purchasing/requisitions/:id/edit",
+    "api": [
+     "403 POST /procurement/requisitions/:id/approve"
+    ],
+    "avisos": [
+     "Error No tienes permisos para realizar esta acción."
+    ],
+    "dialogos": 0,
+    "nota": "botón «Aprobar» a la vista: true"
+   }
+  ]
+ },
+ {
+  "parte": 2,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Abrir Aprobaciones",
+    "url": "/approvals",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "Centro de aprobaciones 4 Revisa, aprueba o rechaza todas las solicitudes pendientes de la empresa. SOLICITUD DE COMPRA 2 Solicitud de compra REQ-2026-000003 · QA Compras33 RD$800.00 Rechazar Aprobar Solicitud de compra REQ-2026-000001 · QA Docs33 RD$1,050.00 01/01/2027 Lo solicitaste tú: otra persona debe decidir (segregación de funciones). ORDEN DE COMPRA 1 Orden de compra PO-2026-000001 · QA-33 Distribuidora del Ci"
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Aprobar en la bandeja",
+    "url": "/approvals",
+    "api": [
+     "200 POST /approvals/inbox/purchase_requisition/:id/approve"
+    ],
+    "avisos": [
+     "Éxito Solicitud aprobada."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "quien": "compras",
+    "nombre": "Volver a la requisición",
+    "url": "/purchasing/requisitions/:id/edit",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "quien": "compras",
+    "nombre": "Convertir en orden de compra",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [
+     "201 POST /procurement/orders/from-requisition/:id"
+    ],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 5,
+    "quien": "compras",
+    "nombre": "Enviar la orden a aprobación",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [
+     "200 POST /procurement/orders/:id/submit"
+    ],
+    "avisos": [
+     "Éxito Orden PO-2026-000002 enviada a aprobación."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   }
+  ]
+ },
+ {
+  "parte": 3,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Abrir la orden desde Aprobaciones",
+    "url": "/approvals",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "[\"Orden de compra\",\"Orden de compra\"]"
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Aprobar la orden en la bandeja",
+    "url": "/approvals",
+    "api": [
+     "200 POST /approvals/inbox/purchase_order/:id/approve"
+    ],
+    "avisos": [
+     "Éxito Solicitud aprobada."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "quien": "compras",
+    "nombre": "Volver a la orden",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "quien": "compras",
+    "nombre": "Marcar como enviada al proveedor",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [
+     "200 POST /procurement/orders/:id/send"
+    ],
+    "avisos": [
+     "Éxito Orden PO-2026-000002 marcada como enviada al proveedor."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 5,
+    "quien": "compras",
+    "nombre": "Registrar recepción",
+    "url": "/purchasing/receipts/new?orderId=:id",
+    "api": [],
+    "avisos": [
+     "Éxito Orden PO-2026-000002 marcada como enviada al proveedor."
+    ],
+    "dialogos": 0,
+    "nota": "Nueva recepción Registra lo que llegó contra una orden de compra enviada. Sin cambios Cancelar Registrar recepción Orden de compra * Fecha de recepción * Almacén El almacén de la sucursal de la orden Notas Lo que llegó Al registrarla, las existencias entran al almacén al costo acordado en la orden y"
+   }
+  ]
+ },
+ {
+  "parte": 4,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "compras",
+    "nombre": "Abrir la recepción desde la orden",
+    "url": "/purchasing/receipts/new?orderId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "almacenes ofrecidos: [\"El almacén de la sucursal de la orden\"]"
+   },
+   {
+    "n": 2,
+    "quien": "compras",
+    "nombre": "Registrar la recepción",
+    "url": "/purchasing/receipts/:id?orderId=:id",
+    "api": [
+     "201 POST /procurement/receipts"
+    ],
+    "avisos": [
+     "Éxito Recepción GR-2026-000001 registrada."
+    ],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "quien": "compras",
+    "nombre": "Volver a la orden",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 4,
+    "quien": "compras",
+    "nombre": "Crear factura de proveedor (Compras)",
+    "url": "/accounts-payable/new?purchaseOrderId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "botón: true"
+   },
+   {
+    "n": 5,
+    "quien": "propietario",
+    "nombre": "Abrir la orden",
+    "url": "/purchasing/orders/:id/edit",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 6,
+    "quien": "propietario",
+    "nombre": "Crear factura de proveedor",
+    "url": "/accounts-payable/new?purchaseOrderId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "Nueva factura de proveedor Sin cambios Cancelar Guardar factura Documento del proveedor Adjunta la foto o el PDF de la factura: queda guardado con ella como evidencia para la DGII. Adjuntar foto o PDF"
+   }
+  ]
+ },
+ {
+  "parte": 5,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Abrir la orden y crear la factura",
+    "url": "/accounts-payable/new?purchaseOrderId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Guardar la factura con lo que trae",
+    "url": "/accounts-payable/:id",
+    "api": [
+     "201 POST /accounts-payable"
+    ],
+    "avisos": [
+     "Éxito Factura creada con éxito."
+    ],
+    "dialogos": 0,
+    "nota": "Falta un dato que la autoridad exige para esta compra: sin él la declaración no la puede incluir. Éxito Factura creada con éxito."
+   }
+  ]
+ },
+ {
+  "parte": 6,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Abrir la factura",
+    "url": "/accounts-payable/:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Enviar a aprobación",
+    "url": "/accounts-payable/:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 1,
+    "nota": ""
+   },
+   {
+    "n": 3,
+    "quien": "propietario",
+    "nombre": "Mirar la bandeja",
+    "url": "/approvals",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "Centro de aprobaciones 4 Revisa, aprueba o rechaza todas las solicitudes pendientes de la empresa. ORDEN DE COMPRA 1 Orden de compra PO-2026-000001 · QA-33 Distribuidora del Cibao RD$1,239.00 22/12/2026 Lo solicitaste tú: otra persona debe decidir (segregación de funciones). SOLICITUD DE COMPRA 1 Solicitud de compra REQ-2026-000001 · QA Docs33 RD$1,050.00 01/01/2027 Lo solicitaste tú: otra persona debe decidir (segregación de funciones). COMPRAS 2 Factura de proveedor c8b5eeb0 en borrador Esperando desde 2026-12-22 Factura de proveedor 37506ff3 en borrador Esperando desde 2026-12-22"
+   },
+   {
+    "n": 4,
+    "quien": "propietario",
+    "nombre": "Volver a la factura",
+    "url": "/accounts-payable/:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": ""
+   }
+  ]
+ },
+ {
+  "parte": 7,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Abrir la factura y enviarla a aprobación",
+    "url": "/accounts-payable/:id",
+    "api": [
+     "200 POST /accounts-payable/:id/submit-for-approval"
+    ],
+    "avisos": [
+     "Éxito La factura se envió a aprobación."
+    ],
+    "dialogos": 0,
+    "nota": "Enviar a aprobación La factura pasará a aprobación y, si no hay política que la retenga, se contabilizará de inmediato. Cancelar Aceptar"
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Qué ofrece la factura ahora",
+    "url": "/accounts-payable/:id",
+    "api": [],
+    "avisos": [
+     "Éxito La factura se envió a aprobación."
+    ],
+    "dialogos": 0,
+    "nota": "Virtex 4 QA Docs33 Administrador Factura de proveedor Sin NCF ABIERTA QA-33 Distribuidora del Cibao Pagar Nota de débito Registrar NCF Anular Mapa de relaciones"
+   },
+   {
+    "n": 3,
+    "quien": "compras",
+    "nombre": "La bandeja de Compras",
+    "url": "http://localhost:4200/unauthorized?url=%2Fe%2Fqa-docs33-1797814374184%2Fapprovals",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "FALLÓ: locator.innerText: Timeout 30000ms exceeded."
+   }
+  ]
+ },
+ {
+  "parte": 8,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Pulsar «Pagar» en la factura",
+    "url": "/accounts-payable/payments/new?billId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "Pagar facturas de proveedor Facturas de proveedor Sin cambios Cancelar Registrar pago Fecha de pago Cuenta bancaria * Referencia Facturas a pagar 22/12/2026 · QA-33 Distribuidora del Cibao · RD$800.00 Factura Saldo Efectivo ITBIS retenido ISR retenido Descuento Salda 22/12/2026 QA-33 Distribuidora del Cibao RD$800.00 800.00 × Efectivo 800.00 Retenciones 0.00 Descuento 0.00 Salda 800.00 Este pago supera lo disponible "
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Guardar el pago",
+    "url": "/accounts-payable/payments/new?billId=:id",
+    "api": [
+     "401 POST /accounts-payable/payments"
+    ],
+    "avisos": [],
+    "dialogos": 1,
+    "nota": "cuenta «Caja general (DOP)» · pregunta: La cuenta quedará en negativo La cuenta tiene RD$0.00 y quedará en -RD$800.00. Continúa solo si cuenta con una línea de sobregiro o el depósito ya está en camino. Cancelar Pagar de todos modos"
+   },
+   {
+    "n": 3,
+    "quien": "propietario",
+    "nombre": "Qué enseña el pago",
+    "url": "/accounts-payable/payments/new?billId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 1,
+    "nota": "Pagar facturas de proveedor Facturas de proveedor Guardando… Cancelar Registrar pago Fecha de pago Cuenta bancaria * Referencia Facturas a pagar 22/12/2026 · QA-33 Distribuidora del Cibao · RD$800.00 Factura Saldo Efectivo ITBIS retenido ISR retenido Descuento Salda 22/12/2026 QA-33 Distribuidora del Cibao RD$800.00 800.00 × Efectivo 800.00 Retenciones 0.00 Descuento 0.00 Salda 800.00 Este pago supera lo disponible e"
+   }
+  ]
+ },
+ {
+  "parte": 9,
+  "pasos": [
+   {
+    "n": 1,
+    "quien": "propietario",
+    "nombre": "Pagar, aceptar el sobregiro y confirmar con la contraseña",
+    "url": "/accounts-payable/payments/:id?billId=:id",
+    "api": [
+     "401 POST /accounts-payable/payments",
+     "200 POST /auth/step-up",
+     "201 POST /accounts-payable/payments"
+    ],
+    "avisos": [
+     "Éxito Pago PAY-2026-000001 registrado."
+    ],
+    "dialogos": 0,
+    "nota": "pide: Verificación de seguridad Acción protegida Contraseña Cancelar Confirmar"
+   },
+   {
+    "n": 2,
+    "quien": "propietario",
+    "nombre": "Qué enseña el pago",
+    "url": "/accounts-payable/payments/:id?billId=:id",
+    "api": [],
+    "avisos": [],
+    "dialogos": 0,
+    "nota": "PAY-2026-000001 PAGADO Caja general Anular pago Mapa de relaciones Fecha de pago 22/12/2026 Cuenta bancaria Caja general (DOP) Monto pagado RD$800.00 Referencia — Asiento Ver asiento Facturas saldadas Factura Proveedor Efectivo Retenido Descuento Aplicado Diferencia cambiaria 22/12/2026 QA-33 Distribuidora del Cibao 800.00 0.00 0.00 RD$800.00 0.00"
+   }
+  ]
+ }
+]

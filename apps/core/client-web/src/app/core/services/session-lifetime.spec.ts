@@ -29,9 +29,7 @@ describe('AuthService — session lifetime', () => {
   let router: { navigate: jest.Mock };
 
   const webSocket = {
-    connectionReady$: new Subject(),
     connect: jest.fn(),
-    emit: jest.fn(),
     listen: jest.fn().mockReturnValue(new Subject()),
     disconnect: jest.fn(),
   };

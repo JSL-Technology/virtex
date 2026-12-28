@@ -1,8 +1,12 @@
+import { consentGiven } from '@virtex/shared/ui-consent';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InvoiceDetailPage } from './detail.page';
+import { offerOf, reasonOf } from '../../../../testing/document-actions';
+import type { MenuItem } from '../../../shared/components/context-menu';
 import { InvoicesService } from '../../../core/services/invoices';
+import { notificationMock } from '../../../../testing/service-mocks';
 import { NotificationService } from '../../../core/services/notification';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { provideRouter } from '@angular/router';
 import { CounterpartyDeliveryView, CustomerAnswerView, EinvoicingService } from '../../../core/services/einvoicing';
 import { TranslateService } from '@ngx-translate/core';
@@ -12,7 +16,10 @@ describe('InvoiceDetailPage', () => {
   let component: InvoiceDetailPage;
   let fixture: ComponentFixture<InvoiceDetailPage>;
   let mockInvoicesService: Partial<Record<keyof InvoicesService, jest.Mock>>;
-  let mockNotificationService: Partial<Record<keyof NotificationService, jest.Mock>>;
+  let mockNotificationService: ReturnType<typeof notificationMock>;
+
+  /** What the document's own bar offers. */
+  const actions = () => (component as unknown as { actions: () => MenuItem[] }).actions();
 
   beforeEach(async () => {
     mockInvoicesService = {
@@ -31,10 +38,11 @@ describe('InvoiceDetailPage', () => {
       })),
       // Whether the market issues debit notes through the product (FAC-INV-05).
       context: jest.fn().mockReturnValue(of({ debitNotes: false })),
+      // What each of these answers is what a spec is about: until it says so, nothing has.
+      getInvoices: jest.fn().mockReturnValue(NEVER),
+      rejection: jest.fn().mockReturnValue(NEVER),
     };
-    mockNotificationService = {
-      showError: jest.fn(),
-    };
+    mockNotificationService = notificationMock();
 
     await TestBed.configureTestingModule({
       imports: [InvoiceDetailPage],
@@ -54,29 +62,45 @@ describe('InvoiceDetailPage', () => {
     expect(component).toBeTruthy();
   });
 
+  // V-14: a Dominican B02 was labelled «e-NCF», which is what the electronic series is called.
+  it.each([
+    [{ fiscalNumber: 'B0200000045', electronic: false }, 'invoices.detail.fiscal_number_printed'],
+    [{ fiscalNumber: 'E320000000123', electronic: true }, 'invoices.detail.fiscal_number_electronic'],
+    [{ fiscalNumber: null }, 'invoices.detail.fiscal_number'],
+  ])('names the fiscal number by the type of its document: %p', (over, key) => {
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 1, balance: 1, creditedTotal: 0, lineItems: [], ...over } as never);
+    fixture.detectChanges();
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('dt')].map((label) => label.textContent?.trim());
+    expect(labels).toContain(key);
+  });
+
   // FAC-INV-05: the screen offers a debit note only where the server would issue one.
   it('offers a debit note only in a market whose regime issues them', () => {
-    const issued = { type: 'INVOICE', status: 'Pending' } as never;
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
     expect(component.debitNotesSupported()).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    expect(offerOf(actions()).absent).toContain('debit-note');
   });
 
   // QA-03: a credit note was issued from this screen against the rejected E310000000004.
   it('offers no note on a document the authority rejected, and offers them again once reissued', () => {
-    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
-    expect(component.canCredit(issued)).toBe(true);
-    component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
-    expect(component.canCredit(issued)).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    const collect = () => actions().find((action) => action.id === 'collect');
+    expect(offerOf(actions()).free).toContain('credit-note');
+    expect(collect()?.primary).toBe(true);
+    component['rejectionRead'].set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    expect(reasonOf(actions(), 'credit-note')).toEqual({ key: 'invoices.detail.correct_it_first' });
+    // It may still be collected, and it is not what the document asks for first (QA-20).
+    expect(offerOf(actions()).free).toContain('collect');
+    expect(collect()?.primary).toBe(false);
     // Reissued: the history stays, the document stands again.
-    component.rejection.set({ cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [{} as never] });
-    expect(component.canCredit(issued)).toBe(true);
+    component['rejectionRead'].set({ cause: null, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [{} as never] });
+    expect(offerOf(actions()).free).toContain('credit-note');
   });
 
   // QA-05: an E44 with ITBIS, refused by the rules before it was sent, sat in error with no way out.
   it('a document the authority never received takes no note, and says why its rules refused it', () => {
-    const issued = { type: 'INVOICE', status: 'Pending', total: 2950, creditedTotal: 0 } as never;
-    component.rejection.set({
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', type: 'INVOICE', status: 'Pending', total: 2950, balance: 2950, creditedTotal: 0, lineItems: [] } as never);
+    component['rejectionRead'].set({
       cause: 'NEVER_DELIVERED',
       numberReusable: true,
       annulBlockedBy: null,
@@ -90,8 +114,7 @@ describe('InvoiceDetailPage', () => {
     });
     expect(component.neverReceived()).toBe(true);
     expect(component.rejectedByAuthority()).toBe(false);
-    expect(component.canCredit(issued)).toBe(false);
-    expect(component.canDebit(issued)).toBe(false);
+    expect(reasonOf(actions(), 'credit-note')).toEqual({ key: 'invoices.detail.correct_it_first' });
     // Without a catalogue the key stands for its words: what matters is that each reason is shown.
     expect(component.refusalReasons()).toEqual([{ field: 'IndicadorFacturacion', text: 'einvoicing.do.document_type_cannot_carry_itbis' }]);
   });
@@ -142,14 +165,14 @@ describe('InvoiceDetailPage', () => {
       expect(component.submissionNotice(submission({ notice: { ...notice, occurrences: 1 } }))?.repeated).toBeNull();
       expect(component.submissionNotice(submission({ status: 'ACCEPTED', notice: null }))).toBeNull();
 
-      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
-      component.submission.set(submission({ status: 'CONTINGENCY', notice, messages: [] }));
+      component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component['submissionRead'].set(submission({ status: 'CONTINGENCY', notice, messages: [] }));
       fixture.detectChanges();
-      const panel = fixture.nativeElement.querySelector('.product-notice') as HTMLElement;
+      const panel = fixture.nativeElement.querySelector('[data-testid="product-notice"]') as HTMLElement;
       expect(panel.textContent).toContain('invoices.detail.regime.notice_from_product');
       expect(panel.textContent).toContain('einvoicing.transport.authority_unreachable');
       // The authority said nothing: no «Mensajes de …» list, and never our notice inside one.
-      expect(fixture.nativeElement.querySelector('.authority-messages')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="authority-messages"]')).toBeNull();
     });
   });
 
@@ -163,14 +186,14 @@ describe('InvoiceDetailPage', () => {
     locale.setLanguage('en');
     translate.use('en');
     try {
-      component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
-      component.submission.set({ id: 's1', status: 'REJECTED', messages: [said.text], authorityMessages: [said], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
-      component.rejection.set({
+      component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+      component['submissionRead'].set({ id: 's1', status: 'REJECTED', messages: [said.text], authorityMessages: [said], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
+      component['rejectionRead'].set({
         cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [said.text], refusal: null,
         history: [{ id: 'r1', fiscalNumber: 'E310000000004', rejectedAt: '2026-12-19T10:00:00Z', cause: 'REJECTED', resolution: null, messages: [said.text], authorityMessages: [said] }],
       } as never);
       fixture.detectChanges();
-      for (const where of ['.authority-messages', '.rejection-history']) {
+      for (const where of ['[data-testid="authority-messages"]', '[data-testid="rejection-history"]']) {
         const message = fixture.nativeElement.querySelector(`${where} vx-authority-message`) as HTMLElement;
         expect(message.querySelector('.vx-authority-message__text')?.textContent).toBe('Invalid certificate and/or signature.');
         expect(message.querySelector('q[lang="es"]')?.textContent).toBe('Certificado y/o firma inválida.');
@@ -182,9 +205,9 @@ describe('InvoiceDetailPage', () => {
 
   // R-16: an order of the online shop is looked up by the number the shop knows it by.
   it('states what the system that created it calls it, and nothing where no system did', () => {
-    const meta = () => (fixture.nativeElement as HTMLElement).querySelector('.invoice-meta')?.textContent ?? '';
+    const meta = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="invoice-facts"]')?.textContent ?? '';
     expect(meta()).not.toContain('invoices.detail.external_reference');
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [], externalReference: 'pedido-1042' } as never);
     fixture.detectChanges();
     expect(meta()).toContain('invoices.detail.external_reference');
     expect(meta()).toContain('pedido-1042');
@@ -197,23 +220,23 @@ describe('InvoiceDetailPage', () => {
    */
   it('heads a document without fiscal validity as such, not as owed, and says why', () => {
     const header = () => (fixture.nativeElement as HTMLElement).querySelector('.ds__status') as HTMLElement;
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
     fixture.detectChanges();
     expect(header().textContent?.trim()).toBe('invoices.status.pending');
 
-    component.rejection.set({ cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    component['rejectionRead'].set({ cause: 'REJECTED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
     fixture.detectChanges();
     expect(header().textContent?.trim()).toBe('invoices.status.no_fiscal_validity');
     expect(header().className).toContain('vx-badge--danger');
     expect(header().getAttribute('title')).toBe('invoices.status.no_fiscal_validity_rejected');
     expect(component.standing().reasonKey).toBe('invoices.status.no_fiscal_validity_rejected');
 
-    component.rejection.set({ cause: 'NEVER_DELIVERED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    component['rejectionRead'].set({ cause: 'NEVER_DELIVERED', numberReusable: true, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
     expect(component.standing().reasonKey).toBe('invoices.status.no_fiscal_validity_never_delivered');
 
     // Annulled, it is what its status says.
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Void', total: 118, balance: 0, lineItems: [] } as never);
-    component.rejection.set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Void', total: 118, balance: 0, lineItems: [] } as never);
+    component['rejectionRead'].set({ cause: 'REJECTED', numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], refusal: null, history: [] });
     fixture.detectChanges();
     expect(header().textContent?.trim()).toBe('invoices.status.void');
     expect(header().getAttribute('title')).toBeNull();
@@ -232,7 +255,6 @@ describe('InvoiceDetailPage', () => {
    */
   it('asks why the credit note is issued, in terms no authority owns', () => {
     mockInvoicesService.createCreditNote = jest.fn().mockReturnValue(of({ invoiceNumber: 'NC-1' }));
-    mockNotificationService.showSuccess = jest.fn();
 
     component.createCreditNote();
     expect(component.creditReasons).toContain('GOODS_RETURN');
@@ -244,14 +266,15 @@ describe('InvoiceDetailPage', () => {
     expect(component.reasonKey('LATE_PAYMENT_INTEREST')).toBe('invoices.adjustment_reason.late_payment_interest');
 
     // The invoice the panel is confirming against, with a line to credit.
-    component.invoice.set({ id: '1', lineItems: [{ id: 'line-1', quantity: 2, creditedQuantity: 0 }] } as never);
+    component['invoiceRead'].set({ id: '1', lineItems: [{ id: 'line-1', quantity: 2, creditedQuantity: 0 }] } as never);
     component.setCreditAdjustmentReason('PRICE_REDUCTION');
     component.creditReason.set('Rebaja acordada con el cliente');
     component.setCreditQuantity('line-1', '1');
-    component.confirmCredit();
+    component.confirmCredit(consentGiven('issue_credit_note'));
 
     expect(mockInvoicesService.createCreditNote).toHaveBeenCalledWith(
       '1',
+      expect.objectContaining({ action: 'issue_credit_note' }),
       expect.objectContaining({ adjustmentReason: 'PRICE_REDUCTION', reason: 'Rebaja acordada con el cliente' }),
     );
   });
@@ -260,17 +283,16 @@ describe('InvoiceDetailPage', () => {
   it('reissues a rejected document with only the corrections the user made', () => {
     mockInvoicesService.reissueRejected = jest.fn().mockReturnValue(of({ invoiceNumber: 'INV-001', fiscalNumber: 'E310000000002' }));
     mockInvoicesService.rejection = jest.fn().mockReturnValue(of({ rejected: false, numberReusable: false, annulBlockedBy: null, reissueBlockedBy: null, messages: [], history: [] }));
-    mockNotificationService.showSuccess = jest.fn();
     const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer', customerTaxId: '131000001', customerAddress: '123 Street' } as never;
-    component.invoice.set(invoice);
+    component['invoiceRead'].set(invoice);
 
     component.openReissue(invoice);
     expect(component.reissueName()).toBe('Test Customer');
     component.reissueName.set('Cliente Corregido SRL');
     component.reissueReason.set('Razón social corregida');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
 
-    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' });
+    expect(mockInvoicesService.reissueRejected).toHaveBeenCalledWith('1', { reason: 'Razón social corregida', customerName: 'Cliente Corregido SRL' }, expect.objectContaining({ action: 'reissue_rejected_invoice' }));
     expect(mockNotificationService.showSuccess).toHaveBeenCalledWith('invoices.detail.rejection.reissued', { number: 'E310000000002' });
     expect(component.reissuing()).toBe(false);
   });
@@ -278,10 +300,10 @@ describe('InvoiceDetailPage', () => {
   it('refuses a reissue without saying what was corrected', () => {
     mockInvoicesService.reissueRejected = jest.fn();
     const invoice = { id: '1', invoiceNumber: 'INV-001', customerName: 'Test Customer' } as never;
-    component.invoice.set(invoice);
+    component['invoiceRead'].set(invoice);
     component.openReissue(invoice);
     component.reissueReason.set('no');
-    component.confirmReissue();
+    component.confirmReissue(consentGiven('reissue_rejected_invoice'));
     expect(mockInvoicesService.reissueRejected).not.toHaveBeenCalled();
     expect(mockNotificationService.showError).toHaveBeenCalledWith('invoices.detail.credit_note_reason_too_short');
   });
@@ -292,9 +314,8 @@ describe('InvoiceDetailPage', () => {
     const failed = { id: 'd1', submissionId: 's1', fiscalNumber: 'E310000000001', counterpartyTaxId: '131246753', counterpartyName: 'Cliente SRL', status: 'FAILED', endpointHost: 'receptor.example.do', reasonCode: null, acknowledgementVerified: null, acknowledgedAt: null, attempts: 10, nextAttemptAt: null, lastError: 'einvoicing.delivery.unreachable (ECONNREFUSED)', messages: [], deliveredAt: null, hasAcknowledgement: false } as CounterpartyDeliveryView;
     jest.spyOn(einvoicing, 'getDelivery').mockReturnValue(of(failed));
     const retry = jest.spyOn(einvoicing, 'retryDelivery').mockReturnValue(of({ ...failed, status: 'DELIVERED', attempts: 1, hasAcknowledgement: true }));
-    mockNotificationService.showSuccess = jest.fn();
 
-    component.loadDelivery();
+    component['deliveryRead'].load();
     expect(component.delivery()?.status).toBe('FAILED');
     expect(component.deliveryMessage(failed.lastError)).toBe('einvoicing.delivery.unreachable');
     expect(component.deliveryMessage('El receptor dijo otra cosa')).toBe('El receptor dijo otra cosa');
@@ -311,25 +332,25 @@ describe('InvoiceDetailPage', () => {
     const einvoicing = TestBed.inject(EinvoicingService);
     const refused: CustomerAnswerView = { verdict: 'REJECTED', reason: 'Mercancía no recibida', customerTaxId: '131246753', verified: false, receivedAt: '2026-12-20T14:00:00Z' };
     jest.spyOn(einvoicing, 'getCustomerAnswer').mockReturnValue(of(refused));
-    component.invoice.set({ id: '1', invoiceNumber: 'INV-001', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
-    component.submission.set({ id: 's1', status: 'ACCEPTED', messages: [], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
+    component['invoiceRead'].set({ id: '1', invoiceNumber: 'INV-001', dueDate: '2023-01-31', status: 'Pending', total: 118, balance: 118, lineItems: [] } as never);
+    component['submissionRead'].set({ id: 's1', status: 'ACCEPTED', messages: [], lastError: null, reviewRequiredAt: null, nextAttemptAt: null } as never);
 
-    component.loadCustomerAnswer();
+    component['customerAnswerRead'].load();
     fixture.detectChanges();
 
-    const panel = fixture.nativeElement.querySelector('.customer-answer') as HTMLElement;
-    expect(panel.className).toContain('alert-warning');
+    const panel = fixture.nativeElement.querySelector('[role="status"][data-testid="customer-answer"]') as HTMLElement;
+    expect(panel.className).toContain('banner-warning');
     for (const key of ['rejected', 'reason', 'unverified', 'rejected_help']) expect(panel.textContent).toContain(`invoices.detail.customer_answer.${key}`);
 
-    component.customerAnswer.set({ ...refused, verdict: 'ACCEPTED', reason: null, verified: true });
+    component['customerAnswerRead'].set({ ...refused, verdict: 'ACCEPTED', reason: null, verified: true });
     fixture.detectChanges();
-    expect(panel.className).not.toContain('alert-warning');
+    expect(panel.className).not.toContain('banner-warning');
     expect(panel.textContent).toContain('invoices.detail.customer_answer.accepted');
     expect(panel.textContent).not.toContain('rejected_help');
 
     // The authority rejected it too: it has no validity, and a credit note is not what corrects it.
-    component.customerAnswer.set(refused);
-    component.rejection.set({ cause: 'REJECTED', numberReusable: true, history: [] } as never);
+    component['customerAnswerRead'].set(refused);
+    component['rejectionRead'].set({ cause: 'REJECTED', numberReusable: true, history: [] } as never);
     fixture.detectChanges();
     expect(panel.textContent).toContain('invoices.detail.customer_answer.rejected');
     expect(panel.textContent).not.toContain('rejected_help');

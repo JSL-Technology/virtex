@@ -1,17 +1,17 @@
-import { IsDateString, IsOptional, IsString, Length } from 'class-validator';
+import { IsOptional } from 'class-validator';
+import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
 
 /** The window and currency of a statement of account. Defaults: this year to date, base currency. */
 export class StatementQueryDto {
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true }, { message: 'validation.constraints.is_date_string' })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   @IsOptional()
   currency?: string;
 }

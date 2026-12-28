@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatementImportPage } from './statement-import.page';
 import { environment } from '../../../../../environments/environment';
 
@@ -209,7 +208,7 @@ describe('StatementImportPage', () => {
     fixture.detectChanges();
     //  The page turns the requirement off without an event; the field follows all the same.
     expect(required()).toEqual([null, null]);
-    expect(root.querySelector('.vx-date-range__required')).toBeNull();
+    expect(root.querySelector('.vx-date-range__label [aria-hidden]')).toBeNull();
     httpMock.verify();
   });
 

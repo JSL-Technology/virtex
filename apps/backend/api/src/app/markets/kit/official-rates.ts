@@ -1,3 +1,4 @@
+import { dateFromDayFirst, dateFromParts, leadingIsoDate } from '@virtex/shared/formats';
 import { OfficialRateFormatError, OfficialRateQuote } from '../contracts';
 
 /**
@@ -49,25 +50,25 @@ export function positiveRate(feed: string, value: unknown, where: string): numbe
 
 /** `YYYY-MM-DD`, checked to be a real calendar day. */
 export function calendarDay(feed: string, year: number, month: number, day: number, where: string): string {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+  const date = dateFromParts(year, month, day);
+  if (!date) {
     throw new OfficialRateFormatError(feed, `${where} is not a calendar day (${year}-${month}-${day})`);
   }
-  return date.toISOString().slice(0, 10);
+  return date;
 }
 
 /** `YYYY-MM-DD` from an ISO-like date or timestamp (`2026-03-14`, `2026-03-14T00:00:00.000`, `2026-03-14 13:04:28.102`). */
 export function isoDay(feed: string, value: unknown, where: string): string {
-  const match = typeof value === 'string' ? value.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/) : null;
-  if (!match) throw new OfficialRateFormatError(feed, `${where} is not a date (${JSON.stringify(value)})`);
-  return calendarDay(feed, Number(match[1]), Number(match[2]), Number(match[3]), where);
+  const date = typeof value === 'string' ? leadingIsoDate(value) : null;
+  if (!date) throw new OfficialRateFormatError(feed, `${where} is not a date (${JSON.stringify(value)})`);
+  return date;
 }
 
 /** `YYYY-MM-DD` from `DD/MM/YYYY`. */
 export function dayFromDmy(feed: string, value: unknown, where: string): string {
-  const match = typeof value === 'string' ? value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/) : null;
-  if (!match) throw new OfficialRateFormatError(feed, `${where} is not a DD/MM/YYYY date (${JSON.stringify(value)})`);
-  return calendarDay(feed, Number(match[3]), Number(match[2]), Number(match[1]), where);
+  const date = typeof value === 'string' ? dateFromDayFirst(value) : null;
+  if (!date) throw new OfficialRateFormatError(feed, `${where} is not a DD/MM/YYYY date (${JSON.stringify(value)})`);
+  return date;
 }
 
 /** `DD/MM/YYYY`… for the publishers that ask in that form. */

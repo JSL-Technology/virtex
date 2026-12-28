@@ -1,10 +1,12 @@
+import type { BillingPeriod, QuotaPeriodValue } from '@virtex/shared/types';
+
 export interface PlanLimit {
   // No `id`: the catalogue endpoint (`PlanLimitResponseDto`) exposes only resource/limit/period,
   // so a limit has no identity of its own on the wire. Tracking a `@for` by it yielded empty keys
   // for every row (NG0955); the stable identity within a plan is resource + period.
   resource: string;
   limit: number;
-  period: 'monthly' | 'lifetime';
+  period: QuotaPeriodValue;
 }
 
 export interface Plan {
@@ -19,7 +21,7 @@ export interface Plan {
   monthlyPrice: number;
   /** ISO 4217 the plan is quoted and billed in for the requested country. */
   currency: string;
-  /** Minor units per unit of `currency`: 1 for CLP and PYG, 100 for the rest. */
+  /** How many of the units the amounts are written in make one of `currency`: 1 in Chile, 100 for the dollar. */
   minorUnits: number;
   /**
    * The yearly amount in the same currency and units, or null when the plan has no annual price.
@@ -35,39 +37,19 @@ export interface Plan {
   features?: { featureKey: string; isEnabled: boolean }[];
 }
 
-/** Monthly or annual, as the server names them. */
-export type BillingPeriod = 'monthly' | 'annual';
-
-/**
- * Currencies with no minor unit. Mirrors the server's list; an amount in one of these is already
- * a whole unit, so dividing it by 100 shows a hundredth of the real price.
- */
-const ZERO_DECIMAL_CURRENCIES = new Set([
-  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG',
-  'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
-]);
-
-/** Minor units per unit of `currency`, for amounts that did not arrive with the field. */
-export function minorUnitFactorFor(currency: string): number {
-  return ZERO_DECIMAL_CURRENCIES.has((currency ?? '').toUpperCase()) ? 1 : 100;
-}
-
 /** Render an amount the way its own market writes it. */
 export function formatPlanPrice(
   plan: Pick<Plan, 'monthlyPrice' | 'annualPrice' | 'currency' | 'minorUnits'>,
   locale: string,
   period: BillingPeriod = 'monthly',
 ): string {
-  const factor = plan.minorUnits || 100;
-  const minorUnits = period === 'annual' ? (plan.annualPrice ?? 0) : (plan.monthlyPrice ?? 0);
-  const amount = minorUnits / factor;
+  const amount = ((period === 'annual' ? plan.annualPrice : plan.monthlyPrice) ?? 0) / plan.minorUnits;
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: plan.currency,
-      // Zero-decimal currencies must not be shown with cents they do not have.
-      maximumFractionDigits: factor === 1 ? 0 : 2,
-      minimumFractionDigits: 0,
+      // A round price without its cents; any other, with all of them: $29 and $29.50, never $29.5.
+      ...(Number.isInteger(amount) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
     }).format(amount);
   } catch {
     // An unknown currency code must not blank the price card.

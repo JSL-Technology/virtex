@@ -1,7 +1,8 @@
 import { DataSource } from 'typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../entities/organization.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { BranchesService } from './branches.service';
 import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../contracts/branch.contract';
 import { UserBranchAccess } from '../entities/user-branch-access.entity';

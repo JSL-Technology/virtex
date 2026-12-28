@@ -12,7 +12,6 @@ import {
   Ip,
   Headers,
   UseGuards,
-  ConflictException,
   Logger,
 } from '@nestjs/common';
 import type { HttpResponse as Response, HttpRequest as Request } from '../common/http/http.types';
@@ -33,6 +32,8 @@ import { AllowInactiveSubscription } from '../saas/decorators/allow-inactive-sub
 import { AllowUnavailableCompany } from '../shared/tenancy/allow-unavailable-company.decorator';
 import { BadRequestError, UnauthorizedError } from '../i18n/localized.exception';
 import { InModule } from '../shared/product-scope/product-scope';
+import { signInRefusalOf } from './services/sign-in-refusal';
+import { pkceChallenge } from '../common/security/tokens';
 
 /**
  * Federated sign-in: consumer social login (Google / Microsoft) and per-tenant enterprise SSO.
@@ -118,11 +119,11 @@ export class AuthSocialController {
   /** Begin a social login: build the IdP authorization URL and set the transaction cookie. */
   private async startSocialLogin(provider: string, res: Response) {
     if (!this.oidcProviderService.isProviderConfigured(provider)) {
-      return res.redirect(this.links.login('provider_unavailable'));
+      return res.redirect(this.links.login('unavailable'));
     }
     const config = this.oidcProviderService.getProviderConfig(provider);
     const tx = this.oauthStateService.createTransaction(provider);
-    const codeChallenge = this.oauthStateService.codeChallengeS256(tx.codeVerifier);
+    const codeChallenge = pkceChallenge(tx.codeVerifier);
     const authorizationUrl = await this.oidcProviderService.buildAuthorizationUrl(config, {
       state: tx.state,
       nonce: tx.nonce,
@@ -166,18 +167,21 @@ export class AuthSocialController {
       const userAgent = (req.headers?.['user-agent'] as string | undefined) ?? undefined;
       return await this.handleSocialCallback(socialUser, res, req.ip, userAgent);
     } catch (err) {
-      this.oauthStateService.clearTransactionCookie(res);
-      return res.redirect(this.links.login(this.mapSocialErrorToCode(err)));
+      return this.backToSignIn(provider, err, res);
     }
   }
 
-  /** Translate an internal exception into a safe, non-leaky frontend error code. */
-  private mapSocialErrorToCode(err: unknown): string {
-    const message = err instanceof Error ? err.message : '';
-    if (err instanceof ConflictException) return 'account_exists';
-    if (/no ha verificado tu correo|email.*not.*verified/i.test(message)) return 'email_not_verified';
-    if (/inactivo|blocked|inactive/i.test(message)) return 'account_inactive';
-    return 'oauth_failed';
+  /**
+   * Back to the sign-in screen with the reason, and nothing else: what went wrong inside stays in the
+   * log, which is the only place it can be looked up — the person's address says just the reason.
+   */
+  private backToSignIn(flow: string, error: unknown, res: Response) {
+    const reason = signInRefusalOf(error);
+    const why = error instanceof Error ? error.message : String(error);
+    if (reason === 'failed') this.logger.error(`${flow}: no se completó el acceso (${why})`, error instanceof Error ? error.stack : undefined);
+    else this.logger.warn(`${flow}: acceso rechazado, ${reason} (${why})`);
+    this.oauthStateService.clearTransactionCookie(res);
+    return res.redirect(this.links.login(reason));
   }
 
   private async handleSocialCallback(
@@ -267,7 +271,7 @@ export class AuthSocialController {
       const idp = await this.enterpriseSsoService.getEnabledIdpOrThrow(idpId, organizationId ?? '');
       const config = this.enterpriseSsoService.buildConfig(idp);
       const tx = this.oauthStateService.createTransaction(`sso:${idpId}`, idp.organizationId);
-      const codeChallenge = this.oauthStateService.codeChallengeS256(tx.codeVerifier);
+      const codeChallenge = pkceChallenge(tx.codeVerifier);
       const authorizationUrl = await this.oidcProviderService.buildAuthorizationUrl(config, {
         state: tx.state,
         nonce: tx.nonce,
@@ -275,8 +279,8 @@ export class AuthSocialController {
       });
       this.oauthStateService.setTransactionCookie(res, tx);
       return res.redirect(authorizationUrl);
-    } catch {
-      return res.redirect(this.links.login('sso_unavailable'));
+    } catch (err) {
+      return this.backToSignIn(`SSO ${idpId}`, err, res);
     }
   }
 
@@ -326,8 +330,7 @@ export class AuthSocialController {
       this.cookieService.setAuthCookies(res, tokens.accessToken, tokens.refreshToken, { userId: ssoUser?.id });
       return res.redirect(this.links.workspaceHome());
     } catch (err) {
-      this.oauthStateService.clearTransactionCookie(res);
-      return res.redirect(this.links.login(this.mapSocialErrorToCode(err)));
+      return this.backToSignIn(`SSO ${idpId}`, err, res);
     }
   }
 }

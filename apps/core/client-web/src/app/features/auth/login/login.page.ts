@@ -7,9 +7,10 @@ import { AuthService } from '../../../core/services/auth';
 import { DesktopWindowService } from '../../../core/windows/desktop-window.service';
 import { DesktopHandoffService } from '../../../core/windows/desktop-handoff.service';
 import { LanguageService } from '../../../core/services/language';
-import { CountryService } from '../../../core/services/country.service';
 import { TranslateService } from '@ngx-translate/core';
+import { emailField } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { readSignInRefusal } from '@virtex/shared/types';
 import { RecaptchaV3Module, ReCaptchaV3Service } from 'ng-recaptcha-19';
 import { recaptchaToken$ } from '../../../core/auth/recaptcha-token';
 import { ReturnUrlService } from '../../../core/auth/return-url';
@@ -26,6 +27,7 @@ import { AppError, ErrorHandlerService, retryAfterOf } from '../../../core/servi
 import { relativeWait } from '../../../shared/utils/relative-wait';
 import { HttpErrorResponse } from '@angular/common/http';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { VxDialogComponent } from '../../../shared/components/dialog';
 
 /** The reasons a session can end by itself, and what the sign-in page says about each. */
 const SIGN_OUT_NOTICE: Record<string, string | undefined> = {
@@ -38,6 +40,7 @@ const SIGN_OUT_NOTICE: Record<string, string | undefined> = {
   selector: 'app-login',
   standalone: true,
   imports: [
+    VxDialogComponent,
     CommonModule,
     ReactiveFormsModule,
     RouterModule,
@@ -68,7 +71,6 @@ export class LoginPage implements OnInit {
   private returnUrl = inject(ReturnUrlService);
 
   public languageService = inject(LanguageService);
-  public countryService = inject(CountryService);
 
   /**
    * Electron has no platform authenticator, so a passkey ceremony cannot run inside the desktop
@@ -131,19 +133,17 @@ export class LoginPage implements OnInit {
   showSsoInput = signal(false);
   ssoChecking = signal(false);
   ssoMessage = signal<string | null>(null);
-  ssoEmailControl = this.fb.control('', [Validators.required, Validators.email]);
+  ssoEmailControl = this.fb.control('', [Validators.required, emailField]);
 
   @ViewChild(OtpComponent) otpComponent!: OtpComponent;
 
   ngOnInit() {
-    this.countryService.detectAndSetCountry();
-
     // Social / SSO callbacks redirect back here with ?error=<code> on failure.
     // A session that ENDED on its own arrives with ?reason=<expired|idle> instead.
     this.route.queryParamMap.subscribe(params => {
       const error = params.get('error');
       if (error) {
-        this.errorMessage.set({ key: this.mapSocialErrorCode(error) });
+        this.errorMessage.set({ key: `login.errors.social.${readSignInRefusal(error)}` });
       }
       this.notice.set(SIGN_OUT_NOTICE[params.get('reason') ?? ''] ?? null);
       // A federated sign-in (Google, Microsoft, the company IdP) succeeded, and the account's own
@@ -159,7 +159,7 @@ export class LoginPage implements OnInit {
     });
 
     this.loginForm = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
+      email: ['', [Validators.required, emailField]],
       password: ['', [Validators.required]],
       // Unticked by default. Ticking it keeps the session for a month on this device, through
       // browser restarts and without an inactivity sign-out — a choice the person makes for a
@@ -230,23 +230,6 @@ export class LoginPage implements OnInit {
   cancelSso(): void {
     this.showSsoInput.set(false);
     this.ssoMessage.set(null);
-  }
-
-  /** Map a backend social/SSO error code to a translation key shown in the error banner. */
-  private mapSocialErrorCode(code: string): string {
-    switch (code) {
-      case 'account_exists':
-        return 'login.errors.social_account_exists';
-      case 'email_not_verified':
-        return 'login.errors.social_email_not_verified';
-      case 'account_inactive':
-        return 'errors.auth_account_locked';
-      case 'provider_unavailable':
-      case 'sso_unavailable':
-        return 'login.errors.social_unavailable';
-      default:
-        return 'login.errors.social_failed';
-    }
   }
 
   onLoginWithPasskey(): void {

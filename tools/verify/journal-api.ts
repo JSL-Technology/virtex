@@ -23,13 +23,6 @@ const check = (label: string, ok: boolean, detail = '') => {
   if (!ok) failures.push(label);
 };
 
-/** `YYYY-MM-DD` plus `days`. */
-const addDays = (iso: string, days: number) => {
-  const date = new Date(`${iso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
-
 async function main() {
   const app = await bootApplication();
   const company = await qaCompanySession(app, 'Asientos');
@@ -41,9 +34,8 @@ async function main() {
     [company.organizationId],
   );
   const [general] = await company.query<{ id: string }>(`SELECT id FROM journals WHERE organization_id = $1 AND code = 'GENERAL'`, [company.organizationId]);
-  const [{ today }] = await company.query<{ today: string }>(
-    `SELECT to_char((now() AT TIME ZONE 'America/Santo_Domingo')::date, 'YYYY-MM-DD') AS today`,
-  );
+  // The company's today, in its own fiscal time zone (the server validates against the same).
+  const today = company.day(0);
   const entry = (date: string, amount: unknown = 100) => ({
     date,
     description: 'QA asiento del contrato',
@@ -125,7 +117,7 @@ async function main() {
     `${ahead.statusCode} ${ahead.body.slice(0, 160)}`,
   );
   check('and no fiscal year was opened for it', yearsAfter[0].n === yearsBefore[0].n, `${yearsBefore[0].n} → ${yearsAfter[0].n}`);
-  const withinHorizon = await post(entry(addDays(today, 3)));
+  const withinHorizon = await post(entry(company.day(3)));
   check('a date a few days ahead posts', withinHorizon.statusCode === 201, String(withinHorizon.statusCode));
 
   // ── FIN-JE-04: a closed period is a conflict, not a missing permission ───────────────────

@@ -1,5 +1,5 @@
 <vx-dialog size="md" [titleKey]="title()" [busy]="busy()" [closeOnScrim]="!token()" [closeOnEscape]="!token()" [hideCloseButton]="!!token()" (dismissed)="dismissed.emit()">
-  <div class="integration-dialog">
+  <div class="form-body">
     @if (token(); as issued) {
       <vx-issued-secret inputId="api-key-token" labelKey="settings.integrations.api_keys.token" noteKey="settings.integrations.api_keys.once" [value]="issued" />
       <p class="hint-message">{{ 'settings.integrations.api_keys.how_to_send' | translate }}</p>
@@ -33,10 +33,10 @@
         </p>
       </div>
 
-      <fieldset class="integration-choices" [attr.aria-describedby]="checked() && !chosen().length ? 'api-key-scopes-error' : null">
+      <fieldset class="choice-list" [attr.aria-describedby]="checked() && !chosen().length ? 'api-key-scopes-error' : null">
         <legend>{{ 'settings.integrations.api_keys.may' | translate }} *</legend>
         @for (item of scopes; track item.scope) {
-          <label [class.is-unavailable]="!item.held">
+          <label>
             <input type="checkbox" [value]="item.scope" [disabled]="!item.held" [checked]="chosen().includes(item.scope)" (change)="toggle(item.scope)" />
             <span>
               {{ scopeLabels[item.scope] | translate }}

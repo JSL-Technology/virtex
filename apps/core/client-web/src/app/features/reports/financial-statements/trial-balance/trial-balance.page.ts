@@ -17,6 +17,8 @@ import { VX_SORT, sortable } from '../../../../shared/components/sort';
 import { ExportLanguagePreference } from '../../../../core/export/export-language';
 import { VxExportLanguageComponent } from '../../../../shared/components/export-language';
 import { NotificationService } from '../../../../core/services/notification';
+import { PageShellComponent } from '../../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../../shared/components/feedback';
 
 /**
  * The balanza de comprobación.
@@ -32,7 +34,7 @@ import { NotificationService } from '../../../../core/services/notification';
 @Component({
   selector: 'app-trial-balance-page',
   standalone: true,
-  imports: [VxExportLanguageComponent, ...VX_SORT, AppLinkPipe, RouterLink, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
+  imports: [PageShellComponent, VxEmptyStateComponent, VxExportLanguageComponent, ...VX_SORT, AppLinkPipe, RouterLink, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateRangeComponent],
   templateUrl: './trial-balance.page.html',
   styleUrls: ['./trial-balance.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

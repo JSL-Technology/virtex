@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LEGAL_DOCUMENTS, LegalDocumentEdition, LegalDocumentId, matchLanguage } from '@virtex/shared/types';
@@ -25,7 +25,7 @@ export class LegalService {
   private readonly logger = new Logger(LegalService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     @InjectRepository(MarketWaitlistEntry) private readonly waitlist: Repository<MarketWaitlistEntry>,
   ) {}
 
@@ -35,10 +35,10 @@ export class LegalService {
    * support mailbox.
    */
   supportEmail(): string {
-    const configured = this.config.get<string>('SUPPORT_EMAIL')?.trim();
+    const configured = this.config.get('SUPPORT_EMAIL')?.trim();
     if (configured) return configured;
     // A "no-reply" sender is, by its own name, not a channel anybody should be told to write to.
-    const sender = this.config.get<string>('MAIL_FROM_ADDRESS')?.trim();
+    const sender = this.config.get('MAIL_FROM_ADDRESS')?.trim();
     return sender && !/^no-?reply@/i.test(sender) ? sender : FALLBACK_SUPPORT_EMAIL;
   }
 

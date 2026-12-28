@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import { Consent, composeKey, ReceivedAnswerVerdict, isKeyOf } from '@virtex/shared/types';
+import { ConsentDirective } from '@virtex/shared/ui-consent';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { Observable } from 'rxjs';
 import { CountryPackService } from '../../../../core/api/country-pack.service';
-import { AccountsPayableService, ReceivedAnswerVerdict, ReceivedDocumentAnswer, ReceivedPurchaseDocument } from '../../../../core/services/accounts-payable';
+import { AccountsPayableService, ReceivedDocumentAnswer, ReceivedPurchaseDocument } from '../../../../core/services/accounts-payable';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxAuthorityMessageComponent } from '../../../../shared/components/authority-message';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
@@ -25,7 +26,7 @@ const REASON_MAX = 250;
 @Component({
   selector: 'app-received-answer',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent, VxDialogComponent, HasPermissionDirective],
+  imports: [TranslateModule, ...FORMAT_PIPES, VxAuthorityMessageComponent, VxBadgeComponent, VxDialogComponent, ConsentDirective, HasPermissionDirective],
   templateUrl: './received-answer.component.html',
   styleUrls: ['./received-answer.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,14 +68,14 @@ export class ReceivedAnswerComponent {
     if (reason.trim()) this.reasonMissing.set(false);
   }
 
-  protected send(verdict: ReceivedAnswerVerdict): void {
+  protected send(verdict: ReceivedAnswerVerdict, asked: Consent<'answer_received_document'>): void {
     if (this.busy()) return;
     const reason = verdict === 'REJECTED' ? this.reason().trim() : undefined;
     if (reason === '') {
       this.reasonMissing.set(true);
       return;
     }
-    this.run(this.accountsPayable.answerReceived(this.row().id, verdict, reason), 'accounts_payable.received.answer.answered');
+    this.run(this.accountsPayable.answerReceived(this.row().id, verdict, reason, asked), 'accounts_payable.received.answer.answered');
   }
 
   protected resend(): void {
@@ -101,7 +102,7 @@ export class ReceivedAnswerComponent {
   /** Why the supplier's copy has not arrived: this product's own message, never the service's raw answer. */
   protected supplierError(answer: ReceivedDocumentAnswer): string | null {
     const key = answer.supplier.error?.split(' (')[0];
-    if (!key || !/^einvoicing\.[a-z_.]+$/.test(key)) return null;
+    if (!isKeyOf('einvoicing', key)) return null;
     // These two statuses already say it, and what to do about it.
     if (answer.supplier.status === 'SKIPPED' || answer.supplier.status === 'NOT_ELECTRONIC') return null;
     return this.translate.instant(key) as string;

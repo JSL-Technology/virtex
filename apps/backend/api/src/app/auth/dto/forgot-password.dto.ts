@@ -1,11 +1,10 @@
-import { IsEmail, IsNotEmpty } from 'class-validator';
+import { IsNotEmpty } from 'class-validator';
 import { IsRecaptchaToken } from './recaptcha-token.decorator';
-import { NormalizeEmail } from '../../common/transformers/normalize-email.transformer';
+import { IsEmailAddress } from '../../common/validators/formats';
 
 export class ForgotPasswordDto {
   // Canonicalised so recovery finds the account regardless of the case the user types.
-  @NormalizeEmail()
-  @IsEmail({}, { message: 'validation.forgot_password.email_address_not_valid' })
+  @IsEmailAddress()
   @IsNotEmpty({ message: 'validation.forgot_password.email_address_cannot_empty' })
   email: string;
 

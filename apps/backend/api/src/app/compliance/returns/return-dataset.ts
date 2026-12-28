@@ -15,8 +15,8 @@ import type {
   WithholdingPartyType,
 } from '../../markets/contracts';
 import { creditNoteRefundsTax, marketFor } from '../../markets';
-import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
+import { CancellationMode, Invoice, neverFiled } from '../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
 import { AccountNature } from '../../chart-of-accounts/enums/account-enums';
@@ -27,9 +27,12 @@ import { LEDGER_STATUS_VALUES } from '../../contracts/accounting/ledger-statuses
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
+import { generalTaxRateOn } from '../../localization/contracts/statutory-tax-rates.contract';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { firstDayOf, lastDayOf, monthOf, shiftMonth } from '@virtex/shared/formats';
+import { TENDER_METHODS, TENDER_SETTLEMENT, type PaymentSettlementKind, InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 
 /** What one period's dataset is built for. */
 export interface ReturnDatasetScope {
@@ -97,7 +100,14 @@ export class ReturnDatasetFactory {
       payslips: once(() => this.payslips(scope, period)),
       employeeEvents: once(() => this.employeeEvents(scope, period)),
       withholdingsSuffered: once(() => this.withholdingsSuffered(scope, period)),
+      generalTaxRate: once(() => this.generalTaxRate(filer.country, period.to)),
     };
+  }
+
+  private async generalTaxRate(countryCode: string, date: string): Promise<number> {
+    const rate = await generalTaxRateOn(this.dataSource.manager, countryCode, date);
+    if (rate === null) throw new BadRequestError('invoices.no_tax_rate_in_force_on_date', { countryCode, date });
+    return rate;
   }
 
   // ── What the company issued ────────────────────────────────────────────────
@@ -149,7 +159,7 @@ export class ReturnDatasetFactory {
     const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
-      const issueDate = isoDate(document.issueDate);
+      const issueDate = toIsoDate(document.issueDate);
       // Every figure in the books' currency, at the rate the document was booked at (QA-02).
       const rate = bookedRate(document.exchangeRate);
       const books = (value: number | string | null | undefined) => inBooks(value, rate);
@@ -274,8 +284,8 @@ export class ReturnDatasetFactory {
         ? row.payments
         : [{ method: row.payment_method ?? 'cash', amount: Number(row.total) + Number(row.change_due) }];
       for (const payment of payments) {
-        const method = (['cash', 'card', 'transfer'] as const).find((m) => m === payment.method) ?? 'other';
-        settlement[method] += Number(payment.amount);
+        const tender = TENDER_METHODS.find((method) => method === payment.method) ?? 'other';
+        settlement[SETTLEMENT_COLUMN[TENDER_SETTLEMENT[tender]]] += Number(payment.amount);
       }
       // Change always comes out of the cash tendered.
       settlement.cash = Math.max(0, settlement.cash - Number(row.change_due));
@@ -426,7 +436,7 @@ export class ReturnDatasetFactory {
     for (const original of originals) {
       map.set(original.id, {
         fiscalNumber: original.fiscalNumber ?? null,
-        issueDate: isoDate(original.issueDate),
+        issueDate: toIsoDate(original.issueDate),
         cancellationMode: original.cancellationMode ?? null,
       });
     }
@@ -483,7 +493,7 @@ export class ReturnDatasetFactory {
       withheld_on: string;
       income_tax: string;
       tax: string;
-      method: string;
+      method: PaymentSettlementKind;
       reference: string | null;
       bank_name: string | null;
     }> = await this.dataSource.manager.query(
@@ -520,7 +530,7 @@ export class ReturnDatasetFactory {
       withheldOn: row.withheld_on,
       incomeTaxWithheld: Number(row.income_tax),
       taxWithheld: Number(row.tax),
-      method: RECEIPT_METHOD[row.method] ?? 'OTHER',
+      method: row.method,
       reference: row.reference,
       bankName: row.bank_name,
     }));
@@ -662,6 +672,19 @@ const NO_SETTLEMENT: ReturnSettlement = Object.freeze({
   other: 0,
 });
 
+/** The column of each way a payment settles. A cheque goes with the transfers, as the 607 puts them. */
+const SETTLEMENT_COLUMN: Readonly<Record<PaymentSettlementKind, keyof ReturnSettlement>> = {
+  CASH: 'cash',
+  CHECK: 'transfer',
+  BANK_TRANSFER: 'transfer',
+  CREDIT_CARD: 'card',
+  DEBIT_CARD: 'card',
+  CREDIT: 'credit',
+  GIFT_CARD: 'giftCard',
+  SWAP: 'swap',
+  OTHER: 'other',
+};
+
 /**
  * How the document was settled, split across the methods the product records.
  *
@@ -673,24 +696,7 @@ export function settlementOf(invoice: Pick<Invoice, 'total' | 'consideration' | 
   // A delivery free of charge was paid by no method (F-07). The 607 has no column for it, so it is
   // «otras formas de venta» — never cash or credit, which would declare a payment nobody made.
   if (invoice.consideration === 'GRATUITOUS') return { ...NO_SETTLEMENT, other: amount };
-  switch (invoice.paymentMethod) {
-    case PaymentMethod.CASH:
-      return { ...NO_SETTLEMENT, cash: amount };
-    case PaymentMethod.CHECK:
-    case PaymentMethod.BANK_TRANSFER:
-      return { ...NO_SETTLEMENT, transfer: amount };
-    case PaymentMethod.CREDIT_CARD:
-    case PaymentMethod.DEBIT_CARD:
-      return { ...NO_SETTLEMENT, card: amount };
-    case PaymentMethod.CREDIT:
-      return { ...NO_SETTLEMENT, credit: amount };
-    case PaymentMethod.GIFT_CARD:
-      return { ...NO_SETTLEMENT, giftCard: amount };
-    case PaymentMethod.SWAP:
-      return { ...NO_SETTLEMENT, swap: amount };
-    default:
-      return { ...NO_SETTLEMENT, other: amount };
-  }
+  return { ...NO_SETTLEMENT, [SETTLEMENT_COLUMN[invoice.paymentMethod]]: amount };
 }
 
 /**
@@ -819,20 +825,11 @@ export function monthPeriod(year: number, month: number): ReturnPeriod {
  * (a fiscal year closing in March runs from April of the year before). UTC, as {@link monthPeriod}.
  */
 export function spanPeriod(year: number, month: number, months: number): ReturnPeriod {
-  const from = new Date(Date.UTC(year, month - months, 1)).toISOString().slice(0, 10);
-  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const last = monthOf(year, month);
+  const from = firstDayOf(shiftMonth(last, 1 - months));
+  const to = lastDayOf(last);
   return months === 1 ? { year, month, from, to } : { year, month, from, to, months };
 }
-
-/** How a receipt was paid, in the words a return reads. */
-const RECEIPT_METHOD: Readonly<Record<string, ReturnWithholdingSuffered['method']>> = {
-  BANK_TRANSFER: 'TRANSFER',
-  CHECK: 'CHECK',
-  CASH: 'CASH',
-  CREDIT_CARD: 'CARD',
-  DEBIT_CARD: 'CARD',
-};
-
 
 /** An invoice line, as a return reads it: its base and tax in the books' currency at the document's rate. */
 function invoiceLine(line: InvoiceLineItem, exchangeRate = 1): ReturnSalesLine {
@@ -870,10 +867,6 @@ function tillLine(item: TillItem): ReturnSalesLine {
     tax: round(item.lineTax),
     service: item.isService === true,
   };
-}
-
-function isoDate(value: string | Date): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
 function round(value: number | string | null | undefined): number {

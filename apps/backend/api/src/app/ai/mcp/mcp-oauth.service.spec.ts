@@ -40,7 +40,7 @@ const verifier = 'v'.repeat(50);
 const challenge = createHash('sha256').update(verifier).digest('base64url');
 
 function build() {
-  const service = new McpOAuthService(repo('client') as never, repo('code') as never, repo('token') as never, { get: () => 'https://app.virtex.test' } as never);
+  const service = new McpOAuthService(repo('client') as never, repo('code') as never, repo('token') as never);
   return service;
 }
 

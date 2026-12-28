@@ -1,12 +1,13 @@
+import { isDecimalText } from '@virtex/shared/formats';
+import { COPILOT_CHART_TYPES, CopilotChartType } from '@virtex/shared/types';
 import { CopilotSchema, s } from '../../contracts/copilot/copilot-tools.contract';
-import { AiChartData, AiChartMapping, AiChartType } from '../entities/ai-chart.entity';
+import { AiChartData, AiChartMapping } from '../entities/ai-chart.entity';
 
 export const CHART_TOOL_NAME = 'show_chart';
 
 /** A chart shows a comparison, not a ledger: past this many points it says how many were left out. */
 export const MAX_CHART_POINTS = 60;
 const MAX_SERIES = 6;
-const CHART_TYPES: readonly AiChartType[] = ['line', 'area', 'column', 'bar', 'pie'];
 
 /**
  * The copilot's chart tool, offered beside the domain tools.
@@ -30,7 +31,7 @@ export const CHART_TOOL = {
     'every figure the chart shows in your answer.',
   inputSchema: s.object({
     title: s.string('Short title, in the person’s language.'),
-    type: s.enum(CHART_TYPES, 'line/area for a trend over time, column/bar to compare, pie for parts of a whole.'),
+    type: s.enum(COPILOT_CHART_TYPES, 'line/area for a trend over time, column/bar to compare, pie for parts of a whole.'),
     source_tool: s.string('A read tool you have, e.g. sales_trend.'),
     source_input_json: s.string('The input for that tool, as a JSON object string.'),
     rows: s.string('Dotted path to the rows in the tool result, e.g. "months" or "weekly"; "" for the result itself.'),
@@ -42,7 +43,7 @@ export const CHART_TOOL = {
 
 export interface ChartRequest {
   title: string;
-  type: AiChartType;
+  type: CopilotChartType;
   sourceTool: string;
   sourceInput: Record<string, unknown>;
   mapping: AiChartMapping;
@@ -52,8 +53,8 @@ export interface ChartRequest {
 export function parseChartRequest(input: Record<string, unknown>): ChartRequest {
   const title = String(input['title'] ?? '').trim().slice(0, 120);
   if (!title) throw new Error('title is required');
-  const type = String(input['type'] ?? '') as AiChartType;
-  if (!CHART_TYPES.includes(type)) throw new Error(`type must be one of ${CHART_TYPES.join(', ')}`);
+  const type = String(input['type'] ?? '') as CopilotChartType;
+  if (!COPILOT_CHART_TYPES.includes(type)) throw new Error(`type must be one of ${COPILOT_CHART_TYPES.join(', ')}`);
   const sourceTool = String(input['source_tool'] ?? '').trim();
   if (!sourceTool || sourceTool === CHART_TOOL_NAME) throw new Error('source_tool must name one of your read tools');
 
@@ -91,7 +92,7 @@ export function parseChartRequest(input: Record<string, unknown>): ChartRequest 
  * The series a mapping picks out of a tool's result. Pure: the same result always draws the same
  * chart. Throws a message naming what did not match, so the model can correct the mapping.
  */
-export function drawChart(result: unknown, mapping: AiChartMapping, type: AiChartType, now = new Date()): AiChartData {
+export function drawChart(result: unknown, mapping: AiChartMapping, type: CopilotChartType, now = new Date()): AiChartData {
   const target = mapping.rows ? valueAt(result, mapping.rows) : result;
   let rows: Array<Record<string, unknown>>;
   if (Array.isArray(target)) {
@@ -142,6 +143,6 @@ function valueAt(root: unknown, path: string): unknown {
 
 function toNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value);
+  if (typeof value === 'string' && isDecimalText(value.trim())) return Number(value);
   return null;
 }

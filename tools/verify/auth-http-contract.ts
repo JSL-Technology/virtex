@@ -19,6 +19,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
+import type { InjectOptions } from 'fastify';
 import fastifyCookie from '@fastify/cookie';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
@@ -120,8 +121,7 @@ async function main() {
   const probeAddress = `127.${(Date.now() >> 16) & 0xff}.${(Date.now() >> 8) & 0xff}.${
     (Date.now() % 254) + 1
   }`;
-  const inject = (options: Parameters<typeof server.inject>[0]) =>
-    server.inject({ remoteAddress: probeAddress, ...(options as object) } as never);
+  const inject = (options: InjectOptions) => server.inject({ remoteAddress: probeAddress, ...options });
   const ds = app.get(DataSource);
   const localization = app.get(LocalizationService);
   const registration = app.get(RegistrationService);
@@ -130,7 +130,7 @@ async function main() {
   // The probe registers a real Dominican RNC, and `organizations` is uniquely indexed on
   // (tax_id, fiscal_region_id). Without this the script passes once and then fails on every run
   // after, on a machine where nothing has regressed.
-  const purged = await purgeProbeAccounts(ds);
+  const purged = await purgeProbeAccounts(ds, ['130862346', '131190316', 'XAXX010101000']);
   if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
 
   // ---------------------------------------------------------------------------------------
@@ -165,7 +165,7 @@ async function main() {
       planSlug: plan.slug,
       status: PendingRegistrationStatus.PENDING,
       expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
+    } as Partial<PendingRegistration>),
   );
   // Unique per run: a provider subscription bills one subscription of ours.
   const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -184,15 +184,15 @@ async function main() {
   check('every supported market is offered', countries.json<unknown[]>().length >= 19);
 
   const usConfig = await inject({ method: 'GET', url: '/api/v1/localization/config/US' });
-  const us = usConfig.json<Record<string, never>>();
+  const us = usConfig.json<{ individualDocument?: unknown; address: { divisions?: unknown[] } }>();
   check('a country publishes its own fiscal specification', usConfig.statusCode === 200);
   check(
     'the United States publishes the SSN/ITIN alternative to an EIN',
-    Boolean((us as { individualDocument?: unknown }).individualDocument),
+    Boolean(us.individualDocument),
   );
   check(
     'the United States publishes its states as coded divisions',
-    ((us as { address: { divisions?: unknown[] } }).address.divisions ?? []).length === 52,
+    (us.address.divisions ?? []).length === 52,
   );
 
   // ---------------------------------------------------------------------------------------

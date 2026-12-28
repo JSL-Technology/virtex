@@ -1,3 +1,4 @@
+import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
 import { LEGAL_DOCUMENTS } from '@virtex/shared/types';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -5,16 +6,13 @@ import { RegisterCheckoutDto } from '../dto/register-checkout.dto';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RegistrationService } from './registration.service';
-import { DataSource, QueryRunner, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ConflictException, InternalServerErrorException } from '@nestjs/common';
-import { User } from '../../users/entities/user.entity/user.entity';
-import { Role } from '../../roles/entities/role.entity';
-import { RoleEnum } from '../../roles/enums/role.enum';
 import { RegisterUserDto } from '../dto/register-user.dto';
 import { GoogleRecaptchaValidator } from '@nestlab/google-recaptcha';
 import { RegistrationStrategyFactory } from '../strategies/registration/registration-strategy.factory';
@@ -24,18 +22,16 @@ import { PendingRegistration } from '../entities/pending-registration.entity';
 import { PasswordService } from './password.service';
 import { JwtService } from '@nestjs/jwt';
 import { MembershipService } from '../../organizations/services/membership.service';
-import { PaymentService } from '../../payment/payment.service';
 import { RegistrationPaymentPort } from '../ports/registration-payment.port';
-import { ConfigService } from '@nestjs/config';
 import { UserCacheService } from '../modules/user-cache.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 import { ControlPlaneService } from '../../control-plane/control-plane.service';
 import { SubscriptionsService } from '../../control-plane/subscriptions/subscriptions.service';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 describe('RegistrationService', () => {
   let service: RegistrationService;
-  let dataSource: DataSource;
-  let queryRunner: QueryRunner;
 
   const mockQueryRunner = {
     connect: jest.fn(),
@@ -68,11 +64,12 @@ describe('RegistrationService', () => {
     create: jest.fn(),
     save: jest.fn(),
     findOne: jest.fn(),
-    update: jest.fn(),
+    update: jest.fn(async () => ({ affected: 1 })),
+    existsBy: jest.fn(async () => true),
   };
 
   const mockEventEmitter = {
-    emitAsync: jest.fn(),
+    emit: jest.fn(),
   };
 
   const mockOrganizationRepo = {
@@ -113,6 +110,7 @@ describe('RegistrationService', () => {
         { provide: OrganizationsService, useValue: mockOrganizationsService },
         { provide: MailService, useValue: mockMailService },
         { provide: EventEmitter2, useValue: mockEventEmitter },
+        { provide: AfterCommit, useValue: { runAfterCommit: async (_manager: unknown, _what: string, run: () => Promise<unknown>) => void (await run()) } },
         { provide: getRepositoryToken(Organization), useValue: mockOrganizationRepo },
         { provide: GoogleRecaptchaValidator, useValue: mockRecaptchaValidator },
         { provide: RegistrationStrategyFactory, useValue: mockStrategyFactory },
@@ -138,13 +136,11 @@ describe('RegistrationService', () => {
         { provide: ControlPlaneService, useValue: { recordFounder: jest.fn(async () => undefined) } },
         // The subscription a signup pays for is the new organization's, in the control plane.
         { provide: SubscriptionsService, useValue: mockSubscriptions },
-        { provide: ConfigService, useValue: { get: jest.fn(() => false) } },
+        { provide: Environment, useValue: environmentWith() },
       ],
     }).compile();
 
     service = module.get<RegistrationService>(RegistrationService);
-    dataSource = module.get<DataSource>(DataSource);
-    queryRunner = dataSource.createQueryRunner();
   });
 
   afterEach(() => {

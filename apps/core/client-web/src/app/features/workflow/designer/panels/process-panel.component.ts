@@ -1,11 +1,11 @@
 import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_CONNECTION_STYLES, WorkflowConnectionStyle, isWorkflowEventName, WorkflowVariable } from '@virtex/shared/types';
 import { LucideAngularModule, Workflow } from 'lucide-angular';
 import { VxBadgeComponent } from '../../../../shared/components/badge/badge.component';
 import { definitionStatusKey, definitionStatusTone, eventFieldLabel, eventLabel } from '../../data/workflow-labels';
-import { ConnectionStyle, WorkflowDefinition, WorkflowPredicate, WorkflowVariable } from '../../data/workflow.service';
+import { WorkflowDefinition, WorkflowPredicate } from '../../data/workflow.service';
 import { ConditionEditorComponent } from '../condition-editor.component';
 import { DesignerCatalogs } from '../designer-catalogs';
 import { DesignerStore } from '../designer-store';
@@ -112,7 +112,7 @@ const CUSTOM = '__custom';
     <section class="insp-section">
       <h4 class="insp-section__title">{{ 'workflow_engine.variables.title' | translate }}</h4>
       <p class="insp-hint">{{ 'workflow_engine.variables.hint' | translate }}</p>
-      <app-workflow-variables-editor [value]="doc.variables" [readonly]="readonly()" idPrefix="process-var"
+      <app-workflow-variables-editor [value]="doc.variables" [readonly]="readonly()" idPrefix="process-var" [currencies]="catalogs.currencies()" decides
         (valueChange)="setVariables($event.value, $event.coalesce)" />
     </section>
 
@@ -160,7 +160,7 @@ export class ProcessPanelComponent {
 
   protected readonly ProcessIcon = Workflow;
   protected readonly custom = CUSTOM;
-  protected readonly styles: ConnectionStyle[] = ['bezier', 'segment', 'adaptive-curve', 'straight'];
+  protected readonly styles: readonly WorkflowConnectionStyle[] = WORKFLOW_CONNECTION_STYLES;
 
   readonly eventGroups = computed(() => {
     const groups = new Map<string, Array<{ key: string; label: string }>>();
@@ -188,7 +188,7 @@ export class ProcessPanelComponent {
     return event.startsWith(prefix) ? event.slice(prefix.length) : '';
   });
 
-  readonly customValid = computed(() => /^[a-z0-9][a-z0-9_.-]*$/.test(this.customName()));
+  readonly customValid = computed(() => isWorkflowEventName(this.customName()));
 
   readonly eventFields = computed(() => {
     const event = this.store.trigger().event;
@@ -204,7 +204,7 @@ export class ProcessPanelComponent {
     return definitionStatusKey(def.status);
   }
 
-  styleKey(style: ConnectionStyle): string {
+  styleKey(style: WorkflowConnectionStyle): string {
     return composeKey('workflow_engine.connection_style', style);
   }
 

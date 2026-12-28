@@ -1,17 +1,17 @@
+import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { FiscalEmissionMode } from '../../../../core/services/invoices';
+import type { FiscalEmissionMode, FiscalRangeSecretKindValue } from '@virtex/shared/types';
 import { NotificationService } from '../../../../core/services/notification';
 import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
-import { VxBadgeComponent } from '../../../../shared/components/badge';
+import { VxBadgeComponent, type VxTone } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
-
-/** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
-export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 /**
  * The number ranges the tenant's authority granted it, in any market that numbers from one: the
@@ -26,7 +26,7 @@ export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
 @Component({
   selector: 'vx-fiscal-ranges-card',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SORT, VxNumberInputDirective, VxBadgeComponent, VxDateFieldComponent],
+  imports: [NonePipe, ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SORT, VxNumberInputDirective, VxBadgeComponent, VxDateFieldComponent],
   templateUrl: './fiscal-ranges-card.component.html',
   styleUrls: ['./fiscal-ranges-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,14 +44,17 @@ export class FiscalRangesCardComponent implements OnInit {
   /** Whether the market has both kinds of document, so the mode narrows the types offered. */
   readonly emissionModeApplies = input(false);
   /** What the market's authority issues with a range, or null where it issues nothing. */
-  readonly secretKind = input<FiscalRangeSecretKind | null>(null);
-  /** Shown, not changeable: the reader may see the ranges without `taxes:edit`. */
-  readonly readonly = input(false);
+  readonly secretKind = input<FiscalRangeSecretKindValue | null>(null);
+  private readonly auth = inject(AuthService);
+  /** Shown, not changeable: retiring a range and putting it back in force are `taxes:edit`. */
+  protected readonly readonly = computed(() => !this.auth.hasPermissions(['taxes:edit']));
+  /** Registering a range is `taxes:create`, which a person may hold without the other. */
+  protected readonly canRegister = computed(() => this.auth.hasPermissions(['taxes:create']));
   /** A range was registered, retired or reactivated: whatever depends on it should be read again. */
   readonly changed = output<void>();
 
-  readonly ranges = signal<FiscalRange[]>([]);
-  readonly loading = signal(true);
+  readonly rangesRead = refreshable(() => this.api.ranges(), { failed: 'settings.pages.einvoicing.load_failed' });
+  readonly ranges = computed<FiscalRange[]>(() => this.rangesRead.value() ?? []);
   readonly saving = signal(false);
   readonly showForm = signal(false);
   /** Sortable by its headers (QA B-01). */
@@ -98,7 +101,7 @@ export class FiscalRangesCardComponent implements OnInit {
       control.setValidators(required ? [Validators.required] : []);
       control.updateValueAndValidity({ emitEvent: false });
     });
-    this.load();
+    this.rangesRead.load();
   }
 
   documentTypeLabel(code: string): string {
@@ -144,7 +147,7 @@ export class FiscalRangesCardComponent implements OnInit {
           // Emptied for the next one: keeping the values made a second click register the same
           // range again (QA U35).
           this.form.reset({ documentType: value.documentType, series: '', startsAt: 1, endsAt: 1, validUntil: '', authorizationCode: '', secret: '' });
-          this.load();
+          this.rangesRead.load();
           this.changed.emit();
         },
         error: (error) => {
@@ -161,7 +164,7 @@ export class FiscalRangesCardComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.load();
+          this.rangesRead.load();
           this.changed.emit();
         },
         error: (error) => this.notifications.showHttpError(error, 'settings.pages.einvoicing.save_failed'),
@@ -169,29 +172,11 @@ export class FiscalRangesCardComponent implements OnInit {
   }
 
   /** What the status column says: the server's reading of the range, not one computed here. */
-  statusKey(range: FiscalRange): { key: string; tone: 'ok' | 'warning' | 'danger' | 'neutral' } {
+  statusKey(range: FiscalRange): { key: string; tone: VxTone } {
     if (!range.isActive) return { key: 'settings.fiscal.range_status_retired', tone: 'neutral' };
     if (range.expired) return { key: 'settings.fiscal.range_status_expired', tone: 'danger' };
     if (range.remaining === 0) return { key: 'settings.fiscal.range_status_exhausted', tone: 'danger' };
     if (range.runningLow) return { key: 'settings.fiscal.range_status_running_low', tone: 'warning' };
     return { key: 'settings.fiscal.range_status_active', tone: 'ok' };
-  }
-
-  /** Read the ranges again: also what the page asks for when something else closed numbers of one. */
-  load(): void {
-    this.loading.set(true);
-    this.api
-      .ranges()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.ranges.set(rows);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.notifications.showError('settings.pages.einvoicing.load_failed');
-        },
-      });
   }
 }

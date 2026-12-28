@@ -9,8 +9,6 @@ import { PasswordVerifierPort } from '../auth/ports/password-verifier.port';
 import { SessionInvalidatorPort } from '../auth/ports/session-invalidator.port';
 import { MailService } from '../mail/mail.service';
 import { RolesService } from '../roles/roles.service';
-import { EventsGateway } from '../websockets/events.gateway';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { SaasService } from '../saas/saas.service';
 import { DataSource } from 'typeorm';
 import { PasswordService } from '../auth/services/password.service';
@@ -19,9 +17,9 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { MembershipService } from '../organizations/services/membership.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { ForbiddenException, Logger } from '@nestjs/common';
+import { UserStatus } from '@virtex/shared/types';
 import { expectLocalizedError } from '../i18n/testing/expect-localized-error';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
-import { UserStatus } from './entities/user.entity/user.entity';
 import * as identityWrites from './persistence/identity-writes';
 
 describe('UsersService', () => {
@@ -82,8 +80,6 @@ describe('UsersService', () => {
         { provide: PasswordVerifierPort, useValue: { verify: jest.fn().mockResolvedValue(true) } },
         { provide: MailService, useValue: (mailMock = { sendEmailChangedNotice: jest.fn(), sendUserInvitation: jest.fn() }) },
         { provide: RolesService, useValue: rolesServiceMock },
-        { provide: EventsGateway, useValue: {} },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: SaasService, useValue: {} },
         { provide: DataSource, useValue: {} },
         { provide: PasswordService, useValue: { hash: jest.fn(), verify: jest.fn() } },
@@ -490,12 +486,13 @@ describe('UsersService', () => {
     const actor = { id: 'admin-a', permissions: ['*'] } as never;
 
     it('rotates the link and sends it again to a pending member', async () => {
-      userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.PENDING, roles: [{ id: 'r' }] });
+      userRepositoryMock.findOne.mockResolvedValue({ id: 'u-1', email: 'ana@a.test', status: UserStatus.PENDING, roles: [{ id: 'r', organizationId: 'org-a' }, { id: 'r-b', organizationId: 'org-b' }] });
       userRepositoryMock.update.mockResolvedValue({ affected: 1 });
 
       const result = await service.resendInvitation('u-1', 'org-a', actor);
 
-      expect(rolesServiceMock.assertCanAssignRole).toHaveBeenCalledWith(actor, { id: 'r' });
+      // Only the role this company gave: the one another company gave is none of its business.
+      expect(rolesServiceMock.assertCanAssignRole.mock.calls).toEqual([[actor, { id: 'r', organizationId: 'org-a' }]]);
       const [where, patch] = userRepositoryMock.update.mock.calls[0];
       expect(where).toEqual({ id: 'u-1', organizationId: 'org-a', status: UserStatus.PENDING });
       expect(patch.invitationToken).toMatch(/^[0-9a-f]{64}$/);

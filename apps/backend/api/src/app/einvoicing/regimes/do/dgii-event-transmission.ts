@@ -1,9 +1,10 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { FiscalDocumentEvent, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
-import { FiscalNotice, FiscalSubmissionStatus, noticeAfter } from '../../entities/fiscal-submission.entity';
+import { FiscalNotice, noticeAfter } from '../../entities/fiscal-submission.entity';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { certificatePolicyFor } from '../../contracts/certificate-policy';

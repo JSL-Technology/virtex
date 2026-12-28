@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DAY_MS } from '@virtex/shared/formats';
 import { API_KEY_EXPIRY_NOTICE_DAYS, composeKey } from '@virtex/shared/types';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
+import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { AuthService } from '../../../../core/services/auth';
-import { DialogService } from '../../../../core/services/dialog.service';
+import { NonePipe } from '../../../../core/http/reads/none.pipe';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxBadgeComponent, VxTone } from '../../../../shared/components/badge';
 import { ApiKeyView, IntegrationsService } from '../../data/integrations.service';
 import { ApiKeyDialogComponent } from './api-key-dialog.component';
 import { SCOPE_LABELS } from './integration-labels';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 const TONES: Record<ApiKeyView['status'], VxTone> = { ACTIVE: 'ok', OWNER_WITHOUT_ACCESS: 'danger', EXPIRED: 'neutral', REVOKED: 'neutral' };
 
@@ -19,14 +22,14 @@ const TONES: Record<ApiKeyView['status'], VxTone> = { ACTIVE: 'ok', OWNER_WITHOU
 @Component({
   selector: 'vx-api-keys-card',
   standalone: true,
-  imports: [TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, ApiKeyDialogComponent],
+  imports: [NonePipe, TranslateModule, ...FORMAT_PIPES, VxBadgeComponent, ApiKeyDialogComponent],
   templateUrl: './api-keys-card.component.html',
   styleUrls: ['./integrations-ui.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ApiKeysCardComponent implements OnInit {
   private readonly api = inject(IntegrationsService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -36,8 +39,8 @@ export class ApiKeysCardComponent implements OnInit {
   protected readonly contract = this.api.contract;
   protected readonly scopeLabels = SCOPE_LABELS;
 
-  protected readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  protected readonly keys = signal<ApiKeyView[]>([]);
+  protected readonly keysRead = refreshable(() => this.api.keys());
+  protected readonly keys = computed<ApiKeyView[]>(() => this.keysRead.value() ?? []);
   protected readonly showOld = signal(false);
   /** `new`, or the key being replaced, while its dialog is open. */
   protected readonly issuing = signal<'new' | ApiKeyView | null>(null);
@@ -51,20 +54,7 @@ export class ApiKeysCardComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    if (this.allowed) this.load();
-  }
-
-  protected load(): void {
-    this.api
-      .keys()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (keys) => {
-          this.keys.set(keys);
-          this.state.set('ready');
-        },
-        error: () => this.state.set('failed'),
-      });
+    if (this.allowed) this.keysRead.load();
   }
 
   /** Another was issued in its place: it works for a while longer, and there is nothing to renew. */
@@ -73,7 +63,7 @@ export class ApiKeysCardComponent implements OnInit {
   }
 
   protected expiresSoon(key: ApiKeyView): boolean {
-    return key.status === 'ACTIVE' && !this.replaced(key) && Date.parse(key.expiresAt) - Date.now() < API_KEY_EXPIRY_NOTICE_DAYS * 86_400_000;
+    return key.status === 'ACTIVE' && !this.replaced(key) && Date.parse(key.expiresAt) - Date.now() < API_KEY_EXPIRY_NOTICE_DAYS * DAY_MS;
   }
 
   protected stateLabel(key: ApiKeyView): string {
@@ -87,25 +77,19 @@ export class ApiKeysCardComponent implements OnInit {
   }
 
   protected async revoke(key: ApiKeyView): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'settings.integrations.api_keys.revoke_title',
-      message: 'settings.integrations.api_keys.revoke_message',
-      messageParams: { name: key.name },
-      confirmText: 'settings.integrations.api_keys.revoke',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const asked = await this.consequences.ask('revoke_api_key', { name: key.name });
+    if (!asked) return;
     this.api
-      .revokeKey(key.id)
+      .revokeKey(key.id, asked)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.notifications.showSuccess('settings.integrations.api_keys.revoked', { name: key.name });
-          this.load();
+          this.keysRead.load();
         },
         error: (error) => {
           this.notifications.showHttpError(error, 'settings.integrations.api_keys.revoke_failed');
-          this.load();
+          this.keysRead.load();
         },
       });
   }

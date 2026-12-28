@@ -8,6 +8,12 @@ import { isLocalizedError, UnauthorizedError } from '../../../i18n/localized.exc
 import { registerMultipart } from '../../../common/uploads/multipart-plugin';
 import { UploadInterceptor } from '../../../common/uploads/upload.interceptor';
 import { UploadsModule } from '../../../common/uploads/uploads.module';
+import {
+  MALWARE_SCANNER,
+  MalwareScanResult,
+  MalwareScanUnavailable,
+} from '../../../common/uploads/scanning/malware-scanner';
+import { ScriptedScanner } from '../../../common/uploads/testing/scanners';
 import { caseInsensitiveRoutePaths } from '../../../shared/http/case-insensitive-paths';
 import { DgiiReceptorController } from './dgii-receptor.controller';
 import { DgiiReceptorService } from './dgii-receptor.service';
@@ -43,6 +49,10 @@ describe('DGII receptor over HTTP', () => {
     }),
   };
 
+  /** What the malware scanner answers for the next file: clean unless a test says otherwise. */
+  let verdict: () => MalwareScanResult | MalwareScanUnavailable = () => ({ outcome: 'clean' });
+  const scanner = new ScriptedScanner(() => verdict());
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [UploadsModule, ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1_000 }])],
@@ -52,7 +62,10 @@ describe('DGII receptor over HTTP', () => {
         { provide: APP_INTERCEPTOR, useClass: UploadInterceptor },
         { provide: APP_FILTER, useClass: KeyFilter },
       ],
-    }).compile();
+    })
+      .overrideProvider(MALWARE_SCANNER)
+      .useValue(scanner)
+      .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter({ rewriteUrl: (req: { url?: string }) => caseInsensitiveRoutePaths(req.url ?? '/') }),
     );
@@ -63,6 +76,11 @@ describe('DGII receptor over HTTP', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  afterEach(() => {
+    verdict = () => ({ outcome: 'clean' });
+    receptor.receiveEcf.mockClear();
   });
 
   const xmlForm = (xml: string) => {
@@ -126,5 +144,38 @@ describe('DGII receptor over HTTP', () => {
     });
     expect(ok.statusCode).toBe(200);
     expect(ok.body).toBe('<ARECF/>');
+  });
+  it('scans every e-CF before the receptor reads it, and keeps one carrying malware out', async () => {
+    const form = xmlForm('<ECF/>');
+    const headers = { ...form.headers, authorization: 'Bearer h.p.s' };
+    const url = '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf';
+    const scansBefore = scanner.scanned.length;
+
+    verdict = () => ({ outcome: 'infected', signature: 'Win.Test.EICAR_HDB-1' });
+    const infected = await inject({ method: 'POST', url, payload: form.payload, headers });
+    expect(infected.statusCode).toBe(422);
+    expect(JSON.parse(infected.body)).toEqual({ key: 'storage.content_infected' });
+    expect(scanner.scanned.at(-1)?.toString('utf8')).toBe('<ECF/>');
+    expect(receptor.receiveEcf).not.toHaveBeenCalled();
+
+    verdict = () => ({ outcome: 'clean' });
+    const clean = await inject({ method: 'POST', url, payload: form.payload, headers });
+    expect(clean.statusCode).toBe(200);
+    expect(receptor.receiveEcf).toHaveBeenCalledTimes(1);
+    expect(scanner.scanned.length).toBe(scansBefore + 2);
+  });
+
+  it('answers 503 while the scanner gives no verdict, so the sender sends the e-CF again later', async () => {
+    verdict = () => new MalwareScanUnavailable('no answer within 30000 ms (scripted)');
+    const form = xmlForm('<ECF/>');
+    const response = await inject({
+      method: 'POST',
+      url: '/einvoicing/do/receptor/101010632/fe/recepcion/api/ecf',
+      payload: form.payload,
+      headers: { ...form.headers, authorization: 'Bearer h.p.s' },
+    });
+    expect(response.statusCode).toBe(503);
+    expect(JSON.parse(response.body)).toEqual({ key: 'errors.malware_scan_unavailable' });
+    expect(receptor.receiveEcf).not.toHaveBeenCalled();
   });
 });

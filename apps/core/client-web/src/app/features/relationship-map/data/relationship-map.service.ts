@@ -1,11 +1,11 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import type { FlowDocumentTypeValue } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import {
   DocumentFlowMap,
   FlowDocumentSearchHit,
-  FlowDocumentType,
   FlowDocumentTypeInfo,
   FlowMapOptions,
 } from './relationship-map.models';
@@ -47,7 +47,7 @@ export class RelationshipMapService {
     return this.http.get<FlowDocumentTypeInfo[]>(`${this.apiUrl}/types`, { withCredentials: true });
   }
 
-  search(q: string, type?: FlowDocumentType | null): Observable<FlowDocumentSearchHit[]> {
+  search(q: string, type?: FlowDocumentTypeValue | null): Observable<FlowDocumentSearchHit[]> {
     let params = new HttpParams().set('q', q);
     if (type) params = params.set('type', type);
     return this.http.get<FlowDocumentSearchHit[]>(`${this.apiUrl}/search`, { params, withCredentials: true });

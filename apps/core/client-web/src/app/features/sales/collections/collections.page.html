@@ -2,32 +2,31 @@
   titleKey="collections.title"
   subtitleKey="collections.subtitle"
   [count]="worklist()?.total ?? null"
-  [loading]="loading() && !worklist()"
-  [error]="error()"
-  [empty]="!loading() && !items().length"
-  (reload)="load()"
+  [loading]="worklistRead.loading() && !worklist()"
+  [error]="worklistRead.error()"
+  [empty]="!worklistRead.loading() && !items().length"
+  (reload)="worklistRead.load()"
 >
-  <button listActions type="button" class="secondary-button" [disabled]="loading()" (click)="load()">
+  <button listActions type="button" class="secondary-button" [disabled]="worklistRead.loading()" (click)="worklistRead.load()">
     <lucide-icon [img]="RefreshIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'collections.refresh' | translate }}</span>
   </button>
 
-  <div listFilters class="co__filters" role="group" [attr.aria-label]="'collections.filter_by_action' | translate">
+  <div listFilters class="chips" role="group" [attr.aria-label]="'collections.filter_by_action' | translate">
     @for (action of actions; track action) {
       <button
         type="button"
-        class="co__chip"
-        [class.is-active]="filter() === action"
+        class="chip"
         [attr.aria-pressed]="filter() === action"
         (click)="setFilter(action)"
       >
         {{ k('collections.action', action) | translate }}
-        <span class="co__chip-count">{{ byAction()[action] ?? 0 }}</span>
+        <span class="chip__count">{{ byAction()[action] ?? 0 }}</span>
       </button>
     }
   </div>
 
-  <p listEmpty class="co__muted">{{ (filter() ? 'collections.empty_filtered' : 'collections.empty') | translate }}</p>
+  <vx-empty-state listEmpty [titleKey]="filter() ? 'collections.empty_filtered' : 'collections.empty'" />
 
   <div class="co__body">
 
@@ -85,14 +84,14 @@
                   }
                 </td>
                 <td>
-                  <a [routerLink]="['/invoices', item.invoiceId]" (click)="$event.stopPropagation()">{{ item.number }}</a>
+                  <a [appRecordLink]="['/invoices', item.invoiceId]">{{ item.number }}</a>
                   @if (item.draftReminderId) {
                     <vx-badge size="sm" tone="draft">{{ 'collections.has_draft' | translate }}</vx-badge>
                   }
                 </td>
                 <td class="text-right co__num" [class.co__negative]="item.daysOverdue > 0">
                   @if (item.daysOverdue > 0) {
-                    {{ 'collections.days_overdue' | translate: { days: item.daysOverdue } }}
+                    {{ 'collections.days_overdue' | translate: { count: item.daysOverdue } }}
                   } @else {
                     {{ 'collections.due_on' | translate: { date: (item.dueDate | vxDate) } }}
                   }
@@ -267,7 +266,7 @@
         <section class="co__block">
           <h3 class="co__h3">{{ 'collections.history' | translate }}</h3>
           @if (!activities().length) {
-            <p class="co__muted">{{ 'collections.history_empty' | translate }}</p>
+            <p class="co__muted">{{ 'collections.history_empty' | vxNone }}</p>
           } @else {
             <ol class="co__timeline">
               @for (activity of activities(); track activity.id) {

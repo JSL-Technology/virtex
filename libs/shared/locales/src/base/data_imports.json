@@ -65,9 +65,14 @@
     "pt": "Não foi possível processar o arquivo."
   },
   "data_imports.imported": {
-    "es": "{{count}} registro(s) importado(s).",
-    "en": "{{count}} record(s) imported.",
-    "pt": "{{count}} registro(s) importado(s)."
+    "es": "Se importaron {{count}} registros.",
+    "en": "{{count}} records imported.",
+    "pt": "{{count}} registros importados."
+  },
+  "data_imports.imported_one": {
+    "es": "Se importó un registro.",
+    "en": "One record imported.",
+    "pt": "Um registro importado."
   },
   "data_imports.line": {
     "es": "Línea",
@@ -150,9 +155,9 @@
     "pt": "Importações recentes"
   },
   "data_imports.report_summary": {
-    "es": "{{total}} filas · {{imported}} importadas · {{failed}} con problemas",
-    "en": "{{total}} rows · {{imported}} imported · {{failed}} with problems",
-    "pt": "{{total}} linhas · {{imported}} importadas · {{failed}} com problemas"
+    "es": "Filas: {{total}} · importadas: {{imported}} · con problemas: {{failed}}",
+    "en": "Rows: {{total}} · imported: {{imported}} · with problems: {{failed}}",
+    "pt": "Linhas: {{total}} · importadas: {{imported}} · com problemas: {{failed}}"
   },
   "data_imports.required_columns": {
     "es": "Columnas obligatorias:",
@@ -218,5 +223,10 @@
     "es": "Las {{count}} filas son válidas. Ya puedes importar.",
     "en": "All {{count}} rows are valid. You can import now.",
     "pt": "As {{count}} linhas são válidas. Você já pode importar."
+  },
+  "data_imports.validated_one": {
+    "es": "La fila es válida. Ya puedes importar.",
+    "en": "The row is valid. You can import now.",
+    "pt": "A linha é válida. Você já pode importar."
   }
 }

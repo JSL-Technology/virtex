@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { addDays } from '@virtex/shared/formats';
 import {
   InboundMailHandler,
   InboundMailHandlerRegistry,
@@ -135,7 +136,7 @@ export class OrderMailHandler implements InboundMailHandler, OnModuleInit {
         const today = await organizationToday(this.dataSource.manager, organizationId);
         return this.quotes.create(quoteFrom(customer!.id, read, items, message, today), organizationId, { id: owner });
       });
-      const records = [{ type: 'quote', id: quote.id, label: quote.quoteNumber ?? '', link: `/quotes/${quote.id}/edit` }];
+      const records = [{ type: 'quote' as const, id: quote.id, label: quote.quoteNumber ?? '' }];
       // The quote is a draft either way; an attachment nobody read keeps the message in front of a person.
       return unread.length ? { status: 'NEEDS_REVIEW', records, review: withUnread } : { status: 'PROCESSED', records };
     } catch (error) {
@@ -197,7 +198,7 @@ export function quoteFrom(customerId: string, read: ReadOrder, items: MatchedIte
   return {
     customerId,
     issueDate,
-    expiryDate: new Date(Date.parse(`${today}T00:00:00Z`) + QUOTE_VALID_DAYS * 86_400_000).toISOString().slice(0, 10),
+    expiryDate: addDays(today, QUOTE_VALID_DAYS),
     notes: notes.slice(0, 1000),
     lines: items.map((item) => ({
       productId: item.product!.id,

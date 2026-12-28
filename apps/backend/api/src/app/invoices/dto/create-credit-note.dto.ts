@@ -4,14 +4,15 @@ import {
   IsString,
   IsArray,
   ValidateNested,
-  Min,
-  IsNumber,
   IsIn,
   MaxLength,
+  ArrayMaxSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OmitType } from '@nestjs/mapped-types';
-import { CREDIT_NOTE_REASONS, type CreditNoteReason } from '../../markets';
+import { CREDIT_NOTE_REASONS, CreditNoteReason } from '@virtex/shared/types';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsQuantity } from '../../common/validators/quantity';
 
 export class CreditNoteLineItemDto {
   /** The invoice LINE being credited. Identifying by product could not distinguish two lines of
@@ -19,9 +20,19 @@ export class CreditNoteLineItemDto {
   @IsUUID()
   lineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
+
+  /**
+   * The lots or serial numbers that came back, in the line's unit — when the customer returns
+   * specific ones. Omitted, the lots the invoice took, net of earlier returns (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 export class CreateCreditNoteDto {

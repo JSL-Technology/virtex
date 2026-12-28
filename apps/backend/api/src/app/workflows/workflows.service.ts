@@ -1,8 +1,9 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
-import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
+import { ActionType, DocumentTypeForApproval, WorkflowInstanceStatus } from '@virtex/shared/types';
+import { ApprovalPolicy } from './entities/approval-policy.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
@@ -16,11 +17,10 @@ import {
 } from '../i18n/localized.exception';
 import { giveRequestsTheirRun } from '../database/migrations/support/approval-runs-1790133900000';
 import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { loadCompanyRoles } from '../roles/contracts/member-access.contract';
 import {
   WorkflowDefinitionsService,
   WorkflowEngineService,
-  WorkflowInstanceStatus,
   WorkflowTask,
   whyCannotAct,
 } from '../workflow-engine/contracts/managed-process';
@@ -32,7 +32,8 @@ import {
   compileApprovalPolicy,
   stepOrderOf,
 } from './approval-policy-graph';
-import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
+import { announce } from '../common/events/domain-event';
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 
 /** Who is acting, and under what authority. */
 export interface ApprovalActor {
@@ -112,8 +113,7 @@ export class WorkflowsService {
     private readonly dataSource: DataSource,
     private readonly engine: WorkflowEngineService,
     private readonly definitions: WorkflowDefinitionsService,
-    /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -172,7 +172,7 @@ export class WorkflowsService {
     if (pending > 0) {
       // They could still be decided —each runs on the chain it started on— but under a policy that
       // no longer exists. Whoever deletes it decides those first.
-      throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { pending });
+      throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { count: pending });
     }
     await this.dataSource.transaction(async (manager) => {
       const result = await manager.delete(ApprovalPolicy, { id: policyId, organizationId });
@@ -186,16 +186,13 @@ export class WorkflowsService {
   /**
    * A step names the role that decides it. A role of another tenant, or one that does not exist,
    * makes the step undecidable — no user of this organisation can ever hold it — and every
-   * document reaching that step stays unposted. System roles (no organisation) are shared.
+   * document reaching that step stays unposted. The engine that runs the policy asks the same.
    */
   private async assertRolesBelongToTenant(steps: { roleId: string }[], organizationId: string): Promise<void> {
     const ids = [...new Set((steps ?? []).map((step) => step.roleId))];
     if (ids.length === 0) return;
-    const rows: { id: string }[] = await this.dataSource.query(
-      `SELECT id FROM roles WHERE id = ANY($1::uuid[]) AND (organization_id = $2 OR organization_id IS NULL)`,
-      [ids, organizationId],
-    );
-    if (rows.length !== ids.length) {
+    const own = new Set((await loadCompanyRoles(this.dataSource, organizationId)).map((role) => role.id));
+    if (ids.some((id) => !own.has(id))) {
       throw new BadRequestError('workflows.step_role_not_found');
     }
   }
@@ -305,16 +302,17 @@ export class WorkflowsService {
       const request = await this.requestRepository.findOne({ where: { id: requestId } });
       if (!request?.instanceId || request.status !== ApprovalStatus.PENDING) return;
       const [task] = await this.engine.openTasksFor([request.instanceId], request.organizationId);
-      if (task) this.announceStep(request, task);
+      if (task) this.announceStep(request, task, request.requestedByUserId ?? null);
     } catch (error) {
       this.logger.warn(`Approval ${requestId} raised but not announced: ${(error as Error).message}`);
     }
   }
 
-  /** The approvers of the step now open are told. Published after the commit, never inside it. */
-  private announceStep(request: ApprovalRequest, task: WorkflowTask): void {
-    const event: ApprovalRequestedEvent = {
+  /** The approvers of the step now open are told. Announced after the commit, never inside it. */
+  private announceStep(request: ApprovalRequest, task: WorkflowTask, actorUserId: string | null): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_REQUESTED, {
       organizationId: request.organizationId,
+      actorUserId,
       requestId: request.id,
       documentType: request.documentType,
       documentId: request.documentId,
@@ -322,28 +320,21 @@ export class WorkflowsService {
       roleId: task.assigneeRoleId,
       stepOrder: stepOrderOf(task.nodeId),
       requestedByUserId: request.requestedByUserId ?? null,
-    };
-    this.events?.emit(APPROVAL_REQUESTED, event);
+    });
   }
 
   /** Whoever raised the request is told how it ended. */
-  private announceDecision(
-    request: ApprovalRequest,
-    decision: 'APPROVED' | 'REJECTED',
-    actorUserId: string,
-    reason?: string,
-  ): void {
-    const event: ApprovalDecidedEvent = {
+  private announceDecision(request: ApprovalRequest, decision: 'APPROVED' | 'REJECTED', actorUserId: string, reason?: string): void {
+    announce(this.events, BUSINESS_EVENTS.APPROVAL_DECIDED, {
       organizationId: request.organizationId,
+      actorUserId,
       requestId: request.id,
       documentType: request.documentType,
       documentId: request.documentId,
       decision,
       requestedByUserId: request.requestedByUserId ?? null,
-      actorUserId,
       reason: reason ?? null,
-    };
-    this.events?.emit(APPROVAL_DECIDED, event);
+    });
   }
 
   /**
@@ -409,7 +400,7 @@ export class WorkflowsService {
     });
 
     if (open) {
-      this.announceStep(request, open);
+      this.announceStep(request, open, actor.userId);
     } else {
       this.announceDecision(request, 'APPROVED', actor.userId);
       this.logger.log(`Solicitud ${request.id} (${request.documentType}) aprobada por ${actor.userId}.`);

@@ -1,3 +1,4 @@
+import { TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
@@ -5,9 +6,9 @@ import { AuthService } from '../../../core/services/auth';
 import { LucideAngularModule, Plus, Save, Trash2 } from 'lucide-angular';
 import { catchError, forkJoin, of } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
+import type { PayrollParameterKind } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import {
-  CompanyParameterKind,
   CompanyPayrollParameter,
   CompanyPayrollParameterInput,
   IncomeTaxBracket,
@@ -20,6 +21,10 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxBadgeComponent } from '../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../shared/components/date';
+import { NonePipe } from '../../../core/http/reads/none.pipe';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { refreshable } from '../../../core/http/reads/refreshable';
+import { toPercent } from '@virtex/shared/money';
 
 /** A bracket as the editor holds it: the rate as the percentage a person types. */
 interface BracketDraft {
@@ -37,7 +42,7 @@ interface CompanyParameterDraft {
   isNew: boolean;
   code: string;
   name: string;
-  kind: CompanyParameterKind;
+  kind: PayrollParameterKind;
   jurisdiction: string;
   employeePercent: number | null;
   employerPercent: number | null;
@@ -74,6 +79,8 @@ interface CompanyParameterDraft {
   selector: 'app-payroll-parameters-page',
   standalone: true,
   imports: [
+    PageShellComponent,
+    NonePipe,
     CommonModule,
     LucideAngularModule,
     TranslateModule,
@@ -97,7 +104,9 @@ export class PayrollParametersPage {
    * `hasPermission`), so the actions are not offered to someone the server would refuse — and the
    * «Actions» column is not drawn at all for them, instead of standing empty (QA M-13).
    */
-  readonly canManage = computed(() => this.auth.hasPermissions(['platform:payroll:statutory_manage']));
+  readonly canManage = computed(() =>
+    this.auth.hasPermissions(['payroll:parameters_manage', 'platform:payroll:statutory_manage']),
+  );
   /** The company's own parameters: the tenant's parameters grant. */
   readonly canManageCompany = computed(() => this.auth.hasPermissions(['payroll:parameters_manage']));
   private readonly notifications = inject(NotificationService);
@@ -107,15 +116,25 @@ export class PayrollParametersPage {
   protected readonly RemoveIcon = Trash2;
 
   /** The company's market: its statutory tables, not one country's for everybody. */
+  private readonly translate = inject(TranslateService);
   private readonly locale = inject(LocaleStore);
   readonly country = signal((this.locale.tenantContext()?.countryCode ?? '').toUpperCase());
-  readonly contributions = signal<StatutoryContribution[]>([]);
+  /** The five tables; one that cannot be read is missing, and the window says which. */
+  protected readonly tablesRead = refreshable(() =>
+    forkJoin({
+      contributions: this.payroll.listContributions(this.country()).pipe(catchError(() => of([] as StatutoryContribution[]))),
+      concepts: this.payroll.listContributionConcepts(this.country()).pipe(catchError(() => of([] as ContributionConcept[]))),
+      references: this.payroll.listReferences(this.country()).pipe(catchError(() => of([] as StatutoryReference[]))),
+      brackets: this.payroll.listBrackets(this.country()).pipe(catchError(() => of([] as IncomeTaxBracket[]))),
+      company: this.payroll.listCompanyParameters().pipe(catchError(() => of([] as CompanyPayrollParameter[]))),
+    }),
+  );
+  readonly contributions = computed<StatutoryContribution[]>(() => this.tablesRead.value()?.contributions ?? []);
   /** The contributions this country's law levies, from its payroll strategy (JUR-01). */
-  readonly contributionConcepts = signal<ContributionConcept[]>([]);
-  readonly references = signal<StatutoryReference[]>([]);
-  readonly brackets = signal<IncomeTaxBracket[]>([]);
-  readonly companyParameters = signal<CompanyPayrollParameter[]>([]);
-  readonly loading = signal(true);
+  readonly contributionConcepts = computed<ContributionConcept[]>(() => this.tablesRead.value()?.concepts ?? []);
+  readonly references = computed<StatutoryReference[]>(() => this.tablesRead.value()?.references ?? []);
+  readonly brackets = computed<IncomeTaxBracket[]>(() => this.tablesRead.value()?.brackets ?? []);
+  readonly companyParameters = computed<CompanyPayrollParameter[]>(() => this.tablesRead.value()?.company ?? []);
   readonly busy = signal(false);
 
   /** The row being written. A change is always a *new* effective-dated row, never an edit. */
@@ -141,14 +160,14 @@ export class PayrollParametersPage {
   /** The states to attach a state parameter to, from the market's pack. */
   readonly divisions = computed(() => this.countryPack.pack()?.divisions ?? []);
 
-  protected readonly kinds: ReadonlyArray<{ value: CompanyParameterKind; labelKey: string }> = [
+  protected readonly kinds: ReadonlyArray<{ value: PayrollParameterKind; labelKey: string }> = [
     { value: 'CONTRIBUTION', labelKey: 'payroll.parameters.kind.contribution' },
     { value: 'TABLE', labelKey: 'payroll.parameters.kind.table' },
     { value: 'AMOUNT', labelKey: 'payroll.parameters.kind.amount' },
   ];
 
   constructor() {
-    this.reload();
+    this.tablesRead.load();
   }
 
   // ── Contributions ──────────────────────────────────────────────────────────
@@ -175,8 +194,8 @@ export class PayrollParametersPage {
     const draft = this.contributionDraft();
     if (!draft) return;
     this.busy.set(true);
-    this.payroll.upsertContribution(draft).subscribe({
-      next: () => { this.busy.set(false); this.contributionDraft.set(null); this.reload(); },
+    this.payroll.upsertContribution(draft, this.translate.instant(this.conceptLabel(draft.code) ?? draft.code)).subscribe({
+      next: () => { this.busy.set(false); this.contributionDraft.set(null); this.tablesRead.load(); },
       error: (error: unknown) => this.fail(error),
     });
   }
@@ -202,8 +221,8 @@ export class PayrollParametersPage {
     const draft = this.referenceDraft();
     if (!draft) return;
     this.busy.set(true);
-    this.payroll.upsertReference(draft).subscribe({
-      next: () => { this.busy.set(false); this.referenceDraft.set(null); this.reload(); },
+    this.payroll.upsertReference(draft, this.translate.instant('payroll.parameters.key_label.' + draft.key)).subscribe({
+      next: () => { this.busy.set(false); this.referenceDraft.set(null); this.tablesRead.load(); },
       error: (error: unknown) => this.fail(error),
     });
   }
@@ -235,7 +254,7 @@ export class PayrollParametersPage {
    * with what is in force and today's date, ready to record the change from the day it applies.
    */
   startCompanyValue(row: CompanyPayrollParameter): void {
-    const percent = (rate: number | null) => (rate === null ? null : round(rate * 100));
+    const percent = (rate: number | null) => (rate === null ? null : toPercent(rate));
     this.companyDraft.set({
       isNew: false,
       code: row.code,
@@ -249,7 +268,7 @@ export class PayrollParametersPage {
       creditPercent: percent(row.creditRate),
       amount: row.amount,
       brackets: (row.brackets?.length ? row.brackets : [{ over: 0, upTo: null, rate: 0, baseAmount: 0 }]).map(
-        (bracket) => ({ over: bracket.over, upTo: bracket.upTo, ratePercent: round(bracket.rate * 100), baseAmount: bracket.baseAmount }),
+        (bracket) => ({ over: bracket.over, upTo: bracket.upTo, ratePercent: toPercent(bracket.rate), baseAmount: bracket.baseAmount }),
       ),
       // A placeholder seeded without figures is filled from its own date; a value already in force
       // changes from today.
@@ -331,7 +350,7 @@ export class PayrollParametersPage {
         this.busy.set(false);
         this.companyDraft.set(null);
         this.notifications.showSuccess('payroll.parameters.company_saved', { name: body.name });
-        this.reload();
+        this.tablesRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });
@@ -339,14 +358,14 @@ export class PayrollParametersPage {
 
   toggleCompanyActive(row: CompanyPayrollParameter): void {
     this.busy.set(true);
-    this.payroll.setCompanyParameterActive(row.id, !row.active).subscribe({
+    this.payroll.setCompanyParameterActive(row, !row.active).subscribe({
       next: () => {
         this.busy.set(false);
         this.notifications.showSuccess(
           row.active ? 'payroll.parameters.company_retired' : 'payroll.parameters.company_reinstated',
           { name: row.name },
         );
-        this.reload();
+        this.tablesRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });
@@ -380,24 +399,6 @@ export class PayrollParametersPage {
     return rows.filter((row) => row.effectiveFrom <= today && (!row.effectiveTo || row.effectiveTo >= today));
   }
 
-  private reload(): void {
-    this.loading.set(true);
-    forkJoin({
-      contributions: this.payroll.listContributions(this.country()).pipe(catchError(() => of([] as StatutoryContribution[]))),
-      concepts: this.payroll.listContributionConcepts(this.country()).pipe(catchError(() => of([] as ContributionConcept[]))),
-      references: this.payroll.listReferences(this.country()).pipe(catchError(() => of([] as StatutoryReference[]))),
-      brackets: this.payroll.listBrackets(this.country()).pipe(catchError(() => of([] as IncomeTaxBracket[]))),
-      company: this.payroll.listCompanyParameters().pipe(catchError(() => of([] as CompanyPayrollParameter[]))),
-    }).subscribe(({ contributions, concepts, references, brackets, company }) => {
-      this.contributions.set(contributions);
-      this.contributionConcepts.set(concepts);
-      this.references.set(references);
-      this.brackets.set(brackets);
-      this.companyParameters.set(company);
-      this.loading.set(false);
-    });
-  }
-
   private fail(error: unknown): void {
     this.busy.set(false);
     this.notifications.showHttpError(error, 'payroll.parameters.save_failed');
@@ -407,9 +408,4 @@ export class PayrollParametersPage {
 function todayIso(): string {
   // The company's today, not the browser's or UTC (QA R3-M02).
   return tenantToday();
-}
-
-/** 6.2 stays 6.2 after `0.062 * 100` (6.200000000000001). */
-function round(value: number): number {
-  return Math.round(value * 1_000_000) / 1_000_000;
 }

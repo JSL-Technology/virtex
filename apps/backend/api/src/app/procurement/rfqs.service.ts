@@ -1,20 +1,30 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier, RfqStatus } from './entities/purchase-rfq.entity';
-import { SupplierQuote, SupplierQuoteLine, SupplierQuoteStatus } from './entities/supplier-quote.entity';
-import { PurchaseRequisition, PurchaseRequisitionStatus } from './entities/purchase-requisition.entity';
-import { Supplier, SupplierStatus } from '../suppliers/entities/supplier.entity';
+import { PurchaseRequisitionStatus, RfqStatus, SupplierQuoteStatus } from '@virtex/shared/types';
+import { PurchaseRfq, PurchaseRfqLine, PurchaseRfqSupplier } from './entities/purchase-rfq.entity';
+import { SupplierQuote, SupplierQuoteLine } from './entities/supplier-quote.entity';
+import { PurchaseRequisition } from './entities/purchase-requisition.entity';
+import { assertSuppliersOpen, isSupplierOpen } from '../suppliers/contracts/open-supplier';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { documentAmounts, lineAmount, lineAmounts } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
+import { supplierNames } from './supplier-names';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { purchaseTaxRates } from './purchase-tax-rates';
 
 /** How a quotation stands against its RFQ on a given day, for the comparison and the award. */
+/** A request with what was answered to it and who was asked, by name. */
+export type RfqView = Omit<PurchaseRfq, 'suppliers'> & {
+  suppliers: Array<PurchaseRfqSupplier & { supplierName: string | null }>;
+  quotes: SupplierQuote[];
+};
+
 export interface QuoteStanding {
   quoteId: string;
   supplierId: string;
@@ -80,7 +90,7 @@ export class RfqsService {
     });
   }
 
-  async findOne(id: string, organizationId: string): Promise<PurchaseRfq & { quotes: SupplierQuote[] }> {
+  async findOne(id: string, organizationId: string): Promise<RfqView> {
     return this.load(this.dataSource.manager, id, organizationId);
   }
 
@@ -111,6 +121,8 @@ export class RfqsService {
       if (lines.length === 0) throw new BadRequestError('procurement.rfq_needs_lines');
       const supplierIds = [...new Set(dto.supplierIds)];
       await this.assertSuppliers(manager, organizationId, supplierIds);
+      // Each line in a unit that converts to its product's stock unit (INV-14).
+      const units = await this.orders.resolvePurchaseUnits(organizationId, lines);
 
       const today = await organizationToday(manager, organizationId);
       const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_RFQ, 'RFQ', Number(today.slice(0, 4)));
@@ -131,7 +143,7 @@ export class RfqsService {
               productId: line.productId ?? null,
               description: line.description.trim(),
               quantity: line.quantity,
-              unitOfMeasure: line.unitOfMeasure ?? 'UND',
+              unitOfMeasure: units[index].unitOfMeasure,
               sortOrder: index,
             }),
           ),
@@ -188,13 +200,16 @@ export class RfqsService {
       if (validUntil < receivedOn) throw new BadRequestError('procurement.quote_validity_before_receipt');
 
       // Totals from the lines, at the RFQ's quantities: never a figure the request states.
-      let subtotal = 0;
-      let taxTotal = 0;
-      for (const line of dto.lines) {
-        const amount = roundAmount(Number(rfqLines.get(line.rfqLineId)!.quantity) * line.unitPrice);
-        subtotal = roundAmount(subtotal + amount);
-        taxTotal = roundAmount(taxTotal + roundAmount(amount * (line.taxRate ?? 0)));
-      }
+      const asked = dto.lines.map((line) => rfqLines.get(line.rfqLineId)!);
+      const taxRates = await purchaseTaxRates(manager, organizationId, {
+        date: receivedOn,
+        supplierId: dto.supplierId,
+        lines: dto.lines.map((line, index) => ({ productId: asked[index].productId, taxRate: line.taxRate })),
+      });
+      const { subtotal, tax: taxTotal, total } = documentAmounts(
+        dto.lines.map((line, index) => lineAmounts({ quantity: Number(asked[index].quantity), unitPrice: line.unitPrice, taxRate: taxRates[index] }, rfq.currencyCode)),
+        rfq.currencyCode,
+      );
 
       await manager.delete(SupplierQuote, { organizationId, rfqId, supplierId: dto.supplierId });
       const quote = await manager.save(
@@ -209,10 +224,10 @@ export class RfqsService {
           status: SupplierQuoteStatus.RECEIVED,
           subtotal,
           taxTotal,
-          total: roundAmount(subtotal + taxTotal),
+          total,
           notes: dto.notes ?? null,
-          lines: dto.lines.map((line) =>
-            manager.create(SupplierQuoteLine, { organizationId, rfqLineId: line.rfqLineId, unitPrice: line.unitPrice, taxRate: line.taxRate ?? 0 }),
+          lines: dto.lines.map((line, index) =>
+            manager.create(SupplierQuoteLine, { organizationId, rfqLineId: line.rfqLineId, unitPrice: line.unitPrice, taxRate: taxRates[index] }),
           ),
         }),
       );
@@ -242,7 +257,7 @@ export class RfqsService {
       if (!standing) throw new NotFoundError('procurement.quote_not_found', { id: dto.quoteId });
       if (!standing.complete) throw new BadRequestError('procurement.quote_incomplete');
       if (!standing.current) throw new BadRequestError('procurement.quote_expired', { validUntil: standing.validUntil });
-      if (!standing.supplierActive) throw new BadRequestError('procurement.quote_supplier_blocked');
+      await assertSuppliersOpen(manager, organizationId, [standing.supplierId]);
       const reason = dto.reason?.trim() ?? '';
       if (!standing.cheapest && reason.length < 3) {
         throw new BadRequestError('procurement.award_not_cheapest_needs_reason', {
@@ -274,7 +289,7 @@ export class RfqsService {
         },
         organizationId,
         actorUserId,
-        { rfqId: rfq.id, supplierQuoteId: quote.id, requisitionId: rfq.requisitionId },
+        { rfqId: rfq.id, supplierQuoteId: quote.id, requisitionId: rfq.requisitionId, carriedOver: true },
       );
 
       await manager.update(SupplierQuote, { organizationId, rfqId: rfq.id }, { status: SupplierQuoteStatus.DECLINED });
@@ -293,7 +308,7 @@ export class RfqsService {
     });
   }
 
-  private async compare(manager: EntityManager, rfq: PurchaseRfq & { quotes: SupplierQuote[] }, today: string): Promise<RfqComparison> {
+  private async compare(manager: EntityManager, rfq: RfqView, today: string): Promise<RfqComparison> {
     const supplierIds = [...new Set(rfq.quotes.map((q) => q.supplierId))];
     const suppliers = supplierIds.length
       ? await manager.find(Supplier, { where: { id: In(supplierIds), organizationId: rfq.organizationId }, select: ['id', 'name', 'status'] })
@@ -304,7 +319,7 @@ export class RfqsService {
       const quoted = new Set(quote.lines.map((line) => line.rfqLineId));
       const complete = lineIds.every((id) => quoted.has(id));
       const current = quote.validUntil >= today;
-      const supplierActive = supplierOf.get(quote.supplierId)?.status !== SupplierStatus.BLOCKED;
+      const supplierActive = isSupplierOpen(supplierOf.get(quote.supplierId));
       return {
         quoteId: quote.id,
         supplierId: quote.supplierId,
@@ -331,7 +346,7 @@ export class RfqsService {
         const offers = rfq.quotes.flatMap((quote) => {
           const priced = quote.lines.find((l) => l.rfqLineId === line.id);
           return priced
-            ? [{ quoteId: quote.id, supplierId: quote.supplierId, unitPrice: Number(priced.unitPrice), amount: roundAmount(Number(line.quantity) * Number(priced.unitPrice)), lowest: false }]
+            ? [{ quoteId: quote.id, supplierId: quote.supplierId, unitPrice: Number(priced.unitPrice), amount: lineAmount(Number(line.quantity), Number(priced.unitPrice), rfq.currencyCode), lowest: false }]
             : [];
         });
         const min = offers.length ? Math.min(...offers.map((o) => o.unitPrice)) : null;
@@ -343,9 +358,9 @@ export class RfqsService {
 
   private async assertSuppliers(manager: EntityManager, organizationId: string, supplierIds: string[]): Promise<void> {
     if (supplierIds.length === 0) return;
-    const found = await manager.find(Supplier, { where: { id: In(supplierIds), organizationId }, select: ['id', 'status'] });
-    if (found.length !== supplierIds.length) throw new BadRequestError('procurement.supplier_not_found');
-    if (found.some((s) => s.status === SupplierStatus.BLOCKED)) throw new BadRequestError('procurement.quote_supplier_blocked');
+    const found = await manager.count(Supplier, { where: { id: In(supplierIds), organizationId } });
+    if (found !== supplierIds.length) throw new BadRequestError('procurement.supplier_not_found');
+    await assertSuppliersOpen(manager, organizationId, supplierIds);
   }
 
   private async lockAndLoad(manager: EntityManager, id: string, organizationId: string) {
@@ -353,7 +368,7 @@ export class RfqsService {
     return this.load(manager, id, organizationId);
   }
 
-  private async load(manager: EntityManager, id: string, organizationId: string): Promise<PurchaseRfq & { quotes: SupplierQuote[] }> {
+  private async load(manager: EntityManager, id: string, organizationId: string): Promise<RfqView> {
     const rfq = await manager.findOne(PurchaseRfq, {
       where: { id, organizationId },
       relations: ['lines', 'suppliers'],
@@ -361,7 +376,11 @@ export class RfqsService {
     });
     if (!rfq) throw new NotFoundError('procurement.rfq_not_found', { id });
     const quotes = await manager.find(SupplierQuote, { where: { rfqId: id, organizationId }, relations: ['lines'], order: { subtotal: 'ASC' } });
-    return Object.assign(rfq, { quotes });
+    const names = await supplierNames(manager, organizationId, rfq.suppliers.map((one) => one.supplierId));
+    return Object.assign(rfq, {
+      quotes,
+      suppliers: rfq.suppliers.map((one) => Object.assign(one, { supplierName: names.get(one.supplierId) ?? null })),
+    });
   }
 
   private async baseCurrency(manager: EntityManager, organizationId: string): Promise<string> {

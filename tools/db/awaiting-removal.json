@@ -1,5 +1,5 @@
 {
-  "$comment": "What the current version no longer needs and the one before it still does. A migration that dropped it now would leave no way back from a bad release (docs/operacion/releases-y-reversion.md): a migration of the next version drops it, and its entry goes with it. `match` is how check-schema-drift.mjs recognises an object no entity maps any more; one the code still keeps written for the previous version has none.",
+  "$comment": "What the current version no longer needs and the one before it still does. A migration that dropped it now would leave no way back from a bad release (docs/operacion/releases-y-reversion.md): a migration of the next version drops it, and its entry goes with it. `variables` are the settings this version does not read and the previous one demands. `match` is how check-schema-drift.mjs recognises an object no entity maps any more; one the code still keeps written for the previous version has none.",
   "objects": [
     {
       "match": "ALTER TABLE \"products\" DROP (CONSTRAINT \"CHK_products_costing_method\"|COLUMN \"costingMethod\")|DROP TYPE \"public\".\"products_costingmethod_enum\"",
@@ -11,6 +11,29 @@
       "what": "approval_requests.\"currentStep\", the table approval_step_actions and its type, the trigger tg_approval_step_actions_detach_run with its function virtex_detach_approval_run(), the index IDX_approval_requests_without_run, and approval_requests.instance_id admitting null",
       "leftUnusedBy": "1790133900000-ApprovalsRunOnTheWorkflowEngine",
       "why": "The previous version decides approvals on them. The migration that drops them first gives a run to the requests without one (giveRequestsTheirRun), and takes ApprovalStepAction, ApprovalRequest.currentStep and WorkflowsService.adopt away."
+    },
+    {
+      "what": "the trigger tg_customer_payments_common_payment_words with its function virtex_receipt_in_common_payment_words()",
+      "leftUnusedBy": "1790280000000-ReceiptsInTheCommonPaymentWords",
+      "why": "The previous version records a receipt as CHEQUE or CARD: without the translation, the check refuses it."
+    },
+    {
+      "match": "ALTER TABLE \"customers\" DROP COLUMN \"totalBilled\"",
+      "what": "customers.\"totalBilled\"",
+      "leftUnusedBy": "1790300000000-OwedDocuments",
+      "why": "The previous version names it in every read of a customer. Nothing ever computed it: it held whatever the request said."
+    },
+    {
+      "match": "ALTER TABLE \"users\" DROP COLUMN \"is_online\"",
+      "what": "users.is_online",
+      "leftUnusedBy": "1790300000000-OwedDocuments",
+      "why": "The previous version names it in every read of a person. Nothing ever wrote it: who is connected is asked of the live channel."
+    }
+  ],
+  "variables": [
+    {
+      "name": "JWT_2FA_TEMP_SECRET",
+      "why": "The previous version does not start without it, although it does nothing with it. Going back is applying the previous images with the Terraform of this version, so it still hands it out: deploy/terraform/foundation/secrets.tf and deploy/terraform/services/environment.tf."
     }
   ]
 }

@@ -1,33 +1,7 @@
-/**
- * Who to chase first, and how. Pure: the service gathers the facts, this ranks them, so the
- * ranking can be read and tested as the rules it is.
- *
- * ## The score
- *
- *     priority = balance × (1 − p₃₀) × age weight × history factor
- *
- * - **balance** in the base currency: a large debt matters more than a small one.
- * - **p₃₀**, the chance it is collected within 30 days without anyone doing anything, from the
- *   cash-flow projection (how this customer actually pays). An invoice that will most likely arrive
- *   this week on its own is not where an hour of collections goes. With no projection, p₃₀ is a
- *   plain estimate from how overdue the invoice is.
- * - **age weight**: 1 at the due date, rising to 3 at 180 days overdue. Money gets harder to
- *   collect the longer it waits.
- * - **history**: each promise broken multiplies by 1.5; a promise still in date by 0.3 (someone
- *   said when they would pay, and that day has not come); a contact in the last three days by 0.5
- *   (chasing again tomorrow is noise, not collections).
- *
- * ## The suggested action
- *
- * A broken promise or more than 60 days overdue: call. 31–60: a firm reminder. 1–30: a reminder.
- * Not yet due but unlikely to arrive in a week: a courteous heads-up. A promise in date, or a
- * contact in the last three days: wait.
- */
-
-export type CollectionAction = 'call' | 'firm_reminder' | 'reminder' | 'courtesy_reminder' | 'await_promise' | 'wait' | 'none';
+import type { CollectionAction, CollectionReason, LikelihoodSource, MessageTone } from '@virtex/shared/types';
 
 /** The tone a reminder for each action is written in. */
-export const TONE_FOR_ACTION: Partial<Record<CollectionAction, 'cordial' | 'formal' | 'firm'>> = {
+export const TONE_FOR_ACTION: Partial<Record<CollectionAction, MessageTone>> = {
   courtesy_reminder: 'cordial',
   reminder: 'formal',
   firm_reminder: 'firm',
@@ -53,19 +27,9 @@ export interface CollectionRanking {
   action: CollectionAction;
   /** p₃₀ actually used, and whether it came from the projection or the fallback. */
   pBy30: number;
-  likelihoodSource: 'projection' | 'age';
+  likelihoodSource: LikelihoodSource;
   reasons: CollectionReason[];
 }
-
-export type CollectionReason =
-  | 'large_balance'
-  | 'unlikely_soon'
-  | 'doubtful'
-  | 'long_overdue'
-  | 'broken_promise'
-  | 'promise_in_date'
-  | 'recently_contacted'
-  | 'due_soon';
 
 /** A contact this recent means wait: the worklist ranks it down, the reminder schedule holds off. */
 export const RECENT_CONTACT_DAYS = 3;

@@ -1,9 +1,12 @@
-<div class="closing">
-  <header class="closing__header">
-    <div>
-      <h1>{{ 'accounting.annual_close.title' | translate }}</h1>
-      <p class="closing__subtitle">{{ 'accounting.annual_close.subtitle' | translate }}</p>
-    </div>
+<vx-page-shell
+  titleKey="accounting.annual_close.title"
+  subtitleKey="accounting.annual_close.subtitle"
+  width="reading"
+  [loading]="loading()"
+  [error]="error()"
+  (reload)="loadYears()"
+>
+  <ng-container pageControls>
     @if (fiscalYears().length > 0) {
       <label class="closing__year" for="annual-close-year">
         <span>{{ 'accounting.annual_close.fiscal_year' | translate }}</span>
@@ -11,17 +14,10 @@
           (ngModelChange)="select($event)" [options]="fiscalYears()" [displayWith]="yearLabel" [valueWith]="yearValue" />
       </label>
     }
-  </header>
+  </ng-container>
 
-  @if (error(); as message) {
-    <div class="closing__error" role="alert">
-      <p>{{ message }}</p>
-      <button type="button" class="secondary-button" (click)="loadYears()">{{ 'common.retry' | translate }}</button>
-    </div>
-  } @else if (loading()) {
-    <p class="closing__muted" role="status">{{ 'accounting.annual_close.loading' | translate }}</p>
-  } @else if (fiscalYears().length === 0) {
-    <p class="closing__muted">{{ 'accounting.annual_close.no_years' | translate }}</p>
+  @if (fiscalYears().length === 0) {
+    <vx-empty-state titleKey="accounting.annual_close.no_years" />
   } @else if (readiness(); as r) {
     <section class="card closing__status">
       <span class="closing__badge" [attr.data-status]="r.fiscalYear.status">
@@ -54,7 +50,7 @@
         }
       </ul>
       <div class="closing__actions">
-        <button type="button" class="primary-button danger" [disabled]="!r.canClose || working()" (click)="close()">
+        <button type="button" class="danger-button" [disabled]="!r.canClose || working()" (click)="close()">
           {{ 'accounting.annual_close.close' | translate }}
         </button>
         @if (!r.canClose) {
@@ -69,4 +65,4 @@
       </div>
     }
   }
-</div>
+</vx-page-shell>

@@ -1,16 +1,17 @@
 
-import { Injectable, UnauthorizedException, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { SessionSwitchPort } from './ports/session-switch.port';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import * as crypto from 'crypto';
+import { StepUpFactor, UserStatus } from '@virtex/shared/types';
 import { LoginUserDto } from './dto/login-user.dto';
-import { User, UserStatus } from '../users/entities/user.entity/user.entity';
+import { User } from '../users/entities/user.entity/user.entity';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import { AuthConfig } from './auth.config';
+import { AuthConfig, tokenLifetime } from './auth.config';
 import { UsersService } from '../users/users.service';
 import { SessionService } from './services/session.service';
 import { SecurityAnalysisService } from './services/security-analysis.service';
@@ -21,12 +22,11 @@ import { PasswordService } from './services/password.service';
 import { AccountUnlockService } from './services/account-unlock.service';
 import {
   AuthAccountLockedEvent,
-  AuthEvents,
+  LOGIN_SUCCESS, LOGIN_FAILED, ACCOUNT_LOCKED,
   AuthLoginFailedEvent,
   AuthLoginSuccessEvent,
 } from './events/auth.events';
 import { AuthenticatedUser } from '../security/principal';
-import { SafeUser } from './interfaces/authenticated-user.interface';
 import { AuthError } from './enums/auth-error.enum';
 import { AuthException } from './exceptions/auth.exception';
 import { LoginResultDto } from './dto/login-response.dto';
@@ -36,16 +36,15 @@ import { OidcProviderService } from './services/oidc-provider.service';
 import { AtomicCacheService } from '../cache/atomic-cache.service';
 import { BadRequestError, ForbiddenError, LockedError, UnauthorizedError } from '../i18n/localized.exception';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
+import { contentDigest } from '../common/security/digests';
 
 export type LoginResult = LoginResultDto;
 
-/**
- * Which credential the server will accept to re-authenticate this account.
- *
- * `sso` is the case that used to be reported as `none`: an account with no local password and no
- * TOTP secret is not un-verifiable, it is verifiable somewhere else.
- */
-export type StepUpFactor = 'otp' | 'password' | 'sso' | 'none';
+/** Where a sign-in waiting for its second step started: only from there can it be finished. */
+function bindingOf(ipAddress?: string, userAgent?: string): { ipHash: string; uaHash: string } {
+  const digest = (value?: string) => (value ? contentDigest(value).slice(0, 16) : 'unknown');
+  return { ipHash: digest(ipAddress), uaHash: digest(userAgent) };
+}
 
 @Injectable()
 export class AuthService extends SessionSwitchPort {
@@ -65,7 +64,6 @@ export class AuthService extends SessionSwitchPort {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
     private readonly sessionService: SessionService,
     private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly tokenService: TokenService,
@@ -133,9 +131,7 @@ export class AuthService extends SessionSwitchPort {
               if (lockedNow) {
                   await this.accountUnlockService.notifyLocked(user, { force: true });
               }
-              this.eventEmitter.emit(
-                  AuthEvents.LOGIN_FAILED,
-                  new AuthLoginFailedEvent(user.id, user.email, 'Invalid Credentials', ipAddress, userAgent, correlationId)
+              announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'Invalid Credentials', ipAddress, userAgent, correlationId)
               );
           }
           await this.simulateDelay();
@@ -147,9 +143,7 @@ export class AuthService extends SessionSwitchPort {
     await this.assertNotLockedOut(user, isLockedOut, ipAddress, userAgent, correlationId);
 
     if (user.status !== UserStatus.ACTIVE) {
-       this.eventEmitter.emit(
-           AuthEvents.LOGIN_FAILED,
-           new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
+       announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'User Inactive/Blocked', ipAddress, userAgent, correlationId)
        );
 
        if (user.status === UserStatus.BLOCKED) {
@@ -183,7 +177,6 @@ export class AuthService extends SessionSwitchPort {
       }
 
       const result = await this.mfaOrchestratorService.complete2faLogin(user, twoFactorCode, ipAddress, userAgent, Boolean(rememberMe));
-      await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
 
     // Explicitly construct the result to satisfy type system without casting
     return {
@@ -194,16 +187,12 @@ export class AuthService extends SessionSwitchPort {
     };
     }
 
-    await this.securityAnalysisService.checkImpossibleTravel(user.id, ipAddress);
-
     // `resetLoginAttempts` is deliberately NOT called here any more. It was called here and only
     // here, which is exactly why an account with a second factor never had its budget cleared —
     // the 2FA branch above returns before this line. It now hangs off
     // `TokenService.generateAuthResponse`, the one point every successful authentication reaches.
 
-    this.eventEmitter.emit(
-        AuthEvents.LOGIN_SUCCESS,
-        new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
+    announce(this.eventEmitter, LOGIN_SUCCESS, new AuthLoginSuccessEvent(user.id, user.email, ipAddress, userAgent, correlationId)
     );
 
     // Reaching here means the account has no second factor — the 2FA branch above returned
@@ -274,13 +263,9 @@ export class AuthService extends SessionSwitchPort {
   ): Promise<void> {
     if (!isLockedOut) return;
 
-    this.eventEmitter.emit(
-      AuthEvents.LOGIN_FAILED,
-      new AuthLoginFailedEvent(user.id, user.email, 'Account Locked', ipAddress, userAgent, correlationId),
+    announce(this.eventEmitter, LOGIN_FAILED, new AuthLoginFailedEvent(user.id, user.email, 'Account Locked', ipAddress, userAgent, correlationId),
     );
-    this.eventEmitter.emit(
-      AuthEvents.ACCOUNT_LOCKED,
-      new AuthAccountLockedEvent(
+    announce(this.eventEmitter, ACCOUNT_LOCKED, new AuthAccountLockedEvent(
         user.id,
         user.email,
         user.security?.lockoutUntil ?? null,
@@ -427,20 +412,12 @@ export class AuthService extends SessionSwitchPort {
     rememberMe = false,
   ): Promise<string> {
     const pendingId = crypto.randomUUID();
-    const ipHash = ipAddress
-      ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 16)
-      : 'unknown';
-    const uaHash = userAgent
-      ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 16)
-      : 'unknown';
-
     await this.cacheManager.set(
       `2fa_pending:${pendingId}`,
       {
         userId: user.id,
         tokenVersion: user.security?.tokenVersion ?? 0,
-        ipHash,
-        uaHash,
+        ...bindingOf(ipAddress, userAgent),
         attempts: 0,
         expiresAt: Date.now() + AuthService.PENDING_TTL_MS,
         rememberMe,
@@ -474,21 +451,15 @@ export class AuthService extends SessionSwitchPort {
       throw new UnauthorizedError('auth.too_many_2_fa_attempts_please_log_in');
     }
 
-    const currentIpHash = ipAddress
-      ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 16)
-      : 'unknown';
-
-    const currentUaHash = userAgent
-      ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 16)
-      : 'unknown';
+    const current = bindingOf(ipAddress, userAgent);
 
     // Both halves of the binding are enforced. `uaHash` was previously computed and stored when
     // the pending session was created but never compared on consumption, so half the intended
     // device binding did nothing: a stolen pendingId could be redeemed from another browser.
     const ipChanged =
-      session.ipHash !== 'unknown' && currentIpHash !== 'unknown' && session.ipHash !== currentIpHash;
+      session.ipHash !== 'unknown' && current.ipHash !== 'unknown' && session.ipHash !== current.ipHash;
     const uaChanged =
-      session.uaHash !== 'unknown' && currentUaHash !== 'unknown' && session.uaHash !== currentUaHash;
+      session.uaHash !== 'unknown' && current.uaHash !== 'unknown' && session.uaHash !== current.uaHash;
 
     if (ipChanged || uaChanged) {
       this.logger.warn(
@@ -698,14 +669,14 @@ export class AuthService extends SessionSwitchPort {
           },
           {
               secret: AuthConfig.JWT_STEP_UP_SECRET,
-              expiresIn: AuthConfig.JWT_STEP_UP_EXPIRATION as `${number}m`,
+              expiresIn: tokenLifetime(AuthConfig.STEP_UP_LIFETIME),
               // A distinct audience prevents a step-up token from ever being accepted by the
               // access-token path (and vice versa) even if the secrets were misconfigured.
               issuer: 'virtex-api',
               audience: 'virtex-step-up',
           },
       );
-      return { stepUpToken, maxAgeMs: AuthConfig.STEP_UP_TOKEN_TTL };
+      return { stepUpToken, maxAgeMs: AuthConfig.STEP_UP_LIFETIME };
   }
 
   /** The claims of the caller's current proof, or null when there is none it may build on. */

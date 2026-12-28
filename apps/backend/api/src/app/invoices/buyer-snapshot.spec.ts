@@ -1,5 +1,5 @@
 import { Customer } from '../customers/entities/customer.entity';
-import { buyerSnapshotFrom, buyerSnapshotOf, isoCountry } from './buyer-snapshot';
+import { buyerSnapshotFrom, buyerSnapshotOf } from './buyer-snapshot';
 
 /**
  * The buyer a document records travels with the kind of document their identifier is (QA-04): an
@@ -37,11 +37,5 @@ describe('the buyer a document records', () => {
   it('a note copies the buyer of the document it modifies, kind and all', () => {
     const invoice = buyerSnapshotOf(customer());
     expect(buyerSnapshotFrom(invoice)).toEqual(invoice);
-  });
-
-  it('reads two-letter codes only', () => {
-    expect(isoCountry(' do ')).toBe('DO');
-    expect(isoCountry('DOM')).toBeNull();
-    expect(isoCountry(null)).toBeNull();
   });
 });

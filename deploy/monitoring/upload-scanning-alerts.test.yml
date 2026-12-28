@@ -1,0 +1,60 @@
+# `promtool test rules deploy/monitoring/upload-scanning-alerts.test.yml`
+rule_files: [upload-scanning-alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: files are judged and kept, and nobody is told
+    interval: 1m
+    input_series:
+      - { series: 'upload_scans_total{purpose="supplier-bill",outcome="clean",task="a"}', values: '0+3x90' }
+      - { series: 'malware_scanner_info{scanner="clamav",task="a"}', values: '1x90' }
+    alert_rule_test:
+      - { eval_time: 80m, alertname: UploadScannerUnavailable, exp_alerts: [] }
+      - { eval_time: 80m, alertname: UploadMalwareRefused, exp_alerts: [] }
+      - { eval_time: 80m, alertname: UploadTooComplexToScan, exp_alerts: [] }
+      - { eval_time: 80m, alertname: UploadsNotScanned, exp_alerts: [] }
+  - name: the antivirus of one replica gives no verdict, and it is over when it does
+    interval: 1m
+    input_series:
+      - { series: 'upload_scans_total{purpose="supplier-bill",outcome="unavailable",task="a"}', values: '0x10 1 2 2x30' }
+      - { series: 'upload_scans_total{purpose="supplier-bill",outcome="clean",task="b"}', values: '0+1x42' }
+    alert_rule_test:
+      - eval_time: 13m
+        alertname: UploadScannerUnavailable
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 'Archivos rechazados con 503: el escáner antimalware no da veredicto'
+              description: 'El registro de errores de la API dice por qué: tiempo agotado, conexión rechazada, o «INSTREAM size limit exceeded» (subir StreamMaxLength de clamd).'
+      - { eval_time: 30m, alertname: UploadScannerUnavailable, exp_alerts: [] }
+  - name: a file is refused for what it carries, and another for being too complex
+    interval: 1m
+    input_series:
+      - { series: 'upload_scans_total{purpose="supplier-bill",outcome="infected",task="a"}', values: '0x5 1x30' }
+      - { series: 'upload_scans_total{purpose="attachment",outcome="unscannable",task="b"}', values: '0x5 1x30' }
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: UploadMalwareRefused
+        exp_alerts:
+          - exp_labels: { severity: warn, purpose: supplier-bill }
+            exp_annotations:
+              summary: 'Archivo con software malicioso rechazado (supplier-bill)'
+              description: 'No se guardó nada. Revisar quién lo envió: el aviso de la API nombra la firma y el propósito de la subida.'
+      - eval_time: 10m
+        alertname: UploadTooComplexToScan
+        exp_alerts:
+          - exp_labels: { severity: warn, purpose: attachment }
+            exp_annotations:
+              summary: 'Archivo rechazado por exceder un límite del escáner (attachment)'
+              description: 'ClamAV no pudo revisarlo completo y no se guardó. El aviso de la API nombra el límite; si esos archivos son legítimos, súbelo en clamd.conf.'
+  - name: a replica that keeps files nobody judged
+    interval: 1m
+    input_series:
+      - { series: 'malware_scanner_info{scanner="none",task="a"}', values: '1x20' }
+      - { series: 'malware_scanner_info{scanner="clamav",task="b"}', values: '1x20' }
+    alert_rule_test:
+      - { eval_time: 3m, alertname: UploadsNotScanned, exp_alerts: [] }
+      - eval_time: 10m
+        alertname: UploadsNotScanned
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: 'Una instancia de la API guarda archivos sin escanearlos (MALWARE_SCANNER=none)' }

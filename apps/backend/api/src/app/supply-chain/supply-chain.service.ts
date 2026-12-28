@@ -1,3 +1,4 @@
+import { assertAccountServes } from '../contracts/accounting/account-purposes';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -13,7 +14,6 @@ import { UpdateLandedCostDto } from './dto/update-landed-cost.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
 import { assertBranchUsable } from '../organizations/contracts/branch.contract';
-import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
 
 /**
@@ -213,11 +213,9 @@ export class SupplyChainService {
     return this.landedCostRepository.save(landedCost);
   }
 
-  /** The GL account a scheme posts to must be this organization's (audit 2026-10-31, SCM-02). */
+  /** The account a scheme empties is one of this organization's where the cost can wait (audit 2026-10-31, SCM-02). */
   private assertGlAccount(glAccountId: string | null | undefined, organizationId: string): Promise<void> {
-    return assertTenantOwns(this.landedCostRepository.manager, 'accounts', glAccountId, organizationId, {
-      field: 'glAccountId',
-    });
+    return assertAccountServes(this.landedCostRepository.manager, organizationId, glAccountId, 'landed_cost');
   }
 
   async updateLandedCost(
@@ -226,7 +224,7 @@ export class SupplyChainService {
     organizationId: string,
   ): Promise<LandedCost> {
     const landedCost = await this.findOneLandedCost(id, organizationId);
-    if (dto.glAccountId !== undefined) await this.assertGlAccount(dto.glAccountId, organizationId);
+    if (dto.glAccountId !== landedCost.glAccountId) await this.assertGlAccount(dto.glAccountId, organizationId);
     return this.landedCostRepository.save(
       this.landedCostRepository.merge(landedCost, dto),
     );

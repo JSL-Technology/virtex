@@ -1,7 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsNumber,
   IsOptional,
@@ -10,10 +9,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import {
-  JurisdictionLevel,
-  SourcingRule,
-} from '../fiscal/entities/tax-jurisdiction.entity';
+import { JurisdictionLevel, SourcingRule } from '@virtex/shared/types';
+import { IsCountryCode, IsIsoDate } from '../../common/validators/formats';
 
 /**
  * A rate the tenant is registered to collect, in one jurisdiction, over one period.
@@ -23,8 +20,7 @@ import {
  * tenant's own sales volume into a state, which this product does not decide for them.
  */
 export class CreateTaxJurisdictionDto {
-  @IsString()
-  @Length(2, 2, { message: 'validation.constraints.length|{"min":2,"max":2}' })
+  @IsCountryCode()
   countryCode: string;
 
   /** `TX`, `CA`, `SP`. Required: no rate in these markets is nationwide. */
@@ -70,11 +66,11 @@ export class CreateTaxJurisdictionDto {
   @IsOptional()
   sourcing?: SourcingRule;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   effectiveFrom: string;
 
   /** Null while current. A superseded rate keeps its own window so old documents stay priceable. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   effectiveTo?: string | null;
 }

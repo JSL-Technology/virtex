@@ -2,10 +2,8 @@
   titleKey="inventory.transfers.title"
   subtitleKey="inventory.transfers.subtitle"
   [count]="rows().length"
-  [loading]="loading()"
-  [error]="error()"
+  [read]="rowsRead"
   [empty]="empty()"
-  (reload)="load()"
 >
   <a listActions *appHasPermission="'inventory:transfer'" routerLink="/inventory/transfers/new" class="primary-button">
     <lucide-icon [img]="PlusIcon" size="16" aria-hidden="true"></lucide-icon>
@@ -14,7 +12,7 @@
 
   <div listFilters class="doc-filter">
     <label for="tr-status">{{ 'inventory.common.status_label' | translate }}</label>
-    <select id="tr-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load()">
+    <select id="tr-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); rowsRead.load()">
       <option value="">{{ 'inventory.common.all' | translate }}</option>
       <option value="DRAFT">{{ 'inventory.common.status.draft' | translate }}</option>
       <option value="POSTED">{{ 'inventory.common.status.posted' | translate }}</option>
@@ -22,10 +20,7 @@
     </select>
   </div>
 
-  <div listEmpty class="empty-copy">
-    <p class="ls__state-title">{{ 'inventory.transfers.empty_title' | translate }}</p>
-    <p class="ls__state-help">{{ 'inventory.transfers.empty_help' | translate }}</p>
-  </div>
+  <vx-empty-state listEmpty titleKey="inventory.transfers.empty_title" descriptionKey="inventory.transfers.empty_help" />
 
   <div class="table-container card">
     <table [appTableMenu]="transfersMenu" class="data-table">
@@ -44,8 +39,8 @@
           <tr appRowLink [appRowMenu]="row">
             <td><a class="table-link" [routerLink]="['/inventory/transfers', row.id]">{{ row.number }}</a></td>
             <td>{{ row.date | vxDate: 'date' : true }}</td>
-            <td>{{ row.fromWarehouseName ?? '—' }}</td>
-            <td>{{ row.toWarehouseName ?? '—' }}</td>
+            <td>{{ row.fromWarehouseName }}</td>
+            <td>{{ row.toWarehouseName }}</td>
             <td class="numeric">{{ row.lineCount ?? 0 }}</td>
             <td>
               <vx-badge [tone]="tones[row.status]" [struck]="row.status === 'CANCELLED'">{{ 'inventory.common.status.' + row.status.toLowerCase() | translate }}</vx-badge>

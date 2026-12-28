@@ -1,3 +1,4 @@
+import { ProcurementStockDocuments } from './procurement.stock-documents';
 import { PurchaseReturn } from './entities/purchase-return.entity';
 import { LandedCostAllocation } from './entities/landed-cost-allocation.entity';
 import { LandedCostsService } from './landed-costs.service';
@@ -69,7 +70,9 @@ import { WorkflowEngineModule } from '../workflow-engine/workflow-engine.module'
     CurrenciesModule,
   ],
   controllers: [RfqsController, PurchaseAgreementsController, LandedCostsController, ProcurementController, PurchaseOrdersController, GoodsReceiptsController, ReplenishmentAgentController],
-  providers: [RfqsService, PurchaseAgreementsService, LandedCostsService, ProcurementCopilotTools, ProcurementService, PurchaseOrdersService, GoodsReceiptsService, PurchaseOrderApprovalSource, RequisitionApprovalSource, ReplenishmentAgentService, ReplenishmentWorkflowActions],
+  providers: [
+    // Who its stock documents were with, for the lot trace (V4).
+    ProcurementStockDocuments,RfqsService, PurchaseAgreementsService, LandedCostsService, ProcurementCopilotTools, ProcurementService, PurchaseOrdersService, GoodsReceiptsService, PurchaseOrderApprovalSource, RequisitionApprovalSource, ReplenishmentAgentService, ReplenishmentWorkflowActions],
   exports: [ProcurementService, PurchaseOrdersService],
 })
 export class ProcurementModule implements OnModuleInit {

@@ -1,4 +1,4 @@
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 
 /**
  * One description of how to reach Redis, read by everything that reaches it.
@@ -24,18 +24,18 @@ export interface RedisConnectionOptions {
 }
 
 /** True when the deployment asked for TLS, either explicitly or through a `rediss://` URL. */
-function usesTls(config: ConfigService): boolean {
-  const url = config.get<string>('REDIS_URL');
+function usesTls(config: Environment): boolean {
+  const url = config.get('REDIS_URL');
   if (url?.startsWith('rediss://')) return true;
-  return config.get<boolean>('REDIS_TLS', false) === true;
+  return config.get('REDIS_TLS');
 }
 
 /**
  * Connection options in the shape ioredis and node-redis both accept.
  * Used by BullMQ and by the throttler's Redis storage.
  */
-export function redisConnectionOptions(config: ConfigService): RedisConnectionOptions {
-  const url = config.get<string>('REDIS_URL');
+export function redisConnectionOptions(config: Environment): RedisConnectionOptions {
+  const url = config.get('REDIS_URL');
 
   if (url) {
     const parsed = new URL(url);
@@ -48,12 +48,12 @@ export function redisConnectionOptions(config: ConfigService): RedisConnectionOp
     };
   }
 
-  const username = config.get<string>('REDIS_USERNAME');
-  const password = config.get<string>('REDIS_PASSWORD');
+  const username = config.get('REDIS_USERNAME');
+  const password = config.get('REDIS_PASSWORD');
 
   return {
-    host: config.get<string>('REDIS_HOST', 'localhost'),
-    port: config.get<number>('REDIS_PORT', 6379),
+    host: config.get('REDIS_HOST'),
+    port: config.get('REDIS_PORT'),
     ...(username ? { username } : {}),
     ...(password ? { password } : {}),
     ...(usesTls(config) ? { tls: {} as Record<string, never> } : {}),
@@ -61,8 +61,8 @@ export function redisConnectionOptions(config: ConfigService): RedisConnectionOp
 }
 
 /** The same connection as a URL, which is what Keyv's Redis store takes. */
-export function redisUrl(config: ConfigService): string {
-  const explicit = config.get<string>('REDIS_URL');
+export function redisUrl(config: Environment): string {
+  const explicit = config.get('REDIS_URL');
   if (explicit) return explicit;
 
   const { host, port, username, password } = redisConnectionOptions(config);

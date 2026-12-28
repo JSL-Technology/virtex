@@ -4,11 +4,8 @@ import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { UuidParamPipe } from '../common/pipes/uuid-param.pipe';
 import { NotificationsService } from './notifications.service';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { AuthenticatedUser } from '../security/principal';
 import { AuthenticatedOnly } from '../security/decorators/authenticated-only.decorator';
-import { HasPermission } from '../security/decorators/permissions.decorator';
-import { PERMISSIONS } from '../shared/permissions';
 import { InModule } from '../shared/product-scope/product-scope';
 
 /** A request for access to one screen, with an optional reason. */
@@ -18,6 +15,12 @@ export class AccessRequestDto {
   @MaxLength(300, { message: 'validation.constraints.max_length|{"max":300}' })
   @Matches(/^\/[^\s]*$/, { message: 'validation.constraints.matches' })
   path: string;
+
+  /** The screen's name as the person saw it, for the administrator to read instead of an address. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120, { message: 'validation.constraints.max_length|{"max":120}' })
+  screen?: string;
 
   @IsOptional()
   @IsString()
@@ -46,14 +49,6 @@ export class NotificationsController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   requestAccess(@Body() dto: AccessRequestDto, @CurrentUser() user: AuthenticatedUser) {
     return this.notificationsService.requestAccess(user, dto);
-  }
-
-  @Post('test-notification')
-  @HasPermission(PERMISSIONS.SETTINGS_EDIT_COMPANY)
-  testCreateNotification(@CurrentUser() user: AuthenticatedUser) {
-    const testTitle = '¡Notificación de Prueba!';
-    const testBody = `Hola ${user.firstName}, esto es un mensaje para verificar que las notificaciones funcionan.`;
-    return this.notificationsService.createNotification(user.id, testTitle, testBody);
   }
 
   @Post(':id/read')

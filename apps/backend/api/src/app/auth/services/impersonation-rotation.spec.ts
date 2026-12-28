@@ -1,15 +1,18 @@
 import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as jwt from 'jsonwebtoken';
+import { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { Role } from '../../roles/entities/role.entity';
-import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
+import { User } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { KeyManagementService } from './key-management.service';
 import { TokenService } from './token.service';
 import { SessionService } from './session.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { environmentWith } from '../../config/testing/environment';
+import { SealedValues } from '../../common/security/sealed-values';
 
 /**
  * S-4: an impersonated session used to stop being one at its first rotation. The refresh path
@@ -51,7 +54,7 @@ describeWithDb('impersonation survives token rotation', () => {
     });
     await ds.initialize();
 
-    keys = new KeyManagementService({ get: () => undefined } as never);
+    keys = new KeyManagementService(environmentWith());
     keys.onModuleInit();
 
     org = await ds.getRepository(Organization).save({ legalName: `ROT ${unique()}` } as Organization);
@@ -77,19 +80,16 @@ describeWithDb('impersonation survives token rotation', () => {
     };
     const refreshRepo = ds.getRepository(RefreshToken);
     const jwtService = new JwtService({});
-    const config = { getOrThrow: () => REFRESH_SECRET, get: () => undefined };
+    const environment = environmentWith({ JWT_REFRESH_SECRET: REFRESH_SECRET });
 
     tokens = new TokenService(
       jwtService,
-      config as never,
+      environment,
       refreshRepo,
-      { clearUserSession: jest.fn() } as never,
-      usersService as never,
-      {} as never,
       { getLocation: () => null } as never,
       keys,
       {} as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       securityAnalysis as never,
     );
     sessions = new SessionService(
@@ -97,13 +97,13 @@ describeWithDb('impersonation survives token rotation', () => {
       refreshRepo,
       ds.getRepository(UserSecurity),
       jwtService,
-      config as never,
+      environment,
       { clearUserSession: jest.fn() } as never,
       securityAnalysis as never,
       tokens,
       { emit: jest.fn() } as never,
       { getLocation: () => null } as never,
-      { encrypt: (v: string) => `enc:${v}` } as never,
+      new SealedValues(environmentWith()),
       { isRevoked: async () => false, revoke: jest.fn() } as never,
       keys,
     );

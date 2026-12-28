@@ -1,6 +1,4 @@
-import { Component, ChangeDetectionStrategy, DestroyRef, inject, signal, computed } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import { Component, ChangeDetectionStrategy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Search, X } from 'lucide-angular';
@@ -10,13 +8,14 @@ import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxDialogComponent } from '../../../../shared/components/dialog';
 import { VxAmountComponent } from '../../../../shared/components/amount';
-import { VxSpinnerComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { VxSpinnerComponent, VxEmptyStateComponent, VxErrorStateComponent } from '../../../../shared/components/feedback';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
 @Component({
   selector: 'app-invoice-selection-dialog',
   standalone: true,
-  imports: [...VX_SORT, 
+  imports: [VxErrorStateComponent, ...VX_SORT,
     CommonModule,
     FormsModule,
     LucideAngularModule,
@@ -34,50 +33,22 @@ import { VX_SORT, sortable } from '../../../../shared/components/sort';
 })
 export class InvoiceSelectionDialogComponent {
   /** Sortable by its headers (QA B-01). */
-  readonly table = sortable(() => this.filteredInvoices());
+  readonly table = sortable(() => this.invoices());
   private readonly invoicesService = inject(InvoicesService);
-  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly SearchIcon = Search;
   protected readonly CloseIcon = X;
 
-  readonly invoices = signal<Invoice[]>([]);
-  readonly isLoading = signal(false);
   readonly searchTerm = signal('');
   readonly isOpen = signal(false);
   private readonly onSelect = signal<((invoice: Invoice) => void) | null>(null);
-  private readonly searches = new Subject<string>();
-
-  /** Kept for the template, which renders this list; the filtering now happens on the server. */
-  readonly filteredInvoices = computed(() => this.invoices());
-
-  constructor() {
-    // It fetched on init, so every «Nueva factura» paid for fifty invoices it would almost never
-    // show, and the search only filtered those fifty: an older invoice could not be found at all.
-    // Now the list is fetched when the dialog opens, and each search asks the server, which
-    // searches the whole ledger of invoices, not the page that happened to be loaded.
-    this.searches
-      .pipe(
-        debounceTime(250),
-        map((term) => term.trim()),
-        distinctUntilChanged(),
-        tap(() => this.isLoading.set(true)),
-        switchMap((search) =>
-          this.invoicesService
-            .getInvoices({ limit: 50, search: search || undefined })
-            .pipe(catchError(() => of({ items: [] as Invoice[] }))),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((result) => {
-        this.invoices.set(result.items);
-        this.isLoading.set(false);
-      });
-  }
+  /** The search is the server's, over every invoice, not over the page that happened to be loaded. */
+  protected readonly invoicesRead = refreshable(() => this.invoicesService.getInvoices({ limit: 50, search: this.searchTerm().trim() || undefined }));
+  readonly invoices = computed<Invoice[]>(() => this.invoicesRead.value()?.items ?? []);
 
   onSearch(term: string): void {
     this.searchTerm.set(term);
-    this.searches.next(term);
+    this.invoicesRead.loadSoon();
   }
 
   open(callback: (invoice: Invoice) => void): void {
@@ -85,21 +56,9 @@ export class InvoiceSelectionDialogComponent {
     // merely RETURNED the callback: «Copiar de» never copied anything (QA A-09).
     this.onSelect.set(callback);
     this.isOpen.set(true);
-    this.isLoading.set(true);
-    // A fresh query every time it opens: an invoice issued a minute ago must be offered.
-    this.invoicesService
-      .getInvoices({ limit: 50, search: this.searchTerm().trim() || undefined })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.invoices.set(result.items);
-          this.isLoading.set(false);
-        },
-        error: () => {
-          this.invoices.set([]);
-          this.isLoading.set(false);
-        },
-      });
+    // Asked when it opens, and every time: an invoice issued a minute ago must be offered, and
+    // «Nueva factura» does not pay for fifty invoices it will almost never show.
+    this.invoicesRead.load();
   }
 
   close(): void {

@@ -1,5 +1,6 @@
-import { FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
+import { FiscalSubmissionStatus } from '@virtex/shared/types';
 import { OwedBacklog, queuedBefore, RECOVERY_PROBES, RecoveryGate, recoveryPerPass } from './contingency-recovery';
+import { useEnvironment } from '../../config/testing/use-environment';
 
 /**
  * R-09: what was owed while the authority could not be reached goes in the order it was issued, the
@@ -93,11 +94,11 @@ describe('queuedBefore', () => {
 });
 
 describe('recoveryPerPass', () => {
+  const inProcess = useEnvironment();
   it('is two hundred by default, configurable, and bounded', () => {
-    expect(recoveryPerPass(undefined)).toBe(200);
-    expect(recoveryPerPass('50')).toBe(50);
-    expect(recoveryPerPass('100000')).toBe(2000);
-    expect(recoveryPerPass('0')).toBe(200);
-    expect(recoveryPerPass('x')).toBe(200);
+    expect(recoveryPerPass()).toBe(200);
+    inProcess({ FISCAL_RECOVERY_PER_PASS: '50' });
+    expect(recoveryPerPass()).toBe(50);
+    for (const written of ['100000', '0', 'x']) expect(() => inProcess({ FISCAL_RECOVERY_PER_PASS: written }).assertComplete()).toThrow(/FISCAL_RECOVERY_PER_PASS/);
   });
 });

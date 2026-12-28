@@ -2,17 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VxBranchPickerComponent } from '../../../shared/components/branch-picker';
-import { LucideAngularModule, Calendar, RefreshCw } from 'lucide-angular';
+import { LucideAngularModule, RefreshCw } from 'lucide-angular';
 import { ActivatedRoute } from '@angular/router';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
-import { AgingReport, AgingService } from '../../../core/api/aging.service';
-import { toIsoDate } from '../financial-statements/report-period';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
+import { AgingService } from '../../../core/api/aging.service';
+import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { toCents } from '@virtex/shared/money';
+import { PageShellComponent } from '../../../shared/components/gestures';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 
 export type AgingSide = 'payables' | 'receivables';
 
@@ -30,7 +32,7 @@ export type AgingSide = 'payables' | 'receivables';
 @Component({
   selector: 'app-aging-page',
   standalone: true,
-  imports: [...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
+  imports: [PageShellComponent, VxEmptyStateComponent, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, VxAmountComponent, VxDateFieldComponent, FormsModule, ...VX_FORM_A11Y, VxBranchPickerComponent],
   templateUrl: './aging.page.html',
   styleUrls: ['./aging.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,21 +55,26 @@ export class AgingPage {
   readonly side: AgingSide =
     (inject(ActivatedRoute).snapshot.data['side'] as AgingSide | undefined) ?? 'receivables';
 
-  protected readonly CalendarIcon = Calendar;
   protected readonly RefreshIcon = RefreshCw;
 
-  readonly asOfDate = signal(toIsoDate(new Date()));
+  readonly asOfDate = signal(tenantToday());
   /** Empty: every branch the reader may see. */
   readonly branchFilter = signal<string | null>(null);
-  readonly report = signal<AgingReport | null>(null);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly reportRead = refreshable(
+    () => this.api[this.side](this.asOfDate(), this.branchFilter()),
+    { failed: 'reports.common.report_could_not_loaded' },
+  );
+  readonly report = this.reportRead.value;
 
   readonly titleKey =
     this.side === 'payables' ? 'reports.aging.accounts_payable_ageing' : 'reports.aging.accounts_receivable_ageing';
 
   readonly partyKey =
     this.side === 'payables' ? 'reports.aging.supplier' : 'reports.aging.customer';
+
+  /** What is owed the other way: an invoice paid and then returned, for one. */
+  readonly inFavourKey =
+    this.side === 'payables' ? 'reports.aging.in_favour_of_company' : 'reports.aging.in_favour_of_customer';
 
   /**
    * The bucket labels the server sent, as catalogue keys.
@@ -84,39 +91,18 @@ export class AgingPage {
   });
 
   constructor() {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.failed.set(false);
-    const request =
-      this.side === 'payables'
-        ? this.api.payables(this.asOfDate(), this.branchFilter())
-        : this.api.receivables(this.asOfDate(), this.branchFilter());
-
-    request.subscribe({
-      next: (report) => {
-        this.report.set(report);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.report.set(null);
-        this.failed.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.reportRead.load();
   }
 
   onBranchChange(branchId: string | null): void {
     this.branchFilter.set(branchId);
-    this.load();
+    this.reportRead.load();
   }
 
   onDateChange(value: string): void {
     if (!value) return;
     this.asOfDate.set(value);
-    this.load();
+    this.reportRead.load();
   }
 
   bucketAmount(buckets: { label: string; amount: number }[], label: string): number {

@@ -1,19 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule, FormatService } from '@virtex/shared/ui-i18n';
+import { slugOf } from '@virtex/shared/formats';
+import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { AlertTriangle, Copy, CircleAlert, LucideAngularModule, Plus, Trash2, ArrowRight } from 'lucide-angular';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { NODE_ICONS, issueMessage, nodeTypeKey, outcomeLabel } from '../../data/workflow-labels';
-import { WorkflowGraphNode, WorkflowIssue, WorkflowNodeConfig, WorkflowVariable } from '../../data/workflow.service';
-import { DesignerCatalogs, PersonOption, RoleOption } from '../designer-catalogs';
+import { WorkflowGraphNode, WorkflowIssue, WorkflowNodeConfig } from '../../data/workflow.service';
+import { DesignerCatalogs, RoleOption } from '../designer-catalogs';
 import { DesignerStore, outcomesOf } from '../designer-store';
 import { summarizePredicate } from '../predicate-summary';
 import { ActionParamsComponent } from './action-params.component';
 import { VariablesEditorComponent } from './variables-editor.component';
+import { PersonChoice, WorkflowVariable, isWorkflowStepName } from '@virtex/shared/types';
 
-const OUTCOME = /^[A-Za-z0-9_-]{1,64}$/;
 type DurationUnit = 'minutes' | 'hours' | 'days';
 const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 1440 };
 
@@ -118,7 +119,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
           <div class="insp-field">
             <label for="node-user">{{ 'workflow_engine.field.user' | translate }}</label>
             <vx-select inputId="node-user" [ngModel]="cfg.assigneeUserId ?? null" (ngModelChange)="setUser($event)" [disabled]="readonly()"
-              [search]="catalogs.searchPeople" [resolveWith]="catalogs.resolvePerson" [displayWith]="personName" [describeWith]="personDescription" [disabledWith]="cannotAct" [valueWith]="personId" />
+              [source]="catalogs.people" [describeWith]="personDescription" [disabledWith]="cannotAct" />
             <p class="insp-hint">{{ 'workflow_engine.designer.can_act_hint' | translate }}</p>
           </div>
         }
@@ -142,7 +143,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
           <div class="insp-field">
             <label for="node-escalate">{{ 'workflow_engine.field.escalate_to' | translate }}</label>
             <vx-select inputId="node-escalate" [ngModel]="cfg.escalateToUserId ?? null" (ngModelChange)="patch({ escalateToUserId: $event ?? undefined })" [disabled]="readonly()"
-              [search]="catalogs.searchPeople" [resolveWith]="catalogs.resolvePerson" [displayWith]="personName" [describeWith]="personEmail" [valueWith]="personId" />
+              [source]="catalogs.people" />
             <p class="insp-hint">{{ 'workflow_engine.designer.escalate_hint' | translate }}</p>
           </div>
         }
@@ -208,7 +209,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
       <section class="insp-section">
         <h4 class="insp-section__title">{{ 'workflow_engine.designer.task_form' | translate }}</h4>
         <p class="insp-hint">{{ 'workflow_engine.designer.task_form_hint' | translate }}</p>
-        <app-workflow-variables-editor [value]="cfg.form ?? []" [readonly]="readonly()" [idPrefix]="'form-' + n.id"
+        <app-workflow-variables-editor [value]="cfg.form ?? []" [readonly]="readonly()" [idPrefix]="'form-' + n.id" [currencies]="catalogs.currencies()"
           addKey="workflow_engine.designer.add_field" emptyKey="workflow_engine.designer.no_fields"
           (valueChange)="setForm($event.value, $event.coalesce)" />
       </section>
@@ -339,7 +340,6 @@ export class NodePanelComponent {
   protected readonly store = inject(DesignerStore);
   protected readonly catalogs = inject(DesignerCatalogs);
   private readonly translate = inject(TranslateService);
-  private readonly format = inject(FormatService);
 
   readonly node = input.required<WorkflowGraphNode>();
   readonly readonly = input(false);
@@ -350,15 +350,6 @@ export class NodePanelComponent {
   /** The whole minutes/hours a fractional entry was stored as, shown under the field; null when exact. */
   protected readonly timerRounded = signal<number | null>(null);
   protected readonly dueRounded = signal<number | null>(null);
-  private readonly forgetRounding = effect(() => {
-    // Another step selected: the note was about the previous one.
-    const nodeId = this.node().id;
-    untracked(() => {
-      if (!nodeId) return;
-      this.timerRounded.set(null);
-      this.dueRounded.set(null);
-    });
-  });
   /** Remembered so switching person ↔ role doesn't flip back while the field is still empty. */
   private readonly preferredMode = signal<'role' | 'user' | null>(null);
 
@@ -369,18 +360,15 @@ export class NodePanelComponent {
   protected readonly ErrorIcon = CircleAlert;
   protected readonly WarnIcon = AlertTriangle;
 
-  protected readonly personName = (p: PersonOption) => p.name;
-  protected readonly personEmail = (p: PersonOption) => p.email;
-  protected readonly personId = (p: PersonOption) => p.id;
   protected readonly roleLabel = (r: RoleOption) => r.label;
   /** Who can answer, at the moment of choosing: a role without the grant would stall every run. */
   protected readonly roleDescription = (r: RoleOption) =>
     r.canAct === false
       ? this.translate.instant('workflow_engine.designer.cannot_act')
-      : this.translate.instant(`workflow_engine.designer.role_members.${this.format.pluralCategory(r.members ?? 0) === 'one' ? 'one' : 'other'}`, { count: r.members ?? 0 });
-  protected readonly personDescription = (p: PersonOption) =>
+      : this.translate.instant('workflow_engine.designer.role_members', { count: r.members ?? 0 });
+  protected readonly personDescription = (p: PersonChoice) =>
     p.canAct === false ? `${p.email} · ${this.translate.instant('workflow_engine.designer.cannot_act')}` : p.email;
-  protected readonly cannotAct = (option: RoleOption | PersonOption) => option.canAct === false;
+  protected readonly cannotAct = (option: RoleOption | PersonChoice) => option.canAct === false;
   protected readonly roleId = (r: RoleOption) => r.id;
 
   readonly icon = computed(() => NODE_ICONS[this.node().type]);
@@ -441,6 +429,18 @@ export class NodePanelComponent {
         };
       });
   });
+
+  constructor() {
+    // Another step selected: the note about the rounding was about the previous one.
+    effect(() => {
+      const nodeId = this.node().id;
+      untracked(() => {
+        if (!nodeId) return;
+        this.timerRounded.set(null);
+        this.dueRounded.set(null);
+      });
+    });
+  }
 
   message(issue: WorkflowIssue): string {
     return issueMessage(this.translate, issue, () => this.node().name?.trim() || this.translate.instant(nodeTypeKey(this.node().type)));
@@ -528,8 +528,8 @@ export class NodePanelComponent {
   addOutcome(): void {
     const label = this.newOutcome().trim();
     if (!label) return;
-    const id = slug(label);
-    if (!OUTCOME.test(id)) return this.outcomeError.set('workflow_engine.designer.outcome_invalid');
+    const id = slugOf(label, '_', 64);
+    if (!isWorkflowStepName(id)) return this.outcomeError.set('workflow_engine.designer.outcome_invalid');
     if (this.outcomes().includes(id)) return this.outcomeError.set('workflow_engine.designer.outcome_duplicate');
     if (this.outcomes().length >= 10) return this.outcomeError.set('workflow_engine.designer.outcome_limit');
     const config = this.node().config ?? {};
@@ -568,14 +568,4 @@ export class NodePanelComponent {
   remove(): void {
     this.store.deleteItems({ nodes: [this.node().id] });
   }
-}
-
-function slug(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 64);
 }

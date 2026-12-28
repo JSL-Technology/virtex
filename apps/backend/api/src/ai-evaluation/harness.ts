@@ -1,35 +1,8 @@
-import * as Joi from 'joi';
-import { envValidation } from '../app/config/env.validation';
 import { AiGatewayService } from '../app/ai/gateway/ai-gateway.service';
 import { CopilotService } from '../app/ai/copilot/copilot.service';
+import { processEnvironment } from '../app/config/environment';
 import { CopilotToolRegistry, CopilotUser, s } from '../app/contracts/copilot/copilot-tools.contract';
 import { fakeTenantDataSource } from '../app/shared/tenancy/testing';
-
-/** The deployment's AI settings, from the environment, with the same defaults the API boots with. */
-const AI_KEYS = [
-  'ANTHROPIC_API_KEY',
-  'AI_ENABLED',
-  'AI_MODEL_VISION',
-  'AI_MODEL_NARRATIVE',
-  'AI_MODEL_DEEP_ANALYSIS',
-  'AI_MODEL_COPILOT',
-  'AI_MODEL_LIGHT',
-  'AI_REQUEST_TIMEOUT_MS',
-] as const;
-
-export function evalSettings(env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
-  const schema = Joi.object(Object.fromEntries(AI_KEYS.flatMap((key) => {
-    try {
-      return [[key, envValidation.extract(key)]];
-    } catch {
-      return [];
-    }
-  })));
-  const picked = Object.fromEntries(AI_KEYS.filter((key) => env[key] !== undefined).map((key) => [key, env[key]]));
-  const { value, error } = schema.validate(picked, { convert: true });
-  if (error) throw error;
-  return value as Record<string, unknown>;
-}
 
 /** What each call cost and with which prompt — kept in memory, reported with the results. */
 export interface EvalReceipt {
@@ -44,9 +17,9 @@ export interface EvalReceipt {
 /**
  * The real gateway — the same prompts, schemas, validation and model routing as production —
  * with everything around it in memory: no database, no credits, no policy. Only the provider
- * call is real.
+ * call is real. The settings are the deployment's own, read as the API reads them.
  */
-export function evalGateway(settings = evalSettings()) {
+export function evalGateway(config = processEnvironment()) {
   const receipts: EvalReceipt[] = [];
   const requests = {
     create: (row: Record<string, unknown>) => row,
@@ -65,7 +38,7 @@ export function evalGateway(settings = evalSettings()) {
   const entitlements = { consume: async () => undefined, checkFeature: async () => true };
   const policy = { assertCallAllowed: async () => undefined, afterCall: async () => undefined };
   const gateway = new AiGatewayService(
-    { get: (key: string) => settings[key] } as never,
+    config,
     entitlements as never,
     requests as never,
     fakeTenantDataSource(),

@@ -1,3 +1,4 @@
+import type { CountryTaxModel, TaxpayerType, WithholdingKind, WithholdingScope } from '@virtex/shared/types';
 import type { CoverageLine } from './coverage';
 import type { FiscalFieldSpec } from './identity';
 
@@ -6,79 +7,28 @@ import type { FiscalFieldSpec } from './identity';
  * service charge where one exists.
  */
 
-/** How a market's consumption tax is expressed. */
-export type MarketTaxModel =
-  /** A national rate table (ITBIS, IVA, IGV): the tenant's tax catalogue holds the rates. */
-  | 'NATIONAL_RATES'
-  /** No national rate: the rate is the sum of the jurisdictions the sale is sourced to. */
-  | 'BY_JURISDICTION';
-
-/** How a tax amount is computed. The taxes module maps it onto `taxes.type`. */
-export type TaxComputation = 'PERCENTAGE' | 'FIXED';
-
-/** A consumption tax a new company starts with. */
-export interface MarketTax {
-  /** Shown in the tenant's tax list, in the market's own terminology. */
-  name: string;
-  /** Percentage points. `18` means 18 %. */
-  rate: number;
-  computation: TaxComputation;
-  /** What the tax is: VAT, sales tax, excise. Descriptive; never written to an enum column. */
-  regime: string;
-}
-
-export interface MarketTaxScheme {
-  taxes: readonly MarketTax[];
-  /**
-   * True when the market's tax base cannot be expressed as a national rate and the tenant must
-   * configure it during onboarding. A zero-rate placeholder would be worse than nothing: it looks
-   * configured.
-   */
-  configurationRequired: boolean;
-  /** Shown to the tenant when `configurationRequired`; says precisely what is missing. */
-  configurationNote?: string;
-  /**
-   * Whether a sale into a jurisdiction where the seller is not registered carries no tax. True
-   * only where that is the law (a seller without nexus collects nothing); everywhere else an
-   * unconfigured jurisdiction blocks issuing instead of producing a zero.
-   */
-  noRegistrationMeansNoTax?: boolean;
-}
-
-/** What a withholding is levied on. */
-export type WithholdingKind =
-  /** A share of the output consumption tax on the document. */
-  | 'VAT'
-  /** A share of the taxable base, on account of the seller's income tax. */
-  | 'INCOME';
-
 /**
- * A party's fiscal classification — the fact that decides whether a buyer withholds and at what
- * rate. Assigned by the tax authority, not inferred by the product: a company is a designated
- * withholding agent because it appears on the authority's list, and nothing on the customer record
- * can establish that. Recorded on customers, suppliers and the tenant's own settings.
+ * Where the rates of the market's consumption tax come from. None is written here: the national ones
+ * are dated rows of `statutory_tax_rates`, with the law that sets each, and are asked for the date
+ * of a document (`localization/contracts/statutory-tax-rates.contract.ts`).
  */
-export enum TaxpayerType {
-  /** A natural person, not registered as a business. */
-  INDIVIDUAL = 'INDIVIDUAL',
-  /** A company, ordinary regime. */
-  COMPANY = 'COMPANY',
-  /**
-   * A taxpayer the authority has designated a withholding agent. The designation is published; it is
-   * not derived from size.
-   */
-  WITHHOLDING_AGENT = 'WITHHOLDING_AGENT',
-  /** The State and its dependencies, which withhold on their own account. */
-  GOVERNMENT = 'GOVERNMENT',
-  /** A party outside the country. Exports are generally zero-rated and nothing is withheld here. */
-  FOREIGN = 'FOREIGN',
-}
+export type MarketConsumptionTax =
+  | { model: Extract<CountryTaxModel, 'NATIONAL_RATES'> }
+  | {
+      /** The company states its own rates during onboarding: a national one would look configured and be wrong. */
+      model: Extract<CountryTaxModel, 'BY_JURISDICTION'>;
+      /** Says precisely what the company has to set up. */
+      configurationNote: string;
+      /**
+       * Whether a sale into a jurisdiction where the seller is not registered carries no tax. True
+       * only where that is the law (a seller without nexus collects nothing); everywhere else an
+       * unconfigured jurisdiction blocks issuing instead of producing a zero.
+       */
+      noRegistrationMeansNoTax?: boolean;
+    };
 
 /** {@link TaxpayerType} as its string values, for market data. */
 export type WithholdingPartyType = `${TaxpayerType}`;
-
-/** What is being sold, which several regimes distinguish. */
-export type WithholdingScope = 'SERVICES' | 'GOODS' | 'ANY';
 
 export interface MarketWithholdingRegime {
   /** Stable identifier recorded on the document, so a filing can be traced to the rule applied. */
@@ -265,6 +215,11 @@ export interface MarketExciseInput {
    * cover; where it does, the official amount is charged instead.
    */
   specificRate: number | null;
+  /**
+   * The general consumption-tax rate in force on `date`, as a fraction. A base stated with that tax
+   * inside it — the retail price an ad valorem excise is worked out from — is brought to its net with it.
+   */
+  generalTaxRate: number;
   /** The document's issue date (ISO): which period's amounts are in force. */
   date: string;
   /** Units of the books' currency per unit of the document's. 1 for a document in the books' currency. */
@@ -322,7 +277,7 @@ export interface MarketExcise {
 }
 
 export interface MarketTaxes {
-  model: MarketTaxModel;
+  consumption: MarketConsumptionTax;
   /** Catalogue key of the tax's generic name in the market («Sales tax», «IVA»…). */
   nameKey: string;
   /**
@@ -330,7 +285,6 @@ export interface MarketTaxes {
    * «Sales Tax», «Tributos». Declared even where no tax is seeded.
    */
   principalTaxName: string;
-  scheme: MarketTaxScheme;
   withholding: MarketWithholding;
   /**
    * The legal service charge the market levies on hospitality sales, as a fraction; zero where it

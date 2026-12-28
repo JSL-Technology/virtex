@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   output,
@@ -9,10 +10,14 @@ import { LucideAngularModule, CheckCircle2, Printer } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { DocumentsService } from '../../../core/documents.service';
 import { PosSale } from '../../../core/pos-api.service';
+import { fiscalDocumentLabel } from '../../../domain/receipt';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 
-/** The sale is in: the change to hand back, in large figures, and the ticket. Enter starts the next sale. */
+/**
+ * The sale is in: the change to hand back, in large figures, the comprobante it was handed (named
+ * as the ticket names it), and the ticket. Enter starts the next sale.
+ */
 @Component({
   selector: 'pos-receipt-dialog',
   standalone: true,
@@ -35,6 +40,14 @@ import { DialogComponent } from './dialog.component';
         }
       </div>
       <dl class="kv">
+        @if (fiscalDocument(); as fiscal) {
+          <div data-testid="pos-sale-fiscal-document">
+            <dt>{{ (fiscal.titleKey ?? 'pos.ticket.fiscal_document') | translate }}</dt>
+            <dd class="num">
+              {{ fiscal.numberKey | translate: { number: fiscal.number } }}
+            </dd>
+          </div>
+        }
         <div>
           <dt>{{ 'pos.ticket.number_label' | translate }}</dt>
           <dd>{{ sale().id.slice(0, 8).toUpperCase() }}</dd>
@@ -51,7 +64,7 @@ import { DialogComponent } from './dialog.component';
         }
       </dl>
       <ng-container dialog-actions>
-        <button type="button" class="btn" (click)="print()">
+        <button type="button" class="btn" (click)="print()" data-testid="pos-receipt-print">
           <lucide-icon [img]="PrintIcon" size="16" aria-hidden="true" />
           {{ 'pos.ticket.print' | translate }}
         </button>
@@ -95,6 +108,11 @@ export class ReceiptDialogComponent {
   private readonly documents = inject(DocumentsService);
   readonly sale = input.required<PosSale>();
   readonly next = output<void>();
+
+  /** The comprobante the sale carries, or null on a sale without one (audit 2026-11-07, INV-02). */
+  protected readonly fiscalDocument = computed(() =>
+    fiscalDocumentLabel(this.sale(), this.till.context()?.organization?.country),
+  );
 
   protected readonly DoneIcon = CheckCircle2;
   protected readonly PrintIcon = Printer;

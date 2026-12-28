@@ -1,4 +1,5 @@
 import { EntityManager, JoinColumn, ManyToOne, SelectQueryBuilder, ObjectLiteral } from 'typeorm';
+import { isUuid } from '@virtex/shared/formats';
 import { Branch } from '../entities/branch.entity';
 import { UserBranchAccess } from '../entities/user-branch-access.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
@@ -18,7 +19,6 @@ import { BadRequestError, ForbiddenError } from '../../i18n/localized.exception'
  *     @IssuedAtBranch('FK_invoices_branch')
  *     branch?: BranchRef | null;
  */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function IssuedAtBranch(constraintName: string): PropertyDecorator {
   const relation = ManyToOne(() => Branch, { nullable: true, onDelete: 'NO ACTION' });
@@ -148,18 +148,19 @@ export function applyBranchScope<T extends ObjectLiteral>(
   scope: BranchScope,
   requestedBranchId?: string | null,
 ): SelectQueryBuilder<T> {
-  if (requestedBranchId) {
-    // It arrives from a query string: a malformed id is a bad request, not a database error.
-    if (!UUID.test(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
-    if (scope.allowed && !scope.allowed.includes(requestedBranchId)) {
-      throw new ForbiddenError('organizations.branches.outside_your_scope');
-    }
-    return query.andWhere(`${alias}.branchId = :scopeBranchId`, { scopeBranchId: requestedBranchId });
+  const branches = branchesInScope(scope, requestedBranchId);
+  return branches ? query.andWhere(`${alias}.branchId IN (:...scopeAllowedBranches)`, { scopeAllowedBranches: branches }) : query;
+}
+
+/** The branches a reader sees — the one they asked for, or all of theirs — or null for the whole company. */
+export function branchesInScope(scope: BranchScope, requestedBranchId?: string | null): string[] | null {
+  if (!requestedBranchId) return scope.allowed;
+  // It arrives from a query string: a malformed id is a bad request, not a database error.
+  if (!isUuid(requestedBranchId)) throw new BadRequestError('organizations.branches.not_found');
+  if (scope.allowed && !scope.allowed.includes(requestedBranchId)) {
+    throw new ForbiddenError('organizations.branches.outside_your_scope');
   }
-  if (scope.allowed) {
-    return query.andWhere(`${alias}.branchId IN (:...scopeAllowedBranches)`, { scopeAllowedBranches: scope.allowed });
-  }
-  return query;
+  return [requestedBranchId];
 }
 
 /**

@@ -1,6 +1,6 @@
 
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, Index, ManyToOne, JoinColumn } from 'typeorm';
-import { CustomerStatus } from '../../customers/entities/customer.entity';
+import { CustomerStatus } from '@virtex/shared/types';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 

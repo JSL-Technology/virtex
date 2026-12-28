@@ -1,4 +1,5 @@
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsDateString, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 /** Apply a landed cost to received goods (audit 2026-11-07, CMP-21). */
 export class ApplyLandedCostDto {
@@ -17,7 +18,7 @@ export class ApplyLandedCostDto {
   @Min(0.01, { message: 'validation.constraints.min|{"min":0.01}' })
   amount: number;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 

@@ -11,7 +11,7 @@
 >
   <div class="form-body" [formGroup]="form">
     @if (asset(); as doc) {
-      <p class="form-hint" role="status">
+      <p class="section-note" role="status">
         @if (eventType() === 'TRANSFER') {
           {{ 'fixed_assets.events.transfer_from' | translate }}
           @if (doc.branchId) {
@@ -36,11 +36,11 @@
         <label class="field" for="fae-date">
           <span>{{ 'fixed_assets.events.date' | translate }} <span aria-hidden="true">*</span></span>
           <vx-date-field inputId="fae-date" formControlName="date" />
-          <small class="form-hint">{{ 'fixed_assets.events.date_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.events.date_hint' | translate }}</small>
         </label>
 
         @if (eventType() === 'ADDITION') {
-          <label class="doc-check field--wide">
+          <label class="field--wide checkbox-field">
             <input type="checkbox" formControlName="boughtInForeign" />
             {{ 'fixed_assets.form.bought_in_foreign' | translate }}
           </label>
@@ -61,7 +61,7 @@
             <label class="field" for="fae-transaction-rate">
               <span>{{ 'fixed_assets.form.transaction_rate' | translate }}</span>
               <input id="fae-transaction-rate" type="number" min="0.000001" step="any" formControlName="transactionRate" />
-              <small class="form-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
+              <small class="field-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
             </label>
           } @else {
             <label class="field" for="fae-amount">
@@ -72,17 +72,17 @@
           <label class="field" for="fae-extension">
             <span>{{ 'fixed_assets.events.life_extension' | translate }}</span>
             <input id="fae-extension" type="number" min="0" step="1" formControlName="lifeExtensionMonths" />
-            <small class="form-hint">{{ 'fixed_assets.events.life_extension_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.events.life_extension_hint' | translate }}</small>
           </label>
           @if (hasTaxBook()) {
-            <label class="doc-check field--wide">
+            <label class="field--wide checkbox-field">
               <input type="checkbox" formControlName="addToTaxBasis" />
               {{ 'fixed_assets.events.add_to_tax_basis' | translate }}
             </label>
           }
         } @else if (eventType() === 'TRANSFER') {
           <vx-branch-picker class="field" inputId="fae-to-branch" formControlName="toBranchId" [optional]="true" labelKey="fixed_assets.events.transfer_to" />
-          <p class="form-hint field--wide">{{ 'fixed_assets.events.transfer_hint' | translate }}</p>
+          <p class="section-note field--wide">{{ 'fixed_assets.events.transfer_hint' | translate }}</p>
         } @else if (eventType() === 'PARTIAL_DISPOSAL') {
           <label class="field" for="fae-measure">
             <span>{{ 'fixed_assets.events.part_measure' | translate }}</span>
@@ -97,34 +97,33 @@
               <label class="field" for="fae-units">
                 <span>{{ 'fixed_assets.events.part_units' | translate }} <span aria-hidden="true">*</span></span>
                 <input id="fae-units" type="number" min="0.0001" step="any" formControlName="units" />
-                <small class="form-hint">{{ 'fixed_assets.events.part_units_hint' | translate: ({ quantity: quantity() } | vxParams) }}</small>
+                <small class="field-hint">{{ 'fixed_assets.events.part_units_hint' | translate: ({ quantity: quantity() } | vxParams) }}</small>
               </label>
             }
             @case ('cost') {
               <label class="field" for="fae-part-cost">
                 <span>{{ 'fixed_assets.events.part_cost' | translate }} <span aria-hidden="true">*</span></span>
                 <input id="fae-part-cost" type="number" min="0.01" step="0.01" formControlName="costPortion" />
-                <small class="form-hint">{{ 'fixed_assets.events.part_cost_hint' | translate: ({ cost: asset()?.cost ?? 0 } | vxParams) }}</small>
+                <small class="field-hint">{{ 'fixed_assets.events.part_cost_hint' | translate: ({ cost: asset()?.cost ?? 0 } | vxParams) }}</small>
               </label>
             }
             @case ('share') {
               <label class="field" for="fae-part-share">
                 <span>{{ 'fixed_assets.events.part_share' | translate }} <span aria-hidden="true">*</span></span>
                 <input id="fae-part-share" type="number" min="0.000001" max="99.999999" step="any" formControlName="sharePercent" />
-                <small class="form-hint">{{ 'fixed_assets.events.part_share_hint' | translate }}</small>
+                <small class="field-hint">{{ 'fixed_assets.events.part_share_hint' | translate }}</small>
               </label>
             }
           }
           <label class="field" for="fae-proceeds">
             <span>{{ 'fixed_assets.events.part_proceeds' | translate }}</span>
             <input id="fae-proceeds" type="number" min="0" step="0.01" formControlName="proceeds" />
-            <small class="form-hint">{{ 'fixed_assets.dispose.price_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.dispose.price_hint' | translate }}</small>
           </label>
           @if (proceedsGiven()) {
             <label class="field field--wide" for="fae-cash">
               <span>{{ 'fixed_assets.dispose.proceeds_account' | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-cash" formControlName="cashAccountId" [search]="searchProceeds"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-cash" formControlName="cashAccountId" [source]="proceedsAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
@@ -132,36 +131,34 @@
             @if (result.resultChange > 0) {
               <label class="field field--wide" for="fae-gain">
                 <span>{{ 'fixed_assets.dispose.gain_account' | translate }} <span aria-hidden="true">*</span></span>
-                <vx-select inputId="fae-gain" formControlName="gainAccountId" [search]="searchGain"
-                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                <vx-select inputId="fae-gain" formControlName="gainAccountId" [source]="gainAccounts"
                            placeholderKey="fixed_assets.form.select_account" />
               </label>
             } @else if (result.resultChange < 0) {
               <label class="field field--wide" for="fae-loss">
                 <span>{{ 'fixed_assets.dispose.loss_account' | translate }} <span aria-hidden="true">*</span></span>
-                <vx-select inputId="fae-loss" formControlName="lossAccountId" [search]="searchLoss"
-                           [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+                <vx-select inputId="fae-loss" formControlName="lossAccountId" [source]="lossAccounts"
                            placeholderKey="fixed_assets.form.select_account" />
               </label>
             }
           } @else {
-            <p class="form-hint field--wide">{{ 'fixed_assets.events.part_result_hint' | translate }}</p>
+            <p class="section-note field--wide">{{ 'fixed_assets.events.part_result_hint' | translate }}</p>
           }
         } @else if (eventType() === 'REVALUATION') {
           <label class="field" for="fae-fair-value">
             <span>{{ 'fixed_assets.events.fair_value' | translate }} <span aria-hidden="true">*</span></span>
             <input id="fae-fair-value" type="number" min="0" step="0.01" formControlName="fairValue" />
-            <small class="form-hint">{{ 'fixed_assets.events.fair_value_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.events.fair_value_hint' | translate }}</small>
           </label>
           <label class="field" for="fae-residual">
             <span>{{ 'fixed_assets.events.residual' | translate }}</span>
             <input id="fae-residual" type="number" min="0" step="0.01" formControlName="residualValue" />
-            <small class="form-hint">{{ 'fixed_assets.events.revaluation_residual_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.events.revaluation_residual_hint' | translate }}</small>
           </label>
           <label class="field" for="fae-life">
             <span>{{ 'fixed_assets.events.revised_life' | translate }}</span>
             <input id="fae-life" type="number" min="1" max="1200" step="1" formControlName="usefulLifeMonths" />
-            <small class="form-hint">
+            <small class="field-hint">
               {{ 'fixed_assets.events.revised_life_hint' | translate: { life: asset()?.usefulLifeMonths ?? '' } }}
               @if (assessment(); as result) {
                 {{ 'fixed_assets.events.months_elapsed' | translate: { elapsed: result.monthsElapsed } }}
@@ -172,15 +169,14 @@
             <span>{{ 'fixed_assets.events.valuer' | translate }}</span>
             <input id="fae-valuer" type="text" maxlength="200" formControlName="valuer" />
           </label>
-          <label class="doc-check field--wide">
+          <label class="field--wide checkbox-field">
             <input type="checkbox" formControlName="valuerIndependent" />
             {{ 'fixed_assets.events.valuer_independent' | translate }}
           </label>
           @if (counterShown()) {
             <label class="field field--wide" for="fae-counter">
               <span>{{ (assessment()!.resultChange < 0 ? 'fixed_assets.events.revaluation_loss_account' : 'fixed_assets.events.revaluation_income_account') | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-counter" formControlName="counterAccountId" [source]="counterAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           }
@@ -188,31 +184,30 @@
           <label class="field" for="fae-recoverable">
             <span>{{ 'fixed_assets.events.recoverable' | translate }} <span aria-hidden="true">*</span></span>
             <input id="fae-recoverable" type="number" min="0" step="0.01" formControlName="recoverableAmount" />
-            <small class="form-hint">{{ 'fixed_assets.events.recoverable_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.events.recoverable_hint' | translate }}</small>
           </label>
           @if (eventType() === 'IMPAIRMENT') {
             <label class="field" for="fae-residual">
               <span>{{ 'fixed_assets.events.residual' | translate }}</span>
               <input id="fae-residual" type="number" min="0" step="0.01" formControlName="residualValue" />
-              <small class="form-hint">{{ 'fixed_assets.events.residual_hint' | translate }}</small>
+              <small class="field-hint">{{ 'fixed_assets.events.residual_hint' | translate }}</small>
             </label>
           }
           @if (counterShown()) {
             <label class="field field--wide" for="fae-counter">
               <span>{{ (eventType() === 'IMPAIRMENT' ? 'fixed_assets.events.loss_account' : 'fixed_assets.events.income_account') | translate }} <span aria-hidden="true">*</span></span>
-              <vx-select inputId="fae-counter" formControlName="counterAccountId" [search]="searchCounterAccounts"
-                         [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+              <vx-select inputId="fae-counter" formControlName="counterAccountId" [source]="counterAccounts"
                          placeholderKey="fixed_assets.form.select_account" />
             </label>
           } @else if (revalued()) {
-            <p class="form-hint field--wide">{{ 'fixed_assets.events.revalued_allocation_hint' | translate }}</p>
+            <p class="section-note field--wide">{{ 'fixed_assets.events.revalued_allocation_hint' | translate }}</p>
           }
         }
 
         <label class="field field--wide" for="fae-reason">
           <span>{{ 'fixed_assets.events.reason' | translate }} <span aria-hidden="true">*</span></span>
           <textarea id="fae-reason" rows="2" maxlength="500" formControlName="reason"></textarea>
-          <small class="form-hint">{{ 'fixed_assets.events.reason_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.events.reason_hint' | translate }}</small>
         </label>
       </div>
     </section>

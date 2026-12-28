@@ -11,7 +11,7 @@
 >
   <div class="form-body" [formGroup]="form">
     @if (locked()) {
-      <p class="form-hint" role="status">{{ 'fixed_assets.form.locked_hint' | translate }}</p>
+      <p class="section-note" role="status">{{ 'fixed_assets.form.locked_hint' | translate }}</p>
     }
 
     <section class="form-section">
@@ -30,7 +30,7 @@
               <option [ngValue]="category.id">{{ category.code }} · {{ category.name | vxName: category.nameTranslations }}</option>
             }
           </select>
-          <small class="form-hint">{{ (current() ? 'fixed_assets.form.category_reclassify_hint' : 'fixed_assets.form.category_hint') | translate }}</small>
+          <small class="field-hint">{{ (current() ? 'fixed_assets.form.category_reclassify_hint' : 'fixed_assets.form.category_hint') | translate }}</small>
         </label>
         <label class="field field--wide" for="fa-description">
           <span>{{ 'fixed_assets.form.description' | translate }}</span>
@@ -51,7 +51,7 @@
           <span>{{ 'fixed_assets.form.in_service_date' | translate }} *</span>
           <vx-date-field inputId="fa-in-service" formControlName="inServiceDate" />
         </label>
-        <label class="doc-check field--wide">
+        <label class="checkbox-field field--wide">
           <input type="checkbox" formControlName="boughtInForeign" />
           {{ 'fixed_assets.form.bought_in_foreign' | translate }}
         </label>
@@ -72,9 +72,9 @@
           <label class="field" for="fa-transaction-rate">
             <span>{{ 'fixed_assets.form.transaction_rate' | translate }}</span>
             <input id="fa-transaction-rate" type="number" step="any" min="0.000001" formControlName="transactionRate" />
-            <small class="form-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.form.transaction_rate_hint' | translate }}</small>
           </label>
-          <p class="form-hint field--wide" role="status">
+          <p class="section-note field--wide" role="status">
             @if (costPreview(); as preview) {
               {{ 'fixed_assets.form.cost_from_currency' | translate: ({ currency: locale.currency(), cost: preview } | vxParams) }}
             } @else {
@@ -90,7 +90,7 @@
         <label class="field" for="fa-quantity">
           <span>{{ 'fixed_assets.form.quantity' | translate }} *</span>
           <input id="fa-quantity" type="number" step="any" min="0.0001" max="999999999" formControlName="quantity" />
-          <small class="form-hint">{{ 'fixed_assets.form.quantity_hint' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.form.quantity_hint' | translate }}</small>
         </label>
         <label class="field" for="fa-residual">
           <span>{{ 'fixed_assets.form.residual_value' | translate }}</span>
@@ -99,7 +99,7 @@
         <label class="field" for="fa-life">
           <span>{{ 'fixed_assets.form.useful_life' | translate }} *</span>
           <input id="fa-life" type="number" step="1" min="1" max="1200" formControlName="usefulLifeMonths" />
-          <small class="form-hint">{{ 'fixed_assets.form.useful_life_years' | translate: { years: lifeInYears() } }}</small>
+          <small class="field-hint">{{ 'fixed_assets.form.useful_life_years' | translate: { years: lifeInYears() } }}</small>
         </label>
         <label class="field" for="fa-method">
           <span>{{ 'fixed_assets.form.method' | translate }} *</span>
@@ -113,7 +113,7 @@
           <label class="field" for="fa-declining-rate">
             <span>{{ 'fixed_assets.form.declining_rate' | translate }}</span>
             <input id="fa-declining-rate" type="number" step="0.01" min="0.0001" max="100" formControlName="decliningRatePercent" />
-            <small class="form-hint">{{ 'fixed_assets.form.declining_rate_help' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.form.declining_rate_help' | translate }}</small>
           </label>
         }
         <label class="field" for="fa-convention">
@@ -126,10 +126,10 @@
               <option [value]="convention">{{ 'fixed_assets.conventions.' + convention | translate }}</option>
             }
           </select>
-          <small class="form-hint">{{ 'fixed_assets.form.convention_help' | translate }}</small>
+          <small class="field-hint">{{ 'fixed_assets.form.convention_help' | translate }}</small>
         </label>
       </div>
-      <p class="form-hint">{{ 'fixed_assets.form.valuation_hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.form.valuation_hint' | translate }}</p>
     </section>
 
     <section class="form-section">
@@ -137,36 +137,32 @@
       <div class="form-grid">
         <label class="field field--wide" for="fa-asset-account">
           <span>{{ 'fixed_assets.form.asset_account' | translate }} *</span>
-          <vx-select inputId="fa-asset-account" formControlName="assetAccountId" [search]="searchCostAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId" [required]="true"
+          <vx-select inputId="fa-asset-account" formControlName="assetAccountId" [source]="costAccounts" [required]="true"
                      placeholderKey="fixed_assets.form.select_account" />
         </label>
         <label class="field field--wide" for="fa-accumulated-account">
           <span>{{ 'fixed_assets.form.accumulated_account' | translate }} *</span>
-          <vx-select inputId="fa-accumulated-account" formControlName="accumulatedDepreciationAccountId" [search]="searchAccumulatedAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId" [required]="true"
+          <vx-select inputId="fa-accumulated-account" formControlName="accumulatedDepreciationAccountId" [source]="accumulatedAccounts" [required]="true"
                      placeholderKey="fixed_assets.form.select_account" />
         </label>
         <label class="field field--wide" for="fa-expense-account">
           <span>{{ 'fixed_assets.form.expense_account' | translate }}</span>
-          <vx-select inputId="fa-expense-account" formControlName="depreciationExpenseAccountId" [search]="searchExpenseAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fa-expense-account" formControlName="depreciationExpenseAccountId" [source]="expenseAccounts"
                      placeholderKey="fixed_assets.form.company_default" />
         </label>
         <label class="field field--wide" for="fa-impairment-account">
           <span>{{ 'fixed_assets.form.impairment_account' | translate }}</span>
-          <vx-select inputId="fa-impairment-account" formControlName="impairmentAccountId" [search]="searchAccumulatedAccounts"
-                     [resolveWith]="resolveAccount" [displayWith]="accountLabel" [valueWith]="accountId"
+          <vx-select inputId="fa-impairment-account" formControlName="impairmentAccountId" [source]="accumulatedAccounts"
                      placeholderKey="fixed_assets.form.impairment_account_default" />
           @if (impairmentLocked()) {
-            <small class="form-hint">{{ 'fixed_assets.form.impairment_account_locked_hint' | translate }}</small>
+            <small class="field-hint">{{ 'fixed_assets.form.impairment_account_locked_hint' | translate }}</small>
           }
         </label>
       </div>
     </section>
 
     <section class="form-section">
-      <label class="doc-check">
+      <label class="checkbox-field">
         <input type="checkbox" formControlName="migrated" />
         {{ 'fixed_assets.form.migrated' | translate }}
       </label>
@@ -181,32 +177,32 @@
             <input id="fa-opening-through" type="month" formControlName="openingDepreciatedThrough" />
           </label>
         </div>
-        <p class="form-hint">{{ 'fixed_assets.form.migrated_hint' | translate }}</p>
+        <p class="section-note">{{ 'fixed_assets.form.migrated_hint' | translate }}</p>
       }
     </section>
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.capitalization.title' | translate }}</h2>
       @if (current(); as asset) {
-        <p class="form-hint">
+        <p class="section-note">
           {{ 'fixed_assets.capitalization.methods.' + asset.capitalizationMethod | translate }}
           · <a [routerLink]="['/accounting/fixed-assets', asset.id, 'capitalization']">{{ 'fixed_assets.capitalization.change' | translate }}</a>
         </p>
       } @else {
-        <p class="form-hint">{{ 'fixed_assets.capitalization.hint' | translate }}</p>
+        <p class="section-note">{{ 'fixed_assets.capitalization.hint' | translate }}</p>
         <app-capitalization-fields [group]="capitalizationForm" [assetAccountId]="assetAccount()" idPrefix="fa-cap" />
       }
     </section>
 
     <section class="form-section">
       <h2 class="form-section-title">{{ 'fixed_assets.tax_book.title' | translate }}</h2>
-      <label class="doc-check">
+      <label class="checkbox-field">
         <input type="checkbox" formControlName="keepTaxBook" />
         {{ 'fixed_assets.tax_book.keep' | translate }}
       </label>
-      <p class="form-hint">{{ 'fixed_assets.tax_book.hint' | translate }}</p>
+      <p class="section-note">{{ 'fixed_assets.tax_book.hint' | translate }}</p>
       @if (taxBookLocked()) {
-        <p class="form-hint" role="status">{{ 'fixed_assets.tax_book.locked_hint' | translate: { count: current()!.taxBook!.chargedMonths } }}</p>
+        <p class="section-note" role="status">{{ 'fixed_assets.tax_book.locked_hint' | translate: { count: current()!.taxBook!.chargedMonths } }}</p>
       }
       @if (showTaxBook()) {
         <div class="form-grid">
@@ -220,7 +216,7 @@
                 }
               </select>
               @if (taxEntry(); as entry) {
-                <small class="form-hint">{{ entry.legalBasis }}</small>
+                <small class="field-hint">{{ entry.legalBasis }}</small>
               }
             </label>
           } @else {
@@ -267,7 +263,7 @@
           }
         </div>
         @if (catalogue(); as tax) {
-          <p class="form-hint" role="note">{{ tax.caveatKey | translate }}</p>
+          <p class="section-note" role="note">{{ tax.caveatKey | translate }}</p>
         }
       }
     </section>

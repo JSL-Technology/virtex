@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { signal } from '@angular/core';
 
 import { CompanySwitcherComponent } from './company-switcher.component';
 import { AuthService } from '../../../../core/services/auth';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { of } from 'rxjs';
+import { DialogService } from '../../../../core/services/dialog.service';
+import { readMock } from '../../../../../testing/service-mocks';
+import { agreedTo, answering } from '../../../../../testing/consequences';
 import { OrganizationInvitationsService } from '../../../../core/services/organization-invitations.service';
 
 /**
@@ -29,8 +31,9 @@ describe('CompanySwitcherComponent', () => {
   let remember: jest.Mock;
   const activeSlug = signal<string | null>('cliente-a');
   const received = signal<Array<Record<string, unknown>>>([]);
-  let invitations: { received: typeof received; refresh: jest.Mock; accept: jest.Mock; decline: jest.Mock };
+  let invitations: { received: typeof received; read: ReturnType<typeof readMock>; accept: jest.Mock; decline: jest.Mock };
   let reloadSession: jest.Mock;
+  let dialog: ReturnType<typeof answering>;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -38,10 +41,11 @@ describe('CompanySwitcherComponent', () => {
     navigateByUrl = jest.fn().mockResolvedValue(true);
     remember = jest.fn();
     received.set([]);
+    dialog = answering();
     reloadSession = jest.fn(() => of(true));
     invitations = {
       received,
-      refresh: jest.fn(() => of([])),
+      read: readMock(),
       accept: jest.fn(() => of({ messageKey: 'users.invitation_accepted', organizationId: 'org-c' })),
       decline: jest.fn(() => of({ messageKey: 'users.invitation_declined' })),
     };
@@ -57,6 +61,7 @@ describe('CompanySwitcherComponent', () => {
           },
         },
         { provide: OrganizationInvitationsService, useValue: invitations },
+        { provide: DialogService, useValue: dialog },
         {
           provide: ActiveOrganizationService,
           useValue: {
@@ -149,7 +154,7 @@ describe('CompanySwitcherComponent', () => {
     const INVITATION = { id: 'inv-1', organizationId: 'org-c', organizationName: 'Cliente C', roleName: 'Lector' };
 
     it('las pide al servidor al iniciarse', () => {
-      expect(invitations.refresh).toHaveBeenCalled();
+      expect(invitations.read.load).toHaveBeenCalled();
     });
 
     it('aceptar llama al servidor y vuelve a leer la sesión: la lista de empresas nunca se edita en el cliente', () => {
@@ -160,10 +165,11 @@ describe('CompanySwitcherComponent', () => {
       expect(component.answering()).toBeNull();
     });
 
-    it('rechazar no concede nada ni relee la sesión', () => {
+    it('rechazar pregunta nombrando la empresa, y no concede nada ni relee la sesión', async () => {
       received.set([INVITATION]);
-      component.declineInvitation(INVITATION as never, new Event('click'));
-      expect(invitations.decline).toHaveBeenCalledWith('inv-1');
+      await component.declineInvitation(INVITATION as never, new Event('click'));
+      expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ messageParams: { company: 'Cliente C' } }));
+      expect(invitations.decline).toHaveBeenCalledWith('inv-1', agreedTo('decline_invitation'));
       expect(reloadSession).not.toHaveBeenCalled();
     });
   });

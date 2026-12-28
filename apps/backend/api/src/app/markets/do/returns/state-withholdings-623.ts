@@ -1,6 +1,7 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnWithholdingSuffered } from '../../contracts';
 import { isValidDominicanTaxId } from '../identity';
 import { compactDate, digitsOnly, money, round2 } from './formats';
+import { toolCode, toolName } from './tool-text';
 
 /**
  * Formato de envío 623 — Retenciones del Estado.
@@ -117,7 +118,7 @@ const CLOSING: Readonly<Record<number, string>> = { 3: '3103', 6: '3006', 9: '30
 
 /** What the tool calls each way of being paid; it offers no other. */
 const REFERENCE_TYPE: Readonly<Partial<Record<ReturnWithholdingSuffered['method'], string>>> = {
-  TRANSFER: 'Transferencia',
+  BANK_TRANSFER: 'Transferencia',
   CHECK: 'Cheque',
 };
 
@@ -146,16 +147,10 @@ function record623(row: ReturnWithholdingSuffered): string {
 
 /** The transfer or cheque number, as the tool writes it: upper case, at most 19 characters. */
 function referenceOf(row: ReturnWithholdingSuffered): string | null {
-  const reference = unaccented(row.reference ?? '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase();
-  return reference && reference.length <= 19 ? reference : null;
+  return toolCode(row.reference ?? '', 19).toUpperCase() || null;
 }
 
 /** The bank, as the tool writes it: upper case, at most 40 characters. */
 function bankOf(row: ReturnWithholdingSuffered): string | null {
-  const bank = unaccented(row.bankName ?? '').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  return bank ? bank.slice(0, 40).trim() : null;
-}
-
-function unaccented(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return toolName(row.bankName ?? '', 40).toUpperCase() || null;
 }

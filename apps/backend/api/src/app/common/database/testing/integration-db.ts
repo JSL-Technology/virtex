@@ -12,6 +12,13 @@ export const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NA
 /** `describe` when a database is configured, `describe.skip` otherwise (see jest.global-setup). */
 export const describeWithDb: jest.Describe = DB_AVAILABLE ? describe : describe.skip;
 
+/**
+ * Opening the data source builds the metadata of every entity of the application. On a machine busy
+ * with the other suites that alone passes jest's five seconds, and the suite failed in a hook without
+ * having tested anything. A suite that needs longer still says so itself.
+ */
+jest.setTimeout(60_000);
+
 /** A connection to the migrated test database, with every entity of the application loaded. */
 export async function openTestDataSource(): Promise<DataSource> {
   const dataSource = new DataSource({
@@ -55,6 +62,25 @@ export async function createTestOrganization(
     await dataSource.query(`INSERT INTO organizations (id, legal_name, timezone) VALUES ($1, $2, 'America/Santo_Domingo')`, [id, name]);
   }
   return id;
+}
+
+/**
+ * A person who works for the company. Taking «any member there is» instead makes a suite depend on
+ * what the ones before it left in the database, and fail on a freshly migrated one. Delete them with
+ * {@link deleteTestPeople} before the company.
+ */
+export async function createTestMember(dataSource: DataSource, organizationId: string): Promise<string> {
+  const id = await newId(dataSource);
+  await dataSource.query(`INSERT INTO users (id, email, "firstName", "lastName") VALUES ($1, $2, 'QA', 'Miembro')`, [id, `qa-${id}@example.test`]);
+  await dataSource.query(`INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2)`, [id, organizationId]);
+  return id;
+}
+
+/** Removes people a suite created, with what is theirs. */
+export async function deleteTestPeople(dataSource: DataSource | undefined, ...ids: Array<string | undefined>): Promise<void> {
+  const created = ids.filter((id): id is string => Boolean(id));
+  if (!dataSource?.isInitialized || created.length === 0) return;
+  await dataSource.query(`DELETE FROM users WHERE id = ANY($1::uuid[])`, [created]);
 }
 
 /**

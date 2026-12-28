@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { ChecklistPage } from './checklist.page';
 import { environment } from '../../../../../environments/environment';
 
@@ -69,7 +68,10 @@ describe('ChecklistPage', () => {
 
   afterEach(() => {
     // The close assistant on the page asks for its own view; it has its own spec.
-    httpMock.match((request) => request.url.includes('/ai/close-assistant')).forEach((request) => request.flush(null));
+    httpMock
+      .match((request) => request.url.includes('/ai/close-assistant'))
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush(null));
     httpMock.verify();
   });
 

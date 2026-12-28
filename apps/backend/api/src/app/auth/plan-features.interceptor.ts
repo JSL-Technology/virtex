@@ -23,6 +23,10 @@ import { modulesOf } from '../control-plane/catalog/product-definitions';
  * company's billing generation (`EntitlementsPort.features`), so a plan change shows on the next
  * load. A failed lookup offers nothing gated: the API decides every request anyway, and offering a
  * door it would close is the defect this exists to remove.
+ *
+ * It runs after the handler has answered and outside `TenantConnectionInterceptor`: the request's
+ * connection is gone by then. Whatever it reads must reach the database on a connection of its own
+ * (`withTenant`, `dataSource.query`), never through a repository of the request.
  */
 @Injectable()
 export class PlanFeaturesInterceptor implements NestInterceptor {

@@ -1,4 +1,5 @@
 import { BarcodeLookupService } from './barcode-lookup.service';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * A scanned barcode: the tenant's own product first, a public reference only when enabled, and
@@ -12,9 +13,9 @@ describe('BarcodeLookupService', () => {
   });
 
   const build = (enabled: boolean, existing: unknown[] = []) => {
-    const config = { get: (key: string) => (key === 'AI_OPEN_FOOD_FACTS_ENABLED' ? enabled : undefined) };
+    const config = environmentWith({ AI_OPEN_FOOD_FACTS_ENABLED: String(enabled) });
     const catalog = { findLikelyDuplicates: jest.fn().mockResolvedValue(existing) };
-    return { service: new BarcodeLookupService(config as never, catalog as never), catalog };
+    return { service: new BarcodeLookupService(config, catalog as never), catalog };
   };
 
   const offAnswer = (body: unknown, status = 200) =>

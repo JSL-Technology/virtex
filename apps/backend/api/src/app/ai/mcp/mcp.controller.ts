@@ -1,15 +1,16 @@
 import { All, Controller, Headers, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Public } from '../../security/decorators/public.decorator';
 import { SkipCsrf } from '../../security/decorators/skip-csrf.decorator';
 import { McpService } from './mcp.service';
-import { McpOAuthService } from './mcp-oauth.service';
 import { publicOrigin } from './mcp-urls';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { FrontendUrlService } from '../../mail/frontend-url.service';
+import { bearerToken } from '../../common/http/bearer-token';
 
 const REFUSAL_MESSAGE: Record<string, string> = {
   not_a_member: 'This person no longer belongs to the company.',
@@ -28,8 +29,8 @@ const REFUSAL_MESSAGE: Record<string, string> = {
 export class McpController {
   constructor(
     private readonly mcp: McpService,
-    private readonly oauth: McpOAuthService,
-    private readonly config: ConfigService,
+    private readonly links: FrontendUrlService,
+    private readonly config: Environment,
   ) {}
 
   @Public()
@@ -47,7 +48,7 @@ export class McpController {
         .header('allow', 'POST')
         .send({ jsonrpc: '2.0', error: { code: -32000, message: `${request.method} is not supported; POST JSON-RPC.` }, id: null });
     }
-    const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1] ?? '';
+    const token = bearerToken(authorization) ?? '';
     const principal = await this.mcp.principal(token);
     if (principal === 'invalid_token') {
       const metadata = `${publicOrigin(this.config, request)}/.well-known/oauth-protected-resource`;
@@ -59,7 +60,7 @@ export class McpController {
     if (typeof principal === 'string') {
       return reply.status(403).send({ jsonrpc: '2.0', error: { code: -32001, message: REFUSAL_MESSAGE[principal] }, id: null });
     }
-    const server = this.mcp.server(principal, (id) => `${this.oauth.frontendUrl()}/ai/proposals/${id}`);
+    const server = this.mcp.server(principal, (id) => this.links.aiProposal(id));
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     reply.hijack();
     reply.raw.on('close', () => {

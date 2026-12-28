@@ -9,7 +9,7 @@
         <div class="tp__check-body">
           <span>{{ check.messageKey | translate: paramsOf(check) }}</span>
           @if (check.remedy) {
-            <a class="tp__remedy" [routerLink]="check.remedy.route" (click)="cancelled.emit()">
+            <a class="tp__remedy" [appOpens]="check.remedy.destination" (followed)="cancelled.emit()">
               {{ check.remedy.labelKey | translate }}
             </a>
           }
@@ -73,16 +73,16 @@
 
     @for (seq of sequences(); track seq.value) {
       <div class="tp__row">
-        <span class="tp__row-label">{{ seq.titleKey | translate }}</span>
+        <span>{{ seq.titleKey | translate }}</span>
         <span class="tp__row-value">{{ seq.value }}</span>
       </div>
     }
 
     @for (movement of stock(); track movement.titleKey) {
       <div class="tp__row">
-        <span class="tp__row-label">{{ movement.titleKey | translate }}</span>
+        <span>{{ movement.titleKey | translate }}</span>
         <span class="tp__row-value">
-          {{ 'transition.line_count' | vxPluralKey: movement.movements.length | translate: { count: movement.movements.length } }}
+          {{ 'transition.line_count' | translate: { count: movement.movements.length } }}
         </span>
       </div>
     }
@@ -90,14 +90,15 @@
 
   <!-- Actions -------------------------------------------------------------- -->
   <footer class="tp__actions">
-    <button type="button" class="btn-secondary" (click)="cancelled.emit()">
+    <button type="button" class="secondary-button" (click)="cancelled.emit()">
       {{ 'common.cancel' | translate }}
     </button>
     <button
       type="button"
-      class="btn-primary"
+      class="primary-button"
       [disabled]="!preview().canExecute || busy()"
-      (click)="confirmed.emit()"
+      [vxConsent]="action()"
+      (given)="confirmed.emit($event)"
     >
       {{ confirmLabelKey() | translate }}
     </button>

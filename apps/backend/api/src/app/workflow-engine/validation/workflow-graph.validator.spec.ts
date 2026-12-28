@@ -1,4 +1,5 @@
-import { WorkflowGraph, WorkflowNodeType, WorkflowTrigger } from '../contracts/workflow-graph';
+import { WorkflowNodeType, WorkflowVariable } from '@virtex/shared/types';
+import { WorkflowGraph, WorkflowTrigger } from '../contracts/workflow-graph';
 import { WorkflowValidationContext, semanticIssues, structuralIssues } from './workflow-graph.validator';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -184,7 +185,7 @@ describe('workflow graph validation', () => {
       // A manual start: the container is all there is, so «totl» can never hold a value.
       expect(codes(semanticIssues(graph, MANUAL, ctx))).toEqual(['variable_undeclared']);
       // A catalogued event declares its payload: «total» exists, «totl» does not.
-      const withEvents: WorkflowValidationContext = { ...ctx, eventFields: (event) => (event === 'invoice.issued' ? ['total'] : undefined) };
+      const withEvents: WorkflowValidationContext = { ...ctx, eventFields: (event) => (event === 'invoice.issued' ? [{ name: 'total', type: 'amount' }] : undefined) };
       const onEvent: WorkflowTrigger = { mode: 'event', event: 'invoice.issued' };
       expect(codes(semanticIssues(graph, onEvent, withEvents))).toEqual(['variable_undeclared']);
       graph.edges[1].condition = { var: 'total', op: 'gt', value: 1 };
@@ -200,6 +201,48 @@ describe('workflow graph validation', () => {
       graph.edges.push({ id: 'a2', from: 'set', to: 'c' });
       const writes: WorkflowValidationContext = { ...ctx, actionWrites: (key) => (key === 'log' ? ['anything'] : []) };
       expect(codes(semanticIssues(graph, MANUAL, writes))).toEqual([]);
+    });
+
+    describe('the money of a process (SD-06)', () => {
+      const onInvoice: WorkflowTrigger = { mode: 'event', event: 'invoice.issued' };
+      const withEvents: WorkflowValidationContext = {
+        ...ctx,
+        eventFields: (event) =>
+          event === 'invoice.issued'
+            ? [{ name: 'total', type: 'amount', currencyVariable: 'currencyCode', decisionAmount: true }, { name: 'currencyCode', type: 'currency' }]
+            : undefined,
+      };
+      const withData = (...variables: WorkflowVariable[]): WorkflowGraph => ({ ...approvalGraph(), variables });
+      const moneyIssues = (graph: WorkflowGraph, trigger = MANUAL) =>
+        semanticIssues(graph, trigger, withEvents).map(({ code, severity }) => `${severity} ${code}`).filter((issue) => issue.includes('amount'));
+
+      it('is stated in a currency the process has', () => {
+        const cost: WorkflowVariable = { name: 'costo', type: 'amount', currencyVariable: 'moneda', decisionAmount: true };
+        expect(moneyIssues(withData(cost, { name: 'moneda', type: 'currency' }))).toEqual([]);
+        expect(moneyIssues(withData(cost, { name: 'moneda', type: 'string' }))).toEqual(['error amount_currency_unknown']);
+        // Its event brings it, or may bring it.
+        const fromEvent = { ...cost, currencyVariable: 'currencyCode' };
+        expect(moneyIssues(withData(fromEvent), onInvoice)).toEqual([]);
+        expect(moneyIssues(withData(fromEvent), { mode: 'event', event: 'custom.sync' })).toEqual(['warning amount_currency_unknown']);
+      });
+
+      it('has one amount that is approved, and says when nobody pointed at it', () => {
+        const [cost, advance]: WorkflowVariable[] = [{ name: 'costo', type: 'amount' }, { name: 'anticipo', type: 'amount' }];
+        expect(moneyIssues(withData(cost, advance))).toEqual(['warning decision_amount_missing']);
+        expect(moneyIssues(withData({ ...cost, decisionAmount: true }, advance))).toEqual([]);
+        expect(moneyIssues(withData({ ...cost, decisionAmount: true }, { ...advance, decisionAmount: true }))).toEqual(['error decision_amount_repeated']);
+        // A document already has one: what it comes to.
+        expect(moneyIssues(withData(cost), onInvoice)).toEqual([]);
+        expect(moneyIssues(withData({ name: 'dias', type: 'number' }))).toEqual([]);
+      });
+
+      it('is only what is declared as money, among the data of the process', () => {
+        expect(codes(structuralIssues(withData({ name: 'totalDias', type: 'number', decisionAmount: true })))).toEqual(['variables_malformed']);
+        expect(codes(structuralIssues(withData({ name: 'totalDias', type: 'number', currencyVariable: 'moneda' })))).toEqual(['variables_malformed']);
+        const asked = approvalGraph();
+        asked.nodes[1].config = { ...asked.nodes[1].config, form: [{ name: 'autorizado', type: 'amount', decisionAmount: true }] };
+        expect(codes(structuralIssues(asked))).toEqual(['form_invalid']);
+      });
     });
 
     it('never hides the other problems behind a malformed variable (QA M-02)', () => {

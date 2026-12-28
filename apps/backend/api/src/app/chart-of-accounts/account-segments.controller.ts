@@ -1,7 +1,6 @@
 
 import { Controller, Get, Post, Body } from '@nestjs/common';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { AccountSegmentsService } from './account-segments.service';
 import { ConfigureAccountSegmentsDto } from './dto/account-segment-definition.dto';
 import { AuthenticatedUser } from '../security/principal';

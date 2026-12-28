@@ -14,7 +14,7 @@
 // =============================================================================
 @use '../../../../../assets/styles/design-system' as ds;
 
-.form-field {
+.auth-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -105,7 +105,7 @@
 // ── Error ────────────────────────────────────────────────────────────────────
 //  El mensaje ENTRA con la altura, no aparece de golpe: así el resto del
 //  formulario no salta bajo el cursor mientras se escribe.
-.error-message {
+.auth-field__error {
   @include ds.field-error;
   animation: vx-rise var(--duration-fast) var(--ease-decelerate) both;
 
@@ -116,6 +116,6 @@
   }
 }
 
-.form-field.error-state .input-label {
+.auth-field--error .input-label {
   color: var(--error-text);
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import type { ContributionBucket } from '@virtex/shared/types';
 import { toIsoDate } from '../../common/dates';
 import { StatutoryContribution } from '../entities/statutory-contribution.entity';
 import { IncomeTaxBracket } from '../entities/income-tax-bracket.entity';
@@ -51,7 +52,7 @@ export class PayrollParametersAdminService {
    * 2026-11-07, JUR-01: the screen listed AFP/SFS/SRL/INFOTEP for every country). Empty for a
    * country whose payroll rules are not modelled.
    */
-  listConcepts(countryCode: string): Array<{ code: string; labelKey: string; bucket: string }> {
+  listConcepts(countryCode: string): Array<{ code: string; labelKey: string; bucket: ContributionBucket }> {
     const country = countryCode.toUpperCase();
     if (!computesPayroll(country)) return [];
     return (payrollEngineFor(country)?.contributionConcepts ?? []).map(({ code, labelKey, bucket }) => ({

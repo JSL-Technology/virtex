@@ -64,9 +64,8 @@
   min-width: 0;
 }
 
-// The shortcut sits at the far right, a touch dimmer than the label.
+// The shortcut sits at the far right.
 .dv-ctx-item__kbd {
   margin-left: var(--space-6);
   flex-shrink: 0;
-  opacity: 0.9;
 }

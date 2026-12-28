@@ -7,15 +7,12 @@
 <app-offline-banner></app-offline-banner>
 <router-outlet />
 
-@if (loaderService.isLoading('global')()) {
-  <!-- <app-loader [overlay]="true"></app-loader> -->
-}
-
 <app-geo-mismatch-modal></app-geo-mismatch-modal>
 
 <app-idle-warning></app-idle-warning>
 
-<app-toast-container></app-toast-container>
+<!-- Alive above any dialog: a failed save is announced here while the dialog is still open. -->
+<app-toast-container data-above-modals></app-toast-container>
 
 <!-- Host único del menú contextual (clic derecho). Abre en las coordenadas del cursor. -->
 <vx-context-menu />

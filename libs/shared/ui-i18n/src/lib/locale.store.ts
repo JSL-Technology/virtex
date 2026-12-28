@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, PLATFORM_ID } from '@angular/core';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { calendarDateIn, setTenantTimeZone } from './calendar-date-in';
+import { isValidTimeZone, zonedDate } from '@virtex/shared/formats';
+import { browserTimeZone, setTenantTimeZone } from './tenant-today';
 import {
   DEFAULT_LANGUAGE,
   LANGUAGE_DIRECTION,
@@ -111,7 +112,10 @@ export class LocaleStore {
    * accounting date is shown anyway.
    */
   readonly timezone = computed<string>(
-    () => this._tenantContext()?.timezone ?? this.browserTimezone(),
+    () => {
+      const zone = this._tenantContext()?.timezone;
+      return zone && isValidTimeZone(zone) ? zone : browserTimeZone();
+    },
   );
 
   /**
@@ -124,7 +128,7 @@ export class LocaleStore {
    * here instead.
    */
   today(at: Date = new Date()): string {
-    return calendarDateIn(this.timezone(), at);
+    return zonedDate(this.timezone(), at);
   }
 
   /** The tenant's functional currency, used for amounts that carry no code of their own. */
@@ -303,14 +307,6 @@ export class LocaleStore {
     // `languages` is the ordered preference list; `language` is only the first of it. Reading
     // both means a browser set to [fr, en, es] resolves to English rather than to the default.
     return navigatorRef.languages?.length ? navigatorRef.languages : [navigatorRef.language];
-  }
-
-  private browserTimezone(): string {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    } catch {
-      return 'UTC';
-    }
   }
 
   /**

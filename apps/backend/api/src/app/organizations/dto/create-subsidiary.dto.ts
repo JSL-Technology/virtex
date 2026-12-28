@@ -1,5 +1,5 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsString, IsNotEmpty, IsNumber, IsOptional, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsCountryCode, IsIsoDate } from '../../common/validators/formats';
 
 export class CreateSubsidiaryDto {
   @IsString()
@@ -12,8 +12,7 @@ export class CreateSubsidiaryDto {
   taxId: string;
 
   /** ISO 3166-1 alpha-2: the subsidiary's jurisdiction decides its fiscal rules (QA A-16). */
-  @IsString()
-  @Matches(/^[A-Za-z]{2}$/, { message: 'organizations.subsidiary_country_code' })
+  @IsCountryCode()
   country: string;
 
   @IsNumber()

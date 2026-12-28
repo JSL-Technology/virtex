@@ -10,8 +10,10 @@ locals {
 
   tasks = {
     api = {
-      image = var.images.api, cpu = var.api.cpu, memory = var.api.memory, role = local.foundation.api_role_arn
-      port  = 3000, environment = local.api_environment, secrets = local.api_secrets
+      image = var.images.api, role = local.foundation.api_role_arn
+      # With the antivirus, which judges what people send to this replica.
+      cpu  = var.api.cpu + var.antivirus.cpu, memory = var.api.memory + var.antivirus.memory
+      port = 3000, environment = local.api_environment, secrets = local.api_secrets
       # Whether the process answers, not its database: restarting it because the database blinked would
       # turn an outage of one into an outage of both.
       health = ["CMD", "node", "-e", "fetch('${local.api_origin}/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -29,6 +31,26 @@ locals {
       image = var.images.api-migrate, cpu = 1024, memory = 4096, role = local.foundation.no_access_role_arn
       port  = null, environment = local.migrate_environment, secrets = local.migrate_secrets, health = null
     }
+  }
+}
+
+locals {
+  # Judges every file people send, beside each replica of the API (docs/DEPLOYMENT.md §4d): there are as
+  # many as replicas, and no file goes out to the network to be judged. Without it the API serves and
+  # refuses files, so one that ends is started again and takes nobody with it.
+  antivirus = {
+    name                   = "antivirus"
+    image                  = var.images.antivirus
+    essential              = false
+    restartPolicy          = { enabled = true, restartAttemptPeriod = 60 }
+    readonlyRootFilesystem = true
+    # Its own limit: a file made to take all the memory ends this container and not the API.
+    cpu              = var.antivirus.cpu
+    memory           = var.antivirus.memory
+    environment      = []
+    mountPoints      = [{ sourceVolume = "signatures", containerPath = "/var/lib/clamav" }, { sourceVolume = "antivirus-tmp", containerPath = "/tmp" }]
+    healthCheck      = { command = ["CMD-SHELL", "echo PING | nc 127.0.0.1 3310 | grep -q PONG"], interval = 30, timeout = 10, retries = 3, startPeriod = 300 }
+    logConfiguration = local.logs["api"]
   }
 }
 
@@ -64,10 +86,13 @@ resource "aws_ecs_task_definition" "this" {
     cpu_architecture        = "X86_64"
   }
 
-  # The only place a container may write. Its image declares it as a volume, which is what gives it to
-  # a user that is not root.
-  volume {
-    name = "tmp"
+  # The only places a container may write. Its image declares them as volumes, which is what gives them
+  # to a user that is not root.
+  dynamic "volume" {
+    for_each = each.key == "api" ? ["tmp", "antivirus-tmp", "signatures"] : ["tmp"]
+    content {
+      name = volume.value
+    }
   }
 
   container_definitions = jsonencode(concat([{
@@ -87,7 +112,9 @@ resource "aws_ecs_task_definition" "this" {
     mountPoints      = each.key == "migrate" ? [] : [{ sourceVolume = "tmp", containerPath = "/tmp" }]
     healthCheck      = each.value.health == null ? null : { command = each.value.health, interval = 30, timeout = 5, retries = 3, startPeriod = 90 }
     logConfiguration = local.logs[each.key]
-  }], each.key == "api" ? [local.collector] : []))
+    # The one named here ends after this one: a file sent while the task is leaving is still judged.
+    dependsOn = each.key == "api" ? [{ containerName = local.antivirus.name, condition = "START" }] : []
+  }], [for beside in [local.collector, local.antivirus] : beside if each.key == "api"]))
 
   lifecycle {
     precondition {

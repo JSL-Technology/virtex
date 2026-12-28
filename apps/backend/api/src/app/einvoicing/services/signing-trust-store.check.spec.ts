@@ -1,5 +1,6 @@
 import * as forge from 'node-forge';
-import { blockingProblems, inspectTrustStores, requiredStores, SigningTrustStoreCheck } from './signing-trust-store.check';
+import { blockingProblems, inspectTrustStores, SigningTrustStoreCheck } from './signing-trust-store.check';
+import { environmentWith, type Variables } from '../../config/testing/environment';
 
 /** The signing trust stores at boot (audit 2026-12-12, N-05). */
 describe('signing trust store check', () => {
@@ -26,10 +27,11 @@ describe('signing trust store check', () => {
   };
 
   it('requires DO in production unless the deployment says otherwise, and nothing elsewhere', () => {
-    expect(requiredStores(undefined, true)).toEqual(['DO']);
-    expect(requiredStores(undefined, false)).toEqual([]);
-    expect(requiredStores('none', true)).toEqual([]);
-    expect(requiredStores('do, mx', true)).toEqual(['DO', 'MX']);
+    const required = (variables: Variables) => environmentWith(variables).get('SIGNING_TRUST_STORES_REQUIRED');
+    expect(required({ NODE_ENV: 'production' })).toEqual(['DO']);
+    expect(required({})).toEqual([]);
+    expect(required({ NODE_ENV: 'production', SIGNING_TRUST_STORES_REQUIRED: 'none' })).toEqual([]);
+    expect(required({ NODE_ENV: 'production', SIGNING_TRUST_STORES_REQUIRED: 'do, mx' })).toEqual(['DO', 'MX']);
   });
 
   it('reports what each store holds and its nearest expiry', () => {
@@ -76,21 +78,12 @@ describe('signing trust store check', () => {
   });
 
   it('refuses to start a real deployment without the store, and only logs in development', () => {
-    const original = process.env['NODE_ENV'];
-    const check = (nodeEnv: string | undefined, env: Record<string, string> = {}) => {
-      if (nodeEnv === undefined) delete process.env['NODE_ENV'];
-      else process.env['NODE_ENV'] = nodeEnv;
-      return () => new SigningTrustStoreCheck({ get: (key: string) => env[key] } as never).onApplicationBootstrap();
-    };
-    try {
-      expect(check('production')).toThrow(/Signing trust store missing or unusable for DO \(not_configured\)/);
-      // Staging, or a NODE_ENV nobody set, is a real deployment: it signs too.
-      expect(check('staging')).toThrow(/not_configured/);
-      expect(check(undefined)).toThrow(/not_configured/);
-      expect(check('production', { SIGNING_TRUST_STORES_REQUIRED: 'none' })).not.toThrow();
-      expect(check('development')).not.toThrow();
-    } finally {
-      process.env['NODE_ENV'] = original;
-    }
+    const check = (variables: Variables) => () => new SigningTrustStoreCheck(environmentWith(variables)).onApplicationBootstrap();
+    expect(check({ NODE_ENV: 'production' })).toThrow(/Signing trust store missing or unusable for DO \(not_configured\)/);
+    // Staging, or a NODE_ENV nobody set, is a real deployment: it signs too.
+    expect(check({ NODE_ENV: 'staging' })).toThrow(/not_configured/);
+    expect(check({ NODE_ENV: undefined })).toThrow(/not_configured/);
+    expect(check({ NODE_ENV: 'production', SIGNING_TRUST_STORES_REQUIRED: 'none' })).not.toThrow();
+    expect(check({ NODE_ENV: 'development' })).not.toThrow();
   });
 });

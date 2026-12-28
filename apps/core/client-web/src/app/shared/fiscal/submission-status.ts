@@ -1,4 +1,4 @@
-import type { FiscalSubmissionStatus } from '../../core/services/einvoicing';
+import type { FiscalSubmissionStatusValue } from '@virtex/shared/types';
 import type { VxTone } from '../components/badge';
 
 /**
@@ -7,7 +7,7 @@ import type { VxTone } from '../components/badge';
  * One table for every screen that shows it — an invoice, a purchase the company documented itself,
  * their lists — so the same status never reads as a problem on one screen and as a detail on another.
  */
-export function submissionTone(status: FiscalSubmissionStatus): VxTone {
+export function submissionTone(status: FiscalSubmissionStatusValue): VxTone {
   switch (status) {
     case 'ACCEPTED':
       return 'ok';
@@ -27,6 +27,6 @@ export function submissionTone(status: FiscalSubmissionStatus): VxTone {
 }
 
 /** The authority settled it: nothing more is waited for. */
-export function isSettled(status: FiscalSubmissionStatus): boolean {
+export function isSettled(status: FiscalSubmissionStatusValue): boolean {
   return status === 'ACCEPTED' || status === 'ACCEPTED_WITH_OBSERVATIONS' || status === 'REJECTED' || status === 'WITHDRAWN';
 }

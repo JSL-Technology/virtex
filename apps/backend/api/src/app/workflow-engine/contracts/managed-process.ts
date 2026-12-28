@@ -10,9 +10,7 @@ export { WorkflowEngineService, whyCannotAct } from '../workflow-engine.service'
 export type { TaskActor } from '../workflow-engine.service';
 export { WorkflowDefinitionsService } from '../workflow-definitions.service';
 export type { ManagedDefinitionSpec } from '../workflow-definitions.service';
-export { WorkflowInstanceStatus } from '../entities/workflow-instance.entity';
 export type { WorkflowInstance } from '../entities/workflow-instance.entity';
 export type { WorkflowTask } from '../entities/workflow-task.entity';
-export { WorkflowNodeType } from './workflow-graph';
 export type { WorkflowGraph, WorkflowGraphEdge, WorkflowGraphNode, WorkflowPredicate } from './workflow-graph';
 export { evaluatePredicate } from './workflow-predicate';

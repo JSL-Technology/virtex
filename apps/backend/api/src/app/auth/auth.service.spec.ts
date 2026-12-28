@@ -9,13 +9,12 @@ import { Organization } from '../organizations/entities/organization.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
 import { VerificationCode } from './entities/verification-code.entity';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { MailService } from '../mail/mail.service';
 import { AuditTrailService } from '../audit/audit.service';
 import { UserCacheService } from './modules/user-cache.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { CryptoUtil } from '../shared/utils/crypto.util';
+import { SealedValues } from '../common/security/sealed-values';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { RegistrationService } from './services/registration.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
@@ -34,6 +33,8 @@ import { TwoFactorAuthService } from './services/two-factor-auth.service';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { AtomicCacheService } from '../cache/atomic-cache.service';
 import { MfaPolicyPort } from './ports/mfa-policy.port';
+import { Environment } from '../config/environment';
+import { environmentWith } from '../config/testing/environment';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -106,13 +107,13 @@ describe('AuthService', () => {
         // AuthService caches the pending-2FA session in CACHE_MANAGER.
         { provide: CACHE_MANAGER, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
-        { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
+        { provide: Environment, useValue: environmentWith() },
         { provide: DataSource, useValue: mockDataSource },
         { provide: MailService, useValue: { sendDuplicateRegistrationEmail: jest.fn() } },
         { provide: AuditTrailService, useValue: { record: jest.fn() } },
         { provide: UserCacheService, useValue: mockUserCacheService },
-        { provide: EventEmitter2, useValue: { emitAsync: jest.fn() } },
-        { provide: CryptoUtil, useValue: { decrypt: jest.fn(), encrypt: jest.fn() } },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: SealedValues, useValue: { open: jest.fn(), seal: jest.fn() } },
         { provide: OrganizationsService, useValue: { create: jest.fn() } },
         { provide: RegistrationService, useValue: mockRegistrationService },
         { provide: GeoService, useValue: mockGeoService },
@@ -141,7 +142,6 @@ describe('AuthService', () => {
         {
           provide: SecurityAnalysisService,
           useValue: {
-            checkImpossibleTravel: jest.fn(),
             validateTwoFactorCode: jest.fn(),
           },
         },

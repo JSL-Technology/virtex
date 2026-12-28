@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import { IsObject, IsOptional, IsString } from 'class-validator';
+import { IsObject, IsOptional } from 'class-validator';
+import { IsCurrencyCode } from '../common/validators/formats';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { AuthenticatedUser } from '../security/principal';
@@ -19,7 +20,7 @@ export class UpdateSettingsSectionDto {
   fields?: Record<string, unknown>;
 
   @IsOptional()
-  @IsString()
+  @IsCurrencyCode()
   baseCurrency?: string;
 }
 

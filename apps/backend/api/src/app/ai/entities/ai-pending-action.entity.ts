@@ -1,8 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { CopilotProposalChannel, CopilotProposalStatus } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AiConversation } from './ai-conversation.entity';
-
-export type AiPendingActionStatus = 'PROPOSED' | 'COMMITTING' | 'CONFIRMED' | 'REJECTED' | 'FAILED' | 'EXPIRED';
 
 /**
  * A document the copilot proposed to create. Nothing reaches the business tables until the person
@@ -53,10 +52,10 @@ export class AiPendingAction {
 
   /** Where the draft was proposed: in the assistant, or by an external agent over MCP. */
   @Column({ type: 'varchar', length: 16, default: 'COPILOT' })
-  channel: 'COPILOT' | 'MCP';
+  channel: CopilotProposalChannel;
 
   @Column({ type: 'varchar', length: 16, default: 'PROPOSED' })
-  status: AiPendingActionStatus;
+  status: CopilotProposalStatus;
 
   @Column({ type: 'jsonb', nullable: true })
   result: Record<string, unknown> | null;

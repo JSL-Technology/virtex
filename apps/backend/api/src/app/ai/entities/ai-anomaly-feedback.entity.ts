@@ -1,8 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { AnomalyVerdict } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { AiAnomaly } from './ai-anomaly.entity';
-
-export type AiAnomalyVerdict = 'USEFUL' | 'FALSE_POSITIVE';
 
 /**
  * What a person said about an anomaly.
@@ -34,7 +33,7 @@ export class AiAnomalyFeedback {
   userId: string;
 
   @Column({ type: 'varchar', length: 16 })
-  verdict: AiAnomalyVerdict;
+  verdict: AnomalyVerdict;
 
   @Column({ type: 'text', nullable: true })
   comment: string | null;

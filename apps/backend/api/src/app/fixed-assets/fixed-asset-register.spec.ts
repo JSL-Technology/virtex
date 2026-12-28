@@ -211,7 +211,7 @@ describeWithDb('fixed-asset register', () => {
       messageKey: 'fixed_assets.in_service_before_acquisition',
     });
     await expect(register({ assetAccountId: '00000000-0000-4000-8000-0000000000aa' })).rejects.toMatchObject({
-      messageKey: 'fixed_assets.account_not_found',
+      messageKey: 'chart_of_accounts.choice.not_found',
     });
   });
 

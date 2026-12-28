@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { DecryptCommand, GenerateDataKeyCommand, KMSClient } from '@aws-sdk/client-kms';
 
 /**
@@ -26,7 +26,7 @@ const ENCRYPTION_CONTEXT = { purpose: 'signing-material-at-rest' } as const;
 export class AwsKmsSigningDataKeys implements SigningDataKeys {
   private client: KMSClient | null = null;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Environment) {}
 
   async generate(keyArn: string): Promise<{ plaintext: Buffer; wrapped: Buffer }> {
     const answer = await this.kms().send(
@@ -52,7 +52,7 @@ export class AwsKmsSigningDataKeys implements SigningDataKeys {
    */
   private kms(): KMSClient {
     if (!this.client) {
-      const region = this.config.get<string>('SIGNING_CERT_KMS_REGION') ?? this.config.get<string>('AWS_REGION');
+      const region = this.config.get('SIGNING_CERT_KMS_REGION') ?? this.config.get('AWS_REGION');
       this.client = new KMSClient(region ? { region } : {});
     }
     return this.client;

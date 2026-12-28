@@ -2,19 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CommonModule } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
 import { LucideAngularModule, Plus, Pencil, Trash2 } from 'lucide-angular';
-import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { ConceptCalculationValue, ConceptType, ConceptTypeValue } from '@virtex/shared/types';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
-import { DialogService } from '../../../core/services/dialog.service';
-import {
-  ConceptCalculation,
-  ConceptType,
-  PayrollConcept,
-  PayrollService,
-} from '../../../core/api/payroll.service';
-import { CanOpenDirective } from '../../../core/modules/can-open.directive';
+import { PayrollConcept, PayrollService } from '../../../core/api/payroll.service';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
+import { EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
+import { injectScreenAccess } from '../../../core/modules/screen-access';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * The concept catalogue: every line that can appear on a payslip.
@@ -31,26 +28,26 @@ import { VX_SORT, sortable } from '../../../shared/components/sort';
 @Component({
   selector: 'app-payroll-concepts-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
+  imports: [EditOnlyDirective, ...VX_SORT, CommonModule, LucideAngularModule, TranslateModule, ...FORMAT_PIPES, ListShellComponent],
   templateUrl: './concepts.page.html',
   styleUrls: ['./concepts.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PayrollConceptsPage {
+  protected readonly access = injectScreenAccess();
   private readonly translate = inject(TranslateService);
   /** Sortable by its headers (QA B-01). */
   readonly table = sortable(() => this.concepts(), { type: (concept) => this.translate.instant('payroll.concepts.type_label.' + concept.type), calculation: (concept) => this.translate.instant('payroll.concepts.calc_label.' + concept.calculation) });
   private readonly payroll = inject(PayrollService);
   private readonly notifications = inject(NotificationService);
-  private readonly dialog = inject(DialogService);
+  private readonly consequences = inject(ConsequencesService);
 
   protected readonly AddIcon = Plus;
   protected readonly EditIcon = Pencil;
   protected readonly DeleteIcon = Trash2;
 
-  readonly concepts = signal<PayrollConcept[]>([]);
-  readonly loading = signal(true);
-  readonly failed = signal(false);
+  protected readonly conceptsRead = refreshable(() => this.payroll.listConcepts(this.includeInactive()));
+  readonly concepts = computed<PayrollConcept[]>(() => this.conceptsRead.value() ?? []);
   readonly busy = signal(false);
   readonly includeInactive = signal(false);
 
@@ -60,13 +57,13 @@ export class PayrollConceptsPage {
   /** The draft being written, whether new or an edit. */
   readonly draft = signal<Partial<PayrollConcept>>(blank());
 
-  readonly isEmpty = computed(() => !this.loading() && this.concepts().length === 0);
+  readonly isEmpty = computed(() => !this.conceptsRead.loading() && this.concepts().length === 0);
 
-  readonly types: ConceptType[] = ['EARNING', 'DEDUCTION', 'EMPLOYER_CONTRIBUTION'];
-  readonly calculations: ConceptCalculation[] = ['FIXED', 'PERCENTAGE', 'HOURLY'];
+  readonly types: ConceptTypeValue[] = Object.values(ConceptType);
+  readonly calculations: ConceptCalculationValue[] = ['FIXED', 'PERCENTAGE', 'HOURLY'];
 
   constructor() {
-    this.reload();
+    this.conceptsRead.load();
   }
 
   startCreate(): void {
@@ -123,7 +120,7 @@ export class PayrollConceptsPage {
         this.busy.set(false);
         this.creating.set(false);
         this.editing.set(null);
-        this.reload();
+        this.conceptsRead.load();
       },
       error: (error: unknown) => this.fail(error),
     });
@@ -135,37 +132,19 @@ export class PayrollConceptsPage {
   }
 
   async remove(concept: PayrollConcept): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'dialog.delete_payroll_concept.title',
-      message: 'dialog.delete_payroll_concept.message',
-      messageParams: { name: concept.name },
-      confirmText: 'common.delete',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
+    const consent = await this.consequences.ask('delete_payroll_concept', { name: concept.name });
+    if (!consent) return;
 
     this.busy.set(true);
-    this.payroll.removeConcept(concept.id).subscribe({
-      next: () => { this.busy.set(false); this.reload(); },
+    this.payroll.removeConcept(concept.id, consent).subscribe({
+      next: () => { this.busy.set(false); this.conceptsRead.load(); },
       error: (error: unknown) => this.fail(error),
     });
   }
 
   toggleInactive(value: boolean): void {
     this.includeInactive.set(value);
-    this.reload();
-  }
-
-  private reload(): void {
-    this.loading.set(true);
-    this.payroll
-      .listConcepts(this.includeInactive())
-      .pipe(catchError(() => of(null)))
-      .subscribe((rows) => {
-        this.concepts.set(rows ?? []);
-        this.loading.set(false);
-        this.failed.set(rows === null);
-      });
+    this.conceptsRead.load();
   }
 
   /** The server's own reason: a concept already paid in a payroll says to deactivate it instead. */

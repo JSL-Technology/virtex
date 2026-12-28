@@ -1,6 +1,8 @@
+import { DOMINICAN_TAX_ROWS } from '../../../localization/contracts/statutory-tax-rates.testing';
 import { EntityManager } from 'typeorm';
-import { Invoice, InvoiceType, PaymentMethod } from '../../../invoices/entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from '../../../invoices/entities/invoice-line-item.entity';
+import { InvoiceType, TaxTreatment } from '@virtex/shared/types';
+import { Invoice } from '../../../invoices/entities/invoice.entity';
+import { InvoiceLineItem } from '../../../invoices/entities/invoice-line-item.entity';
 import { computeDocument } from '../../../invoices/sales-tax.engine';
 import { DgiiRegimeAdapter } from './dgii.adapter';
 import { EcfXmlBuilderService } from './ecf-xml-builder.service';
@@ -38,11 +40,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
       return null;
     }),
-    query: jest.fn(async () => [
-      { rate: '18.00', in_force: true },
-      { rate: '16.00', in_force: true },
-      { rate: '0.00', in_force: true },
-    ]),
+    query: jest.fn(async () => DOMINICAN_TAX_ROWS),
   } as unknown as EntityManager;
   const builder = new EcfXmlBuilderService();
   const adapter = new DgiiRegimeAdapter(
@@ -127,7 +125,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       customerTaxId: '101234563',
       issueDate: '2026-12-13',
       dueDate: '2026-12-13',
-      paymentMethod: PaymentMethod.CASH,
+      paymentMethod: 'CASH',
       currencyCode: basket.currencyCode,
       exchangeRate: basket.exchangeRate,
       subtotal: doc.subtotal,

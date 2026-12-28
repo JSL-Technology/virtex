@@ -1,0 +1,6 @@
+Propietario: menú 1, título 1, pestaña 1
+EICAR: Error El archivo «QA-33 prueba EICAR.txt» contiene software malicioso y no se admite. Revísalo con un antivirus antes de volver a enviarlo.
+Escáner detenido: Error Ahora mismo no se puede revisar el archivo en busca de software malicioso. Inténtalo de nuevo en unos minutos.
+Lector: «Nueva carpeta» visible = 1
+Lector sube: Error No tienes permisos para realizar esta acción.
+Lector cambia Tipo: Error No tienes permisos para realizar esta acción.

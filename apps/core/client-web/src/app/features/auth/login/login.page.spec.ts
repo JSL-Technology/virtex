@@ -11,8 +11,7 @@ import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { MockCountryService } from '../../../../testing/country.service.mock';
 import { CountryService } from '../../../core/services/country.service';
 import { LanguageService } from '../../../core/services/language';
-import { TranslateLoader, TranslateService, provideTranslateLoader } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
 import { AuthLayoutComponent } from '../components/auth-layout/auth-layout.component';
 import { AuthInputComponent } from '../components/auth-input/auth-input.component';
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
@@ -100,6 +99,21 @@ describe('LoginPage', () => {
     const second = TestBed.createComponent(LoginPage);
     second.detectChanges();
     expect(second.componentInstance.show2faInput()).toBe(true);
+  });
+
+  /**
+   * V-14: the provider sends the person back with a reason. «Your provider has not verified your
+   * email» was decided by looking for words in a message, and nobody ever read it.
+   */
+  it.each([
+    ['email_not_verified', 'login.errors.social.email_not_verified'],
+    ['cancelled', 'login.errors.social.cancelled'],
+    ['something-written-by-hand', 'login.errors.social.failed'],
+  ])('says why the sign-in with another account did not happen: %s', async (reason, key) => {
+    await TestBed.inject(Router).navigateByUrl(`/?error=${reason}`);
+    const page = TestBed.createComponent(LoginPage);
+    page.detectChanges();
+    expect(page.componentInstance.errorMessage()).toEqual({ key });
   });
 
   /**

@@ -14,10 +14,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { CoverageLevel, FiscalDocumentSide } from '@virtex/shared/types';
 import { allMarkets } from '../../apps/backend/api/src/app/markets/registry';
 import { coverageFor } from '../../apps/backend/api/src/app/markets/queries/coverage';
 import { fiscalDocumentTypesFor } from '../../apps/backend/api/src/app/markets/queries/documents';
-import type { CoverageLevel, FiscalDocumentSide } from '../../apps/backend/api/src/app/markets/contracts';
 import { betweenMarkers, syncBlocks } from '../architecture/generated-block';
 
 const ROOT = join(__dirname, '..', '..');

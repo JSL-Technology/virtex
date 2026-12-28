@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { DimensionsPage, validate } from './dimensions.page';
 import { VxDimensionFilterComponent } from './dimension-filter.component';
@@ -12,9 +11,9 @@ import { FinancialReportingService } from '../../reports/data/financial-reportin
 import { NotificationService } from '../../../core/services/notification';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/services/auth';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { LedgersService } from '../../../core/api/ledgers.service';
 import { JournalsService } from '../../../core/api/journals.service';
+import { provideChoices } from '../../../../testing/choices';
 
 describe('analytic dimensions', () => {
   const costCentre: Dimension = {
@@ -76,7 +75,7 @@ describe('analytic dimensions', () => {
           { provide: NotificationService, useValue: { httpErrorMessage: () => 'x', showSuccess: jest.fn(), showHttpError: jest.fn() } },
           { provide: DialogService, useValue: { confirm: jest.fn() } },
           { provide: AuthService, useValue: { hasPermissions: () => true } },
-          { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: () => of(null) } },
+          provideChoices(),
         ],
       });
       TestBed.overrideComponent(DimensionsPage, { set: { template: '' } });

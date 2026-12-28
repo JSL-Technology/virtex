@@ -1,0 +1,7 @@
+1. Miembros QA creados en QA-DOCS33: Pasante33 (sin historial, sesión iniciada) y Vendedora33 (1 notificación, sesión iniciada)
+2. Propietario: login HTTP 200, step-up «delete_account» HTTP 200
+   DELETE /api/v1/users/<Pasante33>  → HTTP 200 
+   DELETE /api/v1/users/<Vendedora33> → HTTP 401 {"statusCode":401,"code":"auth.step_up_token_already_used","messageKey":"auth.step_up_token_already_used","params":{"scope":"delete_account"},"timestamp":"2026-12-21T06:48:47.703Z","path":"/api/v1/users/7399c0d2-063e-4d5d-95c2-def60acfc66e"}
+3. Pasante33 después del borrado: {"identidad":0,"membresia":0,"roles":0,"notificaciones":0}
+   Vendedora33 después del borrado: {"identidad":1,"membresia":1,"roles":1,"notificaciones":1}
+4. Borrar a una persona con evidencia de auditoría (en transacción, ROLLBACK): SQLSTATE 23502 — null value in column "uploaded_by_user_id" of relation "proposed_adjustment_evidence" violates not-null constraint

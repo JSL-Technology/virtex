@@ -1,4 +1,6 @@
 import { HttpResponse } from '@angular/common/http';
+import { fileNameOf } from '@virtex/shared/formats';
+import { inertType } from '@virtex/shared/types';
 import { fileNameFromContentDisposition } from './content-disposition';
 
 /**
@@ -25,45 +27,10 @@ export type FileWindow = Pick<Window, 'document' | 'open' | 'setTimeout'> & {
 };
 
 /**
- * The types a tab shows without running anything in the file: the raster images, and PDF, which
- * the browser draws in a viewer of its own. This is the same list the API previews.
- * SVG is left out because it is a document that can carry script.
- */
-const INERT_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'application/pdf']);
-
-/**
  * How long an object URL outlives the click that used it. A download starts asynchronously, and
  * Firefox drops one whose URL is revoked under it; a tab loads its file after it has opened.
  */
 export const OBJECT_URL_LIFETIME_MS = 60_000;
-
-/** A file name longer than this is cut. */
-const MAX_FILE_NAME_LENGTH = 255;
-
-/** `type` without its parameters when a tab shows it without running it; `null` otherwise. */
-export function inertType(type: string | null | undefined): string | null {
-  const essence = (type ?? '').split(';')[0].trim().toLowerCase();
-  return INERT_TYPES.has(essence) ? essence : null;
-}
-
-/**
- * A name the browser can save a file under. It is the whole name, with:
- * - its separators made plain: `2026/0001.pdf` becomes `2026_0001.pdf`;
- * - its accents written one way;
- * - no control characters, and no bidirectional controls, which would make
- *   `factura<U+202E>fdp.exe` read as `facturaexe.pdf`;
- * - no more than 255 characters.
- * This is the same rule the API names its files by.
- */
-export function safeFileName(name: string | null | undefined, fallback = 'file'): string {
-  const cleaned = (name ?? '')
-    .normalize('NFC')
-    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
-    .replace(/[\\/]/g, '_')
-    .trim();
-  const limited = Array.from(cleaned).slice(0, MAX_FILE_NAME_LENGTH).join('');
-  return limited === '' || limited === '.' || limited === '..' ? fallback : limited;
-}
 
 /**
  * A file the API sent. It is named by its `Content-Disposition`, because what a file is called is
@@ -81,7 +48,7 @@ export function saveFile(file: DownloadedFile, view: FileWindow = window): void 
   const url = view.URL.createObjectURL(file.blob);
   const link = view.document.createElement('a');
   link.href = url;
-  link.download = safeFileName(file.fileName);
+  link.download = fileNameOf(file.fileName);
   link.rel = 'noopener';
   link.hidden = true;
   // In the document while it is clicked: not every browser follows a link that is not.

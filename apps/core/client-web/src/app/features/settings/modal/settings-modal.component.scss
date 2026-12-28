@@ -4,56 +4,6 @@
 //  estrechas, la lista y la sección por turnos. Las medidas de cada sección salen de aquí
 //  (`.sm-page`), no de cada página: eran ocho anchos máximos distintos.
 
-:host {
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  padding: var(--space-4);
-}
-
-.sm-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(var(--shadow-color-rgb), 0.45);
-  backdrop-filter: blur(4px);
-  animation: sm-fade 0.2s ease;
-}
-
-.sm-panel {
-  position: relative;
-  width: 100%;
-  max-width: 1360px;
-  height: 100%;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  box-shadow: 0 25px 50px rgba(var(--shadow-color-rgb), 0.25);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: sm-in 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-.sm-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid var(--border-color);
-  flex-shrink: 0;
-
-  h2 {
-    font-size: var(--text-base);
-    font-weight: var(--font-semibold);
-    color: var(--text-primary);
-    margin: 0;
-  }
-}
-
-.sm-close,
 .sm-back {
   display: inline-flex;
   align-items: center;
@@ -292,33 +242,13 @@
 }
 
 // ── Pantallas estrechas: la lista o la sección, por turnos ─────────────────────────────────────
-.sm-panel--compact {
+.sm-body--compact {
   .sm-sidebar { display: none; width: 100%; border-right: none; }
   .sm-page { padding: var(--space-4); }
   .sm-page__title { font-size: var(--text-xl); }
 }
 
-.sm-panel--compact.sm-panel--show-list {
+.sm-body--compact.sm-body--show-list {
   .sm-sidebar { display: flex; }
   .sm-content { display: none; }
-}
-
-@include ds.bp-down('md') {
-  :host { padding: 0; }
-  .sm-panel { border-radius: 0; border: none; }
-}
-
-@include ds.bp-reduced-motion {
-  .sm-backdrop,
-  .sm-panel { animation: none; }
-}
-
-@keyframes sm-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes sm-in {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
 }

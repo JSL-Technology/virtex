@@ -1,0 +1,6 @@
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+Snapshots:   0 total
+Time:        1.603 s, estimated 2 s
+Ran all test suites matching apps/core/client-web/src/app/features/documents/repository/repository.spec.ts.
+exit=0

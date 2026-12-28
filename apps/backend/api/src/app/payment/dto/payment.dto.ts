@@ -1,6 +1,8 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { BILLING_PERIODS, type BillingPeriod } from '../../saas/enums/billing-period.enum';
+import { BILLING_PERIODS, BillingPeriod } from '@virtex/shared/types';
+import { IsCheckoutSessionId } from '../../common/validators/is-checkout-session-id.validator';
+import { IsSlug } from '../../common/validators/formats';
 
 /**
  * Change an existing organization's plan.
@@ -18,7 +20,7 @@ export class StartPlanChangeDto {
   @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
   // Slugs are internal identifiers: lowercase, digits and hyphens. Constraining the shape keeps
   // anything that is not a plan slug from reaching the lookup at all.
-  @Matches(/^[a-z0-9][a-z0-9-]*$/, { message: 'validation.payment.selected_plan_not_valid' })
+  @IsSlug({ message: 'validation.payment.selected_plan_not_valid' })
   planSlug!: string;
 
   /** Monthly or annual. Defaults to monthly. */
@@ -30,11 +32,9 @@ export class StartPlanChangeDto {
 
 /** Reconcile an organization's subscription after the browser returns from Checkout. */
 export class ConfirmCheckoutDto {
-  @ApiProperty({ example: 'cs_test_a1B2c3', description: 'Stripe Checkout session id' })
+  @ApiProperty({ example: 'cs_test_a1B2c3', description: 'The checkout session the payment provider sent the browser back with' })
   @IsString({ message: 'validation.payment.payment_session_not_valid' })
   @IsNotEmpty({ message: 'validation.payment.payment_session_not_valid' })
-  @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
-  // Stripe checkout session ids are `cs_` followed by an alphanumeric body.
-  @Matches(/^cs_[A-Za-z0-9_]+$/, { message: 'validation.payment.payment_session_not_valid' })
+  @IsCheckoutSessionId('validation.payment.payment_session_not_valid')
   sessionId!: string;
 }

@@ -1,15 +1,8 @@
 
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
+import { DocumentTypeForApproval } from '@virtex/shared/types';
 import { ApprovalPolicyStep } from './approval-policy-step.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export enum DocumentTypeForApproval {
-  VENDOR_BILL = 'VENDOR_BILL',
-  PAYMENT_BATCH = 'PAYMENT_BATCH',
-  JOURNAL_ENTRY = 'JOURNAL_ENTRY',
-  PERIOD_REOPENING = 'PERIOD_REOPENING',
-  AUDIT_ADJUSTMENT = 'AUDIT_ADJUSTMENT',
-}
 
 @Entity({ name: 'approval_policies' })
 export class ApprovalPolicy {

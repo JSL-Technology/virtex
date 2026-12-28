@@ -6,6 +6,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { DAY_MS } from '@virtex/shared/formats';
 import { FORMAT_PIPES, TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
@@ -20,7 +21,6 @@ import { DialogComponent } from './dialog.component';
 import { MomentFieldComponent } from './moment-field.component';
 import { ReturnDialogComponent } from './return-dialog.component';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** The shortest reason the server takes. */
 const MIN_REASON = 3;
 

@@ -1,4 +1,6 @@
-import { IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { CashCountLineDto } from './cash-count-line.dto';
 
 export class OpenShiftDto {
   @IsString()
@@ -17,4 +19,12 @@ export class OpenShiftDto {
   @IsUUID()
   @IsOptional()
   branchId?: string;
+
+  /** The float, note by note and coin by coin (V5). When given, it must add up to `openingBalance`. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => CashCountLineDto)
+  openingCount?: CashCountLineDto[];
 }

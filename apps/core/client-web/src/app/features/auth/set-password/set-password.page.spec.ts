@@ -2,13 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SetPasswordPage } from './set-password.page';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter, ActivatedRoute } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { AuthService } from '../../../core/services/auth';
 import { ReCaptchaV3Service, RECAPTCHA_V3_SITE_KEY } from 'ng-recaptcha-19';
 import { of, Observable } from 'rxjs';
 import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { AuthLayoutComponent } from '../components/auth-layout/auth-layout.component';
 import { AuthInputComponent } from '../components/auth-input/auth-input.component';
 import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
@@ -46,17 +45,7 @@ describe('SetPasswordPage', () => {
         provideTranslateLoader(FakeLoader),
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
-        {
-            provide: ActivatedRoute,
-            useValue: {
-                snapshot: {
-                    queryParamMap: {
-                        get: (key: string) => key === 'token' ? 'valid-token' : null
-                    }
-                }
-            }
-        },
+        provideRouter([{ path: '**', children: [] }]),
         { provide: AuthService, useClass: MockAuthService },
         { provide: ReCaptchaV3Service, useClass: MockRecaptchaService },
         { provide: RECAPTCHA_V3_SITE_KEY, useValue: 'mock-key' },
@@ -78,9 +67,8 @@ describe('SetPasswordPage', () => {
       })
       .compileComponents();
 
-    // The invitation token travels in the URL FRAGMENT, never the query string: a fragment is not
-    // sent to the server and not logged by a reverse proxy. The fixture has to set it there.
-    window.location.hash = '#token=valid-token';
+    // As the link of the invitation opens it: the token in the fragment, never in the query.
+    await TestBed.inject(Router).navigateByUrl('/es/auth/set-password#token=valid-token');
 
     fixture = TestBed.createComponent(SetPasswordPage);
     component = fixture.componentInstance;

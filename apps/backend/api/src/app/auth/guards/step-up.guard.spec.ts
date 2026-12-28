@@ -1,11 +1,10 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import * as contract from '@virtex/shared/types';
 import { StepUpGuard } from './step-up.guard';
 import { StepUp } from '../decorators/step-up.decorator';
-import { StepUpScope } from '../enums/step-up-scope.enum';
+import { SINGLE_USE_SCOPES, StepUpScope } from '../enums/step-up-scope.enum';
 import { AuthConfig } from '../auth.config';
 import { SetMetadata } from '@nestjs/common';
 import { PLATFORM_PERMISSIONS_KEY } from '../../security/decorators/platform-permission.decorator';
@@ -131,13 +130,8 @@ describe('StepUpGuard', () => {
  * about — which is exactly how payroll approval was broken.
  */
 describe('StepUpScope parity with the web client', () => {
-  it('lists the same scopes on both sides', () => {
-    const client = readFileSync(
-      join(__dirname, '../../../../../../core/client-web/src/app/core/services/step-up.service.ts'),
-      'utf8',
-    );
-    const block = client.slice(client.indexOf('export enum StepUpScope'), client.indexOf('}', client.indexOf('export enum StepUpScope')));
-    const clientValues = [...block.matchAll(/=\s*'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
-    expect(clientValues).toEqual(Object.values(StepUpScope).sort());
+  it('takes the scopes and the single-use list from the contract both sides share', () => {
+    expect(StepUpScope).toBe(contract.StepUpScope);
+    expect(SINGLE_USE_SCOPES).toBe(contract.SINGLE_USE_SCOPES);
   });
 });

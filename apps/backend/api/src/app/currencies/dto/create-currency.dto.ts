@@ -1,13 +1,12 @@
-import { IsNotEmpty, IsString, Length } from 'class-validator';
+import { IsNotEmpty, IsString } from 'class-validator';
+import { IsCurrencyCode } from '../../common/validators/formats';
 
 export class CreateCurrencyDto {
   @IsNotEmpty()
   @IsString()
   name: string;
 
-  @IsNotEmpty()
-  @IsString()
-  @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
+  @IsCurrencyCode()
   code: string;
 
   @IsNotEmpty()

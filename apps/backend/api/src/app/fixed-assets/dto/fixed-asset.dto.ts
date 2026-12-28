@@ -21,7 +21,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
-import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { IsIsoDate } from '../../common/validators/formats';
 import { DepreciationMethod, FixedAssetCapitalization, FixedAssetStatus } from '../entities/fixed-asset.entity';
 import { DepreciationRunTrigger } from '../entities/fixed-asset-depreciation-run.entity';
 import { FixedAssetEventCapitalization, FixedAssetEventType } from '../entities/fixed-asset-event.entity';

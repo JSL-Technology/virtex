@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
+import { readableName, snakeName } from '@virtex/shared/formats';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth';
@@ -10,14 +11,14 @@ import { DialogService } from '../../../../core/services/dialog.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { VxDateRangeComponent, orderedRange } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../../../shared/validators/password.validator';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@virtex/shared/util-auth';
 import { UsersService } from '../../data/users.service';
 import { SettingsShellService } from '../../shell';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import { ActionType, ActionTypeValue } from '@virtex/shared/types';
+import { VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent } from '../../../../shared/components/feedback';
+import { refreshable } from '../../../../core/http/reads/refreshable';
 
-/** The action types the trail records (`ActionType` on the server). */
-export const AUDIT_ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'LOGIN', 'LOGOUT', 'LOGIN_FAILED', 'REFRESH', 'IMPERSONATE', 'READ', 'EXPORT'] as const;
-type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export interface AuditRow {
   id: string;
@@ -27,7 +28,7 @@ export interface AuditRow {
   entityId: string;
   /** The record's number or name from the row's snapshot, when it carries one. */
   recordLabel?: string | null;
-  actionType: AuditAction;
+  actionType: ActionTypeValue;
   ipAddress?: string | null;
   previousValue?: Record<string, unknown> | null;
   newValue?: Record<string, unknown> | null;
@@ -44,7 +45,7 @@ interface AuditPage {
 
 interface AuditFilters {
   userId: string | null;
-  actionType: AuditAction | null;
+  actionType: ActionTypeValue | null;
   entity: string | null;
   from: string | null;
   to: string | null;
@@ -80,14 +81,14 @@ const PAGE_SIZE = 50;
  * Everything shown here was already enforced or recorded by the server and unreachable:
  * - the organisation-wide second-factor requirement (`MfaEnrolmentGuard` enforces it; nothing
  *   could switch it on but the API);
- * - the password policy every password is held to (`password-policy.ts`), which nobody could read;
+ * - the password policy every password is held to, which nobody could read;
  * - the audit trail (`GET /audit`), recorded for every financial document and every sign-in, with
  *   no screen to read it.
  */
 @Component({
   selector: 'app-security-settings-page',
   standalone: true,
-  imports: [FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, VxDateRangeComponent, ...FORMAT_PIPES],
+  imports: [VxSpinnerComponent, VxErrorStateComponent, VxEmptyStateComponent, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, ...VX_SELECT, VxDateRangeComponent, ...FORMAT_PIPES],
   templateUrl: './security.page.html',
   styleUrls: ['./security.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,21 +107,44 @@ export class SecuritySettingsPage implements OnInit {
 
   protected readonly passwordMin = PASSWORD_MIN_LENGTH;
   protected readonly passwordMax = PASSWORD_MAX_LENGTH;
-  protected readonly actions = AUDIT_ACTIONS;
+  protected readonly actions = Object.values(ActionType);
 
   /** The trail is privileged reading (`audit:view_trail`); without it the section is not offered. */
   readonly canReadTrail = this.auth.hasPermissions(['audit:view_trail']);
   /** Changing the policy is the owner's; anyone who may open the section may read it. */
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
 
-  readonly requireMfa = signal<boolean | null>(null);
+  protected readonly policyRead = refreshable(
+    () => this.http.get<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`),
+    { failed: 'settings.security.mfa_load_failed' },
+  );
+  readonly requireMfa = computed<boolean | null>(() => this.policyRead.value()?.requireMfa ?? null);
   readonly savingMfa = signal(false);
 
-  readonly trail = signal<AuditPage | null>(null);
-  readonly trailLoading = signal(false);
-  readonly trailError = signal<string | null>(null);
-  readonly entities = signal<string[]>([]);
-  readonly people = signal<Person[]>([]);
+  protected readonly trailRead = refreshable(
+    () => {
+      let params = new HttpParams().set('page', String(this.page())).set('pageSize', String(PAGE_SIZE));
+      for (const [key, value] of Object.entries(this.filters())) {
+        if (value) params = params.set(key, String(value));
+      }
+      return this.http.get<AuditPage>(`${environment.apiUrl}/audit`, { params });
+    },
+    { failed: 'settings.security.trail_load_failed' },
+  );
+  readonly trail = computed<AuditPage | null>(() => this.trailRead.value() ?? null);
+  protected readonly entitiesRead = refreshable(() => this.http.get<string[]>(`${environment.apiUrl}/audit/entities`));
+  readonly entities = computed<string[]>(() => this.entitiesRead.value() ?? []);
+  /**
+   * The member list is its own permission. Without it the trail still names every actor; only the
+   * «who» filter is not offered.
+   */
+  private readonly peopleRead = refreshable(() => this.users.getUsers({ page: 1, pageSize: 100 }));
+  readonly people = computed<Person[]>(() =>
+    (this.peopleRead.value()?.data ?? []).map((user) => ({
+      id: user.id,
+      name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
+    })),
+  );
   readonly expanded = signal<string | null>(null);
   readonly filters = signal<AuditFilters>({ ...NO_FILTERS });
   /** Any filter beyond the default one is applied. */
@@ -137,7 +161,7 @@ export class SecuritySettingsPage implements OnInit {
 
   readonly personLabel = (person: Person): string => person.name;
   readonly personValue = (person: Person): string => person.id;
-  readonly actionLabel = (action: AuditAction): string => this.translate.instant(`settings.security.action.${action.toLowerCase()}`);
+  readonly actionLabel = (action: ActionTypeValue): string => this.translate.instant(`settings.security.action.${action.toLowerCase()}`);
   readonly entityLabel = (entity: string): string => this.entityName(entity);
 
   ngOnInit(): void {
@@ -145,27 +169,13 @@ export class SecuritySettingsPage implements OnInit {
       this.initTrail();
       return;
     }
-    this.http.get<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`).subscribe({
-      next: ({ requireMfa }) => this.requireMfa.set(requireMfa),
-      error: (error: unknown) => this.notifications.showHttpError(error, 'settings.security.mfa_load_failed'),
-    });
+    this.policyRead.load();
   }
 
   private initTrail(): void {
     if (!this.canReadTrail) return;
-    this.http.get<string[]>(`${environment.apiUrl}/audit/entities`).subscribe({
-      next: (entities) => this.entities.set(entities),
-      error: () => this.entities.set([]),
-    });
-    // The member list is its own permission. Without it the trail still names every actor; only
-    // the «who» filter is not offered.
-    this.users.getUsers({ page: 1, pageSize: 100 }).subscribe({
-      next: ({ data }) =>
-        this.people.set(
-          data.map((user) => ({ id: user.id, name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email })),
-        ),
-      error: () => this.people.set([]),
-    });
+    this.entitiesRead.load();
+    this.peopleRead.load();
     this.loadTrail();
   }
 
@@ -185,7 +195,7 @@ export class SecuritySettingsPage implements OnInit {
     this.http.patch<{ requireMfa: boolean }>(`${environment.apiUrl}/organizations/security-settings`, { requireMfa: next }).subscribe({
       next: ({ requireMfa }) => {
         this.savingMfa.set(false);
-        this.requireMfa.set(requireMfa);
+        this.policyRead.set({ requireMfa });
         this.notifications.showSuccess(requireMfa ? 'settings.security.mfa_enabled' : 'settings.security.mfa_disabled');
       },
       error: (error: unknown) => {
@@ -212,27 +222,10 @@ export class SecuritySettingsPage implements OnInit {
     this.loadTrail();
   }
 
-  loadTrail(): void {
-    const filters = this.filters();
+  private loadTrail(): void {
     //  An inverted period has no trail. The period field already says so, on both of its dates;
     //  the trail keeps what it showed rather than an error with a «retry» that cannot help.
-    if (!orderedRange(filters)) return;
-    let params = new HttpParams().set('page', String(this.page())).set('pageSize', String(PAGE_SIZE));
-    for (const [key, value] of Object.entries(filters)) {
-      if (value) params = params.set(key, String(value));
-    }
-    this.trailLoading.set(true);
-    this.trailError.set(null);
-    this.http.get<AuditPage>(`${environment.apiUrl}/audit`, { params }).subscribe({
-      next: (page) => {
-        this.trail.set(page);
-        this.trailLoading.set(false);
-      },
-      error: (error: unknown) => {
-        this.trailLoading.set(false);
-        this.trailError.set(this.notifications.httpErrorMessage(error, 'settings.security.trail_load_failed'));
-      },
-    });
+    if (orderedRange(this.filters())) this.trailRead.load();
   }
 
   toggle(row: AuditRow): void {
@@ -240,22 +233,29 @@ export class SecuritySettingsPage implements OnInit {
   }
 
   /**
-   * The entity's name in the reader's language, or the identifier made readable.
+   * The entity's name in the reader's language.
    *
-   * The trail writes entities two ways — a table (`bank_accounts`) or a class (`BankAccount`) —
-   * so both are brought to snake case before the lookup. A key the catalogue lacks comes back as
-   * itself in production and as `[[key]]` in development; neither may reach the screen.
+   * The trail writes entities two ways — a table (`bank_accounts`) or a class (`UserSecurity`) —
+   * so both are brought to snake case before the lookup. `AUDITED_RECORDS` lists them all, and the
+   * catalogue is checked against it. A row of a version older than the list may still carry a name
+   * that is not in it: that one is made readable, because a key may never reach the screen.
    */
   entityName(entity: string): string {
-    const snake = entity.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+    const [, tool] = /^mcp_tool:(.+)$/.exec(entity) ?? [];
+    if (tool) return this.translate.instant('settings.security.assistant_question', { tool });
+    const snake = snakeName(entity);
     const key = `settings.security.entity.${snake}`;
     const label = this.translate.instant(key);
     if (label && label !== key && label !== `[[${key}]]`) return label;
-    return snake.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    return readableName(entity).replace(/^./, (c) => c.toUpperCase());
   }
 
-  /** The record as a person knows it: its number or name, else its type and a short id. */
+  /**
+   * The record as a person knows it: its number or name, else a short id. Reading a report has no
+   * record behind it —the trail repeats the report's name as the id—, so there is nothing to add.
+   */
   recordName(row: AuditRow): string {
+    if (row.entityId === row.entity) return '';
     return row.recordLabel || `${this.translate.instant('settings.security.record_id')} ${row.entityId.slice(0, 8)}`;
   }
 

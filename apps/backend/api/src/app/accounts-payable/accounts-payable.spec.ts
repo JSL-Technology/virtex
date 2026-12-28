@@ -1,14 +1,18 @@
+import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PaymentBatchStatus, PurchaseOrderStatus, TaxpayerType, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { deleteTestOrganizations } from '../common/database/testing/integration-db';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
+import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
+import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import {
@@ -30,7 +34,7 @@ import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import {
   BankAccount,
@@ -38,14 +42,13 @@ import {
 } from '../treasury/entities/bank-account.entity';
 import { WithholdingResolverService } from '../invoices/services/withholding-resolver.service';
 import { VendorBillFiguresService } from './vendor-bill-figures.service';
-import { TaxpayerType } from '../markets';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { VendorDebitNotesService } from './vendor-debit-notes.service';
-import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { VendorDebitNote } from './entities/vendor-debit-note.entity';
 import { VendorPaymentsService } from './vendor-payments.service';
 import { SupplierStatementService } from './supplier-statement.service';
-import { PaymentBatch, PaymentBatchStatus } from './entities/payment-batch.entity';
+import { PaymentBatch } from './entities/payment-batch.entity';
 import { selfIssuedBills } from './testing/self-issued-bills';
 
 /**
@@ -171,6 +174,7 @@ describeWithDb('accounts payable', () => {
       // carry rather than a stub's.
       new LedgerNarrativeService(new I18nService()),
       inventory as never,
+      unitConversionsFor(dataSource),
       selfIssuedBills(dataSource, afterCommit),
       refusals,
     );
@@ -401,6 +405,23 @@ describeWithDb('accounts payable', () => {
       expect(bill.total).toBe(100);
       expect(bill.totalInBaseCurrency).toBe(5875);
       expect(bill.exchangeRate).toBeCloseTo(58.75, 6);
+    });
+  });
+
+  /**
+   * FU-47 (audit 2026-12-27): only the form refused these accounts. Through the API, or from a file,
+   * a purchase could be charged to the bank or to what is owed to the suppliers themselves.
+   */
+  it('charges a line only to an account a purchase can be charged to, when it is recorded and when it is corrected', async () => {
+    const line = (expenseAccountId: string) => [{ product: 'Servicio', quantity: 1, unitPrice: 1_000, expenseAccountId }];
+    const record = (expenseAccountId: string) =>
+      payables.create({ vendorId: individualVendorId, date: '2026-03-10', dueDate: '2026-04-09', lines: line(expenseAccountId) } as CreateVendorBillDto, organizationId);
+    for (const kept of ['bank', 'payable']) {
+      await expect(record(account[kept])).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.not_for.purchase' });
+    }
+    const bill = await record(account['expense']);
+    await expect(payables.update(bill.id, { lines: line(account['bank']) } as never, organizationId)).rejects.toMatchObject({
+      messageKey: 'chart_of_accounts.choice.not_for.purchase',
     });
   });
 
@@ -648,7 +669,7 @@ describeWithDb('accounts payable', () => {
       it('neither bills nor pays a blocked supplier', async () => {
         await dataSource.query(`UPDATE suppliers SET status = 'BLOCKED', blocked_reason = 'QA: cuenta en disputa' WHERE id = $1`, [individualVendorId]);
         await expect(plainBill({ dueDate: '2026-03-03' } as Partial<CreateVendorBillDto>)).rejects.toMatchObject({
-          messageKey: 'accounts_payable.supplier_blocked',
+          messageKey: 'suppliers.blocked',
         });
       });
     });
@@ -1280,6 +1301,51 @@ describeWithDb('accounts payable', () => {
       expect(aging.unconvertedDocuments).toBe(0);
     });
 
+    /**
+     * What was owed on a day that has gone. It used to be today's balances whatever day was asked for:
+     * a bill paid since was missing, one recorded since was in it (audit 2026-12-28, SD-07).
+     */
+    it('is what the ledger said every day that has gone', async () => {
+      const open = async (date: string, amount: number, dueDate = '2026-04-30') => {
+        const bill = await payables.create(
+          { vendorId, date, dueDate, lines: [{ product: 'Insumos', quantity: 1, unitPrice: amount, expenseAccountId: account['expense'] }] } as CreateVendorBillDto,
+          organizationId,
+        );
+        return payables.submitForApproval(bill.id, organizationId, ACTOR);
+      };
+      const pay = (paymentDate: string, lines: Array<{ vendorBillId: string; amount: number }>) =>
+        payables.payBills({ paymentDate, bankAccountId, lines }, organizationId, ACTOR);
+
+      const rent = await open('2026-03-02', 1_000, '2026-03-20');
+      const goods = await open('2026-03-05', 2_000);
+      const bounced = await pay('2026-03-10', [{ vendorBillId: rent.id, amount: 400 }, { vendorBillId: goods.id, amount: 600 }]);
+      const mistaken = await open('2026-03-12', 500);
+      const note = await debitNotes.create(
+        { vendorBillId: goods.id, reason: 'Mercancía defectuosa', amount: 300, expenseAccountId: account['expense'], date: '2026-03-15' },
+        organizationId,
+        ACTOR,
+      );
+      await vendorPayments.voidPayment(bounced.id, { reason: 'Cheque devuelto', reversalDate: '2026-03-18' }, organizationId, ACTOR);
+      await payables.voidBill(mistaken.id, organizationId, { reason: 'Duplicada', reversalDate: '2026-03-20' }, ACTOR);
+      await pay('2026-03-22', [{ vendorBillId: rent.id, amount: 1_000 }]);
+      await debitNotes.voidNote(note.id, organizationId, { reason: 'Emitida por error', reversalDate: '2026-03-25' }, ACTOR);
+      await pay('2026-03-28', [{ vendorBillId: goods.id, amount: 2_000 }]);
+
+      const owed: Record<string, number> = {};
+      const disagree: string[] = [];
+      for (let day = 1; day <= 31; day += 1) {
+        const date = `2026-03-${String(day).padStart(2, '0')}`;
+        const aging = await payables.aging(organizationId, date);
+        owed[date] = aging.totals.total;
+        if (aging.controlAccountDifference !== 0) disagree.push(`${date}: ${aging.totals.total} vs ${aging.controlAccountBalance}`);
+      }
+      expect(disagree).toEqual([]);
+      expect(owed).toMatchObject({
+        '2026-03-01': 0, '2026-03-02': 1_000, '2026-03-05': 3_000, '2026-03-10': 2_000, '2026-03-12': 2_500, '2026-03-15': 2_200,
+        '2026-03-18': 3_200, '2026-03-20': 2_700, '2026-03-22': 1_700, '2026-03-25': 2_000, '2026-03-28': 0, '2026-03-31': 0,
+      });
+    });
+
     it('ages a foreign-currency bill at the closing rate, not the rate it was booked at', async () => {
       const rates = dataSource.getRepository(ExchangeRate);
       await rates.save({
@@ -1409,6 +1475,25 @@ describeWithDb('accounts payable', () => {
         expect(settled.balance).toBe(0);
         // It used to stay OPEN owing nothing, and kept appearing among the bills to pay.
         expect(settled.status).toBe(VendorBillStatus.PAID);
+      });
+
+      it('a bounced payment leaves the bill as its note left it, and paid in part by nobody', async () => {
+        const bill = await openBill();
+        const batch = await payables.payBills(
+          { bankAccountId, paymentDate: '2026-04-20', lines: [{ vendorBillId: bill.id, amount: 5_000 }] } as never,
+          organizationId,
+          ACTOR,
+        );
+        await debitNotes.create(
+          { vendorBillId: bill.id, reason: 'Ajuste de precio', amount: 1_800, expenseAccountId: account['expense'] },
+          organizationId,
+        );
+        const now = () => dataSource.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
+        expect(await now()).toMatchObject({ balance: 5_000, status: VendorBillStatus.PARTIALLY_PAID });
+
+        await vendorPayments.voidPayment(batch.id, { reason: 'Cheque devuelto' }, organizationId, ACTOR);
+        // It used to say «partially paid» with no payment behind it, because it owed less than its total.
+        expect(await now()).toMatchObject({ balance: 10_000, status: VendorBillStatus.OPEN });
       });
 
       it('is neither edited nor deleted once posted, and is voided only once', async () => {
@@ -1744,7 +1829,24 @@ describeWithDb('accounts payable', () => {
           organizationId,
           ACTOR,
         ),
-      ).rejects.toMatchObject({ messageKey: 'accounts_payable.account_not_postable' });
+      ).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.takes_no_entries' });
+    });
+  });
+
+  describe('the price a bill was agreed at', () => {
+    /** What the match says of ten units billed at `billed`, ordered at `agreed` and received. */
+    const exceptions = (agreed: number, billed: number) =>
+      dataSource.transaction(async (manager) => {
+        const order = await manager.save(PurchaseOrder, { organizationId, supplierId: vendorId, number: `QA-${agreed}-${billed}`, orderDate: '2026-03-01', status: PurchaseOrderStatus.RECEIVED, currencyCode: 'DOP' });
+        const line = await manager.save(PurchaseOrderLine, { organizationId, orderId: order.id, description: 'Tornillo', quantity: 10, receivedQuantity: 10, unitPrice: agreed, taxRate: 0, sortOrder: 0 });
+        const bill = { exchangeRate: 1, lines: [{ purchaseOrderLineId: line.id, quantity: 10, unitPrice: billed }] } as VendorBill;
+        return payables['threeWayMatchExceptions'](manager, organizationId, bill);
+      });
+
+    it('is compared with all its decimals: 0.125 is not 0.13', async () => {
+      expect(await exceptions(0.125, 0.125)).toEqual([]);
+      expect(await exceptions(0.0375, 0.0375)).toEqual([]);
+      expect(await exceptions(0.125, 0.13)).toEqual([expect.objectContaining({ kind: 'PRICE', billed: 0.13, expected: 0.125 })]);
     });
   });
 

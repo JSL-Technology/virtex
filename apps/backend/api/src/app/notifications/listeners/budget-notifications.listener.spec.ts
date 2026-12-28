@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { answerMembers } from '../../roles/contracts/testing/company-members.double';
 import { BudgetNotificationsListener } from './budget-notifications.listener';
 import { NotificationsService } from '../notifications.service';
 import { BudgetExceededEvent } from '../../contracts/business-events/budget.events';
@@ -28,13 +29,12 @@ describe('BudgetNotificationsListener', () => {
   beforeEach(() => {
     create = jest.fn().mockResolvedValue({});
     runner = { connect: jest.fn(), query: jest.fn(async () => undefined), release: jest.fn(async () => undefined) };
-    query = jest.fn(async (sql: string) =>
-      sql.includes('JOIN user_roles')
-        ? [
-            { id: 'controller-1', language: 'en', permissions: 'budgets:manage' },
-            { id: 'seller-1', language: 'es', permissions: 'invoices:view' },
-          ]
-        : [{ id: 'poster-1', language: 'es' }],
+    query = jest.fn(
+      answerMembers([
+        { id: 'controller-1', language: 'en', permissions: 'budgets:manage' },
+        { id: 'seller-1', language: 'es', permissions: 'invoices:view' },
+        { id: 'poster-1', language: 'es' },
+      ]),
     );
     listener = new BudgetNotificationsListener(
       { createLocalizedNotification: create } as unknown as NotificationsService,
@@ -56,7 +56,7 @@ describe('BudgetNotificationsListener', () => {
       titleKey: 'notifications.budget_exceeded.title',
       bodyKey: 'notifications.budget_exceeded.body',
       params: expect.objectContaining({ budget: 'Marzo', period: '2026-03', account: '6101' }),
-      link: '/accounting/variance-analysis?from=2026-03&to=2026-03',
+      destination: { type: 'budget_variance', id: '2026-03' },
       organizationId: 'org-1',
     });
     // In a tenant context of its own: the posting's request has given its connection back.

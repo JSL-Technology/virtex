@@ -1,6 +1,8 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { currentActor } from '../shared/tenancy/tenant-context';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Customer } from './entities/customer.entity';
@@ -14,6 +16,7 @@ import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
 import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
 import { likeTerm } from '../common/database/search-term';
+import { CUSTOMER_MATCHES } from './customer-matches';
 import { publishIntegrationEvent } from '../shared/integration-events/publish-integration-event';
 import { toPublicCustomer } from './public-api/public-customer.dto';
 import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
@@ -43,7 +46,7 @@ export class CustomersService {
     private readonly saasService: SaasService,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
-    @Optional() private readonly events?: EventEmitter2,
+    private readonly events: EventEmitter2,
   ) {}
 
   /**
@@ -168,12 +171,13 @@ export class CustomersService {
       return saved;
     });
     // After the commit: a listener reacting to it must find the row.
-    this.events?.emit(BUSINESS_EVENTS.CUSTOMER_CREATED, {
+    announce(this.events, BUSINESS_EVENTS.CUSTOMER_CREATED, {
       organizationId,
+      actorUserId: currentActor()?.userId ?? null,
       customerId: created.id,
-      customerName: created.companyName ?? null,
-      email: (created as { email?: string | null }).email ?? null,
-      country: (created as { country?: string | null }).country ?? null,
+      customerName: created.companyName,
+      email: created.email ?? null,
+      country: created.country ?? null,
     });
     return created;
   }
@@ -208,12 +212,7 @@ export class CustomersService {
 
     const term = likeTerm(options.search);
     if (term) {
-      query.andWhere(
-        `(customer.companyName ILIKE :term
-          OR customer.taxId ILIKE :term
-          OR customer.email ILIKE :term)`,
-        { term },
-      );
+      query.andWhere(CUSTOMER_MATCHES, { term });
     }
 
     if (options.limit !== undefined && options.limit > 0) {

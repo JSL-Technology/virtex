@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { DocumentTypeForApproval, VendorBillStatus } from '@virtex/shared/types';
 import { AccountsPayableService } from './accounts-payable.service';
-import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { DocumentTypeForApproval } from '../workflows/entities/approval-policy.entity';
+import { VendorBill } from './entities/vendor-bill.entity';
 import {
   ApprovalHandler,
   ApprovalHandlerRegistry,

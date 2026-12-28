@@ -27,28 +27,12 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, ControlContainer, ControlValueAccessor, NgControl, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
-import { FormatService, LocaleStore, TranslateModule, VxPluralKeyPipe } from '@virtex/shared/ui-i18n';
+import { FormatService, LocaleStore, TranslateModule } from '@virtex/shared/ui-i18n';
 import { CalendarRange, LucideAngularModule, X } from 'lucide-angular';
 import { filter, map, merge } from 'rxjs';
-import {
-  CalendarDay,
-  CalendarMonth,
-  TypedOrder,
-  addMonthsToMonth,
-  clampTo,
-  daysBetween,
-  expandCompactDate,
-  firstDayOfMonth,
-  isCalendarMonth,
-  monthOf,
-  monthPartsOf,
-  monthFrom,
-  monthsBetween,
-  ordered,
-  readTypedMonth,
-  splitTypedRange,
-  writeTypedMonth,
-} from './calendar';
+import type { DateOrder } from '@virtex/shared/types';
+import { daysBetween, firstDayOf, isIsoMonth, IsoDate, IsoMonth, monthOf, monthOfDate, monthPartsOf, monthsBetween, shiftMonth } from '@virtex/shared/formats';
+import { clampTo, expandCompactDate, ordered, readTypedMonth, splitTypedRange, writeTypedMonth } from './calendar';
 import { VX_CALENDAR_TODAY } from './calendar-today';
 import { toCalendarDate } from './date-field.component';
 import {
@@ -128,14 +112,12 @@ let nextId = 0;
 @Component({
   selector: 'vx-date-range',
   standalone: true,
-  imports: [CdkTrapFocus, LucideAngularModule, TranslateModule, VxPluralKeyPipe, VxRangeCalendarComponent],
+  imports: [CdkTrapFocus, LucideAngularModule, TranslateModule, VxRangeCalendarComponent],
   templateUrl: './date-range.component.html',
   styleUrls: ['./date-range.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'vx-date-range',
-    '[class.vx-date-range--disabled]': 'isDisabled()',
-    '[class.vx-date-range--open]': 'panelOpen()',
+    class: 'vx-control',
   },
 })
 export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDestroy {
@@ -237,9 +219,9 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
   protected readonly panelOpen = signal(false);
   protected readonly draftFrom = signal<string | null>(null);
   protected readonly draftTo = signal<string | null>(null);
-  protected readonly anchor = signal<CalendarMonth>(monthOf(this.todayOf()));
+  protected readonly anchor = signal<IsoMonth>(monthOfDate(this.todayOf()));
   protected readonly activeCell = signal<string>(this.todayOf());
-  protected readonly today = signal<CalendarDay>(this.todayOf());
+  protected readonly today = signal<IsoDate>(this.todayOf());
   protected readonly hint = signal<Message | null>(null);
   private overlayRef: OverlayRef | null = null;
   /** Whether `overlayRef` was built as a sheet: the presentation follows the screen while open. */
@@ -261,7 +243,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
   protected readonly calendarMonths = computed(() => (this.isMonth() || !this.roomForTwoMonths() ? 1 : 2));
   protected readonly weekStart = computed(() => this.firstDayOfWeek() ?? this.localeStore.firstDayOfWeek());
 
-  private readonly order = computed(() => this.format.datePattern().order as TypedOrder);
+  private readonly order = computed(() => this.format.datePattern().order as DateOrder);
   /** Bumps when a catalogue arrives or the language changes, for what is read with `instant`. */
   private readonly translations = toSignal(
     merge(this.translate.onLangChange, this.translate.onTranslationChange, this.translate.onFallbackLangChange),
@@ -718,7 +700,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
     this.draftFrom.set(start);
     this.draftTo.set(end);
 
-    const todayCell = this.isMonth() ? monthOf(today) : today;
+    const todayCell = this.isMonth() ? monthOfDate(today) : today;
     const focus = clampTo(start ?? end ?? todayCell, this.calendarMin(), this.calendarMax());
     this.activeCell.set(focus);
     this.anchor.set(this.anchorFor(focus, end ?? focus));
@@ -778,7 +760,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
 
   /** Bring today into view and put the keyboard on it; out of bounds, the nearest day that is not. */
   protected goToToday(): void {
-    const today = this.isMonth() ? monthOf(this.today()) : this.today();
+    const today = this.isMonth() ? monthOfDate(this.today()) : this.today();
     const target = clampTo(today, this.calendarMin(), this.calendarMax());
     if (target !== today) this.hint.set({ key: 'shared.date_range.hint.today_out_of_bounds' });
     const calendar = this.calendar();
@@ -879,19 +861,19 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
    * The first month to show: one that puts `focus` — where the keyboard is — on screen, and `other`
    * too when both fit; when they do not, `focus` sits on the side that faces `other`.
    */
-  private anchorFor(focus: string, other: string): CalendarMonth {
-    if (this.isMonth()) return monthFrom(monthPartsOf(focus.slice(0, 7)).year, 1);
+  private anchorFor(focus: string, other: string): IsoMonth {
+    if (this.isMonth()) return monthOf(monthPartsOf(focus.slice(0, 7)).year, 1);
     const months = this.calendarMonths();
-    const focusMonth = monthOf(focus);
-    const otherMonth = monthOf(other);
+    const focusMonth = monthOfDate(focus);
+    const otherMonth = monthOfDate(other);
     const distance = monthsBetween(focusMonth, otherMonth);
-    let wanted: CalendarMonth;
+    let wanted: IsoMonth;
     if (Math.abs(distance) < months) wanted = distance >= 0 ? focusMonth : otherMonth;
-    else wanted = distance > 0 ? focusMonth : addMonthsToMonth(focusMonth, -(months - 1));
+    else wanted = distance > 0 ? focusMonth : shiftMonth(focusMonth, -(months - 1));
     const calendarMin = this.calendarMin();
     const calendarMax = this.calendarMax();
-    const lowest = calendarMin ? monthOf(calendarMin) : null;
-    let highest = calendarMax ? addMonthsToMonth(monthOf(calendarMax), -(months - 1)) : null;
+    const lowest = calendarMin ? monthOfDate(calendarMin) : null;
+    let highest = calendarMax ? shiftMonth(monthOfDate(calendarMax), -(months - 1)) : null;
     if (lowest && highest && highest < lowest) highest = lowest;
     return clampTo(wanted, lowest, highest);
   }
@@ -1037,7 +1019,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
 
   /** A day or a month as a sentence says it, for what a screen reader announces. */
   private spoken(value: string): string {
-    return this.isMonth() ? this.format.date(firstDayOfMonth(value), 'monthYear') : this.format.date(value, 'dateLong');
+    return this.isMonth() ? this.format.date(firstDayOf(value), 'monthYear') : this.format.date(value, 'dateLong');
   }
 
   private parse(text: string): string | null {
@@ -1050,7 +1032,7 @@ export class VxDateRangeComponent implements ControlValueAccessor, DoCheck, OnDe
     if (this.isMonth()) {
       if (typeof value !== 'string') return null;
       const month = value.slice(0, 7);
-      return isCalendarMonth(month) ? month : null;
+      return isIsoMonth(month) ? month : null;
     }
     return toCalendarDate(value);
   }

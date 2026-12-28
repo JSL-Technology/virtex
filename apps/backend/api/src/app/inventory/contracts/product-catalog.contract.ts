@@ -1,3 +1,4 @@
+import type { ProductMatchReason } from '@virtex/shared/types';
 import type { InspectedFile } from '../../common/uploads/upload-inspector';
 
 /**
@@ -35,7 +36,7 @@ export interface ProductMatch {
   barcode: string | null;
   brand: string | null;
   imageUrl: string | null;
-  reason: 'barcode' | 'name' | 'image';
+  reason: ProductMatchReason;
   /** 0–1. 1 for an identical barcode. */
   similarity: number;
 }

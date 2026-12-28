@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { FiscalEnvironment } from '@virtex/shared/types';
 import { DgiiEndpoints, DgiiEnvironment, resolveDgiiEndpoints } from './dgii-endpoints';
-import { FiscalEnvironment, FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
-import { isDevLikeEnvironment } from '../../../config/environment';
+import { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
+import { Environment } from '../../../config/environment';
+import type { TextFamilyName } from '../../../config/variables';
 import { assertExternalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 
 const ENVIRONMENTS: readonly DgiiEnvironment[] = ['TesteCF', 'CerteCF', 'Produccion'];
@@ -31,7 +32,7 @@ const ENVIRONMENTS: readonly DgiiEnvironment[] = ['TesteCF', 'CerteCF', 'Producc
  *
  * They therefore follow the one rule the product already applies to every other regime's
  * process-wide channel (`TransmissionConfigService`): a development-like process may use them
- * (`isDevLikeEnvironment`: an unset or misspelled NODE_ENV is NOT one), and any other process only
+ * (`Environment.devLike`: an unset or misspelled NODE_ENV is NOT one), and any other process only
  * when the operator says so explicitly (`EINVOICE_PROCESS_CREDENTIALS=allow`). Set where they are
  * not allowed, they are ignored and named in a warning — an override that silently does nothing is
  * how a deployment comes to believe it is filing somewhere it is not. The DGII was the last regime
@@ -45,14 +46,14 @@ export class DgiiConfigService {
   private warned = false;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     @InjectRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
   ) {}
 
   async environmentFor(organizationId: string): Promise<DgiiEnvironment> {
-    const pinned = this.processEnvironment();
-    if (pinned && isDevLikeEnvironment()) return pinned;
+    const pinned = this.pinnedEnvironment();
+    if (pinned && this.config.devLike) return pinned;
 
     const row = await this.settings.findOne({
       where: { organizationId, countryCode: 'DO' },
@@ -79,12 +80,11 @@ export class DgiiConfigService {
 
   /** How long to wait for the authority. The shared `EINVOICE_TIMEOUT_MS`: a timeout is not a channel. */
   get httpTimeoutMs(): number {
-    const raw = Number(this.config.get<string>('EINVOICE_TIMEOUT_MS'));
-    return Number.isFinite(raw) && raw > 0 ? raw : 30000;
+    return this.config.get('EINVOICE_TIMEOUT_MS');
   }
 
-  private processEnvironment(): DgiiEnvironment | null {
-    const raw = (this.config.get<string>('EINVOICE_DO_ENVIRONMENT') ?? '').trim();
+  private pinnedEnvironment(): DgiiEnvironment | null {
+    const raw = (this.config.get('EINVOICE_DO_ENVIRONMENT') ?? '').trim();
     if (!raw) return null;
     if ((ENVIRONMENTS as readonly string[]).includes(raw)) return raw as DgiiEnvironment;
     this.logger.warn(`EINVOICE_DO_ENVIRONMENT="${raw}" is not one of ${ENVIRONMENTS.join(', ')}; ignored.`);
@@ -93,19 +93,19 @@ export class DgiiConfigService {
 
   /** The endpoints this deployment pinned, where it is allowed to pin any. */
   private processOverrides(): Partial<DgiiEndpoints> & { baseUrl?: string; consumoBaseUrl?: string } {
-    const pinned = Object.entries(PINNED_ENDPOINTS)
+    const pinned = PINNED_ENDPOINTS
       .map(([variable, field]) => [variable, field, this.processValue(variable)] as const)
       .filter(([, , value]) => value);
     if (!pinned.length) return {};
-    if (!isDevLikeEnvironment() && !this.processConfigAllowed()) {
+    if (!this.config.devLike && !this.processConfigAllowed()) {
       this.warnIgnored(pinned.map(([variable]) => variable));
       return {};
     }
     return Object.fromEntries(pinned.map(([, field, value]) => [field, value]));
   }
 
-  private processValue(variable: string): string | undefined {
-    return (this.config.get<string>(variable) ?? '').trim() || undefined;
+  private processValue(variable: TextFamilyName): string | undefined {
+    return (this.config.get(variable) ?? '').trim() || undefined;
   }
 
   /**
@@ -116,7 +116,7 @@ export class DgiiConfigService {
    * is how one regime keeps an exception nobody remembers.
    */
   private processConfigAllowed(): boolean {
-    return this.config.get<string>('EINVOICE_PROCESS_CREDENTIALS') === 'allow';
+    return this.config.get('EINVOICE_PROCESS_CREDENTIALS') === 'allow';
   }
 
   private warnIgnored(variables: readonly string[]): void {
@@ -138,18 +138,18 @@ export class DgiiConfigService {
  * own environments; the rest pin one service each, because the DGII versions its paths
  * independently.
  */
-const PINNED_ENDPOINTS: Readonly<Record<string, string>> = {
-  EINVOICE_DO_BASE_URL: 'baseUrl',
-  EINVOICE_DO_CONSUMO_BASE_URL: 'consumoBaseUrl',
-  EINVOICE_DO_SEED_URL: 'seed',
-  EINVOICE_DO_VALIDATE_SEED_URL: 'validateSeed',
-  EINVOICE_DO_RECEPTION_URL: 'reception',
-  EINVOICE_DO_STATUS_URL: 'status',
-  EINVOICE_DO_TRACKIDS_URL: 'trackIds',
-  EINVOICE_DO_ECF_VALIDITY_URL: 'ecfValidity',
-  EINVOICE_DO_APPROVAL_URL: 'commercialApproval',
-  EINVOICE_DO_DIRECTORY_URL: 'directory',
-};
+const PINNED_ENDPOINTS: ReadonlyArray<readonly [TextFamilyName, string]> = [
+  ['EINVOICE_DO_BASE_URL', 'baseUrl'],
+  ['EINVOICE_DO_CONSUMO_BASE_URL', 'consumoBaseUrl'],
+  ['EINVOICE_DO_SEED_URL', 'seed'],
+  ['EINVOICE_DO_VALIDATE_SEED_URL', 'validateSeed'],
+  ['EINVOICE_DO_RECEPTION_URL', 'reception'],
+  ['EINVOICE_DO_STATUS_URL', 'status'],
+  ['EINVOICE_DO_TRACKIDS_URL', 'trackIds'],
+  ['EINVOICE_DO_ECF_VALIDITY_URL', 'ecfValidity'],
+  ['EINVOICE_DO_APPROVAL_URL', 'commercialApproval'],
+  ['EINVOICE_DO_DIRECTORY_URL', 'directory'],
+];
 
 /**
  * The DGII environment of a company's stored one: production, certification (CerteCF) or the

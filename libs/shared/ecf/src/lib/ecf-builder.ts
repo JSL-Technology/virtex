@@ -1,10 +1,12 @@
-import { roundAmount, toCents } from '@virtex/shared/money';
+import { dateFromDayFirst, daysBetween } from '@virtex/shared/formats';
+import { roundAmount, sameFraction, toCents, toPercent } from '@virtex/shared/money';
 import {
   EcfBuildContext,
   EcfBuildError,
   EcfDeclaredAmounts,
   EcfFormaPago,
   EcfImpuestoAdicional,
+  EcfItbisRates,
   EcfItemInput,
   EcfItemReferencia,
   EcfModifica,
@@ -20,7 +22,7 @@ import { XmlCharacterError, serializeXml, xmlText } from './xml';
  */
 const LINE_ITBIS_TOLERANCE_CENTS = 1;
 
-/** ITBIS bucket of a line: 1 = 18 %, 2 = 16 %, 3 = 0 % with right to deduct, 4 = exento. */
+/** ITBIS bucket of a line: 1 = the general rate, 2 = the reduced one, 3 = 0 % with right to deduct, 4 = exento. */
 type Indicador = 1 | 2 | 3 | 4;
 
 /** A line with every amount the document will quote, in pesos and, when foreign, in its currency. */
@@ -61,8 +63,6 @@ interface Totals {
   } | null;
 }
 
-const ITBIS_RATE: Record<1 | 2 | 3, number> = { 1: 0.18, 2: 0.16, 3: 0 };
-const ITBIS_PERCENT: Record<1 | 2 | 3, number> = { 1: 18, 2: 16, 3: 0 };
 const PROPINA_LEGAL = '001';
 
 /**
@@ -130,10 +130,10 @@ export class EcfBuilder {
       Emisor: this.buildEmisor(ctx),
     };
     const comprador = this.buildComprador(ctx, layout);
-    if (comprador) encabezado.Comprador = comprador;
-    encabezado.Totales = this.buildTotales(ctx, layout, totals);
+    if (comprador) encabezado['Comprador'] = comprador;
+    encabezado['Totales'] = this.buildTotales(ctx, layout, totals);
     if (totals.foreign && ctx.otraMoneda) {
-      encabezado.OtraMoneda = this.buildOtraMoneda(ctx.otraMoneda, layout, totals);
+      encabezado['OtraMoneda'] = this.buildOtraMoneda(ctx.otraMoneda, layout, totals);
     }
 
     const ecf: Record<string, unknown> = {
@@ -142,12 +142,12 @@ export class EcfBuilder {
     };
 
     const descuentos = this.buildDescuentosGlobales(ctx, totals);
-    if (descuentos) ecf.DescuentosORecargos = descuentos;
+    if (descuentos) ecf['DescuentosORecargos'] = descuentos;
 
-    if (ctx.modifica) ecf.InformacionReferencia = this.buildReferencia(ctx.modifica, layout);
+    if (ctx.modifica) ecf['InformacionReferencia'] = this.buildReferencia(ctx.modifica, layout);
 
     if (!ctx.fechaHoraFirma) throw new EcfBuildError('FechaHoraFirma', 'einvoicing.do.signing_time_required');
-    ecf.FechaHoraFirma = ctx.fechaHoraFirma;
+    ecf['FechaHoraFirma'] = ctx.fechaHoraFirma;
 
     const ordered = this.layOut(ecf, 'ECF', layout, tipo);
     return this.write('ECF', ordered);
@@ -235,7 +235,7 @@ export class EcfBuilder {
     const dop = (amount: number): number => this.round(amount * rate);
 
     const lines = ctx.items.map((item, index): PricedLine => {
-      const indicador = this.indicadorOf(item, tipo, index + 1);
+      const indicador = this.indicadorOf(ctx, item, tipo, index + 1);
 
       // The schema allows two decimals in the quantity and four in the price. A quantity with more
       // (0.375 kg) is sent rounded, and the price is restated so quantity × price still gives the
@@ -250,7 +250,7 @@ export class EcfBuilder {
         .filter((tax) => tax.monto > 0)
         .map((tax) => ({ ...tax, montoDop: dop(tax.monto) }));
 
-      const itbis = this.lineItbis(item, indicador, monto, impuestos, index + 1);
+      const itbis = this.lineItbis(item, this.rateOf(ctx, indicador), monto, impuestos, index + 1);
 
       return {
         input: item,
@@ -282,12 +282,11 @@ export class EcfBuilder {
    */
   private lineItbis(
     item: EcfItemInput,
-    indicador: Indicador,
+    rate: number,
     monto: number,
     impuestos: ReadonlyArray<EcfImpuestoAdicional>,
     line: number,
   ): number {
-    const rate = indicador === 1 || indicador === 2 ? ITBIS_RATE[indicador] : 0;
     const iscInBase = this.round(impuestos.filter((tax) => isInItbisBase(tax.tipo)).reduce((s, tax) => s + tax.monto, 0));
     const expected = this.round((monto + iscInBase) * rate);
     if (item.itbisMonto === undefined || item.itbisMonto === null) return expected;
@@ -305,15 +304,18 @@ export class EcfBuilder {
     return recorded;
   }
 
-  /** 1 = gravado 18 %, 2 = gravado 16 %, 3 = gravado 0 % (tasa cero), 4 = exento. */
-  private indicadorOf(item: EcfItemInput, tipo: EcfType, line: number): Indicador {
-    const own: Indicador = this.approx(item.itbisTasa, ITBIS_RATE[1])
-      ? 1
-      : this.approx(item.itbisTasa, ITBIS_RATE[2])
-        ? 2
-        : item.exento
-          ? 4
-          : 3;
+  /** The ITBIS a group charges, as a fraction. */
+  private rateOf(ctx: EcfBuildContext, indicador: Indicador): number {
+    if (indicador === 1) return ctx.itbis.general;
+    return indicador === 2 ? (ctx.itbis.reduced ?? 0) : 0;
+  }
+
+  /** 1 = the general rate, 2 = the reduced one, 3 = gravado 0 % (tasa cero), 4 = exento. */
+  private indicadorOf(ctx: EcfBuildContext, item: EcfItemInput, tipo: EcfType, line: number): Indicador {
+    const own = this.groupOf(ctx.itbis, item);
+    if (!own) {
+      throw new EcfBuildError('IndicadorFacturacion', 'einvoicing.do.item_tax_rate_not_in_force', { line, rate: item.itbisTasa });
+    }
     const forced = FORCED_INDICADOR[tipo];
     if (!forced || forced === own) return own;
     // A line with ITBIS on a document type that cannot carry it is a contradiction to resolve at the
@@ -325,6 +327,13 @@ export class EcfBuilder {
       });
     }
     return forced;
+  }
+
+  /** Null when the line's rate is none of those the ITBIS had that day. */
+  private groupOf(itbis: EcfItbisRates, item: EcfItemInput): Indicador | null {
+    if (item.itbisTasa === 0) return item.exento ? 4 : 3;
+    if (sameFraction(item.itbisTasa, itbis.general)) return 1;
+    return itbis.reduced !== null && sameFraction(item.itbisTasa, itbis.reduced) ? 2 : null;
   }
 
   /**
@@ -352,9 +361,7 @@ export class EcfBuilder {
 
     const itbisTotal = this.round(ctx.itbisRetenido ?? 0);
     if (!ownItbis && itbisTotal > 0) {
-      const weights = lines.map((line) =>
-        line.indicador === 1 || line.indicador === 2 ? line.monto * ITBIS_RATE[line.indicador] : 0,
-      );
+      const weights = lines.map((line) => line.monto * this.rateOf(ctx, line.indicador));
       const shares = this.apportion(itbisTotal, weights.some((w) => w > 0) ? weights : lines.map((l) => l.monto));
       lines.forEach((line, index) => (line.itbisRetenido = shares[index]));
     }
@@ -397,8 +404,8 @@ export class EcfBuilder {
       base[ind] = this.round(base[ind] - amountDop);
       foreignBase[ind] = this.round(foreignBase[ind] - amount);
       if (ind === 1 || ind === 2) {
-        itbis[ind] = this.round(itbis[ind] - this.round(amountDop * ITBIS_RATE[ind]));
-        foreignItbis[ind] = this.round(foreignItbis[ind] - this.round(amount * ITBIS_RATE[ind]));
+        itbis[ind] = this.round(itbis[ind] - this.round(amountDop * this.rateOf(ctx, ind)));
+        foreignItbis[ind] = this.round(foreignItbis[ind] - this.round(amount * this.rateOf(ctx, ind)));
       }
     }
     const gravadoTotal = this.round(base[1] + base[2] + base[3]);
@@ -453,26 +460,26 @@ export class EcfBuilder {
     const idDoc: Record<string, unknown> = { TipoeCF: tipo, eNCF: ctx.eNCF };
 
     if (allows('FechaVencimientoSecuencia') && ctx.fechaVencimientoSecuencia) {
-      idDoc.FechaVencimientoSecuencia = ctx.fechaVencimientoSecuencia;
+      idDoc['FechaVencimientoSecuencia'] = ctx.fechaVencimientoSecuencia;
     }
     if (allows('IndicadorNotaCredito')) {
-      idDoc.IndicadorNotaCredito = this.indicadorNotaCredito(ctx);
+      idDoc['IndicadorNotaCredito'] = this.indicadorNotaCredito(ctx);
     }
-    if (ctx.envioDiferido) idDoc.IndicadorEnvioDiferido = 1;
+    if (ctx.envioDiferido) idDoc['IndicadorEnvioDiferido'] = 1;
     // 0 = the line amounts carry no ITBIS (R-21). It holds by construction, not by habit: every
     // amount this product sends is net (the sale computes the tax on top of it), and `lineItbis`
     // refuses a line whose recorded ITBIS shows its price already included it. Conditional on a
     // gravado line (Formato e-CF, IdDoc 7), so it is left out where nothing is gravado.
-    if (allows('IndicadorMontoGravado') && totals.gravadoTotal > 0) idDoc.IndicadorMontoGravado = 0;
+    if (allows('IndicadorMontoGravado') && totals.gravadoTotal > 0) idDoc['IndicadorMontoGravado'] = 0;
     if (allows('TipoIngresos')) {
       if (!ctx.tipoIngresos) throw new EcfBuildError('TipoIngresos', 'einvoicing.do.income_type_required', { type: tipo });
-      idDoc.TipoIngresos = ctx.tipoIngresos;
+      idDoc['TipoIngresos'] = ctx.tipoIngresos;
     }
-    if (allows('TipoPago')) idDoc.TipoPago = Number(ctx.tipoPago);
-    if (allows('FechaLimitePago') && ctx.fechaLimitePago) idDoc.FechaLimitePago = ctx.fechaLimitePago;
-    if (allows('TerminoPago') && ctx.terminoPago) idDoc.TerminoPago = this.clip(ctx.terminoPago, 15);
+    if (allows('TipoPago')) idDoc['TipoPago'] = Number(ctx.tipoPago);
+    if (allows('FechaLimitePago') && ctx.fechaLimitePago) idDoc['FechaLimitePago'] = ctx.fechaLimitePago;
+    if (allows('TerminoPago') && ctx.terminoPago) idDoc['TerminoPago'] = this.clip(ctx.terminoPago, 15);
     if (allows('TablaFormasPago') && ctx.formasPago && ctx.formasPago.length > 0) {
-      idDoc.TablaFormasPago = {
+      idDoc['TablaFormasPago'] = {
         FormaDePago: this.formasPagoDop(ctx, totals).map((pago) => ({
           FormaPago: Number(pago.forma),
           MontoPago: this.money(pago.monto),
@@ -484,14 +491,9 @@ export class EcfBuilder {
 
   /** 1 when the note is issued more than 30 calendar days after the comprobante it modifies. */
   private indicadorNotaCredito(ctx: EcfBuildContext): number {
-    const days = (value: string | undefined): number | null => {
-      const match = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(value ?? '');
-      return match ? Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1])) / 86_400_000 : null;
-    };
-    const issued = days(ctx.fechaEmision);
-    const modified = days(ctx.modifica?.fechaEmisionModificado);
-    if (issued === null || modified === null) return 0;
-    return issued - modified > 30 ? 1 : 0;
+    const issued = dateFromDayFirst(ctx.fechaEmision);
+    const modified = dateFromDayFirst(ctx.modifica?.fechaEmisionModificado);
+    return issued && modified && daysBetween(modified, issued) > 30 ? 1 : 0;
   }
 
   /** The payments in pesos, adding up to the total to the cent. */
@@ -516,20 +518,20 @@ export class EcfBuilder {
       RNCEmisor: e.rnc,
       RazonSocialEmisor: this.clip(e.razonSocial, 150),
     };
-    if (e.nombreComercial) emisor.NombreComercial = this.clip(e.nombreComercial, 150);
-    if (e.direccion) emisor.DireccionEmisor = this.clip(e.direccion, 100);
-    if (e.municipio) emisor.Municipio = e.municipio;
-    if (e.provincia) emisor.Provincia = e.provincia;
+    if (e.nombreComercial) emisor['NombreComercial'] = this.clip(e.nombreComercial, 150);
+    if (e.direccion) emisor['DireccionEmisor'] = this.clip(e.direccion, 100);
+    if (e.municipio) emisor['Municipio'] = e.municipio;
+    if (e.provincia) emisor['Provincia'] = e.provincia;
     const telefono = this.phone(e.telefono);
-    if (telefono) emisor.TablaTelefonoEmisor = { TelefonoEmisor: [telefono] };
-    if (this.isEmail(e.correo)) emisor.CorreoEmisor = e.correo;
+    if (telefono) emisor['TablaTelefonoEmisor'] = { TelefonoEmisor: [telefono] };
+    if (this.isEcfEmail(e.correo)) emisor['CorreoEmisor'] = e.correo;
     // A URL cut short is a different, wrong URL: one longer than the schema's 50 is left out.
     const webSite = xmlText(e.webSite ?? '').trim();
-    if (webSite && Array.from(webSite).length <= 50) emisor.WebSite = webSite;
-    if (e.actividadEconomica) emisor.ActividadEconomica = this.clip(e.actividadEconomica, 100);
+    if (webSite && Array.from(webSite).length <= 50) emisor['WebSite'] = webSite;
+    if (e.actividadEconomica) emisor['ActividadEconomica'] = this.clip(e.actividadEconomica, 100);
     // An internal reference: a long one is cut rather than allowed to block the comprobante.
-    if (e.numeroFacturaInterna) emisor.NumeroFacturaInterna = this.clip(e.numeroFacturaInterna, 20);
-    emisor.FechaEmision = ctx.fechaEmision;
+    if (e.numeroFacturaInterna) emisor['NumeroFacturaInterna'] = this.clip(e.numeroFacturaInterna, 20);
+    emisor['FechaEmision'] = ctx.fechaEmision;
     return emisor;
   }
 
@@ -543,20 +545,20 @@ export class EcfBuilder {
 
     const c = ctx.comprador ?? {};
     const comprador: Record<string, unknown> = {};
-    if (c.rnc && allows('RNCComprador')) comprador.RNCComprador = c.rnc;
+    if (c.rnc && allows('RNCComprador')) comprador['RNCComprador'] = c.rnc;
     // The schema's rule: a foreign identifier only where there is no RNC.
-    if (!comprador.RNCComprador && c.identificadorExtranjero && allows('IdentificadorExtranjero')) {
+    if (!comprador['RNCComprador'] && c.identificadorExtranjero && allows('IdentificadorExtranjero')) {
       // Never cut: a shortened identifier names somebody else. The validator refuses one longer than
       // the schema's twenty characters, and the XSD check would refuse it after that.
-      comprador.IdentificadorExtranjero = c.identificadorExtranjero;
+      comprador['IdentificadorExtranjero'] = c.identificadorExtranjero;
     }
-    if (c.razonSocial && allows('RazonSocialComprador')) comprador.RazonSocialComprador = this.clip(c.razonSocial, 150);
-    if (c.contacto && allows('ContactoComprador')) comprador.ContactoComprador = this.clip(c.contacto, 80);
-    if (this.isEmail(c.correo) && allows('CorreoComprador')) comprador.CorreoComprador = c.correo;
-    if (c.direccion && allows('DireccionComprador')) comprador.DireccionComprador = this.clip(c.direccion, 100);
-    if (c.municipio && allows('MunicipioComprador')) comprador.MunicipioComprador = c.municipio;
-    if (c.provincia && allows('ProvinciaComprador')) comprador.ProvinciaComprador = c.provincia;
-    if (c.pais && allows('PaisComprador')) comprador.PaisComprador = c.pais;
+    if (c.razonSocial && allows('RazonSocialComprador')) comprador['RazonSocialComprador'] = this.clip(c.razonSocial, 150);
+    if (c.contacto && allows('ContactoComprador')) comprador['ContactoComprador'] = this.clip(c.contacto, 80);
+    if (this.isEcfEmail(c.correo) && allows('CorreoComprador')) comprador['CorreoComprador'] = c.correo;
+    if (c.direccion && allows('DireccionComprador')) comprador['DireccionComprador'] = this.clip(c.direccion, 100);
+    if (c.municipio && allows('MunicipioComprador')) comprador['MunicipioComprador'] = c.municipio;
+    if (c.provincia && allows('ProvinciaComprador')) comprador['ProvinciaComprador'] = c.provincia;
+    if (c.pais && allows('PaisComprador')) comprador['PaisComprador'] = c.pais;
 
     // The 32's schema requires the element even for an anonymous consumer, who leaves it empty; on
     // the types that need the buyer identified, an empty one is refused by the layout.
@@ -568,32 +570,32 @@ export class EcfBuilder {
     const allows = (name: string) => this.allows(layout, 'ECF/Encabezado/Totales', name);
     const totales: Record<string, unknown> = {};
 
-    if (t.gravadoTotal > 0) totales.MontoGravadoTotal = this.money(t.gravadoTotal);
-    if (t.base[1] > 0) totales.MontoGravadoI1 = this.money(t.base[1]);
-    if (t.base[2] > 0) totales.MontoGravadoI2 = this.money(t.base[2]);
-    if (t.base[3] > 0) totales.MontoGravadoI3 = this.money(t.base[3]);
-    if (t.base[4] > 0) totales.MontoExento = this.money(t.base[4]);
-    if (t.base[1] > 0) totales.ITBIS1 = ITBIS_PERCENT[1];
-    if (t.base[2] > 0) totales.ITBIS2 = ITBIS_PERCENT[2];
-    if (t.base[3] > 0) totales.ITBIS3 = ITBIS_PERCENT[3];
+    if (t.gravadoTotal > 0) totales['MontoGravadoTotal'] = this.money(t.gravadoTotal);
+    if (t.base[1] > 0) totales['MontoGravadoI1'] = this.money(t.base[1]);
+    if (t.base[2] > 0) totales['MontoGravadoI2'] = this.money(t.base[2]);
+    if (t.base[3] > 0) totales['MontoGravadoI3'] = this.money(t.base[3]);
+    if (t.base[4] > 0) totales['MontoExento'] = this.money(t.base[4]);
+    if (t.base[1] > 0) totales['ITBIS1'] = toPercent(this.rateOf(ctx, 1));
+    if (t.base[2] > 0) totales['ITBIS2'] = toPercent(this.rateOf(ctx, 2));
+    if (t.base[3] > 0) totales['ITBIS3'] = 0;
     if (t.gravadoTotal > 0) {
-      totales.TotalITBIS = this.money(t.totalItbis);
-      if (t.base[1] > 0) totales.TotalITBIS1 = this.money(t.itbis[1]);
-      if (t.base[2] > 0) totales.TotalITBIS2 = this.money(t.itbis[2]);
-      if (t.base[3] > 0) totales.TotalITBIS3 = this.money(t.itbis[3]);
+      totales['TotalITBIS'] = this.money(t.totalItbis);
+      if (t.base[1] > 0) totales['TotalITBIS1'] = this.money(t.itbis[1]);
+      if (t.base[2] > 0) totales['TotalITBIS2'] = this.money(t.itbis[2]);
+      if (t.base[3] > 0) totales['TotalITBIS3'] = this.money(t.itbis[3]);
     }
     if (t.montoAdicional > 0) {
-      totales.MontoImpuestoAdicional = this.money(t.montoAdicional);
-      totales.ImpuestosAdicionales = {
+      totales['MontoImpuestoAdicional'] = this.money(t.montoAdicional);
+      totales['ImpuestosAdicionales'] = {
         ImpuestoAdicional: [...t.adicionales.entries()].map(([tipo, tax]) =>
           this.impuestoAdicional(tipo, tax.tasa, tax.monto, ''),
         ),
       };
     }
-    totales.MontoTotal = this.money(t.montoTotal);
+    totales['MontoTotal'] = this.money(t.montoTotal);
     // Retentions are only declared where the type has a place for them; the 32, 43–46 have none.
-    if (t.itbisRetenido > 0 && allows('TotalITBISRetenido')) totales.TotalITBISRetenido = this.money(t.itbisRetenido);
-    if (t.isrRetenido > 0 && allows('TotalISRRetencion')) totales.TotalISRRetencion = this.money(t.isrRetenido);
+    if (t.itbisRetenido > 0 && allows('TotalITBISRetenido')) totales['TotalITBISRetenido'] = this.money(t.itbisRetenido);
+    if (t.isrRetenido > 0 && allows('TotalISRRetencion')) totales['TotalISRRetencion'] = this.money(t.isrRetenido);
     if ((t.itbisRetenido > 0 && !allows('TotalITBISRetenido')) || (t.isrRetenido > 0 && !allows('TotalISRRetencion'))) {
       throw new EcfBuildError('Retencion', 'einvoicing.do.document_type_cannot_carry_retention', { type: ctx.tipoECF });
     }
@@ -637,14 +639,14 @@ export class EcfBuilder {
     put('TotalITBIS2OtraMoneda', f.itbis[2], f.base[2] > 0);
     put('TotalITBIS3OtraMoneda', f.itbis[3], f.base[3] > 0);
     if (f.montoAdicional > 0 && allows('MontoImpuestoAdicionalOtraMoneda')) {
-      block.MontoImpuestoAdicionalOtraMoneda = this.money(f.montoAdicional);
-      block.ImpuestosAdicionalesOtraMoneda = {
+      block['MontoImpuestoAdicionalOtraMoneda'] = this.money(f.montoAdicional);
+      block['ImpuestosAdicionalesOtraMoneda'] = {
         ImpuestoAdicionalOtraMoneda: [...t.adicionales.entries()].map(([tipo, tax]) =>
           this.impuestoAdicional(tipo, tax.tasa, tax.foreign, 'OtraMoneda'),
         ),
       };
     }
-    block.MontoTotalOtraMoneda = this.money(f.montoTotal);
+    block['MontoTotalOtraMoneda'] = this.money(f.montoTotal);
     return block;
   }
 
@@ -669,30 +671,30 @@ export class EcfBuilder {
       const required = (name: string) => children.some((c) => c.name === name && c.required);
       // An exempt line withheld on still states its ITBIS retention, as zero (Formato e-CF, note 53).
       if (has('MontoITBISRetenido') && (line.itbisRetenido > 0 || tipo === '41')) {
-        retencion.MontoITBISRetenido = this.money(line.itbisRetenido);
+        retencion['MontoITBISRetenido'] = this.money(line.itbisRetenido);
       }
       if (has('MontoISRRetenido') && (line.isrRetenido > 0 || required('MontoISRRetenido'))) {
-        retencion.MontoISRRetenido = this.money(line.isrRetenido);
+        retencion['MontoISRRetenido'] = this.money(line.isrRetenido);
       }
-      out.Retencion = retencion;
+      out['Retencion'] = retencion;
     }
 
-    out.NombreItem = this.clip(item.nombre, 80);
-    out.IndicadorBienoServicio = Number(item.indicadorBienoServicio);
+    out['NombreItem'] = this.clip(item.nombre, 80);
+    out['IndicadorBienoServicio'] = Number(item.indicadorBienoServicio);
     // A name longer than the 80 characters the schema allows keeps its full text in the description.
     const descripcion = item.descripcion && item.descripcion !== item.nombre ? item.descripcion : item.nombre.length > 80 ? item.nombre : null;
-    if (descripcion) out.DescripcionItem = this.clip(descripcion, 1000);
-    out.CantidadItem = this.decimal(line.cantidad, 2);
-    if (item.unidadMedida) out.UnidadMedida = Number(item.unidadMedida);
+    if (descripcion) out['DescripcionItem'] = this.clip(descripcion, 1000);
+    out['CantidadItem'] = this.decimal(line.cantidad, 2);
+    if (item.unidadMedida) out['UnidadMedida'] = Number(item.unidadMedida);
     if (item.referencia) Object.assign(out, this.referencia(item.referencia, layout, path));
-    out.PrecioUnitarioItem = this.decimal(line.precio, 4);
+    out['PrecioUnitarioItem'] = this.decimal(line.precio, 4);
 
     if (line.descuento > 0) {
       if (!allows('DescuentoMonto')) {
         throw new EcfBuildError('DescuentoMonto', 'einvoicing.do.document_type_cannot_carry_discount', { type: tipo, line: index + 1 });
       }
-      out.DescuentoMonto = this.money(line.descuento);
-      out.TablaSubDescuento = { SubDescuento: [{ TipoSubDescuento: '$', MontoSubDescuento: this.money(line.descuento) }] };
+      out['DescuentoMonto'] = this.money(line.descuento);
+      out['TablaSubDescuento'] = { SubDescuento: [{ TipoSubDescuento: '$', MontoSubDescuento: this.money(line.descuento) }] };
     }
 
     if (line.impuestos.length > 0) {
@@ -703,17 +705,17 @@ export class EcfBuilder {
           line: index + 1,
         });
       }
-      out.TablaImpuestoAdicional = { ImpuestoAdicional: codes.map((code) => ({ TipoImpuesto: code })) };
+      out['TablaImpuestoAdicional'] = { ImpuestoAdicional: codes.map((code) => ({ TipoImpuesto: code })) };
     }
 
     if (line.foreign && allows('OtraMonedaDetalle')) {
       const detalle: Record<string, unknown> = { PrecioOtraMoneda: this.decimal(line.foreign.precio, 4) };
-      if (line.foreign.descuento > 0) detalle.DescuentoOtraMoneda = this.money(line.foreign.descuento);
-      detalle.MontoItemOtraMoneda = this.money(line.foreign.monto);
-      out.OtraMonedaDetalle = detalle;
+      if (line.foreign.descuento > 0) detalle['DescuentoOtraMoneda'] = this.money(line.foreign.descuento);
+      detalle['MontoItemOtraMoneda'] = this.money(line.foreign.monto);
+      out['OtraMonedaDetalle'] = detalle;
     }
 
-    out.MontoItem = this.money(line.monto);
+    out['MontoItem'] = this.money(line.monto);
     return out;
   }
 
@@ -721,16 +723,16 @@ export class EcfBuilder {
   private referencia(ref: EcfItemReferencia, layout: SchemaLayout, path: string): Record<string, unknown> {
     const allows = (name: string) => this.allows(layout, path, name);
     const out: Record<string, unknown> = {};
-    if (allows('CantidadReferencia')) out.CantidadReferencia = this.decimal(ref.cantidadReferencia, 2);
-    if (ref.unidadReferencia && allows('UnidadReferencia')) out.UnidadReferencia = Number(ref.unidadReferencia);
+    if (allows('CantidadReferencia')) out['CantidadReferencia'] = this.decimal(ref.cantidadReferencia, 2);
+    if (ref.unidadReferencia && allows('UnidadReferencia')) out['UnidadReferencia'] = Number(ref.unidadReferencia);
     if (ref.subcantidad && allows('TablaSubcantidad')) {
       const sub: Record<string, unknown> = { Subcantidad: this.decimal(ref.subcantidad, 3) };
-      if (ref.codigoSubcantidad) sub.CodigoSubcantidad = Number(ref.codigoSubcantidad);
-      out.TablaSubcantidad = { SubcantidadItem: [sub] };
+      if (ref.codigoSubcantidad) sub['CodigoSubcantidad'] = Number(ref.codigoSubcantidad);
+      out['TablaSubcantidad'] = { SubcantidadItem: [sub] };
     }
-    if (ref.gradosAlcohol && allows('GradosAlcohol')) out.GradosAlcohol = this.decimal(ref.gradosAlcohol, 2);
+    if (ref.gradosAlcohol && allows('GradosAlcohol')) out['GradosAlcohol'] = this.decimal(ref.gradosAlcohol, 2);
     if (ref.precioUnitarioReferencia && allows('PrecioUnitarioReferencia')) {
-      out.PrecioUnitarioReferencia = this.decimal(ref.precioUnitarioReferencia, 2);
+      out['PrecioUnitarioReferencia'] = this.decimal(ref.precioUnitarioReferencia, 2);
     }
     return out;
   }
@@ -748,8 +750,8 @@ export class EcfBuilder {
           TipoValor: '$',
           MontoDescuentooRecargo: this.money(rate ? d.monto * rate : d.monto),
         };
-        if (rate && totals.foreign) entry.MontoDescuentooRecargoOtraMoneda = this.money(d.monto);
-        entry.IndicadorFacturacionDescuentooRecargo = d.indicadorFacturacion;
+        if (rate && totals.foreign) entry['MontoDescuentooRecargoOtraMoneda'] = this.money(d.monto);
+        entry['IndicadorFacturacionDescuentooRecargo'] = d.indicadorFacturacion;
         return entry;
       }),
     };
@@ -757,11 +759,11 @@ export class EcfBuilder {
 
   private buildReferencia(modifica: EcfModifica, layout: SchemaLayout): Record<string, unknown> {
     const referencia: Record<string, unknown> = { NCFModificado: modifica.eNCFModificado };
-    if (modifica.rncOtroContribuyente) referencia.RNCOtroContribuyente = modifica.rncOtroContribuyente;
-    referencia.FechaNCFModificado = modifica.fechaEmisionModificado;
-    referencia.CodigoModificacion = Number(modifica.codigoModificacion);
+    if (modifica.rncOtroContribuyente) referencia['RNCOtroContribuyente'] = modifica.rncOtroContribuyente;
+    referencia['FechaNCFModificado'] = modifica.fechaEmisionModificado;
+    referencia['CodigoModificacion'] = Number(modifica.codigoModificacion);
     if (modifica.razonModificacion && this.allows(layout, 'ECF/InformacionReferencia', 'RazonModificacion')) {
-      referencia.RazonModificacion = this.clip(modifica.razonModificacion, 90);
+      referencia['RazonModificacion'] = this.clip(modifica.razonModificacion, 90);
     }
     return referencia;
   }
@@ -846,10 +848,6 @@ export class EcfBuilder {
     });
   }
 
-  private approx(a: number, b: number): boolean {
-    return Math.abs(a - b) < 1e-6;
-  }
-
   private round(n: number): number {
     return roundAmount(n);
   }
@@ -881,7 +879,8 @@ export class EcfBuilder {
     return local.length === 10 ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
   }
 
-  private isEmail(value: string | undefined): value is string {
+  /** formats-allow: the address as the schema of the DGII writes one, which is narrower than what an address may be. */
+  private isEcfEmail(value: string | undefined): value is string {
     return !!value && value.length <= 80 && /^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/.test(value);
   }
 }

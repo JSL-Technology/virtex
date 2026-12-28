@@ -1,9 +1,20 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import {
+  AI_INVENTORY_STATUSES,
+  ANOMALY_CATEGORIES,
+  ANOMALY_SEVERITIES,
+  ANOMALY_STATUSES,
+  ANOMALY_VERDICTS,
+  AnomalyVerdict,
+  INVENTORY_INSIGHT_SORTS,
+  InventoryInsightSort,
+  AiInventoryStatus,
+  AnomalyStatus,
+  AnomalySeverity,
+  AnomalyCategory,
+} from '@virtex/shared/types';
 
-const INVENTORY_STATUSES = ['STOCKOUT_RISK', 'REORDER', 'OVERSTOCK', 'DEAD_STOCK', 'OK'] as const;
-const ANOMALY_STATUSES = ['OPEN', 'CONFIRMED', 'DISMISSED'] as const;
-const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 
 class PageQuery {
   @Type(() => Number)
@@ -29,18 +40,18 @@ export class InsightsQueryDto extends PageQuery {
   @IsOptional()
   warehouseId?: string;
 
-  @IsIn(INVENTORY_STATUSES, { message: 'validation.constraints.is_in' })
+  @IsIn(AI_INVENTORY_STATUSES, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  status?: (typeof INVENTORY_STATUSES)[number];
+  status?: AiInventoryStatus;
 
   @IsString()
   @MaxLength(120)
   @IsOptional()
   search?: string;
 
-  @IsIn(['risk', 'top_sellers'], { message: 'validation.constraints.is_in' })
+  @IsIn(INVENTORY_INSIGHT_SORTS, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  sort?: 'risk' | 'top_sellers';
+  sort?: InventoryInsightSort;
 }
 
 export class SeriesQueryDto {
@@ -70,20 +81,20 @@ export class TopByBranchQueryDto {
 export class AnomaliesQueryDto extends PageQuery {
   @IsIn(ANOMALY_STATUSES, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  status?: (typeof ANOMALY_STATUSES)[number];
+  status?: AnomalyStatus;
 
-  @IsIn(SEVERITIES, { message: 'validation.constraints.is_in' })
+  @IsIn(ANOMALY_SEVERITIES, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  severity?: (typeof SEVERITIES)[number];
+  severity?: AnomalySeverity;
 
-  @IsIn(['sales', 'purchases', 'inventory', 'cash', 'security'], { message: 'validation.constraints.is_in' })
+  @IsIn(ANOMALY_CATEGORIES, { message: 'validation.constraints.is_in' })
   @IsOptional()
-  category?: string;
+  category?: AnomalyCategory;
 }
 
 export class AnomalyFeedbackDto {
-  @IsIn(['USEFUL', 'FALSE_POSITIVE'], { message: 'validation.constraints.is_in' })
-  verdict: 'USEFUL' | 'FALSE_POSITIVE';
+  @IsIn(ANOMALY_VERDICTS, { message: 'validation.constraints.is_in' })
+  verdict: AnomalyVerdict;
 
   @IsString()
   @MaxLength(2_000)

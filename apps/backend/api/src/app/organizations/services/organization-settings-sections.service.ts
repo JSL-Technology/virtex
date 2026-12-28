@@ -1,10 +1,13 @@
+import { accountServes } from '../../contracts/accounting/account-purposes';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { OrganizationSettings } from '../entities/organization-settings.entity';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 import { OrgSettingsService } from './org-settings.service';
-import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, SettingsSectionId, isSettingsSection } from './settings-sections';
+import { DEFAULT_ACCOUNT_ROLES, SETTINGS_SECTIONS, type ExpectedType, SettingsSectionId, acceptedAccountTypes, isSettingsSection } from './settings-sections';
+import { currencyCodeOf, isUuid } from '@virtex/shared/formats';
+import { AccountTypeCode } from '@virtex/shared/types';
 
 /** An account as a settings screen shows it: enough to name it, never its balance. */
 export interface SettingsAccountRef {
@@ -18,7 +21,8 @@ export interface SettingsSectionView {
   section: SettingsSectionId;
   accounts: Record<string, SettingsAccountRef | null>;
   /** The type each account field expects, so the picker can offer only those (null: any). */
-  expectedTypes: Record<string, string | null>;
+  /** The types an account may be of to fill each field. */
+  acceptedTypes: Record<string, readonly AccountTypeCode[]>;
   fields: Record<string, unknown>;
   /** Currencies only: the books' currency, and whether it can still change. */
   baseCurrency?: { code: string; locked: boolean };
@@ -34,7 +38,6 @@ export interface SettingsSectionPatch {
   baseCurrency?: string;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Read and change one section of the organization's settings (QA M-09). */
 @Injectable()
@@ -68,7 +71,7 @@ export class OrganizationSettingsSectionsService {
     return {
       section,
       accounts,
-      expectedTypes: { ...definition.accounts },
+      acceptedTypes: Object.fromEntries(Object.entries(definition.accounts).map(([field, expected]) => [field, acceptedAccountTypes(expected)])),
       fields,
       defaultAccounts: await this.defaultAccounts(organizationId, Object.keys(definition.accounts)),
       defaultFields: this.defaultFields(Object.keys(definition.fields)),
@@ -92,7 +95,7 @@ export class OrganizationSettingsSectionsService {
     }
     const ids = requested.map(([, id]) => id).filter((id): id is string => !!id);
     for (const [field, id] of requested) {
-      if (id !== null && (typeof id !== 'string' || !UUID.test(id))) {
+      if (id !== null && (typeof id !== 'string' || !isUuid(id))) {
         throw new BadRequestError('organizations.settings.account_not_usable', { field });
       }
     }
@@ -104,12 +107,12 @@ export class OrganizationSettingsSectionsService {
       }
       const account = found.get(id);
       if (!account) throw new BadRequestError('organizations.settings.account_not_usable', { field });
-      const expected = (definition.accounts as Record<string, string | null>)[field];
-      if (expected && account.type !== expected) {
+      const accepted = acceptedAccountTypes((definition.accounts as Record<string, ExpectedType>)[field]);
+      if (!accepted.some((type) => type === account.type)) {
         throw new BadRequestError('organizations.settings.account_wrong_type', {
           field,
           code: account.code,
-          expected,
+          expected: accepted.join(' / '),
           actual: account.type,
         });
       }
@@ -128,8 +131,8 @@ export class OrganizationSettingsSectionsService {
     // The books' currency, only before there are books: every posted amount is in it.
     if (patch.baseCurrency !== undefined) {
       if (section !== 'currencies') throw new BadRequestError('organizations.settings.unknown_field', { field: 'baseCurrency', section });
-      const code = String(patch.baseCurrency).trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(code)) throw new BadRequestError('organizations.settings.currency_code');
+      const code = currencyCodeOf(patch.baseCurrency);
+      if (!code) throw new BadRequestError('organizations.settings.currency_code');
       const row = await this.row(organizationId);
       if (code !== row.baseCurrency) {
         if (await this.hasBooks(organizationId)) throw new BadRequestError('organizations.settings.base_currency_locked');
@@ -199,7 +202,7 @@ export class OrganizationSettingsSectionsService {
     return out;
   }
 
-  /** Accounts of this tenant; with `usable`, only active ones that take postings. */
+  /** Accounts of this tenant; with `usable`, only the ones that take entries. */
   private async accountsById(
     organizationId: string,
     ids: string[],
@@ -208,9 +211,9 @@ export class OrganizationSettingsSectionsService {
     if (ids.length === 0) return new Map();
     const rows: SettingsAccountRef[] = await this.dataSource.query(
       `SELECT id, code, name, type::text AS type
-         FROM accounts
+         FROM accounts a
         WHERE organization_id = $1 AND id = ANY($2::uuid[])
-          ${usable ? 'AND "isActive" = true AND "isPostable" = true' : ''}`,
+          ${usable ? `AND ${accountServes('a', 'posting')}` : ''}`,
       [organizationId, ids],
     );
     return new Map(rows.map((row) => [row.id, row]));

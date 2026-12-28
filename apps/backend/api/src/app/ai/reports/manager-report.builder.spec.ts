@@ -1,7 +1,12 @@
+import type { Permission } from '@virtex/shared/types';
 import { CopilotToolRegistry } from '../../contracts/copilot/copilot-tools.contract';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
 import { AiReport } from '../entities/ai-report.entity';
 import { ManagerReportBuilder, monthBounds, previousMonth } from './manager-report.builder';
+
+/** A word of its own for the tools a test tells apart; the others share one. */
+const permissionOf = (tool: string): Permission =>
+  tool === 'income_statement' ? 'reports:view_financial' : tool === 'sales_trend' ? 'invoices:view' : 'products:view';
 
 describe('the manager report', () => {
   describe('its month', () => {
@@ -30,7 +35,7 @@ describe('the manager report', () => {
           kind: 'read',
           name: source.tool,
           description: '',
-          permissions: [`${source.tool}:view`],
+          permissions: [permissionOf(source.tool)],
           // The AI's own projection is company-wide; the statements mirror their screens.
           branchScope: source.tool === 'cashflow_forecast' ? 'unscoped' : 'none',
           inputSchema: {},
@@ -86,7 +91,7 @@ describe('the manager report', () => {
       const accountant: MemberAccess = {
         userId: 'u-1',
         active: true,
-        permissions: ['income_statement:view', 'sales_trend:view'],
+        permissions: ['reports:view_financial', 'invoices:view'],
         branches: null,
         language: 'es',
       };
@@ -95,7 +100,7 @@ describe('the manager report', () => {
       expect(brief.facts['balanceSheet']).toBeUndefined();
       expect(brief.facts['receivables']).toBeUndefined();
       expect(brief.facts['unavailable']).toEqual(expect.arrayContaining(['balanceSheet', 'receivables', 'payables', 'cashPosition']));
-      expect(new Set(brief.requiredPermissions)).toEqual(new Set(['income_statement:view', 'sales_trend:view']));
+      expect(new Set(brief.requiredPermissions)).toEqual(new Set(['reports:view_financial', 'invoices:view']));
     });
 
     it('gives a person limited to branches none of the company-wide projections', async () => {

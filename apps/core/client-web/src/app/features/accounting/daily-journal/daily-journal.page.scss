@@ -1,8 +1,4 @@
-@use '../../../../assets/styles/list-page' as list;
-
 :host {
-  @include list.list-page;
-
   //  El libro diario agrupa por asiento: la fecha y el número se dibujan una
   //  vez con `rowspan` y las cuentas van sangradas debajo. Sin eso, un asiento
   //  de doce líneas se lee como doce asientos.
@@ -60,12 +56,4 @@
     color: var(--content-primary);
     font: inherit;
   }
-}
-
-.journal-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--content-secondary);
 }

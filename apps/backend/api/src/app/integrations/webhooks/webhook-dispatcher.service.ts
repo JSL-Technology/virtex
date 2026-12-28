@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { announce, type DomainEvent } from '../../common/events/domain-event';
 import { Cron } from '@nestjs/schedule';
 import { DataSource, EntityManager } from 'typeorm';
+import { WebhookDeliveryStatus, WebhookDisabledReason, WebhookEndpointStatus } from '@virtex/shared/types';
 import { OutboundAnswer, OutboundRequestError } from '../../common/net/public-request';
 import { WEBHOOK_DISABLED, WEBHOOK_FAILING, WebhookTroubleEvent } from '../../contracts/business-events/integration-health.events';
 import { INTEGRATION_EVENTS_VERSION } from '../../contracts/integration-events/integration-events.contract';
@@ -11,8 +13,8 @@ import { availabilityOf, readPlacements } from '../../shared/tenancy/placement';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { IntegrationEvent } from './integration-event.entity';
-import { WebhookAttempt, WebhookDelivery, WebhookDeliveryStatus } from './webhook-delivery.entity';
-import { WebhookDisabledReason, WebhookEndpoint, WebhookEndpointStatus } from './webhook-endpoint.entity';
+import { WebhookAttempt, WebhookDelivery } from './webhook-delivery.entity';
+import { WebhookEndpoint } from './webhook-endpoint.entity';
 import { nextDelay, retryAfterMs } from './webhook-schedule';
 import { signedHeaders } from './webhook-signature';
 import { WebhookTransport } from './webhook-transport';
@@ -111,7 +113,7 @@ export class WebhookDispatcher {
     if (!taken) return;
     const outcome = await this.send(taken);
     const trouble = await this.asCompany(organizationId, (manager) => manager.transaction((within) => this.record(within, taken, outcome)));
-    if (trouble) this.events.emit(trouble.name, trouble.event);
+    if (trouble) announce(this.events, trouble.event, trouble.about);
   }
 
   /** On one connection from beginning to end: as many lanes as the pool has, each waiting for a second, wait for ever. */
@@ -176,7 +178,7 @@ export class WebhookDispatcher {
     manager: EntityManager,
     { delivery, endpoint: { id: endpointId, organizationId } }: Taken,
     { attempt, retryAfterMs: asked }: Outcome,
-  ): Promise<{ name: string; event: WebhookTroubleEvent } | null> {
+  ): Promise<{ event: DomainEvent<WebhookTroubleEvent>; about: WebhookTroubleEvent } | null> {
     const endpoint = await manager.findOne(WebhookEndpoint, { where: { id: endpointId, organizationId }, lock: { mode: 'pessimistic_write' } });
     if (!endpoint) return null; // Deleted meanwhile, and its deliveries with it.
 
@@ -210,13 +212,13 @@ export class WebhookDispatcher {
     if (disabledReason && endpoint.status !== WebhookEndpointStatus.DISABLED) {
       await manager.update(WebhookEndpoint, { id: endpointId, organizationId }, { failingSince, status: WebhookEndpointStatus.DISABLED, disabledAt: now, disabledReason });
       this.logger.warn({ event: 'webhook_endpoint_disabled', organizationId, endpointId, disabledReason }, 'webhook endpoint disabled');
-      return { name: WEBHOOK_DISABLED, event: about };
+      return { event: WEBHOOK_DISABLED, about };
     }
     const tell = !endpoint.failureNotifiedAt && now.getTime() - failingSince.getTime() >= NOTIFY_AFTER_MS;
     if (tell || !endpoint.failingSince) {
       await manager.update(WebhookEndpoint, { id: endpointId, organizationId }, { failingSince, ...(tell ? { failureNotifiedAt: now } : {}) });
     }
-    return tell ? { name: WEBHOOK_FAILING, event: about } : null;
+    return tell ? { event: WEBHOOK_FAILING, about } : null;
   }
 }
 

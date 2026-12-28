@@ -6,13 +6,11 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { ContributionBase } from '@virtex/shared/types';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 // The base vocabulary lives with the jurisdiction strategies that define a country's statutory
 // rules, so the jurisdictions module needs no import of payroll. Re-exported here so the payroll
 // files that read it off the versioned rate table keep their import path.
-import { ContributionBase } from '../../markets/contracts';
-
-export { ContributionBase };
 
 /**
  * One social-security rate, in force for a country over a date range.

@@ -1,16 +1,17 @@
 import { DataSource } from 'typeorm';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { RateScope, ExchangeRateType } from '@virtex/shared/types';
+import { ExchangeRate } from './entities/exchange-rate.entity';
 import { ExchangeRateResolver } from './exchange-rate-resolver.service';
 import { testExchangeRateResolver } from './exchange-rate-resolver.testing';
 import { XeRatesProvider } from './xe-rates.provider';
 import { Currency } from './entities/currency.entity';
 import { ExchangeRatesService } from './exchange-rates.service';
-import { RateScope } from './dto/exchange-rate.dto';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { TenantExchangeRate } from './entities/tenant-exchange-rate.entity';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { collectNotices, RequestNotice } from '../i18n/request-notices';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Exchange rates: direction, triangulation, type and staleness.
@@ -67,14 +68,13 @@ describeWithDb('exchange rates', () => {
       dataSource.getRepository(ExchangeRate),
       dataSource.getRepository(TenantExchangeRate),
       dataSource.getRepository(Currency),
-      { get: () => undefined } as never,
       resolver,
       new SchedulerLockService(dataSource),
       // The provider is only reached by `updateRates`/`backfill`, which this suite does not
       // exercise: calling a metered third party from a test suite is not a test, and XE's own
       // contract is pinned in `xe-rates.provider.spec.ts`. What is under test here is resolution,
       // triangulation, staleness and manual recording, all of which read the database.
-      new XeRatesProvider({ get: () => undefined } as never, { get: () => undefined } as never),
+      new XeRatesProvider({ get: () => undefined } as never, environmentWith()),
       trailPort,
     );
   });
@@ -564,7 +564,7 @@ describeWithDb('exchange rates', () => {
         tenantA.id,
       );
       // The interceptor interpolates `messageParams`; the count next to the key was never read.
-      expect(result).toMatchObject({ messageKey: 'currencies.exchange_rates_imported', messageParams: { imported: 1 } });
+      expect(result).toMatchObject({ messageKey: 'currencies.exchange_rates_imported', messageParams: { count: 1 } });
     });
   });
 

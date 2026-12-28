@@ -220,6 +220,8 @@
     "pt": "Requisições"
   },
   "sidebar.reports.reporting_sub.datasheets": {
-    "literal": "DataSheets"
+    "es": "Hojas de datos",
+    "en": "Data sheets",
+    "pt": "Planilhas de dados"
   }
 }

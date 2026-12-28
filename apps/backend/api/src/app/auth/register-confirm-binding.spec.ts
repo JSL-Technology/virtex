@@ -1,5 +1,6 @@
 import { UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { CookieService } from './services/cookie.service';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * `POST /auth/register-confirm` must not accept a Stripe session id on its own.
@@ -15,9 +16,7 @@ import { CookieService } from './services/cookie.service';
  * it must match the pending registration the Stripe session names.
  */
 describe('register-confirm is bound to the browser that paid', () => {
-  const cookieService = new CookieService({
-    get: (key: string, fallback?: unknown) => (key === 'API_PREFIX' ? 'api/v1' : fallback),
-  } as never);
+  const cookieService = new CookieService(environmentWith());
 
   /** Minimal stand-in for the controller's decision, exercised directly. */
   function confirm(params: {

@@ -3,7 +3,6 @@ import { ActiveCompanyResolver } from '../../shared/tenancy/active-company';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { AtomicCacheService } from '../../cache/atomic-cache.service';
@@ -19,6 +18,8 @@ import { EnterpriseSsoService } from './enterprise-sso.service';
 import { OidcProviderService } from './oidc-provider.service';
 import { PasswordService } from './password.service';
 import { StepUpScope, SINGLE_USE_SCOPES } from '../enums/step-up-scope.enum';
+import { Environment } from '../../config/environment';
+import { environmentWith } from '../../config/testing/environment';
 
 /**
  * A wrong password or code is the answer to a credential check, not an expired session (QA A-01).
@@ -84,7 +85,6 @@ describe('AuthService — step-up re-authentication', () => {
   const oidcProviderService = { isProviderConfigured: jest.fn().mockReturnValue(false) };
 
   beforeEach(async () => {
-    process.env['NODE_ENV'] = 'test';
     cache.clear();
     jest.clearAllMocks();
 
@@ -94,7 +94,7 @@ describe('AuthService — step-up re-authentication', () => {
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: { sign: jest.fn(() => 'signed.step.up') } },
-        { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
+        { provide: Environment, useValue: environmentWith() },
         { provide: SessionService, useValue: stub },
         { provide: SecurityAnalysisService, useValue: stub },
         { provide: TokenService, useValue: stub },

@@ -1,37 +1,8 @@
-/**
- * The relationship-map wire contract, mirrored from the API's
- * `relationship-map/contracts/document-flow.contracts.ts`. Change both together.
- */
-
-export type FlowDocumentType =
-  | 'SALES_OPPORTUNITY'
-  | 'SALES_QUOTE'
-  | 'SALES_INVOICE'
-  | 'CUSTOMER_PAYMENT'
-  | 'POS_SALE'
-  | 'FISCAL_SUBMISSION'
-  | 'PURCHASE_REQUISITION'
-  | 'PURCHASE_ORDER'
-  | 'GOODS_RECEIPT'
-  | 'VENDOR_BILL'
-  | 'VENDOR_DEBIT_NOTE'
-  | 'VENDOR_PAYMENT'
-  | 'JOURNAL_ENTRY'
-  | 'BANK_TRANSFER'
-  | 'INTERCOMPANY_TRANSACTION'
-  | 'INVENTORY_ADJUSTMENT'
-  | 'PAYROLL_RUN'
-  | 'FIXED_ASSET';
-
-export type FlowModule = 'sales' | 'purchasing' | 'finance' | 'inventory' | 'hr' | 'assets';
-
-export type FlowStatusKind = 'draft' | 'pending' | 'open' | 'closed' | 'cancelled' | 'unknown';
-
-export type FlowRelationCategory = 'flow' | 'settlement' | 'posting' | 'reversal' | 'correction' | 'fiscal';
+import type { FlowDocumentTypeValue, FlowModule, FlowRelationCategory, FlowStatusKind } from '@virtex/shared/types';
 
 export interface FlowNode {
   key: string;
-  type: FlowDocumentType;
+  type: FlowDocumentTypeValue;
   id: string;
   module: FlowModule;
   typeKey: string;
@@ -78,7 +49,7 @@ export interface DocumentFlowMap {
 }
 
 export interface FlowDocumentTypeInfo {
-  type: FlowDocumentType;
+  type: FlowDocumentTypeValue;
   module: FlowModule;
   typeKey: string;
   searchable: boolean;
@@ -86,7 +57,7 @@ export interface FlowDocumentTypeInfo {
 
 export interface FlowDocumentSearchHit {
   key: string;
-  type: FlowDocumentType;
+  type: FlowDocumentTypeValue;
   id: string;
   module: FlowModule;
   typeKey: string;

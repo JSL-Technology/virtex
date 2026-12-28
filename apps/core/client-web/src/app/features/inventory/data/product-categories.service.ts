@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 
 /**
@@ -61,7 +62,7 @@ export class ProductCategoriesService {
     return this.http.patch<ProductCategory>(`${this.apiUrl}/${id}`, input);
   }
 
-  remove(id: string): Observable<void> {
+  remove(id: string, consent: Consent<'delete_product_category'>): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }

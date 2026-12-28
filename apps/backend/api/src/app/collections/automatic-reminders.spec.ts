@@ -2,8 +2,9 @@
 jest.mock('puppeteer', () => ({}));
 
 import { DataSource } from 'typeorm';
+import { InvoiceStatus } from '@virtex/shared/types';
 import { Customer } from '../customers/entities/customer.entity';
-import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
 import { PaymentLikelihoodRegistry } from '../contracts/ai/payment-likelihood.contract';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { CollectionsService } from './collections.service';

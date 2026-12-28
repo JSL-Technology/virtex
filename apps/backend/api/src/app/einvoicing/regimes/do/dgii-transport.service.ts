@@ -23,8 +23,8 @@ const NOT_OFFERED: Record<EnvironmentBoundService, string> = {
   voidRange: RANGE_VOID_NOT_OFFERED,
 };
 
-/** The DGII's «no encontrado», in the wordings its lookups use. */
-const NOT_FOUND = /no\s+(?:fue\s+)?encontrad/i;
+/** Whether the DGII answers that it does not have what was asked for, in the wordings its lookups use. */
+export const saysNotFound = (text: string): boolean => /no\s+(?:fue\s+)?encontrad/i.test(text);
 
 /**
  * The verdict `queryConsumoSummary` returns when the DGII answered that it holds no summary for the
@@ -183,7 +183,7 @@ export class DgiiTransportService {
       // «Not found» is an answer — the DGII holds no summary for this e-NCF and code — not a failure
       // of the service (the same shape as `queryTrackIds`).
       const ax = err as AxiosError;
-      if ((ax?.response?.status === 400 || ax?.response?.status === 404) && dgiiMessages(ax.response.data).some((m) => NOT_FOUND.test(m))) {
+      if ((ax?.response?.status === 400 || ax?.response?.status === 404) && dgiiMessages(ax.response.data).some(saysNotFound)) {
         return { estado: CONSUMO_SUMMARY_NOT_FOUND, secuenciaUtilizada: null, mensajes: dgiiMessages(ax.response.data), raw: ax.response.data };
       }
       throw this.transportError(organizationId, 'consultar el resumen de factura de consumo', err);
@@ -364,7 +364,7 @@ export class DgiiTransportService {
       // `{ codigo: 0, estado: 'TrackId no encontrado.' }`, not with an empty list. That is an
       // answer — nothing received — not a failure of the service.
       const ax = err as AxiosError;
-      if (ax?.response?.status === 400 && dgiiMessages(ax.response.data).some((m) => NOT_FOUND.test(m))) return [];
+      if (ax?.response?.status === 400 && dgiiMessages(ax.response.data).some(saysNotFound)) return [];
       throw this.transportError(organizationId, 'consultar los trackIds del e-NCF', err);
     }
   }

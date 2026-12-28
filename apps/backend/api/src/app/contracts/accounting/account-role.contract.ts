@@ -84,6 +84,14 @@ export enum AccountRole {
    */
   INVENTORY_ADJUSTMENT = 'INVENTORY_ADJUSTMENT',
   /**
+   * Where a till's cash over or short lands when its shift is cashed up: a drawer counted short
+   * debits it, one counted over credits it, and the cash account follows the money actually in the
+   * drawer (audit 2026-11-07, INV-03). A close used to record the difference and post nothing, so a
+   * drawer 22 short left the cash account 22 above the cash. One account for both directions, as
+   * «Faltantes y sobrantes de caja» is kept: they net over a period, and neither is a sale.
+   */
+  CASH_OVER_SHORT = 'CASH_OVER_SHORT',
+  /**
    * What a delivery free of charge costs the company: the goods given away and the consumption tax
    * the law charges on a gratuitous transfer, which nobody else pays (audit 2026-12-13, F-07).
    *

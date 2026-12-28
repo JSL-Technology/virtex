@@ -2,13 +2,12 @@
 //  PASO 5 · PERFIL DE EMPRESA
 // =============================================================================
 @use '../step-chrome' as step;
-@use '../../../../../../assets/styles/design-system' as ds;
 
 .step-container { @include step.container; }
 .step-header    { @include step.header; }
 
-.form-grid {
-  @include step.form-grid;
+.step-fields {
+  @include step.fields;
   @include step.select-field;
 }
 
@@ -17,49 +16,3 @@
 }
 
 // ── Logotipo de la organización ──────────────────────────────────────────────
-.logo-upload {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-
-  padding: var(--space-4);
-  border-radius: var(--radius-lg);
-  @include ds.glass-surface('subtle', 8px);
-
-  .hidden-input {
-    @include ds.visually-hidden;
-  }
-
-  .logo-preview {
-    display: grid;
-    place-items: center;
-
-    width: 4rem;
-    height: 4rem;
-    flex-shrink: 0;
-
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius-lg);
-    background-color: var(--glass-field-bg);
-    color: var(--content-tertiary);
-    overflow: hidden;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-  }
-
-  .logo-actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  .logo-hint {
-    font-size: var(--text-xs);
-    color: var(--content-tertiary);
-  }
-}

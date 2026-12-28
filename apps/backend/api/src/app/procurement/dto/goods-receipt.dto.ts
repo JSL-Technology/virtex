@@ -1,7 +1,10 @@
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
-import { GoodsReceiptStatus } from '../entities/purchase-order-receipt.entity';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { GoodsReceiptStatus } from '@virtex/shared/types';
 import { ReceivePurchaseOrderDto } from './purchase-order.dto';
+import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 /** A delivery recorded as its own document: which order it arrived against, and what arrived. */
 export class CreateGoodsReceiptDto extends ReceivePurchaseOrderDto {
@@ -31,11 +34,11 @@ export class GoodsReceiptQueryDto {
   @IsOptional()
   status?: GoodsReceiptStatus;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 
@@ -62,7 +65,7 @@ export class VoidGoodsReceiptDto {
   reason: string;
 
   /** The reversal's booking date (YYYY-MM-DD). Today, in the company's zone, when omitted. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   reversalDate?: string;
 }
@@ -72,9 +75,19 @@ export class ReturnLineDto {
   @IsUUID()
   lineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
+
+  /**
+   * Which lots go back, in the receipt line's unit, adding up to `quantity`. Omitted, the lots the
+   * receipt brought in that are still there (V4).
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_LOTS_PER_LINE)
+  @ValidateNested({ each: true })
+  @Type(() => DocumentLotDto)
+  lots?: DocumentLotDto[];
 }
 
 /** Send part of a receipt back to the supplier (CMP-15). */
@@ -91,7 +104,7 @@ export class ReturnGoodsDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   reason: string;
 
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 }

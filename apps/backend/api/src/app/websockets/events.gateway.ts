@@ -1,24 +1,29 @@
-
-import {
-  WebSocketGateway,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
-  WebSocketServer,
-  SubscribeMessage,
-} from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
-import { OnEvent } from '@nestjs/event-emitter';
 import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import type { ForcedSignOutCause, ServerMessage, ServerMessages } from '@virtex/shared/types';
+import type { DefaultEventsMap, Server, Socket } from 'socket.io';
+import { ServiceUnavailableError } from '../i18n/localized.exception';
+import { REPLICAS_ANSWER_WITHIN_MS } from './configured-io.adapter';
 import { SocketAuthenticatorPort } from './ports/socket-authenticator.port';
-import { SessionRevocationBroadcaster, SessionsRevokedMessage } from './session-revocation-broadcaster';
 
-interface Presence {
-  socketId: string;
+/** What a socket is known by once admitted. */
+interface SocketIdentity {
+  userId: string;
   organizationId: string;
-  sessionId?: string;
-  /** When this socket's identity is next re-checked (see `revalidateSockets`). */
+  /** When its identity is next re-checked (see `revalidateSockets`). */
   nextCheckAt: number;
 }
+
+/** What one replica asks the others; the answer travels over Redis, so it says nothing else. */
+interface BetweenReplicas {
+  'connected-members': (organizationId: string, answer: (userIds: string[]) => void) => void;
+  'has-room': (room: string, answer: (has: boolean) => void) => void;
+}
+
+type Outgoing = { [Name in ServerMessage]: (payload: ServerMessages[Name]) => void };
+/** Windows only listen: nothing a client says is taken from the socket. */
+export type RealtimeServer = Server<Record<string, never>, Outgoing, BetweenReplicas, SocketIdentity>;
+type RealtimeSocket = Socket<DefaultEventsMap, Outgoing, BetweenReplicas, SocketIdentity>;
 
 /** How often each socket's identity is re-checked. */
 export const SOCKET_REVALIDATE_EVERY_MS = 5 * 60 * 1000;
@@ -26,55 +31,43 @@ export const SOCKET_REVALIDATE_EVERY_MS = 5 * 60 * 1000;
 const SOCKET_REVALIDATE_SWEEP_MS = 60 * 1000;
 
 /**
- * CORS is deliberately NOT declared here.
+ * The rooms a socket is in, which is all the gateway knows of who is connected.
  *
- * It used to be, as `origin: 'http://localhost:4200', credentials: true` — a second, fixed rule
- * for the same session the HTTP API resolves from `CORS_ORIGIN`. In a deployment that refused the
- * real front-end and kept a developer's origin on the allow-list of the production API.
+ * It used to keep its own maps of sockets by person. A map lives in one process, so with two
+ * replicas a notice reached only the windows connected to the one that wrote it, and a person was
+ * announced as gone while another replica still held them. Rooms are the server's, and the Redis
+ * adapter (`ConfiguredIoAdapter`) makes them the same on every replica.
+ */
+const companyRoom = (organizationId: string) => `org:${organizationId}`;
+const memberRoom = (organizationId: string, userId: string) => `member:${organizationId}:${userId}`;
+const personRoom = (userId: string) => `user:${userId}`;
+const sessionRoom = (sessionId: string) => `session:${sessionId}`;
+/** A socket whose token names no session cannot be told from the person's others: it ends with any of them. */
+const unattributedRoom = (userId: string) => `session-of:${userId}`;
+
+/**
+ * The live channel to the windows people have open. One-way: the server tells, the window listens.
  *
- * A decorator cannot read configuration: it is evaluated at import time, before `ConfigModule` has
- * loaded anything, which is how it came to be hardcoded. `ConfiguredIoAdapter` supplies the
- * origins from the running application instead, and its options override whatever is declared
- * here — so leaving this bare is what makes there be exactly one rule.
+ * CORS is deliberately not declared here: a decorator is evaluated before configuration is loaded,
+ * and a second rule for the same session once kept a developer's origin on production's list.
+ * `ConfiguredIoAdapter` gives it the one the HTTP API uses.
  */
 @WebSocketGateway()
-export class EventsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy
-{
+export class EventsGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
   @WebSocketServer()
-  server: Server;
+  server: RealtimeServer;
 
   private readonly logger = new Logger(EventsGateway.name);
-  /**
-   * userId → socketId → the tenant that socket joined and the session behind it.
-   *
-   * Keyed by socket, not by user: a user can hold more than one socket at once (two tabs, a
-   * phone and a laptop), and a `Map<userId, Presence>` can only ever remember the LAST one to
-   * connect. The one before it was silently overwritten in this map while its socket stayed
-   * open — so revoking that earlier session found only the newer socket here, decided its
-   * family did not match the revoked one, and left the actually-revoked socket connected until
-   * its access token expired on its own.
-   */
-  private connectedUsers = new Map<string, Map<string, Presence>>();
-  /** socketId → userId, the reverse index a per-socket disconnect needs to find its owner in O(1). */
-  private socketOwners = new Map<string, string>();
-
-  constructor(
-    // Who the socket belongs to is Identity's answer, not this gateway's: it used to verify tokens
-    // and re-derive the session checks here by hand, and the copy drifted from the HTTP path. See
-    // `SocketAuthenticator` for what the one implementation checks.
-    private readonly socketAuthenticator: SocketAuthenticatorPort,
-    private readonly sessionRevocationBroadcaster: SessionRevocationBroadcaster,
-  ) {}
-
   private revalidationTimer: ReturnType<typeof setInterval> | null = null;
   private revalidating = false;
 
-  onModuleInit(): void {
-    // Every replica reacts to every revocation through this one path — see
-    // `SessionRevocationBroadcaster` for why, including the one that originated it.
-    this.sessionRevocationBroadcaster.onRevoked((message) => this.disconnectRevokedSessions(message));
+  constructor(
+    // Who the socket belongs to is Identity's answer, not this gateway's: it used to verify tokens
+    // and re-derive the session checks here by hand, and the copy drifted from the HTTP path.
+    private readonly socketAuthenticator: SocketAuthenticatorPort,
+  ) {}
 
+  onModuleInit(): void {
     this.revalidationTimer = setInterval(() => void this.revalidateSockets(), SOCKET_REVALIDATE_SWEEP_MS);
     this.revalidationTimer.unref?.();
   }
@@ -84,206 +77,145 @@ export class EventsGateway
     this.revalidationTimer = null;
   }
 
+  afterInit(server: RealtimeServer): void {
+    server.on('connected-members', (organizationId, answer) => answer(this.connectedHere(organizationId)));
+    server.on('has-room', (room, answer) => answer(this.isHere(room)));
+  }
+
+  async handleConnection(client: RealtimeSocket): Promise<void> {
+    try {
+      const cookieHeader = client.handshake.headers.cookie;
+      // The revocation denylist, the token version, the account status and membership of the
+      // organization are decided by Identity, as for an HTTP request. `null` is «no acceptable
+      // token»; a rejection is a genuine token whose session or membership no longer holds.
+      const principal = cookieHeader ? await this.socketAuthenticator.authenticate(cookieHeader) : null;
+      // The company is the one the principal resolved to, not the one the token asserted. Without
+      // one there is no room to be in, and refusing is clearer than a connection that hears nothing.
+      if (!principal?.organizationId) {
+        client.disconnect();
+        return;
+      }
+
+      const { id: userId, organizationId, sessionId } = principal;
+      client.data = { userId, organizationId, nextCheckAt: Date.now() + SOCKET_REVALIDATE_EVERY_MS };
+      await client.join([
+        companyRoom(organizationId),
+        memberRoom(organizationId, userId),
+        personRoom(userId),
+        sessionId ? sessionRoom(sessionId) : unattributedRoom(userId),
+      ]);
+
+      // Presence belongs to the company: told to every socket, each company learned the names and
+      // working hours of every other one's people. A second window repeats what is already known,
+      // which changes nothing for whoever hears it.
+      this.server.to(companyRoom(organizationId)).emit('user-status-update', { userId, isOnline: true });
+    } catch {
+      client.disconnect();
+    }
+  }
+
+  /** Announced once the person's last window in the company is gone, on whichever replica it was. */
+  async handleDisconnect(client: RealtimeSocket): Promise<void> {
+    const { userId, organizationId } = client.data;
+    if (!userId || !organizationId) return;
+    try {
+      const room = memberRoom(organizationId, userId);
+      if (this.isHere(room) || (await this.inTime(this.server.serverSideEmitWithAck('has-room', room))).includes(true)) return;
+      this.server.to(companyRoom(organizationId)).emit('user-status-update', { userId, isOnline: false });
+    } catch (error) {
+      // Whether another replica holds them is not known, and «gone» would be a guess. The people
+      // screen asks again when it is opened.
+      this.logger.warn({ event: 'ws_presence_unknown', userId }, `Could not ask the other replicas: ${(error as Error).message}`);
+    }
+  }
+
+  /** To every window the person has open, in any of their companies, on any replica. */
+  sendToUser<Name extends ServerMessage>(userId: string, name: Name, payload: ServerMessages[Name]): void {
+    (this.server.to(personRoom(userId)) as { emit(event: ServerMessage, data: unknown): boolean }).emit(name, payload);
+  }
+
   /**
-   * Re-check every socket that is due, and hang up on those whose identity no longer holds.
+   * Hangs up on the sockets of sessions that are over, saying why first when somebody ended them.
    *
-   * A socket was authenticated once, at its handshake, and then trusted for as long as it stayed
-   * open. The revocation broadcast covers a session being ended; it does not cover everything else
-   * that ends someone's right to hear a tenant's room — a guest membership suspended, a member
-   * removed, an account blocked, a token version bumped by a message that was lost — and those
-   * sockets kept receiving the tenant's events. Now each one is re-checked on a fixed cadence with
-   * the same rules as an HTTP request (`SocketAuthenticatorPort.revalidate`).
+   * A socket authenticates once and never makes another request, so nothing else would close it: it
+   * kept receiving the company's events until its access token expired on its own.
+   */
+  endSessions({ userId, sessionIds, cause }: { userId: string; sessionIds: readonly string[]; cause?: ForcedSignOutCause }): void {
+    const rooms = [...sessionIds.map(sessionRoom), unattributedRoom(userId)];
+    if (cause) this.server.to(rooms).emit('force-logout', { cause });
+    // The adapter hangs up on nobody by itself: it tells every replica, this one included, through
+    // Redis. This replica's own are closed whatever becomes of that; the rest, at the latest, when
+    // their identity is next re-checked.
+    this.server.local.in(rooms).disconnectSockets(true);
+    this.server.in(rooms).disconnectSockets(true);
+  }
+
+  /** Who of the company has a window open, on every replica. */
+  async connectedMembers(organizationId: string): Promise<string[]> {
+    let elsewhere: string[][];
+    try {
+      elsewhere = await this.inTime(this.server.serverSideEmitWithAck('connected-members', organizationId));
+    } catch (error) {
+      // Half an answer would show as absent the people another replica holds.
+      this.logger.warn({ event: 'ws_presence_unavailable', organizationId }, `Not every replica answered: ${(error as Error).message}`);
+      throw new ServiceUnavailableError('users.presence_unavailable');
+    }
+    return [...new Set([...this.connectedHere(organizationId), ...elsewhere.flat()])];
+  }
+
+  /** With Redis away the adapter neither answers nor fails, so whoever asks would wait for ever. */
+  private async inTime<T>(answer: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('no answer from the other replicas')), REPLICAS_ANSWER_WITHIN_MS + 500);
+    });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private isHere(room: string): boolean {
+    return this.server.of('/').adapter.rooms.has(room);
+  }
+
+  private connectedHere(organizationId: string): string[] {
+    const people = new Set<string>();
+    for (const { data } of this.server.of('/').sockets.values()) {
+      if (data.organizationId === organizationId && data.userId) people.add(data.userId);
+    }
+    return [...people];
+  }
+
+  /**
+   * Re-checks every socket of this replica that is due, and hangs up on those whose identity no
+   * longer holds.
+   *
+   * A revoked session is told at once (`endSessions`); this covers everything else that ends
+   * someone's right to hear a company's room —a membership suspended, a member removed, an account
+   * blocked, a revocation lost while Redis was away— with the same rules as an HTTP request.
    */
   async revalidateSockets(now = Date.now()): Promise<void> {
     if (this.revalidating) return;
     this.revalidating = true;
     try {
-      for (const [userId, sockets] of [...this.connectedUsers.entries()]) {
-        for (const [socketId, presence] of [...sockets.entries()]) {
-          if (presence.nextCheckAt > now) continue;
-          presence.nextCheckAt = now + SOCKET_REVALIDATE_EVERY_MS;
+      for (const socket of [...(this.server?.of('/').sockets.values() ?? [])]) {
+        if (!socket.data.userId || (socket.data.nextCheckAt ?? 0) > now) continue;
+        socket.data.nextCheckAt = now + SOCKET_REVALIDATE_EVERY_MS;
 
-          const socket = this.server?.sockets?.sockets?.get(socketId);
-          const cookieHeader = socket?.handshake?.headers?.cookie;
-          const stillValid = cookieHeader
-            ? await this.socketAuthenticator.revalidate(cookieHeader).catch(() => false)
-            : false;
-          if (stillValid) continue;
+        const cookieHeader = socket.handshake.headers.cookie;
+        const stillValid = cookieHeader ? await this.socketAuthenticator.revalidate(cookieHeader).catch(() => false) : false;
+        if (stillValid) continue;
 
-          socket?.disconnect(true);
-          this.forgetSocket(userId, socketId);
-          this.logger.log(
-            { event: 'ws_disconnected_on_revalidation', userId },
-            'Socket closed because its identity no longer holds',
-          );
-        }
+        socket.disconnect(true);
+        this.logger.log(
+          { event: 'ws_disconnected_on_revalidation', userId: socket.data.userId },
+          'Socket closed because its identity no longer holds',
+        );
       }
     } finally {
       this.revalidating = false;
     }
   }
-
-  private forgetSocket(userId: string, socketId: string): void {
-    const sockets = this.connectedUsers.get(userId);
-    sockets?.delete(socketId);
-    this.socketOwners.delete(socketId);
-    if (sockets && sockets.size === 0) this.connectedUsers.delete(userId);
-  }
-
-  async handleConnection(client: Socket) {
-    try {
-      const cookieHeader = client.handshake.headers.cookie;
-      if (!cookieHeader) {
-        client.disconnect();
-        return;
-      }
-
-      // The revocation denylist, the token version, the account status and membership of the
-      // organization the token names are all decided by Identity, the same way as for an HTTP
-      // request. `null` is "no acceptable token"; a rejection is "a genuine token whose session,
-      // account or membership no longer holds", which the catch below turns into a disconnect.
-      const principal = await this.socketAuthenticator.authenticate(cookieHeader);
-      if (!principal) {
-        client.disconnect();
-        return;
-      }
-
-      // Presence is tenant-scoped, and it was not.
-      //
-      // `this.server.emit(...)` reaches EVERY connected socket, so each tenant learned when any
-      // user of any OTHER tenant came online — a cross-tenant disclosure of staff names and working
-      // hours, delivered by the feature meant to show colleagues. This repository has already
-      // shipped one leak of exactly this shape: a migration records webhook subscribers receiving
-      // every tenant's payloads.
-      //
-      // The room is the boundary. A socket only ever hears what its own organization broadcasts,
-      // and the per-document presence the product wants can be built on it without inheriting the
-      // leak.
-      // The tenant the PRINCIPAL resolved to, not the one the token asserted. They are the same
-      // whenever the token is honest; when it is not, this is the one that was checked.
-      const organizationId = principal.organizationId;
-      if (!organizationId) {
-        // A token without a tenant cannot be placed in a room, and a socket outside every room
-        // would receive nothing anyway. Refusing is clearer than a silent, deaf connection.
-        client.disconnect();
-        return;
-      }
-
-      client.join(tenantRoom(organizationId));
-
-      // The session is remembered so a later revocation can find this socket and hang up on it.
-      let sockets = this.connectedUsers.get(principal.id);
-      const isFirstSocket = !sockets || sockets.size === 0;
-      if (!sockets) {
-        sockets = new Map();
-        this.connectedUsers.set(principal.id, sockets);
-      }
-      sockets.set(client.id, {
-        socketId: client.id,
-        organizationId,
-        sessionId: principal.sessionId,
-        nextCheckAt: Date.now() + SOCKET_REVALIDATE_EVERY_MS,
-      });
-      this.socketOwners.set(client.id, principal.id);
-
-      // Announced only for the user's first socket: a second tab or device reconnecting is not a
-      // new online status, and re-announcing it on every one would be noise the room already saw.
-      if (isFirstSocket) {
-        this.server.to(tenantRoom(organizationId)).emit('user-status-update', {
-          userId: principal.id,
-          isOnline: true,
-        });
-      }
-    } catch (e) {
-      client.disconnect();
-    }
-  }
-
-  /** Hangs up on this replica's own sockets for a session family that was just revoked. */
-  private disconnectRevokedSessions(message: SessionsRevokedMessage): void {
-    const sockets = this.connectedUsers.get(message.userId);
-    if (!sockets) return;
-
-    const revoked = new Set(message.sessionIds);
-    for (const [socketId, presence] of [...sockets.entries()]) {
-      // A socket that predates the `sessionId` claim cannot be attributed to a family. Ending
-      // every socket of a user whose sessions are being revoked is the safe reading: the worst
-      // case is that they reconnect, which costs a round trip and proves the token again.
-      if (presence.sessionId && !revoked.has(presence.sessionId)) continue;
-
-      this.server.sockets.sockets.get(socketId)?.disconnect(true);
-      sockets.delete(socketId);
-      this.socketOwners.delete(socketId);
-      this.logger.log(
-        { event: 'ws_disconnected_on_revocation', userId: message.userId },
-        'Socket closed because its session was revoked',
-      );
-    }
-    if (sockets.size === 0) this.connectedUsers.delete(message.userId);
-  }
-
-  handleDisconnect(client: Socket) {
-    const userId = this.socketOwners.get(client.id);
-    if (!userId) return;
-    this.socketOwners.delete(client.id);
-
-    const sockets = this.connectedUsers.get(userId);
-    const presence = sockets?.get(client.id);
-    sockets?.delete(client.id);
-    this.logger.debug(`Socket disconnected: ${client.id} (user ${userId})`);
-
-    // Announced only once the user's LAST socket is gone: while another tab or device is still
-    // connected, the user is still online from the room's point of view.
-    if (presence && (!sockets || sockets.size === 0)) {
-      this.connectedUsers.delete(userId);
-      this.server
-        .to(tenantRoom(presence.organizationId))
-        .emit('user-status-update', { userId, isOnline: false });
-    }
-  }
-
-  sendToUser(userId: string, event: string, data: unknown) {
-    const sockets = this.connectedUsers.get(userId);
-    if (!sockets) return;
-    for (const presence of sockets.values()) {
-      this.server.to(presence.socketId).emit(event, data);
-    }
-  }
-
-  @OnEvent('user.force-logout')
-  handleForceLogout(payload: { userId: string; reason: string }) {
-    this.sendToUser(payload.userId, 'force-logout', { reason: payload.reason });
-  }
-
-  @OnEvent('user.status.changed')
-  handleUserStatusChanged(payload: { userId: string; isOnline: boolean }) {
-    // Only the user's own tenant hears it. An event for somebody who is not connected has no room
-    // to go to, and broadcasting it to everyone was how the leak got in.
-    const sockets = this.connectedUsers.get(payload.userId);
-    const presence = sockets ? sockets.values().next().value : undefined;
-    if (!presence) return;
-    this.server.to(tenantRoom(presence.organizationId)).emit('user-status-update', payload);
-  }
-
-  @SubscribeMessage('user-status')
-  handleUserStatus(client: Socket, payload: { isOnline: boolean }): void {
-    const userId = this.socketOwners.get(client.id);
-    if (!userId) return;
-    const presence = this.connectedUsers.get(userId)?.get(client.id);
-    if (!presence) return;
-    this.server.to(tenantRoom(presence.organizationId)).emit('user-status-update', {
-      userId,
-      isOnline: payload.isOnline,
-    });
-  }
-}
-
-/**
- * The room name a tenant's sockets share.
- *
- * Prefixed so it can never collide with a room named after something else — a document, a process —
- * once per-record presence is built on the same gateway.
- */
-function tenantRoom(organizationId: string): string {
-  return `org:${organizationId}`;
 }

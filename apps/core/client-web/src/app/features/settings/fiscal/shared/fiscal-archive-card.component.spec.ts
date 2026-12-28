@@ -76,24 +76,24 @@ describe('FiscalArchiveCardComponent', () => {
 
   it('saves the year under the name the server gives it, one download at a time', () => {
     create();
-    press(root().querySelectorAll('.actions button')[1]);
-    expect([...root().querySelectorAll<HTMLButtonElement>('.actions button')].every((button) => button.disabled)).toBe(true);
+    press(root().querySelectorAll('.actions-column button')[1]);
+    expect([...root().querySelectorAll<HTMLButtonElement>('.actions-column button')].every((button) => button.disabled)).toBe(true);
     const request = http.expectOne((sent) => sent.url === `${url}/download` && sent.params.get('period') === '2026');
     request.flush(new Blob(['PK']), { headers: { 'Content-Disposition': `attachment; filename="130456781_archivo-fiscal_2026.zip"` } });
     fixture.detectChanges();
     expect(saved).toHaveBeenCalledWith(expect.objectContaining({ fileName: '130456781_archivo-fiscal_2026.zip' }));
-    expect(root().querySelector<HTMLButtonElement>('.actions button')?.disabled).toBe(false);
+    expect(root().querySelector<HTMLButtonElement>('.actions-column button')?.disabled).toBe(false);
   });
 
   it('says why a download was refused, and lets the person try again', async () => {
     create();
-    press(root().querySelector('.actions button'));
+    press(root().querySelector('.actions-column button'));
     http.expectOne((sent) => sent.url === `${url}/download`).flush(new Blob(['{"messageKey":"einvoicing.archive_empty_period"}'], { type: 'application/json' }), { status: 404, statusText: 'Not Found' });
     await new Promise((resolve) => setTimeout(resolve, 20));
     fixture.detectChanges();
     expect(notifications.showHttpError).toHaveBeenCalledTimes(1);
     expect(saved).not.toHaveBeenCalled();
-    expect(root().querySelector<HTMLButtonElement>('.actions button')?.disabled).toBe(false);
+    expect(root().querySelector<HTMLButtonElement>('.actions-column button')?.disabled).toBe(false);
   });
 
   it('says there is nothing yet, instead of an empty table', () => {

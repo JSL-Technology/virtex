@@ -1,5 +1,9 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { Readable } from 'stream';
-import { StorageService, StoredFileStream } from './storage.service';
+import { HttpStatus } from '@nestjs/common';
+import { composeKey } from '@virtex/shared/types';
+import { STORAGE_UNAVAILABLE, StorageService, StoredFileStream, storageUnavailable } from './storage.service';
 import { isObjectKey } from './object-keys';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { UPLOAD_POLICIES, UPLOAD_PURPOSES } from '../common/uploads/upload-policy';
@@ -90,5 +94,21 @@ describe('StorageService.upload', () => {
       (file as { mimeType: string }).mimeType = 'text/html';
     }).toThrow(TypeError);
     await expect(storage.upload(file, 'org-1')).resolves.toMatchObject({ mimeType: 'application/pdf' });
+  });
+});
+
+describe('storageUnavailable', () => {
+  // A 5xx's message key never reaches the reader (`resolveErrorKey`); its code does. Without one the
+  // person read the generic «something went wrong» instead of «try again in a few minutes».
+  it('is a 503 whose code the client words, in every language', () => {
+    const error = storageUnavailable();
+    const catalogue = JSON.parse(
+      readFileSync(join(__dirname, '..', '..', '..', '..', '..', '..', 'libs/shared/locales/src/base/errors.json'), 'utf8'),
+    ) as Record<string, Record<string, string>>;
+
+    expect(error.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(error).toMatchObject({ code: STORAGE_UNAVAILABLE, messageKey: 'errors.storage_unavailable' });
+    expect(composeKey('errors', STORAGE_UNAVAILABLE)).toBe('errors.storage_unavailable');
+    expect(Object.keys(catalogue['errors.storage_unavailable'] ?? {}).sort()).toEqual(['en', 'es', 'pt']);
   });
 });

@@ -10,22 +10,13 @@ import { AuthService } from '../../../core/services/auth';
 import { ReCaptchaV3Service } from 'ng-recaptcha-19';
 import { of, throwError, Observable } from 'rxjs';
 import { CountryService } from '../../../core/services/country.service';
-import { MockCountryService, US_CONFIG } from '../../../../testing/country.service.mock';
+import { MockCountryService, MockGeoLocationService, US_CONFIG } from '../../../../testing/country.service.mock';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateLoader, provideTranslateLoader } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { UsersService } from '../../../core/api/users.service';
 import { GeoLocationService } from '../../../core/services/geo-location.service';
-import { ConfigService, RegistrationOptions } from '../../../shared/services/config.service';
 
 // Import standalone components used in template to ensure they are available
-import { AuthLayoutComponent } from '../components/auth-layout/auth-layout.component';
-import { StepAccountInfo } from './steps/step-account-info/step-account-info';
-import { StepBusiness } from './steps/step-business/step-business';
-import { StepConfiguration } from './steps/step-configuration/step-configuration';
-import { StepPlan } from './steps/step-plan/step-plan';
-import { AuthButtonComponent } from '../components/auth-button/auth-button.component';
-import { environment } from '../../../../environments/environment';
 import { TRANSLATE_STORE_PROVIDERS, apiError, useCatalogue } from '../../../../testing/api-errors';
 
 // Fake Loader for Translate
@@ -58,18 +49,6 @@ class MockLanguageService {
     currentLang = jest.fn().mockReturnValue('es');
 }
 
-class MockGeoLocationService {
-    getGeoLocation = jest.fn().mockReturnValue(of({ country: 'DO' }));
-    mismatchSignal = jest.fn().mockReturnValue(null);
-}
-
-class MockConfigService {
-    getRegistrationOptions = jest.fn().mockReturnValue(of({
-        industries: ['tech'],
-        companySizes: ['1-10']
-    }));
-}
-
 describe('RegisterPage', () => {
   let component: RegisterPage;
   let fixture: ComponentFixture<RegisterPage>;
@@ -96,8 +75,7 @@ describe('RegisterPage', () => {
         { provide: CountryService, useClass: MockCountryService },
         { provide: UsersService, useClass: MockUsersService },
         { provide: LanguageService, useClass: MockLanguageService },
-        { provide: GeoLocationService, useClass: MockGeoLocationService },
-        { provide: ConfigService, useClass: MockConfigService }
+        { provide: GeoLocationService, useClass: MockGeoLocationService }
       ]
     });
 
@@ -113,11 +91,6 @@ describe('RegisterPage', () => {
 
     fixture = TestBed.createComponent(RegisterPage);
     component = fixture.componentInstance;
-
-    // Explicitly inject LanguageService to debug
-    const langService = TestBed.inject(LanguageService);
-    // Ensure the public property on component is set if it wasn't auto-injected (though inject() handles it)
-    // component.languageService = langService; // inject() handles this.
 
     httpMock = TestBed.inject(HttpTestingController);
     countryService = TestBed.inject(CountryService) as unknown as MockCountryService;

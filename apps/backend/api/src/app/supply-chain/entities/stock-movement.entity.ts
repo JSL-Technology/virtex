@@ -1,27 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm';
+import type { StockMovementType } from '@virtex/shared/types';
+import { StockLot } from '../../inventory/entities/stock-lot.entity';
 import { Product } from '../../inventory/entities/product.entity';
 import { Warehouse } from './warehouse.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
-
-export type StockMovementType =
-  /** What the company held when its books were opened, or when a product was created holding it. */
-  | 'OPENING'
-  | 'PURCHASE_RECEIPT'
-  /** Goods back to the supplier, or a purchase undone (a voided vendor bill). */
-  | 'PURCHASE_RETURN'
-  | 'SALE_DISPATCH'
-  /** Goods back from a customer: a credit note that restocks. */
-  | 'SALE_RETURN'
-  | 'ADJUSTMENT'
-  /**
-   * A change in what the goods are worth with no goods moving: a new unit cost set by an
-   * adjustment. Quantity 0; `value` carries the amount, so the kardex explains every change in the
-   * inventory's value and not only in its quantity.
-   */
-  | 'REVALUATION'
-  | 'TRANSFER_OUT'
-  | 'TRANSFER_IN';
 
 /**
  * Audit trail of every quantity change for a product — the stock ledger (kardex).
@@ -37,6 +20,9 @@ export type StockMovementType =
 @Entity({ name: 'stock_movements' })
 @Index('IDX_stock_movements_product_date', ['productId', 'date'])
 @Index('IDX_stock_movements_org_warehouse_date', ['organizationId', 'warehouseId', 'date'])
+@Index('IDX_stock_movements_lot', ['organizationId', 'lotId'])
+@Index('IDX_stock_movements_source', ['organizationId', 'sourceType', 'sourceId'])
+@Index('IDX_stock_movements_reverses', ['organizationId', 'reversesSourceType', 'reversesSourceId'])
 export class StockMovement {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -86,7 +72,7 @@ export class StockMovement {
   @Column({ type: 'decimal', precision: 18, scale: 2, nullable: true, transformer: numericTransformer })
   value: number | null;
 
-  @Column()
+  @Column({ type: 'varchar' })
   type: StockMovementType;
 
   /** The human reference: the order number, the invoice number. */
@@ -99,6 +85,28 @@ export class StockMovement {
 
   @Column({ name: 'source_id', type: 'uuid', nullable: true })
   sourceId: string | null;
+
+  /**
+   * The lot or serial it moved, for a product tracked by lot or serial (V4); null otherwise. A
+   * document that moves several lots of one product writes one line per lot.
+   */
+  @ManyToOne(() => StockLot, { onDelete: 'NO ACTION', nullable: true })
+  @JoinColumn({ name: 'lot_id', foreignKeyConstraintName: 'FK_stock_movements_lot' })
+  lot?: StockLot | null;
+
+  @Column({ name: 'lot_id', type: 'uuid', nullable: true })
+  lotId: string | null;
+
+  /**
+   * The document whose movement this one undoes — the invoice a credit note returns goods of, the
+   * receipt a void sends back (V4). A reversal of a tracked product moves exactly the lots that
+   * document moved, net of what earlier reversals already undid; this is how it knows.
+   */
+  @Column({ name: 'reverses_source_type', type: 'varchar', length: 40, nullable: true })
+  reversesSourceType: string | null;
+
+  @Column({ name: 'reverses_source_id', type: 'uuid', nullable: true })
+  reversesSourceId: string | null;
 
   @CreateDateColumn()
   date: Date;

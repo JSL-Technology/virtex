@@ -1,6 +1,8 @@
+import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
+import { InvoiceStatus, InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
-import { Invoice, InvoiceStatus, InvoiceType } from './entities/invoice.entity';
-import { InvoiceLineItem, TaxTreatment } from './entities/invoice-line-item.entity';
+import { Invoice } from './entities/invoice.entity';
+import { InvoiceLineItem } from './entities/invoice-line-item.entity';
 import { InvoicesService } from './invoices.service';
 
 /**
@@ -48,6 +50,7 @@ describe('credit note: the tax-refund window of the market', () => {
       incomeTaxWithheld: 0,
       total: 2000 * (1 + rate),
       creditedTotal: 0,
+      netReceivable: 2000 * (1 + rate),
       balance: 2000 * (1 + rate),
       branchId: null,
       customerId: 'c-1',
@@ -59,6 +62,9 @@ describe('credit note: the tax-refund window of the market', () => {
   const serviceFor = ({ original, country }: ReturnType<typeof invoiceOn>, today: string) => {
     const saved: unknown[] = [];
     const taken: string[] = [];
+    const announced: Array<{ name: string; inside: boolean; payload: unknown }> = [];
+    let inside = false;
+    let credited = 0;
     const manager = {
       getRepository: (entity: { name?: string }) =>
         entity === Invoice
@@ -72,8 +78,9 @@ describe('credit note: the tax-refund window of the market', () => {
           : { findOne: async () => ({ id: 'org-1', country }) },
       // The books' currency (`organizationBaseCurrency`); no electronic submission behind the invoice.
       findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
-      // No program of the company listens for its events (`publishIntegrationEvent`).
-      query: async () => [],
+      // What settles the invoice (`restateInvoiceBalance`): nothing collected, and the notes issued
+      // here. No program of the company listens for its events (`publishIntegrationEvent`).
+      query: async (sql: string) => (sql.includes('customer_payment_lines') ? [{ money: '0', notes: String(credited) }] : []),
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);
@@ -82,22 +89,27 @@ describe('credit note: the tax-refund window of the market', () => {
     };
     const service = Object.create(InvoicesService.prototype) as InvoicesService;
     Object.assign(service, {
-      dataSource: { transaction: async (work: (m: unknown) => unknown) => work(manager) },
-      taxRatesOn: async () => ({}),
+      dataSource: {
+        transaction: async (work: (m: unknown) => Promise<unknown>) => {
+          inside = true;
+          return work(manager).finally(() => (inside = false));
+        },
+      },
       documentSequencesService: { getNextNumber: async () => 'NC-1' },
       fiscalToday: async () => today,
       issueWithin: async (note: Invoice) => {
         taken.push('number');
+        credited += Number(note.netReceivable);
         return { ...note, id: 'note-1', fiscalNumber: 'E340000000001' };
       },
       goods: {
         hold: async (_manager: unknown, _organizationId: string, products: string[]) => void taken.push(`goods ${products.join()}`),
-        increaseStock: jest.fn(async () => ({ unitCost: 600 })),
+        increaseStock: jest.fn(async () => ({ unitCost: 600, lots: [] })),
       },
-      eventEmitter: { emit: jest.fn() },
+      eventEmitter: { emit: (name: string, payload: unknown) => announced.push({ name, inside, payload }) },
       triggerFiscalTransmission: jest.fn(),
     });
-    return { service, original, taken };
+    return { service, original, taken, announced };
   };
 
   it('within thirty days the note credits the ITBIS, and a full credit annuls the invoice', async () => {
@@ -126,6 +138,20 @@ describe('credit note: the tax-refund window of the market', () => {
     const priced = serviceFor(invoiceOn('2026-11-20', 'DO'), '2026-12-10');
     await priced.service.createCreditNote({ invoiceId: 'inv-1', restockGoods: false }, 'org-1');
     expect(priced.taken).toEqual(['number']);
+  });
+
+  /**
+   * The note was announced without saying whose company it was, so no process started by a credit note ever
+   * ran, and from inside its transaction, before it existed for anybody else (FU-05).
+   */
+  it('is announced complete once it is in the database, and so is the invoice it voids', async () => {
+    const { service, announced } = serviceFor(invoiceOn('2026-11-10', 'DO'), '2026-12-10');
+    await service.createCreditNote({ invoiceId: 'inv-1', reason: 'Devolución' } as never, 'org-1');
+    const about = { organizationId: 'org-1', invoiceId: 'inv-1', invoiceNumber: 'FAC-1', customerId: 'c-1', customerName: 'Cliente', currencyCode: 'DOP' };
+    expect(announced).toEqual([
+      { name: BUSINESS_EVENTS.CREDIT_NOTE_CREATED.name, inside: false, payload: { ...about, noteId: 'note-1', noteNumber: 'NC-1', total: 2360, actorUserId: null } },
+      { name: BUSINESS_EVENTS.INVOICE_VOIDED.name, inside: false, payload: expect.objectContaining({ ...about, status: InvoiceStatus.VOID, balance: 0, reason: expect.any(String) }) },
+    ]);
   });
 
   it('a market that does not close the window credits the tax however late', async () => {

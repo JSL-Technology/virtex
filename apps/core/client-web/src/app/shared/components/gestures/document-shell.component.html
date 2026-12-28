@@ -51,6 +51,7 @@
 
   <div class="ds__main">
     <div class="ds__body">
+      <vx-refreshing [read]="read()" />
       @switch (state()) {
         @case ('loading') {
           <div class="ds__skeleton" role="status" [attr.aria-busy]="true">
@@ -61,14 +62,7 @@
           </div>
         }
         @case ('error') {
-          <div class="ds__state" role="alert">
-            <lucide-icon [img]="AlertIcon" size="28" aria-hidden="true"></lucide-icon>
-            <p class="ds__state-title">{{ error() | translate }}</p>
-            <button type="button" class="ds__retry" (click)="reload.emit()">
-              <lucide-icon [img]="ReloadIcon" size="15" aria-hidden="true"></lucide-icon>
-              <span>{{ 'common.retry' | translate }}</span>
-            </button>
-          </div>
+          <vx-error-state class="ds__state" [titleKey]="failure()!" (retry)="again()" />
         }
         @default {
           <ng-content></ng-content>

@@ -174,6 +174,7 @@ export class ExtensionHostComponent implements AfterViewInit, OnDestroy {
       // Tagged so the API applies the same scope check on its side (ExtensionScopeGuard): the host
       // is the only way an extension reaches the API, and it must not be the only thing that
       // enforces what the extension was granted.
+      // screen-reads-allow: the extension is who asked, and each answer goes back with its question's id.
       const result = await firstValueFrom(
         this.http.get(`${environment.apiUrl}${normalized.pathname}${normalized.search}`, {
           headers: new HttpHeaders({ [EXTENSION_REQUEST_HEADER]: this.extension.name }),

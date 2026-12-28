@@ -1,13 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { BudgetFormPage, restOfYear } from './budget-form.page';
 import { BudgetsService } from '../data/budgets.service';
-import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { NotificationService } from '../../../core/services/notification';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
+import { provideChoices } from '../../../../testing/choices';
 
 describe('BudgetFormPage', () => {
   const saved = { id: 'b-1', name: 'Operativo', period: '2026-03', version: 1, lines: [{ accountId: 'a-1', amount: 1000 }] };
@@ -26,7 +25,7 @@ describe('BudgetFormPage', () => {
       providers: [
         provideRouter([]),
         { provide: BudgetsService, useValue: budgets },
-        { provide: ChartOfAccountsApiService, useValue: { searchAccounts: () => of([]), getAccountById: (accountId: string) => of({ id: accountId, code: '6101', name: { es: 'Alquiler' } }) } },
+        provideChoices(),
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn() } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
         { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['budgets:manage']), hasPermissions: () => true } },

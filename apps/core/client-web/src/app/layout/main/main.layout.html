@@ -1,42 +1,60 @@
-<div
-  class="impersonation-banner banner"
-  *ngIf="authService.currentUser()?.isImpersonating"
->
-  {{ 'main.you_viewing_system' | translate }}
-  <strong>
-    {{ authService.currentUser()?.firstName }} {{
-    authService.currentUser()?.lastName }}
-  </strong>
-  <button (click)="stopImpersonation()">
-    {{ 'main.back_my_account' | translate }}
-  </button>
-</div>
+@if (authService.currentUser(); as person) {
+  @if (person.isImpersonating) {
+    <div class="impersonation-banner banner">
+      <span>
+        {{ 'main.you_viewing_system' | translate }}
+        <strong>{{ person.firstName }} {{ person.lastName }}</strong>
+      </span>
+      <button type="button" (click)="stopImpersonation()">{{ 'main.back_my_account' | translate }}</button>
+    </div>
+  }
 
+  @if (person.organization?.subscriptionStatus === 'past_due' && isGracePeriodActive()) {
+    <div class="payment-pending-banner banner">
+      <div>
+        <strong>{{ 'main.attention' | translate }}</strong>
+        {{ 'main.your_payment_pending_you_have_temporary' | translate: { date: (person.organization?.gracePeriodEnd | vxDate: 'dateLong') } }}
+      </div>
+      <button type="button" (click)="openSettings('billing')" class="btn-resolve">{{ 'main.resolve_now' | translate }}</button>
+    </div>
+  }
+}
+
+<!-- A way out for the mouse and the finger. The keyboard has Escape and the close button. -->
+@if (drawerOpen()) {
+  <div class="drawer-backdrop" aria-hidden="true" (click)="closeDrawer()"></div>
+}
+
+<!--
+  La navegación. En un escritorio son dos columnas de la rejilla y esta caja no existe para nadie. Por
+  debajo de `ds.bp-down('md')` es un cajón, y entonces es un diálogo: se abre con el foco dentro, lo de
+  detrás no responde, y cerrado no está en el recorrido del teclado. Antes solo se movía fuera
+  de la ventana, y 15 de las 26 primeras paradas del tabulador caían donde nadie las ve (auditoría V-25).
+-->
 <div
-  class="payment-pending-banner banner"
-  *ngIf="authService.currentUser()?.organization?.subscriptionStatus === 'past_due' && isGracePeriodActive()"
+  #drawer
+  id="navigation"
+  class="navigation"
+  [attr.role]="viewport.compact() ? 'dialog' : null"
+  [attr.aria-modal]="viewport.compact() ? 'true' : null"
+  [attr.aria-labelledby]="viewport.compact() ? 'navigation-title' : null"
+  [attr.tabindex]="viewport.compact() ? -1 : null"
 >
-  <div class="banner-content">
-    <strong>{{ 'main.attention' | translate }}</strong>
-    {{ 'main.your_payment_pending_you_have_temporary' | translate: { date:
-    (authService.currentUser()?.organization?.gracePeriodEnd | vxDate:
-    'dateLong') } }}
+@if (viewport.compact()) {
+  <div class="drawer-header">
+    <button
+      type="button"
+      class="icon-button"
+      data-drawer-close
+      [title]="'nav.close_menu' | translate"
+      [attr.aria-label]="'nav.close_menu' | translate"
+      (click)="closeDrawer()"
+    >
+      <lucide-icon [img]="XIcon" size="20" aria-hidden="true"></lucide-icon>
+    </button>
+    <h2 id="navigation-title">{{ 'nav.menu' | translate }}</h2>
   </div>
-  <button type="button" (click)="openSettings('billing')" class="btn-resolve">
-    {{ 'main.resolve_now' | translate }}
-  </button>
-</div>
-
-<div
-  class="sidebar-backdrop"
-  *ngIf="isSidebarOpen()"
-  (click)="closeSidebar()"
-  aria-hidden="true"
-  tabindex="0"
-  role="button"
-  (keydown.enter)="closeSidebar()"
-  (keydown.space)="$event.preventDefault(); closeSidebar()"
-></div>
+}
 
 <!--
   El riel de módulos. Primera decisión de toda la navegación —en qué parte del
@@ -70,17 +88,27 @@
     (resetSize)="sidebarResize.reset()"
   />
 </aside>
+</div>
 
-<header class="main-topbar" (dblclick)="onTitlebarDoubleClick($event)">
-  <button
-    class="icon-button sidebar-toggle"
-    type="button"
-    [attr.aria-label]="'nav.menu' | translate"
-    [attr.aria-expanded]="isSidebarOpen()"
-    (click)="toggleSidebar()"
-  >
-    <lucide-icon [img]="MenuIcon" size="20"></lucide-icon>
-  </button>
+<header
+  class="main-topbar"
+  [class.main-topbar--searching]="searchExpanded()"
+ 
+  (dblclick)="onTitlebarDoubleClick($event)"
+>
+  @if (viewport.compact()) {
+    <button
+      class="icon-button"
+      type="button"
+      aria-haspopup="dialog"
+      aria-controls="navigation"
+      [attr.aria-label]="'nav.menu' | translate"
+      [attr.aria-expanded]="drawerOpen()"
+      (click)="openDrawer()"
+    >
+      <lucide-icon [img]="MenuIcon" size="20" aria-hidden="true"></lucide-icon>
+    </button>
+  }
 
   <a
     class="topbar-brand"
@@ -88,12 +116,15 @@
     [attr.aria-label]="'app_title' | translate"
   >
     <app-brand-logo
+      [variant]="viewport.compact() ? 'mark' : 'horizontal'"
       [size]="28"
       tone="brand"
       [label]="'app_title' | translate"
     ></app-brand-logo>
   </a>
 
+  <!-- A phone has its own «back», and what does not fit in the bar is in the account menu. -->
+  @if (!viewport.compact()) {
   <div
     class="history-actions"
     role="group"
@@ -118,114 +149,20 @@
       <lucide-icon [img]="ArrowRightIcon" size="18"></lucide-icon>
     </button>
   </div>
+  }
 
   <div class="topbar-content">
     <div class="header-center">
-      <div class="global-search">
-        <div class="search-input-container">
-          <lucide-icon [img]="SearchIcon" size="18"></lucide-icon>
-          <input
-            type="text"
-            [placeholder]="'search.search_invoices_customers_products' | translate"
-            #searchInput
-            (input)="onSearchInput(searchInput.value)"
-            (keyup.enter)="navigateToSearch(searchInput.value)"
-            (focus)="onSearchFocus()"
-            [attr.aria-label]="'search.aria_global' | translate"
-          />
-        </div>
-        @if (isSearchOpen()) {
-        <div class="search-results-popover">
-          <div class="results-header">
-            <div class="results-title-container">
-              <span class="results-title"
-                >{{ 'main.search_results' | translate }}</span
-              >
-              @if (isSearchLoading()) {
-                <vx-spinner size="sm" labelKey="main.searching" />
-              }
-            </div>
-          </div>
-
-          <div class="results-content">
-            @if (!isSearchLoading() && searchResults().length === 0) {
-            <div class="no-results-container">
-              <lucide-icon [img]="FileSearchIcon" size="48"></lucide-icon>
-              <span class="no-results-title"
-                >{{ 'main.no_results_found' | translate }}</span
-              >
-              <span class="no-results-description"
-                >{{ 'main.try_another_keyword_check_spelling' |
-                translate }}</span
-              >
-            </div>
-            } @else { @for(group of searchResults(); track group.type) { @if
-            (getIconForType(group.type); as groupIcon) {
-            <div class="result-group">
-              <h4 class="group-title">
-                <lucide-icon [img]="groupIcon" size="16"></lucide-icon>
-                <span>{{ 'search.group.' + group.type.toLowerCase() | translate }}</span>
-                <span class="group-count">({{ group.results.length }})</span>
-              </h4>
-              <ul class="results-list">
-                @for(item of group.results; track item.id) {
-                <li class="result-item">
-                  <a
-                    [routerLink]="item.link"
-                    (click)="closeSearch()"
-                    class="result-link"
-                  >
-                    <div class="item-icon-container">
-                      <lucide-icon [img]="groupIcon" size="18"></lucide-icon>
-                    </div>
-                    <div class="item-content">
-                      <span class="item-title">{{ searchText.title(item) }}</span>
-                      <span class="item-description">{{ searchText.describe(item) }}</span>
-                    </div>
-                    @if (searchText.amount(item); as total) {
-                      <span class="item-meta">
-                        <span class="item-amount">{{ total }}</span>
-                        @if (searchText.status(item); as state) {
-                          <span class="item-status">{{ state }}</span>
-                        }
-                      </span>
-                    }
-                    <lucide-icon
-                      [img]="ChevronRightIcon"
-                      size="16"
-                      class="chevron-right"
-                    ></lucide-icon>
-                  </a>
-                </li>
-                }
-              </ul>
-            </div>
-            } } }
-          </div>
-
-          @if (searchResults().length > 0) {
-          <div class="results-footer">
-            <button
-              type="button"
-              (click)="navigateToSearch(searchInput.value); closeSearch()"
-              class="view-all-link"
-            >
-              <span>{{ 'main.see_all_results' | translate }}</span>
-              <lucide-icon [img]="ArrowRightIcon" size="16"></lucide-icon>
-            </button>
-          </div>
-          }
-        </div>
-        }
-      </div>
+      <app-global-search [compact]="viewport.compact()" [(expanded)]="searchExpanded" />
     </div>
 
     <div class="header-right">
       <div class="actions-group">
+        @if (quickCreateShortcuts().length) {
         <div
           class="quick-create-menu"
           appClickOutside
-          (clickOutside)="closeQuickCreateModal()"
+          (clickOutside)="closeMenu('create')"
         >
           <button
             class="icon-button"
@@ -233,13 +170,14 @@
             [title]="'actions.create_new' | translate"
             [attr.aria-label]="'actions.create_new' | translate"
             aria-haspopup="menu"
-            [attr.aria-expanded]="isQuickCreateModalOpen()"
-            (click)="toggleQuickCreateModal()"
+            data-menu="create"
+            [attr.aria-expanded]="openMenu() === 'create'"
+            (click)="toggleMenu('create')"
           >
             <lucide-icon [img]="PlusCircleIcon" size="20"></lucide-icon>
           </button>
 
-          @if (isQuickCreateModalOpen()) {
+          @if (openMenu() === 'create') {
           <div class="quick-create-dropdown">
             <div class="dropdown-header">
               <h3>{{ 'actions.create_new' | translate }}</h3>
@@ -248,8 +186,7 @@
               @for (item of quickCreateShortcuts(); track item.route) {
               <a
                 [routerLink]="item.route"
-                [appCanOpen]="item.route"
-                (click)="closeQuickCreateModal()"
+                (click)="leaveMenu()"
                 class="quick-action-item"
               >
                 <lucide-icon [img]="quickCreateIcon(item.route)" size="20"></lucide-icon>
@@ -261,12 +198,27 @@
           </div>
           }
         </div>
+        }
 
-        @if (canUseCopilot()) {
+        @if (viewport.compact()) {
+        <!-- The strip of tabs does not fit in a phone: the same «search tabs» it carries is here. -->
+        <button
+          #tabsButton
+          class="icon-button"
+          type="button"
+          aria-haspopup="dialog"
+          [attr.aria-label]="'tabs.open_tabs_aria' | translate: { count: tabState.tabs().length }"
+          [attr.aria-expanded]="tabSearch.isOpen()"
+          (click)="tabSearch.toggle(tabsButton)"
+        >
+          <span class="tabs-count" aria-hidden="true">{{ tabState.tabs().length }}</span>
+        </button>
+        }
+
+        @if (canUseCopilot() && !viewport.compact()) {
         <button
           class="icon-button"
           type="button"
-          [class.is-active]="isCopilotOpen()"
           [title]="'ai.copilot.open' | translate"
           [attr.aria-label]="'ai.copilot.open' | translate"
           [attr.aria-pressed]="isCopilotOpen()"
@@ -279,17 +231,17 @@
         <div
           class="notification-menu"
           appClickOutside
-          (clickOutside)="closeNotificationMenu()"
+          (clickOutside)="closeMenu('notices')"
         >
           <button
-            #notificationButton
             class="icon-button"
             type="button"
             [title]="'nav.notifications' | translate"
             [attr.aria-label]="'nav.notifications' | translate"
             aria-haspopup="menu"
-            [attr.aria-expanded]="isNotificationMenuOpen()"
-            (click)="toggleNotificationMenu()"
+            data-menu="notices"
+            [attr.aria-expanded]="openMenu() === 'notices'"
+            (click)="toggleMenu('notices')"
           >
             <lucide-icon [img]="BellIcon" size="20"></lucide-icon>
             @if (notificationCenter.unreadCount() > 0) {
@@ -298,7 +250,7 @@
             >
             }
           </button>
-          @if (isNotificationMenuOpen()) {
+          @if (openMenu() === 'notices') {
           <div class="notification-dropdown">
             <div class="dropdown-header">
               <h3>{{ 'nav.notifications' | translate }}</h3>
@@ -329,13 +281,17 @@
               } @empty {
               <div class="no-notifications">
                 <lucide-icon [img]="BellIcon" size="32"></lucide-icon>
-                <p>{{ 'notifications.no_notifications' | translate }}</p>
+                @switch (notificationCenter.read.state()) {
+                  @case ('failed') { <p>{{ 'notifications.load_failed' | translate }}</p> }
+                  @case ('loading') { <p>{{ 'common.loading' | translate }}</p> }
+                  @default { <p>{{ 'notifications.no_notifications' | vxNone }}</p> }
+                }
               </div>
               }
             </div>
             @if(notificationCenter.notifications().length > 0) {
             <div class="dropdown-footer">
-              <a routerLink="/notifications" (click)="closeNotificationMenu()"
+              <a routerLink="/notifications" (click)="leaveMenu()"
                 >{{ 'notifications.view_all' | translate }}</a
               >
             </div>
@@ -344,16 +300,21 @@
           }
         </div>
 
-        <app-theme-toggle />
+        @if (!viewport.compact()) {
+          <app-theme-toggle />
+        }
       </div>
 
       <div class="separator"></div>
 
-      <div class="user-menu" appClickOutside (clickOutside)="closeUserMenu()">
+      <div class="user-menu" appClickOutside (clickOutside)="closeMenu('account')">
         <button
+          type="button"
           class="user-menu-trigger"
-          (click)="toggleUserMenu()"
-          [attr.aria-expanded]="isUserMenuOpen()"
+          aria-haspopup="menu"
+          data-menu="account"
+          (click)="toggleMenu('account')"
+          [attr.aria-expanded]="openMenu() === 'account'"
         >
           <div class="avatar">
             <lucide-icon [img]="UserIcon" size="20"></lucide-icon>
@@ -370,11 +331,11 @@
             [img]="ChevronDownIcon"
             size="16"
             class="chevron"
-            [class.rotated]="isUserMenuOpen()"
+            [class.rotated]="openMenu() === 'account'"
           ></lucide-icon>
         </button>
 
-        @if (isUserMenuOpen()) {
+        @if (openMenu() === 'account') {
         <div class="user-menu-dropdown">
           <div class="dropdown-header">
             <span class="user-name"
@@ -389,7 +350,7 @@
           <div class="dropdown-body">
             <button
               class="dropdown-item"
-              (click)="openSettings('my-profile'); closeUserMenu()"
+              (click)="leaveMenu(); openSettings('my-profile')"
             >
               <lucide-icon [img]="UserIcon" size="16"></lucide-icon>
               <span>{{ "user.my_profile" | translate }}</span>
@@ -397,11 +358,30 @@
 
             <button
               class="dropdown-item"
-              (click)="openSettings(); closeUserMenu()"
+              (click)="leaveMenu(); openSettings()"
             >
               <lucide-icon [img]="SettingsIcon" size="16"></lucide-icon>
               <span>{{ "nav.settings" | translate }}</span>
             </button>
+
+            @if (viewport.compact()) {
+              <div class="dropdown-divider" role="separator"></div>
+
+              @if (canUseCopilot()) {
+                <button type="button" class="dropdown-item" (click)="leaveMenu(); toggleCopilot()">
+                  <lucide-icon [img]="CopilotIcon" size="16"></lucide-icon>
+                  <span>{{ 'ai.copilot.open' | translate }}</span>
+                </button>
+              }
+              <button type="button" class="dropdown-item" (click)="leaveMenu(); goBack()">
+                <lucide-icon [img]="ArrowLeftIcon" size="16"></lucide-icon>
+                <span>{{ 'nav.history.back' | translate }}</span>
+              </button>
+              <button type="button" class="dropdown-item" (click)="leaveMenu(); goForward()">
+                <lucide-icon [img]="ArrowRightIcon" size="16"></lucide-icon>
+                <span>{{ 'nav.history.next' | translate }}</span>
+              </button>
+            }
 
             <div class="dropdown-divider" role="separator"></div>
 
@@ -440,15 +420,11 @@
             </button>
 
             <!--
-              Feedback es un submenú que se despliega AL LADO (a la izquierda, para
-              no salirse de pantalla, ya que el menú va pegado al borde derecho).
-              Se muestra al pasar el ratón o al enfocar con teclado; el clic lo
-              deja fijado (`.open`). El panel vive siempre en el DOM para que la
-              navegación por teclado funcione.
+              Feedback se despliega en línea, como acordeón, dentro del propio menú.
             -->
             <div class="feedback-group" [class.open]="isFeedbackOpen()">
               <button
-                class="dropdown-item feedback-toggle"
+                class="dropdown-item"
                 type="button"
                 (click)="toggleFeedback()"
                 [attr.aria-expanded]="isFeedbackOpen()"
@@ -576,7 +552,7 @@
 <app-dialog-host></app-dialog-host>
 
 @if (isCopilotOpen()) {
-<app-copilot-panel (dismissed)="closeCopilot()" />
+<app-copilot-panel #copilotPanel (dismissed)="closeCopilot()" />
 }
 
 @if (isShortcutsOpen()) {

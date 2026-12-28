@@ -1,9 +1,10 @@
 <vx-list-shell
+  [read]="conceptsRead"
   titleKey="payroll.concepts.title"
   [count]="concepts().length"
   [empty]="isEmpty()"
 >
-  <button listActions type="button" class="primary-button" [disabled]="busy()" appRequires="payroll:manage" (click)="startCreate()">
+  <button listActions type="button" class="primary-button" [disabled]="busy()" appEditOnly (click)="startCreate()">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'payroll.concepts.new' | translate }}</span>
   </button>
@@ -14,7 +15,7 @@
     <span>{{ 'payroll.concepts.include_inactive' | translate }}</span>
   </label>
 
-  @if (creating() || editing()) {
+  @if (access.canEdit() && (creating() || editing())) {
     <div listCreate class="editor card">
       <label class="field">
         <span>{{ 'payroll.concepts.code' | translate }}</span>
@@ -48,9 +49,9 @@
       <label class="field">
         <!-- A fraction for a percentage (0.03), a multiplier for an hourly premium (1.35). -->
         <span>{{ 'payroll.concepts.rate' | translate }}</span>
-        <input type="number" step="0.000001" min="0" [value]="draft().rate ?? 0"
+        <input type="number" step="any" min="0" [value]="draft().rate ?? 0"
           (input)="patch({ rate: +$any($event.target).value })" />
-        <small class="field__note">{{ 'payroll.concepts.rate_help' | translate }}</small>
+        <small class="field-hint">{{ 'payroll.concepts.rate_help' | translate }}</small>
       </label>
       <label class="inline-field">
         <input type="checkbox" [checked]="draft().taxable ?? true"
@@ -79,9 +80,6 @@
     </div>
   }
 
-  @if (failed()) {
-    <p class="section-note">{{ 'common.load_failed' | translate }}</p>
-  } @else {
   <div class="table-container card">
     <table [appSort]="table.sort" class="data-table">
       <thead>
@@ -97,14 +95,14 @@
       </thead>
       <tbody>
         @for (concept of table.rows(); track concept.id) {
-          <tr [class.is-inactive]="!concept.active">
+          <tr [class.is-retired]="!concept.active">
             <td><code>{{ concept.code }}</code></td>
             <td>{{ concept.name }}</td>
             <td>{{ 'payroll.concepts.type_label.' + concept.type | translate }}</td>
             <td>{{ 'payroll.concepts.calc_label.' + concept.calculation | translate }}</td>
             <td class="numeric">{{ concept.rate !== null ? (concept.rate | vxNumber: '1.0-6') : '—' }}</td>
             <td class="text-center">{{ concept.taxable ? '✓' : '—' }}</td>
-            <td class="text-right row-actions">
+            <td class="actions-column">
               @if (concept.isSystem) {
                 <!--
                   A legal deduction's rate comes from the versioned parameter tables, not from here.
@@ -112,11 +110,11 @@
                 -->
                 <span class="tag">{{ 'payroll.concepts.system' | translate }}</span>
               } @else {
-                <button type="button" class="icon-button" (click)="startEdit(concept)"
+                <button appEditOnly type="button" class="icon-button" (click)="startEdit(concept)"
                   [attr.aria-label]="'common.edit' | translate">
                   <lucide-icon [img]="EditIcon" size="15"></lucide-icon>
                 </button>
-                <button type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
+                <button appEditOnly type="button" class="icon-button" [disabled]="busy()" (click)="remove(concept)"
                   [attr.aria-label]="'common.delete' | translate">
                   <lucide-icon [img]="DeleteIcon" size="15"></lucide-icon>
                 </button>
@@ -127,5 +125,4 @@
       </tbody>
     </table>
   </div>
-  }
 </vx-list-shell>

@@ -1,3 +1,5 @@
+import { isOneOf, UNSETTLED_SUBMISSION_STATUSES } from '@virtex/shared/types';
+
 /**
  * Where an electronic ticket stands with its authority, as the journal shows it (QA-06).
  *
@@ -8,13 +10,10 @@
  */
 export type FiscalStanding = 'pending' | 'error';
 
-/** The submission statuses the outbox may still move: the document is on its way. */
-const ON_ITS_WAY: ReadonlySet<string> = new Set(['PENDING', 'SENT', 'CONTINGENCY', 'UNKNOWN', 'NOT_CONFIGURED']);
-
 export function fiscalStandingOf(sale: { fiscalStatus?: string | null; fiscalCause?: string | null }): FiscalStanding | null {
   // Rejected or never received: its cause is shown, with what can be done.
   if (sale.fiscalCause) return null;
   if (!sale.fiscalStatus) return null;
   if (sale.fiscalStatus === 'ERROR') return 'error';
-  return ON_ITS_WAY.has(sale.fiscalStatus) ? 'pending' : null;
+  return isOneOf(UNSETTLED_SUBMISSION_STATUSES, sale.fiscalStatus) ? 'pending' : null;
 }

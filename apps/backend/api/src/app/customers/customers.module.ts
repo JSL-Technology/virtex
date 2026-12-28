@@ -4,6 +4,7 @@ import { CustomersCopilotTools } from './customers.copilot-tools';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersDataTransferProvider } from './customers-data-transfer.provider';
+import { CustomerChoicesService } from './customer-choices.service';
 import { CustomersService } from './customers.service';
 import { CustomersController } from './customers.controller';
 import { CustomersPublicController } from './public-api/customers.public.controller';
@@ -65,6 +66,7 @@ import { CustomersSearchSource } from './customers-search.source';
     CustomersSearchSource,CustomersDuplicatesSource, CustomersCopilotTools, 
     CustomerStatementService,
     CustomersService,
+    CustomerChoicesService,
     CustomersDataTransferProvider,
     CustomerPaymentsService,
     CustomerGroupsService,

@@ -39,6 +39,11 @@
     "en": "Code {{authority}} sent with the message; it does not publish what it means.",
     "pt": "Código que {{authority}} enviou com a mensagem; não publica seu significado."
   },
+  "shared.due_date.overdue": {
+    "es": "Vencida",
+    "en": "Overdue",
+    "pt": "Vencida"
+  },
   "shared.geo_mismatch_modal.but_you_trying_reach_version": {
     "es": ",\n        pero estás intentando acceder a la versión de",
     "en": ",\n        but you are trying to reach the version for",
@@ -162,7 +167,7 @@
   "shared.otp.status.digits_only": {
     "es": "Introduce solo números.",
     "en": "Enter digits only.",
-    "pt": "Introduza apenas números."
+    "pt": "Digite apenas números."
   },
   "shared.otp.status.expired": {
     "es": "El código ha caducado. Solicita uno nuevo.",
@@ -234,6 +239,11 @@
     "en": "Searching…",
     "pt": "Pesquisando…"
   },
+  "shared.select.more": {
+    "es": "Hay más resultados. Escribe para acotar la búsqueda.",
+    "en": "There are more results. Type to narrow the search.",
+    "pt": "Há mais resultados. Digite para restringir a pesquisa."
+  },
   "shared.select.placeholder": {
     "es": "Buscar o seleccionar…",
     "en": "Search or select…",
@@ -263,6 +273,16 @@
     "es": "{{count}} resultados disponibles.",
     "en": "{{count}} results available.",
     "pt": "{{count}} resultados disponíveis."
+  },
+  "shared.select.status_results_one": {
+    "es": "Un resultado disponible.",
+    "en": "One result available.",
+    "pt": "Um resultado disponível."
+  },
+  "shared.select.unread": {
+    "es": "Hay algo elegido, pero no se pudo leer",
+    "en": "Something is chosen, but it could not be read",
+    "pt": "Há algo escolhido, mas não foi possível ler"
   },
   "shared.toast.close": {
     "es": "Close",
@@ -464,22 +484,22 @@
     "en": "end of the period",
     "pt": "fim do período"
   },
-  "shared.date_range.day_count.one": {
+  "shared.date_range.day_count_one": {
     "es": "{{count}} día",
     "en": "{{count}} day",
     "pt": "{{count}} dia"
   },
-  "shared.date_range.day_count.other": {
+  "shared.date_range.day_count": {
     "es": "{{count}} días",
     "en": "{{count}} days",
     "pt": "{{count}} dias"
   },
-  "shared.date_range.month_count.one": {
+  "shared.date_range.month_count_one": {
     "es": "{{count}} mes",
     "en": "{{count}} month",
     "pt": "{{count}} mês"
   },
-  "shared.date_range.month_count.other": {
+  "shared.date_range.month_count": {
     "es": "{{count}} meses",
     "en": "{{count}} months",
     "pt": "{{count}} meses"

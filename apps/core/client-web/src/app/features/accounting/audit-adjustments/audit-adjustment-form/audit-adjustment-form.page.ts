@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2, CheckCircle2, AlertTriangle } from 'lucide-angular';
-import { Observable, catchError, map, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import { DraftShellComponent, DraftProblem, draftProblems, lineMessage } from '../../../../shared/components/gestures';
 import { VxFieldErrorComponent } from '../../../../shared/components/field-error';
@@ -12,18 +12,15 @@ import { NotificationService } from '../../../../core/services/notification';
 import { DialogService } from '../../../../core/services/dialog.service';
 import { AuditAdjustmentsService } from '../../../../core/api/audit-adjustments.service';
 import { FiscalYear, FiscalYearsService } from '../../../../core/api/fiscal-years.service';
-import { AccountingService } from '../../../../core/api/accounting.service';
 import { JournalsService } from '../../../../core/api/journals.service';
-import { Account } from '../../../../core/models/account.model';
 import { Journal } from '../../../../core/models/journal.model';
-import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
-import { isChargeable } from '../../../../core/services/account-selection';
+import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TAB_CONTEXT } from '../../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../../core/tenancy/active-organization.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
-import { ChartOfAccountsApiService } from '../../data/chart-of-accounts.service';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { roundTyped, toCents } from '@virtex/shared/money';
+import { Choices } from '../../../../shared/choices';
 
 const cents = (value: unknown): number => toCents(roundTyped(value || 0));
 
@@ -63,12 +60,10 @@ function oneSide(group: AbstractControl): ValidationErrors | null {
     ...VX_SELECT,
   ],
   templateUrl: './audit-adjustment-form.page.html',
-  styleUrls: ['../../../../shared/styles/document-form.scss', './audit-adjustment-form.page.scss'],
+  styleUrls: ['./audit-adjustment-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditAdjustmentFormPage implements OnInit {
-  /** Names kept in several languages, in the language the company's data is shown in. */
-  protected readonly locale = inject(LocaleStore);
   /** La ventana que hospeda esta página, cuando la hay. Nula si la monta el router. */
   private readonly tab = inject(TAB_CONTEXT, { optional: true });
   private readonly fb = inject(FormBuilder);
@@ -76,8 +71,6 @@ export class AuditAdjustmentFormPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly adjustments = inject(AuditAdjustmentsService);
   private readonly fiscalYears = inject(FiscalYearsService);
-  private readonly accounting = inject(AccountingService);
-  private readonly chartOfAccounts = inject(ChartOfAccountsApiService);
   private readonly journals = inject(JournalsService);
   private readonly notifications = inject(NotificationService);
   private readonly dialog = inject(DialogService);
@@ -125,16 +118,7 @@ export class AuditAdjustmentFormPage implements OnInit {
     return this.years().find((year) => year.id === this.form.value.fiscalYearId) ?? null;
   });
 
-  protected readonly searchAccounts = (query: string, limit: number): Observable<Account[]> =>
-    this.accounting.searchAccounts(query, limit).pipe(map((rows) => rows.filter(isChargeable)));
-
-  /** Nombra la cuenta que un id designa: un ajuste guardado se reabre con cuentas puestas. */
-  protected readonly resolveAccount = (id: string): Observable<Account> => this.chartOfAccounts.getAccountById(id);
-
-  /** «1101 — Efectivo en caja». El código primero: es como se busca una cuenta. */
-  protected readonly accountLabel = (account: Account): string => `${account.code} — ${this.locale.nameOf(account.name)}`;
-
-  protected readonly accountId = (account: Account): string => account.id;
+  protected readonly accountChoices = inject(Choices).accounts('posting');
 
   get lines(): FormArray {
     return this.form.get('lines') as FormArray;

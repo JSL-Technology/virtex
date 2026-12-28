@@ -89,18 +89,18 @@ guarda y solo lo lee el SII de Chile. Tampoco es una copia del núcleo con otro 
 | Capacidad | Qué es | Lo que hay hoy | Lo que falta |
 |---|---|---|---|
 | Punto de venta | Venta en mostrador con su comprobante fiscal y su asiento | `pos`, la aplicación `apps/pos` y su contabilización (`pos-posting.service.ts`) | — |
-| Sesiones de caja | Apertura, arqueo, cierre y la diferencia contabilizada | El turno con fondo inicial, efectivo esperado y diferencia explicada (`pos-shift.entity.ts`) | El asiento de la diferencia; el arqueo por denominación |
+| Sesiones de caja | Apertura, arqueo, cierre y la diferencia contabilizada | El turno con fondo inicial, efectivo esperado y diferencia explicada (`pos-shift.entity.ts`); la diferencia se contabiliza al cerrar, y por encima del umbral de la empresa la acepta un supervisor (`pos-posting.service.ts`, INV-03) | El arqueo por denominación |
 | Venta sin conexión | Vender, cobrar y emitir con numeración reservada por caja; sincronizar con reglas explícitas | El POS muestra si está en línea | Todo: almacén local, numeración reservada, cola, conflictos, contingencia fiscal |
 | Dispositivos de tienda | Impresora, balanza, cajón, pantalla del cliente, lector | La impresora del POS y el escritorio Electron | Balanza y etiquetas con peso (PLU), cajón, pantalla del cliente |
-| Promociones | Reglas con vigencia, prioridad y exclusividad: descuentos, combos, cupones, precios por volumen | Listas de precios | Todo el motor de promociones y su asiento |
+| Promociones | Reglas con vigencia, prioridad y exclusividad: descuentos, combos, cupones, precios por volumen | Listas de precios; el descuento manual en caja, por línea o al ticket, dentro del límite del cajero o concedido por un supervisor, contabilizado en descuentos en ventas y llevado al ticket, a la nota de crédito y al e-CF (`till-discounts.ts`, INV-04) | El motor de reglas: vigencia, prioridad, exclusividad, combos, cupones y precios por volumen |
 | Listas de precios | Precio por cliente, moneda y vigencia | `price-lists` | — |
 | Facturación electrónica | El documento fiscal de cada régimen por el outbox | `einvoicing` y los constructores de `markets/<cc>` | La transmisión y la certificación son del país ([07](07-localizacion.md)) |
 | Facturación recurrente | Contratos que facturan con un calendario, con indexación y depósitos | Asientos recurrentes en contabilidad | Contratos y facturas recurrentes |
 | Portal del cliente | El cliente ve sus casos y sus facturas | `customer-portal.controller.ts` | — |
 | Terceros con rol | Paciente, huésped, inquilino, conductor: un tercero con su rol y sus datos propios | Clientes, proveedores y empleados por separado | El modelo de tercero con roles |
-| Lotes, series y caducidad | Saldos y movimientos por lote o serie, FEFO, retiro de lotes, trazabilidad hacia atrás y hacia adelante | `products.tracking_method` dice LOT o SERIAL_NUMBER, y ningún saldo ni movimiento los registra | Todo el modelo |
-| Almacenes y ubicaciones | Almacenes, ubicaciones, movimientos y costo de importación | `supply-chain` | — |
-| Listas de materiales | Listas de materiales y órdenes de producción | `manufacturing`: listas, órdenes y centros de trabajo | Que la orden consuma existencias y contabilice su costo |
+| Lotes, series y caducidad | Saldos y movimientos por lote o serie, FEFO, retiro de lotes, trazabilidad hacia atrás y hacia adelante | ✅ V4: `stock_lots`, `stock_lot_levels` y `stock_lot_events`; cada movimiento de un producto con seguimiento lleva su lote (`StockLotAllocation`, el único escritor sigue siendo `StockLedgerService.move`); FEFO, cuarentena, retiro y corrección de fechas con motivo; recepción, factura, nota de crédito, ajuste, transferencia, caja, factura de proveedor, devoluciones, producción y saldo inicial nombran o reciben sus lotes; pantallas Lotes y series y la ficha de trazabilidad del lote | Lotes de producción en pantalla (no hay pantalla de manufactura: V15) |
+| Almacenes y ubicaciones | Almacenes, ubicaciones, movimientos y costo de importación | Existencias por almacén con su kárdex, conteos y transferencias (`supply-chain`, `stock-ledger.service.ts`); reservas para cotizaciones aceptadas y las facturas en que se convierten, que ninguna otra venta puede tomar, y la caja que vende lo libre del almacén de su terminal (`stock-reservations.service.ts`, INV-07) | Las ubicaciones dentro del almacén y el costo de importación prorrateado a la mercancía (INV-23) |
+| Listas de materiales | Listas de materiales y órdenes de producción | `manufacturing`: listas con sus líneas en orden, centros de trabajo y órdenes que se liberan (copian la lista en la unidad de existencias de cada componente, convirtiendo la línea escrita en gramos, libras o en un empaque del componente: INV-14), reportan producción, se completan o se cancelan; cada reporte saca los componentes y entra el producto terminado a su costo, con su asiento (`production-stock.service.ts`, INV-20) | La pantalla; la producción en proceso y la entrega de materiales antes de reportar; el costo de ruta y de mano de obra; el consumo al vender (V15) |
 | Planificación (MRP) | Necesidades de materiales y capacidad | — | Todo |
 | Control de calidad | Inspecciones, muestras, no conformidades y cuarentena | — | Todo |
 | Agenda y reservas | Citas y reservas de recursos con capacidad y calendario (un médico, una habitación, una bahía de taller, una mesa) | — | Todo |
@@ -123,17 +123,17 @@ estar disponible.
 | Capacidad | Dueño | Estado | Ret | Tra | Foo | Fac | Bui | Est | Sta | Log | Aut | Hea | Agr | Pha | Acc |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Punto de venta | `ventas` | ✅ | ● |  | ● |  |  |  | ● |  |  |  |  | ● |  |
-| Sesiones de caja | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Sesiones de caja | `ventas` | ✅ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
 | Venta sin conexión | `ventas` | — | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
-| Dispositivos de tienda | `ventas` | ◐ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
-| Promociones | `ventas` | — | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
+| Dispositivos de tienda | `ventas` | ✅ | ● |  | ● |  |  |  |  |  |  |  |  | ● |  |
+| Promociones | `ventas` | ◐ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Listas de precios | `ventas` | ✅ | ● | ● |  |  |  |  |  |  |  |  |  |  |  |
 | Facturación electrónica | `ventas` | ✅ | ● | ● | ● |  | ● | ● | ● | ● | ● | ● |  | ● | ● |
 | Facturación recurrente | `ventas` | — |  |  |  |  |  | ● |  |  |  |  |  |  | ● |
 | Portal del cliente | `ventas` | ✅ |  |  |  |  |  | ● | ● |  | ● | ● |  |  | ● |
 | Terceros con rol | `ventas` | — |  |  |  |  |  | ● | ● |  |  | ● |  |  |  |
-| Lotes, series y caducidad | `inventario` | — | ● | ● | ● | ● |  |  |  |  | ● | ● | ● | ● |  |
-| Almacenes y ubicaciones | `inventario` | ✅ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |  |
+| Lotes, series y caducidad | `inventario` | ✅ | ● | ● | ● | ● |  |  |  |  | ● | ● | ● | ● |  |
+| Almacenes y ubicaciones | `inventario` | ◐ | ● | ● |  | ● | ● |  |  | ● |  |  | ● |  |  |
 | Listas de materiales | `inventario` | ◐ |  |  | ● | ● |  |  |  |  |  |  |  |  |  |
 | Planificación (MRP) | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | Control de calidad | `inventario` | — |  |  |  | ● |  |  |  |  |  |  |  | ● |  |
@@ -153,18 +153,18 @@ estar disponible.
 
 | Producto | Requiere | ✅ | ◐ | — | Lo que le falta para estar disponible |
 |---|:-:|:-:|:-:|:-:|---|
-| Retail | 9 | 4 | 2 | 3 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Promociones, Lotes, series y caducidad |
-| Trade | 6 | 3 | 0 | 3 | Promociones, Lotes, series y caducidad, Movilidad en campo |
-| Food | 8 | 2 | 3 | 3 | Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Listas de materiales, Lotes, series y caducidad, Agenda y reservas |
-| Factory | 6 | 1 | 2 | 3 | Listas de materiales, Planificación (MRP), Control de calidad, Lotes, series y caducidad, Activos operativos |
-| Build | 4 | 2 | 2 | 0 | Costeo por proyecto, Activos operativos |
+| Retail | 9 | 6 | 2 | 1 | Venta sin conexión, Promociones, Almacenes y ubicaciones |
+| Trade | 6 | 3 | 2 | 1 | Promociones, Almacenes y ubicaciones, Movilidad en campo |
+| Food | 8 | 5 | 1 | 2 | Venta sin conexión, Listas de materiales, Agenda y reservas |
+| Factory | 6 | 1 | 3 | 2 | Listas de materiales, Planificación (MRP), Control de calidad, Almacenes y ubicaciones, Activos operativos |
+| Build | 4 | 1 | 3 | 0 | Costeo por proyecto, Activos operativos, Almacenes y ubicaciones |
 | Estate | 6 | 2 | 0 | 4 | Facturación recurrente, Órdenes de trabajo, Agenda y reservas, Terceros con rol |
 | Stay | 5 | 3 | 0 | 2 | Agenda y reservas, Terceros con rol |
-| Logistics | 5 | 2 | 1 | 2 | Activos operativos, Agenda y reservas, Movilidad en campo |
-| Auto | 5 | 2 | 0 | 3 | Órdenes de trabajo, Agenda y reservas, Lotes, series y caducidad |
-| Health | 6 | 2 | 0 | 4 | Agenda y reservas, Terceros con rol, Lotes, series y caducidad, Protección de datos sensibles |
-| Agro | 5 | 1 | 2 | 2 | Lotes, series y caducidad, Costeo por proyecto, Activos operativos, Movilidad en campo |
-| Pharma | 8 | 2 | 2 | 4 | Lotes, series y caducidad, Sesiones de caja, Venta sin conexión, Dispositivos de tienda, Control de calidad, Protección de datos sensibles |
+| Logistics | 5 | 1 | 2 | 2 | Almacenes y ubicaciones, Activos operativos, Agenda y reservas, Movilidad en campo |
+| Auto | 5 | 3 | 0 | 2 | Órdenes de trabajo, Agenda y reservas |
+| Health | 6 | 3 | 0 | 3 | Agenda y reservas, Terceros con rol, Protección de datos sensibles |
+| Agro | 5 | 1 | 3 | 1 | Costeo por proyecto, Activos operativos, Movilidad en campo, Almacenes y ubicaciones |
+| Pharma | 8 | 5 | 0 | 3 | Venta sin conexión, Control de calidad, Protección de datos sensibles |
 | Accounting | 9 | 2 | 4 | 3 | Acceso delegado, Gestión documental, Firma electrónica, Revisión y aprobación, Calendario de obligaciones, Facturación recurrente, Costeo por proyecto |
 <!-- matriz-verticales:fin -->
 
@@ -248,9 +248,10 @@ producto fije su lugar.
 | **V2** | Licencia por producto (1.4b) | Todos | 1.1 | ✅ Suscripción por organización y producto, y habilitación por empresa, con los derechos de cada empresa idénticos antes y después (`verify:tenancy-migration`). Una suscripción del proveedor es un contrato, y un cliente del proveedor paga por una sola organización |
 | **V3** | La puerta del servidor (1.4c) | Todos | V2 | ✅ Cada controlador declara su módulo, o los productos a los que sirve, y `verify:product-scope` lo exige; 403 por producto en la matriz 13 × 11 y por HTTP; el tenant y el cliente suspendidos, cerrados o en mudanza se niegan con su motivo; la sesión y el lanzador lo dicen |
 | | **Fase 3 — Retail** | | | |
-| **V4** | Lotes, series y caducidad | Retail, Pharma, Food | — | Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás y hacia adelante en minutos; conciliado con el mayor; probado contra PostgreSQL y como `virtex_app` |
-| **V5** | Sesiones de caja completas | Retail, Pharma, Food | — | Arqueo por denominación; la diferencia se contabiliza; un cajero no ve lo de otro |
-| **V6** | Dispositivos de tienda | Retail, Pharma, Food | — | Balanza y etiquetas con peso (PLU), cajón, pantalla del cliente y lector, por el escritorio y un protocolo documentado; probados con simuladores |
+| **V4** | Lotes, series y caducidad | Retail, Pharma, Food | — | ✅ Saldos y movimientos por lote y serie; FEFO; retiro con trazabilidad hacia atrás (proveedor, recepción) y hacia adelante (clientes con su contacto y la cantidad que tienen) en una pantalla; el valor de cada movimiento se reparte entre sus lotes sin perder un centavo, así que el mayor no cambia; `stock-lots.spec.ts` (PostgreSQL, 7: concurrencia de recepciones y de la última serie, reverso exacto, reparto del valor) y `verify:stock-lots` como dueño y como `virtex_app` en CI, con la conciliación lote = almacén = producto = suma de movimientos. La caja pide el número de serie de cada unidad |
+| **V5** | Sesiones de caja completas | Retail, Pharma, Food | — | ✅ Arqueo por denominación al abrir y al cerrar: el catálogo de billetes y monedas por moneda (`cash-denominations.contract.ts`, compartido por el servidor y la caja) suma en centavos; el conteo queda en `pos_shift_cash_counts` (RLS, solo inserción para `virtex_app`) y debe sumar el total, o se rechaza; la empresa puede exigirlo. La diferencia se contabiliza (INV-03). Un cajero no ve lo de otro: el turno abierto de otro sin su dinero, ni su reporte, ni sus ventas (403). `verify:pos` como dueño y como `virtex_app` en CI |
+| **V6** | Dispositivos de tienda | Retail, Pharma, Food | — | ✅ Impresora ESC/POS (serie, red por el escritorio o navegador), cajón por la impresora con cada cobro en efectivo y, sin venta, solo un supervisor con motivo registrado antes (`pos_drawer_openings`, solo inserción), balanza (lectura estable o nada) y etiquetas 20–29 por formato de la empresa con el PLU único del producto, lector con GS1 (serie del código, vencido rechazado en el mostrador), pantalla del cliente en la segunda pantalla. Protocolo en [dispositivos de tienda](dispositivos-de-tienda.md); probados con simuladores y `verify:pos` como `virtex_app` |
+| **V6b** | Terminales de pago | Retail, Pharma, Food | V6 | Verifone, Ingenico y PAX detrás de un contrato común de controlador (venta, anulación, devolución, cierre de lote, estado); el cobro con tarjeta se confirma con la terminal antes de registrarse; nada de datos de tarjeta en la caja ni en el servidor (PCI: solo el comprobante enmascarado); simuladores por marca; certificación con el adquirente **verificar con el adquirente local** |
 | **V7** | Promociones | Retail | — | Reglas con vigencia, prioridad y exclusividad; el precio de cada línea se explica; el descuento se contabiliza bien |
 | **V8** | Módulo `retail` | Retail | V3 | El POS y la caja pasan de `ventas` a `retail`, un módulo de la puerta de fronteras, y sus rutas sirven solo a quien tiene Retail |
 | **V9** | Venta sin conexión | Retail, Pharma, Food | V5, V8 | Vender, cobrar en efectivo y emitir con la numeración reservada de la caja; sincronizar sin perder ni duplicar; contingencia fiscal **verificada con contador local** |

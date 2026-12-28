@@ -1,24 +1,25 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { Cron } from '@nestjs/schedule';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DateTime } from 'luxon';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { addDays, instantAt, zonedDate } from '@virtex/shared/formats';
+import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { addDaysIso, daysBetween } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundExchangeRate } from '../common/money';
 import { ExternalEffect, externalEffectAllowed } from '../config/external-effects';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { allMarkets, OfficialRateFormatError, OfficialRateQuote, RegisteredOfficialRateFeed } from '../markets';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
-import { ExchangeRateFeedState, ExchangeRateFeedStatus } from './entities/exchange-rate-feed.entity';
+import { ExchangeRateFeedState } from './entities/exchange-rate-feed.entity';
 import {
   ExchangeRateFeedRun,
   ExchangeRateFeedRunStatus,
   FeedRunDiscrepancy,
   FeedRunQuote,
 } from './entities/exchange-rate-feed-run.entity';
-import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
+import { ExchangeRate } from './entities/exchange-rate.entity';
 import { OfficialRatesTransport } from './official-rates.transport';
 
 /** The feeds this service reads: every market's (`OFFICIAL_RATE_FEEDS`), or a test's own. */
@@ -121,7 +122,7 @@ export class OfficialRatesService {
     @InjectRepository(ExchangeRateFeedRun) private readonly runs: Repository<ExchangeRateFeedRun>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly transport: OfficialRatesTransport,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
     private readonly auditTrail: ChangeAuditPort,
   ) {}
 
@@ -235,7 +236,7 @@ export class OfficialRatesService {
     if (!externalEffectAllowed(ExternalEffect.ReferenceData)) {
       return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SKIPPED, reason: 'currencies.official_rates.reason.external_effects_disabled', detail: { effect: ExternalEffect.ReferenceData } });
     }
-    const credential = feed.credentialEnv ? this.config.get<string>(feed.credentialEnv) || null : null;
+    const credential = feed.credentialEnv ? this.config.get(feed.credentialEnv) || null : null;
     if (feed.credentialEnv && !credential) {
       return this.finish({ ...base, status: ExchangeRateFeedRunStatus.SKIPPED, reason: 'currencies.official_rates.reason.credential_missing', detail: { variable: feed.credentialEnv } });
     }
@@ -268,7 +269,7 @@ export class OfficialRatesService {
         currency: quote.currency,
         publishedOn: quote.publishedOn,
         effectiveOn: feed.effectiveFrom === 'day-after-publication' ? addDaysIso(quote.publishedOn, 1) : quote.publishedOn,
-        rate: roundAmount(quote.rate, 6),
+        rate: roundExchangeRate(quote.rate),
       }));
 
     return this.dataSource.transaction(async (manager) => {
@@ -315,7 +316,7 @@ export class OfficialRatesService {
     let unchanged = 0;
     const discrepancies: FeedRunDiscrepancy[] = [];
     const rates = manager.getRepository(ExchangeRate);
-    const same = (a: number, b: number) => roundAmount(a, 6) === roundAmount(b, 6);
+    const same = (a: number, b: number) => roundExchangeRate(a) === roundExchangeRate(b);
 
     for (const reading of [...readings].sort((a, b) => a.effectiveOn.localeCompare(b.effectiveOn))) {
       const key = { fromCurrency: reading.currency, toCurrency: quoteCurrency, rateType: ExchangeRateType.OFFICIAL };
@@ -409,11 +410,10 @@ export class OfficialRatesService {
   private isDue(registered: RegisteredOfficialRateFeed, state: ExchangeRateFeedState | null, now: Date): boolean {
     if (!state?.lastRunAt) return true;
     const { timeZone, time } = registered.feed.publishedAfter;
-    const [hour, minute] = time.split(':').map(Number);
-    const local = DateTime.fromJSDate(now, { zone: timeZone });
-    const todays = local.set({ hour, minute, second: 0, millisecond: 0 });
-    const latestPublication = local >= todays ? todays : todays.minus({ days: 1 });
-    if (state.lastRunAt < latestPublication.toJSDate()) return true;
+    const today = zonedDate(timeZone, now);
+    const todays = instantAt(timeZone, today, time);
+    const latest = todays && now < todays ? instantAt(timeZone, addDays(today, -1), time) : todays;
+    if (latest && state.lastRunAt < latest) return true;
     if (state.consecutiveFailures === 0) return false;
     const backoffMinutes = Math.min(30 * 2 ** (state.consecutiveFailures - 1), 6 * 60);
     return now.getTime() - state.lastRunAt.getTime() >= backoffMinutes * 60_000;
@@ -421,7 +421,7 @@ export class OfficialRatesService {
 
   /** Today where the publisher is. */
   private todayFor({ feed }: RegisteredOfficialRateFeed, now: Date): string {
-    return DateTime.fromJSDate(now, { zone: feed.publishedAfter.timeZone }).toISODate() as string;
+    return zonedDate(feed.publishedAfter.timeZone, now);
   }
 
   /**
@@ -499,7 +499,7 @@ export class OfficialRatesService {
       maxDailyChange: feed.maxDailyChange,
       formatEstablishedFrom: feed.formatEstablishedFrom,
       credentialRequired: Boolean(feed.credentialEnv),
-      credentialConfigured: Boolean(feed.credentialEnv && this.config.get<string>(feed.credentialEnv)),
+      credentialConfigured: Boolean(feed.credentialEnv && this.config.get(feed.credentialEnv)),
       status: state?.status ?? ExchangeRateFeedStatus.SHADOW,
       statusChangedAt: state?.statusChangedAt ?? null,
       statusChangedBy: state?.statusChangedBy ?? null,

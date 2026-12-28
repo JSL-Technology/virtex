@@ -1,6 +1,6 @@
 ---
 title: Enviar una factura por correo con un mensaje
-route: /invoices
+opens: invoices
 ---
 
 ## Cómo se envía

@@ -11,7 +11,8 @@ import { SocialAuthService } from './services/social-auth.service';
 import { TokenService } from './services/token.service';
 import { ImpersonationService } from './services/impersonation.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AuthEvents, AuthImpersonateEvent } from './events/auth.events';
+import { announce } from '../common/events/domain-event';
+import { IMPERSONATED, AuthImpersonateEvent } from './events/auth.events';
 import { AuthenticatedUser } from '../security/principal';
 import { UsersService } from '../users/users.service';
 
@@ -81,7 +82,7 @@ export class AuthFacade {
         email: user.email,
         invitedById: null,
       };
-      this.eventEmitter.emit(MEMBER_JOINED, joined);
+      announce(this.eventEmitter, MEMBER_JOINED, joined);
     }
     const { accessToken, refreshToken, user: safeUser } = await this.tokenService.generateAuthResponse(user);
     return { user: safeUser, accessToken, refreshToken };
@@ -90,9 +91,7 @@ export class AuthFacade {
   async impersonate(adminUser: AuthenticatedUser, targetUserId: string) {
     const targetUser = await this.impersonationService.validateImpersonationRequest(adminUser, targetUserId);
 
-    this.eventEmitter.emit(
-        AuthEvents.IMPERSONATE,
-        new AuthImpersonateEvent(adminUser.id, targetUserId, adminUser.email, targetUser.email)
+    announce(this.eventEmitter, IMPERSONATED, new AuthImpersonateEvent(adminUser.id, targetUserId, adminUser.email, targetUser.email)
     );
 
     // The operator's own session ends here. The browser's cookies are about to be replaced by

@@ -1,6 +1,5 @@
 import { Transform } from 'class-transformer';
 import {
-  IsDateString,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -10,6 +9,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/formats';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -46,7 +46,7 @@ export class CreateVendorDebitNoteDto {
   expenseAccountId: string;
 
   /** The day it takes effect (YYYY-MM-DD). Today when omitted. */
-  @IsDateString({ strict: true })
+  @IsIsoDate()
   @IsOptional()
   date?: string;
 

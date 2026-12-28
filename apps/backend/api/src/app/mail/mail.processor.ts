@@ -1,13 +1,13 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../config/environment';
 import { Job } from 'bullmq';
-import { createHash } from 'crypto';
 import { I18nService } from '../i18n/i18n.service';
 import { MailRenderer } from './mail-renderer';
 import { MailTransport } from './mail-transport';
 import { MAIL_QUEUE, MailJob } from './mail.queue';
 import { devOutboxDir, devOutboxEnabled, saveToDevOutbox } from './dev-outbox';
+import { fingerprint } from '../common/security/personal-traces';
 
 /**
  * The only place an email is actually handed to SMTP.
@@ -24,7 +24,7 @@ export class MailProcessor extends WorkerHost {
     private readonly renderer: MailRenderer,
     private readonly transport: MailTransport,
     private readonly i18n: I18nService,
-    private readonly config: ConfigService,
+    private readonly config: Environment,
   ) {
     super();
   }
@@ -36,13 +36,9 @@ export class MailProcessor extends WorkerHost {
    */
   private fromFor(name: string | null | undefined): string | undefined {
     const clean = name?.replace(/["<>\\\r\n]/g, '').trim();
-    const address = this.config.get<string>('MAIL_FROM_ADDRESS');
+    const address = this.config.get('MAIL_FROM_ADDRESS');
     if (!clean || !address) return undefined;
     return `"${clean}" <${address}>`;
-  }
-
-  private recipientHash(to: string): string {
-    return createHash('sha256').update(to.toLowerCase().trim()).digest('hex').slice(0, 12);
   }
 
   async process(job: Job<MailJob>): Promise<void> {
@@ -82,7 +78,7 @@ export class MailProcessor extends WorkerHost {
         return;
       }
       this.logger.log(
-        { event: 'mail_sent', template, recipientHash: this.recipientHash(to) },
+        { event: 'mail_sent', template, recipientHash: fingerprint(to) },
         'Transactional email delivered.',
       );
     } catch (error) {
@@ -90,7 +86,7 @@ export class MailProcessor extends WorkerHost {
         {
           event: 'mail_delivery_failed',
           template,
-          recipientHash: this.recipientHash(to),
+          recipientHash: fingerprint(to),
           attempt: job.attemptsMade + 1,
           attemptsAllowed: job.opts.attempts,
         },

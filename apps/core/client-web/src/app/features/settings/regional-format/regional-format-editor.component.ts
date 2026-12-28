@@ -13,6 +13,7 @@ import {
   TimeFormat,
   WEEK_STARTS,
   mergeRegionalFormats,
+  DatePart,
 } from '@virtex/shared/types';
 
 /** The day every example is written with: the 14th, so day and month cannot be mistaken. */
@@ -44,9 +45,9 @@ interface Choice<T> {
   imports: [TranslateModule],
   template: `
     <div class="rf">
-      <div class="rf__grid">
-        <label class="rf__field">
-          <span class="rf__label">{{ 'settings.regional_format.date_order' | translate }}</span>
+      <div class="form-grid">
+        <label class="field">
+          <span>{{ 'settings.regional_format.date_order' | translate }}</span>
           <select [disabled]="disabled()" [value]="value().dateOrder ?? ''" (change)="set('dateOrder', $any($event.target).value)">
             @for (choice of dateOrderChoices(); track choice.value) {
               <option [value]="choice.value">{{ choice.label }}</option>
@@ -54,8 +55,8 @@ interface Choice<T> {
           </select>
         </label>
 
-        <label class="rf__field">
-          <span class="rf__label">{{ 'settings.regional_format.date_separator' | translate }}</span>
+        <label class="field">
+          <span>{{ 'settings.regional_format.date_separator' | translate }}</span>
           <select [disabled]="disabled()" [value]="value().dateSeparator ?? ''" (change)="set('dateSeparator', $any($event.target).value)">
             @for (choice of separatorChoices(); track choice.value) {
               <option [value]="choice.value">{{ choice.label }}</option>
@@ -63,18 +64,18 @@ interface Choice<T> {
           </select>
         </label>
 
-        <label class="rf__field">
-          <span class="rf__label">{{ 'settings.regional_format.number_format' | translate }}</span>
+        <label class="field">
+          <span>{{ 'settings.regional_format.number_format' | translate }}</span>
           <select [disabled]="disabled()" [value]="value().numberFormat ?? ''" (change)="set('numberFormat', $any($event.target).value)">
             @for (choice of numberChoices(); track choice.value) {
               <option [value]="choice.value">{{ choice.label }}</option>
             }
           </select>
-          <small class="rf__hint">{{ 'settings.regional_format.number_hint' | translate }}</small>
+          <small class="field-hint">{{ 'settings.regional_format.number_hint' | translate }}</small>
         </label>
 
-        <label class="rf__field">
-          <span class="rf__label">{{ 'settings.regional_format.time_format' | translate }}</span>
+        <label class="field">
+          <span>{{ 'settings.regional_format.time_format' | translate }}</span>
           <select [disabled]="disabled()" [value]="value().timeFormat ?? ''" (change)="set('timeFormat', $any($event.target).value)">
             @for (choice of timeChoices(); track choice.value) {
               <option [value]="choice.value">{{ choice.label }}</option>
@@ -82,8 +83,8 @@ interface Choice<T> {
           </select>
         </label>
 
-        <label class="rf__field">
-          <span class="rf__label">{{ 'settings.regional_format.first_day_of_week' | translate }}</span>
+        <label class="field">
+          <span>{{ 'settings.regional_format.first_day_of_week' | translate }}</span>
           <select [disabled]="disabled()" [value]="value().firstDayOfWeek ?? ''" (change)="set('firstDayOfWeek', $any($event.target).value)">
             @for (choice of weekChoices(); track choice.value) {
               <option [value]="choice.value">{{ choice.label }}</option>
@@ -101,23 +102,13 @@ interface Choice<T> {
           <div><dt>{{ 'settings.regional_format.preview_number' | translate }}</dt><dd>{{ preview().number }}</dd></div>
           <div><dt>{{ 'settings.regional_format.preview_week' | translate }}</dt><dd>{{ preview().week }}</dd></div>
         </dl>
-        <p class="rf__hint">{{ 'settings.regional_format.preview_note' | translate }}</p>
+        <p class="field-hint">{{ 'settings.regional_format.preview_note' | translate }}</p>
       </section>
     </div>
   `,
   styles: [
     `
       .rf { display: flex; flex-direction: column; gap: var(--space-5); }
-      .rf__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-4); }
-      .rf__field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-      .rf__label { font-size: var(--text-sm); font-weight: var(--font-semibold); color: var(--content-secondary); }
-      .rf__field select {
-        height: 2.375rem; padding: 0 var(--space-3); border: 1px solid var(--border-color); border-radius: var(--radius-md);
-        background: var(--bg-card); color: var(--content-primary); font: inherit; font-size: var(--text-sm);
-      }
-      .rf__field select:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 2px; }
-      .rf__field select:disabled { opacity: 0.6; cursor: not-allowed; }
-      .rf__hint { margin: 0; font-size: var(--text-xs); color: var(--content-tertiary); }
       .rf__preview { padding: var(--space-4); border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-sunken); }
       .rf__preview-title { margin: 0 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--font-semibold); color: var(--content-primary); }
       .rf__preview dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-3); }
@@ -218,7 +209,7 @@ export class RegionalFormatEditorComponent {
   private sampleDate(order: DateOrder, separator: string): string {
     return order
       .split('')
-      .map((part) => SAMPLE_DAY[part as 'D' | 'M' | 'Y'])
+      .map((part) => SAMPLE_DAY[part as DatePart])
       .join(separator);
   }
 

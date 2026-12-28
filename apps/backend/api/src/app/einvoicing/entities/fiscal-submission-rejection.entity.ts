@@ -1,23 +1,7 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { FiscalRejectionResolution, UnreceivedCause } from '@virtex/shared/types';
 import { FiscalRefusal, FiscalSubmission } from './fiscal-submission.entity';
 import { Invoice } from '../../invoices/entities/invoice.entity';
-
-/**
- * Why the authority holds no valid document under the number (QA-05): it rejected it, or it never
- * received it — refused before it was sent, or held back for a person before anything left.
- */
-export enum UnreceivedCause {
-  REJECTED = 'REJECTED',
-  NEVER_DELIVERED = 'NEVER_DELIVERED',
-}
-
-/** How a rejected document was dealt with. */
-export enum FiscalRejectionResolution {
-  /** The same sale went to the authority again, as a new e-CF (corrected, under a number it may carry). */
-  REISSUED = 'REISSUED',
-  /** The document was undone: its entries reversed, its stock returned, its number given back if unspent. */
-  ANNULLED = 'ANNULLED',
-}
 
 /**
  * One attempt to declare a document that the authority does not hold, kept as it was sent and

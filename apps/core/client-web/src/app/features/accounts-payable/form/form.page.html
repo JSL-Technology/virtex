@@ -13,14 +13,11 @@
   (save)="save()"
   (cancelled)="cancel()"
 >
-  <div class="form-body" [formGroup]="form">
+  <div class="form-body bill-form" [formGroup]="form">
     <!-- El documento del proveedor: se lee para llenar el formulario, o solo se guarda como evidencia. -->
-    <div class="card bill-document">
-      <div class="form-section-head">
-        <h2>{{ 'accounts_payable.capture.title' | translate }}</h2>
-      </div>
-      <div class="card-body">
-        <p class="hint">
+    <section class="form-section">
+        <h2 class="form-section-title">{{ 'accounts_payable.capture.title' | translate }}</h2>
+        <p class="section-note">
           {{ documentIntro() | translate }}
         </p>
         <input
@@ -35,7 +32,7 @@
           <lucide-icon [img]="canRead() ? ReadIcon : AttachIcon" [size]="16" aria-hidden="true"></lucide-icon>
           <span>{{ (canRead() ? 'accounts_payable.capture.read_document' : 'accounts_payable.capture.attach_document') | translate }}</span>
         </label>
-        <p class="bill-document__status" role="status" aria-live="polite">
+        <p class="section-note" role="status" aria-live="polite">
           @switch (documentState()) {
             @case ('reading') { {{ 'accounts_payable.capture.reading' | translate }} }
             @case ('uploading') { {{ 'accounts_payable.capture.uploading' | translate }} }
@@ -52,7 +49,7 @@
             @for (file of attachments(); track file.id) {
               <li>
                 <lucide-icon [img]="DocumentIcon" [size]="14" aria-hidden="true"></lucide-icon>
-                <button type="button" class="link-button" (click)="openAttachment(file)">{{ file.fileName }}</button>
+                <button type="button" class="text-button" (click)="openAttachment(file)">{{ file.fileName }}</button>
                 @if (!billId()) {
                   <button type="button" class="icon-button" [attr.aria-label]="'accounts_payable.capture.remove_file' | translate" (click)="removeAttachment(file.id)">
                     <lucide-icon [img]="RemoveIcon" [size]="14" aria-hidden="true"></lucide-icon>
@@ -65,58 +62,51 @@
 
         @if (capture(); as read) {
           @if (!read.supplier.match && read.supplier.taxId) {
-            <p class="bill-document__note bill-document__note--info">
+            <div class="banner-info bill-document__note">
               {{ 'accounts_payable.capture.supplier_unknown' | translate: { name: (read.supplier.registry?.legalName ?? read.supplier.name ?? ''), taxId: read.supplier.taxId } }}
               @if (newSupplier(); as supplier) {
                 <span *appHasPermission="'suppliers:create'" class="bill-document__actions">
                   <button type="button" class="secondary-button" [disabled]="creatingSupplier()" (click)="createSupplier()">
                     {{ 'accounts_payable.capture.create_supplier' | translate }}
                   </button>
-                  <a class="link-button" [routerLink]="['/contacts/suppliers/new']" [queryParams]="{ name: supplier.name, taxId: supplier.taxId }">{{
+                  <a appCanOpen class="text-button" [routerLink]="['/contacts/suppliers/new']" [queryParams]="{ name: supplier.name, taxId: supplier.taxId }">{{
                     'accounts_payable.capture.register_supplier' | translate
                   }}</a>
                 </span>
               }
-            </p>
+            </div>
           }
           @if (read.checks.duplicateBillId; as duplicate) {
-            <p class="bill-document__note bill-document__note--warning" role="alert">
+            <p class="banner-warning bill-document__note" role="alert">
               {{ 'accounts_payable.capture.duplicate' | translate: { document: read.bill.supplierFiscalNumber } }}
               <a [routerLink]="['/accounts-payable', duplicate]">{{ 'accounts_payable.capture.open_duplicate' | translate }}</a>
             </p>
           }
           @if (read.checks.sameFileBillId; as same) {
-            <p class="bill-document__note bill-document__note--warning">
+            <p class="banner-warning bill-document__note">
               {{ 'accounts_payable.capture.same_file' | translate }}
               <a [routerLink]="['/accounts-payable', same]">{{ 'accounts_payable.capture.open_duplicate' | translate }}</a>
             </p>
           }
           @for (note of captureNotes(); track note.key) {
-            <p class="bill-document__note" [class.bill-document__note--warning]="note.tone === 'warning'" [class.bill-document__note--info]="note.tone === 'info'">
+            <p class="bill-document__note" [class.banner-warning]="note.tone === 'warning'" [class.banner-info]="note.tone !== 'warning'">
               {{ note.key | translate: (note.params | vxParams) }}
             </p>
           }
-          <p class="hint">{{ 'accounts_payable.capture.review_hint' | translate }}</p>
+          <p class="field-hint">{{ 'accounts_payable.capture.review_hint' | translate }}</p>
         }
-      </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="form-section-head">
-        <h2>{{ 'accounts_payable.form.general_information' | translate }}</h2>
-      </div>
-      <div class="card-body grid-form">
+    <section class="form-section">
+        <h2 class="form-section-title">{{ 'accounts_payable.form.general_information' | translate }}</h2>
+      <div class="form-grid">
         <div class="form-field">
           <label for="vendorId">{{ 'accounts_payable.form.supplier' | translate }} *<app-reading-badge [confidence]="confidenceOf('vendorId')" [source]="capture()?.source" /></label>
           <!-- Era la lista entera de proveedores dentro de un `<select>`, sin buscador. -->
           <vx-select
             inputId="vendorId"
             formControlName="vendorId"
-            [search]="searchSuppliers"
-            [resolveWith]="resolveSupplier"
-            [displayWith]="supplierName"
-            [valueWith]="supplierId"
-            [describeWith]="supplierTaxId"
+            [source]="supplierChoices"
             [required]="true"
             placeholderKey="accounts_payable.form.supplier_placeholder"
           />
@@ -220,18 +210,16 @@
           </div>
         }
       </div>
-    </div>
+    </section>
 
-    <div class="card" formArrayName="lines">
-      <div class="form-section-head">
-        <h2>{{ 'accounts_payable.form.invoice_details' | translate }}<app-reading-badge [confidence]="confidenceOf('lines')" [source]="capture()?.source" /></h2>
-      </div>
+    <section class="form-section" formArrayName="lines">
+        <h2 class="form-section-title">{{ 'accounts_payable.form.invoice_details' | translate }}<app-reading-badge [confidence]="confidenceOf('lines')" [source]="capture()?.source" /></h2>
       @if (sourceOrder(); as order) {
-        <p class="source-order" role="status">
+        <p class="banner-info" role="status">
           {{ 'accounts_payable.form.billing_purchase_order' | translate: { number: order.number } }}
         </p>
       }
-      <div class="card-body">
+      <div class="bill-lines">
         <div class="line-grid line-grid--head" [class.line-grid--rated]="taxRates().length" aria-hidden="true">
           <span>{{ 'accounts_payable.form.description' | translate }}</span>
           <span>{{ 'accounts_payable.form.qty' | translate }}</span>
@@ -251,12 +239,18 @@
               formControlName="product"
               [placeholder]="'accounts_payable.form.description' | translate"
               [attr.aria-label]="'accounts_payable.form.description' | translate">
-            <input
-              type="number"
-              formControlName="quantity"
-              step="0.0001"
-              min="0.0001"
-              [attr.aria-label]="'accounts_payable.form.qty' | translate">
+            <div class="quantity-cell">
+              <input
+                type="number"
+                formControlName="quantity"
+                step="any"
+                min="0"
+                [attr.aria-label]="'accounts_payable.form.qty' | translate">
+              <!-- La unidad de la orden: cajas facturadas son cajas recibidas (INV-14). -->
+              @if (line.value.unitOfMeasure) {
+                <span class="unit-tag" [attr.title]="'accounts_payable.form.unit_from_order' | translate">{{ line.value.unitOfMeasure }}</span>
+              }
+            </div>
             <input
               type="number"
               formControlName="unitPrice"
@@ -264,25 +258,22 @@
               min="0"
               [attr.aria-label]="'accounts_payable.form.price' | translate">
             @if (taxRates().length) {
-              <select formControlName="taxRate" [attr.aria-label]="'accounts_payable.form.line_tax_rate' | translate">
-                <option [ngValue]="null">{{ 'accounts_payable.form.line_tax_rate_not_stated' | translate }}</option>
-                @for (rate of ratesFor(line); track rate) {
-                  <option [ngValue]="rate">{{ rate | vxPercent }}</option>
-                }
-              </select>
+              <vx-tax-rate
+                formControlName="taxRate"
+                [rates]="taxRates()"
+                [unstated]="'accounts_payable.form.line_tax_rate_not_stated' | translate"
+                [label]="'accounts_payable.form.line_tax_rate' | translate"
+              />
             }
             <!-- Era el plan contable entero dentro de un `<select>`, por línea de la factura. -->
             @if (line.value.productId) {
               <!-- Artículo de inventario: va a inventario (o liquida la mercancía recibida). -->
-              <span class="hint">{{ 'accounts_payable.form.inventory_item' | translate }}</span>
+              <span class="field-hint">{{ 'accounts_payable.form.inventory_item' | translate }}</span>
             } @else {
             <div class="expense-cell">
             <vx-select
               formControlName="expenseAccountId"
-              [search]="searchExpenseAccounts"
-              [resolveWith]="resolveAccount"
-              [displayWith]="accountLabel"
-              [valueWith]="accountId"
+              [source]="accountChoices"
               [ariaLabel]="'accounts_payable.form.expense_account' | translate"
               placeholderKey="accounts_payable.form.select_account"
             />
@@ -292,40 +283,37 @@
             </select>
             </div>
             }
-            <span class="text-right line-total">{{ lineTotal(i) | vxNumber:'1.2-2' }}</span>
+            <span class="text-right line-total">{{ lineTotal(i) | vxMoney: currencyCode() }}</span>
             <button
               type="button"
               (click)="removeLine(i)"
-              class="btn-danger-outline icon-button"
+              class="icon-button icon-button--danger"
               [disabled]="lines.length === 1"
               [attr.aria-label]="'accounts_payable.form.remove_line' | translate">
-              <lucide-icon [name]="RemoveIcon" [size]="16"></lucide-icon>
+              <lucide-icon [img]="RemoveIcon" size="16" aria-hidden="true"></lucide-icon>
             </button>
           </div>
         }
 
+      </div>
         @for (problem of rateProblems(); track problem.messageKey) {
           <p class="field-error" role="alert">{{ problem.messageKey | translate: (problem.params | vxParams) }}</p>
         }
-        <button type="button" (click)="addLine()" class="secondary-button mt-2">
-          <lucide-icon [name]="AddIcon" [size]="16"></lucide-icon>
+        <button type="button" (click)="addLine()" class="secondary-button add-line">
+          <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
           <span>{{ 'accounts_payable.form.add_line' | translate }}</span>
         </button>
-      </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="form-section-head">
-        <h2>{{ 'accounts_payable.form.tax_breakdown' | translate }}</h2>
-      </div>
-      <div class="card-body tax-body">
+    <section class="form-section">
+        <h2 class="form-section-title">{{ 'accounts_payable.form.tax_breakdown' | translate }}</h2>
           <!--
             What this market's authority asks about the purchase: drawn from what the market
             declares, so a market that asks for something else asks for it here with no change to
             this screen, and one that asks for nothing shows nothing.
           -->
           @if (fiscalFields().length) {
-            <div formGroupName="fiscalAttributes" class="grid-form">
+            <div formGroupName="fiscalAttributes" class="form-grid">
               @for (field of fiscalFields(); track field.key) {
                 <div class="form-field">
                   <label [attr.for]="'fiscal-' + field.key">{{ field.labelKey ? (field.labelKey | translate) : field.label }}</label>
@@ -356,27 +344,33 @@
             [supplierId]="typed()?.vendorId || null"
             [expanded]="showOtherAmounts()"
           />
-        </div>
-    </div>
+    </section>
 
-    <div class="card totals-card">
-      <div class="card-body">
-        <dl class="totals" [attr.aria-busy]="quotes.pending()">
+    <section class="form-section" [attr.aria-label]="'accounts_payable.form.document_total' | translate">
+      <dl class="totals" [attr.aria-busy]="quotes.pending()">
+        <div class="totals__line">
           <dt>{{ 'accounts_payable.form.subtotal' | translate }}</dt>
           <dd>{{ totals().subtotal | vxNumber:'1.2-2' }}</dd>
+        </div>
+        <div class="totals__line">
           <dt>{{ 'accounts_payable.form.taxes' | translate }}</dt>
           <dd>{{ totals().taxAmount | vxNumber:'1.2-2' }}</dd>
-          <dt class="strong">{{ 'accounts_payable.form.document_total' | translate }}</dt>
-          <dd class="strong">{{ totals().total | vxNumber:'1.2-2' }}</dd>
-          @if (withholdingApplies()) {
+        </div>
+        <div class="totals__line totals__line--grand">
+          <dt>{{ 'accounts_payable.form.document_total' | translate }}</dt>
+          <dd>{{ totals().total | vxNumber:'1.2-2' }}</dd>
+        </div>
+        @if (withholdingApplies()) {
+          <div class="totals__line">
             <dt>{{ 'accounts_payable.form.withholdings' | translate }}</dt>
             <dd>{{ totals().withheld ? '−' : '' }}{{ totals().withheld | vxNumber:'1.2-2' }}</dd>
-            <dt class="strong">{{ 'accounts_payable.form.net_payable' | translate }}</dt>
-            <dd class="strong">{{ totals().payable | vxNumber:'1.2-2' }}</dd>
-          }
-        </dl>
-      </div>
-    </div>
-
+          </div>
+          <div class="totals__line totals__line--grand">
+            <dt>{{ 'accounts_payable.form.net_payable' | translate }}</dt>
+            <dd>{{ totals().payable | vxNumber:'1.2-2' }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
   </div>
 </vx-draft-shell>

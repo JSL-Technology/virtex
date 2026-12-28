@@ -1,0 +1,11 @@
+source: 12734 keys · 19 regional patches
+emitted: client-web 12524 · api 12459 · pos 1098 · desktop 22
+12734 keys · 124 namespaces · 19 regional patches · 261 composed families
+
+All checks passed.
+390 templates scanned across 5 roots
+  literal interface strings: 17 (17 allowed)
+
+No untranslated interface text.
+Spanish prose in client TypeScript: 30 (baseline 30)
+localized names: every account name and description passes through | vxName

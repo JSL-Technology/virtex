@@ -1,0 +1,2 @@
+$ npx tsc -p apps/core/client-web/tsconfig.spec.json --noEmit
+código de salida: 0

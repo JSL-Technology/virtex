@@ -1,4 +1,6 @@
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource } from 'typeorm';
+import { UserStatus } from '@virtex/shared/types';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { UserOrganization } from '../../organizations/entities/user-organization.entity';
 import {
@@ -8,7 +10,7 @@ import {
 import { MembershipService } from '../../organizations/services/membership.service';
 import { Role } from '../../roles/entities/role.entity';
 import { RolesService } from '../../roles/roles.service';
-import { User, UserStatus } from '../entities/user.entity/user.entity';
+import { User } from '../entities/user.entity/user.entity';
 import { OrganizationInvitationsService } from './organization-invitations.service';
 import { expectLocalizedError } from '../../i18n/testing/expect-localized-error';
 
@@ -66,6 +68,7 @@ describeWithDb('OrganizationInvitationsService', () => {
       { enforceLimit: jest.fn() } as never,
       ds,
       roles,
+      new EventEmitter2(),
     );
 
     orgA = await ds.getRepository(Organization).save({ legalName: `INV A ${unique()}` } as Organization);

@@ -1,6 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
-import { User } from '../users/entities/user.entity/user.entity';
 import { CasesService } from './cases.service';
 import { AuthenticatedUser } from '../security/principal';
 import { HasPermission } from '../security/decorators/permissions.decorator';

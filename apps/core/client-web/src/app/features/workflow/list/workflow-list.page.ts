@@ -1,3 +1,4 @@
+import { comparable, slugOf } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -22,6 +23,7 @@ import {
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { AuthService } from '../../../core/services/auth';
 import { DialogService } from '../../../core/services/dialog.service';
+import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../core/services/notification';
 import { TabEvent, TabEventBusService } from '../../../core/tabs/tab-event-bus.service';
 import { VX_UI } from '../../../shared/components';
@@ -32,6 +34,8 @@ import { WorkflowDefinition, WorkflowDefinitionSummary, WorkflowInstance, Workfl
 import { StartRunDialogComponent } from '../shared/start-run-dialog.component';
 import { CreateWorkflowDialogComponent } from './create-workflow-dialog.component';
 import { saveFile } from '../../../core/files/browser-files';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 type StatusFilter = 'all' | 'published' | 'draft' | 'pending' | 'inactive';
 type TriggerFilter = 'all' | 'manual' | 'event';
@@ -48,6 +52,7 @@ type TriggerFilter = 'all' | 'manual' | 'event';
   selector: 'app-workflow-list-page',
   standalone: true,
   imports: [
+    VxEmptyStateComponent,
     TranslateModule,
     LucideAngularModule,
     RouterLink,
@@ -65,13 +70,11 @@ type TriggerFilter = 'all' | 'manual' | 'event';
       titleKey="workflow_engine.title"
       subtitleKey="workflow_engine.list.subtitle"
       [count]="rows().length"
-      [loading]="loading()"
-      [error]="error()"
+      [read]="allRead"
       [empty]="rows().length === 0"
       [searchable]="true"
       searchPlaceholderKey="workflow_engine.list.search"
       [(search)]="query"
-      (reload)="load()"
     >
       @if (canDesign()) {
         <button listActions type="button" class="primary-button" (click)="creating.set(true)">
@@ -81,11 +84,11 @@ type TriggerFilter = 'all' | 'manual' | 'event';
       }
 
       <div listFilters class="wfl__filters">
-        <div class="wfl__chips" role="group" [attr.aria-label]="'workflow_engine.list.filter_status' | translate">
+        <div class="chips" role="group" [attr.aria-label]="'workflow_engine.list.filter_status' | translate">
           @for (option of statusOptions; track option) {
-            <button type="button" class="chip" [class.chip--active]="status() === option" [attr.aria-pressed]="status() === option" (click)="status.set(option)">
+            <button type="button" class="chip" [attr.aria-pressed]="status() === option" (click)="status.set(option)">
               {{ statusLabel(option) | translate }}
-              <span class="wfl__chip-count">{{ counts()[option] }}</span>
+              <span class="chip__count">{{ counts()[option] }}</span>
             </button>
           }
         </div>
@@ -99,18 +102,15 @@ type TriggerFilter = 'all' | 'manual' | 'event';
         </label>
       </div>
 
-      <div listEmpty class="wfl__empty">
-        @if (all().length === 0) {
-          <p class="ls__state-title">{{ 'workflow_engine.list.empty' | translate }}</p>
-          <p class="ls__state-help">{{ 'workflow_engine.list.empty_help' | translate }}</p>
-          @if (canDesign()) {
-            <button type="button" class="primary-button" (click)="creating.set(true)">{{ 'workflow_engine.new' | translate }}</button>
-          }
-        } @else {
-          <p class="ls__state-title">{{ 'workflow_engine.list.no_match' | translate }}</p>
-          <button type="button" class="secondary-button" (click)="resetFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
+      <vx-empty-state listEmpty [titleKey]="all().length ? 'workflow_engine.list.no_match' : 'workflow_engine.list.empty'"
+        [descriptionKey]="all().length ? null : 'workflow_engine.list.empty_help'">
+        @if (all().length) {
+          <button action type="button" class="secondary-button" (click)="resetFilters()">{{ 'workflow_engine.list.clear_filters' | translate }}</button>
         }
-      </div>
+        @if (!all().length && canDesign()) {
+          <button action type="button" class="primary-button" (click)="creating.set(true)">{{ 'workflow_engine.new' | translate }}</button>
+        }
+      </vx-empty-state>
 
       <div class="table-container card">
         <table class="data-table wfl__table">
@@ -128,7 +128,7 @@ type TriggerFilter = 'all' | 'manual' | 'event';
           <tbody>
             @for (row of rows(); track row.key) {
               @let main = row.draft ?? row.published ?? null;
-              @let latest = row.versions[0] ?? null;
+              @let latest = row.versions.at(0) ?? null;
               @let inactive = !row.published && !row.draft;
               <tr appRowLink>
                 <td class="wfl__name">
@@ -257,6 +257,7 @@ export class WorkflowListPage {
   private readonly tenancy = inject(ActiveOrganizationService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
+  private readonly consequences = inject(ConsequencesService);
   private readonly dialog = inject(DialogService);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthService);
@@ -283,9 +284,8 @@ export class WorkflowListPage {
 
   protected readonly statusOptions: StatusFilter[] = ['all', 'published', 'draft', 'pending', 'inactive'];
 
-  readonly all = signal<WorkflowDefinitionSummary[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly allRead = refreshable(() => this.service.catalogue(), { failed: 'workflow_engine.load_failed' });
+  readonly all = computed<WorkflowDefinitionSummary[]>(() => this.allRead.value() ?? []);
   readonly query = signal('');
   readonly status = signal<StatusFilter>('all');
   readonly trigger = signal<TriggerFilter>('all');
@@ -307,7 +307,7 @@ export class WorkflowListPage {
   });
 
   readonly rows = computed(() => {
-    const q = normalize(this.query());
+    const q = comparable(this.query());
     const status = this.status();
     const trigger = this.trigger();
     return this.all().filter((row) => {
@@ -316,13 +316,13 @@ export class WorkflowListPage {
       if (status === 'pending' && !(row.published && row.draft)) return false;
       if (status === 'inactive' && (row.published || row.draft)) return false;
       if (trigger !== 'all' && row.trigger.mode !== trigger) return false;
-      if (q && !normalize(`${row.name} ${row.description ?? ''} ${row.key} ${this.triggerText(row)}`).includes(q)) return false;
+      if (q && !comparable(`${row.name} ${row.description ?? ''} ${row.key} ${this.triggerText(row)}`).includes(q)) return false;
       return true;
     });
   });
 
   constructor() {
-    this.load();
+    this.allRead.load();
     // A click anywhere else closes the row menu.
     const close = () => this.menuFor.set(null);
     document.addEventListener('click', close);
@@ -353,21 +353,6 @@ export class WorkflowListPage {
     setTimeout(() => void this.router.navigateByUrl(this.link(path)));
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.service.catalogue().subscribe({
-      next: (list) => {
-        this.all.set(list);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(this.notifications.httpErrorMessage(err, 'workflow_engine.load_failed'));
-        this.loading.set(false);
-      },
-    });
-  }
-
   link(path: string): string {
     return this.tenancy.urlFor(path);
   }
@@ -391,7 +376,7 @@ export class WorkflowListPage {
   onCreated(definition: WorkflowDefinition): void {
     this.creating.set(false);
     this.notifications.showSuccess('workflow_engine.created');
-    this.load();
+    this.allRead.load();
     this.leaveTo(`workflows/${definition.id}/edit`);
   }
 
@@ -401,23 +386,18 @@ export class WorkflowListPage {
 
   onStarted(instance: WorkflowInstance): void {
     this.starting.set(null);
-    this.load();
+    this.allRead.load();
     this.leaveTo(`workflow-instances/${instance.id}`);
   }
 
   /** A deactivated process made live again: its latest version, validated like any publish. */
   async reactivate(versionId: string, row: WorkflowDefinitionSummary): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.reactivate.title',
-      message: 'workflow_engine.reactivate.message',
-      messageParams: { name: row.name, version: row.versions[0]?.version ?? '' },
-      confirmText: 'workflow_engine.reactivate.confirm',
-    });
-    if (!confirmed) return;
-    this.service.publish(versionId, true).subscribe({
+    const consent = await this.consequences.ask('publish_process', { name: row.name, version: row.versions[0]?.version ?? '' }, 'reactivate');
+    if (!consent) return;
+    this.service.publish(versionId, consent, true).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.reactivate.done', { name: row.name });
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => {
         const body = (err as { error?: { messageKey?: string } })?.error;
@@ -455,7 +435,7 @@ export class WorkflowListPage {
     this.service.duplicate(id, name.trim()).subscribe({
       next: (copy) => {
         this.notifications.showSuccess('workflow_engine.duplicate.done', { name: copy.name });
-        this.load();
+        this.allRead.load();
         this.leaveTo(`workflows/${copy.id}/edit`);
       },
       // A name already in use is said plainly; the copy is never silently renamed (QA M-14).
@@ -471,6 +451,7 @@ export class WorkflowListPage {
   }
 
   export(id: string): void {
+    // screen-reads-allow: its answer is a file, not rows on the screen.
     this.service.getDefinition(id).subscribe({
       next: (full) => {
         const payload = {
@@ -485,7 +466,7 @@ export class WorkflowListPage {
         };
         saveFile({
           blob: new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
-          fileName: `${fileSlug(full.name) || full.key}-v${full.version}.json`,
+          fileName: `${slugOf(full.name, '-', 80) || full.key}-v${full.version}.json`,
         });
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.load_failed'),
@@ -493,55 +474,28 @@ export class WorkflowListPage {
   }
 
   async unpublish(definition: WorkflowDefinition): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.unpublish.title',
-      message: 'workflow_engine.unpublish.message',
-      messageParams: { name: definition.name },
-      confirmText: 'workflow_engine.unpublish.confirm',
-      variant: 'warning',
-    });
-    if (!confirmed) return;
-    this.service.unpublish(definition.id).subscribe({
+    const consent = await this.consequences.ask('unpublish_process', { name: definition.name });
+    if (!consent) return;
+    this.service.unpublish(definition.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.unpublished');
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.save_failed'),
     });
   }
 
   async remove(draft: WorkflowDefinition, row: WorkflowDefinitionSummary): Promise<void> {
-    const confirmed = await this.dialog.confirm({
-      title: 'workflow_engine.delete_confirm.title',
-      message: row.published ? 'workflow_engine.delete_confirm.message_draft' : 'workflow_engine.delete_confirm.message',
-      messageParams: { name: row.name, version: draft.version },
-      confirmText: 'workflow_engine.delete_confirm.confirm',
-      variant: 'danger',
-    });
-    if (!confirmed) return;
-    this.service.deleteDefinition(draft.id).subscribe({
+    const consent = await this.consequences.ask('delete_process', { name: row.name, version: draft.version }, row.published ? 'draft' : undefined);
+    if (!consent) return;
+    this.service.deleteDefinition(draft.id, consent).subscribe({
       next: () => {
         this.notifications.showSuccess('workflow_engine.deleted');
         // Close a designer tab still showing the deleted draft.
         this.bus.emit({ type: TabEvent.RECORD_DELETED, entity: 'workspace:workflow', id: draft.id });
-        this.load();
+        this.allRead.load();
       },
       error: (err: unknown) => this.notifications.showHttpError(err, 'workflow_engine.delete_failed'),
     });
   }
-}
-
-function fileSlug(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_]+/g, '-')
-    .slice(0, 80);
-}
-
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

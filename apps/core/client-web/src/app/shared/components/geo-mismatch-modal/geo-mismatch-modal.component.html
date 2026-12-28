@@ -7,7 +7,7 @@
   operando el usuario, y cerrarla sin responder deja la sesión en una configuración fiscal que
   puede no ser la suya. Las dos salidas son explícitas y están abajo.
 -->
-@if (geoLocationService.mismatchSignal(); as mismatch) {
+@if (geoLocationService.mismatch(); as mismatch) {
   <vx-dialog
     size="sm"
     titleKey="shared.geo_mismatch_modal.location_detected"

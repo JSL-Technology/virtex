@@ -1,10 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { Consent, type PaymentSettlementKind, type ReceiptSettlementKind, CustomerPaymentStatusValue } from '@virtex/shared/types';
 import { environment } from '../../../environments/environment';
-
-export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'CHEQUE' | 'CARD' | 'OTHER';
-export type CustomerPaymentStatus = 'POSTED' | 'VOID';
 
 export interface CustomerReceiptLine {
   invoiceId: string;
@@ -31,8 +29,10 @@ export interface CustomerReceipt {
   unappliedAmount: number;
   /** Drawn from what the customer had already paid ahead. */
   advanceAppliedAmount: number;
-  status: CustomerPaymentStatus;
-  paymentMethod: PaymentMethod;
+  status: CustomerPaymentStatusValue;
+  /** How it settled; `paymentMethodCode` says which of the company's own methods it was, if it said. */
+  paymentMethod: ReceiptSettlementKind;
+  paymentMethodCode: string | null;
   reference: string | null;
   journalEntryId: string | null;
   voidReason: string | null;
@@ -70,7 +70,8 @@ export interface CreateCustomerReceipt {
    */
   advanceApplied?: number;
   currencyCode?: string;
-  paymentMethod?: PaymentMethod;
+  paymentMethod?: PaymentSettlementKind;
+  paymentMethodCode?: string;
   reference?: string;
   /** The collecting branch. Omitted: the person's default branch, else the headquarters. */
   branchId?: string;
@@ -113,7 +114,7 @@ export class CustomerReceiptsService {
   }
 
   /** A bounced cheque, a returned transfer, a receipt raised in error. */
-  void(id: string, reason: string, reversalDate?: string): Observable<CustomerReceipt> {
-    return this.http.post<CustomerReceipt>(`${this.apiUrl}/${id}/void`, { reason, reversalDate });
+  void(id: string, consent: Consent<'void_customer_receipt'>, reversalDate?: string): Observable<CustomerReceipt> {
+    return this.http.post<CustomerReceipt>(`${this.apiUrl}/${id}/void`, { reason: consent.reason, reversalDate });
   }
 }

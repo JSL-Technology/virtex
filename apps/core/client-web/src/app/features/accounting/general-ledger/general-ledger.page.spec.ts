@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { StatementExportService } from '../../../core/export/statement-export.service';
+import { accountChoice, provideChoices } from '../../../../testing/choices';
 import { GeneralLedgerPage } from './general-ledger.page';
 
 /**
@@ -27,6 +27,7 @@ describe('GeneralLedgerPage', () => {
           useValue: { snapshot: { paramMap: convertToParamMap(accountId ? { accountId } : {}), queryParamMap: convertToParamMap(query) } },
         },
         { provide: StatementExportService, useValue: exporter },
+        provideChoices({ accounts: [accountChoice('acc-1', { code: '1101', name: { es: 'Caja' } })] }),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -56,7 +57,6 @@ describe('GeneralLedgerPage', () => {
     req.flush(ledger);
     fixture.detectChanges();
     await fixture.whenStable();
-    http.expectOne((r) => r.url.endsWith('/chart-of-accounts/acc-1')).flush(ledger.account);
   });
 
   it('opened from the menu, asks for an account instead of failing', () => {
@@ -87,6 +87,7 @@ describe('GeneralLedgerPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     // The selector names the account it was opened on.
-    http.expectOne((r) => r.url.endsWith('/chart-of-accounts/acc-1')).flush({ id: 'acc-1', code: '1101', name: 'Caja' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('vx-select input')?.value).toBe('1101 — Caja');
   });
 });

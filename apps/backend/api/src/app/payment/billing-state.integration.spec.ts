@@ -10,6 +10,7 @@ import { SubscriptionsService } from '../control-plane/subscriptions/subscriptio
 import type { Subscription } from '../control-plane/entities/subscription.entity';
 import { createTestOrganization, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
 import { enableTestCompanyUnder, grantTestSubscription } from '../common/database/testing/subscriptions';
+import { environmentWith } from '../config/testing/environment';
 
 /**
  * Billing state, written the way a payment webhook writes it: as the application's role, with the
@@ -128,8 +129,7 @@ describeWithDb('billing state is recorded on the subscription, for every company
 
     // The adapter below needs the service for the plan a price bills and for the cache.
     saas = new SaasService(
-      ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never,
+      ds.getRepository(Plan), {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, ds, {} as never, {} as never, {} as never, {} as never,
     );
     billing = new BillingStateService(new SubscriptionsService());
   }, 60_000);
@@ -319,11 +319,12 @@ describeWithDb('billing state is recorded on the subscription, for every company
     const adapter = new StripePaymentAdapter(
       stripe as never,
       ds.getRepository(Organization),
-      { get: (key: string) => (key === 'STRIPE_WEBHOOK_SECRET' ? 'whsec_qa' : undefined) } as never,
+      environmentWith({ STRIPE_WEBHOOK_SECRET: 'whsec_qa' }),
       asApplication as never,
       saas,
       billing,
-      { emit: jest.fn(), emitAsync: jest.fn() } as never,
+      { emit: jest.fn() } as never,
+      {} as never,
     );
     const before = (await history(parentId)).length;
 

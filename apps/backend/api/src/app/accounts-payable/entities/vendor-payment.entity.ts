@@ -14,6 +14,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  */
 @Entity()
 @Index('IDX_vendor_payments_bill', ['vendorBillId'])
+@Index('IDX_vendor_payments_batch', ['paymentBatchId'])
 export class VendorPayment {
   @PrimaryGeneratedColumn('uuid')
   id: string;

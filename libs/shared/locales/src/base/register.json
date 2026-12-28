@@ -104,21 +104,6 @@
     "en": "That format is not valid.",
     "pt": "O formato não é válido."
   },
-  "register.errors.password_length": {
-    "es": "La contraseña debe tener al menos 12 caracteres.",
-    "en": "The password must be at least 12 characters long.",
-    "pt": "A senha deve ter pelo menos 12 caracteres."
-  },
-  "register.errors.password_mismatch": {
-    "es": "Las contraseñas no coinciden.",
-    "en": "Passwords do not match.",
-    "pt": "As senhas não coincidem."
-  },
-  "register.errors.password_weak": {
-    "es": "La contraseña debe incluir una mayúscula, una minúscula y un número o símbolo.",
-    "en": "The password needs an uppercase letter, a lowercase letter and a number or symbol.",
-    "pt": "A senha deve incluir uma letra maiúscula, uma minúscula e um número ou símbolo."
-  },
   "register.errors.phone_invalid": {
     "es": "Escribe un número de teléfono válido para el país seleccionado.",
     "en": "Enter a valid phone number for the selected country.",
@@ -173,6 +158,11 @@
     "es": "Construcción",
     "en": "Construction",
     "pt": "Construção"
+  },
+  "register.industries.finance": {
+    "es": "Servicios financieros",
+    "en": "Financial services",
+    "pt": "Serviços financeiros"
   },
   "register.industries.healthcare": {
     "es": "Salud",
@@ -384,20 +374,10 @@
     "en": "Monthly",
     "pt": "Mensal"
   },
-  "register.steps.plan.none": {
-    "es": "Sin {{resource}}",
-    "en": "No {{resource}}",
-    "pt": "Sem {{resource}}"
-  },
   "register.steps.plan.per_month": {
     "es": "/mes",
     "en": "/mo",
     "pt": "/mês"
-  },
-  "register.steps.plan.per_period_month": {
-    "es": "{{count}} {{resource}} al mes",
-    "en": "{{count}} {{resource}} a month",
-    "pt": "{{count}} {{resource}} por mês"
   },
   "register.steps.plan.per_year": {
     "es": "/año",
@@ -408,41 +388,6 @@
     "es": "Recomendado",
     "en": "Recommended",
     "pt": "Recomendado"
-  },
-  "register.steps.plan.resources.ai_credits": {
-    "es": "créditos de IA",
-    "en": "AI credits",
-    "pt": "créditos de IA"
-  },
-  "register.steps.plan.resources.customers": {
-    "es": "clientes",
-    "en": "customers",
-    "pt": "clientes"
-  },
-  "register.steps.plan.resources.invoices": {
-    "es": "facturas",
-    "en": "invoices",
-    "pt": "faturas"
-  },
-  "register.steps.plan.resources.journal_entries": {
-    "es": "asientos contables",
-    "en": "journal entries",
-    "pt": "lançamentos contábeis"
-  },
-  "register.steps.plan.resources.subsidiaries": {
-    "es": "subsidiarias",
-    "en": "subsidiaries",
-    "pt": "subsidiárias"
-  },
-  "register.steps.plan.resources.suppliers": {
-    "es": "proveedores",
-    "en": "suppliers",
-    "pt": "fornecedores"
-  },
-  "register.steps.plan.resources.users": {
-    "es": "usuarios",
-    "en": "users",
-    "pt": "usuários"
   },
   "register.steps.plan.save_percent": {
     "es": "Ahorras {{percent}}% al año",
@@ -463,16 +408,6 @@
     "es": "Elige tu Plan",
     "en": "Choose your Plan",
     "pt": "Escolha seu Plano"
-  },
-  "register.steps.plan.total": {
-    "es": "{{count}} {{resource}} en total",
-    "en": "{{count}} {{resource}} in total",
-    "pt": "{{count}} {{resource}} no total"
-  },
-  "register.steps.plan.unlimited": {
-    "es": "{{resource}} sin límite",
-    "en": "Unlimited {{resource}}",
-    "pt": "{{resource}} sem limite"
   },
   "register.submit_button": {
     "es": "Registrarse",

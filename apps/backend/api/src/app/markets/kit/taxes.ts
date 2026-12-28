@@ -1,12 +1,4 @@
-import type { MarketTax, MarketWithholding } from '../contracts';
-
-/** A value-added tax at a national rate, in percentage points. */
-export const valueAddedTax = (name: string, rate: number): MarketTax => ({
-  name,
-  rate,
-  computation: 'PERCENTAGE',
-  regime: 'VAT',
-});
+import type { MarketWithholding } from '../contracts';
 
 /**
  * A market whose withholding the product will not guess at: it has withholding, and the rate turns on

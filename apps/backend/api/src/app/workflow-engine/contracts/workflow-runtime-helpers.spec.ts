@@ -1,8 +1,7 @@
+import { WorkflowNodeType } from '@virtex/shared/types';
 import { evaluatePredicate, getPath } from './workflow-predicate';
 import { coerceFields, sanitizeContext } from './workflow-context';
 import { interpolate } from '../workflow-directory.service';
-import { isBlockedAddress } from '../security/safe-webhook';
-import { WorkflowNodeType } from './workflow-graph';
 import { WorkflowRuntimeError, computeWake, describeFailure, follow, pickConditionEdge, pickEdge } from '../workflow-engine.service';
 
 describe('workflow predicates', () => {
@@ -28,6 +27,12 @@ describe('workflow predicates', () => {
   it('combines with all / any / not', () => {
     expect(evaluatePredicate({ all: [{ var: 'amount', op: 'gt', value: 1 }, { not: { var: 'flag', op: 'truthy' } }] }, context)).toBe(true);
     expect(evaluatePredicate({ any: [{ var: 'amount', op: 'lt', value: 1 }, { var: 'flag', op: 'truthy' }] }, context)).toBe(false);
+  });
+
+  it('reads a variable by the whole name its author gave it, dots and all', () => {
+    const asked = coerceFields([{ name: 'viaje.costo', type: 'amount' }], { 'viaje.costo': '185000' }).values;
+    expect(evaluatePredicate({ var: 'viaje.costo', op: 'gte', value: 50000 }, asked)).toBe(true);
+    expect(getPath({ viaje: { costo: 3 } }, 'viaje.costo')).toBe(3);
   });
 
   it('never walks into the prototype chain', () => {
@@ -62,20 +67,18 @@ describe('workflow context', () => {
     ]);
   });
 
+  it('keeps an amount as the number it is and a currency as its code', () => {
+    const money = [{ name: 'costo', type: 'amount', min: 0 }, { name: 'moneda', type: 'currency' }] as const;
+    expect(coerceFields(money, { costo: '3200,50', moneda: ' usd ' })).toEqual({ values: { costo: 3200.5, moneda: 'USD' }, problems: [] });
+    expect(coerceFields(money, { costo: -1, moneda: '$$$' }).problems).toEqual([{ field: 'costo', code: 'min' }, { field: 'moneda', code: 'type' }]);
+  });
+
   it('interpolates paths and nothing else', () => {
     expect(interpolate('Factura {{invoiceNumber}} por {{ total }} ({{customer.name}}){{nope}}', { invoiceNumber: 'F-1', total: 10, customer: { name: 'Acme' } })).toBe(
       'Factura F-1 por 10 (Acme)',
     );
     expect(interpolate('{{constructor}}', {})).toBe('');
   });
-});
-
-describe('webhook SSRF guard', () => {
-  it.each(['127.0.0.1', '10.0.0.5', '172.16.3.4', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fc00::1', 'fe80::1', '::ffff:127.0.0.1', '224.0.0.1'])(
-    'blocks %s',
-    (address) => expect(isBlockedAddress(address)).toBe(true),
-  );
-  it.each(['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111'])('allows %s', (address) => expect(isBlockedAddress(address)).toBe(false));
 });
 
 describe('engine routing helpers', () => {

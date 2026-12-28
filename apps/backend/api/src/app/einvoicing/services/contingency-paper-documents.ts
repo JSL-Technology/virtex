@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { PaperDocumentKind, ReplacementState } from '@virtex/shared/types';
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
 import { fiscalDocumentTypesFor } from '../../markets';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
@@ -14,12 +15,6 @@ import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-tod
  * of which loaded every document of the period to count them.
  */
 
-/** Where a company records a pre-printed document of its own. */
-export type PaperDocumentKind = 'INVOICE' | 'POS_SALE' | 'POS_RETURN' | 'PURCHASE';
-
-/** Where the replacement of a pre-printed document stands. */
-export const REPLACEMENT_STATES = ['PENDING', 'IN_PROCESS', 'ATTENTION', 'REPLACED'] as const;
-export type ReplacementState = (typeof REPLACEMENT_STATES)[number];
 
 /** How many documents a page of the list holds at most. */
 export const MAX_PAGE = 200;

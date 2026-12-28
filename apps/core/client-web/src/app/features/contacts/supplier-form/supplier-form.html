@@ -8,6 +8,7 @@
   [invalid]="supplierForm.invalid"
   [problems]="problems()"
   [form]="supplierForm"
+  [recordName]="recordName()"
   saveLabelKey="masters.supplier_form.save_supplier"
   cancelLabelKey="masters.supplier_form.cancel"
   (save)="saveSupplier()"
@@ -107,7 +108,7 @@
 
     <!-- Condiciones comerciales (audit 2026-11-07, CMP-17). -->
     <section class="form-section">
-      <h2 class="form-section__title">{{ 'masters.supplier_form.commercial_terms' | translate }}</h2>
+      <h2 class="form-section-title">{{ 'masters.supplier_form.commercial_terms' | translate }}</h2>
       <div class="form-grid">
         <div class="form-field">
           <label for="paymentTermDays">{{ 'masters.supplier_form.payment_term_days' | translate }}</label>
@@ -123,10 +124,7 @@
           <vx-select
             inputId="defaultExpenseAccountId"
             formControlName="defaultExpenseAccountId"
-            [search]="searchExpenseAccounts"
-            [resolveWith]="resolveAccount"
-            [displayWith]="accountLabel"
-            [valueWith]="accountId"
+            [source]="accountChoices"
             [ariaLabel]="'masters.supplier_form.default_expense_account' | translate"
             placeholderKey="accounts_payable.form.select_account"
           />
@@ -150,7 +148,7 @@
 
     @if (isEditMode()) {
       <section class="form-section">
-        <h2 class="form-section__title">{{ 'masters.supplier_bank.title' | translate }}</h2>
+        <h2 class="form-section-title">{{ 'masters.supplier_bank.title' | translate }}</h2>
         <p class="field-hint">{{ 'masters.supplier_bank.hint' | translate }}</p>
         @if (bankAccounts().length) {
           <table class="data-table">
@@ -159,7 +157,7 @@
                 <th>{{ 'masters.supplier_bank.bank' | translate }}</th>
                 <th>{{ 'masters.supplier_bank.number' | translate }}</th>
                 <th>{{ 'masters.supplier_bank.type' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
+                <th appEditOnly>{{ 'common.actions' | translate }}</th>
               </tr>
             </thead>
             <tbody>
@@ -172,16 +170,16 @@
                     @if (account.isDefault) {
                       <span>{{ 'masters.supplier_bank.default' | translate }}</span>
                     } @else {
-                      <button type="button" class="link-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
+                      <button appEditOnly type="button" class="text-button" (click)="makeDefault(account.id)">{{ 'masters.supplier_bank.make_default' | translate }}</button>
                     }
-                    <button type="button" class="link-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
+                    <button appEditOnly type="button" class="text-button" (click)="removeBankAccount(account.id)">{{ 'masters.supplier_bank.remove' | translate }}</button>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
         }
-        <div class="form-grid">
+        <div appEditOnly class="form-grid">
           <div class="form-field">
             <label for="bankName">{{ 'masters.supplier_bank.bank' | translate }}</label>
             <input id="bankName" [value]="bankDraft().bankName" (input)="patchBankDraft({ bankName: $any($event.target).value })" />
@@ -198,7 +196,7 @@
             </select>
           </div>
           <div class="form-field">
-            <button type="button" class="secondary-button" (click)="addBankAccount()">{{ 'masters.supplier_bank.add' | translate }}</button>
+            <button appEditOnly type="button" class="secondary-button" (click)="addBankAccount()">{{ 'masters.supplier_bank.add' | translate }}</button>
           </div>
         </div>
       </section>

@@ -3,6 +3,8 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { CopilotPanelComponent } from './copilot-panel.component';
 import { CopilotApiService, CopilotChart, CopilotEvent, CopilotProposal } from './copilot-api.service';
+import { TRANSLATE_STORE_PROVIDERS, apiError, useCatalogue } from '../../../../testing/api-errors';
+import { anyoneWhoCan } from '../../../../testing/screen-access';
 
 const chart: CopilotChart = {
   id: 'g-1',
@@ -24,7 +26,7 @@ const proposal: CopilotProposal = {
   id: 'p-1',
   tool: 'draft_quote',
   summary: 'Draft quote for Acme',
-  preview: { customerName: 'Acme', total: 118, lines: [{ description: 'Café', quantity: 2, subtotal: 100 }] },
+  preview: { customerName: 'Acme', currency: 'USD', subtotal: 100, tax: 18, total: 118, lines: [{ description: 'Café', quantity: 2, subtotal: 100 }] },
   status: 'PROPOSED',
   result: null,
   error: null,
@@ -43,7 +45,7 @@ describe('CopilotPanelComponent', () => {
       conversations: jest.fn().mockReturnValue(of([])),
       create: jest.fn().mockReturnValue(of({ id: 'c-1', title: '', createdAt: '', updatedAt: '' })),
       send: jest.fn().mockReturnValue(turn),
-      confirm: jest.fn().mockReturnValue(of({ ...proposal, status: 'CONFIRMED', result: { id: 'q-1', link: '/quotes/q-1/edit', label: 'COT-1' } })),
+      confirm: jest.fn().mockReturnValue(of({ ...proposal, status: 'CONFIRMED', result: { destination: { type: 'quote', id: 'q-1' }, label: 'COT-1' } })),
       reject: jest.fn().mockReturnValue(of({ ...proposal, status: 'REJECTED' })),
       transcript: jest.fn(),
       remove: jest.fn().mockReturnValue(of(undefined)),
@@ -54,7 +56,7 @@ describe('CopilotPanelComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [CopilotPanelComponent],
-      providers: [provideRouter([]), { provide: CopilotApiService, useValue: api }],
+      providers: [anyoneWhoCan(), provideRouter([]), ...TRANSLATE_STORE_PROVIDERS, { provide: CopilotApiService, useValue: api }],
     }).compileComponents();
     fixture = TestBed.createComponent(CopilotPanelComponent);
     component = fixture.componentInstance;
@@ -75,7 +77,7 @@ describe('CopilotPanelComponent', () => {
       type: 'done',
       result: {
         text: '', stopReason: 'end_turn', toolsUsed: ['list_invoices'], proposals: [], answerSeq: 2,
-        sources: [{ tool: 'list_invoices', type: 'invoice', id: 'i-1', label: 'FAC-1', link: '/invoices/i-1' }],
+        sources: [{ tool: 'list_invoices', type: 'invoice', id: 'i-1', label: 'FAC-1' }],
       },
     });
     turn.complete();
@@ -132,7 +134,7 @@ describe('CopilotPanelComponent', () => {
     fixture.detectChanges();
 
     expect(api['confirm']).not.toHaveBeenCalled();
-    expect(component.previewLines(component.proposal('p-1')!)).toEqual([{ description: 'Café', quantity: 2, amount: 100 }]);
+    expect(fixture.nativeElement.querySelector('app-draft-figures')?.textContent).toMatch(/Café.*2.*100[.,]00.*100[.,]00.*18[.,]00.*118[.,]00/s);
 
     component.confirm(component.proposal('p-1')!);
     fixture.detectChanges();
@@ -168,8 +170,9 @@ describe('CopilotPanelComponent', () => {
 
   it('shows the server’s reason when the plan does not include the assistant, and does not send', async () => {
     await setup({
-      capabilities: jest.fn().mockReturnValue(throwError(() => ({ status: 403, error: { messageKey: 'saas.feature_disabled', message: 'Tu plan no incluye el asistente.' } }))),
+      capabilities: jest.fn().mockReturnValue(throwError(() => apiError(403, 'saas.feature_disabled'))),
     });
+    useCatalogue({ 'saas.feature_disabled': 'Tu plan no incluye el asistente.' });
     expect(component.unavailable()).toBe('Tu plan no incluye el asistente.');
     component.draft.set('hola');
     expect(component.canSend()).toBe(false);

@@ -6,7 +6,6 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
-  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -14,7 +13,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { DatasheetMode } from '../entities/datasheet-book.entity';
+import { DatasheetMode } from '@virtex/shared/types';
+import { IsSheetCells, IsSheetSnapshot } from './sheet-cells.validator';
+import { SheetCells, SheetSnapshot } from '../entities/datasheet-sheet.entity';
 
 /**
  * What a client may write on a datasheet book, and nothing else.
@@ -46,8 +47,13 @@ export class DatasheetSheetInputDto {
   protected?: boolean;
 
   @IsOptional()
-  @IsObject()
-  cells?: Record<string, unknown>;
+  @IsSheetCells()
+  cells?: SheetCells;
+
+  /** `null` turns a snapshot back into a live sheet. */
+  @IsOptional()
+  @IsSheetSnapshot()
+  snapshot?: SheetSnapshot | null;
 
   @IsOptional()
   @IsArray()

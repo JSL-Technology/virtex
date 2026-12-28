@@ -21,6 +21,7 @@
     botón aparte: la irreversible no puede ser la que se pulsa sin querer.
   -->
   <button
+    *appHasPermission="'invoices:create'"
     draftActions
     type="button"
     class="primary-button"
@@ -30,7 +31,12 @@
     {{ (isSaving() ? 'invoices.new.saving' : 'invoices.new.issue_invoice') | translate }}
   </button>
 
-  <div class="form-body">
+  <button draftActions type="button" class="secondary-button" [disabled]="isSaving()" (click)="openCopyFrom()">
+    <lucide-icon [img]="CopyFromIcon" size="16" aria-hidden="true"></lucide-icon>
+    <span>{{ 'invoices.invoice_toolbar.copy_from' | translate }}</span>
+  </button>
+
+  <div class="form-body invoice-form">
   <!--
     The one place the gaps are explained. Opening the form used to say it twice — this list AND a red
     «Error» toast with the same sentence, which covered the title and the tab bar (QA U52). It is a
@@ -45,16 +51,10 @@
           <li>{{ blockerText(item) }}</li>
         }
       </ul>
-      <a class="issue-blockers__action" routerLink="/settings/fiscal">{{ 'invoices.new.go_tax_settings' | translate }}</a>
+      <a class="issue-blockers__action" [appOpens]="{ type: 'settings_fiscal_documents' }">{{ 'invoices.new.go_tax_settings' | translate }}</a>
     </div>
   }
 
-  <app-invoice-toolbar
-    [canNavigate]="false"
-    [isNew]="true"
-    (back)="router.navigate(['/invoices'])"
-    (copyFrom)="openCopyFrom()"
-  ></app-invoice-toolbar>
   <app-invoice-selection-dialog></app-invoice-selection-dialog>
 
   <!--
@@ -77,33 +77,28 @@
       silencio lo que se hubiera escrito en ellos.
     -->
     <div
-      class="grid-layout"
+      class="invoice-panel invoice-content"
       role="tabpanel"
       [id]="tabs.panelId('content')"
       [attr.aria-labelledby]="tabs.tabId('content')"
       [class.hidden]="activeTab() !== 'content'"
     >
-      <div class="main-content">
-        <div class="card invoice-card">
-          <div class="card-body">
-            <div class="invoice-header-section">
+      <div class="form-section">
+            <div class="form-grid">
               <!--
                 Era un `<select>` nativo con la cartera entera del inquilino dentro: cada cliente,
                 un `<option>` en el DOM, sin forma de buscar y sin forma de dar de alta al que
                 falta sin abandonar la factura a medio escribir. Ahora busca en el servidor y crea
                 sin salir de aquí. Ver `shared/components/select`.
               -->
-              <div class="form-group customer-select">
-                <label class="form-label" for="customerId">{{ 'invoices.new.customer' | translate }} *</label>
+              <div class="form-field">
+                <label for="customerId">{{ 'invoices.new.customer' | translate }} *</label>
                 <vx-select
                   inputId="customerId"
                   formControlName="customerId"
-                  [search]="searchCustomers"
-                  [resolveWith]="resolveCustomer"
-                  [displayWith]="customerName"
-                  [valueWith]="customerId"
-                  [describeWith]="customerTaxId"
-                  [createWith]="createCustomer"
+                  [source]="customerChoices"
+            (optionResolved)="applyPaymentTerms()"
+                  [createWith]="canCreateCustomer ? createCustomer : null"
                   [required]="true"
                   placeholderKey="invoices.new.customer_placeholder"
                   emptyLabelKey="invoices.new.customer_empty"
@@ -112,19 +107,19 @@
                 ></vx-select>
               </div>
 
-              <div class="form-group">
-                <label class="form-label" for="issueDate">{{ 'invoices.new.issue_date' | translate }}</label>
+              <div class="form-field">
+                <label for="issueDate">{{ 'invoices.new.issue_date' | translate }}</label>
                 <vx-date-field inputId="issueDate" formControlName="issueDate" />
               </div>
 
-              <div class="form-group">
-                <label class="form-label" for="dueDate">{{ 'invoices.new.due_date' | translate }}</label>
+              <div class="form-field">
+                <label for="dueDate">{{ 'invoices.new.due_date' | translate }}</label>
                 <vx-date-field inputId="dueDate" formControlName="dueDate" />
               </div>
 
-              <div class="form-group">
-                <label class="form-label" for="currencyCode">{{ 'invoices.new.currency' | translate }} *</label>
-                <select id="currencyCode" formControlName="currencyCode" class="form-control">
+              <div class="form-field">
+                <label for="currencyCode">{{ 'invoices.new.currency' | translate }} *</label>
+                <select id="currencyCode" formControlName="currencyCode">
                   @for (currency of currencies(); track currency.code) {
                     <option [value]="currency.code">{{ currency.code }} · {{ currency.code | vxCurrencyName: currency.name }}</option>
                   }
@@ -132,20 +127,21 @@
               </div>
 
               <!-- Where it is issued from. Not shown to a company without branches. -->
-              <vx-branch-picker class="form-group" inputId="branchId" formControlName="branchId" />
+              <vx-branch-picker class="field" inputId="branchId" formControlName="branchId" />
             </div>
 
             <!-- Its own horizontal scroll: a wide table must not push the summary out of the window. -->
-            <div class="line-items-scroll">
+            <div class="lines-scroll">
             <!--
               The article and its description share one column, one above the other: as two columns
               each got a sliver and both cut the product's name short («Arroz Selecto 1…», QA U58).
               The line's amount is shown at the end, from the server's own preview (QA U59).
             -->
-            <table class="line-items-table">
+            <table class="lines-table invoice-lines">
               <colgroup>
                 <col class="col-product" />
                 <col class="col-qty" />
+                <col class="col-unit" />
                 <col class="col-price" />
                 <col class="col-disc" />
                 <col class="col-treatment" />
@@ -156,13 +152,14 @@
               <thead>
                 <tr>
                   <th scope="col">{{ 'invoices.new.item_and_description' | translate }}</th>
-                  <th scope="col" class="text-right">{{ 'invoices.new.quantity' | translate }}</th>
-                  <th scope="col" class="text-right">{{ 'invoices.new.price' | translate }}</th>
-                  <th scope="col" class="text-right">{{ 'invoices.new.disc' | translate }}</th>
+                  <th scope="col" class="numeric">{{ 'invoices.new.quantity' | translate }}</th>
+                  <th scope="col">{{ 'invoices.new.unit' | translate }}</th>
+                  <th scope="col" class="numeric">{{ 'invoices.new.price' | translate }}</th>
+                  <th scope="col" class="numeric">{{ 'invoices.new.disc' | translate }}</th>
                   <th scope="col">{{ 'invoices.new.treatment' | translate }}</th>
                   <th scope="col">{{ taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate) }}</th>
-                  <th scope="col" class="text-right">{{ 'invoices.new.line_amount' | translate }}</th>
-                  <th scope="col"><span class="sr-only">{{ 'invoices.new.remove_line' | translate }}</span></th>
+                  <th scope="col" class="numeric">{{ 'invoices.new.line_amount' | translate }}</th>
+                  <th scope="col" class="actions-column"><span class="sr-only">{{ 'invoices.new.remove_line' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody formArrayName="lineItems">
@@ -176,41 +173,52 @@
                       -->
                       <vx-select
                         formControlName="productId"
-                        [search]="searchProducts"
-                        [resolveWith]="resolveProduct"
-                        [displayWith]="productName"
-                        [valueWith]="productId"
-                        [describeWith]="productSku"
+                        [source]="productChoices"
                         [ariaLabel]="'invoices.new.item' | translate"
                         placeholderKey="invoices.new.free_text_line"
                         (optionSelected)="onProductSelect(i, $event)"
                       />
-                      <input type="text" formControlName="description" class="form-control line-description"
+                      <input type="text" formControlName="description" class="line-description"
                              [attr.aria-label]="'invoices.new.description' | translate"
                              [placeholder]="'invoices.new.description' | translate" />
                     </td>
-                    <td>
-                      <input type="number" step="0.000001" min="0.000001" formControlName="quantity"
-                             class="form-control text-right" />
+                    <td class="numeric">
+                      <input type="number" step="any" min="0" formControlName="quantity" [attr.aria-label]="'invoices.new.quantity' | translate" />
                       @if (stockShortfall(i) > 0) {
                         <small class="field-error">
-                          {{ 'invoices.new.stock_shortfall' | translate: { units: (stockShortfall(i) | vxNumber: '1.0-6') } }}
+                          {{ 'invoices.new.stock_shortfall' | translate: { count: (stockShortfall(i) | vxNumber: '1.0-6') } }}
                         </small>
                       }
                     </td>
                     <td>
-                      <input type="number" step="0.000001" min="0" formControlName="unitPrice"
-                             class="form-control text-right" (input)="onUnitPriceTyped(i)" />
+                      <!-- La unidad de la línea; el inventario se mueve en la suya por el factor (INV-14). -->
+                      @if (line.get('productId')?.value) {
+                        <select formControlName="unitOfMeasure"
+                                [attr.aria-label]="'invoices.new.unit' | translate"
+                                (change)="onUnitChange(i, $any($event.target).value)">
+                          @for (unit of unitOptionsFor(i); track unit) {
+                            <option [value]="unit">{{ unit }}</option>
+                          }
+                        </select>
+                        @if (line.get('unitFactor')?.value !== 1 && stockUnitOf(i); as stockUnit) {
+                          <small class="field-hint">{{ 'invoices.new.unit_equivalence' | translate: { factor: (line.get('unitFactor')?.value | vxNumber: '1.0-6'), unit: stockUnit } }}</small>
+                        }
+                      } @else {
+                        <input type="text" formControlName="unitOfMeasure" maxlength="16"
+                               [attr.aria-label]="'invoices.new.unit' | translate" [placeholder]="'invoices.new.unit_free_placeholder' | translate" />
+                      }
+                    </td>
+                    <td class="numeric">
+                      <input type="number" step="0.01" min="0" formControlName="unitPrice" [attr.aria-label]="'invoices.new.price' | translate" (input)="onUnitPriceTyped(i)" />
                       @if (line.get('priceListName')?.value; as listName) {
                         <small class="field-hint">{{ 'invoices.new.price_from_list' | translate: { list: listName } }}</small>
                       }
                     </td>
-                    <td>
-                      <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate"
-                             class="form-control text-right" [readonly]="gratuitous()" />
+                    <td class="numeric">
+                      <input type="number" appPercent step="0.01" min="0" max="99" formControlName="discountRate" [attr.aria-label]="'invoices.new.disc' | translate" [readonly]="gratuitous()" />
                     </td>
                     <td>
-                      <select formControlName="taxTreatment" class="form-control">
+                      <select formControlName="taxTreatment" [attr.aria-label]="'invoices.new.treatment' | translate">
                         <option value="TAXED">{{ 'invoices.new.taxed' | translate }}</option>
                         <option value="ZERO_RATED">{{ 'invoices.new.zero_rated' | translate }}</option>
                         <option value="EXEMPT">{{ 'invoices.new.exempt' | translate }}</option>
@@ -224,7 +232,7 @@
                         number in 0 (QA C-06).
                       -->
                       @if (taxByDestination()) {
-                        <span class="tax-determined" [class.line-amount--stale]="totalsPending()">
+                        <span class="tax-determined" [class.line-amount--stale]="totalsRead.refreshing()">
                           @if (line.value.taxTreatment !== 'TAXED') {
                             {{ 0 | vxPercent: '1.0-3' }}
                           } @else if (totals().lines[i]; as priced) {
@@ -233,36 +241,45 @@
                             <span aria-hidden="true">—</span>
                           }
                         </span>
-                      } @else if (taxRates().length > 0) {
-                        <select formControlName="taxRate" class="form-control">
-                          @for (rate of taxRates(); track rate) {
-                            <option [value]="rate">{{ rate * 100 | vxNumber: '1.0-2' }}%</option>
-                          }
-                        </select>
                       } @else {
-                        <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate"
-                               class="form-control text-right" />
+                        <vx-tax-rate formControlName="taxRate" [rates]="taxRates()" [label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)" />
                       }
                     </td>
-                    <td class="line-amount numeric" [class.line-amount--stale]="totalsPending()">
+                    <td class="line-amount numeric" [class.line-amount--stale]="totalsRead.refreshing()">
                       @if (totals().lines[i]; as priced) {
                         <vx-amount [value]="priced.subtotal" />
                       } @else {
                         <span aria-hidden="true">—</span>
                       }
                     </td>
-                    <td>
-                      <button type="button" class="btn-icon" (click)="removeLineItem(i)"
-                              [disabled]="lineItems.length === 1" [attr.aria-label]="'invoices.new.remove_line' | translate">×</button>
+                    <td class="actions-column">
+                      <button type="button" class="icon-button icon-button--danger" (click)="removeLineItem(i)"
+                              [disabled]="lineItems.length === 1" [title]="'invoices.new.remove_line' | translate" [attr.aria-label]="'invoices.new.remove_line' | translate">
+                        <lucide-icon [img]="RemoveIcon" size="16" aria-hidden="true"></lucide-icon>
+                      </button>
                     </td>
                   </tr>
+                  @if (line.get('productId')?.value) {
+                    <!-- Lotes o series que salen con la línea (V4); se oculta para un artículo sin seguimiento. -->
+                    <tr class="lot-row" [formGroupName]="i">
+                      <td colspan="9">
+                        <vx-lot-lines
+                          formControlName="lots"
+                          direction="out"
+                          [productId]="line.get('productId')?.value"
+                          [branchId]="invoiceForm.get('branchId')?.value || null"
+                          [quantity]="line.get('quantity')?.value"
+                        />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
             </div>
 
             <div class="lines-footer">
-              <button type="button" class="btn-add-line" (click)="addLineItem()">{{ 'invoices.new.add_line_button' | translate }}</button>
+              <button type="button" class="secondary-button add-line" (click)="addLineItem()">{{ 'invoices.new.add_line_button' | translate }}</button>
               <!--
                 Under the lines while the summary column is stacked away. This replaces a strip held
                 to the bottom edge of the window, which sat ON TOP of the line just added and of
@@ -274,7 +291,7 @@
             </div>
 
             @if (taxByDestination()) {
-              <p class="hint tax-destination-hint" role="note">
+              <p class="section-note" role="note">
                 @if (registeredJurisdictions().length > 0) {
                   {{ 'invoices.new.sales_tax_by_destination' | translate }}
                   @for (state of registeredJurisdictions(); track state.stateCode; let last = $last) {
@@ -282,64 +299,56 @@
                   }
                 } @else if (untaxedWithoutRegistration()) {
                   {{ 'invoices.new.sales_tax_no_states' | translate }}
-                  <a routerLink="/masters/taxes">{{ 'invoices.new.sales_tax_register_states' | translate }}</a>
+                  <a appCanOpen routerLink="/masters/taxes">{{ 'invoices.new.sales_tax_register_states' | translate }}</a>
                 } @else {
                   {{ 'invoices.new.tax_not_configured_blocks_issue' | translate: { tax: taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate) } }}
-                  <a routerLink="/masters/taxes">{{ 'invoices.new.configure_taxes' | translate }}</a>
+                  <a appCanOpen routerLink="/masters/taxes">{{ 'invoices.new.configure_taxes' | translate }}</a>
                 }
               </p>
             }
 
-            <div class="form-group">
-              <label class="form-label" for="notes">{{ 'invoices.new.notes' | translate }}</label>
-              <textarea id="notes" formControlName="notes" class="form-control" rows="2"></textarea>
+            <div class="form-field">
+              <label for="notes">{{ 'invoices.new.notes' | translate }}</label>
+              <textarea id="notes" formControlName="notes" rows="2"></textarea>
             </div>
-          </div>
-        </div>
       </div>
 
-      <aside class="summary-panel">
-        <div class="card">
-          <div class="card-body">
-            <h3 class="section-title">{{ 'invoices.new.summary' | translate }}</h3>
+      <aside class="form-section invoice-summary" aria-labelledby="invoice-summary-title">
+            <h2 id="invoice-summary-title" class="form-section-title">{{ 'invoices.new.summary' | translate }}</h2>
             <!--
               The server's own figures, from the same code that will issue the document. This panel
               used to compute them here, and had already diverged: it taxed the base before the
               document discount, knew nothing of excise, and applied whatever withholding rate the
               form carried instead of the buyer's regime.
             -->
-            @if (totalsPending()) {
-              <p class="hint">{{ 'invoices.new.calculating_amounts' | translate }}</p>
+            @if (totalsRead.refreshing()) {
+              <p class="section-note">{{ 'invoices.new.calculating_amounts' | translate }}</p>
             }
             <ng-container *ngTemplateOutlet="totalsList; context: { $implicit: 'panel' }" />
-          </div>
-        </div>
       </aside>
     </div>
 
     <!-- ── Fiscal y cobro ────────────────────────────────────────────────── -->
     <div
-      class="finance-layout"
+      class="invoice-panel form-columns"
       role="tabpanel"
       [id]="tabs.panelId('finance')"
       [attr.aria-labelledby]="tabs.tabId('finance')"
       [class.hidden]="activeTab() !== 'finance'"
     >
-      <div class="main-content">
-        <div class="card">
-          <div class="card-body">
-            <h3 class="section-title">{{ 'invoices.new.fiscal_document' | translate }}</h3>
+        <section class="form-section">
+            <h2 class="form-section-title">{{ 'invoices.new.fiscal_document' | translate }}</h2>
 
             <!-- A delivery free of charge (F-07), only where the market offers one. Its value and
                  tax are stated; nobody owes anything, so payment, discounts and withholding go. -->
             @if (gratuitousOffer(); as offer) {
-              <div class="form-group">
-                <label class="form-check" for="gratuitous">
+              <div class="form-field">
+                <label class="checkbox-field" for="gratuitous">
                   <input id="gratuitous" type="checkbox" formControlName="gratuitous"
                          [attr.aria-describedby]="'gratuitous-help'" />
                   {{ 'invoices.new.gratuitous' | translate }}
                 </label>
-                <p class="hint" id="gratuitous-help">
+                <p class="field-hint" id="gratuitous-help">
                   {{ 'invoices.new.gratuitous_help' | translate }}
                   @if (!offer.accountConfigured) {
                     <strong>{{ 'invoices.new.gratuitous_account_missing' | translate }}</strong>
@@ -354,11 +363,11 @@
                 States nothing is missing. A sales invoice carries no authority number or stamp
                 there, and saying so is the complete answer (QA C-06).
               -->
-              <p class="hint">{{ 'invoices.new.numbered_internally' | translate }}</p>
+              <p class="section-note">{{ 'invoices.new.numbered_internally' | translate }}</p>
             } @else if (fiscalTypes().length > 0) {
-              <div class="form-group">
-                <label class="form-label" for="fiscalDocumentType">{{ 'invoices.new.document_type' | translate }}</label>
-                <select id="fiscalDocumentType" formControlName="fiscalDocumentType" class="form-control">
+              <div class="form-field">
+                <label for="fiscalDocumentType">{{ 'invoices.new.document_type' | translate }}</label>
+                <select id="fiscalDocumentType" formControlName="fiscalDocumentType">
                   <!--
                     Selectable at last. The type used to be inferred from the LENGTH of the buyer's
                     tax id, so exports, government sales and special regimes could not be issued at
@@ -392,10 +401,12 @@
             } @else {
               <!-- LOC-03 / FAC-INV-03: said as a warning, not a footnote — what is issued here is not
                    a fiscal document, in a market whose law may require one. -->
-              <p class="not-fiscal-banner" role="alert">
-                <strong>{{ 'invoices.new.not_a_fiscal_document' | translate }}</strong>
-                {{ 'invoices.new.market_has_no_electronic_invoicing_regime' | translate }}
-              </p>
+              <div class="banner-warning" role="alert">
+                <div>
+                  <strong>{{ 'invoices.new.not_a_fiscal_document' | translate }}</strong>
+                  <p>{{ 'invoices.new.market_has_no_electronic_invoicing_regime' | vxNone }}</p>
+                </div>
+              </div>
             }
 
             <!-- What the authority asks of this document (the Dominican «Tipo de ingreso»): empty
@@ -408,137 +419,145 @@
             }
 
             @if (!gratuitous()) {
-            <div class="form-group">
-              <label class="form-label" for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
-              @if (usesOwnPaymentMethods()) {
-                <!-- The company's own methods (ACH, Zelle…), from Treasury › Payment methods. -->
-                <select id="paymentMethod" formControlName="paymentMethodCode" class="form-control">
-                  @for (method of paymentMethods(); track method.id) {
-                    <option [value]="method.code">{{ method.name | vxName: method.nameTranslations }}</option>
-                  }
-                </select>
-              } @else {
-              <select id="paymentMethod" formControlName="paymentMethod" class="form-control">
-                <option value="CASH">{{ 'invoices.new.payment_method_cash' | translate }}</option>
-                <option value="CHECK">{{ 'invoices.new.cheque' | translate }}</option>
-                <option value="BANK_TRANSFER">{{ 'invoices.new.bank_transfer' | translate }}</option>
-                <option value="CREDIT_CARD">{{ 'invoices.new.credit_card' | translate }}</option>
-                <option value="DEBIT_CARD">{{ 'invoices.new.debit_card' | translate }}</option>
-                <option value="CREDIT">{{ 'invoices.new.credit_sale' | translate }}</option>
-                <option value="GIFT_CARD">{{ 'invoices.new.voucher_gift_certificate' | translate }}</option>
-                <option value="SWAP">{{ 'invoices.new.barter' | translate }}</option>
-                <option value="OTHER">{{ 'invoices.new.other' | translate }}</option>
-              </select>
-              }
+            <div class="form-field">
+              <label for="paymentMethod">{{ 'invoices.new.payment_method' | translate }}</label>
+              <vx-payment-method inputId="paymentMethod" formControlName="payment" [choices]="payments" />
             </div>
             }
-          </div>
-        </div>
+        </section>
 
         @if (!gratuitous()) {
-        <div class="card">
-          <div class="card-body">
-            <h3 class="section-title">{{ 'invoices.new.discounts_charges' | translate }}</h3>
-            <div class="form-group">
-              <label class="form-label" for="documentDiscountRate">{{ 'invoices.new.document_discount_fraction' | translate }}</label>
+        <section class="form-section">
+            <h2 class="form-section-title">{{ 'invoices.new.discounts_charges' | translate }}</h2>
+            <div class="form-field">
+              <label for="documentDiscountRate">{{ 'invoices.new.document_discount_fraction' | translate }}</label>
               <input id="documentDiscountRate" type="number" appPercent step="0.01" min="0" max="99"
-                     formControlName="documentDiscountRate" class="form-control" />
+                     formControlName="documentDiscountRate" />
             </div>
             @if ((context()?.serviceChargeRate ?? 0) > 0) {
-              <div class="form-group">
+              <div class="form-field">
                 <!--
                   One key with a parameter, not two fragments: the rate sits inside the sentence,
                   and a language that puts it elsewhere cannot be served by concatenation.
                 -->
-                <label class="form-label" for="serviceChargeRate">
+                <label for="serviceChargeRate">
                   {{
                     'invoices.new.service_charge_fraction_market_rate'
                       | translate: { rate: (context()?.serviceChargeRate ?? 0) * 100 }
                   }}
                 </label>
                 <input id="serviceChargeRate" type="number" appPercent step="0.01" min="0" max="50"
-                       formControlName="serviceChargeRate" class="form-control" />
+                       formControlName="serviceChargeRate" />
               </div>
             }
-          </div>
-        </div>
+        </section>
         }
 
         <!-- Only where the market withholds at source; a US invoice has no withholding (QA C-06). -->
         @if (withholdingApplies() && !gratuitous()) {
-        <div class="card">
-          <div class="card-body">
-            <h3 class="section-title">{{ 'invoices.new.withholding_source' | translate }}</h3>
-            <p class="hint">
+        <section class="form-section">
+            <h2 class="form-section-title">{{ 'invoices.new.withholding_source' | translate }}</h2>
+            <p class="section-note">
               {{ 'invoices.new.what_buyer_withholds_remits_seller_behalf' | translate }}
             </p>
-            <div class="form-group">
-              <label class="form-label" for="taxWithholdingRate">{{ 'invoices.new.tax_withheld_fraction_tax' | translate }}</label>
+            <div class="form-field">
+              <label for="taxWithholdingRate">{{ 'invoices.new.tax_withheld_fraction_tax' | translate }}</label>
               <input id="taxWithholdingRate" type="number" appPercent step="0.01" min="0" max="100"
-                     formControlName="taxWithholdingRate" class="form-control" />
+                     formControlName="taxWithholdingRate" />
             </div>
-            <div class="form-group">
-              <label class="form-label" for="incomeTaxWithholdingRate">{{ 'invoices.new.income_tax_withheld_fraction_base' | translate }}</label>
+            <div class="form-field">
+              <label for="incomeTaxWithholdingRate">{{ 'invoices.new.income_tax_withheld_fraction_base' | translate }}</label>
               <input id="incomeTaxWithholdingRate" type="number" appPercent step="0.01" min="0" max="100"
-                     formControlName="incomeTaxWithholdingRate" class="form-control" />
+                     formControlName="incomeTaxWithholdingRate" />
             </div>
             <!-- Solo se pide cuando se escribe una tasa: sin tasa, la retención es la del régimen. -->
             @if (statesWithholding()) {
-            <div class="form-group">
-              <label class="form-label" for="withholdingOverrideReason">{{ 'invoices.new.withholding_override_reason' | translate }}</label>
+            <div class="form-field">
+              <label for="withholdingOverrideReason">{{ 'invoices.new.withholding_override_reason' | translate }}</label>
               <textarea id="withholdingOverrideReason" rows="2" maxlength="500"
-                        formControlName="withholdingOverrideReason" class="form-control"
+                        formControlName="withholdingOverrideReason"
                         aria-describedby="withholdingOverrideReasonHint"></textarea>
-              <p class="hint" id="withholdingOverrideReasonHint">{{ 'invoices.new.withholding_override_reason_hint' | translate }}</p>
+              <p class="field-hint" id="withholdingOverrideReasonHint">{{ 'invoices.new.withholding_override_reason_hint' | translate }}</p>
             </div>
             }
-          </div>
-        </div>
+        </section>
         }
-      </div>
     </div>
   </div>
   </div>
   <ng-template #totalsList let-variant>
-  <dl class="summary-totals" [class.summary-totals--stale]="totalsPending()" [attr.data-variant]="variant">
-    <dt>{{ 'invoices.new.subtotal' | translate }}</dt>
-    <dd><vx-amount [value]="totals().subtotal" /></dd>
+  <dl class="totals" [attr.aria-busy]="totalsRead.refreshing()" [attr.data-variant]="variant">
+    <div class="totals__line">
+      <dt>{{ 'invoices.new.subtotal' | translate }}</dt>
+      <dd><vx-amount [value]="totals().subtotal" /></dd>
+    </div>
     @if (totals().discountTotal > 0) {
-      <dt>{{ 'invoices.new.discount' | translate }}</dt>
-      <dd><vx-amount [value]="-totals().discountTotal" /></dd>
+      <div class="totals__line">
+        <dt>{{ 'invoices.new.discount' | translate }}</dt>
+        <dd><vx-amount [value]="-totals().discountTotal" /></dd>
+      </div>
     }
-    <dt>{{ 'invoices.new.tax_column' | translate }}</dt>
-    <dd><vx-amount [value]="totals().tax" /></dd>
+    <div class="totals__line">
+      <dt>{{ 'invoices.new.tax_column' | translate }}</dt>
+      <dd><vx-amount [value]="totals().tax" /></dd>
+    </div>
     @if (totals().excise > 0) {
-      <dt>{{ 'invoices.new.excise_duty' | translate }}</dt>
-      <dd><vx-amount [value]="totals().excise" /></dd>
+      <div class="totals__line">
+        <dt>{{ 'invoices.new.excise_duty' | translate }}</dt>
+        <dd><vx-amount [value]="totals().excise" /></dd>
+      </div>
     }
     @if (totals().serviceCharge > 0) {
-      <dt>{{ 'invoices.new.service_charge' | translate }}</dt>
-      <dd><vx-amount [value]="totals().serviceCharge" /></dd>
+      <div class="totals__line">
+        <dt>{{ 'invoices.new.service_charge' | translate }}</dt>
+        <dd><vx-amount [value]="totals().serviceCharge" /></dd>
+      </div>
     }
-    <dt class="grand">{{ 'invoices.new.total' | translate }}</dt>
-    <dd class="grand">
+    <div class="totals__line totals__line--grand">
+      <dt>{{ 'invoices.new.total' | translate }}</dt>
+      <dd>
       <vx-amount
         [value]="totals().total"
         [currency]="invoiceForm.get('currencyCode')?.value"
       />
     </dd>
+    </div>
     @if (totals().taxWithheld + totals().incomeTaxWithheld > 0) {
-      <dt>{{ 'invoices.new.withholdings' | translate }}</dt>
-      <dd><vx-amount [value]="-(totals().taxWithheld + totals().incomeTaxWithheld)" /></dd>
-      <dt>{{ 'invoices.new.net_receivable' | translate }}</dt>
-      <dd><vx-amount [value]="totals().netReceivable" /></dd>
+      <div class="totals__line">
+        <dt>{{ 'invoices.new.withholdings' | translate }}</dt>
+        <dd><vx-amount [value]="-(totals().taxWithheld + totals().incomeTaxWithheld)" /></dd>
+      </div>
+      <div class="totals__line">
+        <dt>{{ 'invoices.new.net_receivable' | translate }}</dt>
+        <dd><vx-amount [value]="totals().netReceivable" /></dd>
+      </div>
     }
   </dl>
   </ng-template>
 </vx-draft-shell>
 
 <!--
+  Emitir pasa por la misma vista previa que en el detalle: el asiento, el número y las existencias
+  que resultarían, antes de decir que sí. El botón emitía de un clic (auditoría V-31).
+-->
+@if (issuePreview(); as preview) {
+  <vx-dialog *appHasPermission="'invoices:create'" titleKey="invoices.issue_preview_title" size="lg" [busy]="isSaving()" (dismissed)="keepAsDraft()">
+    <app-transition-preview
+      action="issue_invoice"
+      [preview]="preview"
+      [busy]="isSaving()"
+      confirmLabelKey="invoices.issue"
+      (confirmed)="issueSaved($event)"
+      (cancelled)="keepAsDraft()"
+    ></app-transition-preview>
+  </vx-dialog>
+}
+
+<!--
   El alta inline. Se monta fuera del armazón del borrador a propósito: es un diálogo sobre la
   página, no una sección de ella, y colgarlo del formulario lo metería dentro de su envío.
 -->
-@if (creatingCustomer()) {
+@if (canCreateCustomer && creatingCustomer()) {
   <app-customer-quick-create
     [initialName]="newCustomerName()"
     (resolved)="onCustomerCreationResolved($event)"

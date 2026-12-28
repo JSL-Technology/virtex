@@ -12,7 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { DocumentTemplateType } from '../entities/document-node.entity';
+import { DocumentTemplateType } from '@virtex/shared/types';
 
 /**
  * A name that can be part of a path.

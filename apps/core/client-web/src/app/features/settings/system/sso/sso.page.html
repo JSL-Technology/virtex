@@ -1,39 +1,39 @@
-<div class="sso-settings">
-
-
+<div class="s-page">
   <!-- Alerts -->
   @if (error()) {
-    <div class="alert alert-error" role="alert">{{ error() }}</div>
+    <div class="banner-error" role="alert">{{ error() }}</div>
   }
   @if (notice()) {
-    <div class="alert alert-ok" role="status">{{ notice() }}</div>
+    <div class="banner-success" role="status">{{ notice() }}</div>
   }
 
   <!-- ══ SECTION: DOMAINS ══════════════════════════════════════════ -->
   <section class="card">
-    <div class="card-head">
-      <div>
-        <h2>{{ 'settings.sso.verified_domains' | translate }}</h2>
-        <p class="muted">{{ 'settings.sso.only_users_from_verified_domain_routed' | translate }}</p>
-      </div>
-    </div>
+    <header class="card__head">
+      <h2 class="card__title">{{ 'settings.sso.verified_domains' | translate }}</h2>
+      <p class="card__subtitle">{{ 'settings.sso.only_users_from_verified_domain_routed' | translate }}</p>
+    </header>
 
     <!-- Add domain inline form -->
-    <form [formGroup]="domainForm" (ngSubmit)="addDomain()" class="inline-form">
-      <input type="text" formControlName="domain" [placeholder]="'settings.sso.acme_com' | translate" class="input" />
-      <button type="submit" class="btn btn-primary" [disabled]="domainForm.invalid">
+    <form [formGroup]="domainForm" (ngSubmit)="addDomain()" class="sso-add">
+      <label class="field">
+        <span>{{ 'settings.sso.domain' | translate }}</span>
+        <input type="text" formControlName="domain" [placeholder]="'settings.sso.acme_com' | translate" />
+      </label>
+      <button type="submit" class="primary-button" [disabled]="domainForm.invalid">
         {{ 'settings.sso.add_domain' | translate }}
       </button>
     </form>
 
     @if (domains().length > 0) {
-      <table [appSort]="domainsTable.sort" class="table">
+      <div class="table-scroll">
+      <table [appSort]="domainsTable.sort" class="data-table">
         <thead>
           <tr>
             <th appSortHeader="domain">{{ 'settings.sso.domain' | translate }}</th>
             <th appSortHeader="verified">{{ 'settings.sso.status' | translate }}</th>
             <th>{{ 'settings.sso.dns_record_txt' | translate }}</th>
-            <th></th>
+            <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -53,45 +53,48 @@
                     <div class="dns-val">
                       <span class="dns-k">{{ 'settings.sso.value' | translate }}</span>
                       <span class="mono">{{ d.dnsRecord.value }}</span>
-                      <button type="button" class="btn-link" (click)="copy(d.dnsRecord.value)">{{ 'settings.sso.copy' | translate }}</button>
+                      <button type="button" class="text-button" (click)="copy(d.dnsRecord.value)">{{ 'settings.sso.copy' | translate }}</button>
                     </div>
                   </div>
                 } @else {
-                  <span class="muted">—</span>
+                  <span class="text-tertiary">—</span>
                 }
               </td>
-              <td class="row-actions">
-                @if (!d.verified) {
-                  <button type="button" class="btn btn-sm" (click)="verifyDomain(d)">{{ 'settings.sso.verify' | translate }}</button>
-                }
-                <button type="button" class="btn btn-sm btn-danger" (click)="deleteDomain(d)">{{ 'settings.sso.delete' | translate }}</button>
+              <td class="actions-column">
+                <div class="row-actions">
+                  @if (!d.verified) {
+                    <button type="button" class="text-button" (click)="verifyDomain(d)">{{ 'settings.sso.verify' | translate }}</button>
+                  }
+                  <button type="button" class="text-button text-button--danger" (click)="deleteDomain(d)">{{ 'settings.sso.delete' | translate }}</button>
+                </div>
               </td>
             </tr>
           }
         </tbody>
       </table>
+      </div>
     } @else {
-      <p class="muted" style="padding: 1.5rem; text-align: center;">{{ 'settings.sso.you_have_not_added_any_domains' | translate }}</p>
+      <vx-empty-state titleKey="settings.sso.you_have_not_added_any_domains" />
     }
   </section>
 
   <!-- ══ SECTION: PROVIDERS ════════════════════════════════════════ -->
   <section class="card">
-    <div class="card-head">
+    <header class="card__head card__head--action">
       <div>
-        <h2>{{ 'settings.sso.identity_providers_oidc' | translate }}</h2>
-        <p class="muted">
+        <h2 class="card__title">{{ 'settings.sso.identity_providers_oidc' | translate }}</h2>
+        <p class="card__subtitle">
           {{ 'settings.sso.configure_your_oidc_provider_least_one' | translate }}
         </p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" (click)="startNewProvider()">
+      <button type="button" class="primary-button" (click)="startNewProvider()">
         {{ 'settings.sso.add_provider' | translate }}
       </button>
-    </div>
+    </header>
 
     @if (!hasVerifiedDomain()) {
       <!-- A requirement, not a success: informative, and it says what to do next. -->
-      <div class="alert alert-info sso-requirement" role="note">
+      <div class="banner-info sso-requirement" role="note">
         {{ 'settings.sso.you_must_verify_least_one_domain' | translate }}
       </div>
     }
@@ -99,77 +102,81 @@
     <!-- Inline Editor Form -->
     @if (editingProviderId()) {
       <form [formGroup]="providerForm" (ngSubmit)="saveProvider()" class="provider-form">
-        <div class="grid">
-          <label>
+        <div class="form-grid">
+          <label class="field">
             <span>{{ 'settings.sso.name' | translate }}</span>
-            <input type="text" formControlName="name" class="input" [placeholder]="'settings.sso.acme_okta' | translate" />
+            <input type="text" formControlName="name" [placeholder]="'settings.sso.acme_okta' | translate" />
           </label>
-          <label>
+          <label class="field">
             <span>{{ 'settings.sso.issuer_url_discovery' | translate }}</span>
-            <input type="text" formControlName="issuerUrl" class="input" [placeholder]="'settings.sso.https_acme_okta_com_oauth2_default' | translate" />
+            <input type="text" formControlName="issuerUrl" [placeholder]="'settings.sso.https_acme_okta_com_oauth2_default' | translate" />
           </label>
-          <label>
+          <label class="field">
             <span>{{ 'settings.sso.client_id' | translate }}</span>
-            <input type="text" formControlName="clientId" class="input" />
+            <input type="text" formControlName="clientId" />
           </label>
-          <label>
-            <span>{{ 'settings.sso.client_secret' | translate }} <span class="muted">{{ 'settings.sso.blank_unchanged' | translate }}</span></span>
-            <input type="password" formControlName="clientSecret" class="input" autocomplete="new-password" />
+          <label class="field">
+            <span>{{ 'settings.sso.client_secret' | translate }} {{ 'settings.sso.blank_unchanged' | translate }}</span>
+            <input type="password" formControlName="clientSecret" autocomplete="new-password" />
           </label>
-          <label>
+          <label class="field">
             <span>{{ 'settings.sso.scopes' | translate }}</span>
-            <input type="text" formControlName="scopes" class="input" [placeholder]="'settings.sso.openid_email_profile' | translate" />
+            <input type="text" formControlName="scopes" [placeholder]="'settings.sso.openid_email_profile' | translate" />
           </label>
-          <label>
-            <span>{{ 'settings.sso.default_role' | translate }} <span class="muted">{{ 'settings.sso.uuid_optional' | translate }}</span></span>
-            <input type="text" formControlName="defaultRoleId" class="input" />
+          <label class="field">
+            <span>{{ 'settings.sso.default_role' | translate }} {{ 'settings.sso.uuid_optional' | translate }}</span>
+            <input type="text" formControlName="defaultRoleId" />
           </label>
         </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary" [disabled]="providerForm.invalid">{{ 'settings.sso.save' | translate }}</button>
-          <button type="button" class="btn" (click)="cancelEdit()">{{ 'settings.sso.cancel' | translate }}</button>
+        <div class="doc-actions">
+          <button type="submit" class="primary-button" [disabled]="providerForm.invalid">{{ 'settings.sso.save' | translate }}</button>
+          <button type="button" class="secondary-button" (click)="cancelEdit()">{{ 'settings.sso.cancel' | translate }}</button>
         </div>
       </form>
     }
 
     @if (providers().length > 0) {
-      <table [appSort]="providersTable.sort" class="table">
+      <div class="table-scroll">
+      <table [appSort]="providersTable.sort" class="data-table">
         <thead>
           <tr>
             <th appSortHeader="name">{{ 'settings.sso.name' | translate }}</th>
             <th appSortHeader="issuerUrl">{{ 'settings.sso.issuer' | translate }}</th>
             <th appSortHeader="redirectUri">{{ 'settings.sso.redirect_uri' | translate }}</th>
             <th appSortHeader="enabled">{{ 'settings.sso.status' | translate }}</th>
-            <th></th>
+            <th class="actions-column"><span class="sr-only">{{ 'common.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
           @for (p of providersTable.rows(); track p.id) {
             <tr>
-              <td style="font-weight: 600; color: var(--text-primary);">{{ p.name }}</td>
+              <td>{{ p.name }}</td>
               <td class="mono small">{{ p.issuerUrl }}</td>
               <td class="mono small">
                 {{ p.redirectUri }}
-                <button type="button" class="btn-link" (click)="copy(p.redirectUri)">{{ 'settings.sso.copy' | translate }}</button>
+                <button type="button" class="text-button" (click)="copy(p.redirectUri)">{{ 'settings.sso.copy' | translate }}</button>
               </td>
               <td>
                 <vx-badge [tone]="p.enabled ? 'ok' : 'warning'">
                   {{ (p.enabled ? 'common.status_active' : 'common.status_inactive') | translate }}
                 </vx-badge>
               </td>
-              <td class="row-actions">
-                <button type="button" class="btn btn-sm" (click)="startEditProvider(p)">{{ 'settings.sso.edit' | translate }}</button>
-                <button type="button" class="btn btn-sm"
-                        [disabled]="!p.enabled && !hasVerifiedDomain()"
-                        (click)="toggleEnabled(p)">
-                  {{ (p.enabled ? 'common.deactivate' : 'common.activate') | translate }}
-                </button>
-                <button type="button" class="btn btn-sm btn-danger" (click)="deleteProvider(p)">{{ 'settings.sso.delete' | translate }}</button>
+              <td class="actions-column">
+                <div class="row-actions">
+                  <button type="button" class="text-button" (click)="startEditProvider(p)">{{ 'settings.sso.edit' | translate }}</button>
+                  <button type="button" class="text-button"
+                          [disabled]="!p.enabled && !hasVerifiedDomain()"
+                          (click)="toggleEnabled(p)">
+                    {{ (p.enabled ? 'common.deactivate' : 'common.activate') | translate }}
+                  </button>
+                  <button type="button" class="text-button text-button--danger" (click)="deleteProvider(p)">{{ 'settings.sso.delete' | translate }}</button>
+                </div>
               </td>
             </tr>
           }
         </tbody>
       </table>
+      </div>
     } @else {
       <vx-empty-state titleKey="settings.sso.no_providers_configured" descriptionKey="settings.sso.no_providers_hint" />
     }

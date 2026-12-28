@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { PriceListStatus } from './entities/price-list.entity';
+import { PriceListStatus, PriceSource } from '@virtex/shared/types';
+import { priceBreakAt } from '../common/money';
 
 /** What is being priced: one product, at one quantity. */
 export interface PriceQuery {
@@ -28,7 +29,7 @@ export interface ApplicablePriceList {
 /** A line priced for a document: the list price where there is one, the catalogue's otherwise. */
 export interface PricedLine extends ResolvedPrice {
   /** `PRICE_LIST`, `CATALOGUE`, or `NONE` for a product with no price anywhere. */
-  source: 'PRICE_LIST' | 'CATALOGUE' | 'NONE';
+  source: PriceSource;
   price: number | null;
 }
 
@@ -129,7 +130,7 @@ export class PriceResolver {
     const list = await this.applicableList(organizationId, context, manager);
     const breaks = list ? await this.breaks(list.id, queries.map((q) => q.productId), manager) : new Map<string, PriceBreak[]>();
     return queries.map((query) => {
-      const match = list ? pickBreak(breaks.get(query.productId), query.quantity) : null;
+      const match = list ? priceBreakAt(breaks.get(query.productId), query.quantity) : null;
       return {
         productId: query.productId,
         quantity: query.quantity,
@@ -173,17 +174,4 @@ export class PriceResolver {
       return price === undefined ? { ...line, source: 'NONE', price: null } : { ...line, source: 'CATALOGUE', price };
     });
   }
-}
-
-/**
- * The break with the largest minimum the quantity reaches. Below the smallest minimum, none: a
- * list that starts at 12 units says nothing about the price of one.
- */
-export function pickBreak(breaks: readonly PriceBreak[] | undefined, quantity: number): PriceBreak | null {
-  if (!breaks?.length) return null;
-  let best: PriceBreak | null = null;
-  for (const candidate of breaks) {
-    if (candidate.minQuantity <= quantity + 1e-9 && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
-  }
-  return best;
 }

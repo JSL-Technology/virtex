@@ -4,7 +4,6 @@ import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/
 import { accessLogRedaction } from './shared/observability/access-log';
 
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { FinancialAuditSubscriber } from './audit/financial-audit.subscriber';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -22,13 +21,11 @@ import { ControlPlaneModule } from './control-plane/control-plane.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
 import { PublicApiGuard } from './security/guards/public-api.guard';
 import { IntegrationsModule } from './integrations/integrations.module';
-import { isDevLikeEnvironment } from './config/environment';
 import { CsrfGuard } from './auth/guards/csrf.guard';
 import { MfaEnrolmentGuard } from './auth/guards/mfa-enrolment.guard';
 import { GoogleRecaptchaModule } from '@nestlab/google-recaptcha';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
-import { pemOf } from './shared/utils/pem-source';
 
 
 import { CacheModule } from './cache/cache.module';
@@ -104,7 +101,9 @@ import { ProcurementModule } from './procurement/procurement.module';
 import { DatasheetsModule } from './datasheets/datasheets.module';
 import { DataTransferModule } from './data-transfer/data-transfer.module';
 import { DocumentSequencesModule } from './shared/document-sequences/document-sequences.module';
-import { envValidation } from './config/env.validation';
+import { Environment } from './config/environment';
+import { EnvironmentModule } from './config/environment.module';
+import { databaseConnection } from './database/connection';
 import { redisConnectionOptions } from './cache/redis.config';
 import { ClusterGaugesModule } from './shared/observability/cluster-gauges';
 import { SchedulerModule } from './shared/scheduler/scheduler.module';
@@ -128,27 +127,21 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     LifecycleModule,
     SchedulerModule,
     ClusterGaugesModule,
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: ['.env.local', '.env'],
-      validationSchema: envValidation,
-    }),
+    EnvironmentModule,
 
     // Global, and imported before anything that can throw: it registers the exception filter
     // that turns a message key into a sentence, and the middleware that decides which language
     // that sentence is in. A feature module that forgot to import it would answer untranslated.
     I18nModule,
     LoggerModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: async (config: ConfigService) => {
+      inject: [Environment],
+      useFactory: async (config: Environment) => {
         return {
           pinoHttp: {
-            // env-gating-allow: the log LEVEL and the pretty-printer. Not a security gate —
-            // getting this wrong costs verbose logs, not a weaker control.
-            level: config.get<string>('NODE_ENV') !== 'production' ? 'debug' : 'info',
-            // env-gating-allow: as above, the development pretty-printer.
-            transport: config.get<string>('NODE_ENV') !== 'production'
+            level: config.get('LOG_LEVEL'),
+            // env-gating-allow: the development pretty-printer. Not a security gate — getting this
+            // wrong costs verbose logs, not a weaker control.
+            transport: config.get('NODE_ENV') !== 'production'
               ? { target: 'pino-pretty' }
               : undefined,
             // Fastify already gave the request its id (main.ts, `requestIdFrom`); the access log
@@ -174,21 +167,15 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
 
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): TypeOrmModuleOptions => ({
-        type: 'postgres',
-        host: config.get<string>('DB_HOST'),
-        port: config.get<number>('DB_PORT'),
-        username: config.getOrThrow<string>('DB_USERNAME'),
-        password: config.getOrThrow<string>('DB_PASSWORD'),
-        database: config.getOrThrow<string>('DB_NAME'),
+      inject: [Environment],
+      useFactory: (config: Environment): TypeOrmModuleOptions => ({
+        ...databaseConnection(config),
         autoLoadEntities: true,
         // Every change to a financial document writes an audit row in the transaction that made
         // it. Registered here rather than as a Nest provider because a subscriber has to be known
         // to the connection: the previous one was a provider nothing imported, so it never ran.
         subscribers: [FinancialAuditSubscriber],
-        synchronize: config.get<boolean>('DB_SYNCHRONIZE', false),
-        logging: config.get<boolean>('DB_LOGGING', false),
+        synchronize: config.get('DB_SYNCHRONIZE'),
         // Last line of defence for the pool. Every tenant request pins one connection for its life
         // (TenantConnectionInterceptor), so a connection handed back with a transaction still open
         // used to keep its row locks forever: every later `PUT /me/workspace` queued behind it,
@@ -196,61 +183,30 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // such a transaction back itself; these server-side limits make sure a leak that slips past
         // it is cut off in a minute instead of holding the whole service hostage.
         extra: {
-          max: Number(config.get<number>('DB_POOL_SIZE', 20)),
+          max: config.get('DB_POOL_SIZE'),
           // Nobody waits for a connection for ever: past this the request is refused with a 503 and
           // gives back what it holds, so that a pool that ran out recovers by itself.
-          connectionTimeoutMillis: Number(config.get<number>('DB_POOL_WAIT_MS', 30_000)),
-          idle_in_transaction_session_timeout: Number(
-            config.get<number>('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS', 60_000),
-          ),
-          statement_timeout: Number(config.get<number>('DB_STATEMENT_TIMEOUT_MS', 120_000)),
+          connectionTimeoutMillis: config.get('DB_POOL_WAIT_MS'),
+          idle_in_transaction_session_timeout: config.get('DB_IDLE_IN_TRANSACTION_TIMEOUT_MS'),
+          statement_timeout: config.get('DB_STATEMENT_TIMEOUT_MS'),
         },
-        // M-04 FIX: When TLS is enabled, validate the server certificate (rejectUnauthorized:true)
-        // to prevent MITM of credentials/tokens/2FA secrets in transit. An optional CA bundle
-        // (DB_SSL_CA) supports private/managed-CA deployments. rejectUnauthorized can only be
-        // disabled via an explicit opt-out flag, never by default.
-        ssl: config.get<boolean>('DB_SSL', false)
-          ? {
-              rejectUnauthorized: config.get<boolean>('DB_SSL_REJECT_UNAUTHORIZED', true),
-              ...(config.get<string>('DB_SSL_CA')
-                ? { ca: pemOf(config.get<string>('DB_SSL_CA') as string) }
-                : {}),
-            }
-          : false,
       }),
     }),
     ThrottlerModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService): ThrottlerModuleOptions => {
-        // The project's allow-list, not `=== 'production'`. This decides whether a DISTRIBUTED
-        // rate-limit store is mandatory, and the deny-list form let every deployment that was not
-        // spelled exactly `production` fall through to an in-memory bucket — which means the login
-        // limit of 5/minute becomes 5/minute PER REPLICA and resets on every deploy.
-        //
-        // It escaped `verify:env-gating` because the checker's patterns required `NODE_ENV` to sit
-        // next to the operator, and a `ConfigService` read puts a `)` in between. The checker now
-        // sees this shape too.
-        const isDeployment = !isDevLikeEnvironment();
-        const hasRedis = Boolean(config.get<string>('REDIS_URL') || config.get<string>('REDIS_HOST'));
-
-        if (isDeployment && !hasRedis) {
-          throw new Error('REDIS_URL or REDIS_HOST is required for distributed throttling outside development/test');
-        }
-
-        // Same connection description as the cache and the queues, so credentials and TLS are
-        // configured once. Host-and-port only meant every managed Redis was out of reach.
-        const storage = hasRedis
-          ? new ThrottlerStorageRedisService(redisConnectionOptions(config))
-          : undefined; // Development only: an in-memory bucket, correct for a single process.
+      inject: [Environment],
+      useFactory: (config: Environment): ThrottlerModuleOptions => {
+        // One store for every replica, through the same connection as the cache and the queues: kept
+        // in memory, a limit of five attempts would be five per replica and start again at every
+        // deploy.
+        const storage = new ThrottlerStorageRedisService(redisConnectionOptions(config));
 
         // The one rate-limit configuration of the application (AuthModule used to declare a
-        // second, contradictory one). Validated by the environment schema: TTL in milliseconds.
+        // second, contradictory one).
         return {
           throttlers: [
             {
-              ttl: Number(config.get('THROTTLE_TTL', 60_000)),
-              limit: Number(config.get('THROTTLE_LIMIT', 600)),
+              ttl: config.get('THROTTLE_TTL'),
+              limit: config.get('THROTTLE_LIMIT'),
             },
           ],
           storage,
@@ -258,10 +214,9 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
       },
     }),
     GoogleRecaptchaModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const disabled = config.get<boolean>('RECAPTCHA_DISABLED', false) === true;
+      inject: [Environment],
+      useFactory: (config: Environment) => {
+        const disabled = config.get('RECAPTCHA_DISABLED');
 
         // The library validates its own options and rejects a missing `secretKey` outright
         // ("Google recaptcha options must be contains \"secretKey\" xor \"enterprise\""), even
@@ -269,7 +224,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // when RECAPTCHA_DISABLED is set, so the documented way to turn reCAPTCHA off stopped the
         // application from booting at all. A placeholder satisfies the validator; `skipIf` means
         // it is never sent anywhere.
-        const secretKey = config.get<string>('RECAPTCHA_V3_SECRET_KEY');
+        const secretKey = config.get('RECAPTCHA_V3_SECRET_KEY');
 
         return {
           secretKey: secretKey || (disabled ? 'recaptcha-disabled' : ''),

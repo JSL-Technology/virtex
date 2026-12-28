@@ -1,8 +1,7 @@
-import { Injectable, Inject, Logger } from '@nestjs/common';
-import * as crypto from 'crypto';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ConfigService } from '@nestjs/config';
+import { Environment } from '../../config/environment';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { randomInt, randomUUID } from 'crypto';
@@ -12,23 +11,18 @@ import { MailService } from '../../mail/mail.service';
 import { AbstractSmsProvider } from './abstract-sms.provider';
 import { SecurityAnalysisService } from './security-analysis.service';
 import { AuditTrailService } from '../../audit/audit.service';
-import { ActionType } from '../../audit/entities/audit-log.entity';
 import { TokenService } from './token.service';
 import { UsersService } from '../../users/users.service';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { TwoFactorAuthService } from './two-factor-auth.service';
 import { FrontendUrlService } from '../../mail/frontend-url.service';
 import { SmsAbuseGuardService } from './sms-abuse.guard.service';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, tokenLifetime } from '../auth.config';
 import { BadRequestError, InternalServerError, ServiceUnavailableError, UnauthorizedError, isLocalizedError } from '../../i18n/localized.exception';
 import { I18nService } from '../../i18n/i18n.service';
-import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
+import { DEFAULT_LANGUAGE, matchLanguage, ActionType } from '@virtex/shared/types';
 import { currentLanguage } from '../../i18n/request-locale';
-
-/** A stable, non-identifying handle for a verification destination, for logs. */
-function hashTarget(target: string): string {
-  return crypto.createHash('sha256').update(target.toLowerCase().trim()).digest('hex').slice(0, 12);
-}
+import { fingerprint, phoneFingerprint } from '../../common/security/personal-traces';
 
 /**
  * Canonicalise a verification destination to the case it is stored and looked up under.
@@ -53,7 +47,7 @@ export class MfaOrchestratorService {
     private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly smsProvider: AbstractSmsProvider,
     private readonly jwtService: JwtService,
-    private readonly configService: ConfigService,
+    private readonly config: Environment,
     private readonly securityAnalysisService: SecurityAnalysisService,
     private readonly auditService: AuditTrailService,
     private readonly tokenService: TokenService,
@@ -155,7 +149,7 @@ export class MfaOrchestratorService {
   private verificationSms(code: string, language: string | null | undefined): string {
     return this.i18n.translate('auth.sms.verification_code', matchLanguage(language) ?? DEFAULT_LANGUAGE, {
       code,
-      app: this.configService.get<string>('APP_NAME', 'Virtex'),
+      app: this.config.get('APP_NAME'),
       minutes: Math.round(AuthConfig.MFA_CODE_EXPIRATION / 60000),
     });
   }
@@ -258,8 +252,9 @@ export class MfaOrchestratorService {
       const magicLinkToken = this.jwtService.sign(
         { email: target, nonce: magicLinkNonce, type: 'reg_email_magic_link' },
         {
-          secret: this.configService.getOrThrow('JWT_SECRET'),
-          expiresIn: '15m',
+          secret: this.config.get('JWT_SECRET'),
+          // The link and the code of the same message end together, when the message says.
+          expiresIn: tokenLifetime(AuthConfig.MFA_CODE_EXPIRATION),
         },
       );
       // Was `/es/auth/register`, which has no country segment and therefore matches no route:
@@ -290,7 +285,7 @@ export class MfaOrchestratorService {
         // Hashed, not in the clear: the address is personal data and this is the one place the
         // module wrote one out in full.
         this.logger.error(
-          { event: 'registration_email_failed', targetHash: hashTarget(target) },
+          { event: 'registration_email_failed', targetHash: fingerprint(target) },
           `Failed to send registration verification email: ${(err as Error).message}`,
         );
         throw new InternalServerError('auth.verification_email_could_not_sent_check');
@@ -304,7 +299,7 @@ export class MfaOrchestratorService {
         await this.smsProvider.send(target, this.verificationSms(code, recipient.language ?? currentLanguage()));
       } catch (err) {
         this.logger.error(
-          { event: 'verification_sms_failed', targetHash: hashTarget(target) },
+          { event: 'verification_sms_failed', targetHash: phoneFingerprint(target) },
           `Failed to send verification SMS: ${(err as Error).message}`,
         );
         // The provider's own reason is kept when it gave one (no SMS service configured, a number
@@ -364,7 +359,7 @@ export class MfaOrchestratorService {
       // session-revocation-allow: an EMAIL MAGIC LINK. It proves control of an inbox and is
       // exchanged for a pre-verified token; it is not a session and grants no access on its own.
       payload = this.jwtService.verify(token, {
-        secret: this.configService.getOrThrow('JWT_SECRET'),
+        secret: this.config.get('JWT_SECRET'),
       });
     } catch {
       throw new BadRequestError('auth.verification_link_has_expired_invalid');
@@ -450,7 +445,7 @@ export class MfaOrchestratorService {
             user.id,
             ActionType.LOGIN_FAILED,
             {
-              emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
+              emailHash: fingerprint(user.email),
               reason: 'Invalid 2FA/Backup Code',
             },
             undefined
@@ -474,9 +469,9 @@ export class MfaOrchestratorService {
         user.id,
         ActionType.LOGIN,
         {
-          emailHash: crypto.createHash('sha256').update((user.email || '').toLowerCase().trim()).digest('hex').slice(0, 12),
-          ipHash: ipAddress ? crypto.createHash('sha256').update(ipAddress).digest('hex').slice(0, 12) : undefined,
-          uaHash: userAgent ? crypto.createHash('sha256').update(userAgent).digest('hex').slice(0, 12) : undefined,
+          emailHash: fingerprint(user.email),
+          ipHash: fingerprint(ipAddress),
+          uaHash: fingerprint(userAgent),
           method,
         },
         undefined,

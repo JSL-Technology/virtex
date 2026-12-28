@@ -18,6 +18,8 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
 import { VxNameTranslationsComponent } from '../../../shared/components/name-translations';
 import type { LocalizedName } from '@virtex/shared/types';
+import { VxEmptyStateComponent } from '../../../shared/components/feedback';
+import { refreshable } from '../../../core/http/reads/refreshable';
 
 /**
  * Where stock is held.
@@ -35,7 +37,7 @@ import type { LocalizedName } from '@virtex/shared/types';
 @Component({
   selector: 'app-warehouses-page',
   standalone: true,
-  imports: [...VX_SORT, CanOpenDirective, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent, VxBranchPickerComponent, VxBranchLabelComponent, VxNameTranslationsComponent],
+  imports: [VxEmptyStateComponent, ...VX_SORT, CanOpenDirective, RouterLink, HasPermissionDirective, LucideAngularModule, TranslateModule, VxLocalizedNamePipe, ListShellComponent, FormsModule, ...VX_FORM_A11Y, VxBadgeComponent, VxBranchPickerComponent, VxBranchLabelComponent, VxNameTranslationsComponent],
   templateUrl: './warehouses.page.html',
   styleUrls: ['./warehouses.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,9 +51,8 @@ export class WarehousesPage implements OnInit {
   private readonly errors = inject(ErrorHandlerService);
   private readonly notifications = inject(NotificationService);
 
-  readonly warehouses = signal<Warehouse[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
+  protected readonly warehousesRead = refreshable(() => this.api.list());
+  readonly warehouses = computed<Warehouse[]>(() => this.warehousesRead.value() ?? []);
   readonly saving = signal(false);
 
   readonly creating = signal(false);
@@ -74,22 +75,7 @@ export class WarehousesPage implements OnInit {
   readonly canSave = computed(() => !this.saving() && this.draftName().trim().length > 0);
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  load(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api.list().subscribe({
-      next: (list) => {
-        this.warehouses.set(list ?? []);
-        this.loading.set(false);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.error.set(this.errors.keyFor(err));
-        this.loading.set(false);
-      },
-    });
+    this.warehousesRead.load();
   }
 
   toggleCreate(): void {
@@ -125,7 +111,7 @@ export class WarehousesPage implements OnInit {
           this.creating.set(false);
           this.resetDraft();
           this.notifications.showSuccess('masters.warehouses.created');
-          this.load();
+          this.warehousesRead.load();
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
@@ -139,7 +125,7 @@ export class WarehousesPage implements OnInit {
     this.api.update(warehouse.id, { isDefault: true }).subscribe({
       next: () => {
         this.notifications.showSuccess('masters.warehouses.default_set', { name: warehouse.name });
-        this.load();
+        this.warehousesRead.load();
       },
       error: (err: HttpErrorResponse) => this.notifications.showHttpError(err, 'masters.warehouses.update_failed'),
     });
@@ -153,7 +139,7 @@ export class WarehousesPage implements OnInit {
     this.api.update(warehouse.id, { isActive: active }).subscribe({
       next: () => {
         this.notifications.showSuccess(active ? 'masters.warehouses.reopened' : 'masters.warehouses.closed', { name: warehouse.name });
-        this.load();
+        this.warehousesRead.load();
       },
       error: (err: HttpErrorResponse) => this.notifications.showHttpError(err, 'masters.warehouses.update_failed'),
     });
@@ -184,7 +170,7 @@ export class WarehousesPage implements OnInit {
         this.saving.set(false);
         this.renaming.set(null);
         this.notifications.showSuccess('masters.warehouses.renamed', { name });
-        this.load();
+        this.warehousesRead.load();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);

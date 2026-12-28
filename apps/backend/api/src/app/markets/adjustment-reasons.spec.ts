@@ -1,4 +1,5 @@
-import { ADJUSTMENT_REASONS, CREDIT_NOTE_REASONS, DEBIT_NOTE_REASONS, reasonsOfPurpose } from './contracts';
+import { CREDIT_NOTE_REASONS, DEBIT_NOTE_REASONS } from '@virtex/shared/types';
+import { ADJUSTMENT_REASONS, reasonsOfPurpose } from './contracts';
 import { adjustmentCodeFor } from './queries/documents';
 import { allMarkets, knownMarket } from './registry';
 

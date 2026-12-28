@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { DAY_MS } from '@virtex/shared/formats';
 import { LocaleStore } from '@virtex/shared/ui-i18n';
 import { Observable, Subject, firstValueFrom, tap } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -12,7 +13,7 @@ import { ContingencyDeclaration, DuplicatedSale, PosApiService, PosPayment, PosS
 import { TerminalConfigService } from '../core/terminal-config.service';
 import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
-import type { CartLine, CartTotals } from '../domain/cart';
+import type { CartTotals, PricedLine } from '../domain/cart';
 import { DocumentRefused } from '../domain/document-refused';
 import { newIdempotencyKey, newSaleId } from '../domain/idempotency';
 import {
@@ -29,6 +30,7 @@ import {
   takeNumber,
   undeclaredContingency,
 } from '../domain/offline-sale';
+import { offlineSaleItems } from '../domain/sale-items';
 import type { TillDocument } from '../domain/till-document';
 
 /** The longest reference the server keeps of a declared contingency. */
@@ -38,14 +40,17 @@ const SYNC_RETRY_MS = 30_000;
 /** How often a till that is connected makes sure it could go on without being so. */
 const PREPARE_EVERY_MS = 10 * 60_000;
 /** How long a number this till printed is remembered after its sale was handed over. */
-const SPENT_KEPT_MS = 7 * 24 * 60 * 60_000;
+const SPENT_KEPT_MS = 7 * DAY_MS;
 
 /** A ticket to be rung without the server. */
 export interface OfflineOrder {
   shift: PosShift;
-  lines: readonly CartLine[];
-  totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total'>;
+  /** As they are charged, discounts included (`priceLines`). */
+  lines: readonly PricedLine[];
+  totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total' | 'discount'>;
   payments: PosPayment[];
+  /** The company's, whose decimals its amounts have. */
+  currency: string | null;
   changeDue: number;
   customerName: string;
   customerTaxId: string;
@@ -290,6 +295,8 @@ export class OfflineTillStore {
         lines: order.lines,
         totals: order.totals,
         payments: order.payments,
+        currency: order.currency,
+        changeDue: order.changeDue,
         customerName: order.customerName || null,
         customerTaxId: order.customerTaxId || null,
         number: taken.number,
@@ -304,14 +311,7 @@ export class OfflineTillStore {
         key: saleId,
         payload: {
           terminalId,
-          items: order.lines.map((line) => ({
-            productId: line.productId,
-            productName: line.name,
-            price: line.price,
-            quantity: line.quantity,
-            taxRate: line.taxRate,
-            isService: line.kind === 'SERVICE',
-          })),
+          items: offlineSaleItems(order.lines),
           subtotal: order.totals.subtotal,
           tax: order.totals.tax,
           total: order.totals.total,

@@ -2,16 +2,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { BankAccountFormPage } from './bank-account-form.page';
 import { environment } from '../../../../../environments/environment';
 import { NotificationService } from '../../../../core/services/notification';
 import { provideTranslateService } from '@ngx-translate/core';
+import type { AccountChoice } from '@virtex/shared/types';
+import type { RecordChoices } from '../../../../shared/choices';
+import { ChoicesDouble, accountChoice, provideChoices } from '../../../../../testing/choices';
 
 /**
  * Nothing could create a bank account, and every settlement route depends on one. The assertions
- * that matter: only accounts that can take a movement are offered, and the two fields the server
- * refuses to change are not offered for change either.
+ * that matter: the ledger account is asked for among the money ones in the account's currency, and
+ * the two fields the server refuses to change are not offered for change either.
  */
 describe('BankAccountFormPage', () => {
   let fixture: ComponentFixture<BankAccountFormPage>;
@@ -20,64 +22,19 @@ describe('BankAccountFormPage', () => {
 
   const API = environment.apiUrl;
 
-  const accounts = [
-    {
-      id: 'gl1',
-      code: '1102',
-      name: { es: 'Banco', en: 'Bank' },
-      type: 'ASSET',
-      isPostable: true,
-      isActive: true,
-      systemRole: 'BANK',
-    },
-    {
-      id: 'gl2',
-      code: '11',
-      name: { es: 'Activo corriente', en: 'Current assets' },
-      type: 'ASSET',
-      isPostable: false,
-      isActive: true,
-    },
-    {
-      // Postable, active, an asset — and not money. The picker offered it, so a bank account
-      // could be mapped onto what customers owe us, after which every deposit would have debited
-      // Accounts Receivable.
-      id: 'gl3',
-      code: '1120',
-      name: { es: 'Cuentas por cobrar', en: 'Accounts receivable' },
-      type: 'ASSET',
-      isPostable: true,
-      isActive: true,
-      systemRole: 'ACCOUNTS_RECEIVABLE',
-    },
-    {
-      // A dollar bank account's ledger account: locked to dollars, it takes no other currency.
-      id: 'gl5',
-      code: '1103',
-      name: { es: 'Banco en dólares', en: 'Bank in dollars' },
-      type: 'ASSET',
-      isPostable: true,
-      isActive: true,
-      systemRole: 'BANK',
-      currency: 'USD',
-    },
-    {
-      // Postable and active, but an expense: a bank account is not an expense account.
-      id: 'gl4',
-      code: '5101',
-      name: { es: 'Gastos', en: 'Expenses' },
-      type: 'EXPENSE',
-      isPostable: true,
-      isActive: true,
-    },
-  ];
+  const bank = accountChoice('gl1', { code: '1102', name: { es: 'Banco' }, type: 'ASSET' });
+  /** Kept in dollars, it takes no other currency. */
+  const dollars = accountChoice('gl5', { code: '1103', name: { es: 'Banco en dólares' }, type: 'ASSET', currency: 'USD' });
+  const opening = accountChoice('eq1', { code: '3901', name: { es: 'Apertura' }, type: 'EQUITY' });
+  let choices: ChoicesDouble;
 
   const banks = [
     { id: 'bank-1', name: 'Banco Popular Dominicano', swiftBic: 'BPDODOSX', countryCode: 'DO', localCode: null, isActive: true },
     { id: 'bank-2', name: 'Banco Cerrado', swiftBic: null, countryCode: 'DO', localCode: null, isActive: false },
   ];
 
-  const build = async (id: string | null) => {
+  const build = async (id: string | null, accounts = [bank, dollars]) => {
+    choices = new ChoicesDouble({ accounts });
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [BankAccountFormPage],
@@ -86,6 +43,7 @@ describe('BankAccountFormPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideChoices(choices),
         {
           provide: NotificationService,
           useValue: { showSuccess: jest.fn(), showError: jest.fn(), showHttpError: jest.fn() },
@@ -102,7 +60,6 @@ describe('BankAccountFormPage', () => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
 
-    httpMock.expectOne((c) => c.url === `${API}/chart-of-accounts`).flush(accounts);
     httpMock.expectOne((c) => c.url === `${API}/currencies`).flush([{ code: 'DOP' }, { code: 'USD' }]);
     httpMock.expectOne((c) => c.url === `${API}/treasury/banks`).flush(banks);
     // The new-account form starts in the tenant's base currency, which the cash position states.
@@ -127,30 +84,52 @@ describe('BankAccountFormPage', () => {
     httpMock.verify();
   });
 
-  it('offers only accounts that can take a movement', async () => {
-    await build(null);
-    fixture.detectChanges();
+  const lastAsked = () => choices.asked[choices.asked.length - 1];
+  const pickerOf = (field: 'ledgerAccounts' | 'counterpartAccounts') =>
+    (component as unknown as Record<string, RecordChoices<AccountChoice>>)[field];
 
-    // A summary account cannot be posted to; the server refuses it, so it is never offered. Nor
-    // is a postable account that is not money: a bank account's ledger account is cash or bank.
-    expect(component.postableAccounts().map((a) => a.id)).toEqual(['gl1']);
+  it('asks for the money accounts that take its currency, and for equity as the opening’s other side', async () => {
+    await build(null);
+    expect(component.form.get('currencyCode')?.value).toBe('DOP');
+    pickerOf('ledgerAccounts').page('ban', 50).subscribe();
+    expect(lastAsked()).toMatchObject({ purpose: 'money', narrowed: { currency: 'DOP' }, asked: { search: 'ban' } });
+
+    component.form.get('currencyCode')?.setValue('USD');
+    pickerOf('ledgerAccounts').page('', 50).subscribe();
+    expect(lastAsked()).toMatchObject({ purpose: 'money', narrowed: { currency: 'USD' } });
+
+    pickerOf('counterpartAccounts').page('', 50).subscribe();
+    expect(lastAsked()).toMatchObject({ purpose: 'posting', narrowed: { types: ['EQUITY'] } });
     httpMock.verify();
   });
 
-  it('offers only the ledger accounts that can carry the bank account’s currency', async () => {
+  it('drops the ledger account chosen when the currency changes to one it does not take', async () => {
     await build(null);
-    // The books' currency by default: the account locked to dollars does not fit a peso account.
-    expect(component.form.get('currencyCode')?.value).toBe('DOP');
-    expect(component.postableAccounts().map((a) => a.id)).toEqual(['gl1']);
-
+    pickerOf('ledgerAccounts').learn([bank, dollars]);
     component.form.get('currencyCode')?.setValue('USD');
-    expect(component.postableAccounts().map((a) => a.id)).toEqual(['gl1', 'gl5']);
-
-    // Chosen, and then the currency changes: a ledger account that no longer fits is cleared,
-    // not sent to be refused.
     component.form.get('glAccountId')?.setValue('gl5');
     component.form.get('currencyCode')?.setValue('DOP');
     expect(component.form.get('glAccountId')?.value).toBe('');
+
+    // One that takes any currency stays.
+    component.form.get('glAccountId')?.setValue('gl1');
+    component.form.get('currencyCode')?.setValue('USD');
+    expect(component.form.get('glAccountId')?.value).toBe('gl1');
+    httpMock.verify();
+  });
+
+  it('chooses the ledger account when only one serves, and none when there is something to choose', async () => {
+    await build(null, [bank]);
+    expect(component.form.get('glAccountId')?.value).toBe('gl1');
+    await build(null);
+    expect(component.form.get('glAccountId')?.value).toBe('');
+  });
+
+  it('proposes the chart’s opening-balance equity once a balance is declared', async () => {
+    await build(null, [opening]);
+    component.form.get('openingBalance')?.setValue(1_000);
+    expect(choices.asked.map(({ narrowed }) => narrowed.role)).toContain('OPENING_BALANCE_EQUITY');
+    expect(component.form.get('openingBalanceAccountId')?.value).toBe('eq1');
     httpMock.verify();
   });
 

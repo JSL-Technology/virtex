@@ -8,7 +8,7 @@ import {
 } from '../../chart-of-accounts/enums/account-enums';
 import { AccountTemplateDto } from '../entities/coa-template.entity';
 import { SUPPORTED_LANGUAGES, type LanguageCode } from '@virtex/shared/types';
-import { BooksLanguage, PayrollAccountNames, marketFor, splitCoaCode } from '../../markets';
+import { PayrollAccountNames, marketFor, splitCoaCode } from '../../markets';
 
 /**
  * The chart of accounts a new tenant starts with — the same engine for every market.
@@ -64,7 +64,7 @@ interface Leaf {
 }
 
 /** Payroll account names where the market names no institution of its own. */
-const NEUTRAL_PAYROLL: Readonly<Record<BooksLanguage, PayrollAccountNames>> = {
+const NEUTRAL_PAYROLL: Readonly<Record<LanguageCode, PayrollAccountNames>> = {
   es: {
     pension: 'Aportes de Pensión por Pagar',
     health: 'Aportes de Salud por Pagar',
@@ -129,6 +129,7 @@ const ES = {
   expenses: 'Gastos',
   cogs: 'Costo de Ventas',
   inventoryAdjustment: 'Ajustes de Inventario',
+  cashOverShort: 'Faltantes y Sobrantes de Caja',
   giveaway: 'Obsequios y Muestras Entregados',
   salaries: 'Sueldos y Salarios',
   rent: 'Alquileres',
@@ -184,6 +185,7 @@ const PT: typeof ES = {
   expenses: 'Despesas',
   cogs: 'Custo das Mercadorias Vendidas',
   inventoryAdjustment: 'Ajustes de Estoque',
+  cashOverShort: 'Quebras de Caixa',
   giveaway: 'Brindes e Amostras Entregues',
   salaries: 'Salários e Ordenados',
   rent: 'Aluguéis',
@@ -239,6 +241,7 @@ const EN: typeof ES = {
   expenses: 'Expenses',
   cogs: 'Cost of Goods Sold',
   inventoryAdjustment: 'Inventory Adjustments',
+  cashOverShort: 'Cash Over and Short',
   giveaway: 'Gifts and Samples Given Away',
   salaries: 'Salaries and Wages',
   rent: 'Rent Expense',
@@ -255,13 +258,13 @@ const EN: typeof ES = {
 };
 
 
-const LABELS: Readonly<Record<BooksLanguage, typeof ES>> = { es: ES, pt: PT, en: EN };
+const LABELS: Readonly<Record<LanguageCode, typeof ES>> = { es: ES, pt: PT, en: EN };
 
 /**
  * The language the market's books are kept in. A market the product is not sold in has no books
  * language; the plan is then written in the product's default language, Spanish.
  */
-function booksLanguageOf(countryCode: string): BooksLanguage {
+function booksLanguageOf(countryCode: string): LanguageCode {
   return marketFor(countryCode).profile?.booksLanguage ?? 'es';
 }
 
@@ -332,8 +335,8 @@ function leaf(
 function withRestatementAccounts(
   code: string,
   accounts: AccountTemplateDto[],
-  language: BooksLanguage,
-  booksLanguage: BooksLanguage,
+  language: LanguageCode,
+  booksLanguage: LanguageCode,
 ): AccountTemplateDto[] {
   const declared = marketFor(code).accounting.inflationAccounting?.restatementAccounts ?? [];
   if (declared.length === 0) return accounts;
@@ -409,13 +412,13 @@ function addTranslations(plan: AccountTemplateDto[], translated: AccountTemplate
  * institutions, its excise, its service charge, its restatement accounts — are its books
  * language's; in any other, the neutral name of what the account is.
  */
-function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLanguage): AccountTemplateDto[] {
+function planIn(code: string, language: LanguageCode, booksLanguage: LanguageCode): AccountTemplateDto[] {
   const market = marketFor(code);
   const own = language === booksLanguage;
   const t = LABELS[language];
   const tax = market.taxes.principalTaxName;
 
-  const TAX_ACCOUNTS: Readonly<Record<BooksLanguage, { receivable: string; payable: string; withheldByCustomers: string; withheldFromVendors: string }>> = {
+  const TAX_ACCOUNTS: Readonly<Record<LanguageCode, { receivable: string; payable: string; withheldByCustomers: string; withheldFromVendors: string }>> = {
     en: {
       receivable: `${tax} Receivable`,
       payable: `${tax} Payable`,
@@ -530,6 +533,9 @@ function planIn(code: string, language: BooksLanguage, booksLanguage: BooksLangu
       // Shrinkage, breakage and count corrections. Deliberately not 5100: a loss is not a cost of
       // what was sold, and an inventory figure that moves with no counterpart is not a figure.
       leaf(code, { code: '5150', name: t.inventoryAdjustment, role: AccountRole.INVENTORY_ADJUSTMENT }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
+      // A till counted over or short when its shift is cashed up (INV-03): neither a sale nor a cost
+      // of one, and both directions in one account, as they net over a period.
+      leaf(code, { code: '5160', name: t.cashOverShort, role: AccountRole.CASH_OVER_SHORT }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5200', name: t.salaries, role: AccountRole.SALARY_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5250', name: payroll.employerContributions, role: AccountRole.EMPLOYER_CONTRIBUTIONS_EXPENSE }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
       leaf(code, { code: '5300', name: t.rent }, AccountType.EXPENSE, AccountCategory.OPERATING_EXPENSE, D),
