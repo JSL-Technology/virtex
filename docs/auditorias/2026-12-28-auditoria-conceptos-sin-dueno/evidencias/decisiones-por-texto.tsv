@@ -1,0 +1,22 @@
+libs/shared/ecf/src/lib/ecf-builder.ts:543	SchemaChild.name	Comprador	c.name === 'Comprador'
+libs/shared/ecf/src/lib/ecf-builder.ts:656	SchemaChild.name	Retencion	c.name === 'Retencion'
+libs/shared/ecf/src/lib/ecf-builder.ts:891	SchemaChild.name	TipoIngresos	child.name === 'TipoIngresos'
+apps/backend/api/src/app/markets/do/returns/income-tax-ir2.ts:344	ReturnAccountRecord.name	/impuesto sobre la renta|\bisr\b|income tax/i	/impuesto sobre la renta|\bisr\b|income tax/i.test(account.name)
+apps/backend/api/src/app/roles/tenant-roles.provisioning.ts:24	Role.name	RoleEnum.ADMINISTRATOR	role.name === RoleEnum.ADMINISTRATOR
+apps/backend/api/src/app/common/uploads/content-detection.ts:303	CompoundEntry.name	WordDocument	entry.name === 'WordDocument'
+apps/backend/api/src/app/common/uploads/content-detection.ts:305	CompoundEntry.name	Workbook	entry.name === 'Workbook'
+apps/backend/api/src/app/common/uploads/content-detection.ts:305	CompoundEntry.name	Book	entry.name === 'Book'
+apps/backend/api/src/app/einvoicing/services/fiscal-submission.service.ts:680	SQL reason	reason" = 'migration.history_starts_here'	`SELECT 1 FROM "fiscal_submission_transitions" WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reas
+apps/backend/api/src/app/workflow-engine/workflow-approval.source.ts:38	{ name: string; label: string | null; type: string; value….name	/amount|total|monto|importe/i	/amount|total|monto|importe/i.test(fact.name)
+apps/backend/api/src/app/workflow-engine/workflow-approval.source.ts:39	{ name: string; label: string | null; type: string; value….name	/currency/i	/currency/i.test(fact.name)
+apps/backend/api/src/app/chart-of-accounts/account-jobs.processor.ts:52	Job<MergeAccountsJobData, any, string>.name	merge-accounts	job.name !== 'merge-accounts'
+apps/backend/api/src/app/auth/policies/is-organization-owner.policy.ts:79	{ name?: string | undefined; }.name	RoleEnum.ADMINISTRATOR	r?.name === RoleEnum.ADMINISTRATOR
+apps/backend/api/src/app/contracts/copilot/copilot-tools.contract.ts:174	CopilotTool.name	/^[a-z][a-z0-9_]{2,63}$/	/^[a-z][a-z0-9_]{2,63}$/.test(tool.name)
+apps/backend/api/src/app/documents/documents.service.ts:281	where.name	TEMPLATES_FOLDER_NAME = 'Plantillas'	name: TEMPLATES_FOLDER_NAME
+apps/core/client-web/src/app/features/workflow/designer/panels/variables-editor.component.ts:162	WorkflowVariable.name	/^dato\d+$/	/^dato\d+$/.test(current.name)
+apps/core/client-web/src/app/features/data-imports/data-imports.page.ts:154	File.name	/\.(csv|xlsx)$/i	/\.(csv|xlsx)$/i.test(file.name)
+apps/core/client-web/src/app/features/accounting/reconciliation/statement-import/statement-import.page.ts:146	DraftProblem.message	accounting.reconciliation.import.choose_statement_file	p.message !== 'accounting.reconciliation.import.choose_statement_file'
+apps/core/client-web/src/app/core/errors/suppress-benign-resize-observer.ts:27	ErrorEvent.message	BENIGN = /^ResizeObserver loop (limit exceeded|completed with undelivered notifications)/	BENIGN.test(event.message)
+libs/shared/ecf/src/lib/ecf-builder.ts:543	SchemaChild.name	Comprador	c.name === 'Comprador'
+libs/shared/ecf/src/lib/ecf-builder.ts:656	SchemaChild.name	Retencion	c.name === 'Retencion'
+libs/shared/ecf/src/lib/ecf-builder.ts:891	SchemaChild.name	TipoIngresos	child.name === 'TipoIngresos'

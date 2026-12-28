@@ -163,6 +163,10 @@ El orden de trabajo:
    comunes y el pedido de venta, después el núcleo de la API y la red, fase a fase. El padrón de contribuyentes
    ([ADR-0047](adr/0047-padron-de-contribuyentes-dgii.md)), del que depende la identidad de las empresas en
    la red, se trabaja aparte.
+6. Plataforma documental ([ADR-0048](adr/0048-plataforma-documental.md), propuesta el 2026-12-28). Sus
+   [etapas 1 a 5](../plataforma/plataforma-documental/02-cambios-y-justificacion.md#cómo-quedan-las-etapas) son
+   correcciones y van con las de las auditorías, antes que todo lo anterior. Las etapas 6 a 10 esperan a que se
+   acepte. API Platform y Business Network usan sus etapas 2 y 4.
 
 La fase 0 continúa detrás:
 - la venta de activos fijos por factura (FINB-16, AF-5d-2);

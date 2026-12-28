@@ -1,0 +1,1254 @@
+Califica esta propuesta del 1 al 10 y justifica por que:
+
+Propuesta de arquitectura empresarial para el sistema de plantillas de tu ERP
+
+Mi recomendación es construir un Document Management & Generation Platform, una plataforma centralizada de gestión y generación documental, integrada con todos los módulos del ERP.
+
+No diseñaría simplemente una pantalla para subir plantillas HTML y generar PDF. Diseñaría una infraestructura documental con capacidades similares a las de SAP, Oracle NetSuite y Odoo, pero con una arquitectura moderna, modular, multiempresa, segura y preparada para crecer.
+
+Y dado que indicas que el costo no es una limitación, no optimizaría esta solución para desarrollar lo mínimo posible. La optimizaría para:
+
+- Escalabilidad a largo plazo.
+
+- Seguridad empresarial.
+
+- Integridad documental.
+
+- Flexibilidad de personalización.
+
+- Multiempresa y multitenancy.
+
+- Trazabilidad y auditoría.
+
+- Rendimiento y disponibilidad.
+
+- Compatibilidad con múltiples formatos.
+
+- Integración con todos los módulos presentes y futuros del ERP.
+
+- Facilidad de mantenimiento y evolución.
+
+Mi propuesta es que esta plataforma sea un subsistema transversal del ERP, no una funcionalidad aislada de Ventas o del repositorio de archivos.
+
+1. Arquitectura funcional: separación de responsabilidades
+
+Primero establecería seis dominios funcionales independientes.
+
+Enterprise Document Platform
+
+Plataforma documental centralizada del ERP
+
+1. Document Management
+
+Gestión de archivos y documentos empresariales.
+
+Contratos, soportes, archivos adjuntos, documentos recibidos.
+
+2. Template Management
+
+Administración de plantillas y versiones.
+
+Diseños, formatos, variables, componentes y publicación.
+
+3. Output Management
+
+Determinación de formatos y distribución.
+
+Reglas, asignaciones, impresión, correo y canales.
+
+4. Document Generation
+
+Generación y procesamiento.
+
+HTML, PDF, DOCX, XLSX y procesamiento masivo.
+
+5. Document Archive
+
+Archivo, conservación e integridad.
+
+Documentos emitidos, versiones históricas y retención.
+
+6. Governance & Security
+
+Seguridad, permisos, auditoría y cumplimiento.
+
+Políticas, segregación, validaciones y trazabilidad.
+
+La distinción fundamental es que estos dominios comparten infraestructura, pero no comparten indiscriminadamente sus responsabilidades.
+
+Por ejemplo, una plantilla publicada y una factura generada son dos recursos diferentes, aunque ambos tengan un archivo físico almacenado.
+
+2. Ubicación de los módulos en la interfaz
+
+Mantendría la organización que ya tienes, pero ampliaría la arquitectura de navegación.
+
+Esta sería mi propuesta:
+
+Estructura del ERP
+
+MI TRABAJO
+
+- Inicio
+
+- Aprobaciones
+
+- Mis tareas
+
+DOCUMENTOS
+
+- Todos los documentos
+
+- Documentos generados
+
+- Documentos compartidos
+
+- Archivo histórico
+
+CONFIGURACIÓN
+
+Gestión de plantillas
+
+Diseños, versiones, pruebas y publicación
+
+- Reglas de salida documental
+
+- Configuración de impresión
+
+- Componentes corporativos
+
+- Políticas de conservación
+
+- Configuración de documentos
+
+- Flujos de trabajo
+
+- Ejecuciones
+
+Hay una decisión de diseño importante: no pondría todo dentro de una pantalla gigante de «Plantillas».
+
+Tendría una sección central de gestión, con subsecciones específicas, pero sin convertir cada característica interna en un elemento innecesario del menú lateral.
+
+3. Gestión de plantillas: funcionalidad completa
+
+Este sería uno de los módulos principales.
+
+3.1 Catálogo de plantillas
+
+Templi — The AI-native connector for the advice workflow · Templi
+
+La pantalla principal debería tener:
+
+- Buscador.
+
+- Filtros por módulo.
+
+- Filtros por tipo de documento.
+
+- Filtros por estado.
+
+- Filtros por empresa.
+
+- Ordenamiento.
+
+- Paginación.
+
+- Acciones masivas autorizadas.
+
+La tabla tendría esta estructura:
+
+Plantilla	Módulo	Versión	Estado
+
+Factura corporativa	Ventas	3	Publicada
+Factura internacional	Ventas	2	Publicada
+Cotización estándar	Ventas	1	Publicada
+Orden de compra	Compras	4	Publicada
+Recibo de pago	Tesorería	2	Borrador
+
+
+Acciones:
+
+- Ver.
+
+- Editar borrador.
+
+- Duplicar.
+
+- Probar.
+
+- Publicar.
+
+- Consultar historial.
+
+- Archivar.
+
+No permitiría editar directamente una versión publicada.
+
+3.2 Creación de plantillas
+
+Ofrecería tres maneras de crear una plantilla:
+
+Invoice V1 - Free Bootstrap 5 HTML Invoice Template
+
+Desde una plantilla prediseñada
+
+Recomendado
+
+El usuario selecciona un diseño proporcionado por el ERP y lo personaliza.
+
+Для чого вивчати HTML — та як починати цей шлях | DOU
+
+Desde cero El usuario avanzado construye un diseño utilizando HTML/CSS y el catálogo de variables permitido.
+
+How to Make an Invoice in Word: From a Professional Template | Envato Tuts+
+
+Importar una plantilla Permite incorporar formatos compatibles, por ejemplo DOCX, sujeto a validación y conversión o procesamiento por su motor correspondiente.
+
+La creación debería ser un asistente por etapas:
+
+- Información general.
+
+- Tipo de documento.
+
+- Selección del motor y formato.
+
+- Diseño y variables.
+
+- Configuración de impresión.
+
+- Prueba y validación.
+
+- Publicación.
+
+3.3 Editor visual
+
+Esta es una inversión que considero importante si quieres competir con ERPs consolidados.
+
+Generate invoices with Baserow and Documint automatically
+
+TemplateTo PDF Generation API - A Powerful Document Generation API
+
+Getting Started with Rynko in 5 Minutes
+
+14.20. Style and Shape MSP Invoice Layouts: Branding, Line-Item Tables, Totals, and Transforms - Nine Minds Documentation
+
+pdf noodle - Automate PDF Generation with Ease
+
+
+
+F1309 - Crear mi propio diseño o modelo de factura
+
+单据设计管理 - ZQ Platform
+
+ProTip: How to Add Fields to Your Form Templates - GoFormz
+
+Warenwirtschaft Amicron Faktura - Das ERP für Ihr Business
+
+Print-ready Invoice Template App - Akaunting - Worksheets Library
+
+Documint Software Reviews, Demo & Pricing - 2026
+
+Customize Toolbar Button Visibility in Bold Reports
+
+Logiciel de facturation - Flexina : le logiciel de facturation électronique Peppol pour le Luxembourg
+
+Ofrecería dos modos:
+
+Modo visual
+
+Para usuarios administrativos:
+
+- Arrastrar logo.
+
+- Insertar datos de la empresa.
+
+- Insertar datos del cliente.
+
+- Agregar tabla de productos.
+
+- Insertar subtotal e impuestos.
+
+- Cambiar tipografías.
+
+- Cambiar colores.
+
+- Ajustar márgenes.
+
+- Configurar encabezados y pies de página.
+
+Modo avanzado
+
+Para desarrolladores y diseñadores:
+
+- HTML.
+
+- CSS.
+
+- Variables.
+
+- Condiciones.
+
+- Iteraciones.
+
+- Componentes reutilizables.
+
+- Configuración de páginas.
+
+Ambos modos deben utilizar la misma representación interna de la plantilla, siempre que el editor visual pueda expresar esas características.
+
+No permitiría que el modo visual sobrescriba código avanzado que no sabe interpretar.
+
+4. Motor de plantillas: arquitectura técnica
+
+Aquí está el núcleo de la propuesta.
+
+No desarrollaría un lenguaje de plantillas propio desde cero. Utilizaría tecnologías existentes, pero construiría una capa de abstracción propia para que puedas cambiar el motor en el futuro.
+
+4.1 Arquitectura del motor
+
+Business Context Provider
+
+Obtiene datos autorizados de la transacción
+
+Template Resolver
+
+Selecciona plantilla y versión según las reglas
+
+Template Compiler
+
+Valida variables, estructura y dependencias
+
+Rendering Adapter
+
+HTML
+
+DOCX
+
+XLSX
+
+Output Renderer
+
+PDF, HTML, XLSX y otros resultados
+
+Immutable Document Storage
+
+Almacenamiento y registro histórico
+
+4.2 Tecnologías recomendadas
+
+Componente	Elección propuesta
+
+Motor de variables	Nunjucks o Handlebars con configuración restrictiva
+HTML/CSS	Estándares web
+PDF	Chromium aislado mediante Playwright
+DOCX	Docxtemplater o motor equivalente
+XLSX	ExcelJS o motor equivalente
+Editor visual	Editor basado en bloques y componentes
+Metadatos	PostgreSQL
+Archivos	Amazon S3 o almacenamiento S3 compatible
+Colas	RabbitMQ o Kafka, según volumen y necesidades
+Caché	Redis
+Observabilidad	OpenTelemetry
+
+
+Estas son elecciones de arquitectura, no requisitos universales. Particularmente, evaluaría el motor DOCX y XLSX mediante pruebas de compatibilidad antes de comprometer el formato de las plantillas.
+
+4.3 Una decisión de seguridad innegociable
+
+Las plantillas no deben poder ejecutar código arbitrario en el servidor.
+
+No expondría objetos completos del ERP al motor.
+
+En lugar de esto, utilizaría un contexto de datos explícito:
+
+{  
+  "document": {  
+    "number": "F-000125",  
+    "date": "2026-12-07",  
+    "currency": "DOP"  
+  },  
+  "customer": {  
+    "name": "Empresa de ejemplo",  
+    "tax_id": "101000000"  
+  },  
+  "items": [],  
+  "totals": {  
+    "subtotal": 10000,  
+    "tax": 1800,  
+    "total": 11800  
+  },  
+  "company": {  
+    "name": "Empresa emisora"  
+  }  
+}
+
+El motor recibe exclusivamente los campos que necesita.
+
+Esto previene que una plantilla pueda acceder a contraseñas, sesiones, información de otros clientes o funciones internas del ERP.
+
+Además, aplicaría:
+
+- Sandbox de renderizado.
+
+- Restricciones de red saliente.
+
+- Bloqueo de acceso al sistema de archivos.
+
+- Límites de CPU y memoria.
+
+- Tiempo máximo de ejecución.
+
+- Límites de tamaño de salida.
+
+- Restricciones de recursos externos.
+
+- Validación y sanitización de HTML.
+
+- Control de dependencias y recursos gráficos.
+
+Para la generación de PDF utilizaría procesos aislados, con contextos de ejecución independientes y sin credenciales de producción. La documentación de Playwright explica los contextos aislados y sus límites de aislamiento, pero eso por sí solo no constituye un sandbox de seguridad completo. Playwright +1
+
+5. Modelo de datos empresarial
+
+No utilizaría una sola tabla de archivos con una columna is_template.
+
+Diseñaría un modelo relacional que permita administrar archivos, plantillas, versiones, asignaciones, trabajos de generación y documentos finales independientemente.
+
+5.1 Entidades principales
+
+erDiagram  
+    TENANTS ||--o{ FILES : owns  
+    TENANTS ||--o{ TEMPLATES : owns  
+    TEMPLATES ||--o{ TEMPLATE_VERSIONS : has  
+    FILES ||--o{ TEMPLATE_VERSIONS : source  
+    TEMPLATE_VERSIONS ||--o{ TEMPLATE_PUBLICATIONS : publishes  
+    TEMPLATES ||--o{ TEMPLATE_ASSIGNMENTS : assigned  
+    TEMPLATE_VERSIONS ||--o{ TEMPLATE_ASSIGNMENTS : uses  
+    TEMPLATE_ASSIGNMENTS ||--o{ GENERATION_JOBS : resolves  
+    GENERATION_JOBS ||--o| GENERATED_DOCUMENTS : produces  
+    FILES ||--o{ GENERATED_DOCUMENTS : stores  
+  
+    TENANTS {  
+        uuid id PK  
+        string name  
+    }  
+  
+    FILES {  
+        uuid id PK  
+        uuid tenant_id FK  
+        string storage_key  
+        string mime_type  
+        string checksum  
+        string scan_status  
+        bigint size  
+    }  
+  
+    TEMPLATES {  
+        uuid id PK  
+        uuid tenant_id FK  
+        string code  
+        string name  
+        string document_type  
+        string status  
+    }  
+  
+    TEMPLATE_VERSIONS {  
+        uuid id PK  
+        uuid template_id FK  
+        uuid file_id FK  
+        int version_number  
+        string engine  
+        string status  
+        string checksum  
+    }  
+  
+    TEMPLATE_PUBLICATIONS {  
+        uuid id PK  
+        uuid version_id FK  
+        datetime published_at  
+        uuid published_by  
+    }  
+  
+    TEMPLATE_ASSIGNMENTS {  
+        uuid id PK  
+        uuid template_id FK  
+        uuid version_id FK  
+        uuid company_id  
+        string document_type  
+        int priority  
+    }  
+  
+    GENERATION_JOBS {  
+        uuid id PK  
+        uuid assignment_id FK  
+        string status  
+        string correlation_id  
+        datetime created_at  
+    }  
+  
+    GENERATED_DOCUMENTS {  
+        uuid id PK  
+        uuid file_id FK  
+        uuid generation_job_id FK  
+        uuid template_version_id FK  
+        string source_type  
+        uuid source_id  
+        string checksum  
+    }
+
+Es una base inicial. Añadiría otras entidades especializadas según las funcionalidades.
+
+5.2 Entidades complementarias
+
+Entidad	Responsabilidad
+
+template_components	Encabezados, pies, bloques y componentes reutilizables
+template_variables	Catálogo de variables permitidas
+template_test_cases	Casos de prueba de cada plantilla
+template_assignments	Reglas de selección
+output_channels	Impresión, correo, descarga, etc.
+output_rules	Condiciones de distribución
+generation_jobs	Trabajos de generación
+generated_documents	Documentos finales
+document_retention_policies	Conservación y vencimiento
+document_access_logs	Acceso a documentos
+document_audit_events	Historial de cambios y operaciones
+
+
+Restricciones que implementaría
+
+- Un código de plantilla único por tenant y ámbito correspondiente.
+
+- Una sola versión publicada como versión activa por cada contexto de publicación.
+
+- Versiones publicadas inmutables.
+
+- Asignaciones con integridad referencial.
+
+- Restricciones para impedir dos plantillas predeterminadas en el mismo contexto.
+
+- Claves foráneas para relacionar archivos y versiones.
+
+- Índices por tenant, empresa, módulo, tipo de documento y estado.
+
+- Políticas de aislamiento multiempresa.
+
+Si utilizas PostgreSQL, estudiaría Row-Level Security como defensa adicional para el aislamiento entre tenants. No la utilizaría como sustituto de la autorización de aplicación: ambas capas deben coincidir.
+
+6. Versionado, publicación y control de calidad
+
+Esta funcionalidad debe ser de primera clase.
+
+No basta con guardar version = 2.
+
+Cada versión debería representar un artefacto inmutable, reproducible y verificable.
+
+Ciclo de vida
+
+- Draft
+
+  La versión está siendo desarrollada y todavía no puede utilizarse en producción.
+
+- Validation
+
+  Se verifican estructura, variables, dependencias, formatos y permisos.
+
+- Testing
+
+  Se ejecutan pruebas con datos de referencia, distintos escenarios y formatos de página.
+
+- Approval
+
+  Si la organización exige aprobación, una persona autorizada revisa el resultado.
+
+- Published
+
+  Se crea una publicación inmutable y se permite utilizar la versión.
+
+- Superseded / Archived
+
+  Se conserva el historial. Ya no se asigna a documentos nuevos, salvo una operación de recuperación autorizada.
+
+Pruebas automatizadas
+
+Implementaría un sistema de pruebas para las plantillas.
+
+Por ejemplo, una factura debería probarse con:
+
+Escenario	Qué verificar
+
+Factura normal	Diseño correcto
+Nombre largo	No desbordamiento
+Muchos productos	Paginación
+Descuento	Totales
+Impuestos	Presentación correcta
+Moneda extranjera	Formato monetario
+Sin dirección	Campos opcionales
+Varias páginas	Encabezados y pies
+Caracteres especiales	Codificación
+Diferentes idiomas	Traducciones
+
+
+También incorporaría comparación visual de PDF mediante pruebas de regresión.
+
+Una actualización del logo o de un componente no debería romper silenciosamente el resto de las plantillas.
+
+Manifiesto de versión
+
+Cada publicación debería conservar un manifiesto como este:
+
+{  
+  "template_id": "uuid",  
+  "version": 3,  
+  "engine": "html-pdf",  
+  "engine_version": "1.0",  
+  "source_checksum": "sha256:...",  
+  "components": [  
+    {  
+      "id": "corporate-header",  
+      "version": 2  
+    }  
+  ],  
+  "published_at": "2026-12-07T20:00:00Z",  
+  "published_by": "user-id"  
+}
+
+También registraría las versiones de fuentes tipográficas, recursos gráficos y dependencias que puedan afectar la reproducción del documento.
+
+Objetivo: poder demostrar con qué plantilla, versión y datos se generó un documento determinado.
+
+7. Output Management: el sistema inteligente de asignación
+
+Esta sería una de las características más competitivas de tu ERP.
+
+No haría que el usuario tenga que seleccionar manualmente una plantilla cada vez que genera una factura.
+
+Crearía un motor de reglas de determinación.
+
+Ejemplo de reglas
+
+Reglas de salida documental
+
+Regla 1 — Facturación nacional
+
+SI
+
+- Tipo: Factura de venta
+
+- País: República Dominicana
+
+- Empresa: Empresa A
+
+ENTONCES
+
+Factura nacional
+
+Regla 2 — Exportaciones
+
+SI
+
+- Tipo: Factura de venta
+
+- Cliente internacional
+
+ENTONCES
+
+Factura internacional
+
+Regla 3 — Preferencia empresarial
+
+SI
+
+- Empresa B
+
+- Tipo: Factura de venta
+
+ENTONCES
+
+Factura corporativa B
+
+El motor debe resolver conflictos mediante una política explícita de prioridad y especificidad.
+
+Por ejemplo:
+
+- Asignación específica de empresa + sucursal + tipo de documento.
+
+- Asignación específica de empresa + tipo de documento.
+
+- Asignación general del tenant + tipo de documento.
+
+- Plantilla estándar del ERP.
+
+No permitiría reglas ambiguas. Si dos reglas de igual prioridad coinciden y no existe una resolución determinista, la configuración debe considerarse inválida.
+
+También permitiría configurar canales
+
+Una misma factura podría tener distintas salidas:
+
+Canal	Resultado
+
+Impresión	PDF A4
+Correo electrónico	PDF + email
+Descarga	PDF
+Archivo histórico	PDF inmutable
+Integración fiscal	Documento electrónico fiscal independiente
+
+
+Esto se inspira en el enfoque de Output Management de SAP, pero lo implementaría de manera desacoplada de la generación visual.
+
+8. Seguridad empresarial
+
+No trataría la seguridad como una funcionalidad secundaria.
+
+El sistema va a procesar facturas, contratos, información fiscal, datos personales y documentos confidenciales.
+
+Implementaría controles en seis niveles.
+
+8.1 Aislamiento multiempresa
+
+Cada recurso debe pertenecer a un tenant y, cuando corresponda, a una empresa.
+
+No confiaría únicamente en el identificador enviado por el frontend.
+
+El backend debe obtener el tenant desde el contexto de autenticación y verificar cada relación.
+
+También utilizaría:
+
+- RBAC para roles.
+
+- ABAC para políticas contextuales.
+
+- Segregación de funciones.
+
+- Permisos por empresa y sucursal.
+
+- Permisos específicos de publicación.
+
+- Acceso temporal y auditado para soporte técnico.
+
+8.2 Seguridad de archivos
+
+El error que aparece en tus capturas demuestra por qué necesitas un proceso formal de análisis de archivos.
+
+Implementaría este flujo:
+
+Recepción del archivo
+
+Validación de extensión, MIME, firma y tamaño
+
+Cuarentena
+
+Antivirus + análisis de contenido
+
+Validado
+
+Puede continuar
+
+Rechazado
+
+Permanece aislado
+
+Además, un error del antivirus debe producir scan_failed, nunca clean.
+
+Aplicaría la guía de OWASP para validar contenido real, utilizar listas permitidas, cambiar los nombres internos, almacenar fuera del directorio público y analizar archivos antes de utilizarlos. OWASP Cheat Sheet Series +2
+
+8.3 Almacenamiento inmutable
+
+Utilizaría almacenamiento de objetos con:
+
+- Versionado.
+
+- Cifrado en reposo.
+
+- TLS en tránsito.
+
+- Políticas de acceso privado.
+
+- URLs firmadas de corta duración.
+
+- Replicación.
+
+- Backups.
+
+- Retención configurable.
+
+- Object Lock cuando corresponda.
+
+Amazon S3 Object Lock proporciona protección WORM (Write Once, Read Many), con retención y legal holds. Es una opción especialmente interesante para documentos que deben conservarse sin alteraciones. Amazon Simple Storage Service +3
+
+No aplicaría Object Lock indiscriminadamente a todos los archivos: las políticas de conservación deben responder a los requisitos legales y operativos de cada tipo documental.
+
+8.4 Auditoría
+
+Registraría:
+
+- Quién creó una plantilla.
+
+- Quién la modificó.
+
+- Quién la publicó.
+
+- Quién cambió una asignación.
+
+- Quién generó un documento.
+
+- Quién descargó un documento.
+
+- Quién accedió a un archivo confidencial.
+
+- Quién intentó una operación no autorizada.
+
+Los registros deberían ser centralizados, protegidos contra alteración, con acceso restringido y correlación entre operaciones.
+
+OWASP recomienda registros de seguridad consistentes, protección de su integridad y supervisión centralizada. OWASP Cheat Sheet Series +1
+
+8.5 Cifrado y gestión de claves
+
+Implementaría:
+
+- TLS moderno en todas las comunicaciones.
+
+- Cifrado en reposo.
+
+- KMS/HSM para claves.
+
+- Rotación de claves.
+
+- Separación de claves por entorno y, según el riesgo, por tenant.
+
+- Procedimientos de recuperación.
+
+- Auditoría de operaciones criptográficas.
+
+8.6 Seguridad del motor
+
+El motor de plantillas necesita un modelo de amenazas propio.
+
+Un usuario malicioso podría intentar:
+
+- Acceder a archivos internos mediante referencias externas.
+
+- Hacer SSRF desde el navegador de renderizado.
+
+- Explotar el parser de DOCX o XML.
+
+- Ejecutar JavaScript.
+
+- Provocar consumo excesivo de CPU.
+
+- Crear documentos gigantes.
+
+- Exfiltrar información entre tenants.
+
+Por eso separaría el servicio de renderizado de la aplicación principal, con permisos mínimos y sin acceso directo a la base de datos de producción.
+
+9. Arquitectura de infraestructura y escalabilidad
+
+Aunque el sistema tenga seis dominios, no comenzaría necesariamente con seis microservicios.
+
+Mi recomendación sería una arquitectura modular, con límites de dominio claros y capacidad de extraer servicios independientemente cuando exista una necesidad real.
+
+Esto evita la complejidad operacional prematura sin sacrificar escalabilidad.
+
+Arquitectura de despliegue
+
+Infraestructura propuesta
+
+ERP Frontend + API Gateway
+
+Autenticación · Autorización · Rate limiting
+
+ERP Application Layer
+
+Módulos de negocio y dominios documentales
+
+Document API
+
+Archivos y metadatos
+
+Template API
+
+Versiones y reglas
+
+Message Broker
+
+Colas de trabajos y procesamiento asíncrono
+
+Render Workers
+
+HTML, PDF, DOCX, XLSX
+
+Scan Workers
+
+Antivirus y validación
+
+PostgreSQL
+
+Metadatos y relaciones
+
+Object Storage
+
+Archivos y documentos
+
+Observability & Security
+
+Logs · Metrics · Traces · Alerts · Audit
+
+¿Por qué procesamiento asíncrono?
+
+Generar un PDF sencillo puede tomar poco tiempo. Generar cientos de facturas con muchas páginas, imágenes, tablas y recursos puede ser costoso.
+
+No bloquearía la petición del usuario mientras se procesan documentos masivos.
+
+Utilizaría una cola:
+
+- El módulo de Ventas solicita la generación.
+
+- Se registra un trabajo.
+
+- Se publica un evento.
+
+- Un worker toma el trabajo.
+
+- Se genera el documento.
+
+- Se valida el resultado.
+
+- Se almacena.
+
+- Se actualiza el estado.
+
+- El ERP notifica al usuario.
+
+Estados del trabajo:
+
+queued → processing → completed / failed
+
+También incorporaría:
+
+- Reintentos con backoff exponencial.
+
+- Dead Letter Queue.
+
+- Idempotencia.
+
+- Límites de concurrencia.
+
+- Priorización de trabajos.
+
+- Cancelación.
+
+- Seguimiento de progreso.
+
+- Detección de trabajos atascados.
+
+Un fallo del servicio de renderizado no debería afectar la creación de facturas ni el funcionamiento general del ERP.
+
+Observabilidad
+
+Implementaría OpenTelemetry para correlacionar logs, métricas y trazas entre los módulos, colas y workers. OpenTelemetry +2
+
+Mediría, entre otros:
+
+Métrica	Objetivo
+
+Tiempo de generación	Detectar lentitud
+Tasa de errores	Identificar fallos
+Trabajos pendientes	Controlar acumulación
+Tiempo de espera en cola	Medir capacidad
+Fallos de antivirus	Detectar problemas de seguridad
+Consumo de CPU y memoria	Evitar saturación
+Tamaño de documentos	Controlar recursos
+Accesos rechazados	Detectar anomalías
+
+
+10. Integración con todos los módulos del ERP
+
+La plataforma documental no debería conocer internamente las reglas de cada módulo.
+
+Debe ofrecer contratos de integración estables.
+
+Por ejemplo:
+
+Módulo	Documentos
+
+Ventas	Facturas, cotizaciones, notas de crédito
+Compras	Órdenes de compra, solicitudes
+Contabilidad	Asientos, estados financieros
+Tesorería	Recibos, comprobantes de pago
+RR. HH.	Contratos, certificados, nóminas
+Inventario	Entradas, salidas, transferencias
+CRM	Propuestas, ofertas comerciales
+Fiscal	Representaciones de documentos tributarios
+
+
+Un módulo debería poder solicitar algo conceptualmente parecido a:
+
+POST /api/v1/document-generations
+
+{  
+  "document_type": "sales.invoice",  
+  "source": {  
+    "type": "invoice",  
+    "id": "invoice-uuid"  
+  },  
+  "output_format": "pdf",  
+  "delivery": {  
+    "channel": "archive"  
+  }  
+}
+
+El servicio resuelve la plantilla, obtiene los datos autorizados, genera el documento y devuelve un identificador del trabajo.
+
+No permitiría que Ventas construya manualmente HTML para generar sus facturas. Eso crearía múltiples implementaciones del mismo problema.
+
+La plataforma documental debe ser la única responsable del proceso de renderizado.
+
+11. Integridad y conservación de documentos emitidos
+
+Esta es una funcionalidad que considero obligatoria para un ERP serio.
+
+Supongamos:
+
+- El 7 de diciembre se emite una factura.
+
+- Se utiliza la plantilla versión 3.
+
+- El PDF queda almacenado.
+
+- El 15 de diciembre se publica la versión 4.
+
+Cuando el usuario consulte la factura anterior, el sistema debe recuperar el documento original.
+
+No debe regenerarlo con la versión 4.
+
+Conservaría:
+
+- Archivo final.
+
+- Hash SHA-256.
+
+- Plantilla utilizada.
+
+- Versión de plantilla.
+
+- Identificador de la transacción.
+
+- Fecha de generación.
+
+- Identificador del usuario o proceso.
+
+- Datos de generación o snapshot autorizado.
+
+- Motor y versión del renderizador.
+
+- Registro de auditoría.
+
+Para documentos fiscales o contractuales, también evaluaría firma electrónica, sellado de tiempo, retención legal y controles específicos de la jurisdicción.
+
+Un hash ayuda a detectar modificaciones, pero no demuestra por sí solo quién creó un documento ni cuándo. Para eso necesitas registros de procedencia y controles criptográficos adicionales.
+
+12. Requisitos de calidad y objetivos operativos
+
+Como estás buscando una solución competitiva, definiría objetivos de servicio desde el diseño.
+
+Estos serían objetivos iniciales propuestos, no garantías que se obtienen automáticamente por adoptar esta arquitectura:
+
+Indicador	Objetivo inicial
+
+Disponibilidad del servicio	99.95%
+Generación PDF sencilla	P95 inferior a 5 segundos
+Generación masiva	Procesamiento asíncrono
+Pérdida de documentos confirmados	RPO cercano a cero
+Recuperación ante desastre	RTO inferior a 1 hora
+Integridad de archivos	SHA-256
+Aislamiento entre tenants	Obligatorio
+Auditoría de operaciones sensibles	100%
+Versiones publicadas	Inmutables
+
+
+Establecería pruebas de carga, recuperación, aislamiento, penetración y regresión visual antes de considerar el sistema listo para producción.
+
+13. Plan de implementación
+
+No construiría todas las funcionalidades al mismo tiempo. Las desarrollaría con entregables y criterios de aceptación claros.
+
+Etapa	Entregable	Prioridad
+
+1	Arquitectura documental y almacenamiento	Crítica
+2	Gestión de plantillas y versiones	Crítica
+3	Motor HTML/CSS y PDF	Crítica
+4	Catálogo de variables	Crítica
+5	Asignación y reglas de salida	Alta
+6	Seguridad, auditoría y retención	Crítica
+7	Editor visual	Alta
+8	Procesamiento masivo	Alta
+9	DOCX y XLSX	Media
+10	Automatizaciones e integraciones avanzadas	Media
+
+
+Las etapas pueden desarrollarse parcialmente en paralelo, pero no publicaría plantillas para producción hasta tener resueltos los controles de seguridad, integridad y autorización.
+
+14. Decisiones tecnológicas que tomaría
+
+Esta sería mi selección de referencia para una implementación nueva:
+
+Stack tecnológico recomendado
+
+Homepage | DAO Systems Latino América
+
+PostgreSQL
+
+Base de datos transaccional y metadatos
+
+Principal
+
+S3 | mbedded.ninja
+
+Amazon S3
+
+Almacenamiento de objetos, versionado y retención
+
+Playwright Logo PNG Vector (SVG) Free Download
+
+Chromium + Playwright
+
+Renderizado HTML a PDF en workers aislados
+
+Best practices for running RabbitMQ in OpenStack
+
+RabbitMQ
+
+Procesamiento asíncrono y colas
+
+AI-Discovered Flaw: Redis Flaw (CVE-2025-62507) Allows Remote Code Execution via Stack Buffer Overflow
+
+Redis
+
+Caché, coordinación y límites de frecuencia
+
+Opentelemetry Logo PNG Vectors Free Download
+
+OpenTelemetry
+
+Observabilidad distribuida
+
+PaperMC/Velocity - k8s 中文文档
+
+Kubernetes
+
+Orquestación y escalado de workers cuando la escala lo justifique
+
+No introduciría Kubernetes, Kafka o microservicios por prestigio tecnológico. Los utilizaría cuando los requisitos de volumen, aislamiento, despliegue independiente o disponibilidad justifiquen su complejidad.
+
+15. Qué haría con tu implementación actual
+
+Volviendo a las dos capturas originales, estos son los cambios concretos que haría:
+
+Elemento actual	Decisión
+
+Repositorio de archivos	Conservar
+Subir archivo	Conservar y fortalecer seguridad
+Crear carpeta	Conservar
+Selector «No es plantilla»	Eliminar
+Columna Tipo	Mostrar tipo MIME o categoría documental
+Acciones de descarga	Conservar con autorización
+Edición de metadatos	Conservar
+Gestión de plantillas	Nuevo módulo
+Versiones de plantillas	Nueva funcionalidad
+Documentos generados	Nueva sección
+Antivirus	Mantener y mejorar
+
+
+La interfaz del repositorio debe ser sencilla. No debe convertirse en el centro de configuración de toda la plataforma documental.
+
+16. Mi recomendación definitiva: qué construiría realmente
+
+Si estuviera definiendo la arquitectura de tu ERP, establecería estas decisiones como principios obligatorios:
+
+- Las plantillas son entidades funcionales independientes de los archivos.
+
+- El almacenamiento es compartido, pero los dominios documentales están separados.
+
+- Las versiones publicadas son inmutables.
+
+- Los documentos emitidos conservan su representación original.
+
+- La selección de plantillas se resuelve mediante reglas centralizadas.
+
+- El motor no ejecuta código arbitrario ni tiene acceso irrestricto a los datos del ERP.
+
+- Todos los archivos pasan por un proceso de validación.
+
+- El aislamiento multiempresa se aplica en todas las capas.
+
+- La generación es asíncrona cuando el trabajo lo requiere.
+
+- Todos los procesos importantes son auditables y observables.
+
+El resultado no sería simplemente un módulo de plantillas. Sería una plataforma documental empresarial que podría utilizar Ventas, Compras, Contabilidad, Tesorería, RR. HH. y cualquier módulo que desarrolles en el futuro.
+
+17. Antes de convertir esta propuesta en una especificación de implementación
+
+Hay cuatro decisiones de contexto que pueden cambiar considerablemente el diseño técnico. No necesito que me describas nuevamente el sistema; solamente estos datos:
+
+1. ¿Cómo está construido actualmente tu ERP?
+
+Monolito tradicional
+
+Monolito modular
+
+Microservicios
+
+Todavía no está definida la arquitectura
+
+2. ¿Qué tecnología utiliza el backend?
+
+Node.js / TypeScript
+
+Python / Django / FastAPI
+
+PHP / Laravel
+
+Java / Spring Boot
+
+.NET / C#
+
+Go
+
+No definido
+
+3. ¿Cómo funcionará el ERP comercialmente?
+
+Una instalación por empresa
+
+SaaS multiempresa / multitenant
+
+Ambos modelos
+
+4. ¿Qué nivel de personalización documental quieres ofrecer?
+
+Editor visual para usuarios administrativos
+
+Editor avanzado HTML/CSS
+
+Ambos, con distintos niveles de permisos
+
+Enviar respuestas
+
+Con esto se puede pasar de una propuesta arquitectónica a una especificación técnica de nivel empresarial, lista para convertirse en tareas de desarrollo, sin tomar decisiones tecnológicas que después obliguen a reconstruir el sistema.
+
+Referencias técnicas fundamentales
+
+- OWASP — File Upload Security.
+
+- AWS — S3 Object Lock.
+
+- AWS — Data Protection and Versioning.
+
+- OWASP — Security Logging.
+
+- OpenTelemetry — Context Propagation.
+
+- Odoo — QWeb Reports.
+
+Estas referencias respaldan controles y tecnologías concretas; la arquitectura integral presentada es mi propuesta de diseño, no una arquitectura prescrita por esos proveedores.

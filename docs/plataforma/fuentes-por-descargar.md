@@ -1,8 +1,8 @@
 # Fuentes por descargar a mano
 
-**Fecha:** 2026-12-20; la sección 7 es del 2026-12-21 y la 8, del 21 y el 22. Documentos que respaldan
+**Fecha:** 2026-12-20; la sección 7 es del 2026-12-21, la 8, del 21 y el 22, y la 9, del 28. Documentos que respaldan
 [VIRTEX Business Network](business-network/README.md), el [padrón RNC de la DGII](padron-rnc/README.md),
-[VIRTEX API Platform](api-platform/README.md) y la
+[VIRTEX API Platform](api-platform/README.md), la [plataforma documental](plataforma-documental/README.md) y la
 [auditoría de responsabilidades por módulo](../auditorias/2026-12-21-auditoria-responsabilidades-modulos/README.md),
 y que no se pudieron descargar desde la sesión de desarrollo.
 
@@ -275,6 +275,25 @@ y su huella.
 
 ---
 
+## 9. Plataforma documental
+
+Respaldan la [plataforma documental](plataforma-documental/README.md) y se añadieron el 28-12-2026. Lo que se cita de ellas viene del
+[registro de búsquedas](busquedas-web-plataforma-documental-2026-12-28.md). Guárdalas en `docs/plataforma/plataforma-documental/evidencias/`. M1, de la sección 8, también es de aquí.
+
+| # | Prioridad | Fuente | Qué respalda | Guardar como |
+|---|---|---|---|---|
+| P1 | Alta | [Amazon ECS: KernelCapabilities](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_KernelCapabilities.html) | Que en Fargate una tarea solo puede añadir `SYS_PTRACE` (C4) | `AAAA-MM-DD_ecs-capabilities.pdf` |
+| P2 | Alta | [Amazon S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) | Que el modo «compliance» no lo quita nadie y que activarlo es irreversible (A7) | `AAAA-MM-DD_s3-object-lock.pdf` |
+| P3 | Alta | [Nunjucks: API](https://mozilla.github.io/nunjucks/api.html) | La advertencia de que no aísla la ejecución (C3) | `AAAA-MM-DD_nunjucks-api.pdf` |
+| P4 | Media | [Handlebars: opciones de ejecución](https://handlebarsjs.com/api-reference/runtime-options.html) | Que los prototipos están cerrados por omisión (C3) | `AAAA-MM-DD_handlebars-runtime.pdf` |
+| P5 | Media | [Puppeteer: resolución de problemas](https://pptr.dev/troubleshooting) | Cuándo se admite `--no-sandbox` (C4 y SD-13) | `AAAA-MM-DD_puppeteer-troubleshooting.pdf` |
+| P6 | Media | [SAP: determinación de los parámetros de salida](https://learning.sap.com/courses/customizing-output-control-in-sap-s-4hana-sales/determining-output-parameters) | Las tablas de decisión (C8) | `AAAA-MM-DD_sap-output.pdf` |
+| P7 | Media | [Docxtemplater: precios](https://docxtemplater.com/pricing) | Qué módulos se pagan (C15) | `AAAA-MM-DD_docxtemplater-precios.pdf` |
+| P8 | Baja | [Odoo 19: informes PDF en Studio](https://www.odoo.com/documentation/19.0/applications/studio/pdf_reports.html) | El diseño por empresa y el editor aparte | `AAAA-MM-DD_odoo-19-pdf.pdf` |
+| P9 | Media | [NetSuite: aprobación de los datos bancarios del proveedor](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_1006112830.html) | La solución de SD-02 en la [auditoría](../auditorias/2026-12-28-auditoria-conceptos-sin-dueno/01-hallazgos.md#sd-02) | `AAAA-MM-DD_netsuite-banco-proveedor.pdf` |
+
+---
+
 ## Lo que ya está y no hace falta descargar
 
 - **El Código Tributario: artículos 44, 47, 50 y 300.** Está en
@@ -431,4 +450,13 @@ https://quickbooks.intuit.com/learn-support/en-us/help-article/customize-forms/c
 https://support.ignitionapp.com/en/articles/7028638-creating-and-linking-your-xero-invoice-branding-theme-to-ignition
 https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition/using-key-user-in-app-extensibility-to-customize-output-management-templates
 https://www.nngroup.com/articles/ten-usability-heuristics/
+https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_KernelCapabilities.html
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html
+https://mozilla.github.io/nunjucks/api.html
+https://handlebarsjs.com/api-reference/runtime-options.html
+https://pptr.dev/troubleshooting
+https://learning.sap.com/courses/customizing-output-control-in-sap-s-4hana-sales/determining-output-parameters
+https://docxtemplater.com/pricing
+https://www.odoo.com/documentation/19.0/applications/studio/pdf_reports.html
+https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_1006112830.html
 ```

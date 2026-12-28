@@ -56,6 +56,7 @@ export const NOT_OF_THE_REPOSITORY = new Map([
   ['cedula.py', 'python-stdnum: leído y citado por su huella, no se sube'],
   ['stdnum/do/rnc.py', 'python-stdnum: leído y citado por su huella, no se sube'],
   ['stdnum/do/cedula.py', 'python-stdnum: leído y citado por su huella, no se sube'],
+  ['types/index.d.ts', 'handlebars.js: lo nombra el resumen de una búsqueda, copiado tal como vino'],
   ['security.txt', 'lo sirve un dominio público (RFC 9116); lo propone el ADR-0033'],
   ['openapi.public.json', 'contrato que propone guardar el ADR-0033'],
 ]);
