@@ -10,12 +10,13 @@ import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { documentAmounts, lineAmount, lineAmounts } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { ProcurementService } from './procurement.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { supplierNames } from './supplier-names';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { purchaseTaxRates } from './purchase-tax-rates';
 
 /** How a quotation stands against its RFQ on a given day, for the comparison and the award. */
 /** A request with what was answered to it and who was asked, by name. */
@@ -199,13 +200,16 @@ export class RfqsService {
       if (validUntil < receivedOn) throw new BadRequestError('procurement.quote_validity_before_receipt');
 
       // Totals from the lines, at the RFQ's quantities: never a figure the request states.
-      let subtotal = 0;
-      let taxTotal = 0;
-      for (const line of dto.lines) {
-        const amount = roundAmount(Number(rfqLines.get(line.rfqLineId)!.quantity) * line.unitPrice);
-        subtotal = roundAmount(subtotal + amount);
-        taxTotal = roundAmount(taxTotal + roundAmount(amount * (line.taxRate ?? 0)));
-      }
+      const asked = dto.lines.map((line) => rfqLines.get(line.rfqLineId)!);
+      const taxRates = await purchaseTaxRates(manager, organizationId, {
+        date: receivedOn,
+        supplierId: dto.supplierId,
+        lines: dto.lines.map((line, index) => ({ productId: asked[index].productId, taxRate: line.taxRate })),
+      });
+      const { subtotal, tax: taxTotal, total } = documentAmounts(
+        dto.lines.map((line, index) => lineAmounts({ quantity: Number(asked[index].quantity), unitPrice: line.unitPrice, taxRate: taxRates[index] }, rfq.currencyCode)),
+        rfq.currencyCode,
+      );
 
       await manager.delete(SupplierQuote, { organizationId, rfqId, supplierId: dto.supplierId });
       const quote = await manager.save(
@@ -220,10 +224,10 @@ export class RfqsService {
           status: SupplierQuoteStatus.RECEIVED,
           subtotal,
           taxTotal,
-          total: roundAmount(subtotal + taxTotal),
+          total,
           notes: dto.notes ?? null,
-          lines: dto.lines.map((line) =>
-            manager.create(SupplierQuoteLine, { organizationId, rfqLineId: line.rfqLineId, unitPrice: line.unitPrice, taxRate: line.taxRate ?? 0 }),
+          lines: dto.lines.map((line, index) =>
+            manager.create(SupplierQuoteLine, { organizationId, rfqLineId: line.rfqLineId, unitPrice: line.unitPrice, taxRate: taxRates[index] }),
           ),
         }),
       );
@@ -285,7 +289,7 @@ export class RfqsService {
         },
         organizationId,
         actorUserId,
-        { rfqId: rfq.id, supplierQuoteId: quote.id, requisitionId: rfq.requisitionId },
+        { rfqId: rfq.id, supplierQuoteId: quote.id, requisitionId: rfq.requisitionId, carriedOver: true },
       );
 
       await manager.update(SupplierQuote, { organizationId, rfqId: rfq.id }, { status: SupplierQuoteStatus.DECLINED });
@@ -342,7 +346,7 @@ export class RfqsService {
         const offers = rfq.quotes.flatMap((quote) => {
           const priced = quote.lines.find((l) => l.rfqLineId === line.id);
           return priced
-            ? [{ quoteId: quote.id, supplierId: quote.supplierId, unitPrice: Number(priced.unitPrice), amount: roundAmount(Number(line.quantity) * Number(priced.unitPrice)), lowest: false }]
+            ? [{ quoteId: quote.id, supplierId: quote.supplierId, unitPrice: Number(priced.unitPrice), amount: lineAmount(Number(line.quantity), Number(priced.unitPrice), rfq.currencyCode), lowest: false }]
             : [];
         });
         const min = offers.length ? Math.min(...offers.map((o) => o.unitPrice)) : null;

@@ -29,6 +29,7 @@ import {
 } from './copilot-api.service';
 import { renderCopilotMarkdown } from './copilot-markdown';
 import { CopilotChartComponent } from './copilot-chart.component';
+import { DraftFiguresComponent } from '../proposals/draft-figures.component';
 import { ConsequencesService } from '../../../core/consequences/consequences.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { saveFile } from '../../../core/files/browser-files';
@@ -80,7 +81,7 @@ const MAX_MESSAGE_CHARS = 4000;
 @Component({
   selector: 'app-copilot-panel',
   standalone: true,
-  imports: [RecordLinkDirective, NonePipe, FormsModule, TranslatePipe, LucideAngularModule, CopilotChartComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
+  imports: [RecordLinkDirective, NonePipe, FormsModule, TranslatePipe, LucideAngularModule, CopilotChartComponent, DraftFiguresComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y],
   templateUrl: './copilot-panel.component.html',
   styleUrl: './copilot-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -307,17 +308,6 @@ export class CopilotPanelComponent implements OnInit, OnDestroy {
     };
     if (chart.pinned) this.api.unpin(chart.id).subscribe({ next: () => done(false), error: failed });
     else this.api.pin(chart.id).subscribe({ next: () => done(true), error: failed });
-  }
-
-  /** The lines of a draft's preview, whatever the document. */
-  previewLines(proposal: CopilotProposal): Array<{ description: string; quantity: number; amount: number | null }> {
-    const lines = proposal.preview['lines'];
-    if (!Array.isArray(lines)) return [];
-    return lines.map((line: Record<string, unknown>) => ({
-      description: String(line['description'] ?? ''),
-      quantity: Number(line['quantity'] ?? 0),
-      amount: line['subtotal'] != null ? Number(line['subtotal']) : line['unitPrice'] != null ? Number(line['unitPrice']) * Number(line['quantity'] ?? 0) : null,
-    }));
   }
 
   previewValue(proposal: CopilotProposal, key: string): string | number | null {

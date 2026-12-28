@@ -166,3 +166,12 @@ export type AiRunKind = (typeof AI_RUN_KINDS)[number];
 
 /** A kind of record a tool returns, so an answer can link to the records it rests on. */
 export type CopilotRecordType = Extract<RecordDestinationType, 'invoice' | 'quote' | 'purchase_order' | 'customer' | 'supplier' | 'product' | 'vendor_bill'>;
+
+/** What a document the assistant proposes comes to: what the person reads before confirming it. Each kind adds its own. */
+export interface DraftFigures extends Record<string, unknown> {
+  currency: string;
+  subtotal: number;
+  tax: number;
+  total: number;
+  lines: Array<{ description: string; quantity: number; subtotal: number } & Record<string, unknown>>;
+}

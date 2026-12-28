@@ -32,6 +32,7 @@ describe('purchase agreements', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     purchasing = {
+      taxRates: jest.fn().mockReturnValue(of({ taxRates: [0.18, 0.16, 0], usualTaxRate: 0.18 })),
       agreements: jest.fn().mockReturnValue(of([agreement()])),
       agreement: jest.fn().mockReturnValue(of(agreement())),
       createAgreement: jest.fn().mockReturnValue(of(agreement({ status: 'DRAFT' }))),
@@ -84,17 +85,17 @@ describe('purchase agreements', () => {
       expect(draft.problems().map((one) => one.message)).toContain('shell.problem_date_order');
     });
 
-    it('sends the prices with the tax as a rate and only the ceilings that were written', () => {
+    it('sends the prices with the tax and the ceilings that were written, and no other', () => {
       const draft = page();
       const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       draft.form.patchValue({ title: ' Papel ', supplierId: 's-1', validFrom: '2026-01-01', validTo: '2026-12-31' });
-      draft.lines.at(0).patchValue({ description: 'Resma', unitPrice: 230, taxPercent: 18, maxQuantity: 10 });
+      draft.lines.at(0).patchValue({ description: 'Resma', unitPrice: 230, taxRate: 0.18, maxQuantity: 10 });
       draft.addLine();
       draft.lines.at(1).patchValue({ description: 'Tóner', unitPrice: 3300 });
       draft.save();
       expect(purchasing['createAgreement']).toHaveBeenCalledWith({
         title: 'Papel', supplierId: 's-1', validFrom: '2026-01-01', validTo: '2026-12-31',
-        lines: [{ description: 'Resma', unitPrice: 230, taxRate: 0.18, maxQuantity: 10 }, { description: 'Tóner', unitPrice: 3300, taxRate: 0 }],
+        lines: [{ description: 'Resma', unitPrice: 230, taxRate: 0.18, maxQuantity: 10 }, { description: 'Tóner', unitPrice: 3300 }],
       });
       expect(navigate).toHaveBeenCalledWith('/purchasing/agreements/a-1');
     });

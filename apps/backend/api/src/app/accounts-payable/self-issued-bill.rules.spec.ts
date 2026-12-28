@@ -12,6 +12,7 @@ describe('assertSelfIssuedBill', () => {
 
   const facts = (overrides: Partial<SelfIssuedBillFacts> = {}): SelfIssuedBillFacts => ({
     documentType: 'E41',
+    currencyCode: 'DOP',
     lines: [
       { product: 'Reparación', total: 1000, taxRate: 0.18, nature: 'SERVICES' },
       { product: 'Tubería', total: 500, taxRate: 0, nature: 'GOODS' },

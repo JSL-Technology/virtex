@@ -46,7 +46,17 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
-import { convert, exceedsQuantity, quantityLeft, roundAmount, roundFraction, roundQuantity, toCents } from '../common/money';
+import {
+  convert,
+  exceedsQuantity,
+  lineAmount,
+  quantityLeft,
+  roundAmount,
+  roundFraction,
+  roundQuantity,
+  roundUnitPrice,
+  toCents,
+} from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate, addDaysIso } from '../common/dates';
 import { supplierDocumentRefused } from './supplier-document-refusal';
@@ -1017,7 +1027,7 @@ export class AccountsPayableService {
         // The part matched against a receipt clears GRNI at the value it was RECEIVED at — all of
         // it, whatever the invoice says. It used to be capped at the line total, so an invoice
         // cheaper than the order left a residue in GRNI that nothing would ever clear.
-        const billedMatched = roundAmount(Number(line.unitPrice) * matched.grniQuantity);
+        const billedMatched = lineAmount(matched.grniQuantity, Number(line.unitPrice), bill.currencyCode);
         if (matched.grniAmount > 0) {
           if (!settings.defaultGoodsReceivedNotInvoicedAccountId) {
             throw new BadRequestError('accounts_payable.grni_account_not_configured');
@@ -1409,7 +1419,8 @@ export class AccountsPayableService {
         });
       }
       const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
-      const agreed = roundAmount((Number(orderLine.unitPrice) * orderRate) / billRate);
+      // A unit price, with the decimals of one: in cents, an agreed 0.125 read 0.13 and held the bill.
+      const agreed = roundUnitPrice((Number(orderLine.unitPrice) * orderRate) / billRate);
       if (agreed > 0 && roundFraction(Math.abs(Number(line.unitPrice) - agreed) / agreed) > tolerance) {
         exceptions.push({
           kind: 'PRICE',
@@ -1506,6 +1517,7 @@ export class AccountsPayableService {
 
     if (grniQuantity <= 0) return { grniAmount: 0, grniQuantity: 0 };
     const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
+    // line-amounts-allow: the value the receipt booked in stock, not what a line comes to.
     const receivedValueInBase = grniQuantity * Number(orderLine.unitPrice) * orderRate;
     const rate = Number(billRate) > 0 ? Number(billRate) : 1;
     return { grniAmount: roundAmount(receivedValueInBase / rate), grniQuantity };

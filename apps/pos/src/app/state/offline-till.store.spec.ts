@@ -13,7 +13,8 @@ import { OfflineSignerService } from '../core/offline-signer.service';
 import { OfflineStore } from '../core/offline-store.service';
 import { PosApiService, PosShift, ProcessSalePayload } from '../core/pos-api.service';
 import { ToastService } from '../core/toast.service';
-import { CartLine, Discount, cartTotals, priceLines } from '../domain/cart';
+import type { Discount } from '@virtex/shared/money';
+import { CartLine, cartTotals, priceLines } from '../domain/cart';
 import type { OfflineHolding, QueuedSale } from '../domain/offline-sale';
 import { OfflineOrder, OfflineTillStore } from './offline-till.store';
 
@@ -47,9 +48,12 @@ describe('OfflineTillStore', () => {
   });
   const line: CartLine = { productId: 'p1', name: 'Café', sku: 'CAF', price: 100, quantity: 1, taxRate: 0.18, kind: 'GOOD', stock: 5 };
   /** The lines as they are charged and what they come to, the way the till passes them. */
-  const rung = (lines: CartLine[], ticket: Discount | null = null) => ({ lines: priceLines(lines, ticket), totals: cartTotals(lines, 0, ticket) });
+  const rung = (lines: CartLine[], ticket: Discount | null = null) => {
+    const priced = priceLines(lines, ticket, 'DOP');
+    return { lines: priced, totals: cartTotals(priced, 0, 'DOP') };
+  };
   const order = (over: Partial<OfflineOrder> = {}): OfflineOrder => ({
-    shift: shift(), ...rung([line]), payments: [{ method: 'cash', amount: 200 }], changeDue: 82,
+    shift: shift(), ...rung([line]), payments: [{ method: 'cash', amount: 200 }], currency: 'DOP', changeDue: 82,
     customerName: '', customerTaxId: '', attemptKey: null, ...over,
   });
   const queued = (key: string, fiscalNumber: string, over: Partial<QueuedSale> = {}): QueuedSale =>

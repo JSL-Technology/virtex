@@ -10,7 +10,7 @@ Para cada hecho, regla, forma o valor del producto: **¿hay un solo sitio que lo
 
 ## La respuesta
 
-En buena parte, sí: los mercados, las tasas de nómina, el libro de existencias, el motor de dinero y las funciones del plan tienen un solo dueño (ver «Lo que está bien»). Fuera de ahí hay **54 hallazgos: 13 Altas, 31 Medias y 10 Bajas**, y en 34 las copias **ya se contradicen**. El último apareció al corregir.
+En buena parte, sí: los mercados, las tasas de nómina, el libro de existencias, el motor de dinero y las funciones del plan tienen un solo dueño (ver «Lo que está bien»). Fuera de ahí hay **55 hallazgos: 13 Altas, 32 Medias y 10 Bajas**, y en 35 las copias **ya se contradicen**. Los dos últimos aparecieron al corregir.
 
 Lo que una persona nota hoy:
 
@@ -42,7 +42,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-08 ✔ | Alta | Contradicción | La regla de la contraseña |
 | FU-09 ✔ | Media | Copia | La tasa del ITBIS |
 | FU-10 ✔ | Media | Copia | Formatos: fecha, correo, moneda, IBAN… |
-| FU-11 | Media | Copia | La aritmética de la venta |
+| FU-11 ✔ | Media | Copia | La aritmética de la venta |
 | FU-12 ✔ | Media | Contradicción | El redondeo de cantidades |
 | FU-13 | Media | Copia | La numeración de documentos |
 | FU-14 | Baja | Copia | Funciones idénticas |
@@ -68,7 +68,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-33 ✔ | Alta | Contradicción | Las ventas, sin las de la caja |
 | FU-34 ✔ | Alta | Contradicción | La forma de pago de un recibo |
 | FU-35 | Media | Contradicción | Cómo se escribe un importe o una fecha |
-| FU-36 | Media | Contradicción | Qué monedas no tienen decimales |
+| FU-36 ✔ | Media | Contradicción | Qué monedas no tienen decimales |
 | FU-37 | Media | Contradicción | Qué día es hoy |
 | FU-38 | Media | Contradicción | La huella de una persona en los registros |
 | FU-39 | Media | Contradicción | Buscar un texto |
@@ -76,7 +76,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-41 | Media | Copia | Los ajustes de la empresa, leídos sin su contrato |
 | FU-42 | Media | Contradicción | El cliente que nace de un prospecto |
 | FU-43 | Media | Copia | Cliente y proveedor |
-| FU-44 | Media | Copia | El importe de una línea, en Compras |
+| FU-44 ✔ | Media | Copia | El importe de una línea, en Compras |
 | FU-45 | Media | Contradicción | Leer un CSV |
 | FU-46 | Baja | Contradicción | Qué dirección es interna |
 | | | | **Cliente contra cliente** |
@@ -89,6 +89,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-53 | Baja | Sobrante | Código que no llama nadie |
 | | | | **Hallado al corregir** |
 | FU-54 ✔ | Alta | Contradicción | El saldo de un documento |
+| FU-55 | Media | Contradicción | Los decimales de cobros, pagos y libro mayor |
 
 El detalle, con archivo y línea de cada copia, está en [01-hallazgos.md](01-hallazgos.md). Lo corregido, con su prueba, en [02-registro-de-correcciones.md](02-registro-de-correcciones.md).
 
@@ -114,7 +115,7 @@ Las etapas van junto con los bloques que quedaban de la auditoría de responsabi
 | 3. Configuración | FU-24, FU-25, FU-26, FU-27 | Independiente, y la primera es de seguridad |
 | 4. Reglas y formatos compartidos | FU-10, FU-09, FU-12, FU-11, FU-44, FU-35, FU-36, FU-37, FU-38, FU-39, FU-40, FU-45, FU-46, FU-51, FU-15, FU-14, FU-30 | Son bibliotecas; las usan las etapas siguientes |
 | 5. Identidad y permisos | Bloque 5, con FU-21 | Estaba empezado |
-| 6. Datos | FU-18, FU-43, FU-42, FU-41, FU-20, FU-17, FU-19 | Migraciones, juntas |
+| 6. Datos | FU-18, FU-43, FU-42, FU-41, FU-20, FU-17, FU-55, FU-19 | Migraciones, juntas |
 | 7. Documentos | Bloque 6, con FU-13 | La numeración es del documento |
 | 8. Contrato completo y listas | FU-01 (resto), FU-49, FU-03, FU-04, con el bloque 7. Además, que una pestaña abierta con la versión anterior se entere de que hay otra | Paginar once listas con un solo sobre, y ahí cambian muchas respuestas a la vez |
 | 9. Interfaz | FU-22, FU-23, FU-50, FU-52, con los bloques 8 y 9 | Se tocan las mismas pantallas |

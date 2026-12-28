@@ -23,7 +23,8 @@ import {
 } from 'lucide-angular';
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
-import { lineDiscount, lineTotal } from '../../../domain/cart';
+import type { LineAmounts } from '@virtex/shared/money';
+import { type CartLine, lineAlone } from '../../../domain/cart';
 import { OfflineTillStore } from '../../../state/offline-till.store';
 import { TillStore } from '../../../state/till.store';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -136,11 +137,11 @@ import { roundTyped } from '@virtex/shared/money';
                 · {{ 'pos.tax_exempt' | translate }}
               }
             </span>
-            @if (own(line) > 0) {
+            @if (alone(line).discount > 0) {
               <span class="line__discount num" [attr.data-testid]="'pos-line-discount-amount-' + line.productId">
                 {{
                   'pos.discount.line_off'
-                    | translate: { amount: (own(line) | vxMoney: till.currency()) }
+                    | translate: { amount: (alone(line).discount | vxMoney: till.currency()) }
                 }}
                 @if (line.discount?.kind === 'percent') {
                   ({{ line.discount!.value / 100 | vxPercent }})
@@ -192,7 +193,7 @@ import { roundTyped } from '@virtex/shared/money';
             </button>
           </div>
           <span class="line__total num">{{
-            total(line) | vxMoney: till.currency()
+            alone(line).total | vxMoney: till.currency()
           }}</span>
           <div class="line__tools">
             @if (till.discountsOffered()) {
@@ -766,9 +767,10 @@ export class TicketPanelComponent {
     this.countingFloat.set(false);
   }
 
-  protected total = lineTotal;
-  /** The line's own discount; its share of the ticket's shows in the totals. */
-  protected own = lineDiscount;
+  /** The line with its own discount; its share of the ticket's shows in the totals. */
+  protected alone(line: CartLine): LineAmounts {
+    return lineAlone(line, this.till.currency());
+  }
 
   protected validFloat(): boolean {
     const value = Number(this.openingFloat);

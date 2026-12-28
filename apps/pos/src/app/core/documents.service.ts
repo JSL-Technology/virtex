@@ -87,6 +87,7 @@ export class DocumentsService {
     return {
       t: (key, params) => this.translate.instant(key, params),
       money: (value) => this.format.money(value, currency),
+      currency,
       dateTime: (value) => this.format.date(value, 'dateTime'),
       lang: this.locale.language(),
     };

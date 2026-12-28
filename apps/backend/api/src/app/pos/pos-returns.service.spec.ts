@@ -21,35 +21,35 @@ describe('returnLines', () => {
   const sale = { items: ITEMS } as PosSale;
 
   it('prices a part at the sale’s own price and rate', () => {
-    expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }], false)).toEqual([
+    expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }], false, 'DOP')).toEqual([
       expect.objectContaining({ lineIndex: 0, quantity: 1, lineSubtotal: 250, lineTax: 45, price: 250, taxRate: 0.18 }),
     ]);
   });
 
   it('the rest of a line refunds exactly what is left of it, never a cent more than the line took', () => {
-    const first = returnLines(sale, [], [{ lineIndex: 2, quantity: 1 }], false);
-    const second = returnLines(sale, [{ items: first } as PosSaleReturn], [{ lineIndex: 2, quantity: 1 }], false);
-    const last = returnLines(sale, [{ items: [...first, ...second] } as PosSaleReturn], [{ lineIndex: 2, quantity: 1 }], false);
+    const first = returnLines(sale, [], [{ lineIndex: 2, quantity: 1 }], false, 'DOP');
+    const second = returnLines(sale, [{ items: first } as PosSaleReturn], [{ lineIndex: 2, quantity: 1 }], false, 'DOP');
+    const last = returnLines(sale, [{ items: [...first, ...second] } as PosSaleReturn], [{ lineIndex: 2, quantity: 1 }], false, 'DOP');
     const refunded = [...first, ...second, ...last];
     expect(refunded.reduce((t, l) => t + l.lineSubtotal, 0)).toBeCloseTo(99.99, 2);
     expect(refunded.reduce((t, l) => t + l.lineTax, 0)).toBeCloseTo(18, 2);
   });
 
   it('refuses more than is left to return, a line not on the sale, and a line twice', () => {
-    const previous = [{ items: returnLines(sale, [], [{ lineIndex: 0, quantity: 2 }], false) } as PosSaleReturn];
-    expect(() => returnLines(sale, previous, [{ lineIndex: 0, quantity: 2 }], false)).toThrow(
+    const previous = [{ items: returnLines(sale, [], [{ lineIndex: 0, quantity: 2 }], false, 'DOP') } as PosSaleReturn];
+    expect(() => returnLines(sale, previous, [{ lineIndex: 0, quantity: 2 }], false, 'DOP')).toThrow(
       expect.objectContaining({ messageKey: 'pos.return_exceeds_sold', params: { product: 'Café', remaining: 1 } }),
     );
-    expect(() => returnLines(sale, [], [{ lineIndex: 9, quantity: 1 }], false)).toThrow(
+    expect(() => returnLines(sale, [], [{ lineIndex: 9, quantity: 1 }], false, 'DOP')).toThrow(
       expect.objectContaining({ messageKey: 'pos.return_line_not_on_sale' }),
     );
-    expect(() => returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }, { lineIndex: 0, quantity: 1 }], false)).toThrow(
+    expect(() => returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }, { lineIndex: 0, quantity: 1 }], false, 'DOP')).toThrow(
       expect.objectContaining({ messageKey: 'pos.return_line_repeated' }),
     );
   });
 
   it('a late return refunds the price only', () => {
-    expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 3 }], true)).toEqual([
+    expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 3 }], true, 'DOP')).toEqual([
       expect.objectContaining({ lineSubtotal: 750, lineTax: 0 }),
     ]);
   });
@@ -62,15 +62,15 @@ describe('returnLines', () => {
     } as PosSale;
 
     it('a part takes back its share of the discount, in proportion to the units', () => {
-      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false)).toEqual([
+      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false, 'DOP')).toEqual([
         expect.objectContaining({ quantity: 1, price: 100, discountAmount: 3.33, lineSubtotal: 96.67, lineTax: 17.4 }),
       ]);
     });
 
     it('the shares of every return add up to the discount, and the refunds to what the line took', () => {
-      const first = returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false);
-      const second = returnLines(discountedSale, [{ items: first } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false);
-      const last = returnLines(discountedSale, [{ items: [...first, ...second] } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false);
+      const first = returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 1 }], false, 'DOP');
+      const second = returnLines(discountedSale, [{ items: first } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false, 'DOP');
+      const last = returnLines(discountedSale, [{ items: [...first, ...second] } as PosSaleReturn], [{ lineIndex: 0, quantity: 1 }], false, 'DOP');
       const refunded = [...first, ...second, ...last];
       expect(refunded.map((l) => l.discountAmount)).toEqual([3.33, 3.33, 3.34]);
       expect(refunded.reduce((t, l) => t + l.lineSubtotal, 0)).toBeCloseTo(290, 2);
@@ -78,20 +78,20 @@ describe('returnLines', () => {
     });
 
     it('the whole line in one return refunds it exactly', () => {
-      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 3 }], false)).toEqual([
+      expect(returnLines(discountedSale, [], [{ lineIndex: 0, quantity: 3 }], false, 'DOP')).toEqual([
         expect.objectContaining({ quantity: 3, discountAmount: 10, lineSubtotal: 290, lineTax: 52.2 }),
       ]);
     });
 
     it('a line given away refunds nothing, and a return of it alone has nothing to refund', () => {
       const free = { items: [{ productId: 'p1', productName: 'Regalo', price: 50, quantity: 1, taxRate: 0.18, discountAmount: 50, lineSubtotal: 0, lineTax: 0 }] } as PosSale;
-      expect(returnLines(free, [], [{ lineIndex: 0, quantity: 1 }], false)).toEqual([
+      expect(returnLines(free, [], [{ lineIndex: 0, quantity: 1 }], false, 'DOP')).toEqual([
         expect.objectContaining({ discountAmount: 50, lineSubtotal: 0, lineTax: 0 }),
       ]);
     });
 
     it('a line rung before discounts carries none back', () => {
-      expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }], false)[0]).not.toHaveProperty('discountAmount');
+      expect(returnLines(sale, [], [{ lineIndex: 0, quantity: 1 }], false, 'DOP')[0]).not.toHaveProperty('discountAmount');
     });
   });
 
@@ -364,7 +364,7 @@ describe('PosReturnsService.returnSale', () => {
   });
 
   it('refuses to return what an earlier return already took back', async () => {
-    const previous = [{ items: returnLines({ items: ITEMS } as PosSale, [], [{ lineIndex: 0, quantity: 3 }], false) } as PosSaleReturn];
+    const previous = [{ items: returnLines({ items: ITEMS } as PosSale, [], [{ lineIndex: 0, quantity: 3 }], false, 'DOP') } as PosSaleReturn];
     const { service, posting } = make({ previous });
     await expect(service.returnSale('org-1', 'sale-1', dto(), actor)).rejects.toMatchObject({ messageKey: 'pos.return_exceeds_sold' });
     expect(posting.postReturn).not.toHaveBeenCalled();

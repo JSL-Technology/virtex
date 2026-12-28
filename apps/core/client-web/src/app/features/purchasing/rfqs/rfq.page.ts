@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, FormatService, tenantToday, TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DocumentShellComponent } from '../../../shared/components/gestures';
 import { VxDateFieldComponent } from '../../../shared/components/date';
@@ -17,10 +17,13 @@ import { PurchasingService, QuoteStanding, Rfq, RfqComparison } from '../data/pu
 import { RFQ_TONE } from './rfqs.page';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { unitPriceField } from '@virtex/shared/money';
+import { purchaseTaxRates } from '../data/purchase-tax-rates';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 interface QuotedPrice {
   unitPrice: number | null;
-  taxPercent: number | null;
+  taxRate: number | null;
 }
 
 /** Where a quotation stands, in one word and one colour: the first of these that applies. */
@@ -39,12 +42,13 @@ export function standingOf(quote: QuoteStanding): { key: string; tone: VxTone } 
  */
 @Component({
   selector: 'app-rfq-page',
-  imports: [NonePipe, ReactiveFormsModule, RouterLink, TranslateModule, VxNumberInputDirective, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateFieldComponent, DocumentShellComponent, HasPermissionDirective, VxBadgeComponent],
+  imports: [NonePipe, ReactiveFormsModule, RouterLink, TranslateModule, VxNumberInputDirective, VxTaxRateComponent, ...FORMAT_PIPES, ...VX_FORM_A11Y, VxDateFieldComponent, DocumentShellComponent, HasPermissionDirective, VxBadgeComponent],
   templateUrl: './rfq.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RfqPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
   private readonly consequences = inject(ConsequencesService);
@@ -90,8 +94,13 @@ export class RfqPage implements OnInit {
   protected readonly invited = computed(() => this.suppliers().map((one) => one.supplierName ?? '—').join(', '));
   protected readonly standingOf = standingOf;
 
+  /** A quotation is dated the day it is recorded. */
+  protected readonly taxRates = purchaseTaxRates(() => ({ date: tenantToday(), supplierId: this.quote.get('supplierId')!.value as string }));
+
   ngOnInit(): void {
     this.rfqRead.load();
+    this.taxRates.follow();
+    this.quote.get('supplierId')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.taxRates.follow());
   }
 
   async send(rfq: Rfq): Promise<void> {
@@ -114,7 +123,7 @@ export class RfqPage implements OnInit {
     };
     const lines = Object.entries(prices)
       .filter(([, price]) => price.unitPrice !== null)
-      .map(([rfqLineId, price]) => ({ rfqLineId, unitPrice: Number(price.unitPrice), taxRate: Number(price.taxPercent ?? 0) / 100 }));
+      .map(([rfqLineId, price]) => ({ rfqLineId, unitPrice: Number(price.unitPrice), ...(price.taxRate === null ? {} : { taxRate: price.taxRate }) }));
     if (this.quote.invalid || lines.length === 0) {
       this.quote.markAllAsTouched();
       this.notifications.showError('purchasing.rfqs.quote_incomplete');
@@ -160,7 +169,7 @@ export class RfqPage implements OnInit {
         line.id,
         this.fb.group({
           unitPrice: [null as number | null, [unitPriceField()]],
-          taxPercent: [null as number | null, [Validators.min(0), Validators.max(100)]],
+          taxRate: [null as number | null, [Validators.min(0), Validators.max(1)]],
         }),
       );
     this.quote.reset({ supplierId: '', validUntil: null, leadTimeDays: null, reference: '' });

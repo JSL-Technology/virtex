@@ -187,7 +187,6 @@ describe('VendorBillFormPage', () => {
         product: 'Servicio de hosting',
         quantity: 2,
         unitPrice: 5000,
-        total: 10_000,
         expenseAccountId: 'a1',
         // A free expense line says whether it buys goods or services; services unless chosen.
         nature: 'SERVICES',

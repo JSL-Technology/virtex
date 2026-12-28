@@ -41,6 +41,7 @@ describe('requests for quotation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     purchasing = {
+      taxRates: jest.fn().mockReturnValue(of({ taxRates: [0.18, 0.16, 0], usualTaxRate: 0.18 })),
       rfqs: jest.fn().mockReturnValue(of([rfq()])),
       rfq: jest.fn().mockReturnValue(of(rfq())),
       rfqComparison: jest.fn().mockReturnValue(of({ rfqId: 'r-1', currencyCode: 'DOP', asOf: '2026-12-24', quotes: [standing(), standing({ quoteId: 'q-2', supplierId: 's-2', supplierName: 'Papelera Sur', cheapest: false, total: 236 })], lines: [] })),
@@ -135,9 +136,16 @@ describe('requests for quotation', () => {
       one.recordQuote(rfq());
       expect(purchasing['recordQuote']).not.toHaveBeenCalled();
       expect(notifications.showError).toHaveBeenCalledWith('purchasing.rfqs.quote_incomplete');
-      one.quote.patchValue({ prices: { 'l-1': { unitPrice: 230, taxPercent: 18 } } });
+      one.quote.patchValue({ prices: { 'l-1': { unitPrice: 230, taxRate: 0.18 } } });
       one.recordQuote(rfq());
       expect(purchasing['recordQuote']).toHaveBeenCalledWith('r-1', { supplierId: 's-1', validUntil: '2026-12-31', lines: [{ rfqLineId: 'l-1', unitPrice: 230, taxRate: 0.18 }] });
+    });
+
+    it('does not say a price has no tax when nobody wrote its rate', () => {
+      const { page: one } = page();
+      one.quote.patchValue({ supplierId: 's-1', validUntil: '2026-12-31', prices: { 'l-1': { unitPrice: 230 } } });
+      one.recordQuote(rfq());
+      expect(purchasing['recordQuote'].mock.calls[0][1].lines).toEqual([{ rfqLineId: 'l-1', unitPrice: 230 }]);
     });
 
     it('asks for a reason only when the winner is not the cheapest, and opens the order', async () => {

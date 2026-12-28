@@ -97,7 +97,7 @@ export interface BillingOverview {
     monthlyPrice: number | null;
     /** ISO 4217 the tenant is actually billed in. */
     currency: string;
-    /** Minor units per unit of `currency` (1 for CLP/PYG, 100 otherwise). */
+    /** How many of the units of the price make one of `currency` (`billed-units.ts`). */
     minorUnits: number;
   } | null;
   subscription: BillingSubscription | null;
@@ -112,8 +112,10 @@ export interface BillingInvoice {
   date: string;
   /** The provider's own line description; `null` when it has none, and the screen words one. */
   description: string | null;
+  /** In the provider's units: `minorUnits` of them make one of `currency`. */
   amount: number;
   currency: string;
+  minorUnits: number;
   status: string;
   pdfUrl: string | null;
   hostedUrl: string | null;

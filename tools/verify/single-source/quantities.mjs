@@ -8,6 +8,7 @@
  *
  * Caught:
  *  - a figure rounded to a number of decimals written there: each kind of figure has its own function;
+ *  - a quantity rounded as if it were money, to the hundredth;
  *  - a comparison with a tolerance: what is rounded compares exactly;
  *  - a field that says «more than none» with the smallest number it can think of, which the screen then
  *    repeats to a person, and adds at each press of an arrow key;
@@ -30,6 +31,10 @@ export const rule = {
   ],
   patterns: [
     { pattern: new RegExp(String.raw`\b(?:roundAmount|roundTyped)\(${ARGUMENT},\s*[3-8]\s*\)`, 'g'), what: 'rounds a figure to decimals of its own' },
+    {
+      pattern: /\b(?:roundAmount|roundTyped|roundToCurrency)\((?![^;\n]*(?:\*|price|cost|amount|value|total))[^;\n]*quantity/gi,
+      what: 'rounds a quantity as if it were money',
+    },
     { pattern: new RegExp(String.raw`(?:[<>]=?|[-+]|\b\w*(?:EPSILON|TOLERANCE)\w*\s*=)\s*${TINY}`, 'gi'), what: 'compares with a tolerance' },
     {
       pattern: /(?:@Min|\bValidators\.min)\(\s*0?\.0{3,}1\b|\b(?:min|step)="0?\.0{5,}1"|\bmin="0?\.0{3,}1"/g,

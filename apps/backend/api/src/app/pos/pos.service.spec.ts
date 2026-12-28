@@ -1122,7 +1122,7 @@ describe('PosService', () => {
 /** QA C-04: la caja registraba la venta sin preguntar cómo se pagó. */
 describe('PosService.settleTenders', () => {
   it('sin pagos detallados se comporta como antes', () => {
-    expect(PosService.settleTenders({}, 100)).toEqual({
+    expect(PosService.settleTenders({}, 100, 'DOP')).toEqual({
       method: null,
       payments: [],
       amountTendered: null,
@@ -1132,7 +1132,7 @@ describe('PosService.settleTenders', () => {
   });
 
   it('en efectivo calcula el cambio y la caja se queda solo con el total', () => {
-    const result = PosService.settleTenders({ payments: [{ method: 'cash', amount: 2000 }] }, 1770.59);
+    const result = PosService.settleTenders({ payments: [{ method: 'cash', amount: 2000 }] }, 1770.59, 'DOP');
     expect(result.method).toBe('cash');
     expect(result.amountTendered).toBe(2000);
     expect(result.changeDue).toBe(229.41);
@@ -1143,6 +1143,7 @@ describe('PosService.settleTenders', () => {
     const result = PosService.settleTenders(
       { payments: [{ method: 'card', amount: 1000 }, { method: 'cash', amount: 800 }] },
       1770.59,
+      'DOP',
     );
     expect(result.method).toBe('mixed');
     expect(result.changeDue).toBe(29.41);
@@ -1150,11 +1151,11 @@ describe('PosService.settleTenders', () => {
   });
 
   it('rechaza un pago que no cubre el total', () => {
-    expect(() => PosService.settleTenders({ payments: [{ method: 'card', amount: 10 }] }, 100)).toThrow();
+    expect(() => PosService.settleTenders({ payments: [{ method: 'card', amount: 10 }] }, 100, 'DOP')).toThrow();
   });
 
   it('rechaza un cambio que la tarjeta no puede devolver', () => {
-    expect(() => PosService.settleTenders({ payments: [{ method: 'card', amount: 150 }] }, 100)).toThrow();
+    expect(() => PosService.settleTenders({ payments: [{ method: 'card', amount: 150 }] }, 100, 'DOP')).toThrow();
   });
 });
 
@@ -1198,7 +1199,7 @@ describe('PosService — reports and voids', () => {
       sale({ id: 'b', total: 59, subtotal: 50, tax: 9, payments: [{ method: 'card', amount: 40 }, { method: 'cash', amount: 19 }], items: [] }),
       sale({ id: 'c', total: 10, subtotal: 10, tax: 0, payments: [], paymentMethod: 'transfer', items: [] }),
       sale({ id: 'd', status: PosSaleStatus.CANCELLED, total: 30 }),
-    ] as never);
+    ] as never, 'DOP');
 
     expect(report.salesCount).toBe(3);
     expect(report.total).toBe(187);
@@ -1213,13 +1214,18 @@ describe('PosService — reports and voids', () => {
     expect(report.discountsTotal).toBe(0);
   });
 
+  it('the average ticket has no cents in a currency without them', () => {
+    const sales = [990, 1_490, 2_990].map((total) => sale({ total, subtotal: total, tax: 0, items: [] }));
+    expect(PosService.buildReport(shift() as never, sales as never, 'CLP').averageTicket).toBe(1_823);
+  });
+
   it('the report counts the discounted sales and what they gave away, voids apart (INV-04)', () => {
     const report = PosService.buildReport(shift() as never, [
       sale({ id: 'a', discountTotal: 10, subtotal: 90, tax: 16.2, total: 106.2 }),
       sale({ id: 'b', discountTotal: 2.5, subtotal: 47.5, tax: 8.55, total: 56.05, items: [] }),
       sale({ id: 'c', discountTotal: 0 }),
       sale({ id: 'd', status: PosSaleStatus.CANCELLED, discountTotal: 7 }),
-    ] as never);
+    ] as never, 'DOP');
 
     expect(report.discountsCount).toBe(2);
     expect(report.discountsTotal).toBe(12.5);

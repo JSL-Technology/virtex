@@ -1,5 +1,8 @@
 import type { PosSale, PosSaleReturn } from '../core/pos-api.service';
-import { isLateReturn, previewRefund, returnableLines } from './sale-return';
+import { isLateReturn, previewRefund, returnableLines, type ReturnableLine } from './sale-return';
+
+const left = (sold: PosSale, previous: PosSaleReturn[]) => returnableLines(sold, previous, 'DOP');
+const refund = (lines: ReturnableLine[], quantities: Map<number, number>, late: boolean) => previewRefund(lines, quantities, late, 'DOP');
 
 const sale = (over: Partial<PosSale> = {}): PosSale => ({
   id: 'sale-1',
@@ -43,27 +46,27 @@ const earlier = (items: PosSaleReturn['items']): PosSaleReturn => ({
 
 describe('sale return preview (audit 2026-12-10, #18)', () => {
   it('a line returned in part refunds its price at the sale’s rate', () => {
-    const lines = returnableLines(sale(), []);
-    expect(previewRefund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 33.33, tax: 6, total: 39.33 });
+    const lines = left(sale(), []);
+    expect(refund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 33.33, tax: 6, total: 39.33 });
   });
 
   it('the rest of a line refunds exactly what is left of it, so two returns never pass the sale', () => {
     const previous = [earlier([{ lineIndex: 0, productId: 'a', productName: 'Arroz', price: 33.33, quantity: 2, taxRate: 0.18, lineSubtotal: 66.66, lineTax: 12 }])];
-    const lines = returnableLines(sale(), previous);
-    expect(lines[0]).toMatchObject({ returned: 2, remaining: 1 });
+    const lines = left(sale(), previous);
+    expect(lines[0]).toMatchObject({ returned: { quantity: 2 }, remaining: 1 });
     // 99.99 − 66.66 and 18 − 12: the cents the sale took, no more.
-    expect(previewRefund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 33.33, tax: 6, total: 39.33 });
+    expect(refund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 33.33, tax: 6, total: 39.33 });
   });
 
   it('weighed goods: fractional quantities, and nothing beyond what is left', () => {
-    const lines = returnableLines(sale(), []);
-    expect(previewRefund(lines, new Map([[1, 0.25]]), false)).toEqual({ subtotal: 62.5, tax: 11.25, total: 73.75 });
-    expect(previewRefund(lines, new Map([[1, 1]]), false)).toEqual({ subtotal: 0, tax: 0, total: 0 });
+    const lines = left(sale(), []);
+    expect(refund(lines, new Map([[1, 0.25]]), false)).toEqual({ subtotal: 62.5, tax: 11.25, total: 73.75 });
+    expect(refund(lines, new Map([[1, 1]]), false)).toEqual({ subtotal: 0, tax: 0, total: 0 });
   });
 
   it('past 30 days only the price goes back, without ITBIS', () => {
-    const lines = returnableLines(sale(), []);
-    expect(previewRefund(lines, new Map([[0, 3], [1, 0.75]]), true)).toEqual({ subtotal: 287.49, tax: 0, total: 287.49 });
+    const lines = left(sale(), []);
+    expect(refund(lines, new Map([[0, 3], [1, 0.75]]), true)).toEqual({ subtotal: 287.49, tax: 0, total: 287.49 });
     expect(isLateReturn('2026-10-02', 30, '2026-11-01')).toBe(false);
     expect(isLateReturn('2026-10-02', 30, '2026-11-02')).toBe(true);
     // A market that always refunds the tax.
@@ -84,22 +87,22 @@ describe('sale return preview (audit 2026-12-10, #18)', () => {
       earlier([{ lineIndex: 0, productId: 'a', productName: 'Arroz', price: 100, quantity, taxRate: 0.18, discountAmount, lineSubtotal, lineTax }]);
 
     it('one unit gives back its price less its share of the discount', () => {
-      const lines = returnableLines(discounted, []);
-      expect(lines[0]).toMatchObject({ discount: 10, refundedDiscount: 0 });
-      expect(previewRefund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
+      const lines = left(discounted, []);
+      expect(lines[0]).toMatchObject({ sold: { discount: 10 }, returned: { discount: 0 } });
+      expect(refund(lines, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
     });
 
     it('unit by unit, the shares add up to the discount and the refunds to the sale, to the cent', () => {
-      const second = returnableLines(discounted, [returned(1, 96.67, 17.4, 3.33)]);
-      expect(second[0].refundedDiscount).toBe(3.33);
-      expect(previewRefund(second, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
-      const last = returnableLines(discounted, [returned(1, 96.67, 17.4, 3.33), returned(1, 96.67, 17.4, 3.33)]);
+      const second = left(discounted, [returned(1, 96.67, 17.4, 3.33)]);
+      expect(second[0].returned.discount).toBe(3.33);
+      expect(refund(second, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.67, tax: 17.4, total: 114.07 });
+      const last = left(discounted, [returned(1, 96.67, 17.4, 3.33), returned(1, 96.67, 17.4, 3.33)]);
       // What is left: 96.66 and 17.40 — 290.00 and 52.20 in all, never more.
-      expect(previewRefund(last, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.66, tax: 17.4, total: 114.06 });
+      expect(refund(last, new Map([[0, 1]]), false)).toEqual({ subtotal: 96.66, tax: 17.4, total: 114.06 });
     });
 
     it('the whole line at once gives back what the customer paid for it', () => {
-      expect(previewRefund(returnableLines(discounted, []), new Map([[0, 3]]), false)).toEqual({
+      expect(refund(left(discounted, []), new Map([[0, 3]]), false)).toEqual({
         subtotal: 290,
         tax: 52.2,
         total: 342.2,
@@ -110,7 +113,7 @@ describe('sale return preview (audit 2026-12-10, #18)', () => {
       const free = sale({
         items: [{ productId: 'a', productName: 'Arroz', price: 100, quantity: 1, taxRate: 0.18, discountAmount: 100, lineSubtotal: 0, lineTax: 0 }],
       });
-      expect(previewRefund(returnableLines(free, []), new Map([[0, 1]]), false)).toEqual({ subtotal: 0, tax: 0, total: 0 });
+      expect(refund(left(free, []), new Map([[0, 1]]), false)).toEqual({ subtotal: 0, tax: 0, total: 0 });
     });
   });
 });

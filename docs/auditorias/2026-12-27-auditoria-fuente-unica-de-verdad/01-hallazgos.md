@@ -205,7 +205,9 @@ Además, 85 listas cerradas solo las declara el cliente: el servidor las tipa `s
 
 **Prueba.** En la base de pruebas, 81 de 1,369 productos no cuadran, todos por datos sembrados a mano, no por el producto. Sirve igual como prueba de lo que falta: la base los admitió y nada avisó.
 
-**Única fuente.** `stock_movements`. **Corrección.** Un control de cuadre en el trabajo nocturno, con su métrica y su alerta, y la base que no deja escribir la suma fuera del libro.
+**También el valor.** Cantidad por costo está escrito en nueve archivos, entre ellos `inventory-posting.service.ts:26`, `inventory.service.ts:687`, `goods-receipts.service.ts:171` e `invoices.service.ts:1161`. Donde se redondea es siempre a dos decimales, y no todos redondean en el mismo momento: el costo de una venta se suma sin redondear y cada movimiento se redondea, así que el kardex y el mayor pueden separarse en centavos.
+
+**Única fuente.** `stock_movements`, y una función para el valor de una cantidad a su costo. **Corrección.** Un control de cuadre en el trabajo nocturno, con su métrica y su alerta, y la base que no deja escribir la suma fuera del libro.
 
 ### FU-18 · Media · Contradicción — Dirección, contacto y plazo del cliente, dos veces
 
@@ -552,3 +554,13 @@ Faltan «Inventarios», «Gastos Pagados por Anticipado», «Servicios Públicos
 **Única fuente.** Una función por lado que calcule el saldo desde los hechos: lo que se pidió, menos los recibos vigentes, menos las notas vigentes.
 
 **Control.** Nadie más puede asignar un saldo (`verify:single-source`).
+
+### FU-55 · Media · Contradicción — Los cobros, los pagos y el libro mayor guardan centavos de monedas que no los tienen
+
+**Dónde.** `roundAmount` y `convert` redondean a dos decimales si nadie dice otra cosa, y casi nadie lo dice: 594 llamadas a `roundAmount` en el servidor, 247 fuera de Contabilidad. Una factura en dólares de una empresa que lleva sus libros en pesos chilenos guarda su total en libros con los decimales del peso (`api/invoices/invoices.service.ts:1234`); el asiento de esa misma factura lo convierte con dos (`api/journal-entries/journal-entries.service.ts:558`), y su cobro también (`api/customers/customer-payments.service.ts:314`).
+
+**Prueba.** 10.33 dólares a 950.5: la factura dice 9,819 y el asiento, 9,818.67.
+
+**Daño.** En Chile y Paraguay el auxiliar de clientes y el mayor no cuadran al peso, y un estado de cuenta puede enseñar centavos que no existen. En la web, las pantallas de cobro, pago y nota de débito suman igual (`customer-receipts/form/form.page.ts:267`, `accounts-payable/payment/payment.page.ts:219`, `debit-notes/debit-note-form.page.ts:103`).
+
+**Única fuente.** `currency.ts`, en `@virtex/shared/money`: `roundToCurrency` y `convertToCurrency`, con la moneda del documento o la de los libros. **Corrección.** A la vez que FU-17, que tiene la misma pregunta para el valor de las existencias. El asiento lo convierte Contabilidad: hay que hacerlo de acuerdo con esa sesión. **Control.** Que redondear un importe sin decir su moneda no compile.

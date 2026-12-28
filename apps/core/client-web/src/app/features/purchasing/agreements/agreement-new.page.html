@@ -52,7 +52,7 @@
             <tr>
               <th>{{ 'purchasing.rfqs.description' | translate }}</th>
               <th class="numeric">{{ 'purchasing.rfqs.unit_price' | translate }}</th>
-              <th class="numeric">{{ 'purchasing.rfqs.tax_percent' | translate }}</th>
+              <th class="numeric">{{ 'purchasing.tax_rate' | translate }}</th>
               <th class="numeric">{{ 'purchasing.agreements.max_quantity' | translate }}</th>
               <th></th>
             </tr>
@@ -62,7 +62,7 @@
               <tr [formGroupName]="i">
                 <td><input maxlength="500" formControlName="description" [attr.aria-label]="'purchasing.rfqs.description' | translate" /></td>
                 <td class="numeric"><input type="number" min="0" step="any" formControlName="unitPrice" [attr.aria-label]="'purchasing.rfqs.unit_price' | translate" /></td>
-                <td class="numeric"><input type="number" min="0" max="100" step="any" formControlName="taxPercent" [attr.aria-label]="'purchasing.rfqs.tax_percent' | translate" /></td>
+                <td class="numeric"><vx-tax-rate formControlName="taxRate" [rates]="taxRates.rates()" [unstated]="taxRates.unstated()" [label]="'purchasing.tax_rate' | translate" /></td>
                 <td class="numeric"><input type="number" min="0" step="any" formControlName="maxQuantity" [attr.aria-label]="'purchasing.agreements.max_quantity' | translate" /></td>
                 <td class="actions-column">
                   <button type="button" class="icon-button" [attr.aria-label]="'common.delete' | translate" (click)="removeLine(i)">

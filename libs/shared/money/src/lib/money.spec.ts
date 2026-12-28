@@ -1,4 +1,4 @@
-import { roundAmount, roundExchangeRate, roundTyped, sameFraction, sumAmounts, toCents, toFraction, toPercent } from './money';
+import { AmountOutOfRangeError, isAmongRates, multiplyAmount, requireFiniteAmount, roundAmount, roundExchangeRate, roundTyped, sameFraction, sumAmounts, toCents, toFraction, toPercent } from './money';
 
 describe('money arithmetic shared by the server and its clients', () => {
   it('rounds a tax that ends in half a cent the way the authority does, at every price', () => {
@@ -43,5 +43,14 @@ describe('money arithmetic shared by the server and its clients', () => {
     expect(sameFraction(1.18 - 1, 0.18)).toBe(true);
     expect(sameFraction(0.18, 0.1801)).toBe(false);
     expect(roundExchangeRate(1 / 58.35)).toBe(0.017138);
+    expect(isAmongRates([0.18, 0.16, 0], 1.18 - 1)).toBe(true);
+    expect(isAmongRates([0.18, 0.16, 0], 0.17)).toBe(false);
+    expect(isAmongRates([], 0)).toBe(false);
+  });
+
+  it('refuses what it could no longer count to the cent, and says that is why', () => {
+    expect(() => multiplyAmount(999_999_999, 999_999_999_999, 2)).toThrow(AmountOutOfRangeError);
+    expect(() => requireFiniteAmount(1e15, 'total')).toThrow(AmountOutOfRangeError);
+    expect(multiplyAmount(999_999, 9_999_999, 2)).toBe(9_999_989_000_001);
   });
 });

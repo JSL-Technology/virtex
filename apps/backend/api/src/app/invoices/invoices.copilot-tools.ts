@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { addDays } from '@virtex/shared/formats';
-import { InvoiceStatus } from '@virtex/shared/types';
+import { InvoiceStatus, type DraftFigures } from '@virtex/shared/types';
 import {
   CopilotToolContext,
   CopilotToolRegistry,
@@ -14,6 +14,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { InvoicesService } from './invoices.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 const LINE = s.object({
   product_id: s.nullable(s.string('Product id from search_products; null for a free-text line')),
@@ -149,6 +150,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
               customerName: customer,
               issueDate: dto.issueDate,
               dueDate: dto.dueDate,
+              currency: await organizationBaseCurrency(this.dataSource.manager, ctx.organizationId),
               subtotal: computed.subtotal,
               tax: computed.tax,
               total: computed.total,
@@ -158,7 +160,7 @@ export class InvoicesCopilotTools implements OnModuleInit {
                 subtotal: line.subtotal,
                 tax: line.taxAmount,
               })),
-            },
+            } satisfies DraftFigures,
           };
         },
         commit: async (ctx, input) => {

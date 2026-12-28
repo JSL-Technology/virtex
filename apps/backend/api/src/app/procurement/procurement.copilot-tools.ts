@@ -1,11 +1,17 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { PurchaseOrderStatus } from '@virtex/shared/types';
+import { PurchaseOrderStatus, type DraftFigures } from '@virtex/shared/types';
 import { CopilotToolContext, CopilotToolRegistry, asValidDto, opt, partyName, s } from '../contracts/copilot/copilot-tools.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { CreatePurchaseOrderDto } from './dto/purchase-order.dto';
-import { roundAmount } from '../common/money';
+import { documentAmounts, lineAmounts, type LineAmounts } from '../common/money';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { purchaseTaxRates } from './purchase-tax-rates';
+
+/** An order the assistant proposes: complete, in a currency that is said. */
+type PurchaseOrderDraft = CreatePurchaseOrderDto & { currencyCode: string };
 
 /**
  * Purchase orders, as copilot tools: listing them, and proposing a DRAFT order. Submitting it for
@@ -81,7 +87,8 @@ export class ProcurementCopilotTools implements OnModuleInit {
         }),
         propose: async (ctx, input) => {
           const dto = await this.toDto(ctx, input);
-          const subtotal = dto.lines.reduce((sum, line) => sum + Number(line.quantity) * Number(line.unitPrice), 0);
+          const lines = await this.priced(ctx.organizationId, dto);
+          const { subtotal, tax, total } = documentAmounts(lines, dto.currencyCode);
           const supplier = await partyName(this.dataSource, 'supplier', ctx.organizationId, dto.supplierId);
           return {
             // Costs resolved now are the ones committed (see `CopilotDraftProposal.input`).
@@ -94,14 +101,17 @@ export class ProcurementCopilotTools implements OnModuleInit {
                 unit_price: line.unitPrice ?? null,
               })),
             },
-            summary: `Draft purchase order to ${supplier} · ${dto.lines.length} line(s) · subtotal ${roundAmount(subtotal)}`,
+            summary: `Draft purchase order to ${supplier} · ${dto.lines.length} line(s) · subtotal ${subtotal} + tax ${tax} = ${total} ${dto.currencyCode}`,
             preview: {
               supplierId: dto.supplierId,
               supplierName: supplier,
               expectedDate: dto.expectedDate ?? null,
-              subtotal: roundAmount(subtotal),
-              lines: dto.lines.map((line) => ({ description: line.description, quantity: line.quantity, unitPrice: line.unitPrice })),
-            },
+              currency: dto.currencyCode,
+              subtotal,
+              tax,
+              total,
+              lines: dto.lines.map((line, index) => ({ description: line.description, quantity: line.quantity, unitPrice: line.unitPrice, subtotal: lines[index].subtotal })),
+            } satisfies DraftFigures,
           };
         },
         commit: async (ctx, input) => {
@@ -112,7 +122,15 @@ export class ProcurementCopilotTools implements OnModuleInit {
     );
   }
 
-  private async toDto(ctx: CopilotToolContext, input: Record<string, unknown>): Promise<CreatePurchaseOrderDto> {
+  /** What each line comes to, taxed as the order will be the moment it is confirmed. */
+  private async priced(organizationId: string, dto: PurchaseOrderDraft): Promise<LineAmounts[]> {
+    const { manager } = this.dataSource;
+    const date = await organizationToday(manager, organizationId);
+    const taxRates = await purchaseTaxRates(manager, organizationId, { date, supplierId: dto.supplierId, lines: dto.lines });
+    return dto.lines.map((line, index) => lineAmounts({ ...line, taxRate: taxRates[index] }, dto.currencyCode));
+  }
+
+  private async toDto(ctx: CopilotToolContext, input: Record<string, unknown>): Promise<PurchaseOrderDraft> {
     const lines = Array.isArray(input['lines']) ? (input['lines'] as Array<Record<string, unknown>>) : [];
     const ids = lines.map((line) => opt<string>(line, 'product_id')).filter((id): id is string => !!id);
     const catalogue = new Map<string, { name: string; cost: number }>();
@@ -123,7 +141,9 @@ export class ProcurementCopilotTools implements OnModuleInit {
       );
       for (const row of rows) catalogue.set(row.id, { name: row.name, cost: Number(row.cost) });
     }
-    return asValidDto(CreatePurchaseOrderDto, {
+    // The order takes the books' currency when nobody says another; stated, the preview is in it too.
+    const currencyCode = await organizationBaseCurrency(this.dataSource.manager, ctx.organizationId);
+    const dto = await asValidDto(CreatePurchaseOrderDto, {
       supplierId: input['supplier_id'],
       expectedDate: opt(input, 'expected_date'),
       notes: opt(input, 'notes'),
@@ -137,5 +157,6 @@ export class ProcurementCopilotTools implements OnModuleInit {
         };
       }),
     });
+    return { ...dto, currencyCode };
   }
 }

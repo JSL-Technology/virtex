@@ -512,11 +512,6 @@
     "en": "Taxes",
     "pt": "Impostos"
   },
-  "purchasing.orders.form.tax_rate": {
-    "es": "Impuesto",
-    "en": "Tax",
-    "pt": "Imposto"
-  },
   "purchasing.orders.form.unit": {
     "es": "Unidad",
     "en": "Unit",
@@ -1418,11 +1413,6 @@
     "en": "Supplier",
     "pt": "Fornecedor"
   },
-  "purchasing.rfqs.tax_percent": {
-    "es": "Impuesto (%)",
-    "en": "Tax (%)",
-    "pt": "Imposto (%)"
-  },
   "purchasing.rfqs.title": {
     "es": "Solicitudes de cotización",
     "en": "Requests for quotation",
@@ -1452,5 +1442,25 @@
     "es": "Válida hasta",
     "en": "Valid until",
     "pt": "Válida até"
+  },
+  "purchasing.tax_rate": {
+    "es": "Impuesto",
+    "en": "Tax",
+    "pt": "Imposto"
+  },
+  "purchasing.tax_rate_of_product": {
+    "es": "La del producto",
+    "en": "The product's rate",
+    "pt": "A do produto"
+  },
+  "purchasing.tax_rate_usual": {
+    "es": "La habitual",
+    "en": "The usual rate",
+    "pt": "A habitual"
+  },
+  "purchasing.tax_rate_usual_is": {
+    "es": "La habitual ({{rate}})",
+    "en": "The usual rate ({{rate}})",
+    "pt": "A habitual ({{rate}})"
   }
 }

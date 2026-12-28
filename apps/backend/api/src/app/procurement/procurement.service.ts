@@ -10,7 +10,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localize
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount, toCents } from '../common/money';
+import { lineAmount, sameAmount, sumInCurrency } from '../common/money';
 import { canTransition, PurchaseRequisitionStatus } from '@virtex/shared/types';
 import { REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -18,6 +18,7 @@ import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /**
  * Purchase requisitions: somebody in the business asking to buy something.
@@ -310,11 +311,11 @@ export class ProcurementService {
     );
     await manager.delete(PurchaseRequisitionLine, { requisitionId: requisition.id });
 
-    let total = 0;
-    const rows = lines.map((line, index) => {
-      const amount = roundAmount(line.quantity * (line.estimatedUnitPrice ?? 0));
-      total = roundAmount(total + amount);
-      return manager.create(PurchaseRequisitionLine, {
+    // An estimate, in the books' currency and before tax: nobody has quoted it yet.
+    const currency = await organizationBaseCurrency(manager, organizationId);
+    const total = sumInCurrency(lines.map((line) => lineAmount(line.quantity, line.estimatedUnitPrice ?? 0, currency)), currency);
+    const rows = lines.map((line, index) =>
+      manager.create(PurchaseRequisitionLine, {
         organizationId,
         requisitionId: requisition.id,
         productId: line.productId ?? null,
@@ -323,13 +324,13 @@ export class ProcurementService {
         estimatedUnitPrice: line.estimatedUnitPrice ?? 0,
         unitOfMeasure: units[index].unitOfMeasure,
         sortOrder: index,
-      });
-    });
+      }),
+    );
     await manager.save(rows);
 
     // `update`, not `save`: the entity in hand still carries the *old* lines in its relation, and
     // `cascade: true` would try to re-insert them alongside the ones just written.
-    if (toCents(requisition.totalAmount) !== toCents(total)) {
+    if (!sameAmount(requisition.totalAmount, total, currency)) {
       requisition.totalAmount = total;
       await manager.update(PurchaseRequisition, { id: requisition.id }, { totalAmount: total });
     }

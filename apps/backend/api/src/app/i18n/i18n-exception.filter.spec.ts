@@ -3,6 +3,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { QueryFailedError } from 'typeorm';
 import { I18nExceptionFilter } from './i18n-exception.filter';
 import { I18nService } from './i18n.service';
+import { AmountOutOfRangeError, lineAmount } from '@virtex/shared/money';
 import { BadRequestError } from './localized.exception';
 
 /** What a database refusal tells the reader (QA A-17). */
@@ -158,6 +159,20 @@ describe('I18nExceptionFilter: the public API', () => {
   it('writes every code one way, whichever way it is kept inside', () => {
     const { body } = reply('/api/v1/public/invoices', new QueryFailedError('INSERT …', [], Object.assign(new Error('out of range'), { code: '22008' })));
     expect(body).toMatchObject({ code: 'invalid_date', type: 'urn:virtex:problem:invalid-date' });
+  });
+
+  /** Each figure valid by itself, and together more than an amount can hold: the caller's document, not our failure. */
+  it('answers figures that come to more than an amount can hold as the caller\'s mistake', () => {
+    let thrown: unknown;
+    try {
+      lineAmount(999_999_999, 999_999_999, 'DOP');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(AmountOutOfRangeError);
+    const { body, status } = reply('/api/v1/invoices', thrown);
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ messageKey: 'errors.value_out_of_range' });
   });
 
   it('answers a pool that ran out as busy, not as broken', () => {

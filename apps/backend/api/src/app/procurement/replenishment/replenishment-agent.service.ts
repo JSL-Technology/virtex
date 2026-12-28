@@ -125,6 +125,7 @@ export class ReplenishmentAgentService {
           },
           organizationId,
           userId,
+          { carriedOver: true },
         );
         let state = 'DRAFT';
         if (settings.submitForApproval && planned.withinLimit) {

@@ -20,6 +20,7 @@ import {
   type SubscriptionPaymentSucceededEvent,
 } from '../events/billing.events';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
+import { fromBilledUnits } from '../contracts/billed-units';
 
 /**
  * Catalogue keys for the metered resources, so a notification does not read `journal_entries` —
@@ -83,24 +84,11 @@ export class BillingNotificationsListener {
     return canManageBilling.length > 0 ? canManageBilling : members;
   }
 
-  /**
-   * Turn Stripe's minor units into a real amount plus its currency.
-   *
-   * Formatting is deferred to the point of rendering, where the reader's locale is known. It used
-   * to be done here with `toLocaleString('es', …)` and the ISO code appended, so every recipient
-   * read `1.234,56 USD` in Spanish grouping regardless of language or market.
-   */
-  private amountOf(minorUnits: number, currency: string): { amount: number; currency: string } {
-    const upper = (currency ?? 'usd').toUpperCase();
-    // Zero-decimal currencies (CLP, PYG) are whole units already; dividing them by 100 understates
-    // the amount a hundredfold, which on a dunning notice is worse than showing nothing.
-    const zeroDecimal = new Set(['CLP', 'PYG', 'JPY', 'KRW', 'VND']);
-    return { amount: zeroDecimal.has(upper) ? minorUnits : minorUnits / 100, currency: upper };
-  }
-
   @OnDomainEvent(SUBSCRIPTION_PAYMENT_FAILED)
   async onPaymentFailed(event: SubscriptionPaymentFailedEvent): Promise<void> {
-    const { amount, currency } = this.amountOf(event.amountDue, event.currency);
+    // The amount and its currency: how they are written is each reader's, where they are read.
+    const currency = event.currency.toUpperCase();
+    const amount = fromBilledUnits(event.amountDue, currency);
 
     // Four sentences were concatenated in TypeScript, with two conditional clauses spliced in by
     // `+`. That is untranslatable by construction: no other language can be relied on to put the
@@ -135,7 +123,8 @@ export class BillingNotificationsListener {
     });
     if (!organization || organization.subscriptionStatus !== 'active') return;
 
-    const { amount, currency } = this.amountOf(event.amountPaid, event.currency);
+    const currency = event.currency.toUpperCase();
+    const amount = fromBilledUnits(event.amountPaid, currency);
     await this.notifyEveryone(
       event.organizationId,
       'payment_succeeded',

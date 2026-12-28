@@ -162,7 +162,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     if (!bill || !documentType) return null;
     const supplier = bill.vendor;
     // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
-    const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);
+    const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines, bill.currencyCode);
     if (issuedAs) {
       assertSelfIssuedBill(await countryOf(manager, organizationId), { ...factsOf(bill), lines, documentType, statedNumber: null }, supplier);
     }
@@ -265,6 +265,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 /** What of a bill decides whether a document of the company's own can declare it. */
 function factsOf(bill: VendorBill): Omit<SelfIssuedBillFacts, 'documentType' | 'statedNumber'> {
   return {
+    currencyCode: bill.currencyCode,
     modifiedNumber: bill.modifiedSupplierFiscalNumber,
     lines: bill.lines ?? [],
     taxAmount: Number(bill.taxAmount ?? 0),

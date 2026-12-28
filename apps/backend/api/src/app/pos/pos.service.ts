@@ -13,7 +13,7 @@ import { GoodsOfSaleService } from '../sales/services/goods-of-sale.service';
 import { PosPostingService } from './pos-posting.service';
 import { FiscalAdapterFactory } from '../invoices/adapters/fiscal-adapter.factory';
 import type { FiscalNumberAssignment } from '../invoices/interfaces/fiscal-adapter.interface';
-import { PriceResolver, pickBreak } from '../price-lists/price-resolver.service';
+import { PriceResolver } from '../price-lists/price-resolver.service';
 import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import {
   SellableCatalogueItem,
@@ -38,7 +38,18 @@ import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
-import { roundAmount, roundQuantity, sumAmounts } from '../common/money';
+import {
+  documentAmounts,
+  exceedsDiscountLimit,
+  lineAmounts,
+  priceBreakAt,
+  roundAmount,
+  roundQuantity,
+  roundToCurrency,
+  sameAmount,
+  sumAmounts,
+  type LineAmounts,
+} from '../common/money';
 import {
   BadRequestError,
   ConflictError,
@@ -61,7 +72,7 @@ import { applyBranchScope, loadBranchScope, resolveDocumentBranch } from '../org
 import type { TenderMethod } from '@virtex/shared/types';
 import { FiscalSubmissionStatus, PosReceiptBlocker, PosSaleStatus, PosShiftStatus, UnreceivedCause } from '@virtex/shared/types';
 import { CASH_METHODS, tenderBreakdown } from './pos-sale-fiscal-document';
-import { bpsAsPercent, exceedsCashierDiscountLimit } from './till-discounts';
+import { bpsAsPercent } from './till-discounts';
 import { replaceScaleLabelFormats, scaleLabelFormatsOf, type ScaleLabelFormat } from './pos-scale-labels';
 import type { ScaleLabelFormatDto } from './dto/scale-label-format.dto';
 import { isFiscalNumber } from '@virtex/shared/types';
@@ -176,8 +187,6 @@ export interface PosShiftReport {
   drawerOpenings: Array<{ openedAt: Date; openedBy: string; reason: string }>;
 }
 
-/** The largest difference, in the currency's units, still treated as the same amount. */
-const AMOUNT_TOLERANCE = 0.005;
 
 /** A sale handed over by a till that rang it without connection, as the server takes it. */
 interface OfflineRinging {
@@ -430,6 +439,7 @@ export class PosService {
       // that rang it alone chose it: the ticket it printed, and any document it signed, state it.
       const saleId = offline?.saleId ? await PosService.unusedSaleId(manager, organizationId, offline.saleId) : randomUUID();
       const lines: PosSaleItem[] = [];
+      const amounts: LineAmounts[] = [];
       const movedLots = new Map<number, MovedLot[]>();
       // What the books need beyond the ticket: revenue split by goods and services, net of the
       // discounts, the discounts on each, and the cost of the goods at the unit cost the kardex
@@ -445,12 +455,14 @@ export class PosService {
       const supervisor = hasPermission(cashier.permissions ?? [], [PERMISSIONS.POS_MANAGE_SHIFTS]);
       const { cashierDiscountLimitBps } = await organizationTillPolicy(manager, organizationId);
       const discountsPastLimit: number[] = [];
-      // A till sale has no customer account, so it is priced at the default list for the base
-      // currency, on the organization's date — the same lookup the catalogue made (FAC-PL-01).
+      // A till sale is in the books' currency and has no customer account, so it is priced at the
+      // default list for it, on the organization's date — the same lookup the catalogue made
+      // (FAC-PL-01).
+      const currency = await organizationBaseCurrency(manager, organizationId);
       const listPrices = await this.prices.resolve(
         organizationId,
         {
-          currencyCode: await organizationBaseCurrency(manager, organizationId),
+          currencyCode: currency,
           date: await organizationToday(manager, organizationId),
         },
         dto.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
@@ -473,8 +485,8 @@ export class PosService {
         const listed = listPrices[itemIndex];
         // Offline, the customer already paid the price the till showed: that is the sale, whatever
         // the catalogue says now. Online, the server's price, and a till that showed another is stale.
-        const price = offline ? roundAmount(item.price) : roundAmount(listed?.unitPrice ?? product.price);
-        if (!offline && Math.abs(price - item.price) > AMOUNT_TOLERANCE) {
+        const price = roundToCurrency(offline ? item.price : (listed?.unitPrice ?? product.price), currency);
+        if (!offline && !sameAmount(price, item.price, currency)) {
           throw new ConflictError('pos.prices_changed', { productId: product.id });
         }
 
@@ -488,12 +500,12 @@ export class PosService {
         }
         // The discount comes off the line's amount, and the tax is charged on what is left: the
         // tax base is what the customer pays before tax (INV-04).
-        const gross = roundAmount(price * item.quantity);
-        const discountAmount = roundAmount(item.discountAmount ?? 0);
-        if (discountAmount > gross) {
+        const charged = lineAmounts({ quantity: item.quantity, unitPrice: price, taxRate, discount: item.discountAmount }, currency);
+        const { discount: discountAmount, subtotal: lineSubtotal, tax: lineTax } = charged;
+        if (discountAmount > charged.gross) {
           throw new BadRequestError('pos.discount_exceeds_line', { product: product.name });
         }
-        if (!supervisor && exceedsCashierDiscountLimit(discountAmount, gross, cashierDiscountLimitBps)) {
+        if (!supervisor && exceedsDiscountLimit(charged, cashierDiscountLimitBps, currency)) {
           if (!offline) {
             // A company that gives its cashiers no discount of their own says so, rather than «0 %».
             throw cashierDiscountLimitBps > 0
@@ -502,8 +514,6 @@ export class PosService {
           }
           discountsPastLimit.push(itemIndex + 1);
         }
-        const lineSubtotal = roundAmount(gross - discountAmount);
-        const lineTax = roundAmount(lineSubtotal * taxRate);
         // A signed document states what its lines are, and how they are called.
         const isService = offline?.document ? (item.isService ?? !product.stocked) : !product.stocked;
         if (isService) {
@@ -530,6 +540,7 @@ export class PosService {
           if (moved.length) movedLots.set(itemIndex, moved);
         }
 
+        amounts.push(charged);
         lines.push({
           productId: product.id,
           productName: offline?.document ? (item.productName ?? product.name) : product.name,
@@ -546,17 +557,14 @@ export class PosService {
         });
       }
 
-      const subtotal = sumAmounts(lines.map((line) => line.lineSubtotal));
-      const discountTotal = sumAmounts(lines.map((line) => line.discountAmount ?? 0));
-      const tax = sumAmounts(lines.map((line) => line.lineTax));
-      const total = sumAmounts([subtotal, tax]);
+      const { subtotal, discount: discountTotal, tax, total } = documentAmounts(amounts, currency);
 
       // The customer must be charged what they were shown. A difference means the till's copy of
       // the catalogue is stale — refused, so the cashier reloads and shows the real amount.
       if (
-        Math.abs(subtotal - dto.subtotal) > AMOUNT_TOLERANCE ||
-        Math.abs(tax - dto.tax) > AMOUNT_TOLERANCE ||
-        Math.abs(total - dto.total) > AMOUNT_TOLERANCE
+        !sameAmount(subtotal, dto.subtotal, currency) ||
+        !sameAmount(tax, dto.tax, currency) ||
+        !sameAmount(total, dto.total, currency)
       ) {
         throw new ConflictError('pos.totals_changed', { subtotal, tax, total });
       }
@@ -565,7 +573,7 @@ export class PosService {
       // that credits them the tax names them too.
       const buyerTaxId = dto.customerTaxId?.replace(/[\s-]/g, '').toUpperCase() || null;
       if (buyerTaxId && !dto.customerName?.trim()) throw new BadRequestError('pos.buyer_name_required');
-      const tender = PosService.settleTenders(dto, total);
+      const tender = PosService.settleTenders(dto, total, currency);
       const paymentMethod = tender.method ?? (dto.paymentMethod?.trim().toLowerCase() || null);
       const sale = manager.create(PosSale, {
         id: saleId,
@@ -889,7 +897,7 @@ export class PosService {
       this.inventory.availableAt(organizationId, branchId),
     ]);
     const list = await this.prices.applicableList(organizationId, { currencyCode, date }, manager);
-    const breaks = list ? await this.prices.breaks(list.id, items.map((item) => item.id), manager) : new Map();
+    const breaks: Awaited<ReturnType<PriceResolver['breaks']>> = list ? await this.prices.breaks(list.id, items.map((item) => item.id), manager) : new Map();
     return items.map((item) => {
       const own = breaks.get(item.id) ?? [];
       return {
@@ -898,7 +906,7 @@ export class PosService {
         // A service holds no stock anywhere, so it is absent from the warehouse and reads 0.
         stock: stock.available.get(item.id) ?? 0,
         // What one unit costs, as the grid shows it; the ticket recomputes per quantity.
-        price: roundAmount(pickBreak(own, 1)?.price ?? item.price),
+        price: roundToCurrency(priceBreakAt(own, 1)?.price ?? item.price, currencyCode),
         cataloguePrice: item.price,
         priceBreaks: own,
         priceListId: own.length ? list!.id : null,
@@ -968,7 +976,8 @@ export class PosService {
     if (!shift) throw new NotFoundError('pos.shift_not_found');
     // A cashier reads the report of their own shift; another's is a supervisor's (V5).
     if (actor) PosService.assertMaySeeShift(shift, actor);
-    const [sales, cashCounts, drawerOpenings] = await Promise.all([
+    const [currency, sales, cashCounts, drawerOpenings] = await Promise.all([
+      organizationBaseCurrency(this.dataSource.manager, organizationId),
       this.sales.find({ where: { organizationId, shiftId } }),
       cashCountsOf(this.dataSource.manager, organizationId, shiftId),
       this.dataSource.manager.find(PosDrawerOpening, {
@@ -978,7 +987,7 @@ export class PosService {
       }),
     ]);
     return {
-      ...PosService.buildReport(shift, sales),
+      ...PosService.buildReport(shift, sales, currency),
       cashCounts,
       drawerOpenings: drawerOpenings.map(({ openedAt, openedBy, reason }) => ({ openedAt, openedBy, reason })),
     };
@@ -1014,7 +1023,7 @@ export class PosService {
   }
 
   /** The report's arithmetic, apart from the database so it can be checked on its own. */
-  static buildReport(shift: PosShift, sales: PosSale[]): Omit<PosShiftReport, 'cashCounts' | 'drawerOpenings'> {
+  static buildReport(shift: PosShift, sales: PosSale[], currency: string): Omit<PosShiftReport, 'cashCounts' | 'drawerOpenings'> {
     const standing = sales.filter((sale) => sale.status === PosSaleStatus.PAID);
     const voided = sales.filter((sale) => sale.status === PosSaleStatus.CANCELLED);
     const byMethod: Record<TenderMethod, number> = { cash: 0, card: 0, transfer: 0, other: 0 };
@@ -1049,7 +1058,7 @@ export class PosService {
       total,
       byMethod,
       itemsSold,
-      averageTicket: standing.length ? roundAmount(total / standing.length) : 0,
+      averageTicket: standing.length ? roundToCurrency(total / standing.length, currency) : 0,
       voidedCount: voided.length,
       voidedTotal: sumAmounts(voided.map((sale) => Number(sale.total))),
       discountsCount: discounted.length,
@@ -1433,10 +1442,11 @@ export class PosService {
   static settleTenders(
     dto: Pick<ProcessSaleDto, 'payments'>,
     total: number,
+    currency: string,
   ): { method: string | null; payments: PosPayment[]; amountTendered: number | null; changeDue: number; cashKept: number } {
     const payments = (dto.payments ?? []).map((payment) => ({
       method: payment.method,
-      amount: roundAmount(payment.amount),
+      amount: roundToCurrency(payment.amount, currency),
       reference: payment.reference?.trim() || null,
     }));
     if (payments.length === 0) {
@@ -1444,11 +1454,11 @@ export class PosService {
     }
     const paid = sumAmounts(payments.map((payment) => payment.amount));
     const cash = sumAmounts(payments.filter((payment) => payment.method === 'cash').map((p) => p.amount));
-    if (paid + AMOUNT_TOLERANCE < total) {
+    if (paid < total) {
       throw new BadRequestError('pos.payment_short', { total, paid });
     }
     const changeDue = roundAmount(Math.max(paid - total, 0));
-    if (changeDue > cash + AMOUNT_TOLERANCE) {
+    if (changeDue > cash) {
       throw new BadRequestError('pos.payment_overpaid_non_cash', { total, paid });
     }
     const methods = [...new Set(payments.map((payment) => payment.method))];

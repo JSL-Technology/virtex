@@ -23,7 +23,17 @@ import { FiscalContingencyService } from '../einvoicing/services/fiscal-continge
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { creditNoteRefundsTax, marketFor } from '../markets';
 import { fiscalDate } from '../shared/fiscal-clock';
-import { exceedsQuantity, quantityLeft, roundAmount, sameQuantity, sumAmounts, sumQuantities } from '../common/money';
+import {
+  quantityLeft,
+  refundOf,
+  returnedAltogether,
+  returnedPart,
+  roundAmount,
+  sameQuantity,
+  soldLine,
+  sumAmounts,
+  sumInCurrency,
+} from '../common/money';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { AuthenticatedUser } from '../security/principal';
 
@@ -32,22 +42,16 @@ export type PosSaleReturnView = PosSaleReturn & { fiscalStamp: PrintedFiscalStam
 
 
 /**
- * The lines a return refunds, priced from the sale itself.
- *
- * Each line is charged back at the sale's own unit price and rate, rounded as the sale rounded it,
- * and never beyond what is still unreturned of that line, in quantity, price, discount or tax: two
- * partial returns cannot refund a cent more than the line took. A late return refunds no tax.
- *
- * A discounted line refunds what the customer paid for the units, not their price before the
- * discount (audit 2026-11-07, INV-04): the units take back their share of the line's discount, in
- * proportion to the quantity, and the last units take back what is left of it, so the shares of
- * every return of a line add up to its discount exactly.
+ * The lines a return refunds, priced from the sale itself: `refundOf` says what each gives back, the
+ * same the till told the customer before asking for it. Here is what it cannot know: that a line is
+ * the sale's, asked for once, and how to refuse what is not left.
  */
 export function returnLines(
   sale: Pick<PosSale, 'items'>,
   previous: ReadonlyArray<Pick<PosSaleReturn, 'items'>>,
   requested: ReadonlyArray<{ lineIndex: number; quantity: number }>,
   late: boolean,
+  currency: string,
 ): PosSaleReturnItem[] {
   const items = sale.items ?? [];
   const seen = new Set<number>();
@@ -58,37 +62,25 @@ export function returnLines(
     if (!sold) throw new BadRequestError('pos.return_line_not_on_sale', { line: lineIndex + 1 });
 
     const already = previous.flatMap((r) => r.items ?? []).filter((item) => item.lineIndex === lineIndex);
-    const remaining = quantityLeft(Number(sold.quantity), sumQuantities(already.map((item) => Number(item.quantity))));
-    if (exceedsQuantity(quantity, remaining)) {
+    const before = returnedAltogether(already.map(returnedPart), currency);
+    const line = soldLine(sold);
+    const refund = refundOf(line, before, quantity, !late, currency);
+    if (!refund) {
       throw new BadRequestError('pos.return_exceeds_sold', {
         product: sold.productName,
-        remaining,
+        remaining: quantityLeft(line.quantity, before.quantity),
       });
     }
-    const subtotalLeft = roundAmount(Number(sold.lineSubtotal) - sumAmounts(already.map((item) => Number(item.lineSubtotal))));
-    const taxLeft = roundAmount(Number(sold.lineTax) - sumAmounts(already.map((item) => Number(item.lineTax))));
-    const soldDiscount = Number(sold.discountAmount ?? 0);
-    const discountLeft = Math.max(0, roundAmount(soldDiscount - sumAmounts(already.map((item) => Number(item.discountAmount ?? 0)))));
-    const whole = sameQuantity(quantity, remaining);
-    // The rest of the line refunds exactly what is left of it; a part, its price at the sale's rate
-    // less its share of the line's discount.
-    const discountAmount = whole
-      ? discountLeft
-      : Math.min(discountLeft, roundAmount((soldDiscount * quantity) / Number(sold.quantity)));
-    const lineSubtotal = whole
-      ? subtotalLeft
-      : Math.min(subtotalLeft, roundAmount(roundAmount(Number(sold.price) * quantity) - discountAmount));
-    const lineTax = late ? 0 : whole ? taxLeft : Math.min(taxLeft, roundAmount(lineSubtotal * Number(sold.taxRate)));
     return {
       lineIndex,
       productId: sold.productId,
       productName: sold.productName,
-      price: Number(sold.price),
-      quantity: whole ? remaining : quantity,
-      taxRate: Number(sold.taxRate),
-      ...(discountAmount > 0 ? { discountAmount } : {}),
-      lineSubtotal: Math.max(0, lineSubtotal),
-      lineTax: Math.max(0, lineTax),
+      price: line.unitPrice,
+      quantity: refund.quantity,
+      taxRate: line.taxRate,
+      ...(refund.discount > 0 ? { discountAmount: refund.discount } : {}),
+      lineSubtotal: refund.subtotal,
+      lineTax: refund.tax,
       isService: sold.isService === true,
     };
   });
@@ -151,10 +143,10 @@ export class PosReturnsService {
       const late = !creditNoteRefundsTax(identity?.country ?? null, fiscalDate(timeZone, sale.createdAt), today);
 
       const previous = await manager.find(PosSaleReturn, { where: { organizationId, posSaleId: sale.id } });
-      const items = returnLines(sale, previous, dto.lines, late);
-      const subtotal = sumAmounts(items.map((item) => item.lineSubtotal));
-      const tax = sumAmounts(items.map((item) => item.lineTax));
-      const total = sumAmounts([subtotal, tax]);
+      const currency = await organizationBaseCurrency(manager, organizationId);
+      const items = returnLines(sale, previous, dto.lines, late, currency);
+      const { subtotal, tax } = returnedAltogether(items.map(returnedPart), currency);
+      const total = sumInCurrency([subtotal, tax], currency);
       if (!(total > 0)) throw new BadRequestError('pos.return_has_nothing_to_refund');
       const fullReturn =
         previous.length === 0 &&

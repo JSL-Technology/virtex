@@ -32,7 +32,7 @@ import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-id
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { roundAmount, roundUnitPrice, toCents } from '../common/money';
+import { lineAmount, roundAmount, roundQuantity, roundToCurrency, roundUnitPrice, sumAmounts, toCents } from '../common/money';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -441,7 +441,7 @@ export class BillCaptureService {
     });
     const sameFileBillId = sameFile?.vendorBillId && sameFile.id !== attachment.id ? sameFile.vendorBillId : null;
 
-    const lines = await this.matchLines(organizationId, match?.id ?? null, read.lines);
+    const lines = await this.matchLines(organizationId, match?.id ?? null, read);
     const otherBuyerTaxId = await this.otherBuyer(organizationId, profile.countryCode, read.buyerTaxId ?? null);
     return {
       attachment: { id: attachment.id, fileName: attachment.fileName, mimeType: attachment.mimeType },
@@ -520,7 +520,7 @@ export class BillCaptureService {
    * the same supplier first (it was booked somewhere last time), then the item code, then the name.
    * An account that no longer takes a purchase is not proposed: recording the bill would refuse it.
    */
-  private async matchLines(organizationId: string, supplierId: string | null, lines: ExtractedBill['lines']): Promise<CapturedLine[]> {
+  private async matchLines(organizationId: string, supplierId: string | null, { lines, currencyCode }: Pick<ExtractedBill, 'lines' | 'currencyCode'>): Promise<CapturedLine[]> {
     const history = new Map<string, { productId: string | null; expenseAccountId: string | null }>();
     let usualAccount: string | null = null;
     if (supplierId) {
@@ -569,8 +569,8 @@ export class BillCaptureService {
 
     return lines.map((line) => {
       const quantity = line.quantity && line.quantity > 0 ? line.quantity : 1;
-      const amount = round2(line.amount ?? (line.unitPrice ?? 0) * quantity);
-      const unitPrice = unitCost(line.unitPrice, quantity, amount);
+      const amount = line.amount === null ? lineAmount(quantity, line.unitPrice ?? 0, currencyCode) : roundToCurrency(line.amount, currencyCode);
+      const unitPrice = unitCost(line.unitPrice, quantity, amount, currencyCode);
       const key = lineKey(line.description);
       const past = history.get(key);
       const codeMatch = line.code ? byCode.get(line.code.trim()) : undefined;
@@ -581,7 +581,7 @@ export class BillCaptureService {
         quantity,
         unitPrice,
         // What the bill will compute: where no unit price gives the amount to the cent, it is seen here.
-        total: round2(quantity * unitPrice),
+        total: lineAmount(quantity, unitPrice, currencyCode),
         nature: line.nature ?? null,
         taxRate: line.taxRate ?? null,
         productId,
@@ -597,8 +597,8 @@ export class BillCaptureService {
  * the quantity. A line of two at 500 with 100 off cost 900: entered at the printed price it was a
  * purchase of 1,000, with the tax and the cost of the goods that go with it.
  */
-export function unitCost(printed: number | null, quantity: number, amount: number): number {
-  if (printed !== null && round2(printed * quantity) === amount) return printed;
+export function unitCost(printed: number | null, quantity: number, amount: number, currencyCode: string | null): number {
+  if (printed !== null && lineAmount(quantity, printed, currencyCode) === amount) return printed;
   return roundUnitPrice(amount / quantity);
 }
 
@@ -646,15 +646,12 @@ function lineKey(text: string | null | undefined): string {
   return comparable(text ?? '');
 }
 
-function round2(value: number): number {
-  return roundAmount(value);
-}
-
 /** The model's answer, typed — anything malformed becomes null rather than reaching the form. */
 export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfile): ExtractedBill {
   const v = (value ?? {}) as Record<string, unknown>;
   const text = (x: unknown, max = 255) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, max) : null);
-  const amount = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e12 ? round2(x) : null);
+  const figure = (x: unknown, round: (value: number) => number) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e12 ? round(x) : null);
+  const amount = (x: unknown) => figure(x, roundAmount);
   const date = (x: unknown) => {
     const t = text(x, 10);
     return isIsoDate(t) ? t : null;
@@ -693,8 +690,8 @@ export function parseExtractedBill(value: unknown, profile: PurchaseCaptureProfi
       .map((line) => ({
         description: text(line['description']) ?? '',
         code: text(line['code'], 64),
-        quantity: amount(line['quantity']),
-        unitPrice: amount(line['unitPrice']),
+        quantity: figure(line['quantity'], roundQuantity),
+        unitPrice: figure(line['unitPrice'], roundUnitPrice),
         amount: amount(line['amount']),
       }))
       .filter((line) => line.description || line.amount !== null),
@@ -720,13 +717,13 @@ export function arithmeticIssues(
   const cents = (value: number) => toCents(value);
   // A cent per line of tolerance: documents round each line, and the sum of rounded lines drifts.
   const tolerance = Math.max(1, lines.length);
-  const linesTotal = round2(lines.reduce((sum, line) => sum + line.total, 0));
+  const linesTotal = sumAmounts(lines.map((line) => line.total));
   if (read.subtotal !== null && lines.length && Math.abs(cents(linesTotal) - cents(read.subtotal)) > tolerance) {
     issues.push({ kind: 'lines_vs_subtotal', lines: linesTotal, subtotal: read.subtotal });
   }
   const base = read.subtotal ?? (lines.length ? linesTotal : null);
   if (base !== null && read.total !== null) {
-    const computed = round2(base + (read.taxAmount ?? 0) + (read.serviceCharge ?? 0) + (read.exciseAmount ?? 0) + (read.otherTaxes ?? 0));
+    const computed = sumAmounts([base, read.taxAmount ?? 0, read.serviceCharge ?? 0, read.exciseAmount ?? 0, read.otherTaxes ?? 0]);
     if (Math.abs(cents(computed) - cents(read.total)) > tolerance) {
       issues.push({ kind: 'subtotal_tax_vs_total', computed, total: read.total });
     }

@@ -173,7 +173,7 @@ describe('BillingPage', () => {
 
   it('words an invoice the provider did not describe in the reader’s language', async () => {
     await create();
-    const base = { id: 'in_1', date: '2026-11-01', amount: 2900, currency: 'USD', status: 'paid', pdfUrl: null, hostedUrl: null };
+    const base = { id: 'in_1', date: '2026-11-01', amount: 2900, currency: 'USD', minorUnits: 100, status: 'paid', pdfUrl: null, hostedUrl: null };
 
     expect(page.invoiceDescription({ ...base, number: 'A-1', description: 'Pro plan' })).toBe('Pro plan');
     expect(page.invoiceDescription({ ...base, number: 'A-1', description: null })).toBe('billing.invoice_numbered');

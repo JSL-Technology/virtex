@@ -6,6 +6,8 @@ import { PERMISSIONS } from '../shared/permissions';
 import { QuotesService } from './services/quotes.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { type DraftFigures } from '@virtex/shared/types';
 
 const QUOTE_VALID_DAYS = 15;
 
@@ -93,16 +95,17 @@ export class SalesCopilotTools implements OnModuleInit {
               customerName: customer,
               issueDate: dto.issueDate,
               expiryDate: dto.expiryDate,
+              currency: await organizationBaseCurrency(this.dataSource.manager, ctx.organizationId),
               subtotal: computed.subtotal,
               tax: computed.tax,
               total: computed.total,
               lines: dto.lines.map((line, index) => ({
-                description: line.description,
+                description: line.description ?? '',
                 quantity: line.quantity,
                 unitPrice: computed.pricing[index]?.unitPrice ?? line.unitPrice,
-                subtotal: computed.lines[index]?.subtotal ?? null,
+                subtotal: computed.lines[index].subtotal,
               })),
-            },
+            } satisfies DraftFigures,
           };
         },
         commit: async (ctx, input) => {

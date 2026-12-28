@@ -258,12 +258,12 @@
               min="0"
               [attr.aria-label]="'accounts_payable.form.price' | translate">
             @if (taxRates().length) {
-              <select formControlName="taxRate" [attr.aria-label]="'accounts_payable.form.line_tax_rate' | translate">
-                <option [ngValue]="null">{{ 'accounts_payable.form.line_tax_rate_not_stated' | translate }}</option>
-                @for (rate of ratesFor(line); track rate) {
-                  <option [ngValue]="rate">{{ rate | vxPercent }}</option>
-                }
-              </select>
+              <vx-tax-rate
+                formControlName="taxRate"
+                [rates]="taxRates()"
+                [unstated]="'accounts_payable.form.line_tax_rate_not_stated' | translate"
+                [label]="'accounts_payable.form.line_tax_rate' | translate"
+              />
             }
             <!-- Era el plan contable entero dentro de un `<select>`, por línea de la factura. -->
             @if (line.value.productId) {
@@ -283,7 +283,7 @@
             </select>
             </div>
             }
-            <span class="text-right line-total">{{ lineTotal(i) | vxNumber:'1.2-2' }}</span>
+            <span class="text-right line-total">{{ lineTotal(i) | vxMoney: currencyCode() }}</span>
             <button
               type="button"
               (click)="removeLine(i)"

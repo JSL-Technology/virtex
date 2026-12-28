@@ -31,7 +31,7 @@ import { MenuItem } from '../../../shared/components/context-menu';
 import { AuthService } from '../../../core/services/auth';
 import { VendorBillAction, vendorBillActions } from '../data/vendor-bill.actions';
 import { SelfIssuedDocumentComponent } from './self-issued-document.component';
-import { roundTyped } from '@virtex/shared/money';
+import { sumInCurrency } from '@virtex/shared/money';
 import { isOwedBill } from '@virtex/shared/types';
 import { VxDueDateComponent } from '../../../shared/components/date';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -177,7 +177,7 @@ export class VendorBillDetailPage {
   readonly withheldTotal = computed(() => {
     const bill = this.bill();
     if (!bill) return 0;
-    return round2(bill.taxWithheld + bill.incomeTaxWithheld);
+    return sumInCurrency([bill.taxWithheld, bill.incomeTaxWithheld], bill.currencyCode);
   });
 
   readonly hasFiscalDetail = computed(() => {
@@ -407,10 +407,6 @@ export class VendorBillDetailPage {
   backToList(): void {
     this.router.navigate(['/accounts-payable']);
   }
-}
-
-function round2(value: number): number {
-  return roundTyped(value);
 }
 
 function serverKey(error: unknown): string {

@@ -65,7 +65,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RevealDirective } from '../../../shared/directives/reveal.directive';
 import { Destinations } from '../../../core/navigation/destinations.service';
 import { refreshable } from '../../../core/http/reads/refreshable';
-import { exceedsQuantity, quantityLeft, typedQuantity } from '@virtex/shared/money';
+import { exceedsQuantity, quantityLeft, sumInCurrency, typedQuantity } from '@virtex/shared/money';
 
 @Component({
   selector: 'app-invoice-detail-page',
@@ -305,8 +305,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** A line's total as charged: its net subtotal (after discount) plus its tax (QA R3-M01). */
   lineTotal(item: InvoiceLineItem): number {
-    const net = item.lineSubtotal ?? item.quantity * item.price - (item.discountAmount || 0);
-    return Number(net) + Number(item.taxAmount || 0);
+    return sumInCurrency([Number(item.lineSubtotal), Number(item.taxAmount)], this.invoice()?.currencyCode);
   }
 
   /** What can be done with the document: declared once, for its bar and for its row in the list. */
@@ -793,7 +792,7 @@ export class InvoiceDetailPage implements OnInit {
         Number(line.quantity),
         Number(line.price),
         Number(line.taxAmount ?? 0),
-        Number(line.lineSubtotal ?? 0) + Number(line.taxAmount ?? 0),
+        this.lineTotal(line),
       ]);
     }
     sheet.addRow([]);

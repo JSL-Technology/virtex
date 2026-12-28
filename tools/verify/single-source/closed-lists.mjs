@@ -129,8 +129,6 @@ export const rule = {
       'features/accounting/journal-entries/journal-entries.page.ts',
       'features/accounting/reconciliation/statement-import/statement-import.page.ts',
     ]),
-    [`${API}/saas/saas.config.ts`]: 'FU-36, the currencies without cents',
-    [`${WEB}/core/models/plan.model.ts`]: 'FU-36, the currencies without cents',
   },
   *find({ path }) {
     const { shared, apps, files } = indexed();

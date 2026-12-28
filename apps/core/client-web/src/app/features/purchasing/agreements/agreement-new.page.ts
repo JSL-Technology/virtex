@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
@@ -13,6 +13,9 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { PurchasingService } from '../data/purchasing.service';
 import { Choices } from '../../../shared/choices';
 import { quantityField, unitPriceField } from '@virtex/shared/money';
+import { purchaseTaxRates } from '../data/purchase-tax-rates';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 /**
  * The prices agreed with a supplier for a period, with a ceiling per line and optionally overall.
@@ -20,12 +23,13 @@ import { quantityField, unitPriceField } from '@virtex/shared/money';
  */
 @Component({
   selector: 'app-purchase-agreement-new-page',
-  imports: [ReactiveFormsModule, LucideAngularModule, TranslateModule, VxNumberInputDirective, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, DraftShellComponent],
+  imports: [ReactiveFormsModule, LucideAngularModule, TranslateModule, VxNumberInputDirective, VxTaxRateComponent, ...VX_FORM_A11Y, ...VX_SELECT, VxDateRangeComponent, DraftShellComponent],
   templateUrl: './agreement-new.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PurchaseAgreementNewPage implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly purchasing = inject(PurchasingService);
   private readonly notifications = inject(NotificationService);
@@ -55,9 +59,13 @@ export class PurchaseAgreementNewPage implements OnInit {
     return this.form.get('lines') as FormArray;
   }
 
+  /** The rates in force the day the agreement starts. */
+  protected readonly taxRates = purchaseTaxRates(() => ({ date: this.form.value.validFrom, supplierId: this.form.value.supplierId }));
+
   ngOnInit(): void {
     this.addLine();
     this.form.markAsPristine();
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.taxRates.follow());
   }
 
   setValidity(range: { from: string | null; to: string | null }): void {
@@ -70,7 +78,7 @@ export class PurchaseAgreementNewPage implements OnInit {
       this.fb.group({
         description: ['', [Validators.required, Validators.maxLength(500)]],
         unitPrice: [null as number | null, [Validators.required, unitPriceField()]],
-        taxPercent: [null as number | null, [Validators.min(0), Validators.max(100)]],
+        taxRate: [null as number | null, [Validators.min(0), Validators.max(1)]],
         maxQuantity: [null as number | null, [quantityField()]],
       }),
     );
@@ -90,7 +98,7 @@ export class PurchaseAgreementNewPage implements OnInit {
       validFrom: string;
       validTo: string;
       maxAmount: number | null;
-      lines: { description: string; unitPrice: number; taxPercent: number | null; maxQuantity: number | null }[];
+      lines: { description: string; unitPrice: number; taxRate: number | null; maxQuantity: number | null }[];
     };
     this.saving.set(true);
     this.purchasing
@@ -103,7 +111,7 @@ export class PurchaseAgreementNewPage implements OnInit {
         lines: lines.map((line) => ({
           description: line.description.trim(),
           unitPrice: Number(line.unitPrice),
-          taxRate: Number(line.taxPercent ?? 0) / 100,
+          ...(line.taxRate === null ? {} : { taxRate: line.taxRate }),
           ...(line.maxQuantity ? { maxQuantity: Number(line.maxQuantity) } : {}),
         })),
       })
@@ -149,7 +157,7 @@ export class PurchaseAgreementNewPage implements OnInit {
         maxAmount: 'purchasing.agreements.max_amount',
         description: 'purchasing.rfqs.description',
         unitPrice: 'purchasing.rfqs.unit_price',
-        taxPercent: 'purchasing.rfqs.tax_percent',
+        taxRate: 'purchasing.tax_rate',
         maxQuantity: 'purchasing.agreements.max_quantity',
       }),
       ...own,

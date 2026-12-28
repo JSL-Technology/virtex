@@ -1,8 +1,7 @@
 import { FindOperator, In, LessThan, MoreThan } from 'typeorm';
 
 import type { Queryable } from '../../common/database/queryable';
-import { convertToCurrency, roundAmount } from '../../common/money';
-import { minorUnitsFor } from '../../currencies/currency-catalogue';
+import { convertToCurrency, currencyDecimals, roundAmount } from '../../common/money';
 import { AGING_BUCKETS } from '../statements/aging-report';
 
 /** Which of the owed documents a figure is about. Nothing given means all of them. */
@@ -102,7 +101,7 @@ export function balanceInBooks(document: { balance: number; exchangeRate: number
 function parameters(question: OwedQuestion): unknown[] {
   return [
     question.organizationId,
-    question.currency ? minorUnitsFor(question.currency) : 2,
+    currencyDecimals(question.currency),
     question.branches ?? null,
     question.partyId ?? null,
     question.overdueOn ?? null,

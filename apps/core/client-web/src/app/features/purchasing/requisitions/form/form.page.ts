@@ -7,7 +7,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable } from 'rxjs';
 
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, FormatService, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, FormatService, LocaleStore, TranslateModule, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { ConsequencesService } from '../../../../core/consequences/consequences.service';
 import { NotificationService } from '../../../../core/services/notification';
 import { PurchaseRequisition, PurchasingService } from '../../../../core/api/purchasing.service';
@@ -23,7 +23,7 @@ import { ActionBarComponent, injectDocumentActions } from '../../../../shared/co
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
-import { quantityField, roundTyped, sameUnitPrice, unitPriceField } from '@virtex/shared/money';
+import { quantityField, sameUnitPrice, type TypedLine, typedDocumentAmounts, typedLineAmounts, unitPriceField } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice, PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
@@ -57,6 +57,7 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
 export class RequisitionFormPage implements OnInit {
 
   private readonly fb = inject(FormBuilder);
+  private readonly locale = inject(LocaleStore);
   private readonly consequences = inject(ConsequencesService);
   private readonly format = inject(FormatService);
   private readonly router = inject(Router);
@@ -237,8 +238,9 @@ export class RequisitionFormPage implements OnInit {
     });
   }
 
-  lineTotal(line: { quantity: number; estimatedUnitPrice: number }): number {
-    return roundTyped(Number(line.quantity || 0) * Number(line.estimatedUnitPrice || 0));
+  /** An estimate, in the books' currency and before tax. */
+  lineTotal(line: EstimatedLine): number {
+    return typedLineAmounts(estimated(line), this.locale.currency()).total;
   }
 
   save(): void {
@@ -402,10 +404,14 @@ export class RequisitionFormPage implements OnInit {
   }
 
   private recomputeTotal(): void {
-    this.total.set(
-      roundTyped(
-        this.lines.controls.reduce((sum, line) => sum + this.lineTotal(line.value), 0),
-      ),
-    );
+    const lines = (this.lines.getRawValue() as EstimatedLine[]).map(estimated);
+    this.total.set(typedDocumentAmounts(lines, this.locale.currency()).total);
   }
 }
+
+interface EstimatedLine {
+  quantity: unknown;
+  estimatedUnitPrice: unknown;
+}
+
+const estimated = (line: EstimatedLine): TypedLine => ({ quantity: line.quantity, unitPrice: line.estimatedUnitPrice });

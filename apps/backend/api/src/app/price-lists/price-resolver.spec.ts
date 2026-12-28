@@ -1,31 +1,11 @@
 import { DataSource } from 'typeorm';
-import { PriceResolver, pickBreak } from './price-resolver.service';
+import { PriceResolver } from './price-resolver.service';
 import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
 
 /**
  * FAC-PL-01 (audit 2026-11-07): price lists were created and never read. A tenant that set up a
  * «Mayorista» list kept billing at the catalogue price on every invoice, quote and till sale.
  */
-describe('pickBreak', () => {
-  const breaks = [
-    { minQuantity: 1, price: 100 },
-    { minQuantity: 12, price: 90 },
-    { minQuantity: 100, price: 80 },
-  ];
-
-  it('takes the largest minimum the quantity reaches', () => {
-    expect(pickBreak(breaks, 1)?.price).toBe(100);
-    expect(pickBreak(breaks, 11.99)?.price).toBe(100);
-    expect(pickBreak(breaks, 12)?.price).toBe(90);
-    expect(pickBreak(breaks, 500)?.price).toBe(80);
-  });
-
-  it('says nothing below the smallest minimum, so the catalogue applies', () => {
-    expect(pickBreak([{ minQuantity: 12, price: 90 }], 3)).toBeNull();
-    expect(pickBreak(undefined, 3)).toBeNull();
-  });
-});
-
 describeWithDb('PriceResolver, against PostgreSQL', () => {
   let ds: DataSource;
   let organizationId: string;

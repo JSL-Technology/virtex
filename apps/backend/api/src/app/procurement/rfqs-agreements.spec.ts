@@ -1,3 +1,4 @@
+import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
@@ -70,7 +71,9 @@ describeWithDb('quotations and agreements', () => {
     });
     await dataSource.initialize();
     requisitions = new ProcurementService(dataSource.getRepository(PurchaseRequisition), dataSource, unitConversionsFor(dataSource), new EventEmitter2());
-    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource), testExchangeRateResolver(dataSource), new EventEmitter2());
+    const afterCommit = new AfterCommitService(dataSource);
+    afterCommit.onModuleInit();
+    orders = new PurchaseOrdersService(dataSource.getRepository(PurchaseOrder), dataSource, requisitions, goodsReceipts, unitConversionsFor(dataSource), testExchangeRateResolver(dataSource), new EventEmitter2(), afterCommit);
     rfqs = new RfqsService(dataSource, orders, requisitions);
     agreements = new PurchaseAgreementsService(dataSource, orders);
   });

@@ -1,3 +1,4 @@
+import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { unitConversionsFor } from '../inventory/contracts/unit-conversion.testing';
@@ -29,6 +30,7 @@ describeWithDb('purchasing', () => {
   let dataSource: DataSource;
   let requisitions: ProcurementService;
   let orders: PurchaseOrdersService;
+  let afterCommit: AfterCommitService;
   /**
    * The stock and ledger side of a receipt belongs to inventory (QA C-07) and has its own suite.
    * Here it is the port the order talks to, so what the order hands over can be asserted.
@@ -71,6 +73,8 @@ describeWithDb('purchasing', () => {
       unitConversionsFor(dataSource),
       new EventEmitter2(),
     );
+    afterCommit = new AfterCommitService(dataSource);
+    afterCommit.onModuleInit();
     orders = new PurchaseOrdersService(
       dataSource.getRepository(PurchaseOrder),
       dataSource,
@@ -79,6 +83,7 @@ describeWithDb('purchasing', () => {
       unitConversionsFor(dataSource),
       testExchangeRateResolver(dataSource),
       new EventEmitter2(),
+      afterCommit,
     );
   });
 
@@ -325,6 +330,7 @@ describeWithDb('purchasing', () => {
         unitConversionsFor(dataSource),
         exchangeRates as never,
         new EventEmitter2(),
+        afterCommit,
       );
       const order = await fx.create(
         { supplierId, currencyCode: 'eur', lines: [{ description: 'Válvula', quantity: 2, unitPrice: 100 }] },

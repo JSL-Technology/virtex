@@ -8,12 +8,13 @@ import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreemen
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { exceedsQuantity, quantityLeft, roundAmount, roundQuantity } from '../common/money';
+import { exceedsQuantity, lineAmount, quantityLeft, roundAmount, roundQuantity, sumInCurrency, sumQuantities } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { isOwnToApprove } from './own-document.rule';
 import { supplierNames } from './supplier-names';
+import { purchaseTaxRates } from './purchase-tax-rates';
 
 
 /** An agreement line and what has been drawn on it. */
@@ -76,6 +77,7 @@ export class PurchaseAgreementsService {
       if (validTo < validFrom) throw new BadRequestError('procurement.agreement_validity_inverted');
       // Each line in a unit that converts to its product's stock unit (INV-14).
       const units = await this.orders.resolvePurchaseUnits(organizationId, dto.lines);
+      const taxRates = await purchaseTaxRates(manager, organizationId, { date: validFrom, supplierId: dto.supplierId, lines: dto.lines });
       const number = await allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.PURCHASE_AGREEMENT, 'CTR', Number(validFrom.slice(0, 4)));
       const saved = await manager.save(
         manager.create(PurchaseAgreement, {
@@ -96,7 +98,7 @@ export class PurchaseAgreementsService {
               productId: line.productId ?? null,
               description: line.description.trim(),
               unitPrice: line.unitPrice,
-              taxRate: line.taxRate ?? 0,
+              taxRate: taxRates[index],
               maxQuantity: line.maxQuantity ?? null,
               unitOfMeasure: units[index].unitOfMeasure,
               sortOrder: index,
@@ -164,7 +166,8 @@ export class PurchaseAgreementsService {
       await assertSuppliersOpen(manager, organizationId, [agreement.supplierId]);
 
       const lines = new Map(agreement.lines.map((line) => [line.id, line]));
-      const usage = new Map((await this.usage(manager, agreement)).map((u) => [u.agreementLineId, u]));
+      const usedBefore = await this.usage(manager, agreement);
+      const usage = new Map(usedBefore.lines.map((u) => [u.agreementLineId, u]));
       const requested = new Map<string, number>();
       for (const line of dto.lines) {
         if (!lines.has(line.agreementLineId)) throw new BadRequestError('procurement.agreement_line_not_found', { id: line.agreementLineId });
@@ -181,11 +184,11 @@ export class PurchaseAgreementsService {
             requested: quantity,
           });
         }
-        releaseAmount = roundAmount(releaseAmount + roundAmount(quantity * Number(line.unitPrice)));
+        releaseAmount = sumInCurrency([releaseAmount, lineAmount(quantity, Number(line.unitPrice), agreement.currencyCode)], agreement.currencyCode);
       }
       if (agreement.maxAmount !== null) {
-        const usedAmount = await this.usedAmount(manager, agreement);
-        if (roundAmount(usedAmount + releaseAmount) > Number(agreement.maxAmount)) {
+        const usedAmount = usedBefore.amount;
+        if (sumInCurrency([usedAmount, releaseAmount], agreement.currencyCode) > Number(agreement.maxAmount)) {
           throw new BadRequestError('procurement.agreement_amount_exhausted', {
             remaining: roundAmount(Number(agreement.maxAmount) - usedAmount),
             requested: releaseAmount,
@@ -216,7 +219,7 @@ export class PurchaseAgreementsService {
         },
         organizationId,
         actorUserId,
-        { agreementId: agreement.id, lineLinks: ordered.map(([lineId]) => lineId) },
+        { agreementId: agreement.id, lineLinks: ordered.map(([lineId]) => lineId), carriedOver: true },
       );
       this.logger.log(`Entrega ${order.number} contra el acuerdo ${agreement.number}.`);
       return order;
@@ -224,50 +227,42 @@ export class PurchaseAgreementsService {
   }
 
   /**
-   * What each line has used: a release still standing counts what it orders; one closed short,
-   * what was received; a cancelled one, nothing.
+   * What each line has used, and what all of them come to before tax: a release still standing counts
+   * what it orders; one closed short, what was received; a cancelled one, nothing.
    */
-  private async usage(manager: EntityManager, agreement: PurchaseAgreement): Promise<AgreementLineUsage[]> {
-    const rows: Array<{ agreement_line_id: string; used: string }> = await manager.query(
-      `SELECT l."agreement_line_id",
-              COALESCE(SUM(CASE WHEN o."status" = 'CLOSED' THEN l."received_quantity" ELSE l."quantity" END), 0) AS used
-         FROM "purchase_order_lines" l
-         JOIN "purchase_orders" o ON o."id" = l."order_id"
-        WHERE o."agreement_id" = $1 AND o."organization_id" = $2 AND o."status" <> 'CANCELLED'
-        GROUP BY l."agreement_line_id"`,
-      [agreement.id, agreement.organizationId],
-    );
-    const used = new Map(rows.map((row) => [row.agreement_line_id, Number(row.used)]));
-    return [...agreement.lines]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((line) => {
-        const usedQuantity = roundQuantity(used.get(line.id) ?? 0);
-        return {
-          agreementLineId: line.id,
-          description: line.description,
-          unitPrice: Number(line.unitPrice),
-          maxQuantity: line.maxQuantity === null ? null : Number(line.maxQuantity),
-          usedQuantity,
-          remainingQuantity: line.maxQuantity === null ? null : quantityLeft(Number(line.maxQuantity), usedQuantity),
-        };
-      });
-  }
-
-  /** Amount used before tax, on the same terms as `usage`. */
-  private async usedAmount(manager: EntityManager, agreement: PurchaseAgreement): Promise<number> {
-    const [row] = await manager.query(
-      `SELECT COALESCE(SUM(ROUND(CASE WHEN o."status" = 'CLOSED' THEN l."received_quantity" ELSE l."quantity" END * l."unit_price", 2)), 0) AS used
+  private async usage(manager: EntityManager, agreement: PurchaseAgreement): Promise<{ lines: AgreementLineUsage[]; amount: number }> {
+    const rows: Array<{ agreement_line_id: string; quantity: string; unit_price: string }> = await manager.query(
+      `SELECT l."agreement_line_id", l."unit_price",
+              CASE WHEN o."status" = 'CLOSED' THEN l."received_quantity" ELSE l."quantity" END AS quantity
          FROM "purchase_order_lines" l
          JOIN "purchase_orders" o ON o."id" = l."order_id"
         WHERE o."agreement_id" = $1 AND o."organization_id" = $2 AND o."status" <> 'CANCELLED'`,
       [agreement.id, agreement.organizationId],
     );
-    return roundAmount(Number(row?.used ?? 0));
+    const quantities = new Map<string, number[]>();
+    for (const row of rows) quantities.set(row.agreement_line_id, [...(quantities.get(row.agreement_line_id) ?? []), Number(row.quantity)]);
+    return {
+      lines: [...agreement.lines]
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map((line) => {
+          const usedQuantity = sumQuantities(quantities.get(line.id) ?? []);
+          return {
+            agreementLineId: line.id,
+            description: line.description,
+            unitPrice: Number(line.unitPrice),
+            maxQuantity: line.maxQuantity === null ? null : Number(line.maxQuantity),
+            usedQuantity,
+            remainingQuantity: line.maxQuantity === null ? null : quantityLeft(Number(line.maxQuantity), usedQuantity),
+          };
+        }),
+      // As each order counted it: line by line, in the decimals of its currency.
+      amount: sumInCurrency(rows.map((row) => lineAmount(Number(row.quantity), Number(row.unit_price), agreement.currencyCode)), agreement.currencyCode),
+    };
   }
 
   private async view(manager: EntityManager, id: string, organizationId: string): Promise<AgreementView> {
     const agreement = await this.load(manager, id, organizationId);
-    const usedAmount = await this.usedAmount(manager, agreement);
+    const { lines: usage, amount: usedAmount } = await this.usage(manager, agreement);
     const releases: Array<{ id: string; number: string; status: PurchaseOrderStatus; total: string; order_date: string }> = await manager.query(
       `SELECT "id", "number", "status", "total", "order_date" FROM "purchase_orders"
         WHERE "agreement_id" = $1 AND "organization_id" = $2 ORDER BY "created_at"`,
@@ -276,7 +271,7 @@ export class PurchaseAgreementsService {
     const names = await supplierNames(manager, organizationId, [agreement.supplierId]);
     return Object.assign(agreement, {
       supplierName: names.get(agreement.supplierId) ?? null,
-      usage: await this.usage(manager, agreement),
+      usage,
       usedAmount,
       remainingAmount: agreement.maxAmount === null ? null : roundAmount(Math.max(0, Number(agreement.maxAmount) - usedAmount)),
       releases: releases.map((r) => ({ id: r.id, number: r.number, status: r.status, total: Number(r.total), orderDate: String(r.order_date).slice(0, 10) })),

@@ -1,5 +1,5 @@
 import { TaxTreatment } from '@virtex/shared/types';
-import { allocate, roundToCurrency, sumInCurrency } from '../common/money';
+import { allocate, lineAmount, roundToCurrency, shareOf, sumInCurrency } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
 import { assertAllowedTaxRate, type DocumentTaxRates } from '../taxes/contracts/document-tax-rates.contract';
 
@@ -217,8 +217,8 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
       }
     }
 
-    const gross = round(line.quantity * line.unitPrice);
-    const discountAmount = round(gross * discountRate);
+    const gross = lineAmount(line.quantity, line.unitPrice, currency);
+    const discountAmount = shareOf(gross, discountRate, currency);
     const lineSubtotal = round(gross - discountAmount);
 
     return { line, gross, discountAmount, lineSubtotal, effectiveRate, exciseRate, exciseUnitAmount, components };
@@ -235,7 +235,7 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
   if (documentDiscountRate < 0 || documentDiscountRate >= 1) {
     throw new BadRequestError('invoices.document_discount_must_between_100_exclusive');
   }
-  const discountTotal = round(subtotal * documentDiscountRate);
+  const discountTotal = shareOf(subtotal, documentDiscountRate, currency);
   const documentDiscountShares = allocate(
     discountTotal,
     bases.map((base) => base.lineSubtotal),
@@ -265,7 +265,7 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     const exciseInTaxBase = base.components
       ? sum(excises.filter((excise) => excise.inConsumptionTaxBase).map((excise) => excise.amount))
       : exciseAmount;
-    const taxAmount = round((taxableBase + exciseInTaxBase) * base.effectiveRate);
+    const taxAmount = shareOf(sum([taxableBase, exciseInTaxBase]), base.effectiveRate, currency);
 
     return {
       gross: base.gross,
@@ -307,15 +307,15 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
   }
   // The service charge is levied on the amount actually billed for goods and services, never on the
   // tax, and it is itself outside the tax base.
-  const serviceCharge = round(netOfDiscount * serviceChargeRate);
+  const serviceCharge = shareOf(netOfDiscount, serviceChargeRate, currency);
 
   const taxWithholdingRate = input.taxWithholdingRate ?? 0;
   const incomeTaxWithholdingRate = input.incomeTaxWithholdingRate ?? 0;
   assertRateBetweenZeroAndOne(taxWithholdingRate, 'La retención de impuesto');
   assertRateBetweenZeroAndOne(incomeTaxWithholdingRate, 'La retención de renta');
 
-  const taxWithheld = round(tax * taxWithholdingRate);
-  const incomeTaxWithheld = round(netOfDiscount * incomeTaxWithholdingRate);
+  const taxWithheld = shareOf(tax, taxWithholdingRate, currency);
+  const incomeTaxWithheld = shareOf(netOfDiscount, incomeTaxWithholdingRate, currency);
 
   const total = round(netOfDiscount + tax + excise + serviceCharge);
   const netReceivable = round(total - taxWithheld - incomeTaxWithheld);

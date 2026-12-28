@@ -3,7 +3,7 @@ import { DAY_MS } from '@virtex/shared/formats';
 import type { OfflineDocumentTypes } from '@virtex/shared/offline-signing';
 import type { FiscalStamp, OfflineRinging, PosPayment, PosSale, ProcessSalePayload } from '../core/pos-api.service';
 import type { PricedLine } from './cart';
-import { round2 } from './money';
+import { sumInCurrency } from '@virtex/shared/money';
 
 /** A comprobante the server reserved for this terminal, to print on a sale rung offline. */
 export interface OfflineNumber {
@@ -223,6 +223,8 @@ export function offlineTicket(input: {
   lines: readonly PricedLine[];
   totals: { subtotal: number; tax: number; total: number; discount?: number };
   payments: PosPayment[];
+  currency: string | null;
+  changeDue: number;
   customerName: string | null;
   customerTaxId?: string | null;
   number: OfflineNumber;
@@ -230,7 +232,6 @@ export function offlineTicket(input: {
   /** What an electronic one prints; null on a pre-printed one. */
   stamp?: FiscalStamp | null;
 }): PosSale {
-  const tendered = input.payments.reduce((sum, payment) => sum + payment.amount, 0);
   return {
     id: input.id,
     terminalId: input.terminalId,
@@ -254,8 +255,8 @@ export function offlineTicket(input: {
     customerName: input.customerName,
     customerTaxId: input.customerTaxId ?? null,
     payments: input.payments,
-    amountTendered: round2(tendered),
-    changeDue: Math.max(0, round2(tendered - input.totals.total)),
+    amountTendered: sumInCurrency(input.payments.map((payment) => payment.amount), input.currency),
+    changeDue: input.changeDue,
     status: 'PAID',
     fiscalNumber: input.number.fiscalNumber,
     fiscalDocumentType: input.number.documentType,

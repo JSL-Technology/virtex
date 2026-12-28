@@ -2154,6 +2154,11 @@
     "en": "Top sellers by branch",
     "pt": "Mais vendidos por filial"
   },
+  "ai.copilot.tax": {
+    "es": "Impuesto",
+    "en": "Tax",
+    "pt": "Imposto"
+  },
   "ai.copilot.total": {
     "es": "Total",
     "en": "Total",

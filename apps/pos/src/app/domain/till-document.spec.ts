@@ -2,7 +2,8 @@ import { createHash, createVerify } from 'node:crypto';
 import { createDeviceKeyPair, devicePublicKey, WebCrypto, WebCryptoKeyPair } from '@virtex/shared/offline-signing';
 import { CompanyKey, companyKey, sealedKit, useWebCrypto } from '../../testing/signing-kit';
 import { ECF_OFFLINE_FORMAT } from '@virtex/shared/ecf';
-import { CartLine, Discount, PricedLine, priceLines } from './cart';
+import type { Discount } from '@virtex/shared/money';
+import { CartLine, PricedLine, priceLines } from './cart';
 import { DocumentRefused } from './document-refused';
 import { DocumentedSale, openDocumentIssuer } from './till-document';
 
@@ -10,7 +11,7 @@ const line = (over: Partial<CartLine> = {}): CartLine => ({
   productId: 'p1', name: 'Champú «Brisa» & sal', sku: null, price: 13.25, quantity: 2, taxRate: 0.18, kind: 'GOOD', stock: 9, ...over,
 });
 /** What the till hands over: the lines as they are charged, with the ticket's discount shared out. */
-const lines = (over: Partial<CartLine>[] = [{}], ticket: Discount | null = null): PricedLine[] => priceLines(over.map(line), ticket);
+const lines = (over: Partial<CartLine>[] = [{}], ticket: Discount | null = null): PricedLine[] => priceLines(over.map(line), ticket, 'DOP');
 
 /** R-05: the document a till issues by itself, with a key it can use and cannot read. */
 describe('the documents a till signs', () => {

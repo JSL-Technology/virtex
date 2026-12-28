@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { sameFraction, toFraction, toPercent } from '../../common/money';
+import { isAmongRates, toFraction, toPercent } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { generalTaxRateOn, statutoryTaxRatesOn } from '../../localization/contracts/statutory-tax-rates.contract';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
@@ -83,10 +83,6 @@ export function allowedTaxFractions({ statutoryTaxRates, tenantTaxRates = [] }: 
   const combined = [...(statutoryTaxRates ?? [])];
   for (const rate of tenantTaxRates) if (!isAmongRates(combined, rate)) combined.push(rate);
   return combined.sort((a, b) => b - a);
-}
-
-export function isAmongRates(allowed: readonly number[], rate: number): boolean {
-  return allowed.some((known) => sameFraction(known, rate));
 }
 
 /** «18%»: a rate named in a refusal. */

@@ -12,6 +12,7 @@ import { PurchaseOrdersService } from './purchase-orders.service';
 import {
   CreatePurchaseOrderDto,
   PurchaseOrderQueryDto,
+  PurchaseTaxRatesQueryDto,
   ReceivePurchaseOrderDto,
   RejectDto,
   UpdatePurchaseOrderDto,
@@ -47,6 +48,13 @@ export class PurchaseOrdersController {
   @ApiOperation({ summary: 'Lista las órdenes de compra del inquilino.' })
   findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: PurchaseOrderQueryDto) {
     return this.orders.findAll(user.organizationId, query, user.id);
+  }
+
+  /** The tax rates the lines of a purchase of that day, from that supplier, may carry. */
+  @Get('tax-rates')
+  @HasPermission(PERMISSIONS.PROCUREMENT_VIEW)
+  taxRates(@CurrentUser() user: AuthenticatedUser, @Query() query: PurchaseTaxRatesQueryDto) {
+    return this.orders.taxRates(user.organizationId, query);
   }
 
   @Get(':id')

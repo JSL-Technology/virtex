@@ -3,10 +3,9 @@ import { convertMass, type ScaleReading } from '@virtex/shared/types';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { DeviceError } from '../../../devices/byte-channel';
 import { DevicesService } from '../../../devices/devices.service';
-import { lineGross } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
-import { roundQuantity } from '@virtex/shared/money';
+import { lineAmount, roundQuantity } from '@virtex/shared/money';
 
 /**
  * The weight of a product sold by weight (doc 15, V6).
@@ -107,7 +106,7 @@ export class WeighDialogComponent implements OnInit {
     return Number.isFinite(value) && value > 0 ? roundQuantity(value) : 0;
   });
   protected readonly quantityText = computed(() => this.format.number(this.quantity(), '1.3-3'));
-  protected readonly amount = computed(() => lineGross({ quantity: this.quantity(), price: Number(this.till.weighPending()?.price ?? 0) }));
+  protected readonly amount = computed(() => lineAmount(this.quantity(), Number(this.till.weighPending()?.price ?? 0), this.till.currency()));
 
   ngOnInit(): void {
     if (this.devices.hasScale()) void this.read();

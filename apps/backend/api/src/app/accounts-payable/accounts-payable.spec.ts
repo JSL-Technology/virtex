@@ -4,13 +4,15 @@ import { DataSource } from 'typeorm';
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { AfterCommitService } from '../shared/after-commit/after-commit.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { PaymentBatchStatus, TaxpayerType, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
+import { PaymentBatchStatus, PurchaseOrderStatus, TaxpayerType, VendorBillStatus, VendorDebitNoteStatus } from '@virtex/shared/types';
 import { Organization } from '../organizations/entities/organization.entity';
 import { deleteTestOrganizations } from '../common/database/testing/integration-db';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
+import { PurchaseOrderLine } from '../procurement/entities/purchase-order-line.entity';
+import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
 import { Supplier } from '../suppliers/entities/supplier.entity';
 import { ExchangeRate } from '../currencies/entities/exchange-rate.entity';
 import {
@@ -1783,6 +1785,23 @@ describeWithDb('accounts payable', () => {
           ACTOR,
         ),
       ).rejects.toMatchObject({ messageKey: 'chart_of_accounts.choice.takes_no_entries' });
+    });
+  });
+
+  describe('the price a bill was agreed at', () => {
+    /** What the match says of ten units billed at `billed`, ordered at `agreed` and received. */
+    const exceptions = (agreed: number, billed: number) =>
+      dataSource.transaction(async (manager) => {
+        const order = await manager.save(PurchaseOrder, { organizationId, supplierId: vendorId, number: `QA-${agreed}-${billed}`, orderDate: '2026-03-01', status: PurchaseOrderStatus.RECEIVED, currencyCode: 'DOP' });
+        const line = await manager.save(PurchaseOrderLine, { organizationId, orderId: order.id, description: 'Tornillo', quantity: 10, receivedQuantity: 10, unitPrice: agreed, taxRate: 0, sortOrder: 0 });
+        const bill = { exchangeRate: 1, lines: [{ purchaseOrderLineId: line.id, quantity: 10, unitPrice: billed }] } as VendorBill;
+        return payables['threeWayMatchExceptions'](manager, organizationId, bill);
+      });
+
+    it('is compared with all its decimals: 0.125 is not 0.13', async () => {
+      expect(await exceptions(0.125, 0.125)).toEqual([]);
+      expect(await exceptions(0.0375, 0.0375)).toEqual([]);
+      expect(await exceptions(0.125, 0.13)).toEqual([expect.objectContaining({ kind: 'PRICE', billed: 0.13, expected: 0.125 })]);
     });
   });
 

@@ -14,12 +14,14 @@ import type {
   PosSaleReturn,
   ShiftReport,
 } from '../core/pos-api.service';
-import { round2 } from './money';
+import { sumInCurrency } from '@virtex/shared/money';
 
 /** What the documents need to put words and amounts on paper, in the tenant's language and locale. */
 export interface PrintFormat {
   t(key: string, params?: Record<string, unknown>): string;
   money(value: number): string;
+  /** The one `money` writes in, whose decimals the amounts have. */
+  currency: string | null;
   dateTime(value: string | Date): string;
   lang: string;
 }
@@ -150,13 +152,12 @@ function fiscalStampBlocks(
  * subtotal and the discount printed under them.
  */
 function lineRows(
-  line: { productName: string; quantity: number; price: number; lineSubtotal?: number | null; discountAmount?: number | null },
+  line: { productName: string; quantity: number; price: number; lineSubtotal: number; discountAmount?: number | null },
   f: PrintFormat,
 ): PrintRow[] {
   const discount = Number(line.discountAmount ?? 0);
-  const net = Number(line.lineSubtotal ?? line.price * line.quantity);
   return [
-    { label: line.productName, detail: `${line.quantity} × ${f.money(line.price)}`, value: f.money(round2(net + discount)) },
+    { label: line.productName, detail: `${line.quantity} × ${f.money(line.price)}`, value: f.money(sumInCurrency([Number(line.lineSubtotal), discount], f.currency)) },
     ...(discount > 0 ? [{ label: f.t('pos.discount.printed_line'), value: f.money(-discount), muted: true }] : []),
   ];
 }
@@ -168,9 +169,14 @@ function lineRows(
 function subtotalRows(subtotal: number, discount: number, f: PrintFormat): PrintRow[] {
   if (!(discount > 0)) return [{ label: f.t('pos.subtotal'), value: f.money(subtotal) }];
   return [
-    { label: f.t('pos.subtotal'), value: f.money(round2(subtotal + discount)) },
+    { label: f.t('pos.subtotal'), value: f.money(sumInCurrency([subtotal, discount], f.currency)) },
     { label: f.t('pos.discount.total'), value: f.money(-discount) },
   ];
+}
+
+/** Every discount the lines carry. */
+function discountOf(lines: ReadonlyArray<{ discountAmount?: number | null }> | null | undefined, f: PrintFormat): number {
+  return sumInCurrency((lines ?? []).map((line) => Number(line.discountAmount ?? 0)), f.currency);
 }
 
 function terminalCashier(header: ReceiptHeader, f: PrintFormat): string {
@@ -183,7 +189,7 @@ function terminalCashier(header: ReceiptHeader, f: PrintFormat): string {
 /** A sale's ticket. A voided sale prints with the void stamped across it and its reason. */
 export function receiptDocument(sale: PosSale, header: ReceiptHeader, f: PrintFormat): PrintDocument {
   const discount = Number(
-    sale.discountTotal ?? round2((sale.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0)),
+    sale.discountTotal ?? discountOf(sale.items, f),
   );
   const tenders: PrintRow[] = (sale.payments ?? []).map((payment) => ({
     label: f.t('pos.pay.method.' + payment.method),
@@ -243,7 +249,7 @@ export function returnReceiptDocument(
 ): PrintDocument {
   const label = fiscalDocumentLabel(saleReturn, header.context?.organization?.country);
   // The share of the sale's discounts this return gives back: the customer is refunded what they paid.
-  const discount = round2((saleReturn.items ?? []).reduce((total, line) => total + Number(line.discountAmount ?? 0), 0));
+  const discount = discountOf(saleReturn.items, f);
   const blocks: PrintBlock[] = [
     ...headerBlocks(header, f),
     { kind: 'rule' },

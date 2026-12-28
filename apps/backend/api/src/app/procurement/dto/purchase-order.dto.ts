@@ -208,3 +208,13 @@ export class RejectDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   reason: string;
 }
+
+/** Which purchase the rates are asked for: its day, and who sells. */
+export class PurchaseTaxRatesQueryDto {
+  @IsIsoDate()
+  date: string;
+
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
+}

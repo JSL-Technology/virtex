@@ -64,17 +64,17 @@ import {
   BillLineValue,
   BillTotals,
   estimatedTotals,
-  lineTotal,
   quoteRequestOf,
-  round2,
   selfIssuedTypeOf,
   statedFigures,
+  taxGap,
   taxIsTyped,
   uniformRateOf,
 } from './bill-figures';
-import { quantityField, roundQuantity, unitPriceField } from '@virtex/shared/money';
+import { quantityField, roundQuantity, sumInCurrency, typedLineAmounts, unitPriceField } from '@virtex/shared/money';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 /** The date pickers hand back `YYYY-MM-DD` already; this only normalises what the API returns. */
 function isoOf(value: string | Date): string {
@@ -114,7 +114,7 @@ function isoOf(value: string | Date): string {
 @Component({
   selector: 'app-vendor-bill-form-page',
   standalone: true,
-  imports: [CanOpenDirective, VxNumberInputDirective, 
+  imports: [VxTaxRateComponent, CanOpenDirective, VxNumberInputDirective,
     VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -467,6 +467,8 @@ export class VendorBillFormPage implements OnInit {
 
   /** The bill as the form holds it, kept as a signal so what follows from it is computed, not pushed. */
   protected readonly typed = signal<BillFormValue | null>(null);
+  /** Empty until the company's own is known: its books', not its people's language. */
+  protected readonly currencyCode = computed(() => this.typed()?.currencyCode || null);
   protected readonly companyIssued = computed(() => this.typed()?.issuer === 'COMPANY');
   protected readonly taxTyped = computed(() => !!this.typed() && taxIsTyped(this.typed() as BillFormValue));
   protected readonly ratedLines = computed(() => !!this.typed()?.lines.some((line) => line.taxRate !== null));
@@ -494,7 +496,7 @@ export class VendorBillFormPage implements OnInit {
       return {
         subtotal: quote.subtotal,
         taxAmount: quote.taxAmount,
-        withheld: round2(quote.taxWithheld + quote.incomeTaxWithheld),
+        withheld: sumInCurrency([quote.taxWithheld, quote.incomeTaxWithheld], this.currencyCode()),
         total: quote.total,
         payable: quote.payable,
       };
@@ -696,8 +698,7 @@ export class VendorBillFormPage implements OnInit {
     if (stated?.value === null || stated?.value === undefined) return false;
     const lines = this.lines.getRawValue() as BillLineValue[];
     if (lines.some((line) => line.taxRate !== null)) return false;
-    const totals = lines.map((line) => lineTotal(line));
-    const rate = uniformRateOf(totals, Number(stated.value), rates);
+    const rate = uniformRateOf(lines, Number(stated.value), rates, this.currencyCode());
     if (rate === null) return false;
     for (const line of this.lines.controls) line.get('taxRate')?.setValue(rate, { emitEvent: false });
     this.settleReadTax(null);
@@ -713,10 +714,9 @@ export class VendorBillFormPage implements OnInit {
     const stated = this.form.get('taxAmount')?.value as number | null;
     if (stated === null || stated === undefined) return;
     const lines = this.lines.getRawValue() as BillLineValue[];
-    const difference = round2(Math.abs(lines.reduce((sum, line) => sum + round2(lineTotal(line) * (line.taxRate ?? 0)), 0) - Number(stated)));
-    const exact = difference === 0;
+    const { exact, withinRounding } = taxGap(lines, Number(stated), this.currencyCode());
     const reason = this.form.get('taxOverrideReason');
-    if (difference > round2(lines.length * 0.01) && document && !reason?.value) {
+    if (!withinRounding && document && !reason?.value) {
       reason?.setValue(this.translate.instant('accounts_payable.capture.tax_as_stated', { document }), { emitEvent: false });
     }
     this.form.patchValue({ taxStated: !exact, ...(exact ? { taxAmount: null } : {}) }, { emitEvent: false });
@@ -837,20 +837,13 @@ export class VendorBillFormPage implements OnInit {
     this.lines.push(this.newLine());
   }
 
-  /** The rates a line's select offers: the ones in force, and the one it has even if it no longer is. */
-  protected ratesFor(line: AbstractControl): number[] {
-    const own = line.get('taxRate')?.value as number | null;
-    const rates = this.taxRates();
-    return own === null || rates.includes(own) ? rates : [own, ...rates];
-  }
-
   removeLine(index: number): void {
     if (this.lines.length === 1) return;
     this.lines.removeAt(index);
   }
 
   lineTotal(index: number): number {
-    return lineTotal(this.lines.at(index).value as BillLineValue);
+    return typedLineAmounts(this.lines.at(index).getRawValue() as BillLineValue, this.currencyCode()).subtotal;
   }
 
   private loadPickers(): void {
@@ -1000,7 +993,6 @@ export class VendorBillFormPage implements OnInit {
         product: line.product,
         quantity: Number(line.quantity),
         unitPrice: Number(line.unitPrice),
-        total: lineTotal(line),
         expenseAccountId: line.expenseAccountId || undefined,
         productId: line.productId || undefined,
         purchaseOrderLineId: line.purchaseOrderLineId || undefined,
@@ -1123,8 +1115,7 @@ function requiredWhenCompanyIssues(control: AbstractControl): ValidationErrors |
 function recordedExceptions(bill: VendorBill): Partial<BillFormValue> {
   const lines = bill.lines ?? [];
   const rated = lines.some((line) => line.taxRate !== null && line.taxRate !== undefined);
-  const computedTax = round2(lines.reduce((sum, line) => sum + round2(Number(line.total) * Number(line.taxRate ?? 0)), 0));
-  const taxStated = rated && !bill.selfIssuedDocumentType && computedTax !== round2(bill.taxAmount);
+  const taxStated = rated && !bill.selfIssuedDocumentType && !taxGap(lines, bill.taxAmount, bill.currencyCode).exact;
   const withholdingStated = !!bill.withholdingOverrideReason;
   return {
     taxStated,

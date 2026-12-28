@@ -54,6 +54,9 @@ const MAX_SAFE_MINOR = Number.MAX_SAFE_INTEGER;
 
 export class MoneyError extends Error {}
 
+/** Figures that come to more than this module, or a column, can hold: each may be valid by itself. */
+export class AmountOutOfRangeError extends MoneyError {}
+
 /**
  * A finite number, or a throw.
  *
@@ -74,7 +77,7 @@ export function requireFiniteAmount(value: unknown, field: string): number {
     );
   }
   if (Math.abs(parsed) * 100 > MAX_SAFE_MINOR) {
-    throw new MoneyError(`${field} exceeds the representable range`);
+    throw new AmountOutOfRangeError(`${field} exceeds the representable range`);
   }
   return parsed;
 }
@@ -118,7 +121,7 @@ function roundToScale(decimal: { digits: bigint; exponent: number }, scale: numb
 
 function toSafeNumber(minor: bigint): number {
   if (minor > BigInt(MAX_SAFE_MINOR) || minor < -BigInt(MAX_SAFE_MINOR)) {
-    throw new MoneyError('Amount exceeds the representable range');
+    throw new AmountOutOfRangeError('Amount exceeds the representable range');
   }
   const result = Number(minor);
   return result === 0 ? 0 : result;
@@ -176,6 +179,11 @@ export function roundFraction(fraction: number): number {
 /** Whether two rates are the same one: `1.18 - 1` is not 0.18 until it is rounded. */
 export function sameFraction(one: number, other: number): boolean {
   return roundFraction(one) === roundFraction(other);
+}
+
+/** Whether a rate is one of these. */
+export function isAmongRates(rates: readonly number[], rate: number): boolean {
+  return rates.some((known) => sameFraction(known, rate));
 }
 
 /** A proportion read as a percentage with two decimals: how much of a budget is spent. */

@@ -1,19 +1,21 @@
-import { exceedsQuantity, roundQuantity, toCents, typedQuantity } from '@virtex/shared/money';
+import {
+  type Discount,
+  type LineAmounts,
+  chargedLines,
+  documentAmounts,
+  exceedsDiscountLimit,
+  priceBreakAt,
+  roundQuantity,
+  roundToCurrency,
+  sumQuantities,
+  typedQuantity,
+} from '@virtex/shared/money';
 import type { ProductKindValue } from '@virtex/shared/types';
 
 import type { CatalogueItem } from '../core/pos-api.service';
-import { round2, sum } from './money';
 
-/**
- * A discount the cashier granted: a share of the amount, or an amount off it (audit 2026-11-07,
- * INV-04). On a line it comes off the line's amount before tax; on the ticket, off what each line
- * comes to after its own.
- */
-export interface Discount {
-  kind: 'percent' | 'amount';
-  /** Percent: 0–100 (10 = 10 %). Amount: in the currency. */
-  value: number;
-}
+/** The company's currency, which says how many decimals its amounts have; null until the till knows it. */
+type Currency = string | null;
 
 /** One line of the open ticket. */
 export interface CartLine {
@@ -48,22 +50,18 @@ export interface CartLine {
 }
 
 /**
- * The unit price of a line at a quantity — the server's rule (`PriceResolver` + `pickBreak`): the
- * break with the largest minimum the quantity reaches, else the catalogue price, to the cent. A
- * till that kept the one-unit price for twelve units would show one total and be refused with
- * `pos.prices_changed` at the counter; one that multiplied a catalogue price of RD$10.3333 before
- * rounding it would show RD$1,033.33 for a hundred the server charges at RD$1,033.00.
+ * The unit price of a line at a quantity, as the server resolves it: the break of its list that the
+ * quantity reaches, else the catalogue price, in the currency's decimals. A till that kept the
+ * one-unit price for twelve units would show one total and be refused with `pos.prices_changed` at
+ * the counter; one that multiplied a catalogue price of RD$10.3333 before rounding it would show
+ * RD$1,033.33 for a hundred the server charges at RD$1,033.00.
  */
 export function unitPriceAt(
   pricing: Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'>,
   quantity: number,
+  currency: Currency,
 ): number {
-  const breaks = pricing.priceBreaks ?? [];
-  let best: { minQuantity: number; price: number } | null = null;
-  for (const candidate of breaks) {
-    if (!exceedsQuantity(candidate.minQuantity, quantity) && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
-  }
-  return round2(Number(best?.price ?? pricing.cataloguePrice ?? pricing.price));
+  return roundToCurrency(priceBreakAt(pricing.priceBreaks, quantity)?.price ?? pricing.cataloguePrice ?? pricing.price, currency);
 }
 
 function pricingOf(item: CatalogueItem): Pick<CartLine, 'price' | 'cataloguePrice' | 'priceBreaks'> {
@@ -74,174 +72,47 @@ function pricingOf(item: CatalogueItem): Pick<CartLine, 'price' | 'cataloguePric
   };
 }
 
-export interface CartTotals {
-  /** What the lines come to before their discounts. */
-  gross: number;
-  /** Every discount on the ticket: the lines' own and their shares of the ticket's. */
-  discount: number;
-  /** What the lines come to after the discounts, before tax: what the server calls the subtotal. */
-  subtotal: number;
-  tax: number;
-  total: number;
+/** A line as it is charged: its discount is its own plus its share of the ticket's, what the server receives. */
+export interface PricedLine extends LineAmounts {
+  line: CartLine;
+}
+
+/**
+ * Every line as the sale charges it, worked out as the server does: the arithmetic is one, and shared.
+ * The server stays the authority — it re-prices from the catalogue and refuses a sale whose customer
+ * saw a different amount (`pos.totals_changed`) — and a sale signed without a connection carries these
+ * very figures.
+ */
+export function priceLines(lines: readonly CartLine[], ticket: Discount | null, currency: Currency): PricedLine[] {
+  const stated = lines.map(({ quantity, price, taxRate, discount }) => ({ quantity, unitPrice: price, taxRate, discount }));
+  return chargedLines(stated, ticket, currency).map((amounts, index) => ({ line: lines[index], ...amounts }));
+}
+
+/** A line on its own, with its own discount only: what the ticket shows on it. */
+export function lineAlone(line: CartLine, currency: Currency): LineAmounts {
+  return priceLines([line], null, currency)[0];
+}
+
+/** What the ticket comes to. `discount` is every one on it: the lines' own and their shares of the ticket's. */
+export interface CartTotals extends LineAmounts {
   /** Units on the ticket. */
   units: number;
   /** The single rate on the ticket, or null when its lines carry different ones. */
   rate: number | null;
 }
 
-/**
- * Each line priced exactly as the server prices it: per line, rounded to the cent, then summed.
- * The server stays the authority — it re-prices from the catalogue and refuses a sale whose
- * customer saw a different amount (`pos.totals_changed`) — so this only has to agree with it.
- */
-export function lineGross(line: Pick<CartLine, 'price' | 'quantity'>): number {
-  return round2(line.price * line.quantity);
-}
-
-/**
- * A discount as the till keeps it: a positive percentage of at most 100 (to the hundredth), or a
- * positive amount to the cent. Anything else — nothing, zero, a negative, a value that is not a
- * number, a kind the till does not know — is no discount.
- */
-export function normalizeDiscount(discount: Discount | null | undefined): Discount | null {
-  if (!discount) return null;
-  const value = Number(discount.value);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  if (discount.kind === 'percent') return { kind: 'percent', value: Math.min(100, round2(value)) };
-  if (discount.kind === 'amount') {
-    const amount = round2(value);
-    return amount > 0 ? { kind: 'amount', value: amount } : null;
-  }
-  return null;
-}
-
-/** What a discount takes off `amount`: to the cent, never less than nothing nor more than all of it. */
-export function discountOff(discount: Discount | null | undefined, amount: number): number {
-  if (!discount || !(Number(discount.value) > 0) || !(amount > 0)) return 0;
-  const off =
-    discount.kind === 'percent'
-      ? round2((amount * Math.min(100, Number(discount.value))) / 100)
-      : round2(Number(discount.value));
-  return Math.min(amount, Math.max(0, off));
-}
-
-/** The line's own discount, off its amount before tax. */
-export function lineDiscount(line: Pick<CartLine, 'price' | 'quantity' | 'discount'>): number {
-  return discountOff(line.discount, lineGross(line));
-}
-
-/** The line on its own, after its own discount and before tax: what the ticket shows on the line. */
-export function lineSubtotal(line: Pick<CartLine, 'price' | 'quantity' | 'discount'>): number {
-  return round2(lineGross(line) - lineDiscount(line));
-}
-
-export function lineTax(line: Pick<CartLine, 'price' | 'quantity' | 'taxRate' | 'discount'>): number {
-  return round2(lineSubtotal(line) * line.taxRate);
-}
-
-export function lineTotal(line: Pick<CartLine, 'price' | 'quantity' | 'taxRate' | 'discount'>): number {
-  return round2(lineSubtotal(line) + lineTax(line));
-}
-
-/** A line as it is charged: before the discounts, the discounts, and what is left, with its tax. */
-export interface PricedLine {
-  line: CartLine;
-  gross: number;
-  /** The line's own discount plus its share of the ticket's: what the server receives. */
-  discount: number;
-  subtotal: number;
-  tax: number;
-  total: number;
-}
-
-/**
- * The ticket's discount, line by line. A percentage comes off each line; an amount is spread over
- * the lines in proportion to what each comes to after its own discount, by largest remainder, so
- * the shares add up to it exactly and none exceeds its line.
- */
-function ticketShares(rest: readonly number[], ticket: Discount | null | undefined): number[] {
-  if (!ticket || !(Number(ticket.value) > 0)) return rest.map(() => 0);
-  if (ticket.kind === 'percent') return rest.map((amount) => discountOff(ticket, amount));
-  const cents = rest.map((amount) => toCents(amount));
-  const available = cents.reduce((total, value) => total + value, 0);
-  const wanted = Math.min(toCents(Number(ticket.value)), available);
-  if (wanted <= 0) return rest.map(() => 0);
-  const exact = cents.map((value) => (wanted * value) / available);
-  const shares = exact.map(Math.floor);
-  let left = wanted - shares.reduce((total, value) => total + value, 0);
-  const byRemainder = exact
-    .map((value, index) => ({ index, remainder: value - shares[index] }))
-    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
-  for (const { index } of byRemainder) {
-    if (left <= 0) break;
-    shares[index] += 1;
-    left -= 1;
-  }
-  return shares.map((value) => value / 100);
-}
-
-/** Every line as the sale charges it: its own discount, then its share of the ticket's, then tax. */
-export function priceLines(lines: readonly CartLine[], ticket: Discount | null = null): PricedLine[] {
-  const own = lines.map(lineDiscount);
-  const shares = ticketShares(
-    lines.map((line, index) => round2(lineGross(line) - own[index])),
-    ticket,
-  );
-  return lines.map((line, index) => {
-    const gross = lineGross(line);
-    const discount = round2(own[index] + shares[index]);
-    const subtotal = round2(gross - discount);
-    const tax = round2(subtotal * line.taxRate);
-    return { line, gross, discount, subtotal, tax, total: round2(subtotal + tax) };
-  });
-}
-
-export function cartTotals(
-  lines: readonly CartLine[],
-  standardRate = 0,
-  ticket: Discount | null = null,
-): CartTotals {
-  const priced = priceLines(lines, ticket);
-  const subtotal = sum(priced.map((line) => line.subtotal));
-  const tax = sum(priced.map((line) => line.tax));
-  const rates = [...new Set(lines.map((line) => line.taxRate))];
+export function cartTotals(priced: readonly PricedLine[], standardRate: number, currency: Currency): CartTotals {
+  const rates = [...new Set(priced.map(({ line }) => line.taxRate))];
   return {
-    gross: sum(priced.map((line) => line.gross)),
-    discount: sum(priced.map((line) => line.discount)),
-    subtotal,
-    tax,
-    total: round2(subtotal + tax),
-    units: lines.reduce((acc, line) => acc + line.quantity, 0),
-    rate:
-      rates.length === 0 ? standardRate : rates.length === 1 ? rates[0] : null,
+    ...documentAmounts(priced, currency),
+    units: sumQuantities(priced.map(({ line }) => line.quantity)),
+    rate: rates.length === 0 ? standardRate : rates.length === 1 ? rates[0] : null,
   };
 }
 
-/** Basis points in the whole: 10000 bps = 100 %. */
-const WHOLE_BPS = 10_000;
-
-/**
- * Whether a line's discount is more than a cashier grants on their own: the server's rule
- * (`exceedsCashierDiscountLimit`). The allowance is rounded up to the cent, so a ticket discount
- * within the limit, spread to the cent, is never refused for that cent.
- */
-export function exceedsDiscountLimit(discount: number, gross: number, limitBps: number): boolean {
-  const discountCents = toCents(discount);
-  if (discountCents <= 0) return false;
-  const allowance = Math.ceil((toCents(gross) * Math.max(0, Math.min(WHOLE_BPS, limitBps))) / WHOLE_BPS);
-  return discountCents > allowance;
-}
-
-/**
- * The first line whose discount — its own plus its share of the ticket's — is more than a cashier
- * grants on their own; null when none is. The line the server would name refusing the sale.
- */
-export function firstPastDiscountLimit(
-  lines: readonly CartLine[],
-  ticket: Discount | null,
-  limitBps: number,
-): PricedLine | null {
-  return priceLines(lines, ticket).find((priced) => exceedsDiscountLimit(priced.discount, priced.gross, limitBps)) ?? null;
+/** The first line whose discount is more than a cashier grants on their own: the one the server would name. */
+export function firstPastDiscountLimit(priced: readonly PricedLine[], limitBps: number, currency: Currency): PricedLine | null {
+  return priced.find((line) => exceedsDiscountLimit(line, limitBps, currency)) ?? null;
 }
 
 /** A good is out of stock when none is on hand; a service never is. */
@@ -279,6 +150,7 @@ export function normaliseSerial(serial: string): string {
 export function addToCart(
   lines: readonly CartLine[],
   item: CatalogueItem,
+  currency: Currency,
   quantity = 1,
   /** For a serial product: the unit's serial; it then adds exactly that one unit. */
   serial?: string,
@@ -310,7 +182,7 @@ export function addToCart(
           ? {
               ...line,
               quantity: wanted,
-              price: unitPriceAt(line, wanted),
+              price: unitPriceAt(line, wanted, currency),
               ...(serials ? { serials: [...(line.serials ?? []), ...serials] } : {}),
             }
           : line,
@@ -327,7 +199,7 @@ export function addToCart(
         sku: item.sku,
         ...pricing,
         // The quantity as the server keeps it (six decimals): a scale reading can carry more.
-        price: unitPriceAt(pricing, wanted),
+        price: unitPriceAt(pricing, wanted, currency),
         quantity: wanted,
         taxRate: Number(item.taxRate) || 0,
         kind: item.kind,
@@ -344,6 +216,7 @@ export function setQuantity(
   lines: readonly CartLine[],
   productId: string,
   quantity: number,
+  currency: Currency,
 ): CartChange {
   const line = lines.find((l) => l.productId === productId);
   if (!line) return { lines: [...lines] };
@@ -364,7 +237,7 @@ export function setQuantity(
   return {
     lines: lines.map((l) =>
       l.productId === productId
-        ? { ...l, quantity: qty, price: unitPriceAt(l, qty), ...(l.serials ? { serials: l.serials.slice(0, qty) } : {}) }
+        ? { ...l, quantity: qty, price: unitPriceAt(l, qty, currency), ...(l.serials ? { serials: l.serials.slice(0, qty) } : {}) }
         : l,
     ),
   };
@@ -377,6 +250,7 @@ export function setQuantity(
 export function repriceCart(
   lines: readonly CartLine[],
   catalogue: readonly CatalogueItem[],
+  currency: Currency,
 ): CartLine[] {
   const byId = new Map(catalogue.map((item) => [item.id, item]));
   return lines.flatMap((line) => {
@@ -388,7 +262,7 @@ export function repriceCart(
         ...line,
         name: item.name,
         ...pricing,
-        price: unitPriceAt(pricing, line.quantity),
+        price: unitPriceAt(pricing, line.quantity, currency),
         taxRate: Number(item.taxRate) || 0,
         stock: Number(item.stock ?? 0),
       },

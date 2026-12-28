@@ -1,5 +1,5 @@
 import { ReorderSuggestion } from '../../contracts/ai/reorder-suggestions.contract';
-import { quantityLeft, roundAmount, roundQuantity } from '../../common/money';
+import { lineAmount, quantityLeft, roundQuantity, sumInCurrency } from '../../common/money';
 
 /**
  * Turning the forecast's reorder quantities into purchase orders. Pure: the service gathers the
@@ -108,7 +108,7 @@ export function planReplenishment(input: {
   }
 
   const orders = [...groups.values()].map((order) => {
-    const amount = roundAmount(order.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0));
+    const amount = sumInCurrency(order.lines.map((line) => lineAmount(line.quantity, line.unitPrice, order.currencyCode)), order.currencyCode);
     return {
       ...order,
       // Most urgent first, so a person reading the draft sees what runs out soonest at the top.

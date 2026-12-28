@@ -60,6 +60,7 @@ import { OpensDirective } from '../../../shared/components/record-link';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { quantityField, unitPriceField } from '@virtex/shared/money';
+import { VxTaxRateComponent } from '../../../shared/components/tax-rate';
 
 /**
  * Issuing a sales document.
@@ -80,7 +81,7 @@ import { quantityField, unitPriceField } from '@virtex/shared/money';
   selector: 'app-new-invoice-page',
   standalone: true,
   imports: [
-    VxDialogComponent,
+VxTaxRateComponent,     VxDialogComponent,
     HasPermissionDirective,
     TransitionPreviewComponent,
     CanOpenDirective,

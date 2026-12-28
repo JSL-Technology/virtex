@@ -77,8 +77,8 @@ export interface PlanConfig {
   /** The one that holds the annual one. Paying by the year is offered only when it is set. */
   annualPriceIdVar: `${PriceVariable}_ANNUAL`;
   /**
-   * Amounts per ISO 4217 currency, in minor units (or whole units for the zero-decimal
-   * currencies — see `minorUnitFactor`). `SAAS_BASE_CURRENCY` must be one of the keys.
+   * Amounts per ISO 4217 currency, in the units the provider bills in (`billed-units.ts`: cents of a
+   * dollar, whole Chilean pesos). `SAAS_BASE_CURRENCY` must be one of the keys.
    */
   monthlyPrices: PlanPriceTable;
   /** Annual amounts, same units. Empty until the business sets an annual price. */
@@ -120,21 +120,6 @@ function trialFromEnvironment(slug: PlanSlug): number | undefined {
 /** Merge the environment's amounts over a plan's declared ones. */
 function resolvePrices(slug: PlanSlug, declared: PlanPriceTable, period: 'PRICE' | 'ANNUAL'): PlanPriceTable {
   return Object.freeze({ ...declared, ...pricesFromEnvironment(slug, period) });
-}
-
-/**
- * Currencies that have no minor unit. Stripe expects their amounts as whole units, and dividing
- * them by 100 for display — which the plan card did unconditionally — understates the price a
- * hundredfold. CLP and PYG are the two that matter for this product's markets.
- */
-const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
-  'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG',
-  'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
-]);
-
-/** How many minor units make one unit of `currency`. 1 for zero-decimal currencies, else 100. */
-export function minorUnitFactor(currency: string): number {
-  return ZERO_DECIMAL_CURRENCIES.has((currency ?? '').toUpperCase()) ? 1 : 100;
 }
 
 /**

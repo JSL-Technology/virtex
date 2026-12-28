@@ -303,16 +303,16 @@ export class PaymentDialogComponent {
     startTender(this.till.totals().total),
   );
   protected readonly paid = computed(() =>
-    paidSoFar(this.draft(), this.total()),
+    paidSoFar(this.draft(), this.total(), this.till.currency()),
   );
   protected readonly change = computed(() =>
-    changeDue(this.draft(), this.total()),
+    changeDue(this.draft(), this.total(), this.till.currency()),
   );
   protected readonly owed = computed(() =>
-    stillOwed(this.draft(), this.total()),
+    stillOwed(this.draft(), this.total(), this.till.currency()),
   );
   protected readonly error = computed(() =>
-    paymentError(this.draft(), this.total()),
+    paymentError(this.draft(), this.total(), this.till.currency()),
   );
   protected readonly suggestions = computed(() =>
     cashSuggestions(this.total()),

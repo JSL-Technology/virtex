@@ -1,0 +1,16 @@
+@use 'assets/styles/design-system' as ds;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.vx-tax-rate__field {
+  @include ds.input-base;
+  width: 100%;
+  min-width: 0;
+}
+
+input.vx-tax-rate__field {
+  text-align: end;
+}

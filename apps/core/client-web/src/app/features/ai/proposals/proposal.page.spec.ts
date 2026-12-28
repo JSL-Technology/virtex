@@ -10,7 +10,7 @@ import { anyoneWhoCan } from '../../../../testing/screen-access';
 const PENDING = {
   id: 'p1', tool: 'draft_quote', summary: 'Cotización para Cliente de prueba', status: 'PROPOSED', channel: 'MCP', afterExternalText: true,
   result: null, error: null,
-  preview: { customer: 'Cliente de prueba', total: 1180, lines: [{ description: 'Servicio', quantity: 2, unitPrice: 500 }] },
+  preview: { customer: 'Cliente de prueba', currency: 'USD', subtotal: 1000, tax: 180, total: 1180, lines: [{ description: 'Servicio', quantity: 2, unitPrice: 500, subtotal: 1000 }] },
 };
 
 describe('ProposalPage', () => {
@@ -44,8 +44,9 @@ describe('ProposalPage', () => {
     expect(api['proposal']).toHaveBeenCalledWith('p1');
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('ai.mcp.proposal_from_agent');
-    expect(text).toContain('Servicio');
-    expect(fixture.componentInstance.lines(PENDING as never)[0].amount).toBe(1000);
+    // The server's figures, in the draft's own currency: nothing on this page multiplies them again.
+    expect(text).toMatch(/Servicio.*1[.,]?000[.,]00.*180[.,]00.*1[.,]?180[.,]00/s);
+    expect(text).toMatch(/US\$|USD|\$/);
   });
 
   it('confirms and links to what was created', async () => {

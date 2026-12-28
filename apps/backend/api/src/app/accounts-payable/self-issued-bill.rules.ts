@@ -1,5 +1,5 @@
 import { TaxpayerType } from '@virtex/shared/types';
-import { allocate, roundAmount, roundRatio, sumAmounts, toCents } from '../common/money';
+import { allocate, roundRatio, sameAmount, shareOf, sumAmounts, sumInCurrency, toCents } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
 import { fiscalAuthorityOf, selfIssuedDocumentFor, validateTaxId, type MarketSelfIssuedPurchaseDocument } from '../markets';
 
@@ -13,6 +13,8 @@ const REGISTERED_SUPPLIERS: ReadonlySet<string> = new Set([
 /** What of a bill decides whether the company can back it with a document of its own. */
 export interface SelfIssuedBillFacts {
   documentType: string;
+  /** The bill's, whose decimals its tax is rounded to. */
+  currencyCode: string;
   /** A number stated with the bill: none is, the number is drawn. */
   statedNumber?: string | null;
   modifiedNumber?: string | null;
@@ -74,8 +76,8 @@ export function assertSelfIssuedBill(
     throw new BadRequestError('accounts_payable.self_issued_document_exempt', { type });
   }
   // Declared line by line, so the bill's tax is the lines' and nothing else.
-  const computed = sumAmounts(bill.lines.map((line) => line.taxAmount ?? roundAmount(line.total * (line.taxRate ?? 0))));
-  if (toCents(bill.taxAmount) !== toCents(computed)) {
+  const computed = sumInCurrency(bill.lines.map((line) => line.taxAmount ?? shareOf(line.total, line.taxRate ?? 0, bill.currencyCode)), bill.currencyCode);
+  if (!sameAmount(bill.taxAmount, computed, bill.currencyCode)) {
     throw new BadRequestError('accounts_payable.self_issued_document_tax_is_computed', { type, stated: bill.taxAmount, computed });
   }
   const services = sumAmounts(bill.lines.filter((line) => line.nature !== 'GOODS').map((line) => line.total));
@@ -89,8 +91,8 @@ export function assertSelfIssuedBill(
 export type TaxedLine<Line> = Line & { taxAmount: number };
 
 /** Each line with the tax its own rate yields. */
-export function withLineTax<Line extends { total: number; taxRate?: number | null }>(lines: readonly Line[]): TaxedLine<Line>[] {
-  return lines.map((line) => ({ ...line, taxAmount: roundAmount(Number(line.total) * Number(line.taxRate ?? 0)) }));
+export function withLineTax<Line extends { total: number; taxRate?: number | null }>(lines: readonly Line[], currencyCode: string): TaxedLine<Line>[] {
+  return lines.map((line) => ({ ...line, taxAmount: shareOf(Number(line.total), Number(line.taxRate ?? 0), currencyCode) }));
 }
 
 /**
@@ -109,15 +111,15 @@ export function withStatedTax<Line extends { total: number; taxRate?: number | n
   taxAmount: number,
   currencyCode: string,
 ): TaxedLine<Line>[] {
-  const stated = (rate: number) => withLineTax(lines.map((line) => ({ ...line, taxRate: line.taxRate ?? rate })));
-  if (toCents(taxAmount) === 0) return stated(0);
-  const net = sumAmounts(lines.map((line) => Number(line.total)));
-  if (net <= 0 || lines.some((line) => line.taxRate !== undefined && line.taxRate !== null)) return withLineTax(lines);
+  const stated = (rate: number) => withLineTax(lines.map((line) => ({ ...line, taxRate: line.taxRate ?? rate })), currencyCode);
+  if (sameAmount(taxAmount, 0, currencyCode)) return stated(0);
+  const net = sumInCurrency(lines.map((line) => Number(line.total)), currencyCode);
+  if (net <= 0 || lines.some((line) => line.taxRate !== undefined && line.taxRate !== null)) return withLineTax(lines, currencyCode);
   // To the hundredth of a point, the finest a rate is written to.
   const rate = roundRatio(taxAmount / net);
   const byLine = stated(rate);
-  if (toCents(sumAmounts(byLine.map((line) => line.taxAmount))) === toCents(taxAmount)) return byLine;
-  if (toCents(net * rate) !== toCents(taxAmount)) return withLineTax(lines);
+  if (sameAmount(sumInCurrency(byLine.map((line) => line.taxAmount), currencyCode), taxAmount, currencyCode)) return byLine;
+  if (!sameAmount(shareOf(net, rate, currencyCode), taxAmount, currencyCode)) return withLineTax(lines, currencyCode);
   const shares = allocate(taxAmount, lines.map((line) => Number(line.total)), currencyCode);
   return byLine.map((line, index) => ({ ...line, taxAmount: shares[index] }));
 }

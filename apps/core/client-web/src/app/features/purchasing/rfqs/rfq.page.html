@@ -155,7 +155,7 @@
                 <tr>
                   <th>{{ 'purchasing.rfqs.description' | translate }}</th>
                   <th class="numeric">{{ 'purchasing.rfqs.unit_price' | translate }}</th>
-                  <th class="numeric">{{ 'purchasing.rfqs.tax_percent' | translate }}</th>
+                  <th class="numeric">{{ 'purchasing.tax_rate' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,7 +163,7 @@
                   <tr [formGroupName]="line.id">
                     <td>{{ line.description }}</td>
                     <td class="numeric"><input type="number" min="0" step="any" formControlName="unitPrice" [attr.aria-label]="'purchasing.rfqs.unit_price' | translate" /></td>
-                    <td class="numeric"><input type="number" min="0" max="100" step="any" formControlName="taxPercent" [attr.aria-label]="'purchasing.rfqs.tax_percent' | translate" /></td>
+                    <td class="numeric"><vx-tax-rate formControlName="taxRate" [rates]="taxRates.rates()" [unstated]="taxRates.unstated(!!line.productId)" [label]="'purchasing.tax_rate' | translate" /></td>
                   </tr>
                 }
               </tbody>

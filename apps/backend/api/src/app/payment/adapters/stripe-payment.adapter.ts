@@ -22,13 +22,14 @@ import { Environment } from '../../config/environment';
 import { Organization } from '../../organizations/entities/organization.entity';
 import type { Plan } from '../../saas/entities/plan.entity';
 import { SaasService } from '../../saas/saas.service';
-import { SAAS_PLANS, minorUnitFactor } from '../../saas/saas.config';
+import { SAAS_PLANS } from '../../saas/saas.config';
 import { PlanChangeReason } from '../../saas/plan-change';
 import { PaidSignupRegistry } from '../../contracts/registration/paid-signup.contract';
 import { BadRequestError, ConflictError, ServiceUnavailableError } from '../../i18n/localized.exception';
 import { knownMarket } from '../../markets';
 import { BillingStateService, type SubscriptionSnapshot } from '../billing-state.service';
 import { overviewFromRecord } from '../billing-overview';
+import { fromBilledUnits, unitsPerOne } from '../../saas/contracts/billed-units';
 
 /** What a webhook leaves to do once its transaction has committed, and only then. */
 interface AfterCommit {
@@ -146,9 +147,8 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
             continue;
           }
           if (actual !== expected) {
-            const factor = minorUnitFactor(currency);
             problems.push(
-              `${plan.slug}/${period.label}/${currency}: we display ${expected / factor} but Stripe charges ${actual / factor}`,
+              `${plan.slug}/${period.label}/${currency}: we display ${fromBilledUnits(expected, currency)} but Stripe charges ${fromBilledUnits(actual, currency)}`,
             );
           }
         }
@@ -658,19 +658,23 @@ export class StripePaymentAdapter implements PaymentGateway, OnModuleInit {
         limit,
       });
 
-      return invoices.data.map((inv) => ({
-        id: inv.id,
-        number: inv.number ?? null,
-        date: new Date(inv.created * 1000).toISOString(),
-        // Stripe's own line description, or nothing: the screen words a missing one in the
-        // reader's language. It used to be filled in here, in Spanish, for every reader.
-        description: inv.lines?.data?.[0]?.description || null,
-        amount: inv.amount_paid ?? inv.amount_due ?? 0,
-        currency: (inv.currency || 'usd').toUpperCase(),
-        status: inv.status || 'unknown',
-        pdfUrl: inv.invoice_pdf ?? null,
-        hostedUrl: inv.hosted_invoice_url ?? null,
-      }));
+      return invoices.data.map((inv) => {
+        const currency = (inv.currency || 'usd').toUpperCase();
+        return {
+          id: inv.id,
+          number: inv.number ?? null,
+          date: new Date(inv.created * 1000).toISOString(),
+          // Stripe's own line description, or nothing: the screen words a missing one in the
+          // reader's language. It used to be filled in here, in Spanish, for every reader.
+          description: inv.lines?.data?.[0]?.description || null,
+          amount: inv.amount_paid ?? inv.amount_due ?? 0,
+          currency,
+          minorUnits: unitsPerOne(currency),
+          status: inv.status || 'unknown',
+          pdfUrl: inv.invoice_pdf ?? null,
+          hostedUrl: inv.hosted_invoice_url ?? null,
+        };
+      });
     } catch (e) {
       this.logger.warn(`Failed to fetch invoices for org ${organizationId}: ${(e as Error).message}`);
       return [];

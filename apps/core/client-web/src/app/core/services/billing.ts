@@ -50,8 +50,10 @@ export interface BillingInvoice {
   date: string;
   /** The provider's own description; `null` when it has none, and the screen words one. */
   description: string | null;
+  /** In the provider's units: `minorUnits` of them make one of `currency`. */
   amount: number;
   currency: string;
+  minorUnits: number;
   status: string;
   pdfUrl: string | null;
   hostedUrl: string | null;

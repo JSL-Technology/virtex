@@ -52,6 +52,8 @@ describe('the replenishment agent', () => {
       expect.objectContaining({ supplierId: 's1', currencyCode: 'DOP', lines: [expect.objectContaining({ productId: 'p1', description: 'Arroz 5 lb', quantity: 10, unitPrice: 120, taxRate: 0.18 })] }),
       'org',
       null,
+      // The rates are the products', and not somebody's statement.
+      { carriedOver: true },
     );
     expect(orders.submit).not.toHaveBeenCalled();
     expect(result).toMatchObject({ runId: 'run-1', orders: [{ label: 'OC-2026-000001', state: 'DRAFT' }], skipped: { noSupplier: 1, alreadyOnOrder: 0 } });

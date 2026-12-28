@@ -25,17 +25,27 @@ import { VxLifecycleStripComponent } from '../../../../shared/components/lifecyc
 import { VxAmountComponent } from '../../../../shared/components/amount';
 import { VxDateFieldComponent, dateOrder } from '../../../../shared/components/date';
 import { VX_SELECT } from '../../../../shared/components/select';
-import { PercentInputDirective } from '../../../../shared/directives/percent-input.directive';
+import { VxTaxRateComponent } from '../../../../shared/components/tax-rate';
 import { AiProvenanceBadgeComponent } from '../../../ai/provenance/ai-provenance-badge.component';
 import { ActionBarComponent, injectDocumentActions } from '../../../../shared/components/action-bar';
 import { RecordLinkDirective } from '../../../../shared/components/record-link';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
-import { quantityField, roundTyped, sameUnitPrice, unitPriceField } from '@virtex/shared/money';
+import {
+  quantityField,
+  quantityLeft,
+  sameUnitPrice,
+  type TypedLine,
+  typedDocumentAmounts,
+  typedLineAmounts,
+  typedQuantity,
+  unitPriceField,
+} from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice, PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
+import { purchaseTaxRates } from '../../data/purchase-tax-rates';
 
 /**
  * Raising, approving, sending and receiving a purchase order.
@@ -52,7 +62,7 @@ import { refreshable } from '../../../../core/http/reads/refreshable';
 @Component({
   selector: 'app-purchase-order-form-page',
   standalone: true,
-  imports: [RecordLinkDirective, ActionBarComponent, VxNumberInputDirective, AiProvenanceBadgeComponent, PercentInputDirective, VxBranchPickerComponent,
+  imports: [RecordLinkDirective, ActionBarComponent, VxNumberInputDirective, AiProvenanceBadgeComponent, VxTaxRateComponent, VxBranchPickerComponent,
     CommonModule,
     ReactiveFormsModule,
     LucideAngularModule,
@@ -170,9 +180,20 @@ export class PurchaseOrderFormPage implements OnInit {
   private readonly receiptsRead = refreshable(() => this.purchasing.orderReceipts(this.id!));
   readonly receipts = computed<PurchaseOrderReceipt[]>(() => this.receiptsRead.value() ?? []);
 
-  readonly subtotal = signal(0);
-  readonly taxTotal = signal(0);
-  readonly total = signal(0);
+  /** What the lines come to as typed, worked out as the server will. */
+  protected readonly totals = signal(typedDocumentAmounts([], null));
+
+  /** The rates of its lines follow its date and its supplier; one the buyer chose stays. */
+  protected readonly taxRates = purchaseTaxRates(
+    () => ({ date: this.form.get('orderDate')!.value, supplierId: this.form.get('supplierId')!.value }),
+    (usualBefore) => {
+      for (const line of this.lines.controls) {
+        const ofProduct = line.get('productTaxRate')!.value as number | null;
+        const rate = line.get('taxRate')!;
+        if (rate.value === usualBefore(ofProduct)) rate.setValue(this.taxRates.usualFor(ofProduct));
+      }
+    },
+  );
 
   protected readonly currencyCodesRead = refreshable(() => this.currencies.getCurrencies());
   /**
@@ -215,13 +236,18 @@ export class PurchaseOrderFormPage implements OnInit {
     this.form.get('currencyCode')?.valueChanges.subscribe((code: string) => this.currencyCode.set(code || null));
 
     if (!this.id && this.supplierId) this.form.patchValue({ supplierId: this.supplierId });
+    // A saved order asks once it is here (`fill`): its lines carry the rates it was saved with.
     if (this.id) {
       this.orderRead.load();
     } else {
       this.addLine();
+      this.taxRates.follow();
     }
 
-    this.form.valueChanges.subscribe(() => this.recomputeTotals());
+    this.form.valueChanges.subscribe(() => {
+      this.recomputeTotals();
+      this.taxRates.follow();
+    });
   }
 
   get lines(): FormArray {
@@ -237,7 +263,9 @@ export class PurchaseOrderFormPage implements OnInit {
         quantity: [1, [Validators.required, quantityField()]],
         receivedQuantity: [0],
         unitPrice: [0, [Validators.required, unitPriceField()]],
-        taxRate: [0, [Validators.min(0), Validators.max(1)]],
+        taxRate: [this.taxRates.usualFor(null), [Validators.min(0), Validators.max(1)]],
+        //  Page-only: the rate of its product, for when nobody chooses one.
+        productTaxRate: [null as number | null],
         unitOfMeasure: ['UND'],
         //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
         unitFactor: [1],
@@ -268,7 +296,8 @@ export class PurchaseOrderFormPage implements OnInit {
       unitPrice: Number(product.cost) || 0,
       stockUnitCost: Number(product.cost) || 0,
       unitFactor: 1,
-      taxRate: Number(product.taxRate) || 0,
+      productTaxRate: product.taxRate,
+      taxRate: this.taxRates.usualFor(product.taxRate),
       unitOfMeasure: product.unitOfMeasure ?? 'UND',
     });
     //  Then the line in the product's purchase unit, at the cost of one of it (INV-14).
@@ -310,18 +339,13 @@ export class PurchaseOrderFormPage implements OnInit {
     });
   }
 
-  lineNet(line: { quantity: number; unitPrice: number }): number {
-    return roundTyped(Number(line.quantity || 0) * Number(line.unitPrice || 0));
-  }
-
-  lineTotal(line: { quantity: number; unitPrice: number; taxRate: number }): number {
-    const net = this.lineNet(line);
-    return roundTyped(net + net * Number(line.taxRate || 0));
+  lineTotal(line: TypedLine): number {
+    return typedLineAmounts(line, this.currencyCode()).total;
   }
 
   /** What is still to arrive on a line: the figure a buyer chases. */
   outstanding(line: { quantity: number; receivedQuantity: number }): number {
-    return roundTyped(Number(line.quantity || 0) - Number(line.receivedQuantity || 0));
+    return quantityLeft(typedQuantity(line.quantity), Number(line.receivedQuantity || 0));
   }
 
   save(): void {
@@ -348,12 +372,12 @@ export class PurchaseOrderFormPage implements OnInit {
       orderDate: raw.orderDate,
       expectedDate: raw.expectedDate || undefined,
       notes: raw.notes || undefined,
-      lines: (raw.lines as Record<string, string | number>[]).map((line) => ({
+      lines: (raw.lines as Record<string, string | number | null>[]).map((line) => ({
         productId: (line['productId'] as string) || undefined,
         description: String(line['description']),
         quantity: Number(line['quantity']),
         unitPrice: Number(line['unitPrice']),
-        taxRate: Number(line['taxRate']) || 0,
+        taxRate: (line['taxRate'] as number | null) ?? undefined,
         unitOfMeasure: String(line['unitOfMeasure'] || '').trim() || (line['productId'] ? undefined : 'UND'),
       })),
     };
@@ -483,7 +507,7 @@ export class PurchaseOrderFormPage implements OnInit {
   }
 
   private fill(order: PurchaseOrder): void {
-    this.lines.clear();
+    this.lines.clear({ emitEvent: false });
     for (const line of order.lines ?? []) {
       this.lines.push(
         this.fb.group({
@@ -494,10 +518,12 @@ export class PurchaseOrderFormPage implements OnInit {
           receivedQuantity: [Number(line.receivedQuantity ?? 0)],
           unitPrice: [Number(line.unitPrice), [Validators.required, unitPriceField()]],
           taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
+          productTaxRate: [null as number | null],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
           unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],
           stockUnitCost: [null as number | null],
         }),
+        { emitEvent: false },
       );
     }
     this.form.patchValue(
@@ -522,19 +548,11 @@ export class PurchaseOrderFormPage implements OnInit {
     this.tab?.markClean();
 
     this.recomputeTotals();
+    if (this.editable()) this.taxRates.follow();
   }
 
   private recomputeTotals(): void {
-    let subtotal = 0;
-    let tax = 0;
-    for (const line of this.lines.controls) {
-      const net = this.lineNet(line.value);
-      subtotal = roundTyped(subtotal + net);
-      tax = roundTyped(tax + net * Number(line.value.taxRate || 0));
-    }
-    this.subtotal.set(subtotal);
-    this.taxTotal.set(tax);
-    this.total.set(roundTyped(subtotal + tax));
+    this.totals.set(typedDocumentAmounts(this.lines.getRawValue() as TypedLine[], this.currencyCode()));
   }
 }
 

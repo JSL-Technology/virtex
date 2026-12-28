@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, TriangleAlert } from 'lucide-angular';
-import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { composeKey } from '@virtex/shared/types';
 import { NotificationService } from '../../../core/services/notification';
 import { DocumentShellComponent, DocumentTone } from '../../../shared/components/gestures';
 import { CopilotApiService, CopilotProposal } from '../copilot/copilot-api.service';
+import { DraftFiguresComponent } from './draft-figures.component';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -18,7 +18,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
 @Component({
   selector: 'app-proposal-page',
   standalone: true,
-  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, DocumentShellComponent, ...FORMAT_PIPES],
+  imports: [RecordLinkDirective, TranslatePipe, LucideAngularModule, DocumentShellComponent, DraftFiguresComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- A document window like every other: its header, its state, its loading and its error. -->
@@ -37,18 +37,7 @@ import { refreshable } from '../../../core/http/reads/refreshable';
             {{ (p.channel === 'MCP' ? 'ai.mcp.proposal_from_agent' : 'ai.copilot.after_external_text') | translate }}
           </p>
         }
-        @if (lines(p).length) {
-          <table class="data-table">
-            <tbody>
-              @for (line of lines(p); track $index) {
-                <tr><td>{{ line.description }}</td><td class="text-right">{{ line.quantity | vxNumber }}</td><td class="text-right">{{ line.amount | vxMoney }}</td></tr>
-              }
-            </tbody>
-          </table>
-        }
-        @if (p.preview['total'] !== undefined) {
-          <p><strong>{{ 'ai.copilot.total' | translate }}:</strong> {{ $any(p.preview['total']) | vxMoney }}</p>
-        }
+        <app-draft-figures [preview]="p.preview" />
         @switch (p.status) {
           @case ('PROPOSED') {
             <div class="proposal__actions">
@@ -96,16 +85,6 @@ export class ProposalPage implements OnInit {
 
   ngOnInit(): void {
     this.proposalRead.load();
-  }
-
-  lines(proposal: CopilotProposal): Array<{ description: string; quantity: number; amount: number | null }> {
-    const lines = proposal.preview['lines'];
-    if (!Array.isArray(lines)) return [];
-    return lines.map((line: Record<string, unknown>) => ({
-      description: String(line['description'] ?? ''),
-      quantity: Number(line['quantity'] ?? 0),
-      amount: line['subtotal'] != null ? Number(line['subtotal']) : line['unitPrice'] != null ? Number(line['unitPrice']) * Number(line['quantity'] ?? 0) : null,
-    }));
   }
 
   decide(decision: 'confirm' | 'reject'): void {

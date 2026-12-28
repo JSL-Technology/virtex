@@ -757,7 +757,7 @@
     "permissions.actions": [],
     "permissions.groups": [],
     "pos.discount.kind": {
-      "from": "apps/pos/src/app/domain/cart.ts#Discount.kind"
+      "from": "libs/shared/money/src/lib/lines.ts#Discount.kind"
     },
     "pos.pay.method": {
       "from": "libs/shared/types/src/lib/contracts/payment-methods.contract.ts#TENDER_METHODS",

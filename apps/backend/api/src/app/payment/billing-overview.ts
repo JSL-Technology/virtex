@@ -1,8 +1,8 @@
 import type { BillingManager } from '@virtex/shared/types';
 import type { Organization } from '../organizations/entities/organization.entity';
 import { SaasService } from '../saas/saas.service';
-import { minorUnitFactor } from '../saas/saas.config';
 import type { BillingOverview } from './payment-gateway.port';
+import { unitsPerOne } from '../saas/contracts/billed-units';
 
 /**
  * The billing overview as this product's own records have it, with nothing read from a provider.
@@ -24,7 +24,7 @@ export function overviewFromRecord(
           name: organization.plan.name,
           monthlyPrice: SaasService.priceFor(organization.plan.slug, currency) ?? organization.plan.monthlyPrice ?? null,
           currency,
-          minorUnits: minorUnitFactor(currency),
+          minorUnits: unitsPerOne(currency),
         }
       : null,
     subscription: organization.subscriptionStatus

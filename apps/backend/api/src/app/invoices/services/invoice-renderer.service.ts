@@ -7,8 +7,7 @@ import * as puppeteer from 'puppeteer';
 import { Invoice } from '../entities/invoice.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { FiscalSubmission, receivedByAuthority } from '../../einvoicing/entities/fiscal-submission.entity';
-import { minorUnitsFor } from '../../currencies/currency-catalogue';
-import { fromMinorUnits, toMinorUnits } from '../../common/money';
+import { currencyDecimals, fromMinorUnits, toMinorUnits } from '../../common/money';
 import { InternalServerError } from '../../i18n/localized.exception';
 import {
   DEFAULT_LANGUAGE,
@@ -196,7 +195,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const { language, locale } = this.readerOf(context);
     const { invoice } = context;
     const house = normaliseRegionalFormat(context.regionalFormat);
-    const decimals = minorUnitsFor(invoice.currencyCode);
+    const decimals = currencyDecimals(invoice.currencyCode);
     const money = (amount: number): string => {
       try {
         const formatter = new Intl.NumberFormat(locale, {
@@ -253,7 +252,7 @@ export class InvoiceRendererService implements OnModuleDestroy {
       submission?.verificationUrl ? this.qrDataUri(submission.verificationUrl, organization.country) : Promise.resolve(null),
       this.logoDataUri(organization),
     ]);
-    const decimals = minorUnitsFor(invoice.currencyCode);
+    const decimals = currencyDecimals(invoice.currencyCode);
 
     /*
      * A fiscal document is written in the language of its RECIPIENT.

@@ -60,5 +60,6 @@ export * from './lib/files/inert-type';
 export * from './lib/enums/is-one-of';
 export * from './lib/files/upload-refusal';
 export * from './lib/contracts/session.contract';
+export * from './lib/contracts/purchase-tax-rates.contract';
 export * from './lib/contracts/sales-tax-rates.contract';
 export * from './lib/permissions';

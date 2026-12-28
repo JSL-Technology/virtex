@@ -9,7 +9,7 @@ import type { Observable } from 'rxjs';
 import { BillingService, BillingOverview, BillingInvoice, UsageMetric } from '../../../core/services/billing';
 import { Arrival } from '../../../core/navigation/arrival';
 import { StepUpService } from '../../../core/services/step-up.service';
-import { formatPlanPrice, minorUnitFactorFor } from '../../../core/models/plan.model';
+import { formatPlanPrice } from '../../../core/models/plan.model';
 import { LanguageService } from '../../../core/services/language';
 import { TranslateService } from '@ngx-translate/core';
 import { composeKey, SubscriptionStanding } from '@virtex/shared/types';
@@ -213,8 +213,7 @@ export class BillingPage implements OnInit {
    * differ from the tenant's current plan currency for historical invoices.
    */
   formatInvoiceAmount(invoice: BillingInvoice): string {
-    const currency = (invoice.currency || 'usd').toUpperCase();
-    return this.formatPrice(invoice.amount, currency, minorUnitFactorFor(currency));
+    return this.formatPrice(invoice.amount, invoice.currency, invoice.minorUnits);
   }
 
   /**

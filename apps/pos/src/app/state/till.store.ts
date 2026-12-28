@@ -32,7 +32,6 @@ import { TillScopeService } from '../core/till-scope.service';
 import { ToastService } from '../core/toast.service';
 import {
   CartLine,
-  Discount,
   CartChange,
   PricedLine,
   addToCart,
@@ -40,7 +39,6 @@ import {
   firstPastDiscountLimit,
   isOutOfStock,
   needsSerial,
-  normalizeDiscount,
   priceLines,
   repriceCart,
   setQuantity,
@@ -52,9 +50,8 @@ import { isUnreachable } from '../domain/offline-sale';
 import { saleItems } from '../domain/sale-items';
 import { resolveScan } from '../domain/scan';
 import { DevicesService } from '../devices/devices.service';
-import { roundQuantity, sumAmounts } from '@virtex/shared/money';
+import { grantedDiscount, roundQuantity, sumAmounts, sumInCurrency, type Discount } from '@virtex/shared/money';
 import { OfflineTillStore } from './offline-till.store';
-import { round2 } from '../domain/money';
 
 /** A ticket set aside while the customer fetches something, to be recalled later. */
 export interface ParkedTicket {
@@ -190,9 +187,9 @@ export class TillStore {
   /** The discount on the whole ticket, spread over its lines (audit 2026-11-07, INV-04); null: none. */
   readonly ticketDiscount = signal<Discount | null>(null);
   /** Every line as the sale charges it: its own discount, its share of the ticket's, its tax. */
-  readonly pricedLines = computed<PricedLine[]>(() => priceLines(this.lines(), this.ticketDiscount()));
+  readonly pricedLines = computed<PricedLine[]>(() => priceLines(this.lines(), this.ticketDiscount(), this.currency()));
   readonly totals = computed(() =>
-    cartTotals(this.lines(), this.standardRate(), this.ticketDiscount()),
+    cartTotals(this.pricedLines(), this.standardRate(), this.currency()),
   );
   /**
    * The most a cashier grants on a line on their own, in basis points of the line's amount; null
@@ -286,7 +283,7 @@ export class TillStore {
         next: (items) => {
           this.catalogue.set(items);
           // Keep the open ticket's prices and stock limits current with what was just read.
-          this.lines.update((lines) => repriceCart(lines, items));
+          this.lines.update((lines) => repriceCart(lines, items, this.currency()));
         },
         error: () => {
           this.catalogueError.set(true);
@@ -450,7 +447,7 @@ export class TillStore {
       this.serialPending.set(item);
       return true;
     }
-    const change = addToCart(this.lines(), item, quantity, serial);
+    const change = addToCart(this.lines(), item, this.currency(), quantity, serial);
     if (change.refused) {
       this.refusedChange(change.refused, item.name);
       return false;
@@ -511,7 +508,7 @@ export class TillStore {
   }
 
   setQuantity(productId: string, quantity: number): void {
-    const change = setQuantity(this.lines(), productId, quantity);
+    const change = setQuantity(this.lines(), productId, quantity, this.currency());
     if (change.refused) {
       const line = this.lines().find((l) => l.productId === productId);
       this.refusedChange(change.refused, line?.name ?? '');
@@ -563,7 +560,7 @@ export class TillStore {
    */
   setLineDiscount(productId: string, discount: Discount | null): boolean {
     if (!this.lines().some((line) => line.productId === productId)) return false;
-    const granted = normalizeDiscount(discount);
+    const granted = grantedDiscount(discount, this.currency());
     const lines = this.lines().map((line) => (line.productId === productId ? { ...line, discount: granted } : line));
     if (granted && !this.discountAllowed(lines, this.ticketDiscount())) return false;
     this.lines.set(lines);
@@ -573,7 +570,7 @@ export class TillStore {
 
   /** Grant a discount on the whole ticket, or take it off (null); refused as a line's is. */
   setTicketDiscount(discount: Discount | null): boolean {
-    const granted = normalizeDiscount(discount);
+    const granted = grantedDiscount(discount, this.currency());
     if (granted && !this.discountAllowed(this.lines(), granted)) return false;
     this.ticketDiscount.set(granted);
     this.cartChanged();
@@ -590,7 +587,7 @@ export class TillStore {
   ): { key: string; params: Record<string, unknown> } | null {
     const limit = this.discountLimitBps();
     if (limit === null || this.auth.canSupervise()) return null;
-    const past = firstPastDiscountLimit(lines, ticket, limit);
+    const past = firstPastDiscountLimit(priceLines(lines, ticket, this.currency()), limit, this.currency());
     if (!past) return null;
     return limit > 0
       ? { key: 'pos.discount_needs_supervisor', params: this.format.localizeParams({ product: past.line.name, limit: limit / 100 }) }
@@ -648,10 +645,10 @@ export class TillStore {
     ]);
     this.writeParked();
     // Re-priced against today's catalogue: a parked ticket may be hours old.
-    this.lines.set(repriceCart(ticket.lines, this.catalogue()));
+    this.lines.set(repriceCart(ticket.lines, this.catalogue(), this.currency()));
     this.customer.set(ticket.customer);
     this.customerTaxId.set(ticket.customerTaxId ?? '');
-    this.ticketDiscount.set(normalizeDiscount(ticket.ticketDiscount ?? null));
+    this.ticketDiscount.set(grantedDiscount(ticket.ticketDiscount, this.currency()));
     this.selectedId.set(ticket.lines.at(-1)?.productId ?? null);
     this.cartChanged();
   }
@@ -696,7 +693,7 @@ export class TillStore {
           total: totals.total,
           ...(customer ? { customerName: customer } : {}),
           ...(customerTaxId ? { customerTaxId } : {}),
-          payments: tenders(draft, totals.total),
+          payments: tenders(draft, totals.total, this.currency()),
         },
         key,
       )
@@ -710,7 +707,7 @@ export class TillStore {
               ? {
                   ...shift,
                   salesCount: shift.salesCount + 1,
-                  salesTotal: round2(Number(shift.salesTotal) + Number(sale.total)),
+                  salesTotal: sumInCurrency([Number(shift.salesTotal), Number(sale.total)], this.currency()),
                 }
               : shift,
           );
@@ -765,8 +762,9 @@ export class TillStore {
         shift,
         lines: this.pricedLines(),
         totals,
-        payments: tenders(draft, totals.total),
-        changeDue: changeDue(draft, totals.total),
+        payments: tenders(draft, totals.total, this.currency()),
+        currency: this.currency(),
+        changeDue: changeDue(draft, totals.total, this.currency()),
         customerName,
         customerTaxId,
         attemptKey: this.lostAttempt,
@@ -775,7 +773,7 @@ export class TillStore {
       this.lastSale.set(sale);
       this.shift.update((current) =>
         current
-          ? { ...current, salesCount: current.salesCount + 1, salesTotal: sumAmounts([Number(current.salesTotal), Number(sale.total)]) }
+          ? { ...current, salesCount: current.salesCount + 1, salesTotal: sumInCurrency([Number(current.salesTotal), Number(sale.total)], this.currency()) }
           : current,
       );
       const sold = new Map(lines.filter((line) => line.kind === 'GOOD').map((line) => [line.productId, line.quantity]));
@@ -818,7 +816,7 @@ export class TillStore {
             ? {
                 ...shift,
                 salesCount: Math.max(0, shift.salesCount - 1),
-                salesTotal: round2(Number(shift.salesTotal) - Number(voided.total)),
+                salesTotal: sumInCurrency([Number(shift.salesTotal), -Number(voided.total)], this.currency()),
                 voidedCount: (shift.voidedCount ?? 0) + 1,
               }
             : shift,

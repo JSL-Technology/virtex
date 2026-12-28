@@ -15,12 +15,12 @@ import { AuthService } from '../../../core/auth.service';
 import { DocumentsService } from '../../../core/documents.service';
 import { ShiftReport } from '../../../core/pos-api.service';
 import { ToastService } from '../../../core/toast.service';
-import { round2 } from '../../../domain/money';
 import { TillStore } from '../../../state/till.store';
 import { DevicesService } from '../../../devices/devices.service';
 import { DialogComponent } from './dialog.component';
 import { CashCount, CashCountComponent } from './cash-count.component';
 import { CashCountLine, Consent, cashDenominationsOf, TENDER_METHODS } from '@virtex/shared/types';
+import { roundToCurrency, sumInCurrency } from '@virtex/shared/money';
 
 /**
  * The shift: its X report while open, the cash-up, and the Z report once closed.
@@ -517,7 +517,7 @@ export class ShiftDialogComponent {
   });
   protected readonly variance = computed(() => {
     const counted = this.counted();
-    return counted === null ? null : round2(counted - this.expected());
+    return counted === null ? null : sumInCurrency([counted, -this.expected()], this.till.currency());
   });
   /** The cashier who opened the shift, or a supervisor. The server checks the same thing. */
   protected readonly mayClose = computed(
@@ -581,7 +581,7 @@ export class ShiftDialogComponent {
     if (counted === null || this.closing() || !shiftId || !this.explained()) return;
     this.closing.set(true);
     const lines = this.byDenomination() ? this.countLines() : undefined;
-    this.till.closeShift(round2(counted), consent, this.variance() === 0 ? undefined : this.notes().trim(), lines).subscribe({
+    this.till.closeShift(roundToCurrency(counted, this.till.currency()), consent, this.variance() === 0 ? undefined : this.notes().trim(), lines).subscribe({
       next: () => {
         this.closing.set(false);
         // The Z report: the closed shift, with its counted cash and variance.

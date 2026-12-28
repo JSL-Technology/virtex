@@ -17,7 +17,7 @@ import {
   tagOf,
 } from '@virtex/shared/ecf';
 import { zonedDate } from '@virtex/shared/formats';
-import { roundAmount } from '@virtex/shared/money';
+import { shareOf, sumInCurrency } from '@virtex/shared/money';
 import { EntityManager } from 'typeorm';
 import { BadRequestError, ConflictError } from '../../../i18n/localized.exception';
 import { issuedDocumentFiscalAttributes, organizationIssuerParticulars } from '../../../organizations/contracts/fiscal-identity.contract';
@@ -152,7 +152,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
   private async rehearse(profile: EcfOfflineProfile, today: string): Promise<void> {
     const taxRate = profile.itbis.general;
     for (const type of TILL_TYPES) {
-      const tax = roundAmount(100 * taxRate);
+      const tax = shareOf(100, taxRate, 'DOP');
       const sale: EcfTillSale = {
         internalNumber: 'ENSAYO',
         fiscalNumber: `E${type}0000000001`,
@@ -162,7 +162,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
         buyerTaxId: type === ECF_TAXPAYER_TYPE ? profile.emisor.rnc : null,
         buyerName: type === ECF_TAXPAYER_TYPE ? profile.emisor.razonSocial : null,
         lines: [{ name: 'Ensayo', quantity: 1, price: 100, taxRate, tax, isService: false }],
-        settlement: [{ method: 'cash', amount: roundAmount(100 + tax) }],
+        settlement: [{ method: 'cash', amount: sumInCurrency([100, tax], 'DOP') }],
       };
       const ctx = ecfOfTillSale(profile, sale);
       this.validator.assertValid(ctx, builderOf(profile).declaredAmounts(ctx));

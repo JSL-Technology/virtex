@@ -61,20 +61,20 @@ import { DialogComponent } from './dialog.component';
                 <tr [class.done]="line.remaining === 0">
                   <td>
                     {{ line.productName }}
-                    <span class="muted">· {{ line.price | vxMoney: till.currency() }}</span>
-                    @if (line.discount > 0) {
+                    <span class="muted">· {{ line.sold.unitPrice | vxMoney: till.currency() }}</span>
+                    @if (line.sold.discount > 0) {
                       <!-- The refund gives back the price less this line's discount, in proportion (INV-04). -->
                       <span class="muted">
                         ·
                         {{
                           'pos.discount.line_off'
-                            | translate: { amount: (line.discount | vxMoney: till.currency()) }
+                            | translate: { amount: (line.sold.discount | vxMoney: till.currency()) }
                         }}
                       </span>
                     }
                   </td>
-                  <td class="r num">{{ line.sold }}</td>
-                  <td class="r num">{{ line.returned }}</td>
+                  <td class="r num">{{ line.sold.quantity }}</td>
+                  <td class="r num">{{ line.returned.quantity }}</td>
                   <td class="r">
                     <input
                       type="number"
@@ -210,9 +210,9 @@ export class ReturnDialogComponent implements OnInit {
   /** Previewed on the company's calendar, as the server decides it. */
   protected late = false;
 
-  protected readonly lines = computed<ReturnableLine[]>(() => returnableLines(this.sale(), this.previous()));
+  protected readonly lines = computed<ReturnableLine[]>(() => returnableLines(this.sale(), this.previous(), this.till.currency()));
   protected readonly nothingLeft = computed(() => this.lines().every((line) => line.remaining === 0));
-  protected readonly preview = computed(() => previewRefund(this.lines(), this.quantities(), this.late));
+  protected readonly preview = computed(() => previewRefund(this.lines(), this.quantities(), this.late, this.till.currency()));
   protected readonly ready = computed(
     () =>
       !this.loading() &&

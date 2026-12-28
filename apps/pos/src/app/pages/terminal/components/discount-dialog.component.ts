@@ -11,15 +11,15 @@ import {
 import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
 import { AuthService } from '../../../core/auth.service';
 import {
-  CartLine,
-  Discount,
+  type Discount,
+  type LineAmounts,
   discountOff,
-  exceedsDiscountLimit,
-  lineGross,
-  normalizeDiscount,
-  priceLines,
-} from '../../../domain/cart';
-import { round2, sum } from '../../../domain/money';
+  documentAmounts,
+  grantedDiscount,
+  roundToCurrency,
+  sumInCurrency,
+} from '@virtex/shared/money';
+import { type CartLine, firstPastDiscountLimit, lineAlone, priceLines } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
 
@@ -241,19 +241,20 @@ export class DiscountDialogComponent implements OnInit {
   protected readonly current = computed<Discount | null>(() =>
     this.target().kind === 'ticket' ? this.till.ticketDiscount() : (this.line()?.discount ?? null),
   );
+  private readonly beforeTicketDiscount = computed(() => this.totalsWith(null));
   /**
    * What the discount comes off: the line's amount before tax, or what the lines come to after
    * their own discounts, before tax.
    */
   protected readonly base = computed(() => {
     const line = this.line();
-    if (line) return lineGross(line);
-    return sum(priceLines(this.till.lines(), null).map((priced) => priced.subtotal));
+    if (line) return lineAlone(line, this.till.currency()).gross;
+    return this.beforeTicketDiscount().subtotal;
   });
   /** The discount as typed, when it is one. */
   protected readonly candidate = computed<Discount | null>(() => {
     const value = this.value();
-    return value === null ? null : normalizeDiscount({ kind: this.kind(), value });
+    return value === null ? null : grantedDiscount({ kind: this.kind(), value }, this.till.currency());
   });
   /** The ticket's lines and its discount, as they would be with the candidate applied. */
   private readonly preview = computed(() => {
@@ -270,12 +271,10 @@ export class DiscountDialogComponent implements OnInit {
   /** What the candidate takes off: the line's own discount, or the ticket's shares added up. */
   protected readonly off = computed(() => {
     const candidate = this.candidate();
-    if (this.line()) return discountOff(candidate, this.base());
-    const lines = this.till.lines();
-    const own = sum(priceLines(lines, null).map((priced) => priced.discount));
-    return round2(sum(priceLines(lines, candidate).map((priced) => priced.discount)) - own);
+    if (this.line()) return discountOff(candidate, this.base(), this.till.currency());
+    return sumInCurrency([this.totalsWith(candidate).discount, -this.beforeTicketDiscount().discount], this.till.currency());
   });
-  protected readonly leaves = computed(() => round2(this.base() - this.off()));
+  protected readonly leaves = computed(() => sumInCurrency([this.base(), -this.off()], this.till.currency()));
 
   /** Why the candidate cannot be applied: not a valid discount, or more than the user grants. */
   protected readonly problem = computed<{ key: string; params: Record<string, unknown> } | null>(() => {
@@ -283,7 +282,7 @@ export class DiscountDialogComponent implements OnInit {
     if (value === null) return null;
     if (!Number.isFinite(value) || value < 0) return { key: 'pos.discount.invalid', params: {} };
     if (this.kind() === 'percent' && value > 100) return { key: 'pos.discount.percent_too_high', params: {} };
-    if (this.kind() === 'amount' && round2(value) > this.base())
+    if (this.kind() === 'amount' && roundToCurrency(value, this.till.currency()) > this.base())
       return {
         key: 'pos.discount.amount_too_high',
         params: { amount: this.format.money(this.base(), this.till.currency()) },
@@ -307,7 +306,7 @@ export class DiscountDialogComponent implements OnInit {
         : { key: 'pos.discount.supervisor_only_hint', params: {} };
     }
     const { lines, ticket } = this.preview();
-    const past = priceLines(lines, ticket).some((priced) => exceedsDiscountLimit(priced.discount, priced.gross, limit));
+    const past = firstPastDiscountLimit(priceLines(lines, ticket, this.till.currency()), limit, this.till.currency());
     return past && this.candidate() ? { key: 'pos.discount.supervisor_grants', params } : null;
   });
 
@@ -317,6 +316,11 @@ export class DiscountDialogComponent implements OnInit {
       this.kind.set(current.kind);
       this.value.set(current.value);
     }
+  }
+
+  /** What the ticket would come to with this discount on the whole of it. */
+  private totalsWith(ticket: Discount | null): LineAmounts {
+    return documentAmounts(priceLines(this.till.lines(), ticket, this.till.currency()), this.till.currency());
   }
 
   protected choose(kind: Discount['kind']): void {

@@ -22,16 +22,27 @@ describe('VendorBillDetailPage', () => {
   const AP = `${environment.apiUrl}/accounts-payable`;
 
   const show = (over: Partial<VendorBill> = {}) => {
-    const bill = {
+    const bill: VendorBill = {
       id: 'b1',
+      vendorId: 's1',
       vendor: { id: 's1', name: 'Plomero' },
       date: '2026-12-01',
       dueDate: '2026-12-31',
       status: 'OPEN',
       currencyCode: 'DOP',
-      subtotal: 100,
+      exchangeRate: 1,
+      goodsAmount: 100,
+      servicesAmount: 0,
       taxAmount: 18,
+      taxWithheld: 0,
+      incomeTaxWithheld: 0,
+      taxToCost: 0,
+      taxProportional: 0,
+      exciseAmount: 0,
+      otherTaxes: 0,
+      serviceCharge: 0,
       total: 118,
+      totalInBaseCurrency: 118,
       balance: 118,
       supplierFiscalNumber: null,
       selfIssuedDocumentType: null,

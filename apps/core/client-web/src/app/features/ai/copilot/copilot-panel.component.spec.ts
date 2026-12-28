@@ -26,7 +26,7 @@ const proposal: CopilotProposal = {
   id: 'p-1',
   tool: 'draft_quote',
   summary: 'Draft quote for Acme',
-  preview: { customerName: 'Acme', total: 118, lines: [{ description: 'Café', quantity: 2, subtotal: 100 }] },
+  preview: { customerName: 'Acme', currency: 'USD', subtotal: 100, tax: 18, total: 118, lines: [{ description: 'Café', quantity: 2, subtotal: 100 }] },
   status: 'PROPOSED',
   result: null,
   error: null,
@@ -134,7 +134,7 @@ describe('CopilotPanelComponent', () => {
     fixture.detectChanges();
 
     expect(api['confirm']).not.toHaveBeenCalled();
-    expect(component.previewLines(component.proposal('p-1')!)).toEqual([{ description: 'Café', quantity: 2, amount: 100 }]);
+    expect(fixture.nativeElement.querySelector('app-draft-figures')?.textContent).toMatch(/Café.*2.*100[.,]00.*100[.,]00.*18[.,]00.*118[.,]00/s);
 
     component.confirm(component.proposal('p-1')!);
     fixture.detectChanges();

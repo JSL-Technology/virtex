@@ -12,6 +12,7 @@ import { STATUS_CODES as STATUS_TITLES } from 'node:http';
 import { DataSource, EntityNotFoundError, QueryFailedError } from 'typeorm';
 import { I18nService } from './i18n.service';
 import { isLocalizedError } from './localized.exception';
+import { AmountOutOfRangeError } from '@virtex/shared/money';
 import { isErrorCode } from '@virtex/shared/formats';
 import { composeKey } from '@virtex/shared/types';
 import { remedyFor } from '../shared/remedies/remedies';
@@ -280,6 +281,12 @@ export class I18nExceptionFilter implements ExceptionFilter {
         params: (body as { params?: Record<string, unknown> })?.params ?? {},
         extra,
       };
+    }
+
+    // A quantity and a price each valid whose product no column can hold: the database's own refusal of
+    // such a figure, answered before asking it.
+    if (exception instanceof AmountOutOfRangeError) {
+      return { ...POSTGRES_CODES['22003'], params: {}, extra: {} };
     }
 
     if (exception instanceof QueryFailedError) {

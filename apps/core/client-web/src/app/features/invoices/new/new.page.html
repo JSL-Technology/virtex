@@ -241,14 +241,8 @@
                             <span aria-hidden="true">—</span>
                           }
                         </span>
-                      } @else if (taxRates().length > 0) {
-                        <select formControlName="taxRate" [attr.aria-label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)">
-                          @for (rate of taxRates(); track rate) {
-                            <option [ngValue]="rate">{{ rate | vxPercent: '1.0-2' }}</option>
-                          }
-                        </select>
                       } @else {
-                        <input type="number" appPercent step="0.01" min="0" max="100" formControlName="taxRate" [attr.aria-label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)" />
+                        <vx-tax-rate formControlName="taxRate" [rates]="taxRates()" [label]="taxColumnHeader() ?? ('invoices.new.tax_column_header' | translate)" />
                       }
                     </td>
                     <td class="line-amount numeric" [class.line-amount--stale]="totalsRead.refreshing()">

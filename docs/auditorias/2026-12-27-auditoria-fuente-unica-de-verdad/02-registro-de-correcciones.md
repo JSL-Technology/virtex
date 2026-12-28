@@ -665,3 +665,54 @@ Al compilar también las herramientas, que nadie comprobaba, salió una rota: el
 **Control.** `verify:single-source`, regla `quantities`. Busca redondeos con un número de decimales escrito ahí, comparaciones con tolerancia, campos que dicen «más que nada» con 0.000001 y cantidades de una petición con reglas propias.
 
 **Para la sesión de Contabilidad.** Quedan 14 archivos en `pending`: activos fijos, asientos, plantillas y consolidación.
+
+---
+
+## FU-11, FU-44 y FU-36 · Lo que cuesta una línea, y los decimales de su moneda
+
+Van juntos porque son la misma cuenta: cantidad por precio, menos su descuento, más su impuesto, redondeado a los decimales de la moneda. La caja la tenía escrita para vender sin conexión, el servidor para facturar, Compras nueve veces y la web una por formulario. Y qué moneda no tiene centavos lo decían tres listas distintas.
+
+**Al ir a corregirlo apareció más**
+
+| Dónde | Qué pasaba de verdad |
+|---|---|
+| Una venta de caja en pesos chilenos o guaraníes | La caja y su servidor redondeaban siempre a dos decimales: 990 con 19 % daba 1,178.10. La factura de la misma venta sí usaba los de la moneda |
+| La orden que propone el asistente, y la que sale de una requisición | Llevaban 0 % de impuesto. El total salía corto, y el monto que decide si hace falta aprobarla también |
+| La propuesta de orden del asistente | Decía «subtotal» y nada más. La tarjeta multiplicaba las líneas por su cuenta, y ninguna propuesta decía su moneda |
+| Órdenes, cotizaciones y acuerdos | Ninguno comprobaba la tasa. Si nadie la escribía, la pantalla mandaba 0 % sin avisar |
+| Una orden guardada a la que se le cambia el proveedor, el día o la moneda | Conservaba el impuesto y los decimales de antes |
+| Dos personas convirtiendo la misma requisición | Quedaban dos órdenes. Y si fallaba marcarla como convertida, una orden suelta |
+| La fecha de una orden sin fecha | Era la del día en UTC, que en Santo Domingo cambia a las ocho de la noche |
+| Una orden nacida de una cotización ganada o de un acuerdo | No se anunciaba: lo que escucha las órdenes nuevas no se enteraba |
+| Un precio acordado de 0.125 | La comparación lo leía como 0.13 y retenía la factura por diferencia de precio |
+| Una factura de proveedor leída con IA | Redondeaba a dos decimales las cantidades y los precios por unidad |
+| Un tiquete cobrado sin conexión | Calculaba el cambio otra vez, en lugar de usar el que vio la persona que cobró |
+| El aviso de un cobro fallido | Dividía entre 100 las monedas que faltaban en su lista: 5,000 francos ruandeses salían como 50 |
+| El precio de un plan con centavos | Se leía «$29.5» |
+| Un importe imposible de guardar | Contestaba un error del servidor |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. La caja tiene que calcular sin conexión, así que comparte el código, no el texto: usa la misma biblioteca que el servidor.
+- *¿Quién es el dueño?* `@virtex/shared/money`: `lines.ts` para la línea y el documento, y `currency.ts` para los decimales, que salen del catálogo ISO. Quién decide la tasa de una compra es otra pregunta y tiene su dueño en Compras (`purchase-tax-rates.ts`), sobre las tasas de FU-09.
+- *¿Qué impide que vuelva?* Dos reglas nuevas. No buscan un nombre: leen el código y reconocen una cantidad por un precio, un importe por una tasa y una lista de monedas sin centavos.
+- *¿Se puede desplegar sin parar?* Sí. No hay migración, y una pestaña abierta con la versión anterior sigue pudiendo guardar: el total que mandaba por línea se admite y no se usa.
+
+**Qué cambió**
+- `lines.ts`: `lineAmounts` y `documentAmounts` para lo que ya es un documento; `typedLineAmounts` y `typedDocumentAmounts` para lo que se está escribiendo, que nunca fallan; `chargedLines`, con el reparto del descuento del tiquete; `refundOf`, con lo que queda por devolver; `exceedsDiscountLimit`, el tope de quien cobra; y `priceBreakAt`, el precio por cantidad.
+- `currency.ts`: `currencyDecimals`, `roundToCurrency`, `sumInCurrency`, `convertToCurrency`, `sameAmount` y `allocate`.
+- Compras pregunta la tasa a un solo sitio: la que dice la línea, si está en vigor; si no, la del producto; si no, la general del día. Un proveedor del exterior no lleva. Las pantallas ofrecen las tasas en vigor con un solo campo (`vx-tax-rate`), y dicen «la habitual» cuando nadie elige.
+- `PurchaseOrdersService` crea todas las órdenes por el mismo camino, en la misma transacción que lo que les da origen, y las anuncia después de confirmar.
+- Las propuestas del asistente traen sus cifras calculadas por el servidor, con su impuesto y su moneda, y el panel y la página que las enseñan usan la misma pieza.
+- El factor de cobro de cada moneda está en `saas/contracts/billed-units.ts`: el catálogo ISO más las tres que Stripe cuenta de otra manera (ISK, UGX y MGA).
+
+**Prueba**
+- `lines.spec.ts` y `currency.spec.ts`: 55 pruebas en la biblioteca. Son los mismos casos para el servidor, la web y la caja.
+- `purchase-tax-rates.integration.spec.ts`, contra la base: la tasa habitual, la del producto y la general; el proveedor del exterior; una tasa que ya no rige, rechazada; una orden en pesos chilenos sin centavos; y dos personas convirtiendo la misma requisición, de las que solo una lo consigue. También que la orden confirmada es la que propuso el asistente.
+- `accounts-payable.spec.ts`: el precio de 0.125 ya no retiene la factura.
+- Las reglas, contra el código de antes: `line-amounts` encuentra 47 sitios en 24 archivos y `currency-decimals` 3. Ahora, 0.
+
+**Lo que queda dicho**
+- El valor de las existencias (cantidad por costo) sigue escrito en varios servicios. Lleva dos decimales a propósito y no es lo que cuesta una línea: es de FU-17.
+- Los cobros, los pagos y el libro mayor siguen redondeando a dos decimales en cualquier moneda. No es una copia de esta cuenta, sino otra pregunta sin dueño, y casi la mitad es de Contabilidad: queda como FU-55.
+
+**Control.** `verify:single-source`, reglas `line-amounts` y `currency-decimals`. La regla `quantities` busca ahora también una cantidad redondeada como si fuera dinero.

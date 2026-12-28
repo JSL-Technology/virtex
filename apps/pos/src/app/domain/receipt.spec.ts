@@ -11,6 +11,7 @@ import {
 const f: PrintFormat = {
   t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
   money: (value) => `RD$${value.toFixed(2)}`,
+  currency: 'DOP',
   dateTime: () => '20/10/2026 10:00',
   lang: 'es',
 };

@@ -49,6 +49,8 @@ export interface OfflineOrder {
   lines: readonly PricedLine[];
   totals: Pick<CartTotals, 'subtotal' | 'tax' | 'total' | 'discount'>;
   payments: PosPayment[];
+  /** The company's, whose decimals its amounts have. */
+  currency: string | null;
   changeDue: number;
   customerName: string;
   customerTaxId: string;
@@ -293,6 +295,8 @@ export class OfflineTillStore {
         lines: order.lines,
         totals: order.totals,
         payments: order.payments,
+        currency: order.currency,
+        changeDue: order.changeDue,
         customerName: order.customerName || null,
         customerTaxId: order.customerTaxId || null,
         number: taken.number,

@@ -97,28 +97,7 @@
                     <h3 class="cp__proposal-title">{{ k('ai.copilot.proposal', draft.tool) | translate }}</h3>
                     <span class="cp__proposal-party">{{ previewValue(draft, 'customerName') ?? previewValue(draft, 'supplierName') }}</span>
                   </header>
-                  @if (previewLines(draft).length) {
-                    <table class="cp__lines">
-                      <tbody>
-                        @for (line of previewLines(draft); track $index) {
-                          <tr>
-                            <td>{{ line.description }}</td>
-                            <td class="cp__num">{{ line.quantity | vxNumber }}</td>
-                            <td class="cp__num">{{ line.amount | vxMoney }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  }
-                  <dl class="cp__totals">
-                    @if (previewValue(draft, 'total') !== null) {
-                      <dt>{{ 'ai.copilot.total' | translate }}</dt>
-                      <dd>{{ previewValue(draft, 'total') | vxMoney }}</dd>
-                    } @else if (previewValue(draft, 'subtotal') !== null) {
-                      <dt>{{ 'ai.copilot.subtotal' | translate }}</dt>
-                      <dd>{{ previewValue(draft, 'subtotal') | vxMoney }}</dd>
-                    }
-                  </dl>
+                  <app-draft-figures [preview]="draft.preview" />
 
                   @switch (draft.status) {
                     @case ('PROPOSED') {

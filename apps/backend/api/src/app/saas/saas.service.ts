@@ -12,7 +12,7 @@ import { UsageMetric } from './entities/usage-metric.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { SaasResource } from './enums/saas-resource.enum';
 import { processEnvironment } from '../config/environment';
-import { SAAS_FEATURE_KEYS, SAAS_PLANS, minorUnitFactor, type PlanConfig, type SaasFeatureKey } from './saas.config';
+import { SAAS_FEATURE_KEYS, SAAS_PLANS, type PlanConfig, type SaasFeatureKey } from './saas.config';
 import {
   SaasLimitReachedException,
   SaasFeatureNotEnabledException,
@@ -31,6 +31,7 @@ import { knownMarket } from '../markets';
 import { UserCacheService } from '../auth/modules/user-cache.service';
 import type { ResourceQuota } from './contracts/entitlements.contract';
 import { withTenant } from '../shared/tenancy/tenant-job';
+import { unitsPerOne } from './contracts/billed-units';
 
 /** One row of the usage report: a metered quota, or a capability the plan includes or not. */
 export type UsageRow =
@@ -243,7 +244,7 @@ export class SaasService implements OnModuleInit {
         // currency and billing in dollars.
         annualPrice: plan.annualPriceId ? (annualPrice ?? null) : null,
         annualBillingAvailable: Boolean(plan.annualPriceId && annualPrice !== undefined),
-        minorUnits: minorUnitFactor(currency),
+        minorUnits: unitsPerOne(currency),
       };
     });
   }

@@ -2,7 +2,7 @@ import { perStockUnit, toStockQuantity } from '../inventory/contracts/unit-conve
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { LandedCostAllocationMethod, LandedCostAllocationStatus } from '@virtex/shared/types';
-import { roundAmount, toCents } from '../common/money';
+import { allocate, roundAmount } from '../common/money';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { GoodsReceiptPort, type ReceivedCostAdjustment } from '../inventory/contracts/goods-receipt.contract';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
@@ -10,6 +10,7 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 import { PurchaseOrderReceipt } from './entities/purchase-order-receipt.entity';
 import { LandedCostAllocation, LandedCostAllocationLine } from './entities/landed-cost-allocation.entity';
 import { ApplyLandedCostDto } from './dto/landed-cost-allocation.dto';
+import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 
 /**
  * Landed costs applied to received goods (audit 2026-11-07, CMP-21). See {@link LandedCostAllocation}.
@@ -70,7 +71,8 @@ export class LandedCostsService {
 
       const method = String(catalogue.method).toUpperCase() as LandedCostAllocationMethod;
       const weights = await this.weightsFor(manager, organizationId, method, candidates);
-      const shares = allocate(roundAmount(dto.amount), weights);
+      if (!weights.some((weight) => weight > 0)) throw new BadRequestError('procurement.landed_cost.nothing_to_allocate_over');
+      const shares = allocate(dto.amount, weights, await organizationBaseCurrency(manager, organizationId));
 
       const [settings] = await manager.query(
         `SELECT "default_inventory_id" AS inventory, "default_cost_of_goods_sold_id" AS cogs FROM "organization_settings" WHERE "organization_id" = $1`,
@@ -212,21 +214,4 @@ export class LandedCostsService {
 
 function pick(line: { receiptId: string; productId: string; description: string; quantity: number }) {
   return { receiptId: line.receiptId, productId: line.productId, description: line.description, quantity: line.quantity };
-}
-
-/** Split an amount in proportion to weights, cents by largest remainder, so the shares sum exactly. */
-export function allocate(amount: number, weights: readonly number[]): number[] {
-  const total = weights.reduce((sum, w) => sum + Math.max(0, w), 0);
-  if (total <= 0) throw new BadRequestError('procurement.landed_cost.nothing_to_allocate_over');
-  const cents = toCents(amount);
-  const raw = weights.map((w) => (Math.max(0, w) / total) * cents);
-  const floors = raw.map(Math.floor);
-  let left = cents - floors.reduce((a, b) => a + b, 0);
-  const order = raw.map((r, i) => [r - floors[i], i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  for (const [, i] of order) {
-    if (left <= 0) break;
-    floors[i] += 1;
-    left -= 1;
-  }
-  return floors.map((c) => c / 100);
 }

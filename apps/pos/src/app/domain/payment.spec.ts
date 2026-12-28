@@ -10,15 +10,15 @@ import {
 describe('payment', () => {
   it('cash: change out of what was handed over', () => {
     const draft = { ...startTender(453.3), cash: 500 };
-    expect(changeDue(draft, 453.3)).toBe(46.7);
-    expect(paymentError(draft, 453.3)).toBeNull();
-    expect(tenders(draft, 453.3)).toEqual([{ method: 'cash', amount: 500 }]);
+    expect(changeDue(draft, 453.3, 'DOP')).toBe(46.7);
+    expect(paymentError(draft, 453.3, 'DOP')).toBeNull();
+    expect(tenders(draft, 453.3, 'DOP')).toEqual([{ method: 'cash', amount: 500 }]);
   });
 
   it('cash short of the total cannot be taken', () => {
     const draft = { ...startTender(100), cash: 80 };
-    expect(stillOwed(draft, 100)).toBe(20);
-    expect(paymentError(draft, 100)).toBe('pos.pay.not_enough');
+    expect(stillOwed(draft, 100, 'DOP')).toBe(20);
+    expect(paymentError(draft, 100, 'DOP')).toBe('pos.pay.not_enough');
   });
 
   it('card and transfer are charged for the exact total, with the reference', () => {
@@ -26,12 +26,14 @@ describe('payment', () => {
       tenders(
         { method: 'card', cash: null, card: null, reference: ' 0042 ' },
         99.99,
+        'DOP',
       ),
     ).toEqual([{ method: 'card', amount: 99.99, reference: '0042' }]);
     expect(
       changeDue(
         { method: 'transfer', cash: 999, card: null, reference: '' },
         50,
+        'DOP',
       ),
     ).toBe(0);
   });
@@ -43,12 +45,12 @@ describe('payment', () => {
       cash: 50,
       reference: '',
     };
-    expect(changeDue(draft, 100)).toBe(10);
-    expect(tenders(draft, 100)).toEqual([
+    expect(changeDue(draft, 100, 'DOP')).toBe(10);
+    expect(tenders(draft, 100, 'DOP')).toEqual([
       { method: 'card', amount: 60, reference: undefined },
       { method: 'cash', amount: 50 },
     ]);
-    expect(paymentError({ ...draft, card: 120 }, 100)).toBe(
+    expect(paymentError({ ...draft, card: 120 }, 100, 'DOP')).toBe(
       'pos.pay.card_exceeds_total',
     );
   });

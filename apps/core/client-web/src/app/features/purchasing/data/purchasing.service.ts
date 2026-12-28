@@ -8,6 +8,7 @@ import {
   PurchaseAgreementStatusValue,
   PurchaseOrderStatusValue,
   PurchaseRequisitionStatusValue,
+  PurchaseTaxRates,
   RfqStatusValue,
   SupplierQuoteStatusValue,
 } from '@virtex/shared/types';
@@ -505,6 +506,11 @@ export class PurchasingService {
 
   deleteOrder(id: string, consent: Consent<'delete_order'>): Observable<void> {
     return this.http.delete<void>(`${this.ordersUrl}/${id}`);
+  }
+
+  /** The rates the lines of a purchase of that day, from that supplier, may carry. */
+  taxRates({ date, supplierId }: { date: string; supplierId?: string }): Observable<PurchaseTaxRates> {
+    return this.http.get<PurchaseTaxRates>(`${this.ordersUrl}/tax-rates`, { params: { date, ...(supplierId ? { supplierId } : {}) } });
   }
 
   // ── Requests for quotation (CMP-15) ──────────────────────────────────────────
