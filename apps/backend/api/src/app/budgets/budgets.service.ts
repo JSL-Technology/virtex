@@ -14,7 +14,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { AccountType } from '../chart-of-accounts/entities/account.entity';
 import { endOfMonthIso, startOfMonthIso, toIsoDate } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundRatio } from '../common/money';
 
 /** A budget in the list: its month and what it adds up to. */
 export interface BudgetSummary {
@@ -298,7 +298,7 @@ export class BudgetsService {
           budgetedAmount: bucket.budgeted,
           actualAmount,
           difference: roundAmount(bucket.budgeted - actualAmount),
-          consumedRatio: bucket.budgeted === 0 ? null : roundAmount(actualAmount / bucket.budgeted, 4),
+          consumedRatio: bucket.budgeted === 0 ? null : roundRatio(actualAmount / bucket.budgeted),
           unbudgetedActual,
           months: Object.fromEntries(Object.entries(months).sort(([a], [b]) => a.localeCompare(b))),
         };
@@ -451,7 +451,7 @@ export class BudgetsService {
         difference: roundAmount(Number(line.amount) - actualAmount),
         /** Share of the line consumed, or null when nothing was budgeted for it. */
         consumedRatio:
-          Number(line.amount) === 0 ? null : roundAmount(actualAmount / Number(line.amount), 4),
+          Number(line.amount) === 0 ? null : roundRatio(actualAmount / Number(line.amount)),
       };
     });
 

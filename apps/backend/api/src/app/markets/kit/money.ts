@@ -15,15 +15,10 @@ export function roundAmount(value: number): number {
   return roundExact(Number(value ?? 0));
 }
 
-/** A unit price, which carries more decimals than an amount. */
-export function roundUnitPrice(value: number): number {
-  return roundExact(value, 6);
-}
-
 /** An amount in integer cents, by the same rule: what a market compares or prints as whole cents. */
 export function toCents(value: number): number {
   return toCentsExact(Number(value ?? 0));
 }
 
-/** A total spread over its parts, which add back up to it to the cent; a rate as a percentage and as a fraction. */
-export { allocate, toFraction, toPercent } from '../../common/money';
+/** A total spread over its parts, which add back up to it to the cent; a unit price; a rate as a percentage and as a fraction. */
+export { allocate, roundUnitPrice, sameFraction, toFraction, toPercent } from '../../common/money';

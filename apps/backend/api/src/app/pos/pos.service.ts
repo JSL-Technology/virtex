@@ -38,7 +38,7 @@ import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
 import { VoidSaleDto } from './dto/void-sale.dto';
 import { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
-import { roundAmount, sumAmounts } from '../common/money';
+import { roundAmount, roundQuantity, sumAmounts } from '../common/money';
 import {
   BadRequestError,
   ConflictError,
@@ -1026,14 +1026,14 @@ export class PosService {
         byMethod[method as TenderMethod] = sumAmounts([byMethod[method as TenderMethod], amount]);
       }
       for (const line of sale.items ?? []) {
-        itemsSold += Number(line.quantity) || 0;
+        itemsSold = roundQuantity(itemsSold + (Number(line.quantity) || 0));
         const entry = products.get(line.productId) ?? {
           productId: line.productId,
           productName: line.productName,
           quantity: 0,
           total: 0,
         };
-        entry.quantity += Number(line.quantity) || 0;
+        entry.quantity = roundQuantity(entry.quantity + (Number(line.quantity) || 0));
         entry.total = sumAmounts([entry.total, Number(line.lineSubtotal ?? 0) + Number(line.lineTax ?? 0)]);
         products.set(line.productId, entry);
       }

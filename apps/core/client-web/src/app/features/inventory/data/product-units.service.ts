@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { AnswersByKey, answersByKey } from '../../../core/http/reads/answers-by-key';
+import { roundQuantity, roundUnitPrice } from '@virtex/shared/money';
 
 /** One unit a document line of a product can be in, and the stock units one of it holds. */
 export interface ProductUnitOption {
@@ -20,20 +21,16 @@ export interface ProductUnits {
   units: ProductUnitOption[];
 }
 
-/** Six decimals, the scale quantities and unit prices are kept at. */
-const SCALE = 1_000_000;
-const round6 = (value: number): number => Math.round(value * SCALE) / SCALE;
-
 /** A price or cost per stock unit, per unit of the line. */
 export function pricePerLineUnit(perStockUnit: number, factor: number | null | undefined): number {
   const f = Number(factor) > 0 ? Number(factor) : 1;
-  return f === 1 ? perStockUnit : round6(perStockUnit * f);
+  return f === 1 ? perStockUnit : roundUnitPrice(perStockUnit * f);
 }
 
 /** A line quantity in stock units. */
 export function quantityInStockUnits(quantity: number, factor: number | null | undefined): number {
   const f = Number(factor) > 0 ? Number(factor) : 1;
-  return f === 1 ? quantity : round6(quantity * f);
+  return f === 1 ? quantity : roundQuantity(quantity * f);
 }
 
 /** The factor of `unit` among `units`; 1 when it is not there (the stock unit, or no product). */

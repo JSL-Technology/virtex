@@ -1,5 +1,5 @@
 import { TaxpayerType } from '@virtex/shared/types';
-import { allocate, roundAmount, sumAmounts, toCents } from '../common/money';
+import { allocate, roundAmount, roundRatio, sumAmounts, toCents } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
 import { fiscalAuthorityOf, selfIssuedDocumentFor, validateTaxId, type MarketSelfIssuedPurchaseDocument } from '../markets';
 
@@ -114,7 +114,7 @@ export function withStatedTax<Line extends { total: number; taxRate?: number | n
   const net = sumAmounts(lines.map((line) => Number(line.total)));
   if (net <= 0 || lines.some((line) => line.taxRate !== undefined && line.taxRate !== null)) return withLineTax(lines);
   // To the hundredth of a point, the finest a rate is written to.
-  const rate = roundAmount(taxAmount / net, 4);
+  const rate = roundRatio(taxAmount / net);
   const byLine = stated(rate);
   if (toCents(sumAmounts(byLine.map((line) => line.taxAmount))) === toCents(taxAmount)) return byLine;
   if (toCents(net * rate) !== toCents(taxAmount)) return withLineTax(lines);

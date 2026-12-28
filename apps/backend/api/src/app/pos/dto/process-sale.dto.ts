@@ -20,6 +20,7 @@ import {
 } from 'class-validator';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import { IsFiscalNumber } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /**
  * One line as the till SENDS it: which product, how many, and the price it SHOWED.
@@ -36,12 +37,10 @@ export class PosSaleItemDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   productName?: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   price: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsQuantity()
   @Max(100_000, { message: 'validation.constraints.max|{"max":100000}' })
   quantity: number;
 

@@ -161,6 +161,7 @@ const SHAPE_CONSTRAINTS = new Set([
   'nestedValidation', 'whitelistValidation',
   // The formats of `common/validators/formats.ts`.
   'isIsoDate', 'isIsoMonth', 'isIsoInstant', 'isCountryCode', 'isCurrencyCode', 'isPhone', 'isIban', 'isBic',
+  'isQuantity', 'isUnitPrice',
 ]);
 
 /** The key used when a field is absent and its DTO declares no presence rule of its own. */

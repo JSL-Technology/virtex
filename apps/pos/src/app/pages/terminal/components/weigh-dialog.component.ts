@@ -3,9 +3,10 @@ import { convertMass, type ScaleReading } from '@virtex/shared/types';
 import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
 import { DeviceError } from '../../../devices/byte-channel';
 import { DevicesService } from '../../../devices/devices.service';
-import { lineGross, roundQuantity } from '../../../domain/cart';
+import { lineGross } from '../../../domain/cart';
 import { TillStore } from '../../../state/till.store';
 import { DialogComponent } from './dialog.component';
+import { roundQuantity } from '@virtex/shared/money';
 
 /**
  * The weight of a product sold by weight (doc 15, V6).

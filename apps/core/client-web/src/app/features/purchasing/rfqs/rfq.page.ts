@@ -16,6 +16,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PurchasingService, QuoteStanding, Rfq, RfqComparison } from '../data/purchasing.service';
 import { RFQ_TONE } from './rfqs.page';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { unitPriceField } from '@virtex/shared/money';
 
 interface QuotedPrice {
   unitPrice: number | null;
@@ -158,7 +159,7 @@ export class RfqPage implements OnInit {
       prices.addControl(
         line.id,
         this.fb.group({
-          unitPrice: [null as number | null, [Validators.min(0)]],
+          unitPrice: [null as number | null, [unitPriceField()]],
           taxPercent: [null as number | null, [Validators.min(0), Validators.max(100)]],
         }),
       );

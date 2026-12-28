@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FormBuilder, FormControl, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormRecord, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
@@ -16,6 +16,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PurchaseAgreement, PurchasingService } from '../data/purchasing.service';
 import { AGREEMENT_TONE } from './agreements.page';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { quantityField } from '@virtex/shared/money';
 
 /**
  * One purchase agreement: its prices, what each line has used —read by the server from the orders
@@ -95,7 +96,7 @@ export class PurchaseAgreementPage implements OnInit {
 
   private startRelease(agreement: PurchaseAgreement): void {
     for (const id of Object.keys(this.release.controls)) this.release.removeControl(id);
-    for (const line of agreement.usage ?? []) this.release.addControl(line.agreementLineId, this.fb.control<number | null>(null, [Validators.min(0)]));
+    for (const line of agreement.usage ?? []) this.release.addControl(line.agreementLineId, this.fb.control<number | null>(null, [quantityField('from-none')]));
   }
 
   private act(request: Observable<unknown>, doneKey: string): void {

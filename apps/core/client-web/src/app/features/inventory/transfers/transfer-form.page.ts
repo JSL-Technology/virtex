@@ -28,6 +28,7 @@ import { injectScreenAccess } from '../../../core/modules/screen-access';
 import { stockTransferActions } from '../data/stock-transfer.actions';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { quantityField } from '@virtex/shared/money';
 
 const todayIso = (): string => tenantToday();
 
@@ -284,7 +285,7 @@ export class StockTransferFormPage implements OnInit {
   private lineGroup(values: { productId?: string; quantity?: number; lots?: DocumentLot[] | null } = {}): FormGroup {
     return this.fb.group({
       productId: [values.productId ?? '', [Validators.required]],
-      quantity: [values.quantity ?? null, [Validators.required, Validators.min(0.000001)]],
+      quantity: [values.quantity ?? null, [Validators.required, quantityField()]],
       //  Los lotes que salen (V4): un traslado puede apartar lotes vencidos o retenidos.
       lots: [values.lots ?? []],
     });

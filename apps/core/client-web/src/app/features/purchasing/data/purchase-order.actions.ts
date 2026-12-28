@@ -2,6 +2,7 @@ import { Ban, CheckCircle, FileText, Mail, PackageCheck, PackageX, RotateCcw, Se
 import type { PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { MenuBlock, MenuItem, onlyInStatus } from '../../../shared/components/context-menu';
 import type { PurchaseOrder } from '../../../core/api/purchasing.service';
+import { exceedsQuantity } from '@virtex/shared/money';
 
 export type PurchaseOrderAction =
   | 'submit'
@@ -47,6 +48,6 @@ function ownRequest(order: Pick<PurchaseOrder, 'approvalBlockedKey'>): MenuBlock
 /** A line still waits for its supplier invoice. A list row carries no lines: it is asked on opening. */
 function nothingToBill(order: Pick<PurchaseOrder, 'lines'>): MenuBlock | null {
   if (!order.lines?.length) return null;
-  const pending = order.lines.some((line) => Number(line.quantity) - Number(line.billedQuantity ?? 0) > 0.000001);
+  const pending = order.lines.some((line) => exceedsQuantity(Number(line.quantity), Number(line.billedQuantity ?? 0)));
   return pending ? null : { key: 'purchasing.orders.form.nothing_to_bill' };
 }

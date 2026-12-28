@@ -243,8 +243,8 @@
               <input
                 type="number"
                 formControlName="quantity"
-                step="0.0001"
-                min="0.0001"
+                step="any"
+                min="0"
                 [attr.aria-label]="'accounts_payable.form.qty' | translate">
               <!-- La unidad de la orden: cajas facturadas son cajas recibidas (INV-14). -->
               @if (line.value.unitOfMeasure) {

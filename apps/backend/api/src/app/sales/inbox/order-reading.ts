@@ -1,5 +1,5 @@
 import { isIsoDate, wordsOf } from '@virtex/shared/formats';
-import { roundAmount } from '../../common/money';
+import { quantityProblem, roundQuantity } from '../../common/money';
 /**
  * A customer's order e-mail, read into items — and each item matched to the catalogue by rules,
  * not by the model. The model only says what the customer asked for, in their words and numbers;
@@ -59,8 +59,8 @@ export function parseReadOrder(value: unknown): ReadOrder {
     const entry = (item ?? {}) as Record<string, unknown>;
     const description = text(entry['description'], 500);
     const quantity = Number(entry['quantity']);
-    if (!description || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e7) return [];
-    return [{ description, code: text(entry['code'], 64), quantity: roundAmount(quantity, 4), unit: text(entry['unit'], 32) }];
+    if (!description || !Number.isFinite(quantity) || quantityProblem(roundQuantity(quantity))) return [];
+    return [{ description, code: text(entry['code'], 64), quantity: roundQuantity(quantity), unit: text(entry['unit'], 32) }];
   });
   const date = text(raw['requestedDate'], 10);
   return {

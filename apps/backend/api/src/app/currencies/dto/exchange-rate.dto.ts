@@ -3,19 +3,19 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  ValidateNested,
   IsEnum,
   IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
   Max,
   MaxLength,
-  Min } from 'class-validator';
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { RateScope, ExchangeRateType } from '@virtex/shared/types';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsUnitPrice } from '../../common/validators/quantity';
 
 export class RecordRateDto {
   @IsCurrencyCode()
@@ -30,8 +30,7 @@ export class RecordRateDto {
    * Stated in the field names rather than left to a comment, because a rate is just a number and
    * reading the direction backwards is the mistake that recorded a USD 100 invoice as 1.70 DOP.
    */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
+  @IsUnitPrice('some')
   rate: number;
 
   @IsIsoDate()

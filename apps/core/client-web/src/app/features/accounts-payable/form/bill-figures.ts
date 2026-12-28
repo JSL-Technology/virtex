@@ -1,6 +1,6 @@
 import type { VendorBillQuoteRequest } from '../../../core/services/accounts-payable';
 import { isIsoDate } from '@virtex/shared/formats';
-import { roundTyped } from '@virtex/shared/money';
+import { roundTyped, toCents } from '@virtex/shared/money';
 import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 
 /** The parts of the bill form its figures depend on, as the form holds them. */
@@ -153,10 +153,10 @@ export function lineTotal(line: Pick<BillLineValue, 'quantity' | 'unitPrice'>): 
  */
 export function uniformRateOf(lineTotals: readonly number[], taxAmount: number, rates: readonly number[]): number | null {
   if (lineTotals.length === 0 || lineTotals.every((total) => total === 0)) return null;
-  const tolerance = lineTotals.length * 0.01 + 1e-9;
   const matching = rates.filter((rate) => {
     const tax = lineTotals.reduce((sum, total) => sum + round2(total * rate), 0);
-    return Math.abs(tax - taxAmount) <= tolerance;
+    // Each line may have rounded a cent the other way.
+    return Math.abs(toCents(tax) - toCents(taxAmount)) <= lineTotals.length;
   });
   return matching.length === 1 ? matching[0] : null;
 }

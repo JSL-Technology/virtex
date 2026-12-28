@@ -23,12 +23,9 @@ import { FiscalContingencyService } from '../einvoicing/services/fiscal-continge
 import { SigningReadinessService } from '../einvoicing/services/signing-readiness.service';
 import { creditNoteRefundsTax, marketFor } from '../markets';
 import { fiscalDate } from '../shared/fiscal-clock';
-import { roundAmount, sumAmounts } from '../common/money';
+import { exceedsQuantity, quantityLeft, roundAmount, sameQuantity, sumAmounts, sumQuantities } from '../common/money';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { AuthenticatedUser } from '../security/principal';
-
-/** Below this, two quantities are the same: quantities carry six decimals. */
-const QUANTITY_EPSILON = 1e-7;
 
 /** A return, as the till and the back office read it: with what its credit note prints. */
 export type PosSaleReturnView = PosSaleReturn & { fiscalStamp: PrintedFiscalStamp | null };
@@ -61,19 +58,18 @@ export function returnLines(
     if (!sold) throw new BadRequestError('pos.return_line_not_on_sale', { line: lineIndex + 1 });
 
     const already = previous.flatMap((r) => r.items ?? []).filter((item) => item.lineIndex === lineIndex);
-    const returnedQuantity = already.reduce((total, item) => total + Number(item.quantity), 0);
-    const remaining = Number(sold.quantity) - returnedQuantity;
-    if (quantity - remaining > QUANTITY_EPSILON) {
+    const remaining = quantityLeft(Number(sold.quantity), sumQuantities(already.map((item) => Number(item.quantity))));
+    if (exceedsQuantity(quantity, remaining)) {
       throw new BadRequestError('pos.return_exceeds_sold', {
         product: sold.productName,
-        remaining: Math.max(0, roundAmount(remaining * 1_000_000) / 1_000_000),
+        remaining,
       });
     }
     const subtotalLeft = roundAmount(Number(sold.lineSubtotal) - sumAmounts(already.map((item) => Number(item.lineSubtotal))));
     const taxLeft = roundAmount(Number(sold.lineTax) - sumAmounts(already.map((item) => Number(item.lineTax))));
     const soldDiscount = Number(sold.discountAmount ?? 0);
     const discountLeft = Math.max(0, roundAmount(soldDiscount - sumAmounts(already.map((item) => Number(item.discountAmount ?? 0)))));
-    const whole = Math.abs(quantity - remaining) <= QUANTITY_EPSILON;
+    const whole = sameQuantity(quantity, remaining);
     // The rest of the line refunds exactly what is left of it; a part, its price at the sale's rate
     // less its share of the line's discount.
     const discountAmount = whole
@@ -164,7 +160,7 @@ export class PosReturnsService {
         previous.length === 0 &&
         (sale.items ?? []).every((sold, index) => {
           const line = items.find((item) => item.lineIndex === index);
-          return line !== undefined && Math.abs(Number(line.quantity) - Number(sold.quantity)) <= QUANTITY_EPSILON;
+          return line !== undefined && sameQuantity(Number(line.quantity), Number(sold.quantity));
         });
 
       const saleReturn = manager.create(PosSaleReturn, {

@@ -43,7 +43,6 @@ import {
   normalizeDiscount,
   priceLines,
   repriceCart,
-  roundQuantity,
   setQuantity,
 } from '../domain/cart';
 import { newIdempotencyKey } from '../domain/idempotency';
@@ -53,8 +52,9 @@ import { isUnreachable } from '../domain/offline-sale';
 import { saleItems } from '../domain/sale-items';
 import { resolveScan } from '../domain/scan';
 import { DevicesService } from '../devices/devices.service';
-import { sumAmounts } from '@virtex/shared/money';
+import { roundQuantity, sumAmounts } from '@virtex/shared/money';
 import { OfflineTillStore } from './offline-till.store';
+import { round2 } from '../domain/money';
 
 /** A ticket set aside while the customer fetches something, to be recalled later. */
 export interface ParkedTicket {
@@ -710,10 +710,7 @@ export class TillStore {
               ? {
                   ...shift,
                   salesCount: shift.salesCount + 1,
-                  salesTotal:
-                    Math.round(
-                      (Number(shift.salesTotal) + Number(sale.total)) * 100,
-                    ) / 100,
+                  salesTotal: round2(Number(shift.salesTotal) + Number(sale.total)),
                 }
               : shift,
           );
@@ -821,10 +818,7 @@ export class TillStore {
             ? {
                 ...shift,
                 salesCount: Math.max(0, shift.salesCount - 1),
-                salesTotal:
-                  Math.round(
-                    (Number(shift.salesTotal) - Number(voided.total)) * 100,
-                  ) / 100,
+                salesTotal: round2(Number(shift.salesTotal) - Number(voided.total)),
                 voidedCount: (shift.voidedCount ?? 0) + 1,
               }
             : shift,

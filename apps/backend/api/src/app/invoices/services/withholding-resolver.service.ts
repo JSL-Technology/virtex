@@ -14,6 +14,7 @@ import {
   type WithholdingTable,
 } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { sameFraction } from '../../common/money';
 
 /** What the server decided to withhold on a document, and why. */
 export interface ResolvedWithholding {
@@ -315,8 +316,8 @@ export class WithholdingResolverService {
     // Six decimals, because that is the precision the column and the DTO carry. Comparing the
     // floats directly would call 0.30000000000000004 a disagreement.
     const agrees =
-      this.sameRate(effective.taxWithholdingRate, fromRegimes.taxWithholdingRate) &&
-      this.sameRate(effective.incomeTaxWithholdingRate, fromRegimes.incomeTaxWithholdingRate);
+      sameFraction(effective.taxWithholdingRate, fromRegimes.taxWithholdingRate) &&
+      sameFraction(effective.incomeTaxWithholdingRate, fromRegimes.incomeTaxWithholdingRate);
     if (agrees) return fromRegimes;
 
     if (!request.withholdingOverrideReason?.trim()) {
@@ -461,9 +462,5 @@ export class WithholdingResolverService {
       regimeCodes: regimes.map((regime) => regime.code),
       regimes,
     };
-  }
-
-  private sameRate(a: number, b: number): boolean {
-    return Math.round(a * 1_000_000) === Math.round(b * 1_000_000);
   }
 }

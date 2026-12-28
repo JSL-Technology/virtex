@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
+import { IsQuantity } from '../../common/validators/quantity';
 
 /** The lots one component is taken from, in its stock unit (V4). */
 export class ComponentLotsDto {
@@ -18,12 +19,11 @@ export class ComponentLotsDto {
  * Output reported against a released order: how much of the finished good came off the floor.
  *
  * Reporting it is what moves the goods — the order's components leave their warehouse in proportion
- * and the finished good enters carrying their cost (audit 2026-11-07, INV-20). The quantity has the
- * order's own precision; the warehouses default to the company's main one.
+ * and the finished good enters carrying their cost (audit 2026-11-07, INV-20). The
+ * warehouses default to the company's main one.
  */
 export class ReportProductionDto {
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
+  @IsQuantity()
   quantity: number;
 
   /** Where the finished good enters. */

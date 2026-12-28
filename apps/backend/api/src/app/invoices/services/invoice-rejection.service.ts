@@ -16,7 +16,7 @@ import { FiscalSubmissionService } from '../../einvoicing/services/fiscal-submis
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
-import { roundAmount, roundToCurrency } from '../../common/money';
+import { quantityLeft, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
@@ -265,7 +265,7 @@ export class InvoiceRejectionService {
     for (const line of note.lineItems ?? []) {
       const source = line.sourceLineId ? byId.get(line.sourceLineId) : undefined;
       if (!source) continue;
-      source.creditedQuantity = Math.max(0, round6(Number(source.creditedQuantity) - Number(line.quantity)));
+      source.creditedQuantity = quantityLeft(Number(source.creditedQuantity), Number(line.quantity));
       await manager.save(InvoiceLineItem, source);
     }
     const currency = original.currencyCode;
@@ -370,10 +370,6 @@ export class InvoiceRejectionService {
     if (invoice.status === InvoiceStatus.DRAFT) throw new ConflictError('invoices.rejection.not_issued');
     return invoice;
   }
-}
-
-function round6(value: number): number {
-  return roundAmount(value, 6);
 }
 
 function dateOnly(value: string | Date | null | undefined): string | null {

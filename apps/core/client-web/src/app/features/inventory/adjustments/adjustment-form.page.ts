@@ -33,7 +33,7 @@ import { LotLinesEditorComponent } from '../lots/lot-lines-editor.component';
 import type { DocumentLot } from '../data/stock.service';
 import { stockOfLines } from '../data/stock-of-lines';
 import { OpensDirective } from '../../../shared/components/record-link';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundQuantity, roundTyped, sameUnitPrice, unitPriceField } from '@virtex/shared/money';
 import type { ProductChoice } from '@virtex/shared/types';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
@@ -500,7 +500,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
     const num = (value: unknown): number | null => (value === null || value === undefined || value === '' ? null : Number(value));
     const counted = num(line.countedQuantity);
     let difference: number | null;
-    if (counted !== null) difference = held === null || held === undefined ? null : roundTyped(counted - held, 6);
+    if (counted !== null) difference = held === null || held === undefined ? null : roundQuantity(counted - held);
     else difference = num(line.quantityChange) ?? 0;
 
     let quantityValue = 0;
@@ -510,7 +510,7 @@ export class InventoryAdjustmentFormPage implements OnInit {
     }
     let revaluationValue = 0;
     const newCost = num(line.newUnitCost);
-    if (product && newCost !== null && Math.abs(newCost - product.cost) > 1e-9) {
+    if (product && newCost !== null && !sameUnitPrice(newCost, product.cost)) {
       const stockAfter = Math.max(product.stock + (difference ?? 0), 0);
       const costAfter = difference !== null && difference > 0 && product.stock + difference > 0
         ? (product.stock * product.cost + difference * (num(line.unitCost) ?? product.cost)) / (product.stock + difference)
@@ -597,10 +597,10 @@ export class InventoryAdjustmentFormPage implements OnInit {
   private lineGroup(values: Partial<Record<string, unknown>> = {}): FormGroup {
     const group = this.fb.group({
       productId: [values['productId'] ?? '', [Validators.required]],
-      countedQuantity: [values['countedQuantity'] ?? null, [Validators.min(0)]],
-      quantityChange: [values['quantityChange'] ?? null],
-      unitCost: [values['unitCost'] ?? null, [Validators.min(0)]],
-      newUnitCost: [values['newUnitCost'] ?? null, [Validators.min(0)]],
+      countedQuantity: [values['countedQuantity'] ?? null, [quantityField('from-none')]],
+      quantityChange: [values['quantityChange'] ?? null, [quantityField('change')]],
+      unitCost: [values['unitCost'] ?? null, [unitPriceField()]],
+      newUnitCost: [values['newUnitCost'] ?? null, [unitPriceField()]],
       //  El lote o la serie de la línea (V4): lo que guarda ese lote es lo que se cuenta.
       lots: [(values['lots'] as DocumentLot[] | undefined) ?? []],
     });

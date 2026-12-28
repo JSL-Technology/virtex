@@ -5,7 +5,7 @@ import { Environment } from '../config/environment';
 import { firstValueFrom } from 'rxjs';
 import type { AxiosError } from 'axios';
 import { BadRequestError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
+import { roundExchangeRate } from '../common/money';
 
 /** One quote, as the provider published it. */
 export interface XeQuote {
@@ -213,7 +213,7 @@ function parseQuotes(payload: XeHistoricRateResponse, logger: Logger): XeQuote[]
     const currency = currencyCodeOf(candidate.currency);
     // Validated BEFORE rounding: a null or non-numeric quote is dropped, not rounded.
     const raw = Number(candidate.rate);
-    const rate = Number.isFinite(raw) ? roundAmount(raw, 6) : Number.NaN;
+    const rate = Number.isFinite(raw) ? roundExchangeRate(raw) : Number.NaN;
     if (!currency || !Number.isFinite(rate) || rate <= 0) {
       logger.warn(
         `XE devolvió una cotización inutilizable para "${String(candidate.currency)}": ` +

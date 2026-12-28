@@ -24,6 +24,7 @@ import { VxDateFieldComponent } from '../../../shared/components/date';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { PageShellComponent } from '../../../shared/components/gestures';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { toPercent } from '@virtex/shared/money';
 
 /** A bracket as the editor holds it: the rate as the percentage a person types. */
 interface BracketDraft {
@@ -253,7 +254,7 @@ export class PayrollParametersPage {
    * with what is in force and today's date, ready to record the change from the day it applies.
    */
   startCompanyValue(row: CompanyPayrollParameter): void {
-    const percent = (rate: number | null) => (rate === null ? null : round(rate * 100));
+    const percent = (rate: number | null) => (rate === null ? null : toPercent(rate));
     this.companyDraft.set({
       isNew: false,
       code: row.code,
@@ -267,7 +268,7 @@ export class PayrollParametersPage {
       creditPercent: percent(row.creditRate),
       amount: row.amount,
       brackets: (row.brackets?.length ? row.brackets : [{ over: 0, upTo: null, rate: 0, baseAmount: 0 }]).map(
-        (bracket) => ({ over: bracket.over, upTo: bracket.upTo, ratePercent: round(bracket.rate * 100), baseAmount: bracket.baseAmount }),
+        (bracket) => ({ over: bracket.over, upTo: bracket.upTo, ratePercent: toPercent(bracket.rate), baseAmount: bracket.baseAmount }),
       ),
       // A placeholder seeded without figures is filled from its own date; a value already in force
       // changes from today.
@@ -407,9 +408,4 @@ export class PayrollParametersPage {
 function todayIso(): string {
   // The company's today, not the browser's or UTC (QA R3-M02).
   return tenantToday();
-}
-
-/** 6.2 stays 6.2 after `0.062 * 100` (6.200000000000001). */
-function round(value: number): number {
-  return Math.round(value * 1_000_000) / 1_000_000;
 }

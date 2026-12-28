@@ -32,7 +32,7 @@ import { RecordLinkDirective } from '../../../../shared/components/record-link';
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseOrderAction, purchaseOrderActions } from '../../data/purchase-order.actions';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundTyped, sameUnitPrice, unitPriceField } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice, PurchaseOrderStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
@@ -234,9 +234,9 @@ export class PurchaseOrderFormPage implements OnInit {
         id: [''],
         productId: [''],
         description: ['', [Validators.required]],
-        quantity: [1, [Validators.required, Validators.min(0.000001)]],
+        quantity: [1, [Validators.required, quantityField()]],
         receivedQuantity: [0],
-        unitPrice: [0, [Validators.required, Validators.min(0)]],
+        unitPrice: [0, [Validators.required, unitPriceField()]],
         taxRate: [0, [Validators.min(0), Validators.max(1)]],
         unitOfMeasure: ['UND'],
         //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
@@ -302,7 +302,7 @@ export class PurchaseOrderFormPage implements OnInit {
     const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
     const perStockUnit = line.get('stockUnitCost')?.value as number | null;
     const current = Number(line.get('unitPrice')?.value) || 0;
-    const followsCatalogue = perStockUnit !== null && Math.abs(current - pricePerLineUnit(perStockUnit, before)) < 0.000001;
+    const followsCatalogue = perStockUnit !== null && sameUnitPrice(current, pricePerLineUnit(perStockUnit, before));
     line.patchValue({
       unitOfMeasure: unit,
       unitFactor: factor,
@@ -490,9 +490,9 @@ export class PurchaseOrderFormPage implements OnInit {
           id: [line.id ?? ''],
           productId: [line.productId ?? ''],
           description: [line.description, [Validators.required]],
-          quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
+          quantity: [Number(line.quantity), [Validators.required, quantityField()]],
           receivedQuantity: [Number(line.receivedQuantity ?? 0)],
-          unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
+          unitPrice: [Number(line.unitPrice), [Validators.required, unitPriceField()]],
           taxRate: [Number(line.taxRate ?? 0), [Validators.min(0), Validators.max(1)]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
           unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],

@@ -1,4 +1,5 @@
 import { isMassUnit } from './mass-units.contract';
+import { toCents } from '@virtex/shared/money';
 
 /**
  * The label a label-printing scale sticks on what it weighed, and how the till reads it back
@@ -140,9 +141,10 @@ export function readScaleLabel(
  */
 export function composeScaleLabel(layout: ScaleLabelLayout, plu: string, value: number, prefix = layout.prefixes[0]): string | null {
   if (!/^\d+$/.test(plu) || plu.length > layout.pluDigits) return null;
+  if (!Number.isFinite(value) || value < 0) return null;
   const digits = scaleLabelValueDigits(layout);
-  const scaled = Math.round(value * 10 ** layout.decimals);
-  if (!(scaled >= 0) || String(scaled).length > digits) return null;
+  const scaled = toCents(value, layout.decimals);
+  if (String(scaled).length > digits) return null;
   const valueText = String(scaled).padStart(digits, '0');
   const body =
     prefix + plu.padStart(layout.pluDigits, '0') + (layout.valueCheckDigit ? String(priceCheckDigit(valueText)) : '') + valueText;

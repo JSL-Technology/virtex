@@ -59,6 +59,7 @@ import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { OpensDirective } from '../../../shared/components/record-link';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { quantityField, unitPriceField } from '@virtex/shared/money';
 
 /**
  * Issuing a sales document.
@@ -721,8 +722,8 @@ export class NewInvoicePage implements OnInit {
       productId: [''],
       description: [''],
       // Fractional quantities: hours, kilos, litres, partial packs.
-      quantity: [1, [Validators.required, Validators.min(0.000001)]],
-      unitPrice: [0, [Validators.required, Validators.min(0)]],
+      quantity: [1, [Validators.required, quantityField()]],
+      unitPrice: [0, [Validators.required, unitPriceField()]],
       discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
       taxTreatment: ['TAXED' as TaxTreatmentValue],
       taxRate: [this.salesTax()?.standardTaxRate ?? null, [Validators.min(0), Validators.max(1)]],

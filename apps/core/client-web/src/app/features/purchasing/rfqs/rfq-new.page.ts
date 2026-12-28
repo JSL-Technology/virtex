@@ -15,6 +15,7 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { PurchaseRequisition, PurchasingService } from '../data/purchasing.service';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { quantityField } from '@virtex/shared/money';
 
 /**
  * Asking several suppliers for a price: what is needed —typed here, or taken from an approved
@@ -86,7 +87,7 @@ export class RfqNewPage implements OnInit {
     this.lines.push(
       this.fb.group({
         description: ['', [Validators.required, Validators.maxLength(500)]],
-        quantity: [null as number | null, [Validators.required, Validators.min(0.000001)]],
+        quantity: [null as number | null, [Validators.required, quantityField()]],
       }),
     );
     this.form.markAsDirty();

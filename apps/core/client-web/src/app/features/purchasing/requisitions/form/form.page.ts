@@ -23,7 +23,7 @@ import { ActionBarComponent, injectDocumentActions } from '../../../../shared/co
 import { MenuItem } from '../../../../shared/components/context-menu';
 import { injectScreenAccess } from '../../../../core/modules/screen-access';
 import { PurchaseRequisitionAction, purchaseRequisitionActions } from '../../data/purchase-requisition.actions';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundTyped, sameUnitPrice, unitPriceField } from '@virtex/shared/money';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice, PurchaseRequisitionStatusValue } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
@@ -162,8 +162,8 @@ export class RequisitionFormPage implements OnInit {
       this.fb.group({
         productId: [''],
         description: ['', [Validators.required]],
-        quantity: [1, [Validators.required, Validators.min(0.000001)]],
-        estimatedUnitPrice: [0, [Validators.min(0)]],
+        quantity: [1, [Validators.required, quantityField()]],
+        estimatedUnitPrice: [0, [unitPriceField()]],
         unitOfMeasure: ['UND'],
         //  Page-only, never sent: the factor of the unit and the cost per stock unit (INV-14).
         unitFactor: [1],
@@ -229,7 +229,7 @@ export class RequisitionFormPage implements OnInit {
     const factor = this.lineUnits.factor(line.get('productId')?.value, unit);
     const perStockUnit = line.get('stockUnitCost')?.value as number | null;
     const current = Number(line.get('estimatedUnitPrice')?.value) || 0;
-    const followsCatalogue = perStockUnit !== null && Math.abs(current - pricePerLineUnit(perStockUnit, before)) < 0.000001;
+    const followsCatalogue = perStockUnit !== null && sameUnitPrice(current, pricePerLineUnit(perStockUnit, before));
     line.patchValue({
       unitOfMeasure: unit,
       unitFactor: factor,
@@ -378,8 +378,8 @@ export class RequisitionFormPage implements OnInit {
         this.fb.group({
           productId: [line.productId ?? ''],
           description: [line.description, [Validators.required]],
-          quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
-          estimatedUnitPrice: [Number(line.estimatedUnitPrice), [Validators.min(0)]],
+          quantity: [Number(line.quantity), [Validators.required, quantityField()]],
+          estimatedUnitPrice: [Number(line.estimatedUnitPrice), [unitPriceField()]],
           unitOfMeasure: [line.unitOfMeasure ?? 'UND'],
           unitFactor: [Number((line as { stockFactor?: number }).stockFactor) || 1],
           stockUnitCost: [null as number | null],

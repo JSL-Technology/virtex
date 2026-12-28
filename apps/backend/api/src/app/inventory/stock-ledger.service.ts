@@ -9,15 +9,12 @@ import { StockLot } from './entities/stock-lot.entity';
 import { Warehouse } from '../supply-chain/entities/warehouse.entity';
 import { branchDefaultWarehouseId } from '../organizations/contracts/branch.contract';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
+import { quantityLeft, roundAmount, roundQuantity, sumQuantities } from '../common/money';
 import { isLotTracked, StockLotAllocation, StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
 
 export type { StockLotInput, StockLotMoved, StockReversalOf } from './stock-lot-allocation';
 import { firstComeFirstServed } from '../shared/database/first-come-first-served';
 import { updateInPlace } from '../shared/database/update-in-place';
-
-/** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
-const QUANTITY_EPSILON = 1e-9;
 
 /**
  * Up to how many goods a document waits its turn for, one by one. A ticket's; not those of a count of
@@ -25,8 +22,6 @@ const QUANTITY_EPSILON = 1e-9;
  * the rows alone decide, as they do for everyone.
  */
 const QUEUED_GOODS = 64;
-
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** The order every reservation takes its locks in, so two of them cannot deadlock. */
 const byProductThenWarehouse = (a: { productId: string; warehouseId: string }, b: { productId: string; warehouseId: string }): number =>
@@ -190,7 +185,7 @@ export class StockLedgerService {
     const level = await this.lockLevel(manager, organizationId, product.id, move.warehouseId);
     const before = Number(level.quantityOnHand);
     const after = roundQuantity(before + quantity);
-    if (quantity < 0 && after < -QUANTITY_EPSILON && !move.alreadyLeft) {
+    if (quantity < 0 && after < 0 && !move.alreadyLeft) {
       const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
       throw new BadRequestError('inventory.not_enough_stock_in_warehouse', {
         name: product.name,
@@ -209,12 +204,12 @@ export class StockLedgerService {
       const ownOpen = own ? Number(own.quantityOpen) : 0;
       const reservedForOthers = roundQuantity(Number(level.quantityReserved) - ownOpen);
       const honours = (move.reservations ?? (DEMANDING_TYPES.has(move.type) && !move.alreadyLeft ? 'honour' : 'override')) === 'honour';
-      if (honours && reservedForOthers > QUANTITY_EPSILON && after < reservedForOthers - QUANTITY_EPSILON) {
+      if (honours && reservedForOthers > 0 && after < reservedForOthers) {
         const warehouse = await manager.findOne(Warehouse, { where: { id: move.warehouseId, organizationId } });
         throw new BadRequestError('inventory.stock_reserved_for_other_documents', {
           name: product.name,
           warehouse: warehouse?.name ?? '',
-          available: Math.max(0, roundQuantity(before + ownOpen - Number(level.quantityReserved))),
+          available: quantityLeft(before + ownOpen, Number(level.quantityReserved)),
           reserved: reservedForOthers,
           quantity: Math.abs(quantity),
         });
@@ -223,21 +218,20 @@ export class StockLedgerService {
         const consumed = Math.min(ownOpen, Math.abs(quantity));
         own.quantityOpen = roundQuantity(ownOpen - consumed);
         own.quantityConsumed = roundQuantity(Number(own.quantityConsumed) + consumed);
-        if (own.quantityOpen <= QUANTITY_EPSILON) {
-          own.quantityOpen = 0;
+        if (own.quantityOpen === 0) {
           own.status = StockReservationStatus.FULFILLED;
           own.closeReason = 'consumed';
           own.closedAt = new Date();
         }
         await manager.save(StockReservation, own);
-        level.quantityReserved = Math.max(0, roundQuantity(Number(level.quantityReserved) - consumed));
+        level.quantityReserved = quantityLeft(Number(level.quantityReserved), consumed);
       }
     }
 
     // Lots (V4): which ones move, checked and written under the locks already held.
     let lots: StockLotMoved[] = [];
     if (isLotTracked(product)) {
-      if (Math.abs(quantity) > QUANTITY_EPSILON) {
+      if (quantity !== 0) {
         lots = await StockLotAllocation.apply(manager, {
           organizationId,
           product,
@@ -267,14 +261,14 @@ export class StockLedgerService {
     const parts: Array<{ lotId: string | null; quantity: number }> = lots.map((lot) => ({ lotId: lot.lotId, quantity: lot.quantity }));
     // The whole of it for a product without lots; what no lot could answer for, of goods that had
     // already left (`alreadyLeft`).
-    const unlotted = roundQuantity(quantity - parts.reduce((sum, part) => sum + part.quantity, 0));
-    if (parts.length === 0 || Math.abs(unlotted) > QUANTITY_EPSILON) parts.push({ lotId: null, quantity: unlotted });
+    const unlotted = roundQuantity(quantity - sumQuantities(parts.map((part) => part.quantity)));
+    if (parts.length === 0 || unlotted !== 0) parts.push({ lotId: null, quantity: unlotted });
     let valueLeft = move.value ?? null;
     for (const [index, part] of parts.entries()) {
       let value: number | null = null;
       if (move.value !== undefined && valueLeft !== null) {
         value =
-          index === parts.length - 1 || Math.abs(quantity) <= QUANTITY_EPSILON
+          index === parts.length - 1 || quantity === 0
             ? roundAmount(valueLeft, 2)
             : roundAmount((move.value * part.quantity) / quantity, 2);
         valueLeft = roundAmount(valueLeft - value, 2);
@@ -335,14 +329,14 @@ export class StockLedgerService {
       // Read under the level's lock: no sale or other reservation can take the same units between
       // this reading and the writing below.
       const onHand = Number(level.quantityOnHand);
-      const free = Math.max(0, roundQuantity(onHand - Number(level.quantityReserved)));
+      const free = quantityLeft(onHand, Number(level.quantityReserved));
       const setAside = roundQuantity(Math.min(line.quantity, free));
-      if (setAside > QUANTITY_EPSILON) {
+      if (setAside > 0) {
         await this.openOrAdd(manager, organizationId, demand, product.id, line.warehouseId, setAside);
         level.quantityReserved = roundQuantity(Number(level.quantityReserved) + setAside);
         await manager.save(StockLevel, level);
       }
-      if (line.quantity - setAside > QUANTITY_EPSILON) {
+      if (setAside < line.quantity) {
         shortfalls.push({
           productId: product.id,
           productName: product.name,
@@ -426,7 +420,7 @@ export class StockLedgerService {
       row.closeReason = outcome.reason.slice(0, 40);
       row.closedAt = new Date();
       await manager.save(StockReservation, row);
-      level.quantityReserved = Math.max(0, roundQuantity(Number(level.quantityReserved) - giveBack));
+      level.quantityReserved = quantityLeft(Number(level.quantityReserved), giveBack);
       await manager.save(StockLevel, level);
     }
   }

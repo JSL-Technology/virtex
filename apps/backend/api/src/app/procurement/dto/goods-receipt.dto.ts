@@ -1,9 +1,10 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { GoodsReceiptStatus } from '@virtex/shared/types';
 import { ReceivePurchaseOrderDto } from './purchase-order.dto';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 /** A delivery recorded as its own document: which order it arrived against, and what arrived. */
 export class CreateGoodsReceiptDto extends ReceivePurchaseOrderDto {
@@ -74,8 +75,7 @@ export class ReturnLineDto {
   @IsUUID()
   lineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
 
   /**

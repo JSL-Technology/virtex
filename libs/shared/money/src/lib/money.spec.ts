@@ -1,4 +1,4 @@
-import { roundAmount, roundTyped, sumAmounts, toCents, toFraction, toPercent } from './money';
+import { roundAmount, roundExchangeRate, roundTyped, sameFraction, sumAmounts, toCents, toFraction, toPercent } from './money';
 
 describe('money arithmetic shared by the server and its clients', () => {
   it('rounds a tax that ends in half a cent the way the authority does, at every price', () => {
@@ -36,5 +36,12 @@ describe('money arithmetic shared by the server and its clients', () => {
     expect(toFraction(0.35)).toBe(0.0035);
     expect(toPercent(0.07)).toBe(7);
     expect(toFraction(8.8755)).toBe(0.088755);
+  });
+
+  it('knows a rate that went through arithmetic for the same one', () => {
+    expect(1.18 - 1).not.toBe(0.18);
+    expect(sameFraction(1.18 - 1, 0.18)).toBe(true);
+    expect(sameFraction(0.18, 0.1801)).toBe(false);
+    expect(roundExchangeRate(1 / 58.35)).toBe(0.017138);
   });
 });

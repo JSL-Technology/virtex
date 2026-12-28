@@ -1,13 +1,13 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsNumber, IsOptional, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 class PriceQueryDto {
   @IsUUID()
   productId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0)
+  @IsQuantity('from-none')
   quantity: number;
 }
 

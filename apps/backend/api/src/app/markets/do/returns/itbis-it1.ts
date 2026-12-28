@@ -8,7 +8,7 @@ import type {
   ReturnWithholdingSuffered,
 } from '../../contracts';
 import { CREDIT_NOTES, EXPORTS, GOVERNMENT, NOTES, PURCHASE_RECORDS, SPECIAL_REGIMES } from '../documents/comprobante-types';
-import { toPercent } from '../../kit/money';
+import { sameFraction, toPercent } from '../../kit/money';
 import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { declaredSales } from './declared-sales';
@@ -887,7 +887,7 @@ function listed(documents: readonly string[]): string {
 }
 
 function rateBox(rate: number): number | null {
-  return RATES.find((entry) => Math.abs(entry.rate - Number(rate)) < 1e-6)?.base ?? null;
+  return RATES.find((entry) => sameFraction(entry.rate, Number(rate)))?.base ?? null;
 }
 
 function sumColumns(...rows: readonly Columns[]): Columns {

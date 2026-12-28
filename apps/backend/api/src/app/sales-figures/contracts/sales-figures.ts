@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { roundAmount } from '../../common/money';
+import { roundAmount, roundQuantity } from '../../common/money';
 import { SaleDocumentColumns, SaleLineColumns, SalesRows, SalesScopeSql, SalesSourceRegistry } from '../../contracts/sales/sales-source.contract';
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 
@@ -135,7 +135,7 @@ export class SalesFigures {
       id: row.id,
       code: row.code,
       name: row.name,
-      units: roundAmount(Number(row.units), 6),
+      units: roundQuantity(Number(row.units)),
       revenue: roundAmount(Number(row.revenue)),
       cost: roundAmount(Number(row.cost)),
       linesWithoutCost: Number(row.linesWithoutCost),

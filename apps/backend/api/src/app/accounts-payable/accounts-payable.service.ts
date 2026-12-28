@@ -46,7 +46,7 @@ import {
   NotFoundError,
 } from '../i18n/localized.exception';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
-import { convert, roundAmount, toCents } from '../common/money';
+import { convert, exceedsQuantity, quantityLeft, roundAmount, roundFraction, roundQuantity, toCents } from '../common/money';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { toIsoDate, addDaysIso } from '../common/dates';
 import { supplierDocumentRefused } from './supplier-document-refusal';
@@ -80,7 +80,6 @@ import { organizationToday } from '../organizations/contracts/fiscal-today.contr
 export type ListedVendorBill = VendorBill & { selfIssuedStanding: SelfIssuedStanding | null };
 
 /** Quantities carry six decimals, like the order lines they are matched against. */
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /**
  * Supplier invoices: recording them, approving them, paying them, and ageing what is left.
@@ -1399,8 +1398,8 @@ export class AccountsPayableService {
         .setLock('pessimistic_read', undefined, ['line'])
         .getOne();
       if (!orderLine) continue;
-      const receivedNotBilled = Math.max(roundQuantity(orderLine.receivedQuantity - orderLine.billedQuantity), 0);
-      if (Number(line.quantity) - receivedNotBilled > 0.000001) {
+      const receivedNotBilled = quantityLeft(orderLine.receivedQuantity, orderLine.billedQuantity);
+      if (exceedsQuantity(Number(line.quantity), receivedNotBilled)) {
         exceptions.push({
           kind: 'QUANTITY',
           purchaseOrderLineId: orderLine.id,
@@ -1411,7 +1410,7 @@ export class AccountsPayableService {
       }
       const orderRate = Number(orderLine.order?.exchangeRate) > 0 ? Number(orderLine.order.exchangeRate) : 1;
       const agreed = roundAmount((Number(orderLine.unitPrice) * orderRate) / billRate);
-      if (agreed > 0 && Math.abs(Number(line.unitPrice) - agreed) / agreed > tolerance + 1e-9) {
+      if (agreed > 0 && roundFraction(Math.abs(Number(line.unitPrice) - agreed) / agreed) > tolerance) {
         exceptions.push({
           kind: 'PRICE',
           purchaseOrderLineId: orderLine.id,
@@ -1490,14 +1489,14 @@ export class AccountsPayableService {
     assertOrderBillable(orderLine.order);
 
     const billedAfter = roundQuantity(orderLine.billedQuantity + Number(line.quantity));
-    if (billedAfter - orderLine.quantity > 0.000001) {
+    if (exceedsQuantity(billedAfter, orderLine.quantity)) {
       throw new BadRequestError('accounts_payable.bill_exceeds_ordered_quantity', {
         description: orderLine.description,
         ordered: orderLine.quantity,
         billed: billedAfter,
       });
     }
-    const receivedNotBilled = Math.max(roundQuantity(orderLine.receivedQuantity - orderLine.billedQuantity), 0);
+    const receivedNotBilled = quantityLeft(orderLine.receivedQuantity, orderLine.billedQuantity);
     const grniQuantity = Math.min(Number(line.quantity), receivedNotBilled);
 
     orderLine.billedQuantity = billedAfter;
@@ -1524,7 +1523,7 @@ export class AccountsPayableService {
       await manager.update(
         PurchaseOrderLine,
         { id: orderLine.id },
-        { billedQuantity: Math.max(roundQuantity(orderLine.billedQuantity - Number(line.quantity)), 0) },
+        { billedQuantity: quantityLeft(orderLine.billedQuantity, Number(line.quantity)) },
       );
     }
   }

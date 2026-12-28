@@ -37,6 +37,7 @@ import { QuoteAction, quoteActions } from '../data/quote.actions';
 import { Choices } from '../../../../shared/choices';
 import { ProductChoice } from '@virtex/shared/types';
 import { refreshable } from '../../../../core/http/reads/refreshable';
+import { quantityField, unitPriceField } from '@virtex/shared/money';
 
 const DEFAULT_VALIDITY_DAYS = 15;
 
@@ -302,9 +303,9 @@ export class QuoteFormPage implements OnInit {
       this.lineGroup({
         productId: [''],
         description: ['', [Validators.required, Validators.maxLength(500)]],
-        quantity: [1, [Validators.required, Validators.min(0.000001)]],
+        quantity: [1, [Validators.required, quantityField()]],
         unitOfMeasure: [''],
-        unitPrice: [0, [Validators.required, Validators.min(0)]],
+        unitPrice: [0, [Validators.required, unitPriceField()]],
         discountRate: [0, [Validators.min(0), Validators.max(0.999999)]],
       }),
     );
@@ -574,9 +575,9 @@ export class QuoteFormPage implements OnInit {
         this.lineGroup({
           productId: [line.product?.id ?? ''],
           description: [line.description, [Validators.required, Validators.maxLength(500)]],
-          quantity: [Number(line.quantity), [Validators.required, Validators.min(0.000001)]],
+          quantity: [Number(line.quantity), [Validators.required, quantityField()]],
           unitOfMeasure: [line.unitOfMeasure ?? ''],
-          unitPrice: [Number(line.unitPrice), [Validators.required, Validators.min(0)]],
+          unitPrice: [Number(line.unitPrice), [Validators.required, unitPriceField()]],
           discountRate: [Number(line.discountRate) || 0, [Validators.min(0), Validators.max(0.999999)]],
         }, false, Number(line.stockFactor) || 1),
         { emitEvent: false },

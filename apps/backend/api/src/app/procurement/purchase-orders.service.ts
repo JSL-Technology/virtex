@@ -23,7 +23,7 @@ import { Page, resolvePaging, toPage } from '../common/pagination';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { ProcurementService } from './procurement.service';
-import { roundAmount } from '../common/money';
+import { exceedsQuantity, quantityLeft, roundAmount, roundQuantity, roundUnitPrice } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { canTransition, GoodsReceiptStatus, PurchaseOrderStatus } from '@virtex/shared/types';
 import { PURCHASE_ORDER_LIFECYCLE } from './procurement-lifecycles';
@@ -36,8 +36,6 @@ import { organizationBaseCurrency } from '../organizations/contracts/base-curren
 import { ForApproval, OWN_REQUEST_KEY, isOwnToApprove } from './own-document.rule';
 
 /** Quantities carry six decimals; comparisons tolerate the last one. */
-const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** Once an order has been sent to a supplier, its terms are not ours alone to change. */
 const EDITABLE = [PurchaseOrderStatus.DRAFT, PurchaseOrderStatus.PENDING_APPROVAL];
@@ -468,7 +466,7 @@ export class PurchaseOrdersService {
         ? dto.lines
         : order.lines.map((line) => ({
             lineId: line.id,
-            quantity: roundQuantity(line.quantity - line.receivedQuantity),
+            quantity: quantityLeft(line.quantity, line.receivedQuantity),
           }));
 
       // The day the goods arrived, as the company's books read it — not the server's UTC date.
@@ -488,7 +486,7 @@ export class PurchaseOrdersService {
 
         const total = roundQuantity(line.receivedQuantity + received.quantity);
         // Over-delivery is accepted only within the company's tolerance (CMP-15; 0 by default).
-        if (total - line.quantity * (1 + overTolerance) > QUANTITY_EPSILON) {
+        if (exceedsQuantity(total, line.quantity * (1 + overTolerance))) {
           throw new BadRequestError('procurement.receipt_exceeds_ordered', {
             description: line.description,
             ordered: line.quantity,
@@ -498,7 +496,7 @@ export class PurchaseOrdersService {
         arriving.push({
           line,
           quantity: received.quantity,
-          unitCost: roundAmount(line.unitPrice * rate, 6),
+          unitCost: roundUnitPrice(line.unitPrice * rate),
           stockFactor: Number(line.stockFactor) || 1,
           lots: normaliseDocumentLots(received.lots),
         });
@@ -577,7 +575,7 @@ export class PurchaseOrdersService {
 
       const fresh = await this.findOneWith(manager, id, organizationId);
       const complete = fresh.lines.every(
-        (line) => line.quantity - line.receivedQuantity <= QUANTITY_EPSILON,
+        (line) => quantityLeft(line.quantity, line.receivedQuantity) === 0,
       );
       fresh.status = complete ? PurchaseOrderStatus.RECEIVED : PurchaseOrderStatus.PARTIALLY_RECEIVED;
       await manager.save(fresh);

@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DEBIT_NOTE_REASONS, DebitNoteReason, TaxTreatment } from '@virtex/shared/types';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /**
  * A charge a debit note adds. Its tax treatment and whether it is a service are stated, never
@@ -28,12 +29,10 @@ export class DebitNoteLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice('some')
   unitPrice: number;
 
   @IsIn(Object.values(TaxTreatment))

@@ -21,15 +21,9 @@ import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized
 import { assertNotInUse } from '../common/database/dependents';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundQuantity } from '../common/money';
 import { ProductionStockPort } from '../inventory/contracts/production-stock.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-
-/**
- * Six decimals, the scale of component quantities (`numeric(18,6)`), rounded as `common/money`
- * rounds every figure: half away from zero, on the decimal the double meant (A-01).
- */
-const round6 = (value: number): number => roundAmount(value, 6);
 
 /** Released to the floor: output may be reported against it. */
 const ON_THE_FLOOR: ReadonlyArray<ProductionStatus> = [ProductionStatus.RELEASED, ProductionStatus.IN_PROGRESS];
@@ -255,7 +249,7 @@ export class ManufacturingService {
       // has no snapshot; it takes it at its first report, under the rules of a release. Every
       // order released since has one: a release without components is refused.
       const components = snapshot.length > 0 ? snapshot : await this.snapshotComponents(manager, order, organizationId);
-      const quantity = roundAmount(dto.quantity);
+      const { quantity } = dto;
       const last = await manager.maximum(ProductionReport, 'sequence', { productionOrderId: order.id, organizationId });
       const sequence = Number(last ?? 0) + 1;
       const reportId = randomUUID();
@@ -273,7 +267,7 @@ export class ManufacturingService {
           componentsWarehouseId: dto.componentsWarehouseId ?? null,
           components: components.map((component) => ({
             productId: component.componentProductId,
-            quantity: round6(component.quantityPerUnit * quantity),
+            quantity: roundQuantity(component.quantityPerUnit * quantity),
             lots: normaliseDocumentLots(dto.componentLots?.find((named) => named.productId === component.componentProductId)?.lots),
           })),
           outputLots: normaliseDocumentLots(dto.outputLots),
@@ -300,12 +294,12 @@ export class ManufacturingService {
       for (const component of components) {
         const line = issued.get(component.componentProductId);
         if (!line) continue;
-        component.quantityIssued = round6(component.quantityIssued + line.quantity);
+        component.quantityIssued = roundQuantity(component.quantityIssued + line.quantity);
         component.valueIssued = roundAmount(component.valueIssued + line.value);
       }
       await manager.save(ProductionOrderComponent, components);
 
-      order.quantityProduced = roundAmount(Number(order.quantityProduced ?? 0) + quantity);
+      order.quantityProduced = roundQuantity(Number(order.quantityProduced ?? 0) + quantity);
       order.status = ProductionStatus.IN_PROGRESS;
       await manager.save(order);
     });

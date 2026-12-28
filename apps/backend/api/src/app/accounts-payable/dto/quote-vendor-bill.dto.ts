@@ -3,15 +3,14 @@ import { ArrayMaxSize, IsArray, IsIn, IsNumber, IsObject, IsOptional, IsString, 
 import { OpenWithholdingQuestion, VendorBillLineNature, WithholdingKind } from '@virtex/shared/types';
 import type { BillFigureProblem } from '../vendor-bill-figures.service';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /** A line as far as it has been typed: a price still to be written is zero, not an error. */
 class QuoteVendorBillLineDto {
-  @IsNumber()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity('from-none')
   quantity: number;
 
-  @IsNumber()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice: number;
 
   @IsUUID()

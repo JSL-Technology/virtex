@@ -6,7 +6,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { addDays, instantAt, zonedDate } from '@virtex/shared/formats';
 import { ExchangeRateFeedStatus, ExchangeRateType } from '@virtex/shared/types';
 import { addDaysIso, daysBetween } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundExchangeRate } from '../common/money';
 import { ExternalEffect, externalEffectAllowed } from '../config/external-effects';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
@@ -269,7 +269,7 @@ export class OfficialRatesService {
         currency: quote.currency,
         publishedOn: quote.publishedOn,
         effectiveOn: feed.effectiveFrom === 'day-after-publication' ? addDaysIso(quote.publishedOn, 1) : quote.publishedOn,
-        rate: roundAmount(quote.rate, 6),
+        rate: roundExchangeRate(quote.rate),
       }));
 
     return this.dataSource.transaction(async (manager) => {
@@ -316,7 +316,7 @@ export class OfficialRatesService {
     let unchanged = 0;
     const discrepancies: FeedRunDiscrepancy[] = [];
     const rates = manager.getRepository(ExchangeRate);
-    const same = (a: number, b: number) => roundAmount(a, 6) === roundAmount(b, 6);
+    const same = (a: number, b: number) => roundExchangeRate(a) === roundExchangeRate(b);
 
     for (const reading of [...readings].sort((a, b) => a.effectiveOn.localeCompare(b.effectiveOn))) {
       const key = { fromCurrency: reading.currency, toCurrency: quoteCurrency, rateType: ExchangeRateType.OFFICIAL };

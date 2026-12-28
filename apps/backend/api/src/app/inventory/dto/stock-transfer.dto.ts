@@ -1,27 +1,15 @@
 import { Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
-  IsIn,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  ValidateNested,
-} from 'class-validator';
-import { IsPositive } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
 import { StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 export class StockTransferLineDto {
   @IsUUID()
   productId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive({ message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 
   /** The lots or serials to move, in stock units (V4); omitted, the ones that expire first. */

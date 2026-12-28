@@ -22,6 +22,7 @@ import { Transform, Type } from 'class-transformer';
 import { ProductKind, ProductStatus, TaxTreatment, TaxTreatmentValue, TrackingMethod } from '@virtex/shared/types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../contracts/document-lot.dto';
 import { IsHttpsAddress, IsBarcodeOrBlank } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 /** Upper case and trimmed; blank is «none». */
 const unitSymbol = ({ value }: { value: unknown }) =>
@@ -43,9 +44,6 @@ export class ProductUnitConversionDto {
   @Max(1_000_000_000)
   factor: number;
 }
-
-/** The largest unit price or cost a product's numeric(18,6) columns hold. */
-export const MAX_UNIT_AMOUNT = 999_999_999_999;
 
 export class CreateProductDto {
   @IsString()
@@ -73,17 +71,11 @@ export class CreateProductDto {
   @IsOptional()
   categoryId?: string | null;
 
-  // The columns are numeric(18,6): twelve integer digits. Past that the database refused the
-  // row with «a numeric value is out of range» and no word of which one (QA R3-M15).
-  @IsNumber()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(MAX_UNIT_AMOUNT, { message: `validation.constraints.max|{"max":${MAX_UNIT_AMOUNT}}` })
+  @IsUnitPrice()
   price: number;
 
-  @IsNumber()
+  @IsUnitPrice()
   @IsOptional()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(MAX_UNIT_AMOUNT, { message: `validation.constraints.max|{"max":${MAX_UNIT_AMOUNT}}` })
   cost?: number;
 
   /**
@@ -91,9 +83,8 @@ export class CreateProductDto {
    * equity. Afterwards the quantity changes only through documents (sales, receipts, adjustments,
    * transfers); see `InventoryService.update`.
    */
-  @IsNumber()
+  @IsQuantity('from-none')
   @IsOptional()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   stock?: number;
 
   /** Where the opening stock is. Omitted: the company's default warehouse. */

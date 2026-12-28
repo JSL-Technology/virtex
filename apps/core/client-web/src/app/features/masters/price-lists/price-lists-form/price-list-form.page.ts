@@ -17,6 +17,7 @@ import { CurrenciesService, Currency } from '../../../../core/api/currencies.ser
 import { EditOnlyDirective } from '../../../../shared/directives/edit-only.directive';
 import { Choices } from '../../../../shared/choices';
 import { refreshable } from '../../../../core/http/reads/refreshable';
+import { quantityField, unitPriceField } from '@virtex/shared/money';
 
 @Component({
   selector: 'app-price-list-form-page',
@@ -132,8 +133,8 @@ export class PriceListFormPage implements OnInit {
     return this.fb.group({
       productId: [productId, Validators.required],
       // From quantity: the same product may appear several times, one price per break.
-      minQuantity: [minQuantity, [Validators.required, Validators.min(0.0001)]],
-      price: [price, [Validators.required, Validators.min(0)]],
+      minQuantity: [minQuantity, [Validators.required, quantityField()]],
+      price: [price, [Validators.required, unitPriceField()]],
     });
   }
 

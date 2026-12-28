@@ -32,7 +32,7 @@ export class BillOfMaterialItem extends BaseEntity {
   @JoinColumn({ name: 'component_product_id', foreignKeyConstraintName: 'FK_bill_of_material_items_component' })
   componentProduct?: unknown;
 
-  @Column({ type: 'decimal', precision: 10, scale: 4, transformer: numericTransformerNotNull })
+  @Column({ type: 'decimal', precision: 18, scale: 6, transformer: numericTransformerNotNull })
   quantity: number;
 
   @Column({ name: 'unit_of_measure_id', type: 'uuid', nullable: true })

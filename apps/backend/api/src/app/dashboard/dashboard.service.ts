@@ -15,7 +15,7 @@ import {
   AccountBalancesService,
   toNaturalAmount,
 } from '../chart-of-accounts/account-balances.service';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundRatio } from '../common/money';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { startOfYear } from '@virtex/shared/formats';
 import type { CashFlowWaterfall, FinancialKpis } from '@virtex/shared/types';
@@ -291,5 +291,5 @@ export class DashboardService {
 
 /** A fraction to four decimals, or null when there is nothing (or less than nothing) to divide by. */
 function ratio(numerator: number, denominator: number): number | null {
-  return denominator > 0 ? roundAmount(numerator / denominator, 4) : null;
+  return denominator > 0 ? roundRatio(numerator / denominator) : null;
 }

@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { toFraction, toPercent } from '../../common/money';
+import { sameFraction, toFraction, toPercent } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { generalTaxRateOn, statutoryTaxRatesOn } from '../../localization/contracts/statutory-tax-rates.contract';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
@@ -13,9 +13,6 @@ import { TaxType } from '../entities/tax.entity';
  * Two lists decide it. The national one (`statutory_tax_rates`) and the company's own taxes, seeded
  * from it and editable afterwards: that is how a company states a reduced rate for a specific good.
  */
-
-/** Far below the two decimals a rate is written with, and far above the residue of a double. */
-const EPSILON = 1e-9;
 
 export interface DocumentTaxRates {
   /** ISO 3166-1 alpha-2 of the company, named in a refusal. */
@@ -89,7 +86,7 @@ export function allowedTaxFractions({ statutoryTaxRates, tenantTaxRates = [] }: 
 }
 
 export function isAmongRates(allowed: readonly number[], rate: number): boolean {
-  return allowed.some((known) => Math.abs(known - rate) < EPSILON);
+  return allowed.some((known) => sameFraction(known, rate));
 }
 
 /** «18%»: a rate named in a refusal. */

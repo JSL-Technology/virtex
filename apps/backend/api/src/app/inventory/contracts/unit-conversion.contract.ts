@@ -1,4 +1,4 @@
-import { roundAmount } from '../../common/money';
+import { roundQuantity, roundUnitPrice } from '../../common/money';
 
 /**
  * Units of measure that convert (audit 2026-11-07, INV-14): what another module sees of them.
@@ -45,17 +45,17 @@ export abstract class UnitConversionPort {
  */
 export function toStockQuantity(quantity: number, factor: number | null | undefined): number {
   const f = Number(factor) > 0 ? Number(factor) : 1;
-  return f === 1 ? roundAmount(Number(quantity), 6) : roundAmount(Number(quantity) * f, 6);
+  return roundQuantity(Number(quantity) * f);
 }
 
 /** A cost or price per unit of the line, per stock unit instead. */
 export function perStockUnit(amountPerUnit: number, factor: number | null | undefined): number {
   const f = Number(factor) > 0 ? Number(factor) : 1;
-  return f === 1 ? Number(amountPerUnit) : roundAmount(Number(amountPerUnit) / f, 6);
+  return f === 1 ? Number(amountPerUnit) : roundUnitPrice(Number(amountPerUnit) / f);
 }
 
 /** A cost or price per stock unit, per unit of the line instead. */
 export function perLineUnit(amountPerStockUnit: number, factor: number | null | undefined): number {
   const f = Number(factor) > 0 ? Number(factor) : 1;
-  return f === 1 ? Number(amountPerStockUnit) : roundAmount(Number(amountPerStockUnit) * f, 6);
+  return f === 1 ? Number(amountPerStockUnit) : roundUnitPrice(Number(amountPerStockUnit) * f);
 }

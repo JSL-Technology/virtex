@@ -14,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class AgreementLineDto {
   @IsUUID()
@@ -25,8 +26,7 @@ export class AgreementLineDto {
   @MaxLength(500, { message: 'validation.constraints.max_length|{"max":500}' })
   description: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice: number;
 
   @IsNumber({ maxDecimalPlaces: 6 })
@@ -36,8 +36,7 @@ export class AgreementLineDto {
   taxRate?: number;
 
   /** Ceiling over the whole agreement. Omitted: no ceiling on this line. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   @IsOptional()
   maxQuantity?: number;
 
@@ -89,8 +88,7 @@ export class ReleaseLineDto {
   @IsUUID()
   agreementLineId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity()
   quantity: number;
 }
 

@@ -7,7 +7,7 @@ import { UpdatePriceListDto } from './dto/update-price-list.dto';
 import { PriceListItem } from './entities/price-list-item.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
-import { roundAmount } from '../common/money';
+import { roundQuantity, roundUnitPrice } from '../common/money';
 import { toIsoDate } from '../common/dates';
 
 type ItemInput = { productId: string; price: number; minQuantity?: number };
@@ -120,8 +120,8 @@ export class PriceListsService {
     return items.map((item) =>
       Object.assign(new PriceListItem(), {
         productId: item.productId,
-        price: roundAmount(item.price, 6),
-        minQuantity: roundAmount(item.minQuantity ?? 1, 4),
+        price: roundUnitPrice(item.price),
+        minQuantity: roundQuantity(item.minQuantity ?? 1),
       }),
     );
   }

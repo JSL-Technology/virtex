@@ -72,7 +72,7 @@ import {
   taxIsTyped,
   uniformRateOf,
 } from './bill-figures';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundQuantity, unitPriceField } from '@virtex/shared/money';
 import { Choices } from '../../../shared/choices';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -726,8 +726,8 @@ export class VendorBillFormPage implements OnInit {
     const stocked = !!seed.productId;
     return this.fb.group({
       product: [seed.product ?? '', [Validators.required]],
-      quantity: [seed.quantity ?? 1, [Validators.required, Validators.min(0.0001)]],
-      unitPrice: [seed.unitPrice ?? 0, [Validators.required, Validators.min(0)]],
+      quantity: [seed.quantity ?? 1, [Validators.required, quantityField()]],
+      unitPrice: [seed.unitPrice ?? 0, [Validators.required, unitPriceField()]],
       //  Una línea de un artículo de inventario va a la cuenta de inventario (o liquida la
       //  mercancía recibida no facturada); solo la de un gasto necesita una cuenta de gasto.
       expenseAccountId: [seed.expenseAccountId ?? '', stocked ? [] : [Validators.required]],
@@ -807,7 +807,7 @@ export class VendorBillFormPage implements OnInit {
           const pending = received > billed ? received - billed : Number(line.quantity) - billed;
           return {
             product: line.description,
-            quantity: roundTyped(pending, 6),
+            quantity: roundQuantity(pending),
             unitPrice: Number(line.unitPrice),
             productId: line.productId ?? '',
             purchaseOrderLineId: line.id ?? '',

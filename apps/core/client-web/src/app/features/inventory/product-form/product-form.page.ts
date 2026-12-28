@@ -31,7 +31,7 @@ import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 import { EditLockDirective, EditOnlyDirective } from '../../../shared/directives/edit-only.directive';
 import { injectScreenAccess } from '../../../core/modules/screen-access';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityField, roundTyped, unitPriceField } from '@virtex/shared/money';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
 /** The form's controls and their label keys: what the problem summary names. */
@@ -47,9 +47,6 @@ const PRODUCT_FIELD_LABELS: Record<string, string> = {
   status: 'inventory.product_form.status',
   scalePlu: 'inventory.product_form.scale_plu',
 };
-
-/** What a product's numeric(18,6) price and cost columns hold; the API refuses more. */
-const MAX_UNIT_AMOUNT = 999_999_999_999;
 
 @Component({
   selector: 'app-product-form-page',
@@ -262,10 +259,10 @@ export class ProductFormPage implements OnInit {
       description: [''],
       categoryId: [null],
       // The server's ceiling, so a price it would refuse is named here, by field (QA R3-M15).
-      price: [0, [Validators.required, Validators.min(0), Validators.max(MAX_UNIT_AMOUNT)]],
-      cost: [0, [Validators.min(0), Validators.max(MAX_UNIT_AMOUNT)]],
+      price: [0, [Validators.required, unitPriceField()]],
+      cost: [0, [unitPriceField()]],
       //  Lo que el artículo tiene al crearlo: su saldo inicial, en el almacén que se elija.
-      stock: [0, [Validators.required, Validators.min(0)]],
+      stock: [0, [Validators.required, quantityField('from-none')]],
       warehouseId: [''],
       reorderLevel: [0],
       status: ['Active', Validators.required],

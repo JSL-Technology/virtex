@@ -20,7 +20,7 @@ import { TreasuryService } from '../../treasury/treasury.service';
 import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../../accounting/fiscal-calendar.service';
 import { generalTaxRateOn } from '../../localization/contracts/statutory-tax-rates.contract';
-import { roundAmount, sumAmounts, toPercent } from '../../common/money';
+import { roundAmount, roundExchangeRate, roundQuantity, sumAmounts, toPercent } from '../../common/money';
 import { addDaysIso, addMonthsIso, endOfMonthIso, startOfMonthIso } from '../../common/dates';
 import { SalesFigures } from '../../sales-figures/contracts/sales-figures';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
@@ -265,7 +265,7 @@ export class DatasheetVariablesService {
           .where('product.organizationId = :org', { org })
           .andWhere('product.status = :status', { status: ProductStatus.ACTIVE })
           .getRawOne<{ total: string }>();
-        return roundAmount(Number(row?.total ?? 0), 6);
+        return roundQuantity(Number(row?.total ?? 0));
       }
       case 'OUT_OF_STOCK_PRODUCTS':
         return this.products.count({
@@ -279,7 +279,7 @@ export class DatasheetVariablesService {
         if (!product) throw new NotFoundError('datasheets.no_product_has_sku_sku', { sku });
         return variable.nameEn === 'PRODUCT_COST'
           ? roundAmount(product.cost)
-          : roundAmount(product.stock, 6);
+          : roundQuantity(product.stock);
       }
 
       // ── Receivables ───────────────────────────────────────────────────────
@@ -360,7 +360,7 @@ export class DatasheetVariablesService {
         }
         const base = await this.baseCurrency(org);
         const resolved = await this.exchangeRates.resolve(from, base, today);
-        return roundAmount(resolved.rate, 6);
+        return roundExchangeRate(resolved.rate);
       }
 
       // ── Sales detail ──────────────────────────────────────────────────────

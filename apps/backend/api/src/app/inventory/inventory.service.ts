@@ -26,7 +26,7 @@ import { CursorQueryDto, cursorPage } from '../common/public-api/cursor-page';
 import { marketExcise } from '../markets';
 
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
-import { roundAmount } from '../common/money';
+import { quantityLeft, roundAmount, roundQuantity, roundUnitPrice } from '../common/money';
 
 /** Documents that name a product by id. A product on any of them is deactivated, not deleted. */
 const PRODUCT_DEPENDENTS: readonly DependentReference[] = [
@@ -749,10 +749,10 @@ export class InventoryService implements GoodsReceiptPort {
 
       const stockQuantity = toStockQuantity(line.quantity, line.stockFactor);
       const onHand = Number(product.stock);
-      const remaining = onHand - stockQuantity;
+      const remaining = quantityLeft(onHand, stockQuantity);
       if (remaining > 0) {
         const value = onHand * Number(product.cost) - line.quantity * line.unitCost;
-        product.cost = Math.max(0, roundAmount(value / remaining, 6));
+        product.cost = Math.max(0, roundUnitPrice(value / remaining));
         await manager.save(Product, product);
       }
 
@@ -820,10 +820,10 @@ export class InventoryService implements GoodsReceiptPort {
     const value = onHand * Number(product.cost) + absorbed;
     // Never below zero: a give-back larger than the stock is worth is not absorbed at all.
     if (value < 0) return none;
-    product.cost = roundAmount(value / onHand, 6);
+    product.cost = roundUnitPrice(value / onHand);
     await manager.save(Product, product);
     // Back in the caller's units, so a later give-back names the same units it took.
-    return { absorbed, units: roundAmount(units / factor, 6) };
+    return { absorbed, units: roundQuantity(units / factor) };
   }
 
   private async lockProduct(

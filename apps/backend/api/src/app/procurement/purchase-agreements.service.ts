@@ -8,15 +8,13 @@ import { CreateAgreementDto, ReleaseAgreementDto } from './dto/purchase-agreemen
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { exceedsQuantity, quantityLeft, roundAmount, roundQuantity } from '../common/money';
 import { PurchaseOrdersService } from './purchase-orders.service';
 import { PurchaseOrder } from './entities/purchase-order.entity';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { isOwnToApprove } from './own-document.rule';
 import { supplierNames } from './supplier-names';
 
-const QUANTITY_EPSILON = 0.000001;
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** An agreement line and what has been drawn on it. */
 export interface AgreementLineUsage {
@@ -176,10 +174,10 @@ export class PurchaseAgreementsService {
       for (const [lineId, quantity] of requested) {
         const line = lines.get(lineId)!;
         const used = usage.get(lineId)?.usedQuantity ?? 0;
-        if (line.maxQuantity !== null && used + quantity - Number(line.maxQuantity) > QUANTITY_EPSILON) {
+        if (line.maxQuantity !== null && exceedsQuantity(used + quantity, Number(line.maxQuantity))) {
           throw new BadRequestError('procurement.agreement_line_exhausted', {
             description: line.description,
-            remaining: roundQuantity(Number(line.maxQuantity) - used),
+            remaining: quantityLeft(Number(line.maxQuantity), used),
             requested: quantity,
           });
         }
@@ -250,7 +248,7 @@ export class PurchaseAgreementsService {
           unitPrice: Number(line.unitPrice),
           maxQuantity: line.maxQuantity === null ? null : Number(line.maxQuantity),
           usedQuantity,
-          remainingQuantity: line.maxQuantity === null ? null : roundQuantity(Math.max(0, Number(line.maxQuantity) - usedQuantity)),
+          remainingQuantity: line.maxQuantity === null ? null : quantityLeft(Number(line.maxQuantity), usedQuantity),
         };
       });
   }

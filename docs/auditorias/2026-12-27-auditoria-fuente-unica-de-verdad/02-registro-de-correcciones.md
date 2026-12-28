@@ -619,3 +619,49 @@ Al compilar también las herramientas, que nadie comprobaba, salió una rota: el
 - Las tasas de las órdenes de compra, los acuerdos y las solicitudes de cotización no las comprueba nadie todavía. Va con FU-44.
 
 **Control.** `verify:single-source`, regla `statutory-rates`. Lee las tasas de cada país de las migraciones que las insertan y busca esos números en el código: como fracción, como `1.18` y dentro de un texto. Si dejara de poder leerlas, falla.
+
+---
+
+## FU-12 · Las cantidades y los precios por unidad
+
+**Al ir a corregirlo apareció más.** El hallazgo hablaba de veinte funciones que redondean y de tres tolerancias. La regla nueva encontró 157 sitios fuera de Contabilidad, y con ellos una segunda pregunta que cada documento también contestaba solo: qué cantidad se puede escribir.
+
+| Dónde | Qué pasaba de verdad |
+|---|---|
+| Una orden de compra a la que le falta una millonésima | Compras la daba por recibida, y el almacén no la tenía |
+| Producir 0.375 kg | Se rechazaba: una orden de producción solo admitía dos decimales. La lista de materiales, cuatro, y el mínimo de una lista de precios, otros cuatro |
+| Una línea leída del correo de un cliente | Su cantidad se redondeaba a cuatro decimales, y la del pedido escrito a mano a seis |
+| Existencias iniciales y la factura que se está cotizando | Admitían cualquier número de decimales. La base guardaba otra cifra |
+| Una cantidad enorme | Solo el producto tenía un máximo. En lo demás la base no podía guardarla y contestaba un error del servidor |
+| Escribir 0 donde hace falta algo | El mensaje decía «mínimo 0» o «mínimo 0.000001» |
+| Una línea de una lista de materiales con cantidad 0 | Se guardaba, y al producir se saltaba sin decirlo |
+| Un precio mayor de 9,007,199,254 | El redondeo fallaba. En guaraníes o pesos colombianos es un precio posible |
+| Las flechas del teclado en una cantidad o una tasa de cambio | Sumaban una millonésima |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Todo lo que redondea, resta o compara cantidades usa las mismas funciones, en el servidor, la web y la caja.
+- *¿Quién es el dueño?* `@virtex/shared/money`, que ya era el de los importes. Una cantidad tiene seis decimales, y un precio por unidad también.
+- *¿Por qué ya no hay tolerancia?* Se usaba para perdonar el ruido de las sumas en coma flotante. Ese ruido desaparece al redondear los dos lados, y lo que queda es una diferencia de verdad. Con una tolerancia, una millonésima real contaba como nada en un módulo y como algo en otro.
+- *¿Qué impide que vuelva?* La regla `quantities`. Y el campo del formulario y el de la petición hacen la misma pregunta, así que no pueden admitir cosas distintas.
+- *¿Se puede desplegar sin parar?* Sí. La migración solo ensancha cuatro columnas, y la versión anterior las lee igual.
+
+**Qué cambió**
+- `quantity.ts`, en la biblioteca: `roundQuantity`, `sumQuantities`, `quantityLeft` (lo que queda, nunca menos de cero), `exceedsQuantity`, `sameQuantity`, `isWholeQuantity`, `roundUnitPrice` y `sameUnitPrice`. Las proporciones y las tasas de cambio tienen también la suya: `roundRatio`, `roundFraction` y `roundExchangeRate`.
+- `quantityProblem` y `unitPriceProblem` dicen qué le pasa a una cifra: no es un número, no es mayor que cero, es negativa, es demasiado grande o tiene demasiados decimales.
+- De ahí salen `@IsQuantity` y `@IsUnitPrice`, en 43 campos de las peticiones, y `quantityField` y `unitPriceField`, en los formularios. Cada problema tiene su frase en los tres idiomas.
+- `1790330000000-QuantitiesOfOneScale`: seis decimales en la orden de producción (lo planeado y lo producido), la lista de materiales y el mínimo de una lista de precios.
+- En las pantallas, las flechas suman uno en una cantidad y un centavo en un precio. Se siguen admitiendo los seis decimales.
+
+**Prueba**
+- `quantity.spec.ts`, en la biblioteca y en la API. La segunda compara, cifra por cifra, lo que admite el formulario con lo que acepta el servidor.
+- `production-order-lifecycle.spec.ts`: 1.125 kg de queso en dos partes, con 8.333333 litros de leche por kilo. El almacén y la orden dicen lo mismo.
+- `procurement.spec.ts`: una orden de 10 con 9.999999 recibidas sigue abierta, propone la millonésima que falta y se cierra al llegar.
+- La regla, contra el código de antes: 157 sitios. Ahora, 0.
+
+**Lo que queda dicho**
+- Los decimales que pide una autoridad en su archivo (cuatro, en el precio del e-CF) los pone el constructor de ese archivo.
+- El factor entre dos unidades tiene doce decimales, y las horas de la nómina cuatro: no son cantidades de una cosa.
+
+**Control.** `verify:single-source`, regla `quantities`. Busca redondeos con un número de decimales escrito ahí, comparaciones con tolerancia, campos que dicen «más que nada» con 0.000001 y cantidades de una petición con reglas propias.
+
+**Para la sesión de Contabilidad.** Quedan 14 archivos en `pending`: activos fijos, asientos, plantillas y consolidación.

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PriceListStatus, PriceSource } from '@virtex/shared/types';
+import { exceedsQuantity } from '../common/money';
 
 /** What is being priced: one product, at one quantity. */
 export interface PriceQuery {
@@ -183,7 +184,7 @@ export function pickBreak(breaks: readonly PriceBreak[] | undefined, quantity: n
   if (!breaks?.length) return null;
   let best: PriceBreak | null = null;
   for (const candidate of breaks) {
-    if (candidate.minQuantity <= quantity + 1e-9 && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
+    if (!exceedsQuantity(candidate.minQuantity, quantity) && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
   }
   return best;
 }

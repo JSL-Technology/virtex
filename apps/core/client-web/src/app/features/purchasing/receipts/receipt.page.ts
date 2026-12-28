@@ -18,8 +18,8 @@ import { GoodsReceipt, PurchasingService } from '../data/purchasing.service';
 import { GOODS_RECEIPT_TONE } from './receipts.page';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { exceedsQuantity } from '@virtex/shared/money';
 
-const QUANTITY_EPSILON = 0.000001;
 
 /**
  * One goods receipt, read: what arrived against which order, where, at what value, and the entry
@@ -66,7 +66,7 @@ export class GoodsReceiptPage implements OnInit {
     if (!receipt) return false;
     return receipt.lines.some((line) => {
       if (line.receivedOnOrder === null || line.billedOnOrder === null) return false;
-      return line.billedOnOrder - (line.receivedOnOrder - line.quantity) > QUANTITY_EPSILON;
+      return exceedsQuantity(line.billedOnOrder, line.receivedOnOrder - line.quantity);
     });
   });
   readonly canVoid = computed(() => this.receipt()?.status === 'POSTED' && !this.billed());

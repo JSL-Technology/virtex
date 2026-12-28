@@ -32,7 +32,7 @@ import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-id
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import { withTenant } from '../shared/tenancy/tenant-job';
-import { roundAmount, toCents } from '../common/money';
+import { roundAmount, roundUnitPrice, toCents } from '../common/money';
 
 /**
  * A supplier's document, as `UploadInspector` judged it for the `vendorBill` purpose: a PDF, an
@@ -599,7 +599,7 @@ export class BillCaptureService {
  */
 export function unitCost(printed: number | null, quantity: number, amount: number): number {
   if (printed !== null && round2(printed * quantity) === amount) return printed;
-  return roundAmount(amount / quantity, 6);
+  return roundUnitPrice(amount / quantity);
 }
 
 /** The suggestion as the bill's own fields, for comparing with what was saved. */

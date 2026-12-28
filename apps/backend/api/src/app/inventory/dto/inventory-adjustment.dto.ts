@@ -4,18 +4,17 @@ import {
   ArrayMinSize,
   IsArray,
   IsIn,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
-  Min,
   MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { BALANCE_CHANGE_DECISIONS, BalanceChangeDecision, StockDocumentStatus, StockDocumentStatusValue } from '@virtex/shared/types';
 import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class InventoryAdjustmentLineDto {
   @IsUUID()
@@ -23,8 +22,7 @@ export class InventoryAdjustmentLineDto {
 
   /** What was counted. Set this OR `quantityChange`: a count is compared with the balance on posting. */
   @ValidateIf((line: InventoryAdjustmentLineDto) => line.quantityChange === undefined || line.quantityChange === null)
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsQuantity('from-none')
   @IsOptional()
   countedQuantity?: number | null;
 
@@ -33,24 +31,22 @@ export class InventoryAdjustmentLineDto {
    * notice that the balance moved since, instead of silently undoing that movement.
    */
   @ValidateIf((line: InventoryAdjustmentLineDto) => line.countedQuantity !== undefined && line.countedQuantity !== null)
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsQuantity('change')
   @IsOptional()
   expectedQuantity?: number | null;
 
   /** The signed change, when it is known rather than counted (breakage, samples). */
-  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsQuantity('change')
   @IsOptional()
   quantityChange?: number | null;
 
   /** What a surplus is worth per unit. Omitted: the product's average cost. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   unitCost?: number | null;
 
   /** A new unit cost for the product, revaluing its whole stock. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   newUnitCost?: number | null;
 

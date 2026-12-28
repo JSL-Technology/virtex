@@ -191,6 +191,29 @@ describeWithDb('production order lifecycle', () => {
     });
   });
 
+  it('is made and counted by weight, to the gram and finer', async () => {
+    const cheese = await product('QA Queso', 0);
+    const milk = await product('QA Leche', 60);
+    await receive(milk, 20, 60);
+    // Four decimals was the most a bill of materials took, and two an order: 0.375 kg was refused.
+    const bom = await manufacturing.createBom(
+      { name: `QA LdM Queso ${stamp()}`, productId: cheese, items: [{ componentProductId: milk, quantity: 8.333333 }] },
+      organizationId,
+    );
+    expect(Number(bom.items[0].quantity)).toBe(8.333333);
+    const order = await plan(cheese, 1.125);
+    expect(Number(order.quantityPlanned)).toBe(1.125);
+    await manufacturing.releaseOrder(order.id, organizationId);
+
+    await manufacturing.reportOutput(order.id, { quantity: 0.375 }, organizationId, ACTOR);
+    const all = await manufacturing.reportOutput(order.id, { quantity: 0.75 }, organizationId, ACTOR);
+
+    expect(Number(all.quantityProduced)).toBe(1.125);
+    expect(await stockOf(cheese)).toBe(1.125);
+    // 0.375 × 8.333333 = 3.125 and 0.75 × 8.333333 = 6.25, each to the six decimals of the warehouse.
+    expect(await stockOf(milk)).toBe(10.625);
+  });
+
   it('an order released before production reports existed takes its copy of the bill at its first output', async () => {
     const { table, board, screw, bom } = await workshop();
     const order = await plan(table, 2);

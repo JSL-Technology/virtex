@@ -8,10 +8,9 @@ import { StockDocumentParty, StockDocumentRegistry } from '../contracts/stock-do
 import { StockLedgerService } from './stock-ledger.service';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
+import { roundQuantity, sumQuantities } from '../common/money';
 import { CorrectStockLotDto, StockLotStatusChangeDto, StockLotsQueryDto } from './dto/stock-lot.dto';
 
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** One lot as the lot list shows it. */
 export interface StockLotRow {
@@ -271,8 +270,8 @@ export class StockLotsService {
     const suppliers = summarise(movements, 'supplier', (m) =>
       FROM_SUPPLIER.has(m.type) ? m.quantity : TO_SUPPLIER.has(m.type) ? m.quantity : 0,
     );
-    const quantityWithCustomers = roundQuantity(
-      movements.reduce((sum, m) => sum + (TO_CUSTOMER.has(m.type) || FROM_CUSTOMER.has(m.type) ? -m.quantity : 0), 0),
+    const quantityWithCustomers = sumQuantities(
+      movements.filter((m) => TO_CUSTOMER.has(m.type) || FROM_CUSTOMER.has(m.type)).map((m) => -m.quantity),
     );
 
     const [components, derived] = await Promise.all([
@@ -530,5 +529,5 @@ function summarise(
     if (number && !known.documents.includes(number)) known.documents.push(number);
     byParty.set(key, known);
   }
-  return [...byParty.values()].filter((party) => Math.abs(party.quantity) > 1e-9).sort((a, b) => b.quantity - a.quantity);
+  return [...byParty.values()].filter((party) => party.quantity !== 0).sort((a, b) => b.quantity - a.quantity);
 }

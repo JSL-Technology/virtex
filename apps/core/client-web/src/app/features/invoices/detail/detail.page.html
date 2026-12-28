@@ -225,7 +225,7 @@
                 <td>{{ line.description }}</td>
                 <td class="numeric">{{ creditable(line) | vxNumber: '1.0-6' }}</td>
                 <td class="numeric">
-                  <input type="number" min="0" step="0.000001" [max]="creditable(line)"
+                  <input type="number" min="0" step="any" [max]="creditable(line)"
                          [attr.aria-label]="('invoices.detail.credit_now' | translate) + ' — ' + line.description"
                          [value]="creditQuantities()[line.id!] ?? 0"
                          (input)="setCreditQuantity(line.id!, $any($event.target).value)" />

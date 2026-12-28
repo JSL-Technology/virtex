@@ -1,3 +1,5 @@
+import { fromCents, toCents } from '@virtex/shared/money';
+
 /**
  * The notes and coins a till counts its drawer in, per currency (doc 15, V5).
  *
@@ -108,10 +110,10 @@ export function tallyCashCount(
       return { problem: { reason: 'invalid_quantity', value: line.value, form: line.form } };
     }
     if (quantity === 0) continue;
-    cents += Math.round(known.value * 100) * quantity;
+    cents += toCents(known.value) * quantity;
     kept.push({ value: known.value, form: known.form, quantity });
   }
   const order = (line: CashCountLine) => catalogue.findIndex((d) => d.form === line.form && d.value === line.value);
   kept.sort((a, b) => order(a) - order(b));
-  return { lines: kept, total: cents / 100 };
+  return { lines: kept, total: fromCents(cents) };
 }

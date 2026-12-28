@@ -4,8 +4,6 @@ import {
   IsNotEmpty,
   IsArray,
   ValidateNested,
-  IsNumber,
-  Min,
   IsUUID,
   IsEnum,
   IsOptional,
@@ -15,20 +13,19 @@ import {
 } from 'class-validator';
 import { PriceListStatus } from '@virtex/shared/types';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 class CreatePriceListItemDto {
   @IsUUID()
   @IsNotEmpty()
   productId: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   price: number;
 
   /** The quantity from which this price applies; 1 when omitted. */
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 4 })
-  @Min(0.0001, { message: 'validation.constraints.min|{"min":0.0001}' })
+  @IsQuantity()
   minQuantity?: number;
 }
 

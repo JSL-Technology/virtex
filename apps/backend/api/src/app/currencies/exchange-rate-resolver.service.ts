@@ -19,7 +19,7 @@ type Quote = Pick<ExchangeRate, 'rate' | 'rateType' | 'source'> & { date: Date |
 import { OrgSettingsService } from '../organizations/services/org-settings.service';
 import { BadRequestError } from '../i18n/localized.exception';
 import { addNotice } from '../i18n/request-notices';
-import { convert, roundAmount } from '../common/money';
+import { convert, roundExchangeRate } from '../common/money';
 import { toIsoDate, daysBetween } from '../common/dates';
 import { ExchangeRateType } from '@virtex/shared/types';
 
@@ -277,8 +277,8 @@ export class ExchangeRateResolver implements ExchangeRates {
     const deviation = Math.abs(requestedRate - resolved.rate) / resolved.rate;
     if (deviation > tolerance) {
       throw new BadRequestError('currencies.stated_rate_requested_deviates_too_far', {
-        requested: roundAmount(requestedRate, 6),
-        resolved: roundAmount(resolved.rate, 6),
+        requested: roundExchangeRate(requestedRate),
+        resolved: roundExchangeRate(resolved.rate),
         tolerance,
         source: resolved.source,
         quotedOn: resolved.quotedOn,
@@ -305,7 +305,7 @@ export class ExchangeRateResolver implements ExchangeRates {
       // Six decimals, matching the column. `convert` above uses the unrounded rate, so the amount
       // and the stored rate can disagree in the last cent for a large conversion; storing the rate
       // the amount was actually computed with is the only way they agree.
-      rate: roundAmount(resolved.rate, 6),
+      rate: roundExchangeRate(resolved.rate),
       resolved,
     };
   }

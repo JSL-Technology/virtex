@@ -12,6 +12,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { ActiveOrganizationService } from '../../../core/tenancy/active-organization.service';
 import { PurchasingService } from '../data/purchasing.service';
 import { Choices } from '../../../shared/choices';
+import { quantityField, unitPriceField } from '@virtex/shared/money';
 
 /**
  * The prices agreed with a supplier for a period, with a ceiling per line and optionally overall.
@@ -68,9 +69,9 @@ export class PurchaseAgreementNewPage implements OnInit {
     this.lines.push(
       this.fb.group({
         description: ['', [Validators.required, Validators.maxLength(500)]],
-        unitPrice: [null as number | null, [Validators.required, Validators.min(0)]],
+        unitPrice: [null as number | null, [Validators.required, unitPriceField()]],
         taxPercent: [null as number | null, [Validators.min(0), Validators.max(100)]],
-        maxQuantity: [null as number | null, [Validators.min(0.000001)]],
+        maxQuantity: [null as number | null, [quantityField()]],
       }),
     );
     this.form.markAsDirty();

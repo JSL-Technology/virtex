@@ -1,5 +1,5 @@
 import { ReorderSuggestion } from '../../contracts/ai/reorder-suggestions.contract';
-import { roundAmount } from '../../common/money';
+import { quantityLeft, roundAmount, roundQuantity } from '../../common/money';
 
 /**
  * Turning the forecast's reorder quantities into purchase orders. Pure: the service gathers the
@@ -66,7 +66,7 @@ export function planReplenishment(input: {
     const key = `${suggestion.productId}|${suggestion.branchId ?? ''}`;
     const current = perProduct.get(key);
     if (current) {
-      current.quantity += suggestion.suggestedQty;
+      current.quantity = roundQuantity(current.quantity + suggestion.suggestedQty);
       if (suggestion.stockoutDate && (!current.suggestion.stockoutDate || suggestion.stockoutDate < current.suggestion.stockoutDate)) {
         current.suggestion = { ...current.suggestion, stockoutDate: suggestion.stockoutDate };
       }
@@ -85,9 +85,9 @@ export function planReplenishment(input: {
       continue;
     }
     const open = remainingOpen.get(suggestion.productId) ?? 0;
-    const needed = round6(quantity - open);
-    remainingOpen.set(suggestion.productId, Math.max(open - quantity, 0));
-    if (needed <= 0) {
+    const needed = quantityLeft(quantity, open);
+    remainingOpen.set(suggestion.productId, quantityLeft(open, quantity));
+    if (needed === 0) {
       skipped.push({ productId: suggestion.productId, reason: 'already_on_order' });
       continue;
     }
@@ -118,8 +118,4 @@ export function planReplenishment(input: {
     };
   });
   return { orders, skipped };
-}
-
-function round6(value: number): number {
-  return roundAmount(value, 6);
 }

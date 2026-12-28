@@ -1,13 +1,12 @@
 import {
   IsEmpty,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Min,
 } from 'class-validator';
 import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 /**
  * A production order the caller may create.
@@ -38,8 +37,7 @@ export class CreateProductionOrderDto {
   @IsOptional()
   billOfMaterialId?: string;
 
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0.01)
+  @IsQuantity()
   quantityPlanned: number;
 
   @IsIsoDate()

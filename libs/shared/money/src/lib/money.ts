@@ -168,6 +168,26 @@ export function toPercent(fraction: number): number {
   return multiplyAmount(fraction, 100, FRACTION_SCALE - 2);
 }
 
+/** A fraction as the product compares it, without what a multiplication or a division leaves behind. */
+export function roundFraction(fraction: number): number {
+  return roundAmount(fraction, FRACTION_SCALE);
+}
+
+/** Whether two rates are the same one: `1.18 - 1` is not 0.18 until it is rounded. */
+export function sameFraction(one: number, other: number): boolean {
+  return roundFraction(one) === roundFraction(other);
+}
+
+/** A proportion read as a percentage with two decimals: how much of a budget is spent. */
+export function roundRatio(ratio: number): number {
+  return roundAmount(ratio, 4);
+}
+
+/** An exchange rate as it is stored, with six decimals. */
+export function roundExchangeRate(rate: number): number {
+  return roundAmount(rate, 6);
+}
+
 /**
  * Back to a unit amount with exactly `scale` decimals.
  *

@@ -12,10 +12,7 @@ import { DocumentLot, StockLotRow, StockService } from '../data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { RecordLinkDirective } from '../../../shared/components/record-link';
-
-/** Quantities are compared to the micro-unit, as the server does. */
-const EPSILON = 0.000001;
-const round6 = (value: number) => Math.round(value * 1_000_000) / 1_000_000;
+import { quantityLeft, roundQuantity, sameQuantity, sumQuantities, typedQuantity } from '@virtex/shared/money';
 
 let nextId = 0;
 
@@ -121,12 +118,12 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
   readonly scan = signal('');
   readonly scanProblem = signal<string | null>(null);
 
-  readonly total = computed(() => round6(this.rows().reduce((sum, row) => sum + (Number(row.quantity) || 0), 0)));
+  readonly total = computed(() => sumQuantities(this.rows().map((row) => typedQuantity(row.quantity))));
   /** Named lots that do not add up to the line: said here, refused by the server. */
   readonly mismatch = computed(() => {
     const quantity = Number(this.quantity());
     if (!this.rows().length || !Number.isFinite(quantity) || quantity <= 0) return false;
-    return Math.abs(this.total() - quantity) > EPSILON;
+    return !sameQuantity(this.total(), quantity);
   });
   /** Out, a lot product with nothing named: the server takes the first lots to expire. */
   readonly automatic = computed(() => this.direction() === 'out' && !this.serial() && this.rows().length === 0);
@@ -187,7 +184,7 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
   // ── Editing ──────────────────────────────────────────────────────────────────────────────────
 
   addRow(): void {
-    const remaining = Math.max(0, round6(Number(this.quantity() ?? 0) - this.total()));
+    const remaining = quantityLeft(typedQuantity(this.quantity()), this.total());
     this.commit([...this.rows(), { lotId: null, code: '', quantity: this.serial() ? 1 : remaining || null, expiryDate: null, manufacturedOn: null }]);
   }
 
@@ -239,7 +236,7 @@ export class LotLinesEditorComponent implements ControlValueAccessor {
       this.commit(others);
       return;
     }
-    this.commit(this.inAvailableOrder([...others, { lotId: lot.id, code: lot.code, quantity: round6(value), expiryDate: null, manufacturedOn: null }]));
+    this.commit(this.inAvailableOrder([...others, { lotId: lot.id, code: lot.code, quantity: roundQuantity(value), expiryDate: null, manufacturedOn: null }]));
   }
 
   toggleSerial(lot: StockLotRow, checked: boolean): void {

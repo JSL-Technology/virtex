@@ -461,7 +461,7 @@ function exciseIssues(item: EcfItemInput, line: number): EcfValidationIssue[] {
     const fixed = FIXED_ADDITIONAL_RATES[tax.tipo];
     const code = Number(tax.tipo);
     const expected = fixed ?? (code >= 23 && code <= 35 ? 10 : code >= 36 && code <= 39 ? 20 : null);
-    if (expected !== null && Math.abs(tax.tasa - expected) > 1e-6) {
+    if (expected !== null && Number(tax.tasa) !== expected) {
       push('TasaImpuestoAdicional', 'einvoicing.do.additional_tax_rate_mismatch', { code: tax.tipo, rate: tax.tasa, expected });
     }
     if (code >= 6 && code <= 22 && !(tax.tasa > 0)) {

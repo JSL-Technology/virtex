@@ -5,13 +5,8 @@ import { StockLot } from './entities/stock-lot.entity';
 import { StockLotLevel } from './entities/stock-lot-level.entity';
 import { BadRequestError } from '../i18n/localized.exception';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { roundAmount } from '../common/money';
+import { isWholeQuantity, roundQuantity, sameQuantity } from '../common/money';
 import { DocumentLot, MovedLot } from './contracts/stock-lots.contract';
-
-/** Quantities are stored to six decimals; anything smaller is rounding, not stock. */
-export const LOT_QUANTITY_EPSILON = 1e-9;
-
-const roundQuantity = (value: number): number => roundAmount(value, 6);
 
 /** A lot one movement names, in the product's stock unit, unsigned (see `DocumentLot`). */
 export type StockLotInput = DocumentLot;
@@ -57,8 +52,6 @@ export const isLotTracked = (product: Pick<Product, 'trackingMethod'>): boolean 
 
 const isSerial = (product: Pick<Product, 'trackingMethod'>): boolean => product.trackingMethod === TrackingMethod.SERIAL_NUMBER;
 
-const isWhole = (value: number): boolean => Math.abs(value - Math.round(value)) <= LOT_QUANTITY_EPSILON;
-
 const normaliseCode = (code: string): string => code.trim().toUpperCase();
 
 /**
@@ -99,7 +92,7 @@ export class StockLotAllocation {
     for (const allocation of ordered) {
       const level = await this.lockLotLevel(manager, request.organizationId, allocation.lot, request.warehouseId);
       const after = roundQuantity(Number(level.quantityOnHand) + allocation.quantity);
-      if (after < -LOT_QUANTITY_EPSILON && !request.alreadyLeft) {
+      if (after < 0 && !request.alreadyLeft) {
         throw new BadRequestError('inventory.not_enough_lot_stock', {
           name: request.product.name,
           lot: allocation.lot.code,
@@ -111,7 +104,7 @@ export class StockLotAllocation {
       if (allocation.quantity > 0 && isSerial(request.product)) {
         await this.assertSerialFree(manager, request, allocation);
       }
-      level.quantityOnHand = Math.abs(after) <= LOT_QUANTITY_EPSILON ? 0 : after;
+      level.quantityOnHand = after;
       await manager.save(StockLotLevel, level);
     }
 
@@ -133,7 +126,7 @@ export class StockLotAllocation {
     if (request.reverseOf) {
       const reversible = await this.reversible(manager, request, request.reverseOf, 'in');
       const taken = this.takeFrom(reversible, wanted);
-      if (Math.abs(taken.missing) <= LOT_QUANTITY_EPSILON) return taken.allocations;
+      if (taken.missing === 0) return taken.allocations;
     }
     throw new BadRequestError('inventory.lot_required', { name: request.product.name });
   }
@@ -162,16 +155,16 @@ export class StockLotAllocation {
       allocations.push(...taken.allocations.map((allocation) => ({ ...allocation, quantity: -allocation.quantity })));
       missing = taken.missing;
     }
-    if (missing > LOT_QUANTITY_EPSILON && isSerial(request.product)) {
+    if (missing > 0 && isSerial(request.product)) {
       // A serial number is always named: the customer leaves with that unit, not with any.
       throw new BadRequestError('inventory.serial_required', { name: request.product.name });
     }
-    if (missing > LOT_QUANTITY_EPSILON) {
+    if (missing > 0) {
       const today = await organizationToday(manager, request.organizationId);
       const fefo = await this.fefo(manager, request, today, new Set(allocations.map((a) => a.lot.id)));
       const taken = this.takeFrom(fefo, missing);
       allocations.push(...taken.allocations.map((allocation) => ({ ...allocation, quantity: -allocation.quantity })));
-      if (taken.missing > LOT_QUANTITY_EPSILON) {
+      if (taken.missing > 0) {
         throw new BadRequestError('inventory.not_enough_sellable_lots', {
           name: request.product.name,
           warehouse: await request.warehouseName(),
@@ -196,7 +189,7 @@ export class StockLotAllocation {
     const sellable = await this.fefo(manager, { ...request, sellableOnly: true }, today, new Set());
     const others = await this.fefo(manager, { ...request, sellableOnly: false }, today, new Set(sellable.map(({ lot }) => lot.id)));
     const { allocations, missing } = this.takeFrom([...sellable, ...others], wanted);
-    if (missing > LOT_QUANTITY_EPSILON) {
+    if (missing > 0) {
       const last = allocations.at(-1);
       if (last) last.quantity = roundQuantity(last.quantity + missing);
       else {
@@ -265,7 +258,7 @@ export class StockLotAllocation {
     for (const input of request.lots ?? []) {
       const quantity = roundQuantity(Number(input.quantity));
       if (!(quantity > 0)) throw new BadRequestError('inventory.lot_quantity_positive', { name: request.product.name });
-      if (isSerial(request.product) && !isWhole(quantity)) {
+      if (isSerial(request.product) && !isWholeQuantity(quantity)) {
         throw new BadRequestError('inventory.serial_whole_units', { name: request.product.name });
       }
       const lot = await this.resolveLot(manager, request, input, inbound);
@@ -273,7 +266,7 @@ export class StockLotAllocation {
       byLot.set(lot.id, { lot, quantity: roundQuantity((known?.quantity ?? 0) + quantity) });
       total = roundQuantity(total + quantity);
     }
-    if (Math.abs(total - wanted) > 1e-6) {
+    if (!sameQuantity(total, wanted)) {
       throw new BadRequestError('inventory.lot_quantities_mismatch', {
         name: request.product.name,
         lots: total,
@@ -282,7 +275,7 @@ export class StockLotAllocation {
     }
     if (isSerial(request.product)) {
       for (const { lot, quantity } of byLot.values()) {
-        if (quantity > 1 + LOT_QUANTITY_EPSILON) {
+        if (quantity > 1) {
           throw new BadRequestError('inventory.serial_one_unit', { name: request.product.name, serial: lot.code });
         }
       }
@@ -385,7 +378,7 @@ export class StockLotAllocation {
     // The document moved −10 of A1 and a reversal already brought back +4: 6 can still come back.
     const remaining = rows
       .map((row) => ({ lotId: row.lotId, available: roundQuantity(direction === 'in' ? -Number(row.net) : Number(row.net)) }))
-      .filter((row) => row.available > LOT_QUANTITY_EPSILON);
+      .filter((row) => row.available > 0);
     if (!remaining.length) return [];
     const lots = await manager.find(StockLot, { where: { id: In(remaining.map((row) => row.lotId)) } });
     const byId = new Map(lots.map((lot) => [lot.id, lot]));
@@ -402,13 +395,13 @@ export class StockLotAllocation {
     const allocations: Allocation[] = [];
     let missing = roundQuantity(wanted);
     for (const candidate of candidates) {
-      if (missing <= LOT_QUANTITY_EPSILON) break;
+      if (missing === 0) break;
       const take = roundQuantity(Math.min(candidate.available, missing));
-      if (take <= LOT_QUANTITY_EPSILON) continue;
+      if (take <= 0) continue;
       allocations.push({ lot: candidate.lot, quantity: take });
       missing = roundQuantity(missing - take);
     }
-    return { allocations, missing: Math.max(0, missing) };
+    return { allocations, missing };
   }
 
   // ── Balances ────────────────────────────────────────────────────────────────────────────────
@@ -420,7 +413,7 @@ export class StockLotAllocation {
          FROM "stock_lot_levels" WHERE "organization_id" = $1 AND "lot_id" = $2`,
       [request.organizationId, allocation.lot.id],
     );
-    if (Number(row?.held ?? 0) > LOT_QUANTITY_EPSILON) {
+    if (Number(row?.held ?? 0) > 0) {
       throw new BadRequestError('inventory.serial_already_in_stock', {
         name: request.product.name,
         serial: allocation.lot.code,

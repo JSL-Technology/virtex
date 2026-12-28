@@ -17,13 +17,7 @@ import {
   StockedComponent,
 } from './contracts/production-stock.contract';
 import { BadRequestError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
-
-/**
- * Six decimals, the scale of stock quantities and unit costs (`numeric(18,6)`), rounded as
- * `common/money` rounds every figure: half away from zero, on the decimal the double meant (A-01).
- */
-const round6 = (value: number): number => roundAmount(value, 6);
+import { roundAmount, roundQuantity, roundUnitPrice } from '../common/money';
 
 /** What the kardex lines of a run say produced them. */
 export const PRODUCTION_REPORT_SOURCE = 'production_report';
@@ -107,9 +101,9 @@ export class ProductionStockService extends ProductionStockPort {
         }
         factor = converted;
       }
-      const quantity = round6(Number(line.quantity) * factor);
+      const quantity = roundQuantity(Number(line.quantity) * factor);
       if (!(quantity > 0)) continue;
-      perUnit.set(product.id, round6((perUnit.get(product.id) ?? 0) + quantity));
+      perUnit.set(product.id, roundQuantity((perUnit.get(product.id) ?? 0) + quantity));
     }
     return [...perUnit.entries()].map(([productId, quantityPerUnit]) => ({ productId, quantityPerUnit }));
   }
@@ -133,7 +127,7 @@ export class ProductionStockService extends ProductionStockPort {
     run: ProductionRun,
     actorUserId: string | null,
   ): Promise<ProductionRunResult> {
-    const quantity = round6(run.quantity);
+    const quantity = roundQuantity(run.quantity);
     if (!(quantity > 0)) throw new BadRequestError('inventory.production_quantity_must_be_positive');
 
     const demand = new Map<string, number>();
@@ -143,9 +137,9 @@ export class ProductionStockService extends ProductionStockPort {
       if (component.productId === run.finishedProductId) {
         throw new BadRequestError('inventory.production_consumes_its_own_output');
       }
-      const needed = round6(component.quantity);
+      const needed = roundQuantity(component.quantity);
       if (needed <= 0) continue;
-      demand.set(component.productId, round6((demand.get(component.productId) ?? 0) + needed));
+      demand.set(component.productId, roundQuantity((demand.get(component.productId) ?? 0) + needed));
       if (component.lots?.length) {
         namedLots.set(component.productId, [...(namedLots.get(component.productId) ?? []), ...component.lots]);
       }
@@ -197,12 +191,12 @@ export class ProductionStockService extends ProductionStockPort {
     }
 
     const materialValue = roundAmount(issued.reduce((sum, line) => sum + line.value, 0));
-    const unitCost = round6(materialValue / quantity);
+    const unitCost = roundUnitPrice(materialValue / quantity);
 
     // Re-averaged like a purchase receipt: negative stock (oversold before this run) counts as none,
     // so an oversell cannot drag the new average through zero.
     const base = Math.max(Number(finished.stock), 0);
-    finished.cost = round6((base * Number(finished.cost) + materialValue) / (base + quantity));
+    finished.cost = roundUnitPrice((base * Number(finished.cost) + materialValue) / (base + quantity));
     await manager.save(Product, finished);
 
     const { lots: outputLots } = await this.ledger.move(manager, organizationId, {

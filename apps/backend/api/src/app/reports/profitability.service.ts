@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import type { ProfitabilityReport, ProfitabilityRow } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
 import { daysBetween, toIsoDate } from '../common/dates';
-import { roundAmount, sumAmounts } from '../common/money';
+import { roundAmount, sumAmounts, sumQuantities } from '../common/money';
 import { branchesInScope, loadBranchScope } from '../organizations/contracts/branch.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { SalesFigures } from '../sales-figures/contracts/sales-figures';
@@ -93,7 +93,7 @@ export class ProfitabilityService {
       currency,
       rows: mapped,
       totals: {
-        unitsSold: roundAmount(sumAmounts(mapped.map((row) => row.unitsSold)), 6),
+        unitsSold: sumQuantities(mapped.map((row) => row.unitsSold)),
         totalRevenue,
         totalCost,
         grossProfit,

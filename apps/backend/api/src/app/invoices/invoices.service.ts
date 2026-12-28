@@ -88,7 +88,7 @@ import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submissio
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
 import { allowedTaxFractions, documentTaxRatesOn, standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
-import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
+import { convertToCurrency, exceedsQuantity, quantityLeft, roundQuantity, roundToCurrency, sameQuantity, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
 import { FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
@@ -2033,9 +2033,7 @@ export class InvoicesService {
 
       // Record the credit against the original, so a second note cannot credit the same goods.
       for (const selection of selections) {
-        selection.line.creditedQuantity = round6(
-          selection.line.creditedQuantity + selection.quantity,
-        );
+        selection.line.creditedQuantity = roundQuantity(selection.line.creditedQuantity + selection.quantity);
         await manager.save(selection.line);
       }
       original.creditedTotal = roundToCurrency(
@@ -2351,7 +2349,7 @@ export class InvoicesService {
 
     if (!dto.items || dto.items.length === 0) {
       const selections = lines
-        .map((line) => ({ line, quantity: round6(line.quantity - line.creditedQuantity) }))
+        .map((line) => ({ line, quantity: quantityLeft(line.quantity, line.creditedQuantity) }))
         .filter((s) => s.quantity > 0);
       if (selections.length === 0) {
         throw new ConflictError('invoices.invoice_has_already_credited_full');
@@ -2373,8 +2371,8 @@ export class InvoicesService {
       if (!line) {
         throw new BadRequestError('invoices.line_line_id_does_not_belong', { lineId: item.lineId, invoiceNumber: original.invoiceNumber });
       }
-      const available = round6(line.quantity - line.creditedQuantity);
-      if (item.quantity > available + 1e-6) {
+      const available = quantityLeft(line.quantity, line.creditedQuantity);
+      if (exceedsQuantity(item.quantity, available)) {
         throw new BadRequestError('invoices.credit_exceeds_remaining', {
           quantity: item.quantity,
           description: line.description,
@@ -2391,8 +2389,7 @@ export class InvoicesService {
   private isFullCredit(original: Invoice, selections: CreditSelection[]): boolean {
     const requested = new Map(selections.map((s) => [s.line.id, s.quantity]));
     return (original.lineItems ?? []).every((line) => {
-      const remaining = round6(line.quantity - line.creditedQuantity);
-      return remaining <= 1e-6 || Math.abs((requested.get(line.id) ?? 0) - remaining) <= 1e-6;
+      return sameQuantity(requested.get(line.id) ?? 0, quantityLeft(line.quantity, line.creditedQuantity));
     });
   }
 
@@ -3082,13 +3079,9 @@ interface CreditSelection {
 
 /** Safe ratio: zero when the denominator is zero, which is the correct rate for "nothing charged". */
 function proportion(part: number, whole: number): number {
-  if (!Number.isFinite(whole) || Math.abs(whole) < 1e-9) return 0;
+  if (!Number.isFinite(whole) || whole === 0) return 0;
   const ratio = part / whole;
   return ratio > 0 && ratio <= 1 ? ratio : 0;
-}
-
-function round6(value: number): number {
-  return roundAmount(value, 6);
 }
 
 /**

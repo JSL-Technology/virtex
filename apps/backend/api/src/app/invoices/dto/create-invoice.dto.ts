@@ -20,6 +20,7 @@ import { OmitType } from '@nestjs/mapped-types';
 import { DocumentLotDto, MAX_LOTS_PER_LINE } from '../../inventory/contracts/document-lot.dto';
 import { PAYMENT_SETTLEMENT_KINDS, type PaymentSettlementKind, INVOICE_CONSIDERATIONS, InvoiceConsideration, TaxTreatment } from '@virtex/shared/types';
 import { IsCurrencyCode, IsIsoDate, IsFiscalDocumentType } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 export class InvoiceLineDto {
   /**
@@ -39,13 +40,11 @@ export class InvoiceLineDto {
   description?: string;
 
   /** Fractional quantities are the ordinary case: hours, kilos, litres, partial packs. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
 
   /** Overrides the catalogue price. Absent, the item's own price is used. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   @IsOptional()
   unitPrice?: number;
 

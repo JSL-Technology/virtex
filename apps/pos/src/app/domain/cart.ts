@@ -1,4 +1,4 @@
-import { roundTyped, toCents } from '@virtex/shared/money';
+import { exceedsQuantity, roundQuantity, toCents, typedQuantity } from '@virtex/shared/money';
 import type { ProductKindValue } from '@virtex/shared/types';
 
 import type { CatalogueItem } from '../core/pos-api.service';
@@ -13,11 +13,6 @@ export interface Discount {
   kind: 'percent' | 'amount';
   /** Percent: 0–100 (10 = 10 %). Amount: in the currency. */
   value: number;
-}
-
-/** A quantity as the server keeps it: six decimals at most. */
-export function roundQuantity(value: number): number {
-  return roundTyped(value, 6);
 }
 
 /** One line of the open ticket. */
@@ -66,7 +61,7 @@ export function unitPriceAt(
   const breaks = pricing.priceBreaks ?? [];
   let best: { minQuantity: number; price: number } | null = null;
   for (const candidate of breaks) {
-    if (candidate.minQuantity <= quantity + 1e-9 && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
+    if (!exceedsQuantity(candidate.minQuantity, quantity) && (!best || candidate.minQuantity > best.minQuantity)) best = candidate;
   }
   return round2(Number(best?.price ?? pricing.cataloguePrice ?? pricing.price));
 }
@@ -353,7 +348,7 @@ export function setQuantity(
   const line = lines.find((l) => l.productId === productId);
   if (!line) return { lines: [...lines] };
   // A weighed line keeps its fraction (to the server's six decimals); any other counts units.
-  const qty = line.weighed ? roundQuantity(Number(quantity) || 0) : Math.floor(Number(quantity) || 0);
+  const qty = line.weighed ? typedQuantity(quantity) : Math.floor(Number(quantity) || 0);
   if (qty <= 0)
     return { lines: lines.filter((l) => l.productId !== productId) };
   if (line.serials) {

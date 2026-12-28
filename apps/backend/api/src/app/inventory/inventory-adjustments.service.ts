@@ -13,15 +13,13 @@ import {
 } from './dto/inventory-adjustment.dto';
 import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
-import { roundAmount } from '../common/money';
+import { roundAmount, roundQuantity, roundUnitPrice, sameQuantity } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
 
-const round6 = (value: number): number => roundAmount(value, 6);
-const EPSILON = 1e-9;
 
 /** Whether a document date can be posted to, and if not, why — for the draft, before posting. */
 export interface AdjustmentDateReadiness {
@@ -286,18 +284,18 @@ export class InventoryAdjustmentsService {
 
       const lines: Array<Partial<InventoryAdjustmentLine>> = [];
       for (const [position, line] of originalLines.entries()) {
-        const quantity = round6(-Number(line.quantityChange));
+        const quantity = roundQuantity(-Number(line.quantityChange));
         let newUnitCost: number | null = null;
         const revaluation = Number(line.revaluationValue ?? 0);
         if (Math.abs(revaluation) >= 0.005) {
           const product = await manager.findOneOrFail(Product, { where: { id: line.productId, organizationId } });
           const held = Math.max(Number(product.stock), 0) + Math.max(quantity, 0);
-          if (held <= EPSILON) {
+          if (held === 0) {
             throw new BadRequestError('inventory.adjustment_reversal_revaluation_without_stock', { name: product.name });
           }
-          newUnitCost = round6(Math.max(Number(product.cost) - revaluation / held, 0));
+          newUnitCost = roundUnitPrice(Math.max(Number(product.cost) - revaluation / held, 0));
         }
-        if (Math.abs(quantity) <= EPSILON && newUnitCost === null) continue;
+        if (quantity === 0 && newUnitCost === null) continue;
         lines.push({
           productId: line.productId,
           position,
@@ -384,7 +382,7 @@ export class InventoryAdjustmentsService {
       const { product, balance } = balances.get(line.id)!;
       if (line.countedQuantity === null || line.countedQuantity === undefined) continue;
       if (line.expectedQuantity === null || line.expectedQuantity === undefined) continue;
-      if (Math.abs(balance - Number(line.expectedQuantity)) > EPSILON) {
+      if (!sameQuantity(balance, Number(line.expectedQuantity))) {
         conflicts.push({
           productId: product.id,
           productName: product.name,
@@ -422,23 +420,23 @@ export class InventoryAdjustmentsService {
         const expected = line.expectedQuantity;
         change =
           onBalanceChange === 'keep_difference' && expected !== null && expected !== undefined
-            ? round6(Number(line.countedQuantity) - Number(expected))
-            : round6(Number(line.countedQuantity) - balance);
+            ? roundQuantity(Number(line.countedQuantity) - Number(expected))
+            : roundQuantity(Number(line.countedQuantity) - balance);
       } else {
-        change = round6(Number(line.quantityChange));
+        change = roundQuantity(Number(line.quantityChange));
       }
 
       let quantityValue = 0;
       let movedAtCost = Number(product.cost);
-      if (change > EPSILON) {
+      if (change > 0) {
         // A surplus enters at the cost stated, or at average; either way it is re-averaged in.
         movedAtCost = line.unitCost !== null && line.unitCost !== undefined ? Number(line.unitCost) : Number(product.cost);
         const base = Math.max(Number(product.stock), 0);
         const cost = base + change > 0 ? (base * Number(product.cost) + change * movedAtCost) / (base + change) : movedAtCost;
         quantityValue = roundAmount(change * movedAtCost);
-        product.cost = round6(cost);
+        product.cost = roundUnitPrice(cost);
         await manager.save(Product, product);
-      } else if (change < -EPSILON) {
+      } else if (change < 0) {
         // A loss leaves at average cost, valued as the difference between what the books carried
         // before and after — rounded the way the stock report rounds — so the ledger and the stock
         // valuation agree to the cent instead of drifting by one per line.
@@ -447,7 +445,7 @@ export class InventoryAdjustmentsService {
         quantityValue = roundAmount(roundAmount((held + change) * cost) - roundAmount(held * cost));
       }
 
-      if (Math.abs(change) > EPSILON) {
+      if (change !== 0) {
         await this.ledger.move(manager, organizationId, {
           productId: product.id,
           warehouseId: adjustment.warehouseId,
@@ -483,8 +481,8 @@ export class InventoryAdjustmentsService {
       let revaluationValue = 0;
       if (line.newUnitCost !== null && line.newUnitCost !== undefined) {
         const fresh = await manager.findOneOrFail(Product, { where: { id: product.id, organizationId } });
-        const newCost = round6(Number(line.newUnitCost));
-        if (Math.abs(newCost - Number(fresh.cost)) > EPSILON) {
+        const newCost = roundUnitPrice(Number(line.newUnitCost));
+        if (newCost !== Number(fresh.cost)) {
           const held = Math.max(Number(fresh.stock), 0);
           revaluationValue = roundAmount(roundAmount(held * newCost) - roundAmount(held * Number(fresh.cost)));
           fresh.cost = newCost;

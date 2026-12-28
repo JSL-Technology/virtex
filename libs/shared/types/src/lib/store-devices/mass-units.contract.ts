@@ -1,3 +1,5 @@
+import { roundQuantity } from '@virtex/shared/money';
+
 /**
  * The units a scale weighs in, by the symbol the unit-of-measure catalogue gives them, and how many
  * kilograms each is (doc 15, V6).
@@ -28,5 +30,5 @@ export function isMassUnit(symbol: string | null | undefined): boolean {
 export function convertMass(value: number, from: string, to: string): number | null {
   if (!isMassUnit(from) || !isMassUnit(to) || !Number.isFinite(value)) return null;
   const kilograms = value * MASS_UNIT_KILOGRAMS[from.toUpperCase()];
-  return Math.round((kilograms / MASS_UNIT_KILOGRAMS[to.toUpperCase()]) * 1e6) / 1e6;
+  return roundQuantity(kilograms / MASS_UNIT_KILOGRAMS[to.toUpperCase()]);
 }

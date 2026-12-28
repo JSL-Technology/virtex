@@ -33,6 +33,7 @@ export class PayrollInputItemDto {
   amount?: number;
 
   /** For HOURLY concepts — hours, of a month that has at most 744. */
+  // quantities-allow: time worked, which is not a quantity of a thing.
   @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @Max(744, { message: 'validation.constraints.max|{"max":744}' })

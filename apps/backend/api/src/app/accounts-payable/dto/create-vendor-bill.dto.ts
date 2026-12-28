@@ -19,6 +19,7 @@ import {
 } from 'class-validator';
 import { VendorBillLineNature } from '@virtex/shared/types';
 import { IsCurrencyCode, IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity, IsUnitPrice } from '../../common/validators/quantity';
 
 class CreateVendorBillLineDto {
   @IsString()
@@ -26,8 +27,7 @@ class CreateVendorBillLineDto {
   product: string; 
 
   /** Up to six decimals, as they are stored: a supplier bills 1.375 gallons at 293.60. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001, { message: 'validation.constraints.min|{"min":0.000001}' })
+  @IsQuantity()
   quantity: number;
 
   /**
@@ -51,8 +51,7 @@ class CreateVendorBillLineDto {
   @Type(() => DocumentLotDto)
   lots?: DocumentLotDto[];
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @IsUnitPrice()
   unitPrice: number;
 
   /** Accepted for the callers that send it; the line's total is computed. */

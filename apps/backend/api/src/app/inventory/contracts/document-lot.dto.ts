@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 import type { DocumentLot } from './stock-lots.contract';
 import { IsIsoDate } from '../../common/validators/formats';
+import { IsQuantity } from '../../common/validators/quantity';
 
 export { MAX_LOTS_PER_LINE } from './stock-lots.contract';
 
@@ -21,8 +22,7 @@ export class DocumentLotDto implements DocumentLot {
   code?: string | null;
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0.000001)
+  @IsQuantity()
   quantity: number;
 
   @IsOptional()

@@ -24,6 +24,7 @@ import {
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { VxFileInputComponent } from '../../../shared/components/file-input/file-input.component';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { unitPriceField } from '@virtex/shared/money';
 
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
@@ -138,7 +139,7 @@ export class ExchangeRatesPage implements OnInit {
     fromCurrency: ['USD', [Validators.required, currencyField]],
     toCurrency: ['', [Validators.required, currencyField]],
     date: [todayIso(), [Validators.required]],
-    rate: [null as number | null, [Validators.required, Validators.min(0.000001)]],
+    rate: [null as number | null, [Validators.required, unitPriceField('some')]],
     rateType: ['OFFICIAL' as ExchangeRateTypeValue, [Validators.required]],
     source: ['', [Validators.maxLength(32)]],
   });

@@ -48,10 +48,10 @@ export class ProductionOrder extends BaseEntity {
   billOfMaterialId: string;
 
   // Read back as numbers, not the driver's strings (audit 2026-11-07, INV-21).
-  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: numericTransformerNotNull })
+  @Column({ type: 'decimal', precision: 18, scale: 6, transformer: numericTransformerNotNull })
   quantityPlanned: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0, transformer: numericTransformerNotNull })
+  @Column({ type: 'decimal', precision: 18, scale: 6, default: 0, transformer: numericTransformerNotNull })
   quantityProduced: number;
 
   @Column({

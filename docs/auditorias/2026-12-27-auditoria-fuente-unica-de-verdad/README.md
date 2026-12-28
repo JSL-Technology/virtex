@@ -43,7 +43,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-09 ✔ | Media | Copia | La tasa del ITBIS |
 | FU-10 ✔ | Media | Copia | Formatos: fecha, correo, moneda, IBAN… |
 | FU-11 | Media | Copia | La aritmética de la venta |
-| FU-12 | Media | Contradicción | El redondeo de cantidades |
+| FU-12 ✔ | Media | Contradicción | El redondeo de cantidades |
 | FU-13 | Media | Copia | La numeración de documentos |
 | FU-14 | Baja | Copia | Funciones idénticas |
 | FU-15 | Media | Copia | La fontanería de la caja |

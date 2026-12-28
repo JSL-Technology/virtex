@@ -344,6 +344,16 @@
     "en": "“{{field}}” cannot be lower than {{min}}",
     "pt": "“{{field}}” não pode ser menor que {{min}}"
   },
+  "shell.problem_positive": {
+    "es": "«{{field}}» debe ser mayor que cero",
+    "en": "“{{field}}” must be greater than zero",
+    "pt": "“{{field}}” deve ser maior que zero"
+  },
+  "shell.problem_six_decimals": {
+    "es": "«{{field}}» admite seis decimales como máximo",
+    "en": "“{{field}}” takes six decimals at most",
+    "pt": "“{{field}}” aceita no máximo seis casas decimais"
+  },
   "shell.problem_minlength": {
     "es": "«{{field}}» necesita al menos {{min}} caracteres",
     "en": "“{{field}}” needs at least {{min}} characters",
@@ -398,6 +408,16 @@
     "es": "«{{field}}» no puede ser menor que {{min}} (línea {{line}})",
     "en": "“{{field}}” cannot be lower than {{min}} (line {{line}})",
     "pt": "“{{field}}” não pode ser menor que {{min}} (linha {{line}})"
+  },
+  "shell.problem_positive_line": {
+    "es": "«{{field}}» debe ser mayor que cero (línea {{line}})",
+    "en": "“{{field}}” must be greater than zero (line {{line}})",
+    "pt": "“{{field}}” deve ser maior que zero (linha {{line}})"
+  },
+  "shell.problem_six_decimals_line": {
+    "es": "«{{field}}» admite seis decimales como máximo (línea {{line}})",
+    "en": "“{{field}}” takes six decimals at most (line {{line}})",
+    "pt": "“{{field}}” aceita no máximo seis casas decimais (linha {{line}})"
   },
   "shell.problem_max_line": {
     "es": "«{{field}}» no puede ser mayor que {{max}} (línea {{line}})",

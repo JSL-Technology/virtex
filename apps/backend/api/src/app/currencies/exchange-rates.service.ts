@@ -13,7 +13,7 @@ import { LocalizedResult } from '../i18n/localized-message';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { addDaysIso, daysBetween, toIsoDate, todayIso } from '../common/dates';
-import { roundAmount } from '../common/money';
+import { roundExchangeRate } from '../common/money';
 import { XeRatesProvider } from './xe-rates.provider';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { currentActor } from '../shared/tenancy/tenant-context';
@@ -460,7 +460,7 @@ export class ExchangeRatesService {
       throw new BadRequestError('currencies.currency_pair_cannot_have_same_currency', { currency: fromCurrency });
     }
     await this.requireKnownCurrencies([fromCurrency, toCurrency]);
-    const rate = roundAmount(dto.rate, 6);
+    const rate = roundExchangeRate(dto.rate);
     if (!(rate > 0)) {
       throw new BadRequestError('currencies.exchange_rate_must_greater_than_zero', { rate: dto.rate });
     }

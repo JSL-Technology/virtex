@@ -15,12 +15,10 @@ import { PurchaseOrder, PurchasingService } from '../data/purchasing.service';
 import { LotLinesEditorComponent } from '../../inventory/lots/lot-lines-editor.component';
 import type { DocumentLot } from '../../inventory/data/stock.service';
 import { NonePipe } from '../../../core/http/reads/none.pipe';
-import { roundTyped } from '@virtex/shared/money';
+import { exceedsQuantity, quantityField, quantityLeft, typedQuantity } from '@virtex/shared/money';
 import { refreshable } from '../../../core/http/reads/refreshable';
 import { VxErrorStateComponent } from '../../../shared/components/feedback';
 
-const QUANTITY_EPSILON = 0.000001;
-const round6 = (value: number): number => roundTyped(value, 6);
 // The company's today, not the browser's or UTC (QA R3-M02).
 const todayIso = (): string => tenantToday();
 
@@ -116,7 +114,7 @@ export class GoodsReceiptNewPage implements OnInit {
       .filter((line) => Number(line.quantity) > 0)
       .map((line) => ({
         lineId: line.lineId,
-        quantity: round6(Number(line.quantity)),
+        quantity: typedQuantity(line.quantity),
         ...(line.lots?.length ? { lots: line.lots } : {}),
       }));
     this.saving.set(true);
@@ -159,15 +157,15 @@ export class GoodsReceiptNewPage implements OnInit {
   private outstandingOf(order: PurchaseOrder): void {
     this.lines.clear();
     for (const line of order.lines) {
-      const outstanding = round6(Number(line.quantity) - Number(line.receivedQuantity ?? 0));
-      if (!line.id || outstanding <= QUANTITY_EPSILON) continue;
+      const outstanding = quantityLeft(Number(line.quantity), Number(line.receivedQuantity ?? 0));
+      if (!line.id || outstanding === 0) continue;
       this.lines.push(
         this.fb.group({
           lineId: [line.id],
           description: [line.description],
           ordered: [Number(line.quantity)],
           outstanding: [outstanding],
-          quantity: [outstanding, [Validators.min(0), Validators.max(outstanding)]],
+          quantity: [outstanding, [quantityField('from-none'), Validators.max(outstanding)]],
           productId: [line.productId ?? null],
           lots: [[] as DocumentLot[]],
         }),
@@ -179,7 +177,7 @@ export class GoodsReceiptNewPage implements OnInit {
     const lineProblems: DraftProblem[] = [];
     const values = this.lines.getRawValue() as ReceiptLineValue[];
     values.forEach((line) => {
-      if (Number(line.quantity) - line.outstanding > QUANTITY_EPSILON) {
+      if (exceedsQuantity(typedQuantity(line.quantity), line.outstanding)) {
         lineProblems.push({ message: 'purchasing.receipts.exceeds_outstanding', params: { description: line.description } });
       }
     });

@@ -5,6 +5,7 @@ import { ManufacturingService } from './manufacturing.service';
 import { ProductionOrder, ProductionStatus } from './entities/production-order.entity';
 import { CreateProductionOrderDto } from './dto/create-production-order.dto';
 import { UpdateProductionOrderDto } from './dto/update-production-order.dto';
+import { ReportProductionDto } from './dto/report-production.dto';
 import { NotFoundError } from '../i18n/localized.exception';
 
 /**
@@ -253,5 +254,11 @@ describe('production order DTOs — the status and the output are not fields (IN
       await errors(CreateProductionOrderDto, { orderNumber: 'OP-1', productId: 'b7f3a4a2-1b2c-4d5e-8f90-123456789abc', quantityPlanned: 3 }),
     ).toEqual([]);
     expect(await errors(UpdateProductionOrderDto, { endDate: '2026-12-31' })).toEqual([]);
+  });
+
+  it('takes the quantities the warehouse keeps: six decimals, and no line without any', async () => {
+    expect(await errors(UpdateProductionOrderDto, { quantityPlanned: 0.375 })).toEqual([]);
+    expect(await errors(ReportProductionDto, { quantity: 0.375 })).toEqual([]);
+    expect(await errors(ReportProductionDto, { quantity: 0 })).toEqual(['validation.constraints.is_positive']);
   });
 });

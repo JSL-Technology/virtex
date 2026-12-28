@@ -44,6 +44,6 @@ export class PriceListItem {
    * The quantity from which this price applies: a list may carry several prices for one product
    * (1 → 100, 12 → 90, 100 → 80) and a line takes the one with the largest minimum it reaches.
    */
-  @Column({ name: 'min_quantity', type: 'decimal', precision: 14, scale: 4, default: 1, transformer: numericTransformerWithDefault })
+  @Column({ name: 'min_quantity', type: 'decimal', precision: 18, scale: 6, default: 1, transformer: numericTransformerWithDefault })
   minQuantity: number;
 }

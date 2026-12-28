@@ -380,6 +380,28 @@ describeWithDb('purchasing', () => {
       expect(complete.status).toBe(PurchaseOrderStatus.RECEIVED);
     });
 
+    it('is owed the last millionth as long as the warehouse has not got it', async () => {
+      const order = await newOrder();
+      await orders.submit(order.id, organizationId);
+      await orders.approve(order.id, organizationId, APPROVER);
+      const sent = await orders.send(order.id, organizationId);
+      const [paper, toner] = sent.lines;
+
+      // Purchasing forgave up to a millionth and closed the order; the warehouse had not received it.
+      const almost = await orders.receive(
+        order.id,
+        { lines: [{ lineId: paper.id, quantity: 9.999999 }, { lineId: toner.id, quantity: 2 }] },
+        organizationId,
+      );
+      expect(almost.status).toBe(PurchaseOrderStatus.PARTIALLY_RECEIVED);
+
+      const complete = await orders.receive(order.id, {}, organizationId);
+      const handed = goodsReceipts.receiveGoods.mock.calls.at(-1)?.[2] as { lines: Array<{ quantity: number }> };
+      expect(handed.lines.map((line) => line.quantity)).toEqual([0.000001]);
+      expect(complete.status).toBe(PurchaseOrderStatus.RECEIVED);
+      expect(Number(complete.lines.find((line) => line.id === paper.id)?.receivedQuantity)).toBe(10);
+    });
+
     it('is ordered from the headquarters, and received where it was ordered', async () => {
       //  A company that has set up branches: the document says where it happened.
       const [hq] = await dataSource.query(

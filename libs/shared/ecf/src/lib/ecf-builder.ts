@@ -1,5 +1,5 @@
 import { dateFromDayFirst, daysBetween } from '@virtex/shared/formats';
-import { roundAmount, toCents, toPercent } from '@virtex/shared/money';
+import { roundAmount, sameFraction, toCents, toPercent } from '@virtex/shared/money';
 import {
   EcfBuildContext,
   EcfBuildError,
@@ -331,9 +331,9 @@ export class EcfBuilder {
 
   /** Null when the line's rate is none of those the ITBIS had that day. */
   private groupOf(itbis: EcfItbisRates, item: EcfItemInput): Indicador | null {
-    if (this.approx(item.itbisTasa, 0)) return item.exento ? 4 : 3;
-    if (this.approx(item.itbisTasa, itbis.general)) return 1;
-    return itbis.reduced !== null && this.approx(item.itbisTasa, itbis.reduced) ? 2 : null;
+    if (item.itbisTasa === 0) return item.exento ? 4 : 3;
+    if (sameFraction(item.itbisTasa, itbis.general)) return 1;
+    return itbis.reduced !== null && sameFraction(item.itbisTasa, itbis.reduced) ? 2 : null;
   }
 
   /**
@@ -846,10 +846,6 @@ export class EcfBuilder {
       assigned = this.round(assigned + share);
       return share;
     });
-  }
-
-  private approx(a: number, b: number): boolean {
-    return Math.abs(a - b) < 1e-6;
   }
 
   private round(n: number): number {

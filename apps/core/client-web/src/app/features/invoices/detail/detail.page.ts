@@ -65,6 +65,7 @@ import { HasPermissionDirective } from '../../../shared/directives/has-permissio
 import { RevealDirective } from '../../../shared/directives/reveal.directive';
 import { Destinations } from '../../../core/navigation/destinations.service';
 import { refreshable } from '../../../core/http/reads/refreshable';
+import { exceedsQuantity, quantityLeft, typedQuantity } from '@virtex/shared/money';
 
 @Component({
   selector: 'app-invoice-detail-page',
@@ -934,7 +935,7 @@ export class InvoiceDetailPage implements OnInit {
 
   /** What can still be credited on each line. */
   creditable(line: { quantity: number; creditedQuantity?: number }): number {
-    return Math.max(Number(line.quantity) - Number(line.creditedQuantity ?? 0), 0);
+    return quantityLeft(Number(line.quantity), Number(line.creditedQuantity ?? 0));
   }
 
   /**
@@ -969,7 +970,7 @@ export class InvoiceDetailPage implements OnInit {
   }
 
   setCreditQuantity(lineId: string, value: string): void {
-    this.creditQuantities.update((current) => ({ ...current, [lineId]: Math.max(Number(value) || 0, 0) }));
+    this.creditQuantities.update((current) => ({ ...current, [lineId]: Math.max(typedQuantity(value), 0) }));
   }
 
   cancelCredit(): void {
@@ -991,7 +992,7 @@ export class InvoiceDetailPage implements OnInit {
     }
     for (const item of items) {
       const line = invoice.lineItems.find((candidate) => candidate.id === item.lineId);
-      if (line && item.quantity - this.creditable(line) > 0.000001) {
+      if (line && exceedsQuantity(item.quantity, this.creditable(line))) {
         this.notificationService.showError('invoices.detail.credit_note_exceeds', { description: line.description });
         return;
       }

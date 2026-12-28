@@ -1,3 +1,5 @@
+import { exceedsQuantity } from '../../common/money';
+
 /**
  * Which open purchase order a supplier's bill is for, when it is clear.
  *
@@ -44,7 +46,7 @@ export function scoreOrder(order: OpenOrder, bill: BillToMatch): OrderMatch {
   const withProduct = bill.lines.map((line, index) => ({ line, index })).filter(({ line }) => line.productId);
   for (const { line, index } of withProduct) {
     const candidate = order.lines.find(
-      (orderLine) => !used.has(orderLine.id) && orderLine.productId === line.productId && orderLine.quantity - orderLine.billedQuantity >= (line.quantity ?? 0) - 1e-9,
+      (orderLine) => !used.has(orderLine.id) && orderLine.productId === line.productId && !exceedsQuantity(line.quantity ?? 0, orderLine.quantity - orderLine.billedQuantity),
     );
     if (candidate) {
       lineMap[index] = candidate.id;

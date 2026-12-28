@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import type { StockReservationStatusValue, StockMovementType } from '@virtex/shared/types';
 import { StockMovementsQueryDto, StockOnHandQueryDto, StockReservationsQueryDto } from './dto/stock-query.dto';
 import { likeTerm } from '../common/database/search-term';
-import { roundAmount } from '../common/money';
+import { quantityLeft, roundAmount } from '../common/money';
 import { LOW_STOCK_SQL, OUT_OF_STOCK_SQL } from '../shared/database/stock-level';
 
 export interface StockOnHandRow {
@@ -146,7 +146,7 @@ export class StockQueriesService {
         quantityReserved: Number(row['quantityReserved'] ?? 0),
         // Never below zero: a count or an annulment that leaves fewer than reserved means nothing
         // can be sold, not a negative quantity to sell — as the till reads it.
-        quantityAvailable: Math.max(0, roundAmount(quantity - Number(row['quantityReserved'] ?? 0), 6)),
+        quantityAvailable: quantityLeft(quantity, Number(row['quantityReserved'] ?? 0)),
         reorderLevel: row['reorderLevel'] === null ? null : Number(row['reorderLevel']),
         unitCost,
         // The value the posting booked, when it stated one; otherwise the row's own product.

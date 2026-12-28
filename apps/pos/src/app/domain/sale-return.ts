@@ -1,7 +1,7 @@
 import type { PosSale, PosSaleReturn } from '../core/pos-api.service';
 import { round2 } from './money';
 import { daysBetween, type IsoDate } from '@virtex/shared/formats';
-import { roundTyped } from '@virtex/shared/money';
+import { quantityLeft, roundQuantity, sumQuantities } from '@virtex/shared/money';
 
 /** A line of the sale as the return dialog offers it: what was sold, what is left to return. */
 export interface ReturnableLine {
@@ -24,14 +24,11 @@ export interface ReturnableLine {
   refundedDiscount: number;
 }
 
-/** Quantities carry up to six decimals (weighed goods): compare and subtract them as such. */
-const round6 = (value: number) => roundTyped(value, 6);
-
 /** Each line of the sale with what earlier returns already took back. */
 export function returnableLines(sale: PosSale, previous: readonly PosSaleReturn[]): ReturnableLine[] {
   return (sale.items ?? []).map((line, lineIndex) => {
     const earlier = previous.flatMap((saleReturn) => saleReturn.items.filter((item) => item.lineIndex === lineIndex));
-    const returned = round6(earlier.reduce((sum, item) => sum + Number(item.quantity), 0));
+    const returned = sumQuantities(earlier.map((item) => Number(item.quantity)));
     const sold = Number(line.quantity);
     return {
       lineIndex,
@@ -40,7 +37,7 @@ export function returnableLines(sale: PosSale, previous: readonly PosSaleReturn[
       taxRate: Number(line.taxRate),
       sold,
       returned,
-      remaining: Math.max(0, round6(sold - returned)),
+      remaining: quantityLeft(sold, returned),
       lineSubtotal: Number(line.lineSubtotal),
       lineTax: Number(line.lineTax),
       discount: Number(line.discountAmount ?? 0),
@@ -75,7 +72,7 @@ export function previewRefund(
   let subtotal = 0;
   let tax = 0;
   for (const line of lines) {
-    const quantity = round6(quantities.get(line.lineIndex) ?? 0);
+    const quantity = roundQuantity(quantities.get(line.lineIndex) ?? 0);
     if (quantity <= 0 || quantity > line.remaining) continue;
     const subtotalLeft = round2(line.lineSubtotal - line.refundedSubtotal);
     const taxLeft = round2(line.lineTax - line.refundedTax);
