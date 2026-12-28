@@ -5,7 +5,7 @@ import {
   WorkflowPredicateOp,
   WorkflowStartMode,
   WorkflowTokenState,
-  WorkflowVariableType,
+  WorkflowVariable,
   WorkflowWaitKind,
 } from '@virtex/shared/types';
 
@@ -21,30 +21,6 @@ export type WorkflowPredicate =
       /** The right-hand operand. Absent for unary operators. */
       value?: unknown;
     };
-
-
-/**
- * A named piece of process data — SAP's «workflow container» element.
- *
- * Declared on the definition, variables drive the start form, the condition editor's variable
- * picker and validation; declared on a task (`config.form`), they are what the actor fills in when
- * deciding, merged into the instance context.
- */
-export interface WorkflowVariable {
-  /** Identifier used in conditions and the context (`amount`, `invoice.total`). */
-  name: string;
-  /** Human label shown in forms. */
-  label?: string;
-  type: WorkflowVariableType;
-  required?: boolean;
-  /** For `select`. */
-  options?: string[];
-  /** Shown in forms as a hint. */
-  description?: string;
-  /** For `number`: the accepted range (an amount that cannot be negative, a percentage ≤ 100). */
-  min?: number;
-  max?: number;
-}
 
 export interface WorkflowNodeConfig {
   /** The role whose holders may act on the task. */

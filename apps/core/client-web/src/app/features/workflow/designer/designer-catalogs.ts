@@ -1,12 +1,12 @@
 import { Injectable, computed, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { isIdentifier } from '@virtex/shared/formats';
+import type { WorkflowVariable } from '@virtex/shared/types';
 import { roleLabel } from '../../../shared/pipes/role-name.pipe';
 import { eventFieldLabel } from '../data/workflow-labels';
 import {
   WorkflowActionCatalogueItem,
   WorkflowService,
-  WorkflowVariable,
 } from '../data/workflow.service';
 import { ConditionVariable } from './condition-editor.component';
 import { DesignerStore } from './designer-store';
@@ -86,6 +86,9 @@ export class DesignerCatalogs {
     add({ name: 'lastComment', type: 'string', label: this.translate.instant('workflow_engine.variable.last_comment') });
     return [...out.values()];
   });
+
+  /** Where the currency of an amount can come from. */
+  readonly currencies = computed(() => this.availableVariables().filter((variable) => variable.type === 'currency'));
 
   load(): void {
     this.actionsRead.load();

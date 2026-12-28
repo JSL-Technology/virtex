@@ -94,15 +94,30 @@
     "en": "Credit note",
     "pt": "Nota de crédito"
   },
+  "partner_ledger.kinds.credit_note_void": {
+    "es": "Nota de crédito anulada",
+    "en": "Credit note voided",
+    "pt": "Nota de crédito anulada"
+  },
   "partner_ledger.kinds.debit_note": {
     "es": "Nota de débito",
     "en": "Debit note",
     "pt": "Nota de débito"
   },
+  "partner_ledger.kinds.debit_note_void": {
+    "es": "Nota de débito anulada",
+    "en": "Debit note voided",
+    "pt": "Nota de débito anulada"
+  },
   "partner_ledger.kinds.invoice": {
     "es": "Factura",
     "en": "Invoice",
     "pt": "Fatura"
+  },
+  "partner_ledger.kinds.invoice_void": {
+    "es": "Factura anulada",
+    "en": "Invoice voided",
+    "pt": "Fatura anulada"
   },
   "partner_ledger.kinds.payment": {
     "es": "Pago",

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository, SelectQueryBuilder } from 'typeorm';
-import { WorkflowTaskStatus, WorkflowTaskView } from '@virtex/shared/types';
+import { WorkflowAmounts, WorkflowDecisionAmount, WorkflowFact, WorkflowTaskStatus, WorkflowTaskView } from '@virtex/shared/types';
 import { NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
@@ -9,6 +9,7 @@ import { WorkflowTask } from './entities/workflow-task.entity';
 import { TaskActor, WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { CompleteTaskDto } from './dto/workflow.dto';
+import { decisionAmount, runAmounts, runFacts } from './workflow-data';
 
 /** A task as the inbox shows it: with what it is about and enough data to decide without digging. */
 export interface InboxTask extends WorkflowTask {
@@ -19,8 +20,12 @@ export interface InboxTask extends WorkflowTask {
   startedByName: string | null;
   assigneeName: string | null;
   completedByName: string | null;
-  /** The process variables worth showing at decision time: declared ones, in declared order. */
-  facts: Array<{ name: string; label: string | null; type: string; value: unknown }>;
+  /** What is decided, in money, when the process or its document says so. */
+  decisionAmount: WorkflowDecisionAmount | null;
+  /** The rest of the process's data worth showing at decision time: declared ones, in declared order. */
+  facts: WorkflowFact[];
+  /** Which of that data, and of what the step asks for, is money, and in which currency. */
+  amounts: WorkflowAmounts;
   overdue: boolean;
 }
 
@@ -118,11 +123,6 @@ export class WorkflowTasksService {
       const instance = instanceBy.get(task.instanceId);
       const definition = instance ? definitionBy.get(instance.definitionId) : undefined;
       const context = instance?.context ?? {};
-      const declared = definition?.graph.variables ?? [];
-      const facts = declared
-        .filter((variable) => context[variable.name] !== undefined && context[variable.name] !== null && context[variable.name] !== '')
-        .slice(0, MAX_FACTS)
-        .map((variable) => ({ name: variable.name, label: variable.label ?? null, type: variable.type, value: context[variable.name] }));
       return Object.assign(task, {
         subject: instance?.subject ?? null,
         definitionName: definition?.name ?? null,
@@ -131,7 +131,9 @@ export class WorkflowTasksService {
         startedByName: instance?.startedByUserId ? (names.get(instance.startedByUserId) ?? null) : null,
         assigneeName: task.assigneeUserId ? (names.get(task.assigneeUserId) ?? null) : null,
         completedByName: task.completedByUserId ? (names.get(task.completedByUserId) ?? null) : null,
-        facts,
+        decisionAmount: definition ? decisionAmount(definition, context) : null,
+        facts: definition ? runFacts(definition, context, MAX_FACTS) : [],
+        amounts: definition ? runAmounts(definition, context) : {},
         overdue: task.status === WorkflowTaskStatus.OPEN && !!task.dueAt && task.dueAt.getTime() < now,
       });
     });

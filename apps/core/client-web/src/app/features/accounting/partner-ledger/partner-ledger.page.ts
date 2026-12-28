@@ -7,7 +7,8 @@ import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i1
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
 import { NotificationService } from '../../../core/services/notification';
-import { PartnerKind, PartnerStatement, StatementsService, documentRoute } from '../data/statements.service';
+import type { PartnerStatement } from '@virtex/shared/types';
+import { PartnerKind, StatementsService, documentRoute } from '../data/statements.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxEmptyStateComponent } from '../../../shared/components/feedback';
 import { Choices } from '../../../shared/choices';

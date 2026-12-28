@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute } from '@angular/router';
 import { AgingPage } from './aging.page';
-import { AgingReport } from '../../../core/api/aging.service';
+import type { AgingReport } from '@virtex/shared/types';
 import { environment } from '../../../../environments/environment';
 import { provideTranslateService } from '@ngx-translate/core';
 import { TRANSLATE_STORE_PROVIDERS } from '../../../../testing/api-errors';
@@ -32,6 +32,7 @@ describe('AgingPage', () => {
           { label: '90+', from: 91, to: null, amount: 250 },
         ],
         total: 1_750,
+        inFavour: 0,
       },
     ],
     totals: {
@@ -43,6 +44,7 @@ describe('AgingPage', () => {
         { label: '90+', from: 91, to: null, amount: 250 },
       ],
       total: 1_750,
+      inFavour: 0,
     },
     currencyCode: 'DOP',
     controlAccountBalance: 1_750,
@@ -141,6 +143,27 @@ describe('AgingPage', () => {
     expect(tieout).toBeTruthy();
     expect(tieout.textContent).toContain('1,750');
     expect(tieout.classList).not.toContain('control-tieout--off');
+    expect(fixture.componentInstance.tiesOut()).toBe(true);
+    httpMock.verify();
+  });
+
+  it('says what is owed the other way, and only when something is', async () => {
+    await build('receivables');
+    const ask = () => httpMock.expectOne((candidate) => candidate.url === `${environment.apiUrl}/customer-payments/aging`);
+    ask().flush(report);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('reports.aging.in_favour_of_customer');
+
+    fixture.componentInstance.onDateChange('2026-04-30');
+    ask().flush({
+      ...report,
+      rows: [{ ...report.rows[0], inFavour: 100 }],
+      totals: { ...report.totals, inFavour: 100 },
+      controlAccountBalance: 1_650,
+    } satisfies AgingReport);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.control-tieout').textContent).toContain('reports.aging.in_favour_of_customer');
+    expect(fixture.nativeElement.querySelector('tbody td:last-child').textContent).toContain('100');
     expect(fixture.componentInstance.tiesOut()).toBe(true);
     httpMock.verify();
   });

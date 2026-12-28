@@ -31,6 +31,9 @@ resource "aws_db_parameter_group" "this" {
       "log_lock_waits"             = { value = "1" }
       # Whoever changes the structure or the roles is recorded, never the rows (they are the customers').
       "log_statement" = { value = "ddl" }
+      # Compiling a query took up to eight seconds on ones that then ran in one: no report here is
+      # long enough to earn it back (audit 2026-12-28, SD-07).
+      "jit" = { value = "0" }
       # A forgotten transaction must not keep the tables from being cleaned.
       "idle_in_transaction_session_timeout" = { value = "300000" }
     }

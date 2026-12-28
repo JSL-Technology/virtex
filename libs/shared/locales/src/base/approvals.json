@@ -9,6 +9,11 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "approvals.blocked.answered_on_the_step": {
+    "es": "Este paso tiene sus propias respuestas o pide algún dato: ábrelo para responder.",
+    "en": "This step has its own answers or asks for some data: open it to respond.",
+    "pt": "Esta etapa tem suas próprias respostas ou pede algum dado: abra-a para responder."
+  },
   "approvals.blocked.not_your_step": {
     "es": "Este paso le corresponde a otro rol.",
     "en": "This step belongs to another role.",

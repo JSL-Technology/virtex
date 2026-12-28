@@ -14,6 +14,7 @@ import { CustomerPaymentsService } from './customers/customer-payments.service';
 import { DashboardChartsService } from './dashboard/dashboard-charts.service';
 import { HeadlineFiguresService } from './dashboard/headline-figures.service';
 import { DatasheetVariablesService } from './datasheets/services/datasheet-variables.service';
+import { BadRequestError } from './i18n/localized.exception';
 import { Invoice } from './invoices/entities/invoice.entity';
 import { SalesInboxProvider } from './invoices/inbox/sales-inbox.provider';
 import type { MemberNotice } from './notifications/contracts/member-notices.contract';
@@ -35,12 +36,13 @@ describeWithDb('what is owed, by everybody who says it', () => {
 
   const nothing = undefined as never;
   /** No rate for the day: the ageing reports then value a document at the one it was booked at. */
-  const noRates = { rateFor: async () => Promise.reject(new Error('no rate')) } as never;
+  const noRates = { rateFor: async () => Promise.reject(new BadRequestError('currencies.from_quote_from_quoted_age_days')) } as never;
   let ds: DataSource;
   let org: string;
   let today: string;
   let shop: string;
   let supplier: string;
+  let bank: string;
   let north: string;
   let viewer: Viewer;
 
@@ -56,6 +58,12 @@ describeWithDb('what is owed, by everybody who says it', () => {
     supplier = await insert(`INSERT INTO "suppliers" ("organization_id", "name") VALUES ($1, 'QA Suplidora')`, [org]);
     north = await insert(`INSERT INTO "branches" ("organization_id", "code", "name") VALUES ($1, 'QA1', 'QA Norte')`, [org]);
     viewer = { organizationId: org, userId: await newId(ds), permissions: ['*'], branches: null };
+    const ledgerAccount = await insert(
+      `INSERT INTO "accounts" ("organization_id", "code", "name", "type", "category", "nature", "isPostable", "isActive", "version")
+       VALUES ($1, '1102', '{"es":"QA Banco"}', 'ASSET', 'CURRENT_ASSET', 'DEBIT', true, true, 1)`,
+      [org],
+    );
+    bank = await insert(`INSERT INTO "bank_accounts" ("organization_id", "name", "currency_code", "gl_account_id") VALUES ($1, 'QA Banco', 'DOP', $2)`, [org, ledgerAccount]);
 
     // ── What customers owe: 1,994.25 on five documents, 1,094.25 of it overdue on three ──────
     await invoice({ balance: 700, due: -1, status: InvoiceStatus.PARTIALLY_PAID, branch: north });
@@ -93,39 +101,54 @@ describeWithDb('what is owed, by everybody who says it', () => {
     rate?: number;
   }
 
+  /** What every document had already been paid: a figure worked out from the totals would show it. */
+  const PAID = 1_000;
+
   const amounts = ({ balance, due, branch, currency = 'DOP', rate = 1 }: Owed<unknown>) => ({
     organizationId: org,
     dueDate: addDaysIso(today, due),
     balance,
-    // More than what is left, so a figure worked out from the totals would show.
-    total: balance + 1_000,
-    totalInBaseCurrency: Math.round((balance + 1_000) * rate * 100) / 100,
+    total: balance + PAID,
+    totalInBaseCurrency: Math.round((balance + PAID) * rate * 100) / 100,
     currencyCode: currency,
     exchangeRate: rate,
     branchId: branch ?? null,
   });
 
   async function invoice(document: Owed<InvoiceStatus> & { type?: InvoiceType }): Promise<void> {
-    await ds.manager.save(
+    const issued = await ds.manager.save(
       ds.manager.create(Invoice, {
         ...amounts(document),
         invoiceNumber: `QA-${await newId(ds)}`,
         customerId: shop,
         customerName: 'QA Colmado',
         issueDate: addDaysIso(today, -120),
-        subtotal: document.balance + 1_000,
+        subtotal: document.balance + PAID,
         tax: 0,
-        netReceivable: document.balance + 1_000,
+        netReceivable: document.balance + PAID,
         type: document.type ?? InvoiceType.INVOICE,
         status: document.status ?? InvoiceStatus.PENDING,
       }),
     );
+    if (![InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID, InvoiceStatus.PAID].includes(issued.status)) return;
+    const receipt = await insert(
+      `INSERT INTO "customer_payments" ("organization_id", "customer_id", "payment_date", "bank_account_id", "total_amount", "currency_code") VALUES ($1, $2, $3, $4, $5, $6)`,
+      [org, shop, addDaysIso(today, -110), bank, PAID, issued.currencyCode],
+    );
+    await insert(`INSERT INTO "customer_payment_lines" ("payment_id", "invoice_id", "amount") VALUES ($1, $2, $3)`, [receipt, issued.id, PAID]);
   }
 
   async function bill(document: Owed<VendorBillStatus>): Promise<void> {
-    await ds.manager.save(
+    const posted = await ds.manager.save(
       ds.manager.create(VendorBill, { ...amounts(document), vendorId: supplier, date: addDaysIso(today, -120), status: document.status ?? VendorBillStatus.OPEN }),
     );
+    if (![VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID, VendorBillStatus.PAID].includes(posted.status)) return;
+    const paid = addDaysIso(today, -110);
+    const batch = await insert(
+      `INSERT INTO "payment_batches" ("organization_id", "payment_date", "bank_account_id", "number", "status") VALUES ($1, $2, $3, $4, 'PAID')`,
+      [org, paid, bank, `QA-${await newId(ds)}`],
+    );
+    await insert(`INSERT INTO "vendor_payment" ("payment_batch_id", "vendor_bill_id", "date", "amount") VALUES ($1, $2, $3, $4)`, [batch, posted.id, paid, PAID]);
   }
 
   const RECEIVABLE = 1_994.25;

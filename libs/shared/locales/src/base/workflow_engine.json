@@ -1874,6 +1874,11 @@
     "en": "Variable",
     "pt": "Variável"
   },
+  "workflow_engine.form.company_currency": {
+    "es": "La de la empresa ({{currency}})",
+    "en": "The company’s ({{currency}})",
+    "pt": "A da empresa ({{currency}})"
+  },
   "workflow_engine.form.max": {
     "es": "El valor máximo es {{max}}.",
     "en": "The maximum is {{max}}.",
@@ -1958,6 +1963,11 @@
     "es": "Obligatorio si respondes: {{outcomes}}.",
     "en": "Required if you answer: {{outcomes}}.",
     "pt": "Obrigatório se responder: {{outcomes}}."
+  },
+  "workflow_engine.inbox.decision_amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
   },
   "workflow_engine.inbox.details": {
     "es": "Detalles",
@@ -2404,6 +2414,11 @@
     "en": "The URL in “{{node}}” points to an internal network; not allowed.",
     "pt": "O URL de «{{node}}» aponta para uma rede interna; não é permitido."
   },
+  "workflow_engine.issue.amount_currency_unknown": {
+    "es": "La moneda de «{{name}}» sale de «{{currency}}», que no es un dato de tipo Moneda.",
+    "en": "The currency of “{{name}}” comes from “{{currency}}”, which is not a piece of data of type Currency.",
+    "pt": "A moeda de «{{name}}» vem de «{{currency}}», que não é um dado do tipo Moeda."
+  },
   "workflow_engine.issue.assignee_role_cannot_act": {
     "es": "El rol asignado a «{{node}}» no tiene permiso para responder tareas: nadie podría resolverla.",
     "en": "The role assigned to “{{node}}” is not allowed to answer tasks: nobody could resolve it.",
@@ -2503,6 +2518,16 @@
     "es": "La configuración del paso no es válida.",
     "en": "The step configuration is invalid.",
     "pt": "A configuração da etapa não é válida."
+  },
+  "workflow_engine.issue.decision_amount_missing": {
+    "es": "El proceso tiene importes, pero ninguno está marcado como el que se aprueba: quien decida no lo verá junto a la solicitud.",
+    "en": "The process has amounts, but none is marked as the one being approved: whoever decides will not see it beside the request.",
+    "pt": "O processo tem valores, mas nenhum está marcado como o que está sendo aprovado: quem decidir não o verá junto à solicitação."
+  },
+  "workflow_engine.issue.decision_amount_repeated": {
+    "es": "Solo un dato puede ser el importe que se aprueba.",
+    "en": "Only one piece of data can be the amount being approved.",
+    "pt": "Só um dado pode ser o valor que está sendo aprovado."
   },
   "workflow_engine.issue.document_action_without_document": {
     "es": "«{{node}}» decide sobre un documento, pero el proceso no se inicia desde uno.",
@@ -4244,10 +4269,20 @@
     "en": "Webhook HTTP status",
     "pt": "Código HTTP do webhook"
   },
+  "workflow_engine.variable_type.amount": {
+    "es": "Importe",
+    "en": "Amount",
+    "pt": "Valor"
+  },
   "workflow_engine.variable_type.boolean": {
     "es": "Sí / No",
     "en": "Yes / No",
     "pt": "Sim / Não"
+  },
+  "workflow_engine.variable_type.currency": {
+    "es": "Moneda",
+    "en": "Currency",
+    "pt": "Moeda"
   },
   "workflow_engine.variable_type.date": {
     "es": "Fecha",
@@ -4283,6 +4318,26 @@
     "es": "Añadir dato",
     "en": "Add field",
     "pt": "Adicionar dado"
+  },
+  "workflow_engine.variables.company_currency": {
+    "es": "La de la empresa",
+    "en": "The company’s",
+    "pt": "A da empresa"
+  },
+  "workflow_engine.variables.currency": {
+    "es": "Moneda del importe",
+    "en": "Currency of the amount",
+    "pt": "Moeda do valor"
+  },
+  "workflow_engine.variables.decision_amount": {
+    "es": "Es el importe que se aprueba",
+    "en": "This is the amount being approved",
+    "pt": "É o valor que está sendo aprovado"
+  },
+  "workflow_engine.variables.decision_amount_hint": {
+    "es": "Quien decide lo ve junto a la solicitud, también en Aprobaciones.",
+    "en": "Whoever decides sees it beside the request, in Approvals too.",
+    "pt": "Quem decide o vê junto à solicitação, também em Aprovações."
   },
   "workflow_engine.variables.empty": {
     "es": "Sin datos declarados.",

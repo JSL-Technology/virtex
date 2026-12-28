@@ -717,19 +717,9 @@
     "overview.activity.item": [],
     "overview.events.item": [],
     "overview.events.kind": [],
-    "partner_ledger.kinds": [
-      "invoice",
-      "credit_note",
-      "debit_note",
-      "receipt",
-      "receipt_void",
-      "bill",
-      "bill_void",
-      "payment",
-      "payment_void",
-      "vendor_debit_note",
-      "vendor_debit_note_void"
-    ],
+    "partner_ledger.kinds": {
+      "from": "libs/shared/types/src/lib/contracts/statement-of-account.contract.ts#OWED_MOVEMENT_KINDS"
+    },
     "payroll.concepts.calc_label": {
       "from": "libs/shared/types/src/lib/contracts/payroll.contract.ts#ConceptCalculation"
     },
@@ -1161,7 +1151,10 @@
       "subprocess_cycle",
       "task_needs_name",
       "trigger_event_shared",
-      "variable_range_invalid"
+      "variable_range_invalid",
+      "amount_currency_unknown",
+      "decision_amount_missing",
+      "decision_amount_repeated"
     ],
     "workflow_engine.list.status": {
       "from": "apps/core/client-web/src/app/features/workflow/list/workflow-list.page.ts#StatusFilter"

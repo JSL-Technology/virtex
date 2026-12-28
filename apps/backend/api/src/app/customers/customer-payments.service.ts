@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, In, EntityManager, FindOperator } from 'typeorm';
+import { Repository, DataSource, In, EntityManager } from 'typeorm';
 import { CustomerPayment } from './entities/customer-payment.entity';
 import { CustomerPaymentLine } from './entities/customer-payment-line.entity';
 import { publishPaymentEvent } from './public-api/customer-payment-events';
@@ -39,16 +39,16 @@ import {
   AccountBalancesService,
   toIsoDate,
 } from '../chart-of-accounts/account-balances.service';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import type { AgingReport } from '../shared/statements/aging-report';
+import { agingOn } from '../shared/statements/aging-on';
 import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { applyBranchScope, assertDocumentInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import { applyBranchScope, assertDocumentInScope, branchesInScope, loadBranchScope, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { bringsMoney, isOwedInvoice, CustomerPaymentStatus } from '@virtex/shared/types';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
 import { restateInvoiceBalance } from '../invoices/contracts/invoice-balance.contract';
 import { RECEIVABLES } from '../invoices/contracts/receivables.contract';
-import { balanceInBooks } from '../shared/database/owed-documents';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Collections from customers.
@@ -691,105 +691,32 @@ export class CustomerPaymentsService {
     return payment;
   }
 
-  /** The branches an ageing report covers: one asked for, the reader's own, or all (`{}`). */
-  private async agingBranchFilter(
-    organizationId: string,
-    options: { branchId?: string; actorUserId?: string },
-  ): Promise<{ branchId?: string | FindOperator<string> }> {
-    if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
-    if (options.branchId) {
-      assertDocumentInScope(scope, options.branchId);
-      return { branchId: options.branchId };
-    }
-    return scope.allowed ? { branchId: In(scope.allowed) } : {};
-  }
-
-  /** What customers owe, by customer and by how overdue it is. */
+  /** What customers owed on a day, by customer and by how overdue it was. */
   async aging(
     organizationId: string,
     asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = asOf ? toIsoDate(asOf) : await organizationToday(this.dataSource.manager, organizationId);
-    // A slice by branch is a view of the same report; the whole-company figure is still the one
-    // that ties to the control account. A person limited to some branches only ever sees theirs.
-    const branchFilter = await this.agingBranchFilter(organizationId, options);
-    const settings = await this.dataSource.manager.findOneBy(OrganizationSettings, { organizationId });
+    const manager = this.dataSource.manager;
+    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
     if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
-    const baseCurrency = settings.baseCurrency;
-
-    const invoices = await this.dataSource.getRepository(Invoice).find({
-      where: {
+    // A person limited to some branches only ever sees theirs.
+    const scope = await loadBranchScope(manager, organizationId, options.actorUserId ?? null);
+    return agingOn(
+      manager,
+      RECEIVABLES,
+      {
         organizationId,
-        ...RECEIVABLES.whereOwed(),
-        ...branchFilter,
+        date: asOf ? toIsoDate(asOf) : await organizationToday(manager, organizationId),
+        timeZone: await organizationTimeZoneOf(manager, organizationId),
+        branches: branchesInScope(scope, options.branchId),
       },
-      relations: ['customer'],
-    });
-
-    // At the rate AS OF the reporting date. The receivable control account is restated to the
-    // closing rate by the period-end revaluation, so ageing at each document's booked rate drifted
-    // from it after every close, with nothing to report the gap — and tying a subledger to its
-    // control account is the substantiation an auditor asks for first.
-    const currencies = [
-      ...new Set(
-        invoices
-          .map((invoice) => (invoice.currencyCode ?? baseCurrency).toUpperCase())
-          .filter((code) => code !== baseCurrency),
-      ),
-    ];
-    const closingRates = new Map<string, number>();
-    let unconvertedDocuments = 0;
-    for (const currency of currencies) {
-      try {
-        closingRates.set(
-          currency,
-          await this.exchangeRates.rateFor(currency, baseCurrency, asOfDate),
-        );
-      } catch {
-        this.logger.warn(
-          `Sin tasa ${currency}→${baseCurrency} al ${asOfDate}; esos documentos se antigüedad ` +
-            'a la tasa de registro.',
-        );
-      }
-    }
-
-    const byCustomer = new Map<string, AgingRow>();
-
-    for (const invoice of invoices) {
-      const daysOverdue = daysPastDue(toIsoDate(invoice.dueDate), asOfDate);
-
-      const currency = (invoice.currencyCode ?? baseCurrency).toUpperCase();
-      const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
-      if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = balanceInBooks({ balance: invoice.balance, exchangeRate: closingRate ?? invoice.exchangeRate }, baseCurrency);
-
-      const row =
-        byCustomer.get(invoice.customerId) ??
-        emptyAgingRow(invoice.customerId, invoice.customer?.companyName ?? invoice.customerName ?? invoice.customerId);
-      addToAgingRow(row, daysOverdue, amount);
-      byCustomer.set(invoice.customerId, row);
-    }
-
-    const { rows, totals } = agingRowsAndTotals(byCustomer.values());
-    const controlAccountBalance = await this.receivablesControlBalance(
-      organizationId,
-      settings,
-      asOfDate,
+      {
+        currency: settings.baseCurrency,
+        rates: this.exchangeRates,
+        controlBalance: (date) => this.receivablesControlBalance(organizationId, settings, date),
+      },
     );
-
-    return {
-      asOfDate,
-      currencyCode: baseCurrency,
-      controlAccountBalance,
-      // Signed: positive means the subledger claims more is collectible than the ledger records.
-      controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
-      unconvertedDocuments,
-      rows,
-      totals,
-    };
   }
 
   // ───────────────────────────────────────────────────────────────────────────

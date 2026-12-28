@@ -38,6 +38,10 @@ run "the_database_survives_its_zone_and_its_region" {
     condition     = alltrue([for group in aws_db_parameter_group.this : contains([for one in group.parameter : "${one.name}=${one.value}"], "rds.force_ssl=1")])
     error_message = "PostgreSQL must refuse a connection without TLS."
   }
+  assert {
+    condition     = alltrue([for group in aws_db_parameter_group.this : contains([for one in group.parameter : "${one.name}=${one.value}"], "jit=0")])
+    error_message = "Queries are not compiled: it took longer than running them."
+  }
 }
 
 run "the_copies_are_kept_elsewhere_for_as_long_as_the_law_asks" {

@@ -5,6 +5,8 @@ import {
   WorkflowIssueSeverity,
   WorkflowNodeType,
   WorkflowParamType,
+  WorkflowVariable,
+  defaultWorkflowOutcomes,
   isUnaryOp,
   isOneOf,
   WORKFLOW_ENGINE_VARIABLES,
@@ -18,7 +20,6 @@ import {
   WorkflowGraphNode,
   WorkflowPredicate,
   WorkflowTrigger,
-  WorkflowVariable,
 } from '../contracts/workflow-graph';
 import { predicateVariables } from '../contracts/workflow-predicate';
 import { leadsInside } from '../../common/net/outbound-address';
@@ -64,10 +65,10 @@ export interface WorkflowValidationContext {
   /** Outcomes an action may return (`webhook` → ok/error). Absent: the action returns none. */
   actionOutcomes?: (key: string) => readonly string[] | undefined;
   /**
-   * The variables a catalogued event delivers. `undefined` for an event whose payload is not known
+   * What a catalogued event delivers. `undefined` for an event whose payload is not known
    * in advance (a `custom.*` integration event): then an undeclared variable can only be a warning.
    */
-  eventFields?: (event: string) => readonly string[] | undefined;
+  eventFields?: (event: string) => readonly WorkflowVariable[] | undefined;
   /** Variables an action writes into the context when it runs (`set_variable` → its target name). */
   actionWrites?: (key: string, params: Record<string, unknown>) => readonly string[];
   /**
@@ -315,9 +316,14 @@ function variableIssues(variables: WorkflowVariable[], scope: 'variable' | 'form
     if (variable.max !== undefined && !isFiniteNumber(variable.max)) issues.push({ code, severity: 'error' });
     if (isFiniteNumber(variable.min) && isFiniteNumber(variable.max) && variable.min > variable.max)
       issues.push({ code: 'variable_range_invalid', severity: 'error', params: { name: variable.name } });
+    const isAmount = variable.type === 'amount';
+    if (variable.currencyVariable !== undefined && !(isAmount && isWorkflowVariableName(variable.currencyVariable))) issues.push({ code, severity: 'error' });
+    // Only the process's own data is decided on: what a step asks for is an answer, not a request.
+    if (variable.decisionAmount !== undefined && !(isAmount && scope === 'variable' && typeof variable.decisionAmount === 'boolean')) issues.push({ code, severity: 'error' });
     if (variable.type === 'select' && !(Array.isArray(variable.options) && variable.options.length > 0 && variable.options.every((o) => isText(o, 120))))
       issues.push({ code: 'select_needs_options', severity: 'error', params: { name: variable.name } });
   }
+  if (variables.filter((variable) => variable?.decisionAmount).length > 1) issues.push({ code: 'decision_amount_repeated', severity: 'error' });
   return issues;
 }
 
@@ -545,7 +551,7 @@ export function semanticIssues(
     ...(graph.variables ?? []).map((variable) => variable.name),
     ...nodes.flatMap((node) => (node.config?.form ?? []).map((field) => field.name)),
     ...nodes.map((node) => node.id),
-    ...(eventFields ?? []),
+    ...(eventFields ?? []).map((field) => field.name),
     ...nodes.flatMap((node) =>
       node.type === WorkflowNodeType.ACTION && node.config?.action
         ? [...(ctx.actionWrites?.(node.config.action, node.config.actionParams ?? {}) ?? [])]
@@ -571,6 +577,24 @@ export function semanticIssues(
     }
   }
 
+  // ── Money ──────────────────────────────────────────────────────────────────
+  // Whoever approves is shown a figure in the currency it is in. A currency that is never written, or
+  // an approval whose amounts nobody pointed at, leaves them deciding without it.
+  const process = graph.variables ?? [];
+  const asked = nodes.flatMap((node) => (node.config?.form ?? []).map((field) => ({ field, nodeId: node.id })));
+  const everything = [...process, ...asked.map(({ field }) => field), ...(eventFields ?? [])];
+  const currencies = new Set(everything.filter((variable) => variable.type === 'currency').map((variable) => variable.name));
+  for (const { field, nodeId } of [...process.map((variable) => ({ field: variable, nodeId: undefined })), ...asked]) {
+    if (field.currencyVariable && !currencies.has(field.currencyVariable))
+      (dataKnown ? err : warn)('amount_currency_unknown', { nodeId, params: { name: field.label || field.name, currency: field.currencyVariable } });
+  }
+  if (
+    nodes.some((node) => node.type === WorkflowNodeType.APPROVAL) &&
+    everything.some((variable) => variable.type === 'amount') &&
+    ![...process, ...(eventFields ?? [])].some((variable) => variable.decisionAmount)
+  )
+    warn('decision_amount_missing');
+
   // ── Trigger ───────────────────────────────────────────────────────────────
   if (trigger.mode === 'event') {
     if (!trigger.event?.trim()) err('trigger_needs_event');
@@ -584,7 +608,7 @@ export function semanticIssues(
 export function effectiveOutcomes(node: WorkflowGraphNode): string[] {
   const own = node.config?.outcomes?.filter(Boolean) ?? [];
   if (own.length) return own;
-  return node.type === WorkflowNodeType.APPROVAL ? ['approve', 'reject'] : ['done'];
+  return defaultWorkflowOutcomes(node.type === WorkflowNodeType.APPROVAL ? node.type : WorkflowNodeType.TASK);
 }
 
 export function isHumanNode(node: WorkflowGraphNode): boolean {

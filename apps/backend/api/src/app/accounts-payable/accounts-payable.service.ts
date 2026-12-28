@@ -8,7 +8,7 @@ import { PurchaseOrder } from '../procurement/entities/purchase-order.entity';
 import { VendorBillLine } from './entities/vendor-bill-line.entity';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, IsNull, DataSource, EntityManager, FindOperator } from 'typeorm';
+import { Repository, In, IsNull, DataSource, EntityManager } from 'typeorm';
 import { MatchException, VendorBill } from './entities/vendor-bill.entity';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
@@ -75,16 +75,16 @@ import { SelfIssuedBillsService } from './self-issued-bills.service';
 import type { SelfIssuedDocument, SelfIssuedStanding } from '../contracts/fiscal-records/self-issued-purchase.contract';
 import { documentKey, lockSupplierDocument, ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { supplierInvoiceKey } from './supplier-invoice-key';
-import { applyBranchScope, assertDocumentInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
-import { addToAgingRow, agingRowsAndTotals, daysPastDue, emptyAgingRow, type AgingReport, type AgingRow } from '../shared/statements/aging-report';
+import { applyBranchScope, assertDocumentInScope, branchesInScope, loadBranchScope, reassignDocumentBranch, resolveDocumentBranch } from '../organizations/contracts/branch.contract';
+import type { AgingReport } from '../shared/statements/aging-report';
+import { agingOn } from '../shared/statements/aging-on';
 import { BudgetControlRegistry } from '../contracts/budget-control/budget-control.contract';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { isOwedBill, DocumentTypeForApproval, PaymentBatchStatus, PurchaseOrderStatus, VendorBillLineNature, VendorBillStatus } from '@virtex/shared/types';
 import { billPayable, restateBillBalance } from './vendor-bill-balance';
 import { PAYABLES } from './contracts/payables.contract';
-import { balanceInBooks } from '../shared/database/owed-documents';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** A bill as a list shows it: with where the document the company issued for it stands, if it issued one. */
 export type ListedVendorBill = VendorBill & { selfIssuedStanding: SelfIssuedStanding | null };
@@ -1894,22 +1894,8 @@ export class AccountsPayableService {
     });
   }
 
-  /** The branches an ageing report covers: one asked for, the reader's own, or all (`{}`). */
-  private async agingBranchFilter(
-    organizationId: string,
-    options: { branchId?: string; actorUserId?: string },
-  ): Promise<{ branchId?: string | FindOperator<string> }> {
-    if (!options.actorUserId && !options.branchId) return {};
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, options.actorUserId ?? null);
-    if (options.branchId) {
-      assertDocumentInScope(scope, options.branchId);
-      return { branchId: options.branchId };
-    }
-    return scope.allowed ? { branchId: In(scope.allowed) } : {};
-  }
-
   /**
-   * What is owed, by supplier and by how overdue it is.
+   * What was owed on a day, by supplier and by how overdue it was.
    *
    * There was no ageing report of any kind — for payables or receivables — which is the report a
    * treasurer opens to decide what to pay and an auditor asks for to substantiate the balance.
@@ -1919,88 +1905,25 @@ export class AccountsPayableService {
     asOf?: Date | string | null,
     options: { branchId?: string; actorUserId?: string } = {},
   ): Promise<AgingReport> {
-    const asOfDate = asOf ? toIsoDate(asOf) : await organizationToday(this.dataSource.manager, organizationId);
-    // A slice by branch is a view of the same report; the whole-company figure is still the one
-    // that ties to the control account. A person limited to some branches only ever sees theirs.
-    const branchFilter = await this.agingBranchFilter(organizationId, options);
+    const manager = this.dataSource.manager;
     const settings = await this.orgSettings.requireForOrg(organizationId);
-    const baseCurrency = settings.baseCurrency;
-
-    const bills = await this.vendorBillRepository.find({
-      where: {
+    // A person limited to some branches only ever sees theirs.
+    const scope = await loadBranchScope(manager, organizationId, options.actorUserId ?? null);
+    return agingOn(
+      manager,
+      PAYABLES,
+      {
         organizationId,
-        ...PAYABLES.whereOwed(),
-        ...branchFilter,
+        date: asOf ? toIsoDate(asOf) : await organizationToday(manager, organizationId),
+        timeZone: await organizationTimeZoneOf(manager, organizationId),
+        branches: branchesInScope(scope, options.branchId),
       },
-      relations: ['vendor'],
-    });
-
-    // The rate AS OF the reporting date, not the one each document was booked at.
-    //
-    // The control account in the general ledger is restated to the closing rate by the period-end
-    // revaluation. Ageing at the booked rate therefore drifted from it a little further after every
-    // close, and nothing reported the gap — so the one control an auditor applies to a subledger,
-    // tying it to its control account, silently stopped working.
-    const currencies = [
-      ...new Set(
-        bills
-          .map((bill) => (bill.currencyCode ?? baseCurrency).toUpperCase())
-          .filter((code) => code !== baseCurrency),
-      ),
-    ];
-    const closingRates = new Map<string, number>();
-    let unconvertedDocuments = 0;
-    for (const currency of currencies) {
-      try {
-        closingRates.set(
-          currency,
-          await this.exchangeRates.rateFor(currency, baseCurrency, asOfDate),
-        );
-      } catch {
-        // No quote on file for that day. The document stays at its booked rate and is counted, so
-        // the report can say how much of it is not at the closing rate rather than pretending.
-        this.logger.warn(
-          `Sin tasa ${currency}→${baseCurrency} al ${asOfDate}; ` +
-            'esos documentos se antigüedad a la tasa de registro.',
-        );
-      }
-    }
-
-    const byVendor = new Map<string, AgingRow>();
-
-    for (const bill of bills) {
-      const daysOverdue = daysPastDue(toIsoDate(bill.dueDate), asOfDate);
-
-      const currency = (bill.currencyCode ?? baseCurrency).toUpperCase();
-      const closingRate = currency === baseCurrency ? 1 : closingRates.get(currency);
-      if (currency !== baseCurrency && closingRate === undefined) unconvertedDocuments += 1;
-      const amount = balanceInBooks({ balance: bill.balance, exchangeRate: closingRate ?? bill.exchangeRate }, baseCurrency);
-
-      const row = byVendor.get(bill.vendorId) ?? emptyAgingRow(bill.vendorId, bill.vendor?.name ?? bill.vendorId);
-      addToAgingRow(row, daysOverdue, amount);
-      byVendor.set(bill.vendorId, row);
-    }
-
-    const { rows, totals } = agingRowsAndTotals(byVendor.values());
-
-    // The general ledger's own figure for the same thing, so the two can be compared on the page.
-    const controlAccountBalance = await this.payablesControlBalance(
-      organizationId,
-      settings,
-      asOfDate,
+      {
+        currency: settings.baseCurrency,
+        rates: this.exchangeRates,
+        controlBalance: (date) => this.payablesControlBalance(organizationId, settings, date),
+      },
     );
-
-    return {
-      asOfDate,
-      currencyCode: baseCurrency,
-      controlAccountBalance,
-      // Signed: positive means the subledger claims more is owed than the ledger records.
-      controlAccountDifference: roundAmount(totals.total - controlAccountBalance),
-      coversWholeCompany: Object.keys(branchFilter).length === 0,
-      unconvertedDocuments,
-      rows,
-      totals,
-    };
   }
 
   // ───────────────────────────────────────────────────────────────────────────

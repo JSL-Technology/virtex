@@ -229,6 +229,8 @@ un plazo máximo **[PC]**.
 | 9 | Editor visual | | 6 y la [decisión 1](03-analisis-inicial.md#7-la-decisión-que-necesito-de-ti) |
 | 10 | DOCX, para cartas y contratos | | 6 |
 
+> El [encargo del 28-12-2026](04-encargo-de-construccion.txt) pide las diez, con los dos editores, y añade la firma, el sellado de tiempo y la conservación completa. La tabla dice en qué orden.
+
 Las etapas 1 a 5 son el **Bloque 6**, que ya estaba en la cola. Corrigen defectos de hoy y no dependen de ninguna decisión tuya. La 1, la 2 y la 3 se pueden hacer a la vez.
 
 ## Líneas de la versión original que cambiaron

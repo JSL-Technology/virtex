@@ -7,13 +7,13 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { AlertTriangle, Copy, CircleAlert, LucideAngularModule, Plus, Trash2, ArrowRight } from 'lucide-angular';
 import { VX_SELECT } from '../../../../shared/components/select';
 import { NODE_ICONS, issueMessage, nodeTypeKey, outcomeLabel } from '../../data/workflow-labels';
-import { WorkflowGraphNode, WorkflowIssue, WorkflowNodeConfig, WorkflowVariable } from '../../data/workflow.service';
+import { WorkflowGraphNode, WorkflowIssue, WorkflowNodeConfig } from '../../data/workflow.service';
 import { DesignerCatalogs, RoleOption } from '../designer-catalogs';
 import { DesignerStore, outcomesOf } from '../designer-store';
 import { summarizePredicate } from '../predicate-summary';
 import { ActionParamsComponent } from './action-params.component';
 import { VariablesEditorComponent } from './variables-editor.component';
-import { PersonChoice, isWorkflowStepName } from '@virtex/shared/types';
+import { PersonChoice, WorkflowVariable, isWorkflowStepName } from '@virtex/shared/types';
 
 type DurationUnit = 'minutes' | 'hours' | 'days';
 const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days: 1440 };
@@ -209,7 +209,7 @@ const UNIT_MINUTES: Record<DurationUnit, number> = { minutes: 1, hours: 60, days
       <section class="insp-section">
         <h4 class="insp-section__title">{{ 'workflow_engine.designer.task_form' | translate }}</h4>
         <p class="insp-hint">{{ 'workflow_engine.designer.task_form_hint' | translate }}</p>
-        <app-workflow-variables-editor [value]="cfg.form ?? []" [readonly]="readonly()" [idPrefix]="'form-' + n.id"
+        <app-workflow-variables-editor [value]="cfg.form ?? []" [readonly]="readonly()" [idPrefix]="'form-' + n.id" [currencies]="catalogs.currencies()"
           addKey="workflow_engine.designer.add_field" emptyKey="workflow_engine.designer.no_fields"
           (valueChange)="setForm($event.value, $event.coalesce)" />
       </section>

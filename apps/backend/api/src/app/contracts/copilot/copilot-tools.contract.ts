@@ -171,6 +171,7 @@ export class CopilotToolRegistry {
 
   register(...tools: CopilotTool[]): void {
     for (const tool of tools) {
+      // text-decision-allow: the name of a tool is its identifier for the model, written in the code
       if (!/^[a-z][a-z0-9_]{2,63}$/.test(tool.name)) {
         throw new Error(`Copilot tool name "${tool.name}" must be snake_case`);
       }

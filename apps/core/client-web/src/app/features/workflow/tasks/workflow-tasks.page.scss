@@ -119,6 +119,16 @@
   }
 }
 
+// Lo que se decide va primero y se lee antes que lo demás.
+.wft-detail__decided {
+  grid-column: 1 / -1;
+
+  dd {
+    font-size: var(--text-xl);
+    font-weight: var(--font-semibold);
+  }
+}
+
 .wft-detail__error {
   color: var(--error-text);
   font-size: var(--text-xs);

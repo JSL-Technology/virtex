@@ -8,10 +8,9 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { WorkflowTaskStatus, WorkflowTaskNodeType } from '@virtex/shared/types';
+import { WorkflowTaskStatus, WorkflowTaskNodeType, WorkflowVariable } from '@virtex/shared/types';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import type { WorkflowInstance } from './workflow-instance.entity';
-import { WorkflowVariable } from '../contracts/workflow-graph';
 
 /**
  * A human work item: what a token at a TASK or APPROVAL node is waiting on.

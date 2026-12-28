@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
-import { WorkflowDefinitionStatus, WorkflowNodeType } from '@virtex/shared/types';
+import { WorkflowAmounts, WorkflowDefinitionStatus, WorkflowNodeType } from '@virtex/shared/types';
 import { ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition } from './entities/workflow-definition.entity';
 import { WorkflowInstance } from './entities/workflow-instance.entity';
@@ -11,6 +11,7 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 import { WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { ListInstancesQueryDto, StartInstanceDto } from './dto/workflow.dto';
+import { runAmounts } from './workflow-data';
 import { organizationDays } from '../organizations/contracts/fiscal-today.contract';
 
 export interface WorkflowInstanceRow extends WorkflowInstance {
@@ -43,6 +44,8 @@ export interface WorkflowInstanceDetail {
   people: Record<string, string>;
   /** Role names for the roles open tasks are assigned to. */
   roles: Record<string, string>;
+  /** Which of its data is money, and in which currency. */
+  amounts: WorkflowAmounts;
   children: Array<Pick<WorkflowInstance, 'id' | 'status' | 'createdAt'> & { definitionName: string | null }>;
 }
 
@@ -145,6 +148,7 @@ export class WorkflowInstancesService {
       definition,
       people: Object.fromEntries(people),
       roles: Object.fromEntries(roles.map((r) => [r.id, r.name])),
+      amounts: runAmounts(definition, instance.context),
       children: childRows.map((child) => ({ id: child.id, status: child.status, createdAt: child.createdAt, definitionName: child.definitionName })),
     };
   }

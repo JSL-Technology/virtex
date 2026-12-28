@@ -40,7 +40,7 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0032](0032-virtex-business-network.md) | VIRTEX Business Network sobre la tenencia actual, privada por defecto, con el padrón como fuente y no como directorio | Aceptada (en cola) |
 | [ADR-0033](0033-virtex-api-platform.md) | VIRTEX API Platform: contrato propio en `api.virtex.com`, con instalaciones, la empresa de cada petición y sin un producto de API management; se implanta junto con Business Network | Aceptada (en cola) |
 | [ADR-0047](0047-padron-de-contribuyentes-dgii.md) | El padrón de contribuyentes de la DGII es el registro oficial local del mercado RD, cargado como dato de referencia y con la regla de validación invertida | Propuesta |
-| [ADR-0048](0048-plataforma-documental.md) | Plataforma documental: el archivo, el diseño y el documento emitido son tres cosas, y un solo módulo genera | Propuesta |
+| [ADR-0048](0048-plataforma-documental.md) | Plataforma documental: el archivo, el diseño y el documento emitido son tres cosas, y un solo módulo genera | Aceptada |
 
 ## Plantilla
 

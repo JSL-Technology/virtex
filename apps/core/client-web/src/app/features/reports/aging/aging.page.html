@@ -37,6 +37,12 @@
             <dt>{{ 'reports.aging.subledger_total' | translate }}</dt>
             <dd><vx-amount [value]="data.totals.total" [currency]="data.currencyCode" /></dd>
           </div>
+          @if (data.totals.inFavour) {
+            <div>
+              <dt>{{ inFavourKey | translate }}</dt>
+              <dd><vx-amount [value]="-data.totals.inFavour" [currency]="data.currencyCode" /></dd>
+            </div>
+          }
           <div>
             <dt>{{ 'reports.aging.general_ledger_balance' | translate }}</dt>
             <dd><vx-amount [value]="data.controlAccountBalance" [currency]="data.currencyCode" /></dd>
@@ -89,6 +95,9 @@
                 <th class="numeric" [appSortHeader]="'bucket:' + bucket.label">{{ bucket.key | translate }}</th>
               }
               <th appSortHeader="total" class="numeric">{{ 'reports.aging.total' | translate }}</th>
+              @if (data.totals.inFavour) {
+                <th appSortHeader="inFavour" class="numeric">{{ inFavourKey | translate }}</th>
+              }
             </tr>
           </thead>
           <tbody>
@@ -102,6 +111,9 @@
                   </td>
                 }
                 <td class="numeric total"><vx-amount [value]="row.total" /></td>
+                @if (data.totals.inFavour) {
+                  <td class="numeric"><vx-amount [value]="row.inFavour" /></td>
+                }
               </tr>
             }
           </tbody>
@@ -113,6 +125,9 @@
                 <td class="numeric"><vx-amount [value]="bucketAmount(data.totals.buckets, bucket.label)" /></td>
               }
               <td class="numeric total"><vx-amount [value]="data.totals.total" /></td>
+              @if (data.totals.inFavour) {
+                <td class="numeric"><vx-amount [value]="data.totals.inFavour" /></td>
+              }
             </tr>
           </tfoot>
         </table>

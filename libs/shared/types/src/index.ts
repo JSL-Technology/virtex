@@ -45,6 +45,7 @@ export * from './lib/payment-terminals/payment-terminal.contract';
 export * from './lib/contracts/till.contract';
 export * from './lib/contracts/payables.contract';
 export * from './lib/contracts/receivables.contract';
+export * from './lib/contracts/statement-of-account.contract';
 export * from './lib/contracts/electronic-invoicing.contract';
 export * from './lib/contracts/identity-documents.contract';
 export * from './lib/contracts/stock.contract';

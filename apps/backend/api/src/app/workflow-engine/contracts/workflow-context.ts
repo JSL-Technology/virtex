@@ -1,5 +1,6 @@
-import { isUuid } from '@virtex/shared/formats';
-import { WORKFLOW_LIMITS, WorkflowVariable } from './workflow-graph';
+import { isCurrencyCode, isUuid } from '@virtex/shared/formats';
+import { WorkflowVariable } from '@virtex/shared/types';
+import { WORKFLOW_LIMITS } from './workflow-graph';
 
 /** Keys that would reach an object's prototype chain. A regex, not quoted names: those read as catalogue keys to the i18n scan. */
 const FORBIDDEN_KEY = /^(?:__proto__|constructor|prototype)$/;
@@ -62,12 +63,19 @@ export function coerceFields(
       continue;
     }
     switch (field.type) {
-      case 'number': {
+      case 'number':
+      case 'amount': {
         const n = typeof raw === 'number' ? raw : Number(String(raw).replace(',', '.'));
         if (!Number.isFinite(n)) problems.push({ field: field.name, code: 'type' });
         else if (field.min !== undefined && n < field.min) problems.push({ field: field.name, code: 'min' });
         else if (field.max !== undefined && n > field.max) problems.push({ field: field.name, code: 'max' });
         else out[field.name] = n;
+        break;
+      }
+      case 'currency': {
+        const code = String(raw).trim().toUpperCase();
+        if (isCurrencyCode(code)) out[field.name] = code;
+        else problems.push({ field: field.name, code: 'type' });
         break;
       }
       case 'boolean': {

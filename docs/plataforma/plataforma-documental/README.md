@@ -1,6 +1,6 @@
 # Plataforma documental
 
-**Fecha:** 2026-12-28 · **Estado:** `planned` · propuesta, sin cambios en el código · **Decisión:** [ADR-0048](../../arquitectura/adr/0048-plataforma-documental.md) (propuesta)
+**Fecha:** 2026-12-28 · **Estado:** `planned` · encargada, sin cambios en el código todavía · **Decisión:** [ADR-0048](../../arquitectura/adr/0048-plataforma-documental.md) (aceptada)
 
 Un solo sitio para los archivos, los diseños y los documentos emitidos de VIRTEX, cada uno con sus reglas. Esta carpeta guarda la propuesta del responsable del producto, su versión corregida y el análisis. Todo lo regulatorio queda
 **a verificar con contador o abogado local [PC]**.
@@ -19,6 +19,7 @@ Un solo sitio para los archivos, los diseños y los documentos emitidos de VIRTE
 | [01 · Propuesta corregida](01-propuesta-corregida.md) | La original completa, con los 18 cambios (✎) y las 10 adiciones (➕) en su sitio |
 | [02 · Cambios y justificación](02-cambios-y-justificacion.md) | La nota, qué se mantiene, qué cambia y por qué, las etapas y las líneas que cambiaron |
 | [03 · Análisis](03-analisis-inicial.md) | Si el problema es real, qué tiene ya VIRTEX, competencia, pros y contras, riesgos y cómo funcionaría |
+| [04 · Encargo de construcción](04-encargo-de-construccion.txt) | El encargo del 28-12-2026, palabra por palabra: todo el alcance, los dos editores y los trece puntos para darlo por terminado |
 | [herramientas/generar-propuesta-corregida.py](herramientas/generar-propuesta-corregida.py) | Genera 01 desde 00 y comprueba que no se pierde nada |
 
 El primer documento que se presentó, más corto, está guardado en la
@@ -42,13 +43,15 @@ Debe imprimir `58 reemplazos aplicados`, `líneas reescritas a propósito: 103`,
 
 Según [ADR-0026](../../arquitectura/adr/0026-delegacion-de-decisiones-tecnicas.md):
 
-- **El responsable del producto** decide cuánto podrá personalizar una empresa sus documentos ([03, sección 7](03-analisis-inicial.md#7-la-decisión-que-necesito-de-ti)), y lo comercial: en qué planes y a qué precio.
+- **El responsable del producto** decidió que una empresa tendrá los dos editores, el visual y el de HTML y CSS ([03, sección 7](03-analisis-inicial.md#7-la-decisión-que-necesito-de-ti)). Le queda lo comercial: en qué planes y a qué precio.
 - **La dirección técnica** decide el diseño, dentro de lo que fija ADR-0048.
 
 ## Cuándo se construye
 
-- **Las etapas 1 a 5 son el Bloque 6 de las correcciones**, que ya estaba en la cola: corrigen defectos de hoy y no esperan ninguna decisión. Van en el orden de [02](02-cambios-y-justificacion.md#cómo-quedan-las-etapas).
-- Las etapas 6 a 10 son funciones nuevas y van después, cuando se acepte ADR-0048.
+Entera, por el [encargo del 28-12-2026](04-encargo-de-construccion.txt). Las etapas dicen el orden, no lo que se deja para después:
+
+- **Las etapas 1 a 5 son el Bloque 6 de las correcciones**: corrigen defectos de hoy y son la base de lo demás. Van en el orden de [02](02-cambios-y-justificacion.md#cómo-quedan-las-etapas).
+- **Las etapas 6 a 10 siguen sin pausa**, con lo que el encargo añade a la propuesta: firma electrónica y digital, sellado de tiempo, validación de certificados, retención, *legal hold*, disposición y búsqueda documental.
 - API Platform y Business Network usan el registro de archivos y el archivo emitido (etapas 2 y 4), así que estas van antes, como dice el [plan de implantación conjunta](../implantacion-conjunta-api-y-business-network.md#lo-que-se-construye-una-sola-vez).
 
 ## Hallazgos en el código

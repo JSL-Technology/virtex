@@ -338,7 +338,7 @@ export class WorkflowDefinitionsService {
       actionOutcomes: (key) => this.actions.get(key)?.outcomes,
       actionWrites: (key, params) => this.actions.writesOf(key, params),
       isKnownEvent: isKnownWorkflowEvent,
-      eventFields: (event) => eventDefinition(event)?.fields.map((field) => field.name),
+      eventFields: (event) => eventDefinition(event)?.fields,
       userIds: knownUsers,
       roleIds: new Set(roles.map((role) => role.id)),
       actingRoleIds: new Set(roles.filter((role) => roleHolds(role, PERMISSIONS.WORKFLOW_TASK_ACT)).map((role) => role.id)),

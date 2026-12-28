@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import type { WorkflowNodeTypeValue } from '@virtex/shared/types';
+import { WorkflowApprovalOutcome, WorkflowNodeTypeValue, WorkflowVariable, defaultWorkflowOutcomes } from '@virtex/shared/types';
 import {
   WorkflowActionCatalogueItem,
   WorkflowGraph,
@@ -9,7 +9,6 @@ import {
   WorkflowGraphSettings,
   WorkflowPoint,
   WorkflowTrigger,
-  WorkflowVariable,
 } from '../data/workflow.service';
 import { withPlaces } from '../data/workflow-placement';
 
@@ -80,7 +79,7 @@ export function outcomesOf(node: WorkflowGraphNode | undefined, actions: readonl
   if (!node) return [];
   if (node.type === 'task' || node.type === 'approval') {
     const own = node.config?.outcomes?.filter(Boolean) ?? [];
-    return own.length ? own : node.type === 'approval' ? ['approve', 'reject'] : ['done'];
+    return own.length ? own : defaultWorkflowOutcomes(node.type);
   }
   if (node.type === 'action') return [...(actions.find((a) => a.key === node.config?.action)?.outcomes ?? [])];
   return [];
@@ -557,9 +556,9 @@ export class DesignerStore {
 export function defaultConfig(type: WorkflowNodeTypeValue): NonNullable<WorkflowGraphNode['config']> {
   switch (type) {
     case 'approval':
-      return { outcomes: ['approve', 'reject'], commentRequiredFor: ['reject'], dueInHours: 48 };
+      return { outcomes: defaultWorkflowOutcomes(type), commentRequiredFor: [WorkflowApprovalOutcome.REJECT], dueInHours: 48 };
     case 'task':
-      return { outcomes: ['done'], dueInHours: 72 };
+      return { outcomes: defaultWorkflowOutcomes(type), dueInHours: 72 };
     case 'timer':
       return { timerMinutes: 60 };
     default:

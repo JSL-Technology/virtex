@@ -1,9 +1,9 @@
-import type { DestinationType } from '@virtex/shared/types';
+import type { DestinationType, WorkflowVariable, WorkflowVariableType } from '@virtex/shared/types';
 import type { DomainEvent } from '../../common/events/domain-event';
 import { BUSINESS_EVENTS, type BusinessEvent } from '../../contracts/business-events/business-events.contract';
 import type { VendorBillPostedEvent, VendorBillVoidedEvent } from '../../contracts/business-events/purchasing.events';
 import type { InvoiceEvent, QuoteEvent } from '../../contracts/business-events/sales.events';
-import type { WorkflowSubject, WorkflowVariable } from '../contracts/workflow-graph';
+import type { WorkflowSubject } from '../contracts/workflow-graph';
 
 /** What an event contributes to a new instance: its context, what it is about, and who caused it. */
 export interface WorkflowEventStart {
@@ -28,13 +28,17 @@ export const CUSTOM_EVENT_PREFIX = 'custom.';
 const CUSTOM_EVENT = /^custom\.[a-z0-9][a-z0-9_.-]{0,100}$/;
 
 /** One variable: what the designer is told it is, and where its value comes from. */
-interface Variable<P> {
-  type: 'string' | 'number' | 'date';
+interface Variable<P> extends Pick<WorkflowVariable, 'currencyVariable' | 'decisionAmount'> {
+  type: Extract<WorkflowVariableType, 'string' | 'amount' | 'currency' | 'date'>;
   read: (payload: P) => string | number | null | undefined;
 }
 const text = <P>(read: (payload: P) => string | null | undefined): Variable<P> => ({ type: 'string', read });
-const number = <P>(read: (payload: P) => number | null | undefined): Variable<P> => ({ type: 'number', read });
 const date = <P>(read: (payload: P) => string | null | undefined): Variable<P> => ({ type: 'date', read });
+const currency = <P>(read: (payload: P) => string | null | undefined): Variable<P> => ({ type: 'currency', read });
+/** Money, in the currency the event states beside it as `currencyCode`. */
+const amount = <P>(read: (payload: P) => number | null | undefined): Variable<P> => ({ type: 'amount', read, currencyVariable: 'currencyCode' });
+/** … and what the document comes to: the figure whoever decides something about it looks at. */
+const documentAmount = <P>(read: (payload: P) => number | null | undefined): Variable<P> => ({ ...amount(read), decisionAmount: true });
 
 /**
  * One event a process can be started from.
@@ -63,7 +67,7 @@ function startedBy<P extends BusinessEvent>(
   return {
     key: event.name,
     group,
-    fields: Object.entries(variables).map(([name, { type }]) => ({ name, type, label: `workflow_engine.event_field.${name}` })),
+    fields: Object.entries(variables).map(([name, { read: _read, ...variable }]) => ({ name, ...variable, label: `workflow_engine.event_field.${name}` })),
     ...(awaitsDecision && { subjectType: subject.type }),
     start: (announced) => {
       const payload = announced as P;
@@ -81,9 +85,9 @@ const INVOICE = {
   invoiceId: text((invoice: InvoiceEvent) => invoice.invoiceId),
   invoiceNumber: text((invoice: InvoiceEvent) => invoice.invoiceNumber),
   status: text((invoice: InvoiceEvent) => invoice.status),
-  total: number((invoice: InvoiceEvent) => invoice.total),
-  balance: number((invoice: InvoiceEvent) => invoice.balance),
-  currencyCode: text((invoice: InvoiceEvent) => invoice.currencyCode),
+  total: documentAmount((invoice: InvoiceEvent) => invoice.total),
+  balance: amount((invoice: InvoiceEvent) => invoice.balance),
+  currencyCode: currency((invoice: InvoiceEvent) => invoice.currencyCode),
   customerId: text((invoice: InvoiceEvent) => invoice.customerId),
   customerName: text((invoice: InvoiceEvent) => invoice.customerName),
   dueDate: date((invoice: InvoiceEvent) => invoice.dueDate),
@@ -94,8 +98,8 @@ const QUOTE = {
   quoteId: text((quote: QuoteEvent) => quote.quoteId),
   quoteNumber: text((quote: QuoteEvent) => quote.quoteNumber),
   status: text((quote: QuoteEvent) => quote.status),
-  total: number((quote: QuoteEvent) => quote.total),
-  currencyCode: text((quote: QuoteEvent) => quote.currencyCode),
+  total: documentAmount((quote: QuoteEvent) => quote.total),
+  currencyCode: currency((quote: QuoteEvent) => quote.currencyCode),
   customerId: text((quote: QuoteEvent) => quote.customerId),
   customerName: text((quote: QuoteEvent) => quote.customerName),
 };
@@ -107,8 +111,8 @@ const BILL = {
   billNumber: text((bill: BillEvent) => bill.billNumber),
   supplierId: text((bill: BillEvent) => bill.supplierId),
   supplierName: text((bill: BillEvent) => bill.supplierName),
-  total: number((bill: BillEvent) => bill.total),
-  currencyCode: text((bill: BillEvent) => bill.currencyCode),
+  total: documentAmount((bill: BillEvent) => bill.total),
+  currencyCode: currency((bill: BillEvent) => bill.currencyCode),
 };
 const BILL_SUBJECT = { type: 'vendor_bill', id: (bill: BillEvent) => bill.billId, label: (bill: BillEvent) => bill.billNumber } as const;
 
@@ -129,8 +133,8 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       creditNoteNumber: text((note) => note.noteNumber),
       invoiceId: text((note) => note.invoiceId),
       invoiceNumber: text((note) => note.invoiceNumber),
-      total: number((note) => note.total),
-      currencyCode: text((note) => note.currencyCode),
+      total: documentAmount((note) => note.total),
+      currencyCode: currency((note) => note.currencyCode),
       customerId: text((note) => note.customerId),
       customerName: text((note) => note.customerName),
     },
@@ -143,8 +147,8 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       debitNoteNumber: text((note) => note.noteNumber),
       invoiceId: text((note) => note.invoiceId),
       invoiceNumber: text((note) => note.invoiceNumber),
-      total: number((note) => note.total),
-      currencyCode: text((note) => note.currencyCode),
+      total: documentAmount((note) => note.total),
+      currencyCode: currency((note) => note.currencyCode),
       customerId: text((note) => note.customerId),
       customerName: text((note) => note.customerName),
     },
@@ -172,8 +176,8 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
     variables: {
       paymentId: text((receipt) => receipt.paymentId),
       receiptNumber: text((receipt) => receipt.receiptNumber),
-      total: number((receipt) => receipt.total),
-      currencyCode: text((receipt) => receipt.currencyCode),
+      total: documentAmount((receipt) => receipt.total),
+      currencyCode: currency((receipt) => receipt.currencyCode),
       customerId: text((receipt) => receipt.customerId),
     },
   }),
@@ -184,8 +188,8 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
     variables: {
       purchaseOrderId: text((order) => order.purchaseOrderId),
       number: text((order) => order.number),
-      total: number((order) => order.total),
-      currencyCode: text((order) => order.currencyCode),
+      total: documentAmount((order) => order.total),
+      currencyCode: currency((order) => order.currencyCode),
       supplierId: text((order) => order.supplierId),
       supplierName: text((order) => order.supplierName),
     },
@@ -200,7 +204,7 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       purchaseOrderNumber: text((receipt) => receipt.purchaseOrderNumber),
       supplierId: text((receipt) => receipt.supplierId),
       supplierName: text((receipt) => receipt.supplierName),
-      currencyCode: text((receipt) => receipt.currencyCode),
+      currencyCode: currency((receipt) => receipt.currencyCode),
     },
   }),
   startedBy(BUSINESS_EVENTS.VENDOR_BILL_POSTED, {
@@ -228,8 +232,8 @@ export const WORKFLOW_EVENT_CATALOGUE: readonly WorkflowEventDefinition[] = [
       requestId: text((request) => request.requestId),
       documentType: text((request) => request.documentType),
       documentId: text((request) => request.documentId),
-      amount: number((request) => request.amount),
-      currencyCode: text((request) => request.currencyCode),
+      amount: documentAmount((request) => request.amount),
+      currencyCode: currency((request) => request.currencyCode),
       reference: text((request) => request.reference),
     },
   }),

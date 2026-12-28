@@ -30,8 +30,8 @@ Doce son nuevos. Los otros ocho ya se conocían en parte y se volvieron a compro
 
 Lo que una persona nota hoy:
 
-- **El reporte de antigüedad de una fecha pasada está mal**, y encima pide investigar un descuadre que no existe ([SD-07](01-hallazgos.md#sd-07)).
-- **Quien aprueba puede ver RD$12.00 en un gasto de 185,000** ([SD-06](01-hallazgos.md#sd-06)).
+- ✔ **El reporte de antigüedad de una fecha pasada estaba mal**, y encima pedía investigar un descuadre que no existe ([SD-07](01-hallazgos.md#sd-07), [corregido](04-registro-de-correcciones.md)).
+- ✔ **Quien aprueba podía ver RD$12.00 en un gasto de 185,000** ([SD-06](01-hallazgos.md#sd-06), [corregido](04-registro-de-correcciones.md)).
 - **Una factura de hace una semana sale con la dirección de hoy** ([SD-05](01-hallazgos.md#sd-05)).
 - **Quitarle a un rol el permiso de reversar asientos no se lo quita** ([SD-03](01-hallazgos.md#sd-03)).
 - **El pago a un proveedor no dice a qué cuenta va**, aunque la ficha asegura que ahí se le paga ([SD-02](01-hallazgos.md#sd-02)).
@@ -49,9 +49,10 @@ cada hallazgo se cierra con una puerta que lo impide, no solo con el arreglo.
 |---|---|
 | [01 · Hallazgos](01-hallazgos.md) | Los veinte, con su evidencia, su captura, la solución de raíz y lo que impide que vuelvan |
 | [02 · Matriz por módulo](02-matriz-por-modulo.md) | Carpeta por carpeta: cuánto se miró y qué salió, también donde está limpio |
+| [04 · Registro de correcciones](04-registro-de-correcciones.md) | Lo ya corregido: qué se pensó, qué cambió, la prueba y el control |
 | [03 · Método y límites](03-metodo-y-limites.md) | Con qué se miró, qué se descartó y por qué, y qué no cubre |
 | [evidencias/](evidencias/) | Las listas completas que produjeron los detectores |
-| [capturas/](capturas/) | Catorce, en vivo, con datos `QA-` |
+| [capturas/](capturas/) | En vivo, con datos `QA-`: catorce de los hallazgos y, con el prefijo `sdv-`, las de lo corregido |
 | [herramientas/](herramientas/) | Los programas, para repetirlo |
 | [Plataforma documental](../../plataforma/plataforma-documental/README.md) | La propuesta: su nota, qué se mantiene, qué cambia y cómo se construye |
 
@@ -72,12 +73,14 @@ Nada nuevo en la cola: cada hallazgo entra en el bloque o la etapa donde ya se t
 
 | Cuándo | Qué | Por qué ahí |
 |---|---|---|
-| **Primero, sueltos** | SD-06 y SD-07 | Enseñan cifras equivocadas y son correcciones acotadas |
+| ✔ **Primero, sueltos** | SD-06 y SD-07 | Enseñan cifras equivocadas y son correcciones acotadas |
 | Bloque 5 · Identidad y permisos | SD-03, SD-04, SD-18 | El mismo código de roles, permisos y membresías |
 | Etapa 6 · Tercero y dinero | SD-08, SD-09, SD-10, SD-17 | Con FU-18, FU-19 y FU-43 |
 | **Bloque 6 · Documentos** | SD-01, SD-05, SD-11, SD-12, SD-13 | Es la [plataforma documental](../../plataforma/plataforma-documental/README.md) |
 | Bloques 8 y 9 | SD-02, SD-14, SD-16 | Funciones sin puerta |
 | Etapa 10 | SD-19 | Con FU-53 |
 | Sesión de Contabilidad | SD-20 y su parte de SD-03 | No se toca desde aquí |
+
+El [encargo del 28-12-2026](../../plataforma/plataforma-documental/04-encargo-de-construccion.txt) confirma que se cierran los veinte, y lo que aparezca al corregirlos.
 
 SD-15 no tiene un sitio propio: cada bloque le pone vigencia, publicación o rastro a la configuración que toque.

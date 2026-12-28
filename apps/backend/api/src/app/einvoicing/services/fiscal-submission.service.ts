@@ -677,6 +677,7 @@ export class FiscalSubmissionService {
     if (rows.length > 0) return 'NOT_DELIVERED';
     if (attemptsOfDocument(claimed) > 1 || claimed.status === FiscalSubmissionStatus.UNKNOWN) {
       const legacy: unknown[] = await this.dataSource.query(
+        // text-decision-allow: `reason` holds a message key, and this one is the mark a migration left
         `SELECT 1 FROM "fiscal_submission_transitions"
           WHERE "submission_id" = $1 AND "organization_id" = $2 AND "reason" = 'migration.history_starts_here' AND "attempt" > $3 LIMIT 1`,
         [claimed.id, claimed.organizationId, claimed.attemptsBefore ?? 0],

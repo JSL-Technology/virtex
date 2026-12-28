@@ -126,6 +126,8 @@ Dónde se diseña un documento y dónde se guarda un archivo, producto por produ
 
 ## 7. La decisión que necesito de ti
 
+> **Contestada el 28-12-2026:** la opción C, con los dos editores sobre el mismo modelo ([encargo](04-encargo-de-construccion.txt)). Lo que sigue es la pregunta como se hizo.
+
 Es una sola, y no detiene nada: las etapas 1 a 5 se hacen igual.
 
 **¿Cuánto podrá cambiar una empresa en sus documentos?**

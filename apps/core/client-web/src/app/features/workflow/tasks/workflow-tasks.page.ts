@@ -15,7 +15,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_UI } from '../../../shared/components';
 import { InboxItem, InboxSection, InboxShellComponent } from '../../../shared/components/gestures';
 import { outcomeLabel, outcomeTone } from '../data/workflow-labels';
-import { WorkflowService, WorkflowTask } from '../data/workflow.service';
+import { WorkflowService, WorkflowInboxTask } from '../data/workflow.service';
 import { WorkflowFieldsComponent, fieldProblems } from '../shared/workflow-fields.component';
 import { refreshable } from '../../../core/http/reads/refreshable';
 
@@ -107,12 +107,18 @@ const REFRESH_MS = 60000;
             </section>
           }
 
-          @if (task.facts?.length) {
+          @if (task.decisionAmount || task.facts.length) {
             <section class="wft-detail__section">
               <h3>{{ 'workflow_engine.inbox.facts' | translate }}</h3>
               <dl class="wft-detail__facts">
+                @if (task.decisionAmount; as decided) {
+                  <div class="wft-detail__decided">
+                    <dt>{{ decided.label || ('workflow_engine.inbox.decision_amount' | translate) }}</dt>
+                    <dd><vx-amount [value]="decided.amount" [currency]="decided.currencyCode" /></dd>
+                  </div>
+                }
                 @for (fact of task.facts; track fact.name) {
-                  <div><dt>{{ fact.label || fact.name }}</dt><dd>{{ factValue(fact.value) }}</dd></div>
+                  <div><dt>{{ fact.label || fact.name }}</dt><dd>{{ factValue(fact.value, task.amounts[fact.name]) }}</dd></div>
                 }
               </dl>
             </section>
@@ -122,7 +128,7 @@ const REFRESH_MS = 60000;
             @if (task.form?.length) {
               <section class="wft-detail__section">
                 <h3>{{ 'workflow_engine.inbox.form' | translate }}</h3>
-                <app-workflow-fields [fields]="task.form!" [value]="formData()" [submitted]="submitted()" idPrefix="wft-form"
+                <app-workflow-fields [fields]="task.form!" [value]="formData()" [submitted]="submitted()" [amounts]="task.amounts" idPrefix="wft-form"
                   [relaxRequired]="refusing(task)" (valueChange)="formData.set($event)" />
               </section>
             }
@@ -196,7 +202,7 @@ export class WorkflowTasksPage {
     failed: 'workflow_engine.load_failed',
     again: () => this.view() === 'open' && REFRESH_MS,
   });
-  readonly tasks = computed<WorkflowTask[]>(() => this.tasksRead.value() ?? []);
+  readonly tasks = computed<WorkflowInboxTask[]>(() => this.tasksRead.value() ?? []);
   /** The one a link names and is not on the list: already answered, or another view. */
   private readonly linked = signal('');
   private readonly linkedRead = refreshable(() => this.service.getTask(this.linked()), {
@@ -204,7 +210,7 @@ export class WorkflowTasksPage {
     refused: (reason) => this.notifications.showHttpError(reason, 'workflow_engine.inbox.task_unavailable'),
   });
   readonly pending = signal<Set<string>>(new Set());
-  readonly active = signal<WorkflowTask | null>(null);
+  readonly active = signal<WorkflowInboxTask | null>(null);
   readonly formData = signal<Record<string, unknown>>({});
   readonly comment = signal('');
   readonly chosen = signal<string | null>(null);
@@ -258,25 +264,25 @@ export class WorkflowTasksPage {
     return this.tenancy.urlFor(path);
   }
 
-  taskOf(id: string): WorkflowTask | undefined {
+  taskOf(id: string): WorkflowInboxTask | undefined {
     return this.byId().get(id);
   }
 
   /** Answerable from the row: no form to fill and no comment demanded by any outcome. */
-  quickDecision(task: WorkflowTask): boolean {
+  quickDecision(task: WorkflowInboxTask): boolean {
     return !task.form?.length && !(task.commentRequiredFor ?? []).length && !task.instructions;
   }
 
-  commentRequired(task: WorkflowTask): boolean {
+  commentRequired(task: WorkflowInboxTask): boolean {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
 
-  requiredFor(task: WorkflowTask): string {
+  requiredFor(task: WorkflowInboxTask): string {
     return (task.commentRequiredFor ?? []).map((o) => this.label(task, o)).join(', ');
   }
 
-  label(task: WorkflowTask, outcome: string): string {
+  label(task: WorkflowInboxTask, outcome: string): string {
     return outcomeLabel(this.translate, outcome, task.outcomeLabels);
   }
 
@@ -284,11 +290,11 @@ export class WorkflowTasksPage {
     return outcomeTone(outcome);
   }
 
-  /** A fact as the run view shows it: the person's number and date format, yes/no in words. */
-  factValue(value: unknown): string {
+  /** A fact as the run view shows it: money in its currency, the person's number and date format, yes/no in words. */
+  factValue(value: unknown, currency?: string | null): string {
     if (value === null || value === undefined || value === '') return '—';
     if (typeof value === 'boolean') return this.translate.instant(value ? 'workflow_engine.yes' : 'workflow_engine.no');
-    if (typeof value === 'number') return this.format.number(value);
+    if (typeof value === 'number') return currency === undefined ? this.format.number(value) : this.format.money(value, currency);
     if (typeof value === 'string' && (isIsoDate(value) || isIsoInstant(value))) {
       return this.format.date(value, isIsoDate(value) ? 'date' : 'dateTime');
     }
@@ -296,7 +302,7 @@ export class WorkflowTasksPage {
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
   }
 
-  open(task: WorkflowTask): void {
+  open(task: WorkflowInboxTask): void {
     this.active.set(task);
     this.formData.set({ ...(task.formData ?? {}) });
     this.comment.set('');
@@ -321,13 +327,13 @@ export class WorkflowTasksPage {
   }
 
   /** From the row: a plain decision. */
-  async complete(task: WorkflowTask, outcome: string): Promise<void> {
+  async complete(task: WorkflowInboxTask, outcome: string): Promise<void> {
     const consent = await this.consequences.ask('answer_process_task', { task: task.name, outcome: this.label(task, outcome) });
     if (consent) this.send(task, { outcome }, consent);
   }
 
   /** The chosen answer is a refusal: it asks for a reason and waives the form's required fields. */
-  refusing(task: WorkflowTask): boolean {
+  refusing(task: WorkflowInboxTask): boolean {
     const outcome = this.chosen();
     return !!outcome && (task.commentRequiredFor ?? []).includes(outcome);
   }
@@ -353,7 +359,7 @@ export class WorkflowTasksPage {
   }
 
   /** From the dialog: checks the form and the comment first. */
-  submit(task: WorkflowTask, outcome: string, consent: Consent<'complete_process_task'>): void {
+  submit(task: WorkflowInboxTask, outcome: string, consent: Consent<'complete_process_task'>): void {
     this.chosen.set(outcome);
     this.submitted.set(true);
     if (task.form?.length && Object.keys(fieldProblems(task.form, this.formData(), { relaxRequired: this.refusing(task) })).length) return;
@@ -362,7 +368,7 @@ export class WorkflowTasksPage {
   }
 
   private send(
-    task: WorkflowTask,
+    task: WorkflowInboxTask,
     body: { outcome: string; formData?: Record<string, unknown>; comment?: string },
     consent: Consent<'complete_process_task' | 'answer_process_task'>,
   ): void {
@@ -392,7 +398,7 @@ export class WorkflowTasksPage {
     });
   }
 
-  private item(task: WorkflowTask): InboxItem {
+  private item(task: WorkflowInboxTask): InboxItem {
     const subject = task.subject?.label;
     const parts = [subject, task.definitionName, task.startedByName ? this.translate.instant('workflow_engine.inbox.started_by', { name: task.startedByName }) : null];
     if (this.view() === 'done') {
@@ -408,13 +414,14 @@ export class WorkflowTasksPage {
       id: task.id,
       title: task.name,
       detail: parts.filter(Boolean).join(' · '),
+      amount: task.decisionAmount ? this.format.money(task.decisionAmount.amount, task.decisionAmount.currencyCode) : undefined,
       when: task.dueAt ? this.dueText(task) : undefined,
       overdue: !!task.overdue,
       link: null,
     };
   }
 
-  private dueText(task: WorkflowTask): string {
+  private dueText(task: WorkflowInboxTask): string {
     const due = new Date(task.dueAt as string).getTime();
     const diff = due - Date.now();
     const hours = Math.round(Math.abs(diff) / 3600000);

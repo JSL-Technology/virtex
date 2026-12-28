@@ -1,67 +1,14 @@
 import { daysBetween } from '@virtex/shared/formats';
+import type { AgingBucket, AgingReport, AgingRow } from '@virtex/shared/types';
+
 import { roundAmount, sumAmounts } from '../../common/money';
 
-/**
- * The ageing report, for receivables and payables alike.
- *
- * Both modules built it, each with its own copy of the ladder and of the arithmetic that places an
- * amount in its bucket, and the types lived in the payables service — so receivables imported
- * payables to describe its own report. They live here, once, and the two reports are the same
- * report over different documents.
- */
-
-/** One rung of the ladder: days past due, `to` open-ended on the oldest. */
-export interface AgingBucket {
-  label: string;
-  from: number;
-  to: number | null;
-  amount: number;
-}
-
-export interface AgingRow {
-  partyId: string;
-  partyName: string;
-  current: number;
-  buckets: AgingBucket[];
-  total: number;
-}
+export type { AgingBucket, AgingReport, AgingRow };
 
 /**
- * The ageing ladder, plus the one figure that makes it auditable.
- *
- * ## Why the reconciliation line is here
- *
- * The ageing converted each open document at the rate it was **booked** at, while the control
- * account in the general ledger is restated at the closing rate by the period-end revaluation. So
- * from the first revaluation onwards the two disagreed, by a growing amount, with nothing anywhere
- * that would show it — and reconciling the subledger against its control account is the basic
- * substantiation an auditor asks for.
- *
- * The balance in the books' currency is converted at the rate **as of the reporting date**, which is
- * what the revaluation restates it to, and the report states the control account's own balance
- * beside its own total, so the difference is a number on the page rather than something somebody has
- * to discover.
+ * The arithmetic of the ageing report, for receivables and payables alike: the ladder, and which
+ * rung an amount falls in. The report itself is put together in `aging-on.ts`.
  */
-export interface AgingReport {
-  asOfDate: string;
-  /** The currency every figure below is in: the books'. */
-  currencyCode: string;
-  rows: AgingRow[];
-  totals: { current: number; buckets: AgingBucket[]; total: number };
-  /** The control account's balance in the general ledger, on the same date. */
-  controlAccountBalance: number;
-  /** `total − controlAccountBalance`. Anything but zero is a subledger that needs investigating. */
-  controlAccountDifference: number;
-  /**
-   * False when the report covers only some branches — a branch was asked for, or the reader is
-   * limited to some. The general ledger has no branch dimension, so the control-account tie-out
-   * only means something for the whole company; a partial report must not present the gap between
-   * one store's documents and the company's ledger as a difference to investigate.
-   */
-  coversWholeCompany: boolean;
-  /** Documents whose currency has no rate on file for the reporting date, and are therefore held at the booked rate. */
-  unconvertedDocuments: number;
-}
 
 /** The standard ageing ladder. Days past due, oldest bucket open-ended. */
 export const AGING_BUCKETS: ReadonlyArray<Readonly<Omit<AgingBucket, 'amount'>>> = [
@@ -84,11 +31,19 @@ export function emptyAgingRow(partyId: string, partyName: string): AgingRow {
     current: 0,
     buckets: AGING_BUCKETS.map((bucket) => ({ ...bucket, amount: 0 })),
     total: 0,
+    inFavour: 0,
   };
 }
 
-/** Adds an amount to a row: to `current` while not yet due, otherwise to the rung its age falls in. */
+/**
+ * Adds an amount to a row: to `current` while not yet due, otherwise to the rung its age falls in.
+ * Below zero it is owed the other way, which no day makes overdue.
+ */
 export function addToAgingRow(row: AgingRow, daysOverdue: number, amount: number): void {
+  if (amount < 0) {
+    row.inFavour = roundAmount(row.inFavour - amount);
+    return;
+  }
   if (daysOverdue <= 0) {
     row.current = roundAmount(row.current + amount);
   } else {
@@ -113,6 +68,7 @@ export function agingRowsAndTotals(rows: Iterable<AgingRow>): Pick<AgingReport, 
         amount: sumAmounts(sorted.map((row) => row.buckets[index].amount)),
       })),
       total: sumAmounts(sorted.map((row) => row.total)),
+      inFavour: sumAmounts(sorted.map((row) => row.inFavour)),
     },
   };
 }

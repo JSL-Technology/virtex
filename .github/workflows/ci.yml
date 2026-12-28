@@ -293,6 +293,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:wire-contracts
 
+      # The code does not decide by a text a person writes: an approval showed twelve days as its
+      # amount because the variable was called «totalDias» (audit 2026-12-28, SD-06).
+      - name: npm run verify:decisions-by-text
+        if: ${{ !cancelled() }}
+        run: npm run verify:decisions-by-text
+
       # A query condition with an OR carries its own parentheses. TypeORM joins conditions with AND as
       # they are written, so a bare OR ends every filter above it — the date, the status and the
       # company: the dollar position of a bank account included what was posted after the date asked.

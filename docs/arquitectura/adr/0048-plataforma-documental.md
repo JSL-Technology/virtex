@@ -1,7 +1,7 @@
 # ADR-0048 · Plataforma documental: el archivo, el diseño y el documento emitido son tres cosas, y un solo módulo genera
 
-**Estado:** Propuesta · 2026-12-28. Su parte de correcciones (etapas 1 a 5) aplica decisiones ya aceptadas y está en la cola como Bloque 6
-**Decide:** responsable del producto (cuánto puede personalizar una empresa, y lo comercial, [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md)); dirección técnica (el diseño)
+**Estado:** Aceptada · 2026-12-28, por el [encargo](../../plataforma/plataforma-documental/04-encargo-de-construccion.txt) del responsable del producto. Se construye entera, sin dejar etapas para después
+**Decide:** responsable del producto (cuánto puede personalizar una empresa: los dos editores; y lo comercial, [ADR-0026](0026-delegacion-de-decisiones-tecnicas.md)); dirección técnica (el diseño)
 **Relacionados:** [ADR-0003](0003-monolito-modular.md), [ADR-0005](0005-modelo-de-tenencia.md), [ADR-0007](0007-autorizacion.md), [ADR-0008](0008-ddd-hexagonal-y-propiedad-de-datos.md), [ADR-0009](0009-integracion-interna-y-outbox.md), [ADR-0010](0010-inmutabilidad-financiera.md), [ADR-0012](0012-seguridad-zero-trust.md), [ADR-0016](0016-confiabilidad-y-observabilidad.md), [ADR-0020](0020-aws-proveedor-cloud.md), [ADR-0022](0022-rabbitmq-broker-inicial.md), [ADR-0028](0028-idioma-por-pais.md), [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md), [ADR-0031](0031-un-solo-motor-de-procesos.md), [ADR-0032](0032-virtex-business-network.md), [ADR-0033](0033-virtex-api-platform.md)
 
 ## Contexto
@@ -35,7 +35,10 @@ abre una ruta genérica sin permiso declarable y deja que una regla de la empres
 10. **La conservación tiene principio y fin.** El bloqueo irreversible se usa solo para comprobantes emitidos, en un depósito aparte y con el plazo del mercado **[PC]**. Lo que tiene datos personales se borra cuando vence.
 11. **Los correos entran en el mismo sistema,** salvo los de seguridad, que no se editan. **La caja** comparte las variables y las partes obligatorias, y dibuja su tiquete sin conexión.
 
-Queda fuera de esta decisión, porque es del producto: si la personalización llega a opciones, a HTML o a un editor visual. Las tres caben en este modelo.
+12. **Una empresa personaliza sus documentos con dos editores sobre un solo modelo.** El visual, de arrastrar y soltar, y el avanzado, de HTML y CSS, guardan el mismo árbol de componentes con versiones. Lo que hace uno lo abre el otro, y los
+    dos pasan la misma validación y las mismas partes obligatorias. Lo decidió el responsable del producto el 28-12-2026.
+13. **Firma, sellado de tiempo y conservación entran en el alcance:** firma electrónica y digital, validación de certificados, retención, retención legal (*legal hold*) y disposición. Lo que necesite un proveedor o un certificado se construye
+    contra su protocolo público y se prueba con certificados de prueba propios; no se simula. Lo que falte de fuera se dice por su nombre.
 
 ## Consecuencias
 

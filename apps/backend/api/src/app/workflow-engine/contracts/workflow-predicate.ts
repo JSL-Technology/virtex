@@ -66,9 +66,15 @@ export function evaluatePredicate(
   }
 }
 
-/** Read a dotted path (`invoice.total`) out of a nested object, or undefined. */
+/**
+ * Read a dotted path (`invoice.total`) out of a nested object, or undefined.
+ *
+ * What a form asks for is kept under the whole name its author gave it, dots and all, so that comes
+ * first: a condition on such a variable never held.
+ */
 export function getPath(source: Record<string, unknown>, path: string): unknown {
   if (!path || typeof path !== 'string') return undefined;
+  if (Object.prototype.hasOwnProperty.call(source, path)) return source[path];
   let current: unknown = source;
   for (const segment of path.split('.')) {
     // Never walk into the prototype chain: `constructor.prototype` must not be reachable.

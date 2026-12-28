@@ -97,9 +97,17 @@ describe('the events a process can be started from', () => {
     const { context, actorUserId } = definition!.start(payload);
     expect(Object.keys(context).sort()).toEqual(definition!.fields.map((field) => field.name).sort());
     for (const { name, type } of definition!.fields) {
-      expect([name, typeof context[name]]).toEqual([name, type === 'number' ? 'number' : 'string']);
+      expect([name, typeof context[name]]).toEqual([name, type === 'amount' ? 'number' : 'string']);
     }
     expect(actorUserId).not.toBeNull();
+  });
+
+  /** The approver of a bill was shown no amount, and the one of an invoice in dollars, pesos (SD-06). */
+  it.each(samples)('%s: its money says in which currency it is, and one amount at most is what the document comes to', (_name, definition) => {
+    const { fields } = definition!;
+    const amounts = fields.filter((field) => field.type === 'amount');
+    for (const { name, currencyVariable } of amounts) expect([name, fields.find((field) => field.name === currencyVariable)?.type]).toEqual([name, 'currency']);
+    expect(amounts.filter((field) => field.decisionAmount)).toHaveLength(amounts.length ? 1 : 0);
   });
 
   it.each(samples)('%s: the designer has words for it and for each variable', (name, definition) => {

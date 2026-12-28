@@ -49,7 +49,7 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     // cannot approve it, or it moved on), the requester is told and the run ends for manual review.
     graph: {
       variables: [
-        { name: 'total', label: `${T}.label.amount`, type: 'number', required: true, min: 0 },
+        { name: 'total', label: `${T}.label.amount`, type: 'amount', currencyVariable: 'currencyCode', decisionAmount: true, required: true, min: 0 },
         { name: 'supplierName', label: `${T}.label.supplier`, type: 'string' },
         { name: 'number', label: `${T}.label.document`, type: 'string' },
       ],
@@ -102,7 +102,7 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     trigger: { mode: 'event', event: 'invoice.created' },
     graph: {
       variables: [
-        { name: 'total', label: `${T}.label.amount`, type: 'number', min: 0 },
+        { name: 'total', label: `${T}.label.amount`, type: 'amount', currencyVariable: 'currencyCode', decisionAmount: true, min: 0 },
         { name: 'customerName', label: `${T}.label.customer`, type: 'string' },
         { name: 'invoiceNumber', label: `${T}.label.document`, type: 'string' },
       ],
@@ -134,12 +134,12 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     graph: {
       variables: [
         { name: 'customerName', label: `${T}.label.customer`, type: 'string' },
-        { name: 'creditLimit', label: `${T}.label.credit_limit`, type: 'number', min: 0 },
+        { name: 'creditLimit', label: `${T}.label.credit_limit`, type: 'amount', min: 0 },
       ],
       groups: [],
       nodes: [
         { id: 'start', type: 'start', position: { x: 60, y: 200 } },
-        { id: 'kyc', type: 'task', name: `${T}.label.verify_documents`, position: { x: 300, y: 200 }, config: { outcomes: ['done'], dueInHours: 48, form: [{ name: 'creditLimit', label: `${T}.label.credit_limit`, type: 'number', required: true, min: 0 }] } },
+        { id: 'kyc', type: 'task', name: `${T}.label.verify_documents`, position: { x: 300, y: 200 }, config: { outcomes: ['done'], dueInHours: 48, form: [{ name: 'creditLimit', label: `${T}.label.credit_limit`, type: 'amount', required: true, min: 0 }] } },
         { id: 'wait', type: 'timer', name: `${T}.label.follow_up`, position: { x: 560, y: 200 }, config: { timerMinutes: 60 * 24 * 7 } },
         { id: 'call', type: 'task', name: `${T}.label.welcome_call`, position: { x: 820, y: 200 }, config: { outcomes: ['done'], dueInHours: 24 } },
         { id: 'end', type: 'end', name: `${T}.label.done`, position: { x: 1080, y: 200 } },

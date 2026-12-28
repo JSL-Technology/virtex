@@ -29,6 +29,12 @@ describe('workflow predicates', () => {
     expect(evaluatePredicate({ any: [{ var: 'amount', op: 'lt', value: 1 }, { var: 'flag', op: 'truthy' }] }, context)).toBe(false);
   });
 
+  it('reads a variable by the whole name its author gave it, dots and all', () => {
+    const asked = coerceFields([{ name: 'viaje.costo', type: 'amount' }], { 'viaje.costo': '185000' }).values;
+    expect(evaluatePredicate({ var: 'viaje.costo', op: 'gte', value: 50000 }, asked)).toBe(true);
+    expect(getPath({ viaje: { costo: 3 } }, 'viaje.costo')).toBe(3);
+  });
+
   it('never walks into the prototype chain', () => {
     expect(getPath({}, 'constructor.prototype')).toBeUndefined();
     expect(getPath({ a: {} }, 'a.__proto__')).toBeUndefined();
@@ -59,6 +65,12 @@ describe('workflow context', () => {
       { field: 'kind', code: 'option' },
       { field: 'note', code: 'required' },
     ]);
+  });
+
+  it('keeps an amount as the number it is and a currency as its code', () => {
+    const money = [{ name: 'costo', type: 'amount', min: 0 }, { name: 'moneda', type: 'currency' }] as const;
+    expect(coerceFields(money, { costo: '3200,50', moneda: ' usd ' })).toEqual({ values: { costo: 3200.5, moneda: 'USD' }, problems: [] });
+    expect(coerceFields(money, { costo: -1, moneda: '$$$' }).problems).toEqual([{ field: 'costo', code: 'min' }, { field: 'moneda', code: 'type' }]);
   });
 
   it('interpolates paths and nothing else', () => {

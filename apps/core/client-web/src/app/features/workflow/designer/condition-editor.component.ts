@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { isDecimalText } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey, WORKFLOW_PREDICATE_OPS, WorkflowPredicateOp, isUnaryOp } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_PREDICATE_OPS, WorkflowPredicateOp, WorkflowVariableType, isUnaryOp, isWorkflowNumeric } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ListPlus } from 'lucide-angular';
 import { WorkflowPredicate } from '../data/workflow.service';
 
@@ -10,7 +10,7 @@ import { WorkflowPredicate } from '../data/workflow.service';
 export interface ConditionVariable {
   name: string;
   label: string;
-  type: string;
+  type: WorkflowVariableType;
 }
 
 interface Leaf {
@@ -34,6 +34,7 @@ interface Group {
 const MAX_DEPTH = 3;
 const NUMERIC_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'nin', 'exists', 'not_exists'];
 const TEXT_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'contains', 'not_contains', 'starts_with', 'ends_with', 'in', 'nin', 'exists', 'not_exists'];
+const CODE_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'in', 'nin', 'exists', 'not_exists'];
 const BOOL_OPS: WorkflowPredicateOp[] = ['truthy', 'falsy', 'exists', 'not_exists'];
 const DATE_OPS: WorkflowPredicateOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'exists', 'not_exists'];
 
@@ -223,7 +224,10 @@ export class ConditionEditorComponent {
   opsFor(leaf: Leaf): readonly WorkflowPredicateOp[] {
     switch (this.typeOf().get(leaf.var)) {
       case 'number':
+      case 'amount':
         return NUMERIC_OPS;
+      case 'currency':
+        return CODE_OPS;
       case 'boolean':
         return BOOL_OPS;
       case 'date':
@@ -241,7 +245,7 @@ export class ConditionEditorComponent {
   inputType(leaf: Leaf): 'number' | 'date' | 'text' | 'boolean' {
     if (this.isList(leaf.op)) return 'text';
     const type = this.typeOf().get(leaf.var);
-    if (type === 'number') return 'number';
+    if (isWorkflowNumeric(type)) return 'number';
     if (type === 'date') return 'date';
     if (type === 'boolean') return 'boolean';
     return 'text';
@@ -328,7 +332,7 @@ function toItem(predicate: WorkflowPredicate, depth: number): Leaf | Group {
   };
 }
 
-function fromGroup(group: Group, types: Map<string, string>): WorkflowPredicate | undefined {
+function fromGroup(group: Group, types: ReadonlyMap<string, WorkflowVariableType>): WorkflowPredicate | undefined {
   const items = group.items
     .map((item) => (item.kind === 'leaf' ? fromLeaf(item, types) : fromGroup(item, types)))
     .filter((item): item is WorkflowPredicate => !!item);
@@ -337,17 +341,18 @@ function fromGroup(group: Group, types: Map<string, string>): WorkflowPredicate 
   return group.negate ? { not: combined } : combined;
 }
 
-function fromLeaf(leaf: Leaf, types: Map<string, string>): WorkflowPredicate | undefined {
+function fromLeaf(leaf: Leaf, types: ReadonlyMap<string, WorkflowVariableType>): WorkflowPredicate | undefined {
   const name = leaf.var.trim();
   if (!name) return undefined;
   if (isUnaryOp(leaf.op)) return { var: name, op: leaf.op };
   const type = types.get(name);
   const coerce = (raw: string): unknown => {
     const text = raw.trim();
-    if (type === 'number' || (!type && isDecimalText(text))) {
+    if (isWorkflowNumeric(type) || (!type && isDecimalText(text))) {
       const n = Number(text.replace(',', '.'));
       return Number.isFinite(n) ? n : text;
     }
+    if (type === 'currency') return text.toUpperCase();
     if (type === 'boolean' || (!type && (text === 'true' || text === 'false'))) return text === 'true';
     return text;
   };

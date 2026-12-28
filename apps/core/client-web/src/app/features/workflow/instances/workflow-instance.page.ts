@@ -265,7 +265,7 @@ export class WorkflowInstancePage {
         facts.push({ key, label: this.translate.instant(composeKey('workflow_engine.fact', key)), value: this.engineValue(key, value), group: 'system' });
         continue;
       }
-      facts.push({ key, label: labels.get(key) ?? eventFieldLabel(this.translate, key), value: this.formatValue(value), group: 'data' });
+      facts.push({ key, label: labels.get(key) ?? eventFieldLabel(this.translate, key), value: this.dataValue(key, value), group: 'data' });
     }
     const compare = this.format.comparator();
     return facts.sort((a, b) => order[a.group] - order[b.group] || compare(a.label, b.label));
@@ -441,6 +441,12 @@ export class WorkflowInstancePage {
       default:
         return this.formatValue(value);
     }
+  }
+
+  /** The process's own data: money in its currency, the rest by what it is. */
+  private dataValue(name: string, value: unknown): string {
+    const amounts = this.detail()?.amounts ?? {};
+    return name in amounts && typeof value === 'number' ? this.format.money(value, amounts[name]) : this.formatValue(value);
   }
 
   /** A value as the reader writes it: numbers and instants in their locale, people by name, objects as «label: value». */

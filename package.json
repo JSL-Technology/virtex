@@ -113,6 +113,7 @@
     "verify:permission-matcher": "node tools/verify/permission-matcher.mjs",
     "verify:single-source": "node tools/verify/single-source.mjs",
     "verify:wire-contracts": "node tools/verify/wire-contracts.mjs",
+    "verify:decisions-by-text": "node tools/verify/decisions-by-text.mjs",
     "verify:security": "npm run verify:tenant-scope && npm run verify:env-gating && npm run verify:role-assignment && npm run verify:permission-matcher && npm run verify:single-source && npm run verify:session-revocation && npm run verify:identity-writes && npm run verify:subscription-writes && npm run verify:step-up-coverage && npm run verify:body-dto && npm run verify:desktop-policy && npm run verify:supply-chain-policy",
     "verify:session-revocation": "node tools/verify/session-revocation.mjs",
     "verify:step-up-coverage": "node tools/verify/step-up-coverage.mjs",

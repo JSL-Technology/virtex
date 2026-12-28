@@ -1,11 +1,11 @@
 import { TranslateModule, VxDatePipe } from '@virtex/shared/ui-i18n';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { composeKey, WORKFLOW_CONNECTION_STYLES, WorkflowConnectionStyle, isWorkflowEventName } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_CONNECTION_STYLES, WorkflowConnectionStyle, isWorkflowEventName, WorkflowVariable } from '@virtex/shared/types';
 import { LucideAngularModule, Workflow } from 'lucide-angular';
 import { VxBadgeComponent } from '../../../../shared/components/badge/badge.component';
 import { definitionStatusKey, definitionStatusTone, eventFieldLabel, eventLabel } from '../../data/workflow-labels';
-import { WorkflowDefinition, WorkflowPredicate, WorkflowVariable } from '../../data/workflow.service';
+import { WorkflowDefinition, WorkflowPredicate } from '../../data/workflow.service';
 import { ConditionEditorComponent } from '../condition-editor.component';
 import { DesignerCatalogs } from '../designer-catalogs';
 import { DesignerStore } from '../designer-store';
@@ -112,7 +112,7 @@ const CUSTOM = '__custom';
     <section class="insp-section">
       <h4 class="insp-section__title">{{ 'workflow_engine.variables.title' | translate }}</h4>
       <p class="insp-hint">{{ 'workflow_engine.variables.hint' | translate }}</p>
-      <app-workflow-variables-editor [value]="doc.variables" [readonly]="readonly()" idPrefix="process-var"
+      <app-workflow-variables-editor [value]="doc.variables" [readonly]="readonly()" idPrefix="process-var" [currencies]="catalogs.currencies()" decides
         (valueChange)="setVariables($event.value, $event.coalesce)" />
     </section>
 

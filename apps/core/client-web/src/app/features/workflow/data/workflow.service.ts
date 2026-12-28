@@ -3,8 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
 import {
   Consent,
+  WorkflowAmounts,
   WorkflowConnectionStyle,
+  WorkflowDecisionAmount,
   WorkflowDefinitionStatusValue,
+  WorkflowFact,
   WorkflowInstanceScope,
   WorkflowInstanceStatusValue,
   WorkflowIssueSeverity,
@@ -16,7 +19,7 @@ import {
   WorkflowTaskStatusValue,
   WorkflowTaskView,
   WorkflowTokenState,
-  WorkflowVariableType,
+  WorkflowVariable,
   WorkflowWaitKind,
   WorkflowTaskNodeType,
 } from '@virtex/shared/types';
@@ -30,19 +33,6 @@ export interface PredicateLeaf {
   value?: unknown;
 }
 export type WorkflowPredicate = { all: WorkflowPredicate[] } | { any: WorkflowPredicate[] } | { not: WorkflowPredicate } | PredicateLeaf;
-
-
-export interface WorkflowVariable {
-  name: string;
-  label?: string;
-  type: WorkflowVariableType;
-  required?: boolean;
-  options?: string[];
-  description?: string;
-  /** For `number`: the accepted range. */
-  min?: number;
-  max?: number;
-}
 
 export interface WorkflowNodeConfig {
   assigneeRoleId?: string;
@@ -225,16 +215,23 @@ export interface WorkflowTask {
   completedByUserId: string | null;
   completedAt: string | null;
   createdAt: string;
-  // Inbox decorations.
-  subject?: WorkflowSubject | null;
-  definitionName?: string | null;
-  definitionVersion?: number | null;
-  instanceStatus?: WorkflowInstanceStatusValue | null;
-  startedByName?: string | null;
-  assigneeName?: string | null;
-  completedByName?: string | null;
-  facts?: Array<{ name: string; label: string | null; type: string; value: unknown }>;
-  overdue?: boolean;
+}
+
+/** A task as the inbox hands it over: with the run it belongs to, and what is being decided. */
+export interface WorkflowInboxTask extends WorkflowTask {
+  subject: WorkflowSubject | null;
+  definitionName: string | null;
+  definitionVersion: number | null;
+  instanceStatus: WorkflowInstanceStatusValue | null;
+  startedByName: string | null;
+  assigneeName: string | null;
+  completedByName: string | null;
+  /** What is decided, in money, when the process or its document says so. */
+  decisionAmount: WorkflowDecisionAmount | null;
+  facts: WorkflowFact[];
+  /** Which of that data, and of what the step asks for, is money, and in which currency. */
+  amounts: WorkflowAmounts;
+  overdue: boolean;
 }
 
 export interface WorkflowTransition {
@@ -255,6 +252,8 @@ export interface WorkflowInstanceDetail {
   definition: WorkflowDefinition | null;
   people: Record<string, string>;
   roles: Record<string, string>;
+  /** Which of its data is money, and in which currency. */
+  amounts: WorkflowAmounts;
   children: Array<{ id: string; status: WorkflowInstanceStatusValue; createdAt: string; definitionName: string | null }>;
 }
 
@@ -466,12 +465,12 @@ export class WorkflowService {
   }
 
   // Tasks
-  myTasks(view: WorkflowTaskView = 'open'): Observable<WorkflowTask[]> {
-    return this.http.get<WorkflowTask[]>(`${this.apiUrl}/tasks`, { ...this.options, params: new HttpParams().set('view', view) });
+  myTasks(view: WorkflowTaskView = 'open'): Observable<WorkflowInboxTask[]> {
+    return this.http.get<WorkflowInboxTask[]>(`${this.apiUrl}/tasks`, { ...this.options, params: new HttpParams().set('view', view) });
   }
 
-  getTask(id: string): Observable<WorkflowTask> {
-    return this.http.get<WorkflowTask>(`${this.apiUrl}/tasks/${id}`, this.options);
+  getTask(id: string): Observable<WorkflowInboxTask> {
+    return this.http.get<WorkflowInboxTask>(`${this.apiUrl}/tasks/${id}`, this.options);
   }
 
   completeTask(id: string, body: { outcome: string; formData?: Record<string, unknown>; comment?: string }, consent: Consent<'complete_process_task' | 'answer_process_task'>): Observable<WorkflowInstance> {

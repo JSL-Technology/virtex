@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, input, output } from '@angular/core';
 import { slugOf } from '@virtex/shared/formats';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
-import { composeKey, WORKFLOW_VARIABLE_TYPES, WorkflowVariableType, isWorkflowVariableName } from '@virtex/shared/types';
+import { composeKey, WORKFLOW_VARIABLE_TYPES, WorkflowVariable, WorkflowVariableType, isWorkflowNumeric, isWorkflowVariableName } from '@virtex/shared/types';
 import { LucideAngularModule, Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-angular';
-import { WorkflowVariable } from '../../data/workflow.service';
 
 /**
  * Edits a list of typed fields — a process's declared variables or a task's form.
@@ -73,7 +72,28 @@ import { WorkflowVariable } from '../../data/workflow.service';
               </label>
             </div>
           </div>
-          @if (variable.type === 'number') {
+          @if (variable.type === 'amount') {
+            <div class="insp-field">
+              <label [attr.for]="idFor(i, 'currency')">{{ 'workflow_engine.variables.currency' | translate }}</label>
+              <select [id]="idFor(i, 'currency')" [disabled]="readonly()" (change)="patch(i, { currencyVariable: $any($event.target).value || undefined })">
+                <option value="" [selected]="!variable.currencyVariable">{{ 'workflow_engine.variables.company_currency' | translate }}</option>
+                @for (currency of currenciesFor(variable); track currency.name) {
+                  <option [value]="currency.name" [selected]="currency.name === variable.currencyVariable">{{ currency.label }}</option>
+                }
+              </select>
+            </div>
+            @if (decides()) {
+              <div class="insp-field">
+                <label class="insp-check">
+                  <input type="checkbox" [checked]="!!variable.decisionAmount" [disabled]="readonly()" [attr.aria-describedby]="idFor(i, 'decision')"
+                    (change)="setDecision(i, $any($event.target).checked)" />
+                  {{ 'workflow_engine.variables.decision_amount' | translate }}
+                </label>
+                <p class="insp-hint" [id]="idFor(i, 'decision')">{{ 'workflow_engine.variables.decision_amount_hint' | translate }}</p>
+              </div>
+            }
+          }
+          @if (isNumeric(variable.type)) {
             <div class="insp-row">
               <div class="insp-field">
                 <label [attr.for]="idFor(i, 'min')">{{ 'workflow_engine.variables.min' | translate }}</label>
@@ -115,9 +135,14 @@ export class VariablesEditorComponent {
   readonly idPrefix = input('var');
   readonly addKey = input('workflow_engine.variables.add');
   readonly emptyKey = input('workflow_engine.variables.empty');
+  /** What an amount can take its currency from: the process's own data and what its event brings. */
+  readonly currencies = input<ReadonlyArray<{ name: string; label: string }>>([]);
+  /** The list is the process's own data, one of which can be the amount its approvals are about. */
+  readonly decides = input(false, { transform: booleanAttribute });
   readonly valueChange = output<{ value: WorkflowVariable[]; coalesce?: string }>();
 
   protected readonly types = WORKFLOW_VARIABLE_TYPES;
+  protected readonly isNumeric = isWorkflowNumeric;
   protected readonly PlusIcon = Plus;
   protected readonly TrashIcon = Trash2;
   protected readonly UpIcon = ChevronUp;
@@ -159,6 +184,7 @@ export class VariablesEditorComponent {
    */
   setLabel(index: number, label: string): void {
     const current = this.value()[index];
+    // text-decision-allow: «dato3» is the name `add()` gives, which nobody has chosen yet
     const derivedBefore = /^dato\d+$/.test(current.name) || current.name === technicalName(current.label ?? '');
     const patch: Partial<WorkflowVariable> = { label };
     if (derivedBefore) {
@@ -183,19 +209,38 @@ export class VariablesEditorComponent {
   }
 
   patch(index: number, patch: Partial<WorkflowVariable>, coalesce?: string): void {
+    const { name } = this.value()[index];
+    // An amount goes on taking its currency from the same place when that place changes name.
+    const followed = (variable: WorkflowVariable) =>
+      patch.name && name && variable.currencyVariable === name ? { ...variable, currencyVariable: patch.name } : variable;
     this.emit(
-      this.value().map((variable, i) => (i === index ? stripEmpty({ ...variable, ...patch }) : variable)),
+      this.value().map((variable, i) => (i === index ? stripEmpty({ ...variable, ...patch }) : followed(variable))),
       coalesce ? `${index}:${coalesce}` : undefined,
     );
   }
 
   setType(index: number, type: WorkflowVariableType): void {
+    const offered = this.currencies().filter(({ name }) => name !== this.value()[index].name);
     this.patch(index, {
       type,
       options: type === 'select' ? this.value()[index].options ?? [] : undefined,
-      min: type === 'number' ? this.value()[index].min : undefined,
-      max: type === 'number' ? this.value()[index].max : undefined,
+      min: this.value()[index].min,
+      max: this.value()[index].max,
+      // The only currency the process speaks of is the one this amount is in, unless the author says otherwise.
+      currencyVariable: offered.length === 1 ? offered[0].name : undefined,
     });
+  }
+
+  /** What this amount can be in; one that is no longer there stays in sight, by its name, until it is corrected. */
+  currenciesFor(variable: WorkflowVariable): ReadonlyArray<{ name: string; label: string }> {
+    const offered = this.currencies().filter(({ name }) => name !== variable.name);
+    const chosen = variable.currencyVariable;
+    return !chosen || offered.some(({ name }) => name === chosen) ? offered : [...offered, { name: chosen, label: chosen }];
+  }
+
+  /** One amount is what is approved: marking it takes the mark from the other. */
+  setDecision(index: number, checked: boolean): void {
+    this.emit(this.value().map((variable, i) => stripEmpty({ ...variable, decisionAmount: checked && i === index })));
   }
 
   toNumber(raw: string): number | undefined {
@@ -225,7 +270,9 @@ function stripEmpty(variable: WorkflowVariable): WorkflowVariable {
   if (!out.label) delete out.label;
   if (!out.required) delete out.required;
   if (out.type !== 'select') delete out.options;
-  if (out.min === undefined || out.type !== 'number') delete out.min;
-  if (out.max === undefined || out.type !== 'number') delete out.max;
+  if (out.min === undefined || !isWorkflowNumeric(out.type)) delete out.min;
+  if (out.max === undefined || !isWorkflowNumeric(out.type)) delete out.max;
+  if (!out.currencyVariable || out.type !== 'amount') delete out.currencyVariable;
+  if (!out.decisionAmount || out.type !== 'amount') delete out.decisionAmount;
   return out;
 }

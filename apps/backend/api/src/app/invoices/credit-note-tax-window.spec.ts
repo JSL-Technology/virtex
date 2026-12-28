@@ -80,7 +80,7 @@ describe('credit note: the tax-refund window of the market', () => {
       findOne: async (entity: unknown) => (entity === FiscalSubmission ? null : { organizationId: 'org-1', baseCurrency: 'DOP' }),
       // What settles the invoice (`restateInvoiceBalance`): nothing collected, and the notes issued
       // here. No program of the company listens for its events (`publishIntegrationEvent`).
-      query: async (sql: string) => (sql.includes('customer_payment_lines') ? [{ collected: '0', credited: String(credited) }] : []),
+      query: async (sql: string) => (sql.includes('customer_payment_lines') ? [{ money: '0', notes: String(credited) }] : []),
       create: (_entity: unknown, values: object) => ({ ...values }),
       save: async (value: unknown) => {
         saved.push(value);

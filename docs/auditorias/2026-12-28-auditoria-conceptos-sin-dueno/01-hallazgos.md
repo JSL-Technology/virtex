@@ -15,8 +15,8 @@ Las siete preguntas (P-1 a P-7) están en el [README](README.md#la-pregunta). Lo
 | [SD-03](#sd-03) | Alta | Ocho permisos que se conceden y no hacen nada | Bloque 5 |
 | [SD-04](#sd-04) | Alta | Cambios delicados que no dejan rastro | Bloque 5 |
 | [SD-05](#sd-05) | Alta | Un documento emitido cambia cuando cambian los datos de la empresa | Bloque 6 |
-| [SD-06](#sd-06) | Alta | El importe que ve quien aprueba se elige por cómo se llama la variable | Antes del Bloque 6 |
-| [SD-07](#sd-07) | Alta | La antigüedad «a una fecha» suma los saldos de hoy | Etapa 6 |
+| [SD-06](#sd-06) | Alta | El importe que ve quien aprueba se elige por cómo se llama la variable | ✔ [Corregido](04-registro-de-correcciones.md) |
+| [SD-07](#sd-07) | Alta | La antigüedad «a una fecha» suma los saldos de hoy | ✔ [Corregido](04-registro-de-correcciones.md) |
 | [SD-08](#sd-08) | Media | Las condiciones de pago del cliente no se imprimen, y el código dice que sí | Etapa 6 (FU-18) |
 | [SD-09](#sd-09) | Media | El límite de crédito y el estado del cliente no gobiernan nada | Etapa 6 (FU-43) |
 | [SD-10](#sd-10) | Media | Tres datos de nómina y personal que se piden y no se usan | Etapa 6 |

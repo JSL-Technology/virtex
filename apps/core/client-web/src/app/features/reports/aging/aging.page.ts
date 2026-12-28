@@ -72,6 +72,10 @@ export class AgingPage {
   readonly partyKey =
     this.side === 'payables' ? 'reports.aging.supplier' : 'reports.aging.customer';
 
+  /** What is owed the other way: an invoice paid and then returned, for one. */
+  readonly inFavourKey =
+    this.side === 'payables' ? 'reports.aging.in_favour_of_company' : 'reports.aging.in_favour_of_customer';
+
   /**
    * The bucket labels the server sent, as catalogue keys.
    *
