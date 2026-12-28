@@ -53,7 +53,7 @@ describe('AFIP — WSFEv1', () => {
     // The class the market's numbering decided at issuance: factura A, between two responsables inscriptos.
     fiscalDocumentType: '1',
     lineItems: [
-      { description: 'Mercadería', quantity: 1, price: 100_000, lineSubtotal: 100_000, taxRate: 0.21, taxAmount: 21_000, isService: false },
+      { description: 'Mercadería', quantity: 1, price: 100_000, lineSubtotal: 100_000, taxableBase: 100_000, taxRate: 0.21, taxAmount: 21_000, isService: false },
     ],
   } as unknown as Invoice;
 
@@ -254,6 +254,36 @@ describe('AFIP — WSFEv1', () => {
         }),
       );
       expect(reduced.FeDetReq[0].Iva?.[0].Id).toBe(4);
+    });
+
+    it('declares each rate with its own base and VAT, which AFIP checks against each other', () => {
+      const [line] = invoice.lineItems;
+      const mixed = builder.build(
+        input({
+          invoice: {
+            ...invoice,
+            taxedTotal: 300_000,
+            tax: 42_000,
+            total: 342_000,
+            lineItems: [
+              line,
+              { ...line, description: 'Harina', taxableBase: 150_000, taxRate: 0.105, taxAmount: 15_750 },
+              { ...line, description: 'Pan', taxableBase: 50_000, taxRate: 0.105, taxAmount: 5_250 },
+            ],
+          } as unknown as Invoice,
+        }),
+      ).FeDetReq[0];
+      expect(mixed.Iva).toEqual([
+        { Id: 5, BaseImp: 100_000, Importe: 21_000 },
+        { Id: 4, BaseImp: 200_000, Importe: 21_000 },
+      ]);
+    });
+
+    it('refuses a rate AFIP has no code for, instead of declaring it as 21 %', () => {
+      const at19 = { ...invoice, lineItems: [{ ...invoice.lineItems[0], taxRate: 0.19 }] } as unknown as Invoice;
+      expect(() => builder.build(input({ invoice: at19 }))).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.ar.vat_rate_has_no_afip_code' }),
+      );
     });
 
     it('sends the peso as PES and a foreign currency with its rate', () => {

@@ -60,7 +60,7 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
       applies: market.taxes.withholding.applies,
       partyTaxRegimes: partyTaxRegimesFor(market.code).map(({ code, label, labelKey }) => ({ code, label, labelKey })),
     },
-    taxes: { model: market.taxes.model, nameKey: market.taxes.nameKey, principalName: market.taxes.principalTaxName },
+    taxes: { model: market.taxes.consumption.model, nameKey: market.taxes.nameKey, principalName: market.taxes.principalTaxName },
     paymentMethods: { catalogue: market.payments.catalogue, authority: market.payments.authority },
     payroll: { statutoryParameters: market.payroll.statutoryParameters },
     einvoicing: {

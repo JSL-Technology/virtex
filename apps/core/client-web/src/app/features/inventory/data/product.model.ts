@@ -42,7 +42,8 @@ export interface Product {
   /** `TAXED`, `EXEMPT`, `ZERO_RATED`… as the fiscal regime names it. */
   taxTreatment?: string;
   /** A fraction, not a percentage: 0.18, never 18. */
-  taxRate?: number;
+  /** Null: the general rate in force, whatever it is on the day of the sale. */
+  taxRate?: number | null;
   exciseRate?: number;
   /** A fixed tax of the catalogue charged per unit (FAC-TX-01). */
   exciseTaxId?: string | null;

@@ -239,15 +239,6 @@ export class ProductFormPage implements OnInit {
   imagePreview = signal<string | ArrayBuffer | null>(null);
 
   constructor() {
-    // Preselect the standard rate on a new product once the market's rates are known.
-    effect(() => {
-      const standard = this.taxRates()[0];
-      const control = this.productForm?.get('taxRate');
-      if (standard !== undefined && control && control.value === null && !this.isEditMode()) {
-        control.setValue(standard, { emitEvent: false });
-      }
-    });
-
     effect(() => {
       const idValue = this.id();
       if (idValue) {
@@ -322,9 +313,7 @@ export class ProductFormPage implements OnInit {
     }
 
     this.productForm.get('taxTreatment')?.valueChanges.subscribe((treatment) => {
-      const rate = this.productForm.get('taxRate');
-      if (treatment !== 'TAXED') rate?.setValue(0, { emitEvent: false });
-      else if (!Number(rate?.value)) rate?.setValue(this.taxRates()[0] ?? null, { emitEvent: false });
+      if (treatment !== 'TAXED') this.productForm.get('taxRate')?.setValue(null, { emitEvent: false });
     });
     this.productForm.get('trackingMethod')?.valueChanges.subscribe((method: TrackingMethodValue) => {
       this.trackingValue.set(method);
@@ -359,8 +348,14 @@ export class ProductFormPage implements OnInit {
     });
   }
 
-  /** The rates the tenant's market levies, highest first — the standard rate leads. */
-  readonly taxRates = computed(() => this.invoicingRead.value()?.taxRates ?? []);
+  /** The general rate in force. A product that follows it stores none, so a change of law reaches it. */
+  readonly generalTaxRate = computed(() => this.invoicingRead.value()?.standardTaxRate ?? null);
+  /** The other rates a product can bear, and its own while it keeps one no longer in force. */
+  readonly ownTaxRates = computed(() => {
+    const others = (this.invoicingRead.value()?.taxRates ?? []).filter((rate) => rate > 0 && rate !== this.generalTaxRate());
+    const stored = this.productRead.value()?.taxRate;
+    return stored && !others.includes(stored) ? [...others, stored] : others;
+  });
   /** The fixed taxes in force, to charge per unit beside the rate (FAC-TX-01). */
   readonly fixedTaxes = computed(() => this.invoicingRead.value()?.fixedTaxes ?? []);
   private readonly invoicingRead = refreshable(() => this.invoices.context());
@@ -490,7 +485,7 @@ export class ProductFormPage implements OnInit {
         set('unitOfMeasure', s.unitOfMeasure.value, s.unitOfMeasure.confidence);
       }
       set('taxTreatment', s.taxTreatment.value, s.taxTreatment.confidence);
-      if (s.taxTreatment.value === 'TAXED' && s.taxRate > 0 && this.taxRates().includes(s.taxRate)) {
+      if (s.taxTreatment.value === 'TAXED' && this.ownTaxRates().includes(s.taxRate)) {
         set('taxRate', s.taxRate, s.taxTreatment.confidence);
       }
     } finally {

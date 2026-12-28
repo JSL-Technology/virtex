@@ -19,6 +19,11 @@
     "en": "The point of sale AFIP assigned to this establishment is missing.",
     "pt": "Falta o ponto de venda que a AFIP atribuiu ao estabelecimento."
   },
+  "einvoicing.ar.vat_rate_has_no_afip_code": {
+    "es": "La línea «{{line}}» lleva una tasa de IVA del {{rate}}, que AFIP no reconoce. Corrige la tasa de la línea y vuelve a intentarlo.",
+    "en": "The line «{{line}}» carries a VAT rate of {{rate}}, which AFIP does not recognize. Correct the rate of the line and try again.",
+    "pt": "A linha «{{line}}» tem uma alíquota de IVA de {{rate}}, que a AFIP não reconhece. Corrija a alíquota da linha e tente novamente."
+  },
   "einvoicing.archive_empty_period": {
     "es": "No hay comprobantes electrónicos de {{period}} que descargar.",
     "en": "There are no electronic documents for {{period}} to download.",

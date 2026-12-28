@@ -94,6 +94,8 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
     withholdings?: ReturnWithholdingSuffered[];
     accounts?: ReturnAccountRecord[];
     year?: number;
+    /** The general ITBIS in force at the end of the year. */
+    itbis?: number;
   }
   const dataset = (taxId: string, regimenTributario: string, facts: Year = {}): ReturnDataset => {
     const year = facts.year ?? 2026;
@@ -108,6 +110,7 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
       payslips: async () => [],
       employeeEvents: async () => [],
       withholdingsSuffered: async () => facts.withholdings ?? [],
+      generalTaxRate: async () => facts.itbis ?? 0.18,
     } as ReturnDataset;
   };
 
@@ -321,6 +324,13 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
       expect(boxes.get(16)).toBe('108783.55');
       expect(boxes.get(15)).toBe('420000.00');
       expect(boxes.get(17)).toBe('75600.00');
+    });
+
+    it('levies the ITBIS of the year it declares, and prints that rate in its box', async () => {
+      const facts = { purchases: [purchase({ goodsAmount: 10_000_000 })], itbis: 0.2 };
+      const { boxes, file } = await draft(COMPANY, 'RST_COMPRAS', facts, { margenBruto: '7', porcentajeGravadoItbis: '60' });
+      expect(boxes.get(17)).toBe('84000.00');
+      expect(file).toContain('17|ITBIS a pagar (20 % de 15)|');
     });
 
     it('counts the year\'s own purchases once: goods, services apart, imports, and the notes against them', async () => {

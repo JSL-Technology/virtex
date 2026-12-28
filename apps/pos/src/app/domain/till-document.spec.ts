@@ -1,6 +1,7 @@
 import { createHash, createVerify } from 'node:crypto';
 import { createDeviceKeyPair, devicePublicKey, WebCrypto, WebCryptoKeyPair } from '@virtex/shared/offline-signing';
 import { CompanyKey, companyKey, sealedKit, useWebCrypto } from '../../testing/signing-kit';
+import { ECF_OFFLINE_FORMAT } from '@virtex/shared/ecf';
 import { CartLine, Discount, PricedLine, priceLines } from './cart';
 import { DocumentRefused } from './document-refused';
 import { DocumentedSale, openDocumentIssuer } from './till-document';
@@ -100,7 +101,9 @@ describe('the documents a till signs', () => {
   });
 
   it('signs nothing in a format it does not know, nor with a kit made for another device', async () => {
-    expect(await issuer({ format: 'do.ecf.2' })).toBeNull();
+    // One it no longer writes, given before the kit stated the ITBIS, and one of a later version.
+    expect(await issuer({ format: 'do.ecf.1' })).toBeNull();
+    expect(await issuer({ format: `${ECF_OFFLINE_FORMAT}0` })).toBeNull();
     expect(await issuer({ format: 'constructor' })).toBeNull();
     const other = await createDeviceKeyPair(crypto);
     await expect(openDocumentIssuer(crypto, sealedKit(company, publicKey), other.privateKey)).rejects.toThrow();

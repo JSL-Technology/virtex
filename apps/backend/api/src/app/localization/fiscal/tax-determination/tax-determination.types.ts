@@ -9,7 +9,7 @@
  * whether the seller has nexus there, and on whether the item or the buyer is exempt. Brazil is
  * differently but equally sub-national.
  *
- * `COUNTRY_TAX_SCHEMES` marks both `configurationRequired`, and `allowedTaxFractions` returned
+ * Their packs say so (`consumption: BY_JURISDICTION`), and `allowedTaxFractions` used to return
  * null for them — so the rate came off the request with nothing checking it. That is not a missing
  * feature; it is a product sold in the United States charging whatever number reached the API.
  *

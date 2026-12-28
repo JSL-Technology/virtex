@@ -19,8 +19,8 @@ import { FinancialReportingService } from '../../financial-reporting/financial-r
 import { TreasuryService } from '../../treasury/treasury.service';
 import { ExchangeRates } from '../../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../../accounting/fiscal-calendar.service';
-import { taxSchemeFor } from '../../markets';
-import { roundAmount, sumAmounts } from '../../common/money';
+import { generalTaxRateOn } from '../../localization/contracts/statutory-tax-rates.contract';
+import { roundAmount, sumAmounts, toPercent } from '../../common/money';
 import { addDaysIso, addMonthsIso, endOfMonthIso, startOfMonthIso } from '../../common/dates';
 import { SalesFigures } from '../../sales-figures/contracts/sales-figures';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
@@ -344,15 +344,14 @@ export class DatasheetVariablesService {
           where: { id: org },
           select: ['id', 'country'],
         });
-        const scheme = taxSchemeFor(organization?.country);
-        const standard = scheme?.taxes.find((tax) => tax.rate > 0);
-        if (!standard) {
+        const general = await generalTaxRateOn(manager, organization?.country, today);
+        if (general === null) {
           // A country whose base is sub-national (US, BR) has no single national rate to state.
           throw new BadRequestError('datasheets.country_country_has_no_single_national', {
             country: organization?.country ?? '',
           });
         }
-        return standard.rate;
+        return toPercent(general);
       }
       case 'EXCHANGE_RATE': {
         const from = currencyCodeOf(params[0]);

@@ -91,8 +91,12 @@ describe('the DGII regime, as an adapter', () => {
             return null;
         }
       }),
-      // The ITBIS rates in force on the document's own date, which the validator checks against.
-      query: jest.fn(async () => [{ rate: '18.00', in_force: true }, { rate: '16.00', in_force: true }]),
+      // The ITBIS in force on the date the document taxes, as `statutory_tax_rates` keeps it: this
+      // table has a change of law in it, so that a test can tell one date from another.
+      query: jest.fn(async (_sql: string, [, date]: [string, string]) => [
+        { code: 'ITBIS_GENERAL', general: true, rate: date < '2026-01-01' ? '17.00' : '18.00', inForce: true },
+        { code: 'ITBIS_REDUCED', general: false, rate: '16.00', inForce: true },
+      ]),
     }) as unknown as EntityManager;
 
   function build(options: {
@@ -170,6 +174,26 @@ describe('the DGII regime, as an adapter', () => {
     };
     return { adapter, context, calls, builder, signer, transport, validator, schema };
   }
+
+  describe('the ITBIS a comprobante is written with (audit 2026-12-27, FU-09)', () => {
+    const itbisOf = (builder: { build: jest.Mock }) => builder.build.mock.calls[0][0].itbis;
+
+    it('is the one in force on its own date', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build(context);
+      expect(itbisOf(builder as never)).toEqual({ general: 0.18, reduced: 0.16 });
+    });
+
+    it('is that of the sale it corrects, on a note issued after the law changed it', async () => {
+      const { adapter, context, builder } = build();
+      await adapter.build({
+        ...context,
+        invoice: invoice({ type: 'CREDIT_NOTE', fiscalNumber: 'E340000000001' } as unknown as Partial<Invoice>),
+        modifies: { fiscalNumber: 'E320000000009', issuedOn: '2025-12-30', referenceCode: '3', total: 1180, reason: undefined } as never,
+      });
+      expect(itbisOf(builder as never)).toEqual({ general: 0.17, reduced: 0.16 });
+    });
+  });
 
   it('is the DGII regime of the Dominican market', () => {
     const { adapter } = build();

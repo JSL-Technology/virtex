@@ -22,6 +22,8 @@ export {
   roundAmount,
   sumAmounts,
   toCents,
+  toFraction,
+  toPercent,
 } from '@virtex/shared/money';
 
 // ─────────────────────────────────────────────────────────────────────────────

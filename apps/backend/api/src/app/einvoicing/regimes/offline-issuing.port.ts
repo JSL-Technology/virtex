@@ -69,5 +69,8 @@ export interface OfflineIssuingPort {
    * Not whether the authority will take it: the customer has it already, so that is the authority's
    * to say, and the till checked its rules before signing.
    */
-  accept(document: TillSignedDocument): { sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> };
+  accept(
+    manager: EntityManager,
+    document: TillSignedDocument,
+  ): Promise<{ sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> }>;
 }

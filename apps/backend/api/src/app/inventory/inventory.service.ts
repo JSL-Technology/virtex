@@ -5,7 +5,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager, DataSource } from 'typeorm';
 import { ProductKind, StockMovementType, TrackingMethod } from '@virtex/shared/types';
 import { Product } from './entities/product.entity';
-import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { assertAllowedTaxRate, documentTaxRatesOn } from '../taxes/contracts/document-tax-rates.contract';
+import { generalTaxRateOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { GoodsReceiptPort, GoodsReceiptRequest, GoodsReceiptResult, GoodsReturnRequest, ReceivedCostAdjustment } from './contracts/goods-receipt.contract';
 import { CreateProductDto, ProductUnitConversionDto } from './dto/create-product.dto';
 import { ProductUnitConversion } from './entities/product-unit-conversion.entity';
@@ -205,10 +208,6 @@ export class InventoryService implements GoodsReceiptPort {
   }
 
   /**
-   * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
-   * the catalogue belongs to configuration, and inventory only checks the row it points at.
-   */
-  /**
    * The product's fiscal codes, trimmed, and checked against its market's excise rules where the
    * market declares any (audit 2026-12-12, N-03): a Dominican product that names an ISC code states
    * the degrees, volumes and retail price the DGII recomputes it from, names the specific amount in
@@ -240,6 +239,29 @@ export class InventoryService implements GoodsReceiptPort {
     return codes;
   }
 
+  /**
+   * The rate a product keeps as its own: none when it is not taxed, when nothing was stated, and when
+   * what was stated is the country's general rate, which the product then follows (audit 2026-12-27,
+   * FU-09). Any other has to be one the company may charge today.
+   */
+  private async ownTaxRate(
+    manager: EntityManager,
+    organizationId: string,
+    treatment: string,
+    stated: number | null | undefined,
+  ): Promise<number | null> {
+    if (treatment !== 'TAXED' || !stated) return null;
+    const country = await companyCountryOf(manager, organizationId);
+    const today = await organizationToday(manager, organizationId);
+    if (stated === (await generalTaxRateOn(manager, country, today))) return null;
+    assertAllowedTaxRate(stated, await documentTaxRatesOn(manager, organizationId, country, today));
+    return stated;
+  }
+
+  /**
+   * The tax a product charges per unit is a FIXED tax of the same company (FAC-TX-01). Read by SQL:
+   * the catalogue belongs to configuration, and inventory only checks the row it points at.
+   */
   private async assertFixedTax(manager: EntityManager, organizationId: string, taxId: string | null | undefined): Promise<void> {
     if (!taxId) return;
     const [tax] = await manager.query(`SELECT "name", "type" FROM "taxes" WHERE "id" = $1 AND "organization_id" = $2`, [taxId, organizationId]);
@@ -260,15 +282,8 @@ export class InventoryService implements GoodsReceiptPort {
   ): Promise<Product> {
     await this.categories.assertUsable(createProductDto.categoryId, organizationId);
     return this.dataSource.transaction(async (manager) => {
-      // A taxed item states its rate. When the form leaves it out, the tenant's standard rate is
-      // written — not 0, which the till and the invoice would otherwise read as "taxed at zero".
       const treatment = createProductDto.taxTreatment ?? 'TAXED';
-      const taxRate =
-        treatment === 'TAXED'
-          ? createProductDto.taxRate && createProductDto.taxRate > 0
-            ? createProductDto.taxRate
-            : await standardSalesTaxRate(manager, organizationId)
-          : 0;
+      const taxRate = await this.ownTaxRate(manager, organizationId, treatment, createProductDto.taxRate);
       await this.assertFixedTax(manager, organizationId, createProductDto.exciseTaxId);
       const fiscalCodes = await this.checkedFiscalCodes(manager, organizationId, createProductDto.fiscalCodes, createProductDto);
       const { stock: openingStock = 0, warehouseId, imageIds = [], unitConversions, openingLots, ...fields } = createProductDto;
@@ -434,7 +449,14 @@ export class InventoryService implements GoodsReceiptPort {
       if (changes.kind === ProductKind.SERVICE && product.kind !== ProductKind.SERVICE && Number(product.stock) !== 0) {
         throw new BadRequestError('inventory.service_holds_no_stock', { name: product.name });
       }
-      if (changes.taxTreatment && changes.taxTreatment !== 'TAXED') changes.taxRate = 0;
+      if (changes.taxTreatment !== undefined || changes.taxRate !== undefined) {
+        const stated = changes.taxRate === undefined ? product.taxRate : changes.taxRate;
+        const treatment = changes.taxTreatment ?? product.taxTreatment;
+        // A rate that was already the product's is not asked for again: it may have been repealed
+        // since, and correcting its description is not the moment to refuse it.
+        changes.taxRate =
+          treatment === 'TAXED' && stated === product.taxRate ? stated : await this.ownTaxRate(manager, organizationId, treatment, stated);
+      }
       if (changes.exciseTaxId !== undefined) await this.assertFixedTax(manager, organizationId, changes.exciseTaxId);
       if (changes.attributes !== undefined) changes.attributes = normaliseAttributes(changes.attributes);
       if (

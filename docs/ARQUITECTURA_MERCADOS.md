@@ -58,7 +58,7 @@ Cada mercado tiene exactamente estos archivos, aunque alguno solo declare «no a
 | `index.ts` | La `MarketDefinition`: une los archivos siguientes. Es lo único que importa el catálogo. | — |
 | `profile.ts` | Nombre, moneda, locale, zona horaria, prefijo telefónico, autoridad, idioma de los libros, formatos, modelo de dirección y divisiones, ejemplos | DOP · `es-DO` · DGII |
 | `identity.ts` | Documentos de identidad (fiscales y personales), sus validadores, datos fiscales del contribuyente que exige la autoridad, consulta al padrón | RNC/cédula · RFC/CURP + régimen fiscal · EIN/SSN |
-| `taxes.ts` | Modelo de impuestos (tasas nacionales o por jurisdicción), impuestos iniciales, retenciones, cargo por servicio | ITBIS 18 % · IVA 16 % · sales tax por estado |
+| `taxes.ts` | De dónde salen las tasas del consumo (`statutory_tax_rates`, con su vigencia, o por jurisdicción), retenciones, cargo por servicio | ITBIS · IVA · sales tax por estado |
 | `documents.ts` | Tipos de documento de venta, política de numeración, notas de crédito y débito, motivos de ajuste canónicos → código de la autoridad, política de anulación, catálogos de motivos | B01/E31… · I/E · numeración interna |
 | `purchases.ts` | Documento recibido del proveedor (qué es, cómo se valida) y atributos fiscales de la compra (esquema) | NCF + 606 · UUID CFDI + DIOT · número de factura |
 | `payments.ts` | Formas de pago: quién es dueño del catálogo y con cuáles empieza la empresa | 606 «Forma de pago» · `c_FormaPago` · ACH/Wire |

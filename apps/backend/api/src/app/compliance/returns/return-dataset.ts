@@ -27,6 +27,7 @@ import { LEDGER_STATUS_VALUES } from '../../contracts/accounting/ledger-statuses
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
+import { generalTaxRateOn } from '../../localization/contracts/statutory-tax-rates.contract';
 import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
@@ -99,7 +100,14 @@ export class ReturnDatasetFactory {
       payslips: once(() => this.payslips(scope, period)),
       employeeEvents: once(() => this.employeeEvents(scope, period)),
       withholdingsSuffered: once(() => this.withholdingsSuffered(scope, period)),
+      generalTaxRate: once(() => this.generalTaxRate(filer.country, period.to)),
     };
+  }
+
+  private async generalTaxRate(countryCode: string, date: string): Promise<number> {
+    const rate = await generalTaxRateOn(this.dataSource.manager, countryCode, date);
+    if (rate === null) throw new BadRequestError('invoices.no_tax_rate_in_force_on_date', { countryCode, date });
+    return rate;
   }
 
   // ── What the company issued ────────────────────────────────────────────────

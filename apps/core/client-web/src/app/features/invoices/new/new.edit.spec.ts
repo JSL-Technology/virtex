@@ -33,6 +33,7 @@ const context: InvoicingContext = {
   countryCode: 'DO',
   baseCurrency: 'DOP',
   taxRates: [0.18, 0.16, 0],
+  standardTaxRate: 0.18,
   taxRequiresConfiguration: false,
   fiscalDocumentTypes: [{ code: 'E31', labelKey: 'fiscal.do.e31', requiresBuyerTaxId: true }],
   serviceChargeRate: 0.1,
@@ -78,6 +79,7 @@ describe('NewInvoicePage, editing a draft', () => {
       context: jest.fn(() => contextAnswer),
       getInvoiceById: jest.fn(() => (loaded instanceof Error ? throwError(() => loaded) : of(loaded))),
       preview: jest.fn(() => of({ subtotal: 0, discountTotal: 0, taxedTotal: 0, exemptTotal: 0, goodsTotal: 0, servicesTotal: 0, tax: 0, excise: 0, serviceCharge: 0, taxWithheld: 0, incomeTaxWithheld: 0, total: 0, netReceivable: 0, lines: [] })),
+      taxRates: jest.fn(() => of({ taxRates: [0.18, 0.16, 0], standardTaxRate: 0.18 })),
       createInvoice: jest.fn(),
       updateDraft: jest.fn(() => of({ ...draft })),
       previewIssue: jest.fn(() => of({ canExecute: true, preconditions: [], effects: [] })),
@@ -118,6 +120,18 @@ describe('NewInvoicePage, editing a draft', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
+
+  it('offers the rates of the date of the draft, and leaves its lines at the one they were saved with', async () => {
+    await build();
+    jest.useFakeTimers();
+    invoices['taxRates'].mockReturnValue(of({ taxRates: [0.17, 0], standardTaxRate: 0.17 }));
+    contextAnswer.next(context);
+    jest.advanceTimersByTime(300);
+    jest.useRealTimers();
+    expect(invoices['taxRates']).toHaveBeenCalledWith('2026-09-01');
+    expect(component.taxRates()).toEqual([0.17, 0]);
+    expect(component.lineItems.at(0).get('taxRate')?.value).toBe(0.18);
+  });
 
   it('fills the form with what the draft states, after the context defaults and not under them', async () => {
     await build();

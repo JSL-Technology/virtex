@@ -4,15 +4,13 @@ import { needsConfiguration, notApplicable } from '../kit/coverage';
 
 /** United States: how a sale is taxed. Rates are starting points the tenant's accountant confirms. */
 export const taxes: MarketTaxes = {
-  model: 'BY_JURISDICTION',
   nameKey: 'localization.country_pack.tax_name.sales_tax',
   principalTaxName: 'Sales Tax',
-  scheme: {
-    configurationRequired: true,
+  consumption: {
+    model: 'BY_JURISDICTION',
     noRegistrationMeansNoTax: true,
     configurationNote:
       'El impuesto sobre las ventas en Estados Unidos lo fijan el estado, el condado y la ciudad de destino; no existe una tasa federal. Configura las jurisdicciones donde tienes nexo antes de facturar. Puerto Rico no es una jurisdicción estatal más: su IVU es un régimen propio que se declara ante Hacienda de Puerto Rico (SURI), con su propia tasa estatal y municipal.',
-    taxes: [],
   },
   withholding: {
     applies: false,

@@ -1,11 +1,12 @@
 import { dateFromDayFirst, daysBetween } from '@virtex/shared/formats';
-import { roundAmount, toCents } from '@virtex/shared/money';
+import { roundAmount, toCents, toPercent } from '@virtex/shared/money';
 import {
   EcfBuildContext,
   EcfBuildError,
   EcfDeclaredAmounts,
   EcfFormaPago,
   EcfImpuestoAdicional,
+  EcfItbisRates,
   EcfItemInput,
   EcfItemReferencia,
   EcfModifica,
@@ -21,7 +22,7 @@ import { XmlCharacterError, serializeXml, xmlText } from './xml';
  */
 const LINE_ITBIS_TOLERANCE_CENTS = 1;
 
-/** ITBIS bucket of a line: 1 = 18 %, 2 = 16 %, 3 = 0 % with right to deduct, 4 = exento. */
+/** ITBIS bucket of a line: 1 = the general rate, 2 = the reduced one, 3 = 0 % with right to deduct, 4 = exento. */
 type Indicador = 1 | 2 | 3 | 4;
 
 /** A line with every amount the document will quote, in pesos and, when foreign, in its currency. */
@@ -62,8 +63,6 @@ interface Totals {
   } | null;
 }
 
-const ITBIS_RATE: Record<1 | 2 | 3, number> = { 1: 0.18, 2: 0.16, 3: 0 };
-const ITBIS_PERCENT: Record<1 | 2 | 3, number> = { 1: 18, 2: 16, 3: 0 };
 const PROPINA_LEGAL = '001';
 
 /**
@@ -236,7 +235,7 @@ export class EcfBuilder {
     const dop = (amount: number): number => this.round(amount * rate);
 
     const lines = ctx.items.map((item, index): PricedLine => {
-      const indicador = this.indicadorOf(item, tipo, index + 1);
+      const indicador = this.indicadorOf(ctx, item, tipo, index + 1);
 
       // The schema allows two decimals in the quantity and four in the price. A quantity with more
       // (0.375 kg) is sent rounded, and the price is restated so quantity × price still gives the
@@ -251,7 +250,7 @@ export class EcfBuilder {
         .filter((tax) => tax.monto > 0)
         .map((tax) => ({ ...tax, montoDop: dop(tax.monto) }));
 
-      const itbis = this.lineItbis(item, indicador, monto, impuestos, index + 1);
+      const itbis = this.lineItbis(item, this.rateOf(ctx, indicador), monto, impuestos, index + 1);
 
       return {
         input: item,
@@ -283,12 +282,11 @@ export class EcfBuilder {
    */
   private lineItbis(
     item: EcfItemInput,
-    indicador: Indicador,
+    rate: number,
     monto: number,
     impuestos: ReadonlyArray<EcfImpuestoAdicional>,
     line: number,
   ): number {
-    const rate = indicador === 1 || indicador === 2 ? ITBIS_RATE[indicador] : 0;
     const iscInBase = this.round(impuestos.filter((tax) => isInItbisBase(tax.tipo)).reduce((s, tax) => s + tax.monto, 0));
     const expected = this.round((monto + iscInBase) * rate);
     if (item.itbisMonto === undefined || item.itbisMonto === null) return expected;
@@ -306,15 +304,18 @@ export class EcfBuilder {
     return recorded;
   }
 
-  /** 1 = gravado 18 %, 2 = gravado 16 %, 3 = gravado 0 % (tasa cero), 4 = exento. */
-  private indicadorOf(item: EcfItemInput, tipo: EcfType, line: number): Indicador {
-    const own: Indicador = this.approx(item.itbisTasa, ITBIS_RATE[1])
-      ? 1
-      : this.approx(item.itbisTasa, ITBIS_RATE[2])
-        ? 2
-        : item.exento
-          ? 4
-          : 3;
+  /** The ITBIS a group charges, as a fraction. */
+  private rateOf(ctx: EcfBuildContext, indicador: Indicador): number {
+    if (indicador === 1) return ctx.itbis.general;
+    return indicador === 2 ? (ctx.itbis.reduced ?? 0) : 0;
+  }
+
+  /** 1 = the general rate, 2 = the reduced one, 3 = gravado 0 % (tasa cero), 4 = exento. */
+  private indicadorOf(ctx: EcfBuildContext, item: EcfItemInput, tipo: EcfType, line: number): Indicador {
+    const own = this.groupOf(ctx.itbis, item);
+    if (!own) {
+      throw new EcfBuildError('IndicadorFacturacion', 'einvoicing.do.item_tax_rate_not_in_force', { line, rate: item.itbisTasa });
+    }
     const forced = FORCED_INDICADOR[tipo];
     if (!forced || forced === own) return own;
     // A line with ITBIS on a document type that cannot carry it is a contradiction to resolve at the
@@ -326,6 +327,13 @@ export class EcfBuilder {
       });
     }
     return forced;
+  }
+
+  /** Null when the line's rate is none of those the ITBIS had that day. */
+  private groupOf(itbis: EcfItbisRates, item: EcfItemInput): Indicador | null {
+    if (this.approx(item.itbisTasa, 0)) return item.exento ? 4 : 3;
+    if (this.approx(item.itbisTasa, itbis.general)) return 1;
+    return itbis.reduced !== null && this.approx(item.itbisTasa, itbis.reduced) ? 2 : null;
   }
 
   /**
@@ -353,9 +361,7 @@ export class EcfBuilder {
 
     const itbisTotal = this.round(ctx.itbisRetenido ?? 0);
     if (!ownItbis && itbisTotal > 0) {
-      const weights = lines.map((line) =>
-        line.indicador === 1 || line.indicador === 2 ? line.monto * ITBIS_RATE[line.indicador] : 0,
-      );
+      const weights = lines.map((line) => line.monto * this.rateOf(ctx, line.indicador));
       const shares = this.apportion(itbisTotal, weights.some((w) => w > 0) ? weights : lines.map((l) => l.monto));
       lines.forEach((line, index) => (line.itbisRetenido = shares[index]));
     }
@@ -398,8 +404,8 @@ export class EcfBuilder {
       base[ind] = this.round(base[ind] - amountDop);
       foreignBase[ind] = this.round(foreignBase[ind] - amount);
       if (ind === 1 || ind === 2) {
-        itbis[ind] = this.round(itbis[ind] - this.round(amountDop * ITBIS_RATE[ind]));
-        foreignItbis[ind] = this.round(foreignItbis[ind] - this.round(amount * ITBIS_RATE[ind]));
+        itbis[ind] = this.round(itbis[ind] - this.round(amountDop * this.rateOf(ctx, ind)));
+        foreignItbis[ind] = this.round(foreignItbis[ind] - this.round(amount * this.rateOf(ctx, ind)));
       }
     }
     const gravadoTotal = this.round(base[1] + base[2] + base[3]);
@@ -569,9 +575,9 @@ export class EcfBuilder {
     if (t.base[2] > 0) totales['MontoGravadoI2'] = this.money(t.base[2]);
     if (t.base[3] > 0) totales['MontoGravadoI3'] = this.money(t.base[3]);
     if (t.base[4] > 0) totales['MontoExento'] = this.money(t.base[4]);
-    if (t.base[1] > 0) totales['ITBIS1'] = ITBIS_PERCENT[1];
-    if (t.base[2] > 0) totales['ITBIS2'] = ITBIS_PERCENT[2];
-    if (t.base[3] > 0) totales['ITBIS3'] = ITBIS_PERCENT[3];
+    if (t.base[1] > 0) totales['ITBIS1'] = toPercent(this.rateOf(ctx, 1));
+    if (t.base[2] > 0) totales['ITBIS2'] = toPercent(this.rateOf(ctx, 2));
+    if (t.base[3] > 0) totales['ITBIS3'] = 0;
     if (t.gravadoTotal > 0) {
       totales['TotalITBIS'] = this.money(t.totalItbis);
       if (t.base[1] > 0) totales['TotalITBIS1'] = this.money(t.itbis[1]);

@@ -110,6 +110,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       tipoECF: '31',
       eNCF,
       fechaVencimientoSecuencia: '31-12-2027',
+      itbis: { general: 0.18, reduced: 0.16 },
       tipoIngresos: '01',
       tipoPago: '1',
       formasPago: [{ forma: '01', monto: 1180 }],
@@ -227,6 +228,7 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
         fechaEmision: '09-11-2026', fechaHoraFirma: '09-11-2026 10:15:00', emisor: { rnc: SUPPLIER, razonSocial: 'P', direccion: 'D' },
         comprador: { rnc: RECEPTOR, razonSocial: 'R' },
         items: [{ nombre: 'X', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1, itbisTasa: 0.18 }],
+        itbis: { general: 0.18, reduced: 0.16 },
       })
       .replace('<TipoIngresos>01</TipoIngresos>', '<TipoIngresos>99</TipoIngresos>');
     const ack = await service.receiveEcf(RECEPTOR, signer.sign(unsigned, supplierKey, 'ECF'));

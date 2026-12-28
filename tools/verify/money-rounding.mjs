@@ -193,16 +193,6 @@ const SANCTIONED = [
     why: 'Days elapsed, to one decimal.',
   },
   {
-    file: join('apps', 'core', 'client-web', 'src', 'app', 'shared', 'directives', 'percent-input.directive.ts'),
-    contains: 'Math.round(fraction * 100 * 1e6)',
-    why: 'A rate shown as the percentage it was typed as.',
-  },
-  {
-    file: join('apps', 'core', 'client-web', 'src', 'app', 'shared', 'directives', 'percent-input.directive.ts'),
-    contains: 'Math.round((percent / 100) * 1e8)',
-    why: 'A percentage typed back into a rate.',
-  },
-  {
     file: join('libs', 'shared', 'ui-i18n', 'src', 'lib', 'format.service.ts'),
     contains: 'deltaMs / 1000',
     why: 'Seconds, for a relative time («hace 5 segundos»).',

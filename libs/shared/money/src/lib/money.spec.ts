@@ -1,4 +1,4 @@
-import { roundAmount, roundTyped, sumAmounts, toCents } from './money';
+import { roundAmount, roundTyped, sumAmounts, toCents, toFraction, toPercent } from './money';
 
 describe('money arithmetic shared by the server and its clients', () => {
   it('rounds a tax that ends in half a cent the way the authority does, at every price', () => {
@@ -23,5 +23,18 @@ describe('money arithmetic shared by the server and its clients', () => {
     expect(roundTyped('1.005')).toBe(1.01);
     expect(roundTyped(0.1234567, 6)).toBe(0.123457);
     expect(roundTyped(1e20)).toBe(1e20);
+  });
+
+  it('turns a percentage into the fraction it is written as, and back', () => {
+    const wrong: number[] = [];
+    // Every percentage with two decimals: 2,760 of them come out of `/ 100` as another number.
+    for (let hundredths = 1; hundredths <= 10_000; hundredths++) {
+      const percent = Number((hundredths / 100).toFixed(2));
+      if (toFraction(percent) !== Number((hundredths / 10_000).toFixed(4)) || toPercent(toFraction(percent)) !== percent) wrong.push(percent);
+    }
+    expect(wrong).toEqual([]);
+    expect(toFraction(0.35)).toBe(0.0035);
+    expect(toPercent(0.07)).toBe(7);
+    expect(toFraction(8.8755)).toBe(0.088755);
   });
 });

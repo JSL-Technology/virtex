@@ -1,3 +1,4 @@
+import { DOMINICAN_TAX_ROWS } from '../localization/contracts/statutory-tax-rates.testing';
 import { EntityManager } from 'typeorm';
 import { PosSaleStatus } from '@virtex/shared/types';
 import { DgiiRegimeAdapter } from '../einvoicing/regimes/do/dgii.adapter';
@@ -80,11 +81,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [
-        { rate: '18.00', in_force: true },
-        { rate: '16.00', in_force: true },
-        { rate: '0.00', in_force: true },
-      ]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never,
@@ -135,11 +132,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [
-        { rate: '18.00', in_force: true },
-        { rate: '16.00', in_force: true },
-        { rate: '0.00', in_force: true },
-      ]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never,
@@ -198,7 +191,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [{ rate: '18.00', in_force: true }, { rate: '16.00', in_force: true }, { rate: '0.00', in_force: true }]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = new DgiiRegimeAdapter(
       {} as never, {} as never, new EcfXmlBuilderService(), new EcfValidatorService(),
@@ -243,11 +236,7 @@ describe('a till sale as its e-CF', () => {
         if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
         return null;
       }),
-      query: jest.fn(async () => [
-        { rate: '18.00', in_force: true },
-        { rate: '16.00', in_force: true },
-        { rate: '0.00', in_force: true },
-      ]),
+      query: jest.fn(async () => DOMINICAN_TAX_ROWS),
     } as unknown as EntityManager;
     const adapter = () =>
       new DgiiRegimeAdapter(

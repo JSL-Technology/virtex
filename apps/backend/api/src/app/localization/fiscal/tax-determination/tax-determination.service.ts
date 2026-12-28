@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { marketFor } from '../../../markets';
+import { taxedByJurisdiction, untaxedWhereNotRegistered } from '../../../markets';
 import {
   TAX_DETERMINATION_PROVIDERS,
   TaxDetermination,
@@ -45,8 +45,7 @@ export class TaxDeterminationService {
    * to come from somewhere that knows the address.
    */
   requiresDetermination(countryCode: string | null | undefined): boolean {
-    if (!countryCode) return false;
-    return marketFor(countryCode).taxes.model === 'BY_JURISDICTION';
+    return taxedByJurisdiction(countryCode);
   }
 
   async determine(request: TaxDeterminationRequest): Promise<TaxDetermination> {
@@ -69,7 +68,7 @@ export class TaxDeterminationService {
     // answered NO_NEXUS — so a Brazilian tenant invoiced at 0 % with no warning (audit 2026-11-07,
     // LOC-01), where ICMS, ISS and PIS/COFINS are always due. Anywhere the scheme does not say
     // otherwise, an unconfigured jurisdiction is something to fix before issuing, not a zero.
-    if (determination.outcome === 'NO_NEXUS' && marketFor(country).taxes.scheme.noRegistrationMeansNoTax !== true) {
+    if (determination.outcome === 'NO_NEXUS' && !untaxedWhereNotRegistered(country)) {
       determination = {
         ...determination,
         outcome: 'NOT_DETERMINABLE',

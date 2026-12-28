@@ -44,6 +44,7 @@ describe('NewInvoicePage', () => {
   let priceLists: { resolvePrices: jest.Mock };
   let fixture: ComponentFixture<NewInvoicePage>;
   let invoicesService: {
+    taxRates: jest.Mock;
     context: jest.Mock;
     createInvoice: jest.Mock;
     getInvoiceById: jest.Mock;
@@ -75,6 +76,7 @@ describe('NewInvoicePage', () => {
     countryCode: 'DO',
     baseCurrency: 'DOP',
     taxRates: [0.18, 0.16, 0],
+    standardTaxRate: 0.18,
     taxRequiresConfiguration: false,
     // The server describes each type it will accept, rather than sending bare codes the client
     // has to know the vocabulary for. It used to send `['E31', 'E32', 'E46']` and the page looked
@@ -94,6 +96,7 @@ describe('NewInvoicePage', () => {
   async function build(ctx: InvoicingContext = context()): Promise<void> {
     invoicesService = {
       context: jest.fn().mockReturnValue(of(ctx)),
+      taxRates: jest.fn().mockReturnValue(of({ taxRates: ctx.taxRates, standardTaxRate: ctx.standardTaxRate })),
       createInvoice: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1' })),
       previewIssue: jest.fn().mockReturnValue(of({ canExecute: true, preconditions: [], effects: [] })),
       issue: jest.fn().mockReturnValue(of({ id: 'inv-1', invoiceNumber: 'FAC-1', fiscalNumber: 'E310000000001' })),
@@ -235,6 +238,34 @@ describe('NewInvoicePage', () => {
     await build(context({ countryCode: 'MX', baseCurrency: 'MXN', taxRates: [0.16, 0.08, 0] }));
     expect(component.taxRates()).toEqual([0.16, 0.08, 0]);
     expect(component.invoiceForm.get('currencyCode')?.value).toBe('MXN');
+  });
+
+  describe('the rates of the date of the invoice (audit 2026-12-27, FU-09)', () => {
+    const rateOf = (index: number) => component.lineItems.at(index).get('taxRate')!;
+
+    it("starts a line at the country's general rate, not at the highest it levies", async () => {
+      await build(context({ countryCode: 'AR', baseCurrency: 'ARS', taxRates: [0.27, 0.21, 0.105, 0], standardTaxRate: 0.21 }));
+      expect(rateOf(0).value).toBe(0.21);
+      component.addLineItem();
+      expect(rateOf(1).value).toBe(0.21);
+    });
+
+    it('asks for those of another day, and moves the lines at the general rate to the one of that day', fakeAsync(() => {
+      invoicesService.taxRates.mockReturnValue(of({ taxRates: [0.12, 0], standardTaxRate: 0.12 }));
+      component.addLineItem();
+      rateOf(1).setValue(0.16);
+      component.invoiceForm.get('issueDate')!.setValue('2024-03-15');
+      tick(300);
+      expect(invoicesService.taxRates).toHaveBeenCalledWith('2024-03-15');
+      expect(component.taxRates()).toEqual([0.12, 0]);
+      expect([rateOf(0).value, rateOf(1).value]).toEqual([0.12, 0.16]);
+
+      component.invoiceForm.get('issueDate')!.setValue('2026-10-10');
+      expect(component.taxRates()).toEqual([0.18, 0.16, 0]);
+      expect([rateOf(0).value, rateOf(1).value]).toEqual([0.18, 0.16]);
+      tick(300);
+      expect(invoicesService.taxRates).toHaveBeenCalledTimes(1);
+    }));
   });
 
   it('offers the fiscal document types the market allows', () => {

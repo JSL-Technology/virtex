@@ -6,7 +6,7 @@ import {
   knownMarket,
   marketCodes,
   principalTaxName,
-  taxSchemeFor,
+  taxedByJurisdiction,
   validateTaxId,
 } from '../../markets';
 import { STATUTORY_PLAN_REQUIRED, buildCountryCoaTemplate } from './coa-builder';
@@ -22,8 +22,8 @@ import { AccountNature, AccountType } from '../../chart-of-accounts/enums/accoun
  * tenant was created, told it was ready, and had no way to issue a compliant document.
  *
  * So the tests below are not about any single country. They are closure properties over the whole
- * list: every country offered must have an algorithm, a tax scheme, and a usable ledger, and it
- * must be impossible to add one without all three.
+ * list: every country offered must have an algorithm and a usable ledger, and it must be
+ * impossible to add one without both. Its tax rates are `statutory-tax-rates.spec.ts`'.
  */
 describe('Fiscal coverage', () => {
   const codes = [...marketCodes()];
@@ -57,27 +57,6 @@ describe('Fiscal coverage', () => {
       expect(validateTaxId(code, example)).toBe(true);
     });
 
-    it('has a tax scheme', () => {
-      const scheme = taxSchemeFor(code);
-      expect(scheme).toBeDefined();
-      // Either it seeds taxes, or it says explicitly why it cannot. Never silently neither.
-      if (scheme!.taxes.length === 0) {
-        expect(scheme!.configurationRequired).toBe(true);
-        expect(scheme!.configurationNote?.length).toBeGreaterThan(20);
-      }
-    });
-
-    it('seeds only tax computations the taxes.type enum accepts', () => {
-      // The bug this replaces: the seed wrote `type: 'VAT'` into a Postgres enum whose only values
-      // are 'Porcentaje' and 'Fijo', so applying the fiscal package raised
-      // `invalid input value for enum taxes_type_enum: "VAT"` and rolled back the registration.
-      // The market states HOW a tax is computed, in the two ways the column can hold; the taxes
-      // module maps it onto the enum. A regime («VAT») is never a computation.
-      for (const tax of taxSchemeFor(code)!.taxes) {
-        expect(['PERCENTAGE', 'FIXED']).toContain(tax.computation);
-      }
-    });
-
     it('builds a chart of accounts that can actually be posted to', () => {
       const accounts = flatten(buildCountryCoaTemplate(code));
       const postable = accounts.filter((a) => a.isPostable);
@@ -103,8 +82,7 @@ describe('Fiscal coverage', () => {
     });
 
     it('names the tax accounts after the tax the country actually levies', () => {
-      const scheme = taxSchemeFor(code)!;
-      if (scheme.configurationRequired) return; // US and BR have no single national rate.
+      if (taxedByJurisdiction(code)) return; // US and BR have no single national rate.
 
       const tax = principalTaxName(code);
       const names = flatten(buildCountryCoaTemplate(code)).map((a) => a.name);
@@ -150,7 +128,6 @@ describe('Fiscal coverage', () => {
     // Orphans in either direction mean the lists have drifted apart, which is precisely how a
     // country ends up offered but unprovisioned.
     expect(Object.keys(TAX_ID_VALIDATORS).sort()).toEqual([...codes].sort());
-    expect(allMarkets().filter((market) => taxSchemeFor(market.code)).map((market) => market.code).sort()).toEqual([...codes].sort());
     for (const code of Object.keys(STATUTORY_PLAN_REQUIRED)) {
       expect(codes).toContain(code);
     }
@@ -187,7 +164,6 @@ describe('Fiscal coverage', () => {
   describe('countries the product does not sell to', () => {
     it.each(['FR', 'DE', 'JP', 'ZZ', ''])('refuses %p at every layer', (code) => {
       expect(knownMarket(code)).toBeNull();
-      expect(taxSchemeFor(code)).toBeUndefined();
       expect(validateTaxId(code, '12345678901')).toBe(false);
     });
   });

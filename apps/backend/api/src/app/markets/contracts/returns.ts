@@ -406,6 +406,11 @@ export interface ReturnDataset {
   employeeEvents(): Promise<readonly ReturnEmployeeEventRecord[]>;
   /** What customers withheld from the company on receipts dated in the period, in date order. */
   withholdingsSuffered(): Promise<readonly ReturnWithholdingSuffered[]>;
+  /**
+   * The country's general consumption-tax rate in force the day the period closes, as a fraction. A
+   * form that charges it asks for it here; a rate written in its generator would outlive the law.
+   */
+  generalTaxRate(): Promise<number>;
 }
 
 /** Something an authority asks for beyond the period. */

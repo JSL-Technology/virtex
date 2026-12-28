@@ -152,6 +152,22 @@ export function percentageOf(base: number, percent: number, scale = 2): number {
   return fromCents(toSafeNumber(roundToScale(product, scale)), scale);
 }
 
+/** The decimals a rate written as a fraction keeps: a percentage with up to six of its own. */
+const FRACTION_SCALE = 8;
+
+/**
+ * 18 → 0.18: a rate as a person writes it, into the fraction the product keeps. `0.35 / 100` is
+ * 0.0034999999999999996, and a rate compared or shown before a column rounds it is then another one.
+ */
+export function toFraction(percent: number): number {
+  return percentageOf(1, percent, FRACTION_SCALE);
+}
+
+/** 0.18 → 18, without the 7.000000000000001 of `0.07 * 100`. */
+export function toPercent(fraction: number): number {
+  return multiplyAmount(fraction, 100, FRACTION_SCALE - 2);
+}
+
 /**
  * Back to a unit amount with exactly `scale` decimals.
  *

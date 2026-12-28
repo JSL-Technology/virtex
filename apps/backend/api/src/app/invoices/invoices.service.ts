@@ -17,6 +17,8 @@ import {
   TaxTreatment,
   EmissionKind,
   UnreceivedCause,
+  type CountryTaxModel,
+  type SalesTaxRates,
 } from '@virtex/shared/types';
 import { DocumentLot, normaliseDocumentLots } from '../inventory/contracts/stock-lots.contract';
 import { Injectable, Logger } from '@nestjs/common';
@@ -24,7 +26,7 @@ import { likeTerm } from '../common/database/search-term';
 import { announce } from '../common/events/domain-event';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
 import { invoiceFact, noteFact } from './events/invoice-facts';
-import { standardSalesTaxRate } from '../inventory/contracts/sellable-product.contract';
+import { effectiveProductTaxRate } from '../inventory/contracts/sellable-product.contract';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -52,6 +54,9 @@ import {
   documentFiscalFieldsFor,
   resolveDocumentFiscalAttributes,
   type FiscalFieldSpec,
+  companyStatesItsTaxRates,
+  taxedByJurisdiction,
+  untaxedWhereNotRegistered,
 } from '../markets';
 import {
   assertGratuitousDocumentType,
@@ -82,7 +87,7 @@ import { PriceResolver, type ResolvedPrice } from '../price-lists/price-resolver
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { FiscalContingencyService } from '../einvoicing/services/fiscal-contingency.service';
 import { ComputedDocument, ComputedLine, computeDocument, ExciseComponentInput, TaxableLineInput } from './sales-tax.engine';
-import { statutoryTaxRatesOn } from '../localization/contracts/statutory-tax-rates.contract';
+import { allowedTaxFractions, documentTaxRatesOn, standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
 import { convertToCurrency, roundAmount, roundToCurrency, toMinorUnits } from '../common/money';
 import { WithholdingResolverService } from './services/withholding-resolver.service';
 import { TenantBookkeepingProvisioner } from '../accounting/provisioning/tenant-bookkeeping.provisioner';
@@ -93,6 +98,7 @@ import { FiscalDocumentTypeOption, FiscalNumberAssignment } from './interfaces/f
 import { certificatePolicyFor } from '../einvoicing/contracts/certificate-policy';
 import { statedPayment } from '../treasury/contracts/payment-method.contract';
 import { restateInvoiceBalance } from './contracts/invoice-balance.contract';
+import { companyCountryOf } from '../organizations/contracts/company.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /** One type the invoice form may offer, with what stands in its way (see `issuableTypes`). */
@@ -204,13 +210,12 @@ export const INVOICE_LIST_SORT: Readonly<Record<string, string>> = {
   status: 'invoice.status',
 };
 
-/** What the invoicing screen needs to present a correct form for this tenant's market. */
-export interface InvoicingContext {
+/** What the invoicing screen needs to present a correct form for this tenant's market; its rates are today's. */
+export interface InvoicingContext extends SalesTaxRates {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
   baseCurrency: string | null;
-  taxRates: number[];
   /**
    * The fixed taxes of the tenant's catalogue in force today (FAC-TX-01), with their amount per
    * unit in the books' currency: what a product can carry beside its rate.
@@ -233,7 +238,7 @@ export interface InvoicingContext {
    * the rate is determined from the buyer's address and the jurisdictions the company registered —
    * the form shows the rate the server determined instead of asking for one.
    */
-  taxModel: 'NATIONAL_RATES' | 'BY_JURISDICTION';
+  taxModel: CountryTaxModel;
   /**
    * The jurisdictions the company collects in, in a `BY_JURISDICTION` market: state and combined
    * rate, so the form can say «sales tax by destination — 2 states registered» or send the person
@@ -861,47 +866,16 @@ export class InvoicesService {
   }
 
   /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * The catalogue is seeded from the market's taxes at provisioning and editable afterwards,
-   * and until now nothing in the calculation path read it: a tenant that added a reduced rate for
-   * a specific good, or absorbed a rate decreed between releases, had it refused as a rate its
-   * country does not levy. Two sources of truth for one fact, and the maintained one was dead.
+   * The rates an invoice dated `date` may carry: the national ones in force that day and the company's
+   * own. The form asks again when its date moves, since an invoice of the month before a change of rate
+   * is refused with today's.
    */
-  private async tenantTaxRates(
-    organizationId: string,
-    manager: EntityManager,
-    onDate?: string,
-  ): Promise<number[]> {
-    const taxes = await manager.getRepository(Tax).find({
-      where: { organizationId },
-      select: { id: true, rate: true, type: true, effectiveFrom: true, effectiveTo: true },
-    });
-    return taxes
-      // A fixed-amount tax is not a rate (audit 2026-11-07, FAC-TX-01): «Fijo 50» used to admit a
-      // 50 % ITBIS on any line.
-      .filter((tax) => (tax.type ?? TaxType.PERCENTAGE) === TaxType.PERCENTAGE)
-      // Only what is in force on the document's date (LOC-06).
-      .filter((tax) => !onDate || ((!tax.effectiveFrom || tax.effectiveFrom <= onDate) && (!tax.effectiveTo || tax.effectiveTo >= onDate)))
-      .map((tax) => Number(tax.rate) / 100)
-      .filter((rate) => Number.isFinite(rate) && rate >= 0 && rate <= 1);
-  }
-
-  /**
-   * Everything a document's tax validation needs for its date (audit 2026-11-07, SP-03): the
-   * national rates in force on it, from `statutory_tax_rates`, and the tenant's own rates in force
-   * on it. Never today's rates for yesterday's document.
-   */
-  private async taxRatesOn(
-    organizationId: string,
-    countryCode: string | null,
-    date: string,
-    manager: EntityManager,
-  ): Promise<{ tenantTaxRates: number[]; statutoryTaxRates: number[] | null; taxDate: string }> {
+  async salesTaxRates(organizationId: string, date: string): Promise<SalesTaxRates> {
+    const { manager } = this.dataSource;
+    const country = await companyCountryOf(manager, organizationId);
     return {
-      tenantTaxRates: await this.tenantTaxRates(organizationId, manager, date),
-      statutoryTaxRates: await statutoryTaxRatesOn(manager, countryCode, date),
-      taxDate: date,
+      taxRates: allowedTaxFractions(await documentTaxRatesOn(manager, organizationId, country, date)) ?? [],
+      standardTaxRate: (await standardSalesTaxRate(manager, organizationId, date)) || null,
     };
   }
 
@@ -954,7 +928,7 @@ export class InvoicesService {
     // costs are kept per stock unit and scale by it (INV-14).
     const lineUnits = await this.lineUnits(dto, organizationId);
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager, lineUnits);
-    const standardRate = await standardSalesTaxRate(manager, organizationId);
+    const standardRate = await standardSalesTaxRate(manager, organizationId, toIsoDate(dto.issueDate));
     const determined = await this.determinedTaxRate(
       organizationId,
       organization?.country ?? null,
@@ -976,6 +950,7 @@ export class InvoicesService {
         electronic,
         exchangeRate,
         specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        generalTaxRate: standardRate,
         date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
@@ -1000,9 +975,8 @@ export class InvoicesService {
     );
 
     const computed = computeDocument({
-      countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await documentTaxRatesOn(manager, organizationId, organization?.country ?? null, toIsoDate(dto.issueDate))),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -1074,7 +1048,7 @@ export class InvoicesService {
     // costs are kept per stock unit and scale by it (INV-14).
     const lineUnits = await this.lineUnits(dto, organizationId);
     const listPrices = await this.listPrices(dto, organizationId, customer.id, currencyCode, manager, lineUnits);
-    const standardRate = await standardSalesTaxRate(manager, organizationId);
+    const standardRate = await standardSalesTaxRate(manager, organizationId, toIsoDate(dto.issueDate));
     const determined = await this.determinedTaxRate(
       organizationId,
       organization?.country ?? null,
@@ -1098,6 +1072,7 @@ export class InvoicesService {
         electronic,
         exchangeRate,
         specificRate: () => fixedTaxPerUnit.inBooks(lineDto.productId),
+        generalTaxRate: standardRate,
         date: toIsoDate(dto.issueDate),
       });
       resolved.push(line);
@@ -1132,9 +1107,8 @@ export class InvoicesService {
     );
 
     const computed = computeDocument({
-      countryCode: organization?.country ?? null,
       currencyCode,
-      ...(await this.taxRatesOn(organizationId, organization?.country ?? null, toIsoDate(dto.issueDate), manager)),
+      ...(await documentTaxRatesOn(manager, organizationId, organization?.country ?? null, toIsoDate(dto.issueDate))),
       lines: taxInputs,
       documentDiscountRate: dto.documentDiscountRate,
       serviceChargeRate: dto.serviceChargeRate,
@@ -1378,7 +1352,7 @@ export class InvoicesService {
     line: ResolvedLine,
     index: number,
     excise: MarketExcise | undefined,
-    context: { electronic: boolean; exchangeRate: number; specificRate: () => number | null; date: string },
+    context: { electronic: boolean; exchangeRate: number; specificRate: () => number | null; generalTaxRate: number; date: string },
   ): void {
     if (!excise) return;
     const attributes = line.fiscalCodes ?? {};
@@ -1400,6 +1374,7 @@ export class InvoicesService {
       // The tenant's fixed tax is read (and held to its validity) only for a date the market's
       // official catalogue of specific amounts does not cover (audit 2026-12-13, R-07).
       specificRate: this.officialCatalogueCovers(excise, context.date) ? null : context.specificRate(),
+      generalTaxRate: context.generalTaxRate,
       date: context.date,
       exchangeRate: context.exchangeRate > 0 ? context.exchangeRate : 1,
       line: index + 1,
@@ -1527,14 +1502,11 @@ export class InvoicesService {
 
     const isService = dto.isService ?? product?.kind === ProductKind.SERVICE;
     const treatment = dto.taxTreatment ?? this.treatmentOf(product);
-    // Same rule as the till (`effectiveProductTaxRate`): a taxed product with no rate of its own
-    // is taxed at the tenant's standard rate, never at zero.
-    const productRate = Number(product?.taxRate ?? 0);
     const taxRate =
       treatment === TaxTreatment.TAXED
         ? (determinedRate ??
           dto.taxRate ??
-          (productRate > 0 ? productRate : (standardRate ?? 0)))
+          effectiveProductTaxRate({ taxTreatment: treatment, taxRate: product?.taxRate ?? null }, standardRate ?? 0))
         : 0;
 
     return {
@@ -1894,12 +1866,11 @@ export class InvoicesService {
       // `IndicadorNotaCredito` (from the two dates) is 1. Audit 2026-12-10.
       const refundsTax = creditNoteRefundsTax(creditCountry ?? null, toIsoDate(original.issueDate), today);
       const computed = computeDocument({
-        countryCode: creditCountry,
         currencyCode: original.currencyCode,
         // A credit note re-prices lines of a document that was already accepted, so the rates it
         // carries are the ones in force on THE ORIGINAL's date (SP-03): crediting a March 2024
         // Ecuadorian invoice after the April change still credits 12 %, not 15 %.
-        ...(await this.taxRatesOn(organizationId, creditCountry ?? null, toIsoDate(original.issueDate), manager)),
+        ...(await documentTaxRatesOn(manager, organizationId, creditCountry ?? null, toIsoDate(original.issueDate))),
         lines: selections.map((s) => ({
           quantity: s.quantity,
           unitPrice: s.line.price,
@@ -2140,7 +2111,7 @@ export class InvoicesService {
 
       const today = await this.fiscalToday(organizationId, manager);
       const taxDate = dto.reason === 'PRICE_INCREASE' ? toIsoDate(original.issueDate) : today;
-      const standardRate = await standardSalesTaxRate(manager, organizationId);
+      const standardRate = await standardSalesTaxRate(manager, organizationId, taxDate);
       const lines = dto.lines.map((line) => ({
         description: line.description.trim(),
         quantity: line.quantity,
@@ -2158,9 +2129,8 @@ export class InvoicesService {
         { documentDate: today },
       );
       const computed = computeDocument({
-        countryCode: country,
         currencyCode: original.currencyCode,
-        ...(await this.taxRatesOn(organizationId, country, taxDate, manager)),
+        ...(await documentTaxRatesOn(manager, organizationId, country, taxDate)),
         lines: lines.map((line) => ({
           quantity: line.quantity,
           unitPrice: line.unitPrice,
@@ -2890,15 +2860,7 @@ export class InvoicesService {
       companyAnswer: companyAnswers[field.key] ?? null,
     }));
     const market = marketFor(countryCode);
-    // The rates a new document may carry are the ones in force today in the tenant's time zone.
-    const ratesToday = await this.taxRatesOn(organizationId, countryCode, await this.fiscalToday(organizationId), this.dataSource.manager);
-    const tenantRates = [...new Set(ratesToday.tenantTaxRates)].sort(
-      (a, b) => b - a,
-    );
-    const jurisdictions =
-      market.taxes.model === 'BY_JURISDICTION'
-        ? await this.registeredJurisdictions(organizationId)
-        : [];
+    const jurisdictions = taxedByJurisdiction(countryCode) ? await this.registeredJurisdictions(organizationId) : [];
 
     /**
      * A market that numbers its documents needs a live range before one can be issued.
@@ -2956,14 +2918,7 @@ export class InvoicesService {
             accountConfigured: Boolean(settings?.defaultGiveawayExpenseAccountId),
           }
         : null,
-      /**
-       * The rates the line selector offers, as fractions, highest first: the standard rate leads.
-       *
-       * The tenant's own tax catalogue when it has one — the rates it configured, including a
-       * reduced rate it added — and the market's scheme only for a tenant whose catalogue is empty.
-       * It used to be the scheme alone, so a rate the tenant configured never reached the form.
-       */
-      taxRates: tenantRates.length > 0 ? tenantRates : [...(ratesToday.statutoryTaxRates ?? [])],
+      ...(await this.salesTaxRates(organizationId, today)),
       fixedTaxes: (
         await this.dataSource.manager.getRepository(Tax).find({
           where: { organizationId, type: TaxType.FIXED },
@@ -2973,10 +2928,10 @@ export class InvoicesService {
         .filter((tax) => (!tax.effectiveFrom || tax.effectiveFrom <= today) && (!tax.effectiveTo || tax.effectiveTo >= today))
         .map((tax) => ({ id: tax.id, name: tax.name, nameTranslations: tax.nameTranslations, amount: Number(tax.rate) })),
       debitNotes: typeof this.fiscalAdapterFactory.forCountry(countryCode).assignDebitNoteNumber === 'function',
-      taxRequiresConfiguration: market.taxes.scheme.configurationRequired,
-      taxModel: market.taxes.model,
+      taxRequiresConfiguration: companyStatesItsTaxRates(countryCode),
+      taxModel: market.taxes.consumption.model,
       registeredJurisdictions: jurisdictions,
-      untaxedWithoutRegistration: market.taxes.scheme.noRegistrationMeansNoTax === true,
+      untaxedWithoutRegistration: untaxedWhereNotRegistered(countryCode),
       fiscalDocumentTypes: issuable.options,
       documentFiscalFields,
       emissionMode: issuable.mode,

@@ -1,3 +1,4 @@
+import type { ReturnDataset } from '../../markets/contracts';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { ReturnsService } from './returns.service';
@@ -25,7 +26,7 @@ describe('ReturnsService — one door for every market', () => {
     }) as never;
 
   const datasetOf = (sales: ReturnSalesRecord[] = []) => ({
-    of: jest.fn(() => ({
+    of: jest.fn((): ReturnDataset => ({
       filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
       period: { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' },
       sales: async () => sales,
@@ -36,6 +37,7 @@ describe('ReturnsService — one door for every market', () => {
       payslips: async () => [],
       employeeEvents: async () => [],
       withholdingsSuffered: async () => [],
+      generalTaxRate: async () => 0.18,
     })),
   });
   const datasets = datasetOf() as never;

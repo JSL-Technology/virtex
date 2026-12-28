@@ -101,10 +101,14 @@ export class OfflineSigningKitService {
    * A document a till signed with one of these kits, proved to be the one its sale makes; what the
    * outbox then sends, untouched (`OfflineIssuingPort.accept`).
    */
-  accept(countryCode: string, document: TillSignedDocument): { sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> } {
+  async accept(
+    manager: EntityManager,
+    countryCode: string,
+    document: TillSignedDocument,
+  ): Promise<{ sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> }> {
     const port = this.regimes.forCountry(countryCode)?.offlineIssuing;
     if (!port) throw new BadRequestError('pos.offline_signing.not_in_market', { authority: fiscalAuthorityOf(countryCode) });
-    return port.accept(document);
+    return port.accept(manager, document);
   }
 
   /** The kit, and what to keep of it: which certificate signs and what the documents state of the company. */

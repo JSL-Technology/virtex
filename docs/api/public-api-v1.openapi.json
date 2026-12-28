@@ -2953,7 +2953,7 @@
           "taxRate": {
             "type": "number",
             "example": 0.18,
-            "description": "Sales tax rate, as a fraction."
+            "description": "The sales tax rate it is charged today, as a fraction. Zero when it is not taxed."
           },
           "stock": {
             "description": "Units in all the company’s warehouses; null for a service, which has none.",

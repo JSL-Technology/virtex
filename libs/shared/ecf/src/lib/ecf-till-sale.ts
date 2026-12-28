@@ -2,7 +2,7 @@ import { dayFirstOf, zonedDate, zonedDayFirstTimestamp } from '@virtex/shared/fo
 import { TENDER_SETTLEMENT, type TenderMethod } from '@virtex/shared/types';
 import { isValidDominicanTaxId } from './dominican-tax-id';
 import { EcfBuilder } from './ecf-builder';
-import { EcfBuildContext, EcfBuildError, EcfEmisor } from './ecf-context';
+import { EcfBuildContext, EcfBuildError, EcfEmisor, EcfItbisRates } from './ecf-context';
 import { ECF_PAYMENT_FORMS } from './ecf-payment-forms';
 import { EcfSchemaName, EcfType, SchemaChild, SchemaLayout } from './ecf-schema';
 import { EcfSigningKey, securityCodeOf, signEcfXml } from './ecf-signature';
@@ -20,7 +20,7 @@ import { tagOf } from './xml';
  */
 
 /** Names this format and its version: a till that does not know it signs nothing. */
-export const ECF_OFFLINE_FORMAT = 'do.ecf.1';
+export const ECF_OFFLINE_FORMAT = 'do.ecf.2';
 
 /** The types a till issues: consumo, and crédito fiscal for a buyer who gives an RNC or cédula. */
 export const ECF_CONSUMER_TYPE = '32';
@@ -41,8 +41,8 @@ export interface EcfOfflineProfile {
   stamp: EcfStampEndpoints;
   /** The layouts of the types a till issues, read from the DGII's own XSD. */
   layouts: Partial<Record<EcfSchemaName, EcfLayoutEntries>>;
-  /** The ITBIS rates in force, as fractions: a line at any other is refused before it is signed. */
-  itbisRates: readonly number[];
+  /** The ITBIS in force when it was given: a line at any other rate is refused before it is signed. */
+  itbis: EcfItbisRates;
 }
 
 export interface EcfTillLine {
@@ -99,6 +99,7 @@ export function ecfOfTillSale(profile: EcfOfflineProfile, sale: EcfTillSale): Ec
       exento: !(line.taxRate > 0),
       itbisMonto: line.tax,
     })),
+    itbis: profile.itbis,
     montoPropinaLegal: 0,
     itbisRetenido: 0,
     isrRetenido: 0,
@@ -122,7 +123,7 @@ export function builderOf(profile: Pick<EcfOfflineProfile, 'layouts'>): EcfBuild
  *
  * With the server out of reach its rules are checked here, before a number is spent and a customer
  * is handed a comprobante that will not stand: who the buyer is, on what the DGII makes that
- * depend, and rates in force. The builder checks the rest as it lays the document out.
+ * depend. The builder checks the rest as it lays the document out, the rates in force included.
  */
 export function buildTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale): string {
   const ctx = ecfOfTillSale(profile, sale);
@@ -137,11 +138,6 @@ export function buildTillEcf(profile: EcfOfflineProfile, sale: EcfTillSale): str
       throw new EcfBuildError('RazonSocialComprador', 'einvoicing.do.buyer_legal_name_required_for_type', { type: ctx.tipoECF });
     }
   }
-  ctx.items.forEach((item, index) => {
-    if (!profile.itbisRates.some((rate) => Math.abs(rate - item.itbisTasa) < 1e-6)) {
-      throw new EcfBuildError('IndicadorFacturacion', 'einvoicing.do.item_tax_rate_not_in_force', { line: index + 1, rate: item.itbisTasa });
-    }
-  });
   const total = builder.montoTotal(ctx);
   if (!(total > 0)) throw new EcfBuildError('MontoTotal', 'einvoicing.do.document_total_must_greater_than_zero');
   if (ctx.tipoECF === ECF_CONSUMER_TYPE && total >= CONSUMO_BUYER_THRESHOLD_DOP && !taxId) {

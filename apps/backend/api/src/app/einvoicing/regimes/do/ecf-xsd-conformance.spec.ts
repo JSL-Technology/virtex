@@ -17,8 +17,6 @@ describe('e-CF ↔ DGII XSD conformance', () => {
   const builder = new EcfXmlBuilderService();
   const schema = new DgiiSchemaValidatorService();
   const validator = new EcfValidatorService();
-  /** The ITBIS rates in force on the fixtures' dates (statutory_tax_rates, DO, 2026). */
-  const RATES_IN_FORCE = [0, 0.16, 0.18];
 
   /**
    * A fixture is a document the PRODUCT would issue, so it must also pass the business rules the
@@ -26,7 +24,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
    * comprobante whose payments did not add up to its total.
    */
   const expectIssuable = (ctx: EcfBuildContext) =>
-    expect(validator.validate(ctx, builder.montoTotal(ctx), RATES_IN_FORCE)).toEqual([]);
+    expect(validator.validate(ctx, builder.montoTotal(ctx))).toEqual([]);
 
   const base = (overrides: Partial<EcfBuildContext> = {}): EcfBuildContext => ({
     tipoECF: '31',
@@ -52,6 +50,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
     },
     comprador: { rnc: '101234563', razonSocial: 'Cliente Ejemplo SRL', correo: 'ap@cliente.do', direccion: 'Calle 1 #2' },
     items: [{ nombre: 'Mercancía', indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 1000, itbisTasa: 0.18, unidadMedida: '43' }],
+    itbis: { general: 0.18, reduced: 0.16 },
     ...overrides,
   });
 
@@ -207,7 +206,7 @@ describe('e-CF ↔ DGII XSD conformance', () => {
 
   it('a schema-valid document whose payments do not add up is still refused by the rules', () => {
     const ctx = base({ formasPago: [{ forma: '01', monto: 2058.32 }] });
-    expect(validator.validate(ctx, builder.montoTotal(ctx), RATES_IN_FORCE).map((i) => i.messageKey)).toContain(
+    expect(validator.validate(ctx, builder.montoTotal(ctx)).map((i) => i.messageKey)).toContain(
       'einvoicing.do.payments_do_not_match_total',
     );
   });

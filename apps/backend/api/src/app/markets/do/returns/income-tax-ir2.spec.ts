@@ -72,6 +72,7 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => withholdings,
+    generalTaxRate: async () => 0.18,
   });
 
   const boxes = (file: string): Map<string, string> =>

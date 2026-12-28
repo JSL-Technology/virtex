@@ -190,12 +190,12 @@ export class CreateProductDto {
   @IsOptional()
   taxTreatment?: TaxTreatmentValue;
 
-  /** A fraction: 0.18, never 18 (QA M-05). Omitted on a taxed item, the tenant's standard rate. */
+  /** A fraction: 0.18, never 18 (QA M-05). Left out on a taxed item, it follows the general rate. */
   @IsNumber({ maxDecimalPlaces: 6 })
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   @Max(1, { message: 'validation.product.tax_rate_is_a_fraction' })
   @IsOptional()
-  taxRate?: number;
+  taxRate?: number | null;
 
   /**
    * Ad-valorem excise (ISC) as a fraction. The entity had it and the list duplicated it, but the DTO

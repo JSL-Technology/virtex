@@ -5,7 +5,8 @@ import { Repository } from 'typeorm';
 import { ProductKind, ProductStatus, TaxTreatmentValue } from '@virtex/shared/types';
 
 import { choicePage } from '../common/database/choices';
-import { effectiveProductTaxRate, standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { effectiveProductTaxRate } from './contracts/sellable-product.contract';
+import { standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
 import type { ProductChoicesQueryDto } from './dto/product-choices.dto';
 import { Product } from './entities/product.entity';
 import { PRODUCT_MATCHES } from './product-matches';

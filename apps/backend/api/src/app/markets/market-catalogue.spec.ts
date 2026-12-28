@@ -59,10 +59,9 @@ describe('market catalogue', () => {
     });
 
     it('declares taxes, rates and withholding that can be applied', () => {
-      for (const tax of market.taxes.scheme.taxes) {
-        expect(tax.rate).toBeGreaterThanOrEqual(0);
-        expect(tax.rate).toBeLessThanOrEqual(100);
-      }
+      const { consumption } = market.taxes;
+      // Without a national rate there is none to give the company, so the pack says what to do instead.
+      if (consumption.model === 'BY_JURISDICTION') expect(consumption.configurationNote.length).toBeGreaterThan(20);
       expect(market.taxes.principalTaxName.trim()).not.toBe('');
       expect(market.taxes.serviceChargeRate).toBeGreaterThanOrEqual(0);
       expect(market.taxes.serviceChargeRate).toBeLessThan(1);

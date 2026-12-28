@@ -36,7 +36,8 @@ import { ecfSchemaName, isEcfType } from './dgii-xsd';
 import { declaredIncomeType, unitOfMeasureCode } from './dgii-catalogues';
 import { ecfIssuerOf } from './dgii-issuer';
 import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
-import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
+import { toIsoDate } from '../../../common/dates';
+import { itbisRatesOn } from './itbis-rates';
 import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
 import { certificateExpiredError } from '../../services/certificate-inspector';
 import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
@@ -156,10 +157,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     let payload: string;
     try {
       const declared = this.builder.declaredAmounts(ctx);
-      // The ITBIS rates are the ones in force on the document's own date (SP-03).
-      const [day, month, year] = ctx.fechaEmision.split('-');
-      const rates = (await statutoryTaxRatesOn(context.manager, 'DO', `${year}-${month}-${day}`)) ?? [];
-      this.validator.assertValid(ctx, declared, rates);
+      this.validator.assertValid(ctx, declared);
       assertDeclaresTheSale(declared, context.invoice);
       payload = this.builder.build(ctx);
     } catch (error) {
@@ -813,6 +811,12 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     const isCredit = !isGratuitous && invoice.paymentMethod === 'CREDIT';
     const baseCurrency = await organizationBaseCurrency(manager, invoice.organizationId);
 
+    // The sale a note corrects, whichever document the note cites below.
+    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
+    // A note gives back the ITBIS of the sale it corrects and a replacement states that of the paper
+    // it replaces: a rate changed in between is not theirs.
+    const taxedOn = original?.issueDate ?? context.modifies?.issuedOn ?? context.replaces?.issuedOn ?? invoice.issueDate;
+
     const ctx: EcfBuildContext = {
       tipoECF,
       eNCF: invoice.fiscalNumber as string,
@@ -848,6 +852,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         contacto: buyerContact(invoice.customer?.contactPerson, invoice.customer?.phone),
       },
       items,
+      itbis: await itbisRatesOn(manager, toIsoDate(taxedOn)),
       // No `descuentosGlobales`: the document discount is already inside each item's
       // `descuentoMonto` above, and declaring it again would subtract it from the base twice.
       montoPropinaLegal: Number(invoice.serviceCharge) || 0,
@@ -866,8 +871,6 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       };
     }
 
-    // The sale a note corrects, whichever document the note cites below.
-    const original = invoice.type !== InvoiceType.INVOICE && !context.modifies ? await this.correctedInvoice(manager, invoice) : null;
     if (context.modifies) {
       ctx.corrige = { numero: context.modifies.fiscalNumber, montoTotal: context.modifies.total };
     } else if (original?.fiscalNumber) {

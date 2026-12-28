@@ -40,8 +40,10 @@ import {
   languageOfCountry,
   marketCodes,
   principalTaxName,
-  taxSchemeFor,
+  taxedByJurisdiction,
 } from '../../apps/backend/api/src/app/markets';
+import { statutoryTaxesOn } from '../../apps/backend/api/src/app/localization/contracts/statutory-tax-rates.contract';
+import { countryToday } from '../../apps/backend/api/src/app/shared/fiscal-clock';
 
 async function main() {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
@@ -94,7 +96,6 @@ async function main() {
       .getRepository(AccountSegmentDefinition)
       .find({ where: { organizationId: org.id } });
 
-    const scheme = taxSchemeFor(code)!;
     const taxName = principalTaxName(code);
     // `Account.name` is a localised JSONB map (`{ es: '…' }`), not a string — the real service
     // converts it on write. The previous stub stored the raw string, which is one more way that
@@ -106,13 +107,14 @@ async function main() {
     };
     const taxAccounts = accounts.filter((a) => nameOf(a).includes(taxName));
 
-    const expectedTaxes = scheme.taxes.length;
+    const inForce = (await statutoryTaxesOn(ds.manager, code, countryToday(code))) ?? [];
+    const expectedTaxes = inForce.length;
     const expectedSegments = coaSegmentsFor(code).length;
     const problems: string[] = [];
 
     if (taxes.length !== expectedTaxes) problems.push(`taxes ${taxes.length} != ${expectedTaxes}`);
     if (accounts.length < 25) problems.push(`only ${accounts.length} accounts`);
-    if (!scheme.configurationRequired && taxAccounts.length < 2) {
+    if (!taxedByJurisdiction(code) && taxAccounts.length < 2) {
       problems.push(`only ${taxAccounts.length} "${taxName}" accounts`);
     }
 

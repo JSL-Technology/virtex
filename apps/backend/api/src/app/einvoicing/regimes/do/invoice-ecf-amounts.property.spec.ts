@@ -1,3 +1,4 @@
+import { DOMINICAN_TAX_ROWS } from '../../../localization/contracts/statutory-tax-rates.testing';
 import { EntityManager } from 'typeorm';
 import { InvoiceType, TaxTreatment } from '@virtex/shared/types';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
@@ -39,11 +40,7 @@ describe('the e-CF declares exactly what the invoice engine recorded', () => {
       if (name === 'OrganizationSettings') return { baseCurrency: 'DOP' };
       return null;
     }),
-    query: jest.fn(async () => [
-      { rate: '18.00', in_force: true },
-      { rate: '16.00', in_force: true },
-      { rate: '0.00', in_force: true },
-    ]),
+    query: jest.fn(async () => DOMINICAN_TAX_ROWS),
   } as unknown as EntityManager;
   const builder = new EcfXmlBuilderService();
   const adapter = new DgiiRegimeAdapter(

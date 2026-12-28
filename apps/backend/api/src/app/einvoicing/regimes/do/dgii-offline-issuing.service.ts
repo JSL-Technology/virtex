@@ -16,10 +16,10 @@ import {
   ecfStampUrl,
   tagOf,
 } from '@virtex/shared/ecf';
+import { zonedDate } from '@virtex/shared/formats';
 import { roundAmount } from '@virtex/shared/money';
 import { EntityManager } from 'typeorm';
 import { BadRequestError, ConflictError } from '../../../i18n/localized.exception';
-import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { issuedDocumentFiscalAttributes, organizationIssuerParticulars } from '../../../organizations/contracts/fiscal-identity.contract';
 import { fiscalDate, organizationTimeZone } from '../../../shared/fiscal-clock';
 import type { SealedFiscalDocument } from '../fiscal-regime.types';
@@ -31,15 +31,19 @@ import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { schemaLayout } from './dgii-xsd';
 import { EcfSignerService } from './ecf-signer.service';
 import { EcfValidationError, EcfValidatorService } from './ecf-validator.service';
+import { itbisRatesOn } from './itbis-rates';
 
 /** The types a till issues, whose layouts it needs. */
 const TILL_TYPES = [ECF_CONSUMER_TYPE, ECF_TAXPAYER_TYPE] as const;
 
 /** What the lease keeps of the company: the profile without what the server has anyway. */
-type LeasedIssuer = Omit<EcfOfflineProfile, 'layouts' | 'itbisRates'> & {
+type LeasedIssuer = Omit<EcfOfflineProfile, 'layouts'> & {
   /** What the company's till sales declare (`fiscal_attributes`), which `tipoIngresos` is read from. */
   fiscalAttributes: Record<string, string>;
 };
+
+/** One given before the lease kept the ITBIS (`do.ecf.1`): its tills knew the rates of the day by heart. */
+type LeasedBefore = Omit<LeasedIssuer, 'itbis'> & Partial<Pick<LeasedIssuer, 'itbis'>>;
 
 /**
  * The Dominican e-CF issued at a till without connectivity (R-05): Decreto 587-24, art. 40.1, and
@@ -75,6 +79,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
       tipoIngresos,
       timeZone,
       stamp: { timbre: endpoints.timbre, timbreConsumo: endpoints.timbreConsumo },
+      itbis: await itbisRatesOn(manager, today),
       fiscalAttributes,
     };
     const profile: EcfOfflineProfile = {
@@ -82,7 +87,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
       tipoIngresos,
       timeZone,
       stamp: issuer.stamp,
-      itbisRates: (await statutoryTaxRatesOn(manager, 'DO', today)) ?? [],
+      itbis: issuer.itbis,
       layouts: this.layouts(),
     };
     await this.rehearse(profile, today);
@@ -95,15 +100,16 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
    * so the only thing taken from the till is the signature's value, which is then verified by the
    * same check as any received e-CF, against the certificate the key was delivered with.
    */
-  accept({ payload, sale, issuer, certificateThumbprint }: TillSignedDocument): {
-    sealed: SealedFiscalDocument;
-    fiscalAttributes: Record<string, string>;
-  } {
-    const { fiscalAttributes, ...leased } = issuer as unknown as LeasedIssuer;
+  async accept(
+    manager: EntityManager,
+    { payload, sale, issuer, certificateThumbprint }: TillSignedDocument,
+  ): Promise<{ sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> }> {
+    const { fiscalAttributes, ...leased } = issuer as unknown as LeasedBefore;
     const params = { document: sale.fiscalNumber };
-    // The rates of the sale itself: it has been issued, and whether they stood that day is the
-    // DGII's to say. A rate that changed while the till was cut off must not keep it from the DGII.
-    const profile: EcfOfflineProfile = { ...leased, layouts: this.layouts(), itbisRates: sale.lines.map((line) => line.taxRate) };
+    // The rates the till was given, not today's: a law that changed them while it was cut off must
+    // not keep from the DGII a document the customer already has.
+    const itbis = leased.itbis ?? (await itbisRatesOn(manager, zonedDate(leased.timeZone, sale.issuedAt)));
+    const profile: EcfOfflineProfile = { ...leased, layouts: this.layouts(), itbis };
     const certificate = tagOf(payload, 'X509Certificate') ?? '';
     const value = tagOf(payload, 'SignatureValue') ?? '';
     if (sha256(Buffer.from(certificate, 'base64')).toString('hex') !== certificateThumbprint) {
@@ -144,7 +150,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
    * it here and not from a queue of rejected comprobantes its customers already hold.
    */
   private async rehearse(profile: EcfOfflineProfile, today: string): Promise<void> {
-    const taxRate = Math.max(0, ...profile.itbisRates);
+    const taxRate = profile.itbis.general;
     for (const type of TILL_TYPES) {
       const tax = roundAmount(100 * taxRate);
       const sale: EcfTillSale = {
@@ -159,7 +165,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
         settlement: [{ method: 'cash', amount: roundAmount(100 + tax) }],
       };
       const ctx = ecfOfTillSale(profile, sale);
-      this.validator.assertValid(ctx, builderOf(profile).declaredAmounts(ctx), profile.itbisRates);
+      this.validator.assertValid(ctx, builderOf(profile).declaredAmounts(ctx));
       let xml: string;
       try {
         xml = buildTillEcf(profile, sale);

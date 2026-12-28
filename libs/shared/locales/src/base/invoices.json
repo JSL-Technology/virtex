@@ -2201,6 +2201,11 @@
     "en": "Taxed",
     "pt": "Tributado"
   },
+  "invoices.new.tax_rates_of_date_could_not_loaded": {
+    "es": "No se pudieron cargar las tasas de impuesto de esa fecha.",
+    "en": "The tax rates of that date could not be loaded.",
+    "pt": "Não foi possível carregar as alíquotas de imposto dessa data."
+  },
   "invoices.new.total": {
     "literal": "Total"
   },

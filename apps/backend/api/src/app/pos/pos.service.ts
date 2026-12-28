@@ -20,7 +20,6 @@ import {
   findSellableProduct,
   isStockedProduct,
   listSellableCatalogue,
-  standardSalesTaxRate,
 } from '../inventory/contracts/sellable-product.contract';
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
@@ -31,7 +30,8 @@ import {
   unansweredDocumentFiscalFields,
 } from '../organizations/contracts/fiscal-identity.contract';
 import { organizationTillPolicy } from '../organizations/contracts/posting-accounts.contract';
-import { fiscalAuthorityOf, marketFor, tillReceiptPolicyOf } from '../markets';
+import { standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
+import { companyStatesItsTaxRates, fiscalAuthorityOf, marketFor, tillReceiptPolicyOf } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
@@ -931,7 +931,7 @@ export class PosService {
       },
       currency,
       standardTaxRate,
-      taxRequiresConfiguration: marketFor(country).taxes.scheme.configurationRequired,
+      taxRequiresConfiguration: companyStatesItsTaxRates(country),
       creditNoteTaxRefundWindowDays: marketFor(country).taxes.creditNoteTaxRefundWindowDays?.days ?? null,
       buyerTaxIdAccepted: tillReceiptPolicyOf(country).taxpayerTypes.length > 0,
       fiscalReceipt: await this.fiscalReceiptReadiness(manager, organizationId, identity),

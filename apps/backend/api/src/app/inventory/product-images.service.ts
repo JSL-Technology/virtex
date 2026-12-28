@@ -11,7 +11,7 @@ import { StorageService } from '../storage/storage.service';
 import { StorageLinks } from '../storage/storage-links';
 import { PictureSubject, ProductPicturesPort } from './contracts/product-pictures.contract';
 import { NotFoundError } from '../i18n/localized.exception';
-import { standardSalesTaxRate } from './contracts/sellable-product.contract';
+import { standardSalesTaxRate } from '../taxes/contracts/document-tax-rates.contract';
 import {
   CatalogContext,
   PricingHint,

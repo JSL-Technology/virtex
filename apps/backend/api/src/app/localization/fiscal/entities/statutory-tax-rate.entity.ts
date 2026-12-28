@@ -20,6 +20,7 @@ import { numericTransformerNotNull } from '../../../common/database/numeric.tran
 @Index('UQ_statutory_tax_rates_version', ['countryCode', 'taxCode', 'effectiveFrom'], { unique: true })
 @Check('CHK_statutory_tax_rates_period', `"effective_to" IS NULL OR "effective_to" >= "effective_from"`)
 @Check('CHK_statutory_tax_rates_rate', `"rate" >= 0 AND "rate" <= 100`)
+@Check('CHK_statutory_tax_rates_general', `NOT "is_general" OR "rate" > 0`)
 export class StatutoryTaxRate {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -38,6 +39,10 @@ export class StatutoryTaxRate {
   /** A percentage, as the tenant's `taxes.rate` stores it: 18 means 18 %. */
   @Column({ type: 'numeric', precision: 7, scale: 4, transformer: numericTransformerNotNull })
   rate: number;
+
+  /** The one a taxed product bears unless it says another. At most one on each date: a trigger refuses a second. */
+  @Column({ name: 'is_general', type: 'boolean', default: false })
+  isGeneral: boolean;
 
   @Column({ name: 'effective_from', type: 'date' })
   effectiveFrom: string;

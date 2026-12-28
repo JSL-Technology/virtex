@@ -23,6 +23,7 @@ describe('Received e-CF → purchase reading (DO)', () => {
     formasPago: [{ forma: '2', monto: 1430 }],
     fechaEmision: '05-09-2026',
     fechaHoraFirma: '05-09-2026 10:15:00',
+    itbis: { general: 0.18, reduced: 0.16 },
     emisor: {
       rnc: '130862346',
       razonSocial: 'Suplidor & Hijos SRL',
@@ -239,6 +240,23 @@ describe('Received e-CF → purchase reading (DO)', () => {
         taxRate: 0.18,
       },
     ]);
+  });
+
+  it('takes the rate from the amounts when the document does not state it, and none from anywhere else', () => {
+    const items = [{ nombre: 'Resma de papel', indicadorBienoServicio: '1' as const, cantidad: 2, precioUnitario: 500, itbisTasa: 0.18 }];
+    const inclusive = builder
+      .build(context({ items, formasPago: [{ forma: '1', monto: 1180 }] }))
+      .replace('<IndicadorMontoGravado>0<', '<IndicadorMontoGravado>1<')
+      .replace('<PrecioUnitarioItem>500.00<', '<PrecioUnitarioItem>590.00<')
+      .replace('<MontoItem>1000.00<', '<MontoItem>1180.00<')
+      .replace(/<ITBIS1>[^<]*<\/ITBIS1>/, '');
+    expect(inclusive).not.toContain('<ITBIS1>');
+    expect(readReceivedDocument('DO', inclusive)?.lines).toEqual([
+      expect.objectContaining({ unitPrice: 500, amount: 1000, taxRate: 0.18 }),
+    ]);
+    // Without the amounts either, the price without tax is not known: it is not guessed.
+    const bare = inclusive.replace(/<TotalITBIS1>[^<]*<\/TotalITBIS1>/, '');
+    expect(readReceivedDocument('DO', bare)?.lines).toEqual([expect.objectContaining({ unitPrice: null, amount: null, taxRate: null })]);
   });
 
   it('spreads a discount over the whole document on the lines of its rate, down to the base stated', () => {

@@ -62,6 +62,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => [],
+    generalTaxRate: async () => 0.18,
   });
 
   const build = async (data: ReturnDataset) => {

@@ -27,11 +27,6 @@ describe('market capabilities', () => {
     return found;
   };
 
-  it.each(markets)('%s: states its tax model as its tax scheme does', (code) => {
-    const { taxes } = market(code);
-    expect(taxes.model).toBe(taxes.scheme.configurationRequired ? 'BY_JURISDICTION' : 'NATIONAL_RATES');
-  });
-
   it.each(markets)('%s: generates fiscal returns exactly where the coverage says it does', (code) => {
     const coverage = coverageFor(code).capabilities;
     // Built: implemented, or built and waiting on the tenant's own data (`needs-configuration`).
@@ -87,7 +82,7 @@ describe('market capabilities', () => {
     expect(us.taxes.withholding.applies).toBe(false);
     expect(us.documents.fiscalNumbering).toBe(false);
     expect(us.purchases).toMatchObject({ supplierFiscalNumber: false, purchaseClassification: false });
-    expect(us.taxes.model).toBe('BY_JURISDICTION');
+    expect(us.taxes.consumption.model).toBe('BY_JURISDICTION');
     expect(us.payments.catalogue).toBe('EDITABLE');
     expect(us.payments.defaults.map((method) => method.code)).toEqual(
       expect.arrayContaining(['ACH', 'WIRE', 'CHECK', 'ZELLE', 'CARD', 'CASH']),

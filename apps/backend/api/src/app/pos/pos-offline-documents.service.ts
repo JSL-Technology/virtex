@@ -73,7 +73,7 @@ export class PosOfflineDocumentsService {
     countryCode: string,
     actorUserId: string,
   ): Promise<{ sealed: SealedFiscalDocument; fiscalAttributes: Record<string, string> }> {
-    const accepted = this.kits.accept(countryCode, {
+    const accepted = await this.kits.accept(manager, countryCode, {
       payload,
       sale: {
         internalNumber: internalNumberOf(sale.id),

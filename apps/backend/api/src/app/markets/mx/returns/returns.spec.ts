@@ -51,6 +51,7 @@ describe('SAT electronic accounting', () => {
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => [],
+    generalTaxRate: async () => 0.16,
   });
 
   const xmlOf = async (filing: MarketReturnFiling, data: ReturnDataset, options = {}): Promise<string> => {

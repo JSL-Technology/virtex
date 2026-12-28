@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { effectiveProductTaxRate } from '../contracts/sellable-product.contract';
 import { ProductKind, ProductStatus, TaxTreatment } from '@virtex/shared/types';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { Product } from '../entities/product.entity';
@@ -41,7 +42,7 @@ export class PublicProduct {
   @ApiProperty({ enum: Object.values(TaxTreatment) })
   taxTreatment: string;
 
-  @ApiProperty({ example: 0.18, description: 'Sales tax rate, as a fraction.' })
+  @ApiProperty({ example: 0.18, description: 'The sales tax rate it is charged today, as a fraction. Zero when it is not taxed.' })
   taxRate: number;
 
   @ApiProperty({ type: Number, nullable: true, description: 'Units in all the company’s warehouses; null for a service, which has none.' })
@@ -67,7 +68,8 @@ export class ListPublicProductsQuery extends CursorQueryDto {
   search?: string;
 }
 
-export function toPublicProduct(product: Product): PublicProduct {
+/** `standardRate`: the company's of today, for a product with no rate of its own. */
+export function toPublicProduct(product: Product, standardRate: number): PublicProduct {
   return {
     id: product.id,
     name: product.name,
@@ -79,7 +81,7 @@ export function toPublicProduct(product: Product): PublicProduct {
     unitOfMeasure: product.unitOfMeasure,
     price: Number(product.price),
     taxTreatment: product.taxTreatment,
-    taxRate: Number(product.taxRate),
+    taxRate: effectiveProductTaxRate(product, standardRate),
     stock: product.kind === ProductKind.SERVICE ? null : Number(product.stock),
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),

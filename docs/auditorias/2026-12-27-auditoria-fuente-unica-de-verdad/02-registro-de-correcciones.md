@@ -571,3 +571,51 @@ Al compilar también las herramientas, que nadie comprobaba, salió una rota: el
 **Control.** `verify:single-source`, regla `formats`. También falla si una expresión larga se escribe dos veces, y si uno de los formatos deja de reconocer su propio ejemplo. Sustituye a `verify:date-validators`, que comprobaba que `@IsDateString` fuera estricto: aun estricto aceptaba «2026».
 
 **Para la sesión de Contabilidad.** Quedan 51 archivos suyos con su propia regla, apuntados en `pending`. Al corregir uno, el control pide quitarlo de la lista.
+
+## FU-09 · Las tasas de ley
+
+**Al ir a corregirlo apareció más.** El hallazgo citaba tres archivos y decía que las copias coincidían. La regla nueva encontró 83 sitios en 23 archivos, y no era solo cuestión de repetir un número: nadie tenía escrito cuál de las tasas de un país es la general, y cada parte lo resolvía a su manera.
+
+| Dónde | Qué pasaba de verdad |
+|---|---|
+| Factura y producto nuevos | Proponían la tasa más alta de la lista: en Argentina, 27 % en vez de 21 % |
+| Un producto con ITBIS | Guardaba su propia copia del 18 %. El día que la ley lo cambiara, cada venta se rechazaría hasta editar todos los productos |
+| El comprobante electrónico | Solo conocía 18 y 16. Una tasa nueva se habría enviado a la DGII como «tasa cero» |
+| Una factura con fecha pasada | Tomaba por omisión la tasa de hoy: en Ecuador, una de marzo de 2024 salía al 15 % y se rechazaba |
+| Una factura argentina con dos tasas | Se declaraba a AFIP entera a la de la primera línea, y una tasa desconocida, al 21 % |
+| Un producto con una tasa que nadie cobra | Se guardaba, y se rechazaba al facturar |
+| La API pública | Decía `taxRate: 0` de un producto que se vende al 18 % |
+| Un comprobante recibido con el ITBIS dentro del precio y sin decir la tasa | El impuesto se quedaba dentro del costo |
+| La plantilla para importar productos | Ponía `0.18` de ejemplo en todos los países |
+| Las tasas propias de la empresa | Las leían tres consultas, con dos tolerancias distintas |
+| `0.35 / 100` | Da `0.0034999999999999996`. Le pasa a 2,760 de los 10,000 porcentajes de dos decimales |
+
+**Antes de corregir**
+- *¿Desaparece la copia?* Sí. Los paquetes de los 19 países ya no llevan tasas: solo dicen si son nacionales o dependen del lugar. El comprobante, las declaraciones y los formularios reciben la de la fecha del documento.
+- *¿Quién es el dueño?* La tabla `statutory_tax_rates`, que ya tenía cada tasa con su vigencia y su base legal. Ahora dice también cuál es la general.
+- *¿Qué impide que vuelva?* La base no admite dos tasas generales a la vez en un país. El constructor del comprobante no compila sin las tasas de la fecha. Y la regla `statutory-rates` busca las que queden escritas.
+- *¿Se puede desplegar sin parar?* Sí. La columna nueva tiene valor por omisión, y la tasa de un producto pasa a poder estar vacía: la versión anterior ya leía ese vacío como «la general».
+
+**Qué cambió**
+- `localization/contracts/statutory-tax-rates.contract.ts` contesta qué tasas hay en una fecha y cuál es la general. `taxes/contracts/document-tax-rates.contract.ts` le suma las propias de la empresa y dice cuáles admite un documento. No hay otra consulta.
+- Un producto sigue la tasa general, y solo guarda una si es distinta. El formulario lo dice: «General (18 %)». Una que nadie cobra se rechaza al guardar.
+- Al cambiar la fecha de una factura nueva, sus líneas pasan a la tasa de esa fecha. Un borrador guardado conserva las suyas.
+- El e-CF recibe las tasas de su fecha, o las de la venta que corrige. Una tasa que no está en vigor se rechaza y se nombra la línea; antes pasaba por «tasa cero».
+- La caja firma sin conexión con las tasas que le dio el servidor junto con la clave.
+- AFIP recibe un renglón por cada tasa.
+- De porcentaje a fracción se pasa con `toFraction` y `toPercent`, de `@virtex/shared/money`.
+
+**Prueba**
+- `statutory-tax-rates.spec.ts`: cada país con tasa nacional tiene una general, y solo una; la base rechaza la segunda.
+- `document-tax-rates.integration.spec.ts`: la tasa de una fecha, antes y después de un cambio de ley.
+- `product-tax-rate.integration.spec.ts`: un producto sigue la general, guarda la suya, rechaza la que nadie cobra y dice la verdad en la API pública.
+- Las del comprobante, con la ley cambiada: un ITBIS del 19 % sale como general, y uno que no está en vigor se rechaza.
+- `product-form.tax-rate.spec.ts` y las de la factura, en la web.
+- La regla, contra el código de antes: 83 sitios. Ahora, 0.
+
+**Lo que queda dicho**
+- Tres tablas llevan números iguales a una tasa y no lo son: las casillas impresas del IT-1, los códigos de AFIP y el selectivo de los seguros. Cada una lleva `statutory-rates-allow` y su motivo.
+- Una caja sin actualizar no conoce el formato nuevo del permiso para firmar: vende con conexión y no firma sin ella hasta que se actualice.
+- Las tasas de las órdenes de compra, los acuerdos y las solicitudes de cotización no las comprueba nadie todavía. Va con FU-44.
+
+**Control.** `verify:single-source`, regla `statutory-rates`. Lee las tasas de cada país de las migraciones que las insertan y busca esos números en el código: como fracción, como `1.18` y dentro de un texto. Si dejara de poder leerlas, falla.

@@ -1804,6 +1804,16 @@
     "en": "Tax rate",
     "pt": "Alíquota de imposto"
   },
+  "inventory.product_form.tax_rate_companys": {
+    "es": "La que corresponda a la venta",
+    "en": "Whichever applies to the sale",
+    "pt": "A que corresponder à venda"
+  },
+  "inventory.product_form.tax_rate_general": {
+    "es": "General ({{rate}})",
+    "en": "Standard ({{rate}})",
+    "pt": "Geral ({{rate}})"
+  },
   "inventory.product_form.tax_section": {
     "es": "Tipo e impuestos",
     "en": "Type and taxes",

@@ -73,6 +73,7 @@ describe('the e-CF a till writes and signs is the server’s', () => {
     fechaHoraFirma: '22-12-2026 13:05:09',
     emisor: { rnc: '131190316', razonSocial: 'Empresa de pruebas & Cía', direccion: 'Av. 27 de Febrero 100' },
     items: [{ nombre, indicadorBienoServicio: '1', cantidad: 1, precioUnitario: 13.25, itbisTasa: 0.18 }],
+    itbis: { general: 0.18, reduced: 0.16 },
     ...overrides,
   });
 

@@ -40,7 +40,7 @@ Con ✔, los corregidos. FU-01 va por la mitad (½): las listas cerradas ya tien
 | FU-06 ✔ | Media | Contradicción | Los estados, en el mapa de relaciones |
 | FU-07 ✔ | Alta | Contradicción | «Vencido» y «por cobrar» |
 | FU-08 ✔ | Alta | Contradicción | La regla de la contraseña |
-| FU-09 | Media | Copia | La tasa del ITBIS |
+| FU-09 ✔ | Media | Copia | La tasa del ITBIS |
 | FU-10 ✔ | Media | Copia | Formatos: fecha, correo, moneda, IBAN… |
 | FU-11 | Media | Copia | La aritmética de la venta |
 | FU-12 | Media | Contradicción | El redondeo de cantidades |

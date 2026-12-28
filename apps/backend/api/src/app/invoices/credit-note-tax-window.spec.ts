@@ -95,7 +95,6 @@ describe('credit note: the tax-refund window of the market', () => {
           return work(manager).finally(() => (inside = false));
         },
       },
-      taxRatesOn: async () => ({}),
       documentSequencesService: { getNextNumber: async () => 'NC-1' },
       fiscalToday: async () => today,
       issueWithin: async (note: Invoice) => {

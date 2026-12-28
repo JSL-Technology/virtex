@@ -165,16 +165,12 @@ export class Product {
   @Column({ name: 'tax_treatment', type: 'varchar', length: 16, default: 'TAXED' })
   taxTreatment: string;
 
-  /** Consumption-tax rate as a fraction (0.18 = 18 %). Ignored when the treatment is not TAXED. */
-  @Column({
-    name: 'tax_rate',
-    type: 'decimal',
-    precision: 9,
-    scale: 6,
-    default: 0,
-    transformer: numericTransformerNotNull,
-  })
-  taxRate: number;
+  /**
+   * The product's OWN consumption-tax rate, as a fraction: the reduced one of a specific good. Null
+   * follows the company's standard rate of each document's date (`effectiveProductTaxRate`).
+   */
+  @Column({ name: 'tax_rate', type: 'decimal', precision: 9, scale: 6, nullable: true, transformer: numericTransformer })
+  taxRate: number | null;
 
   /** Excise duty (ISC) rate as a fraction, where the item is subject to one. */
   @Column({

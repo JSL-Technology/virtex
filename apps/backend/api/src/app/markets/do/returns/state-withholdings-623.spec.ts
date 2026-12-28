@@ -37,6 +37,7 @@ describe('DGII 623 — Retenciones del Estado', () => {
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => rows,
+    generalTaxRate: async () => 0.18,
   });
 
   it('is annual, by the fiscal-year closings the tool offers', () => {

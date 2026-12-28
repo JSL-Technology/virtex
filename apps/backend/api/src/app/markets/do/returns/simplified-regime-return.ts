@@ -1,3 +1,4 @@
+import { toPercent } from '../../kit/money';
 import { parseReturnAmount, parseReturnPercent } from '../../kit/returns';
 import { CREDIT_NOTES, EXPORTS } from '../documents/comprobante-types';
 import type {
@@ -50,7 +51,6 @@ const LAST_YEAR = 2026;
 
 const COMPANY_INCOME_RATE = 0.07;
 const PERSON_DEDUCTION = 0.4;
-const ITBIS_RATE = 0.18;
 const PERSON_CAPITAL_GAIN_RATE = 0.25;
 /** Art. 296 for fiscal years 2017 to 2026: what a person earns free of tax. */
 const EXEMPTION = 416_220;
@@ -179,7 +179,7 @@ export const simplifiedRegimeReturn: MarketReturnFiling = {
         },
       };
     }
-    const draft = DRAFTS[form]({ stated, facts, person, year });
+    const draft = DRAFTS[form]({ stated, facts, person, year, itbis: await dataset.generalTaxRate() });
 
     const lines = [
       `BORRADOR RST-${form} ${year} — ${person ? 'Cédula' : 'RNC'} ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
@@ -220,6 +220,8 @@ interface DraftInput {
   readonly facts: YearFacts;
   readonly person: boolean;
   readonly year: number;
+  /** The ITBIS in force when the fiscal year closed. */
+  readonly itbis: number;
 }
 
 const DRAFTS: Readonly<Record<RstForm, (input: DraftInput) => Draft>> = { RS1: rs1, RS2: rs2, RS3: rs3, RS4: rs4 };
@@ -379,7 +381,7 @@ function rs2({ stated, facts, year }: DraftInput): Draft {
 }
 
 /** RS3: purchases, persons and companies. The DGII prepares it as a proposal to accept or reject. */
-function rs3({ stated, facts, person, year }: DraftInput): Draft {
+function rs3({ stated, facts, person, year, itbis }: DraftInput): Draft {
   const { income, purchases, withheld } = facts;
   const warnings: string[] = [];
   const box1 = purchases.goods;
@@ -398,7 +400,7 @@ function rs3({ stated, facts, person, year }: DraftInput): Draft {
   const box15 = round2((box12 * stated.porcentajeGravadoItbis) / 100);
   const companyRate = corporateIncomeTaxRate(year, box11);
   const box16 = person ? personScaleWithoutExemption(box12) : round2(box12 * companyRate);
-  const box17 = round2(box15 * ITBIS_RATE);
+  const box17 = round2(box15 * itbis);
   const box18 = round2(box14 * (person ? PERSON_CAPITAL_GAIN_RATE : companyRate));
   const box19 = stated.ajusteEmpleadores;
   const box20 = round2(box16 + box17 + box18 + box19);
@@ -448,9 +450,9 @@ function rs3({ stated, facts, person, year }: DraftInput): Draft {
         [15, `Base gravada de ITBIS (${stated.porcentajeGravadoItbis} % de 12; Norma General 07-14, Anexo C)`, box15, COMPUTED],
       ]],
       ['VIII. LIQUIDACIÓN', [
-        [16, person ? 'Impuesto Sobre la Renta (15 %, 20 % o 25 %, sin exención contributiva)' : 'Impuesto Sobre la Renta (27 % de 12)', box16, COMPUTED],
-        [17, 'ITBIS a pagar (18 % de 15)', box17, COMPUTED],
-        [18, `Impuesto sobre la ganancia de capital (${person ? '25' : '27'} % de 14)`, box18, COMPUTED],
+        [16, person ? 'Impuesto Sobre la Renta (15 %, 20 % o 25 %, sin exención contributiva)' : `Impuesto Sobre la Renta (${toPercent(companyRate)} % de 12)`, box16, COMPUTED],
+        [17, `ITBIS a pagar (${toPercent(itbis)} % de 15)`, box17, COMPUTED],
+        [18, `Impuesto sobre la ganancia de capital (${toPercent(person ? PERSON_CAPITAL_GAIN_RATE : companyRate)} % de 14)`, box18, COMPUTED],
         [19, 'Ajuste positivo por ISR no retenido por empleadores', box19, STATED],
         [20, 'Impuesto liquidado (16 a 19)', box20, COMPUTED],
         [21, 'Anticipos pagados', box21, STATED],

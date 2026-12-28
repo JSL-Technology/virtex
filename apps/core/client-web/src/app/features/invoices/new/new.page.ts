@@ -1,7 +1,7 @@
 import { AuthService } from '../../../core/services/auth';
 import type { InvoiceSection } from '../data/invoice-section';
 import { addDays } from '@virtex/shared/formats';
-import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice, TaxTreatmentValue } from '@virtex/shared/types';
+import { Consent, TransitionPreview, type PaymentStatement, PartyChoice, ProductChoice, SalesTaxRates, TaxTreatmentValue } from '@virtex/shared/types';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { VxDialogComponent } from '../../../shared/components/dialog';
 import { TransitionPreviewComponent } from '../../../shared/components/transition-preview/transition-preview.component';
@@ -209,8 +209,7 @@ export class NewInvoicePage implements OnInit {
         },
         { emitEvent: false },
       );
-      // Line defaults follow the market's standard rate.
-      this.lineItems.controls.forEach((control) => control.patchValue({ taxRate: context.taxRates[0] ?? 0 }, { emitEvent: false }));
+      this.applyTaxRates(context);
       // A tenant that cannot issue yet is told so by the banner at the top of the form, which
       // lists each gap and links to where it is fixed. It used to be told twice: the same
       // sentence also came up as a red «Error» toast that covered the title (QA U52). Nothing
@@ -220,6 +219,17 @@ export class NewInvoicePage implements OnInit {
     },
   });
   context = computed<InvoicingContext | null>(() => this.contextRead.value() ?? null);
+
+  /** What the lines may bear on the document's date: today's from the context, another day's from the server. */
+  private readonly salesTax = signal<SalesTaxRates | null>(null);
+  private readonly taxRatesRead = refreshable(() => this.invoicesService.taxRates(this.invoiceForm.getRawValue().issueDate), {
+    failed: 'invoices.new.tax_rates_of_date_could_not_loaded',
+    answered: (rates) => {
+      this.applyTaxRates(rates);
+      this.requestPreview();
+    },
+  });
+
   isSaving = signal(false);
   activeTab = signal<InvoiceSection>('content');
 
@@ -303,7 +313,7 @@ export class NewInvoicePage implements OnInit {
   }
 
   /** Tax rates the market levies, for the per-line selector. */
-  taxRates = computed(() => this.context()?.taxRates ?? []);
+  taxRates = computed(() => this.salesTax()?.taxRates ?? []);
 
   /** Whether the tenant can issue at all, and what is missing when it cannot. */
   blockers = computed(() => this.context()?.missing ?? []);
@@ -389,6 +399,10 @@ export class NewInvoicePage implements OnInit {
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.pricesRead.loadSoon());
+    this.invoiceForm
+      .get('issueDate')!
+      .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.followTaxDate());
     this.invoiceForm
       .get('dueDate')!
       .valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
@@ -564,6 +578,9 @@ export class NewInvoicePage implements OnInit {
       if (control && declared) control.setValue(declared, { emitEvent: false });
     }
     this.fillLines(invoice);
+    //  Las líneas del borrador se quedan en la tasa con que se guardaron: solo cambian si alguien mueve la fecha.
+    this.salesTax.set(null);
+    this.followTaxDate();
     //  Al final, porque `applyGratuitous` limpia lo que una entrega gratuita no puede llevar.
     this.invoiceForm.get('gratuitous')!.setValue(invoice.consideration === 'GRATUITOUS');
 
@@ -679,6 +696,26 @@ export class NewInvoicePage implements OnInit {
     return this.invoiceForm.get('lineItems') as FormArray;
   }
 
+  /** The rates are those of the day of the invoice, so moving its date asks for them again. */
+  private followTaxDate(): void {
+    const context = this.context();
+    const issueDate = this.invoiceForm.get('issueDate')!.value as string | null;
+    if (!context || !issueDate) return;
+    if (issueDate !== context.today) return this.taxRatesRead.loadSoon();
+    this.taxRatesRead.clear();
+    this.applyTaxRates(context);
+  }
+
+  /** The lines at the general rate follow it, and those added before it was known take it; one at a rate of its own keeps it. */
+  private applyTaxRates(rates: SalesTaxRates): void {
+    const before = this.salesTax()?.standardTaxRate ?? null;
+    this.salesTax.set(rates);
+    for (const line of this.lineItems.controls) {
+      const rate = line.get('taxRate')!;
+      if (rate.value === before) rate.setValue(rates.standardTaxRate, { emitEvent: false });
+    }
+  }
+
   createLineItem(): FormGroup {
     const group: FormGroup = this.fb.group({
       productId: [''],
@@ -688,7 +725,7 @@ export class NewInvoicePage implements OnInit {
       unitPrice: [0, [Validators.required, Validators.min(0)]],
       discountRate: [0, [Validators.min(0), Validators.max(0.99)]],
       taxTreatment: ['TAXED' as TaxTreatmentValue],
-      taxRate: [this.context()?.taxRates[0] ?? 0, [Validators.min(0), Validators.max(1)]],
+      taxRate: [this.salesTax()?.standardTaxRate ?? null, [Validators.min(0), Validators.max(1)]],
       //  De la página, no del documento (no se envían): si el precio sigue a la lista de precios y
       //  qué lista lo puso. Escribir un precio a mano apaga lo primero (ver `onUnitPriceTyped`).
       autoPrice: [false],

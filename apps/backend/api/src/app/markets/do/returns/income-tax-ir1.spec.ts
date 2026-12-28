@@ -63,6 +63,7 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     payslips: async () => [],
     employeeEvents: async () => [],
     withholdingsSuffered: async () => withholdings,
+    generalTaxRate: async () => 0.18,
   });
 
   const fileOf = async (data: ReturnDataset, options: Record<string, string> = {}) => {

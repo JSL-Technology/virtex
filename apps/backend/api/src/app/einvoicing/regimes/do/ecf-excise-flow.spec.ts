@@ -34,6 +34,7 @@ describe('ISC, product to e-CF', () => {
       unitPrice: line.unitPrice,
       unitOfMeasure: line.unit,
       specificRate: line.specificRate,
+      generalTaxRate: 0.18,
       exchangeRate: 1,
       // The DGII's worked examples use their own rates: a date before the official catalogue.
       date: '2026-06-15',
@@ -41,6 +42,7 @@ describe('ISC, product to e-CF', () => {
     if (!result.ok) throw new Error(result.messageKey);
     const document = computeDocument({
       countryCode: 'DO',
+      statutoryTaxRates: [0.18, 0.16, 0],
       currencyCode: 'DOP',
       lines: [
         {
@@ -80,6 +82,7 @@ describe('ISC, product to e-CF', () => {
           ...exciseOf(recorded, 1),
         },
       ],
+      itbis: { general: 0.18, reduced: 0.16 },
     };
     return { document, ctx };
   }
@@ -88,7 +91,7 @@ describe('ISC, product to e-CF', () => {
     const { document, ctx } = issue(beer, { quantity: 10, unitPrice: 2500, unit: 'CAJA', specificRate: 632.58 });
     expect(document.excise).toBe(5223.31);
     expect(document.tax).toBe(5440.2);
-    expect(validator.validate(ctx, builder.montoTotal(ctx), [0, 0.16, 0.18])).toEqual([]);
+    expect(validator.validate(ctx, builder.montoTotal(ctx))).toEqual([]);
     expect(builder.montoTotal(ctx)).toBe(document.total);
     const xml = builder.build(ctx);
     expect(await schema.validateUnsigned(xml, 'e-CF 31 v.1.0.xsd', 'ECF')).toEqual([]);
@@ -100,7 +103,7 @@ describe('ISC, product to e-CF', () => {
   it('issues a bulk sale with the ad valorem only', async () => {
     const { document, ctx } = issue(beer, { quantity: 50, unitPrice: 100, unit: 'GRANEL', specificRate: null });
     expect(document.excise).toBe(650);
-    expect(validator.validate(ctx, builder.montoTotal(ctx), [0, 0.16, 0.18])).toEqual([]);
+    expect(validator.validate(ctx, builder.montoTotal(ctx))).toEqual([]);
     expect(builder.montoTotal(ctx)).toBe(document.total);
     expect(await schema.validateUnsigned(builder.build(ctx), 'e-CF 31 v.1.0.xsd', 'ECF')).toEqual([]);
   });
@@ -108,7 +111,7 @@ describe('ISC, product to e-CF', () => {
   it('refuses, before signing, an ad valorem without the specific tax of the same product', () => {
     const { ctx } = issue(beer, { quantity: 1, unitPrice: 2500, unit: 'CAJA', specificRate: 632.58 });
     ctx.items[0].impuestosAdicionales = ctx.items[0].impuestosAdicionales?.filter((tax) => tax.tipo === '023');
-    expect(validator.validate(ctx, builder.montoTotal(ctx), [0, 0.16, 0.18]).map((issue) => issue.messageKey)).toContain(
+    expect(validator.validate(ctx, builder.montoTotal(ctx)).map((issue) => issue.messageKey)).toContain(
       'einvoicing.do.ad_valorem_excise_needs_specific',
     );
   });

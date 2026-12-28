@@ -11,8 +11,6 @@ import { EcfValidatorService } from './ecf-validator.service';
 describe('e-CF XML builder', () => {
   const builder = new EcfXmlBuilderService();
   const validator = new EcfValidatorService();
-  /** The ITBIS rates in force in 2026 (Ley 253-12), as `statutory_tax_rates` returns them. */
-  const DO_ITBIS_2026 = [0.18, 0.16, 0];
 
   const context = (overrides: Partial<EcfBuildContext> = {}): EcfBuildContext => ({
     tipoECF: '31',
@@ -40,6 +38,8 @@ describe('e-CF XML builder', () => {
         itbisTasa: 0.18,
       },
     ],
+    // Ley 253-12, in force in 2026.
+    itbis: { general: 0.18, reduced: 0.16 },
     ...overrides,
   });
 
@@ -310,9 +310,38 @@ describe('e-CF XML builder', () => {
     });
   });
 
+  describe('the rates of its date (audit 2026-12-27, FU-09)', () => {
+    const line = (itbisTasa: number, exento = false) => ({ nombre: 'X', indicadorBienoServicio: '1' as const, cantidad: 1, precioUnitario: 1000, itbisTasa, exento });
+
+    it('writes a general rate the law changed as group 1, with its own percentage', () => {
+      const xml = builder.build(context({ itbis: { general: 0.19, reduced: 0.17 }, items: [line(0.19), line(0.17)], formasPago: [{ forma: '01', monto: 2360 }] }));
+      expect([value(xml, 'ITBIS1'), value(xml, 'MontoGravadoI1'), value(xml, 'TotalITBIS1')]).toEqual(['19', '1000.00', '190.00']);
+      expect([value(xml, 'ITBIS2'), value(xml, 'MontoGravadoI2'), value(xml, 'TotalITBIS2')]).toEqual(['17', '1000.00', '170.00']);
+      expect(value(xml, 'MontoGravadoI3')).toBeNull();
+    });
+
+    it('refuses a line at a rate not in force, which used to be sent as «tasa cero»', () => {
+      expect(() => builder.build(context({ items: [line(0.18), line(0.19)] }))).toThrow(
+        expect.objectContaining({
+          field: 'IndicadorFacturacion',
+          messageKey: 'einvoicing.do.item_tax_rate_not_in_force',
+          params: { line: 2, rate: 0.19 },
+        }),
+      );
+      expect(() => builder.build(context({ itbis: { general: 0.18, reduced: null }, items: [line(0.16)] }))).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.do.item_tax_rate_not_in_force' }),
+      );
+    });
+
+    it('tells the exempt line from the one at zero', () => {
+      const xml = builder.build(context({ items: [line(0, true), line(0)], formasPago: [{ forma: '01', monto: 2000 }] }));
+      expect([...xml.matchAll(/<IndicadorFacturacion>(\d)</g)].map((match) => match[1])).toEqual(['4', '3']);
+    });
+  });
+
   describe('validation before signing', () => {
     it('passes a complete comprobante', () => {
-      expect(validator.validate(context(), 1180, DO_ITBIS_2026)).toEqual([]);
+      expect(validator.validate(context(), 1180)).toEqual([]);
     });
 
     it.each([
@@ -321,14 +350,14 @@ describe('e-CF XML builder', () => {
       ['sin comprador en crédito fiscal', { comprador: undefined }, 'RNCComprador'],
       ['sin forma de pago al contado', { formasPago: [] }, 'TablaFormasPago'],
     ])('rejects a comprobante %s', (_label, overrides, field) => {
-      const issues = validator.validate(context(overrides as Partial<EcfBuildContext>), 1180, DO_ITBIS_2026);
+      const issues = validator.validate(context(overrides as Partial<EcfBuildContext>), 1180);
       expect(issues.map((i) => i.field)).toContain(field);
     });
 
     // R-21: a comprobante with no signing time was built as signed at midnight of its emission date.
     it('refuses a comprobante whose signing time nobody stated, instead of printing midnight', () => {
       const unsigned = { ...context(), fechaHoraFirma: undefined } as unknown as EcfBuildContext;
-      expect(validator.validate(unsigned, 1180, DO_ITBIS_2026)).toContainEqual({
+      expect(validator.validate(unsigned, 1180)).toContainEqual({
         field: 'FechaHoraFirma',
         messageKey: 'einvoicing.do.signing_time_required',
       });
@@ -342,7 +371,7 @@ describe('e-CF XML builder', () => {
         tipoECF: '34', eNCF: 'E340000000001', fechaVencimientoSecuencia: undefined,
         modifica: { eNCFModificado: 'E310000000001', fechaEmisionModificado: '30-08-2026', codigoModificacion: '1' },
       });
-      expect(validator.validate(note, 1180, DO_ITBIS_2026)).toEqual([]);
+      expect(validator.validate(note, 1180)).toEqual([]);
     });
 
     describe('the buyer of a note (Formato e-CF v1.0, campos 38 y 40; R-03)', () => {
@@ -358,9 +387,7 @@ describe('e-CF XML builder', () => {
               modifica: { eNCFModificado: cites, fechaEmisionModificado: '30-08-2026', codigoModificacion },
               corrige: corrects,
             }),
-            1180,
-            DO_ITBIS_2026,
-          )
+            1180)
           .map((issue) => issue.field);
       const BUYER = ['RNCComprador', 'RazonSocialComprador'];
 
@@ -383,9 +410,7 @@ describe('e-CF XML builder', () => {
     it('rejects the old two- and four-digit territorial codes the schema does not have', () => {
       const issues = validator.validate(
         context({ emisor: { rnc: '131190316', razonSocial: 'ACME', direccion: 'Calle 1', municipio: '3201', provincia: '32' } }),
-        1180,
-        DO_ITBIS_2026,
-      );
+        1180);
       expect(issues.map((i) => i.field)).toEqual(expect.arrayContaining(['Municipio', 'Provincia']));
     });
 
@@ -397,16 +422,14 @@ describe('e-CF XML builder', () => {
             municipio: 'Santo Domingo Este', provincia: '320000',
           },
         }),
-        1180,
-        DO_ITBIS_2026,
-      );
+        1180);
       expect(issues.map((i) => i.field)).toContain('Municipio');
     });
 
     it('requires the buyer on a consumo above the DGII threshold', () => {
       const consumo = context({ tipoECF: '32', eNCF: 'E320000000001', comprador: undefined });
-      expect(validator.validate(consumo, 100_000, DO_ITBIS_2026).map((i) => i.field)).not.toContain('RNCComprador');
-      expect(validator.validate(consumo, 300_000, DO_ITBIS_2026).map((i) => i.field)).toContain('RNCComprador');
+      expect(validator.validate(consumo, 100_000).map((i) => i.field)).not.toContain('RNCComprador');
+      expect(validator.validate(consumo, 300_000).map((i) => i.field)).toContain('RNCComprador');
     });
 
     describe('a delivery free of charge (TipoPago 3, F-07)', () => {
@@ -414,22 +437,22 @@ describe('e-CF XML builder', () => {
         context({ tipoECF: '32', eNCF: 'E320000000001', fechaVencimientoSecuencia: undefined, tipoPago: '3', formasPago: undefined, ...overrides });
 
       it('passes on a factura de consumo with no form of payment', () => {
-        expect(validator.validate(gift(), 1180, DO_ITBIS_2026)).toEqual([]);
+        expect(validator.validate(gift(), 1180)).toEqual([]);
       });
 
       it('is refused on a crédito fiscal: it is not valid for one', () => {
-        const issues = validator.validate(gift({ tipoECF: '31', eNCF: 'E310000000001', fechaVencimientoSecuencia: '31-12-2027' }), 1180, DO_ITBIS_2026);
+        const issues = validator.validate(gift({ tipoECF: '31', eNCF: 'E310000000001', fechaVencimientoSecuencia: '31-12-2027' }), 1180);
         expect(issues).toContainEqual({ field: 'TipoPago', messageKey: 'einvoicing.do.gratuitous_not_fiscal_credit' });
       });
 
       it('is refused with a form of payment nobody made', () => {
-        const issues = validator.validate(gift({ formasPago: [{ forma: '01', monto: 1180 }] }), 1180, DO_ITBIS_2026);
+        const issues = validator.validate(gift({ formasPago: [{ forma: '01', monto: 1180 }] }), 1180);
         expect(issues).toContainEqual({ field: 'TablaFormasPago', messageKey: 'einvoicing.do.gratuitous_declares_no_payment' });
       });
     });
 
     it('rejects a payment breakdown that does not add up to the total', () => {
-      const issues = validator.validate(context({ formasPago: [{ forma: '01', monto: 1 }] }), 1180, DO_ITBIS_2026);
+      const issues = validator.validate(context({ formasPago: [{ forma: '01', monto: 1 }] }), 1180);
       expect(issues.map((i) => i.field)).toContain('TablaFormasPago');
     });
 
@@ -438,32 +461,32 @@ describe('e-CF XML builder', () => {
         context({ modifica: { eNCFModificado, fechaEmisionModificado, codigoModificacion } });
 
       it('passes an E31 citing the B01 it replaces with code 4', () => {
-        expect(validator.validate(replacing('B0100000123'), 1180, DO_ITBIS_2026)).toEqual([]);
+        expect(validator.validate(replacing('B0100000123'), 1180)).toEqual([]);
       });
 
       it('refuses one that cites a paper type other than its equivalent, or an e-CF', () => {
         for (const cited of ['B0200000123', 'E310000000009']) {
-          expect(validator.validate(replacing(cited), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+          expect(validator.validate(replacing(cited), 1180).map((i) => i.messageKey)).toContain(
             'einvoicing.do.replacement_must_cite_equivalent_paper_ncf',
           );
         }
       });
 
       it('refuses one without the date the paper NCF was issued on', () => {
-        expect(validator.validate(replacing('B0100000123', '4', '2026-10-01'), 1180, DO_ITBIS_2026).map((i) => i.field)).toContain(
+        expect(validator.validate(replacing('B0100000123', '4', '2026-10-01'), 1180).map((i) => i.field)).toContain(
           'FechaNCFModificado',
         );
       });
 
       it('refuses any other reference on a document that is not a note', () => {
-        expect(validator.validate(replacing('B0100000123', '3'), 1180, DO_ITBIS_2026).map((i) => i.messageKey)).toContain(
+        expect(validator.validate(replacing('B0100000123', '3'), 1180).map((i) => i.messageKey)).toContain(
           'einvoicing.do.reference_on_invoice_must_be_replacement',
         );
       });
     });
 
     it('rejects a type that does not match the e-NCF it was drawn from', () => {
-      const issues = validator.validate(context({ tipoECF: '32' }), 1180, DO_ITBIS_2026);
+      const issues = validator.validate(context({ tipoECF: '32' }), 1180);
       expect(issues.map((i) => i.field)).toContain('eNCF');
     });
   });

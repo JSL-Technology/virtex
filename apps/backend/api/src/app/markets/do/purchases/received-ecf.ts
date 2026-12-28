@@ -1,7 +1,7 @@
 import { dateFromDayFirst } from '@virtex/shared/formats';
 import type { VendorBillLineNatureValue } from '@virtex/shared/types';
 import type { ReceivedDocumentLine, ReceivedDocumentReading } from '../../contracts';
-import { allocate, roundAmount, roundUnitPrice } from '../../kit/money';
+import { allocate, roundAmount, roundUnitPrice, toFraction } from '../../kit/money';
 
 /**
  * A supplier's e-CF, as the company's electronic receptor received it, read field by field
@@ -33,19 +33,17 @@ export function readReceivedEcf(
   const number = text(idDoc, 'eNCF');
   if (!kind || !number || !totals) return null;
 
-  const rates: Record<string, number> = {
-    '1': percent(text(totals, 'ITBIS1')) ?? 0.18,
-    '2': percent(text(totals, 'ITBIS2')) ?? 0.16,
-    '3': percent(text(totals, 'ITBIS3')) ?? 0,
-  };
+  const rates: Record<string, number | null> = { '1': rateOf(totals, 1), '2': rateOf(totals, 2), '3': 0, '4': 0 };
   const inclusive = text(idDoc, 'IndicadorMontoGravado') === '1';
   const items = sections(section(xml, 'DetallesItems') ?? '', 'Item')
     .map((item) => ({ item, group: text(item, 'IndicadorFacturacion') ?? '' }))
     .filter(({ group }) => group !== '0')
     .map(({ item, group }) => {
-      const taxRate = group === '4' ? 0 : (rates[group] ?? null);
-      const net = (value: number | null) =>
-        value === null || !inclusive ? value : value / (1 + (taxRate ?? 0));
+      const taxRate = rates[group] ?? null;
+      const net = (value: number | null) => {
+        if (value === null || !inclusive) return value;
+        return taxRate === null ? null : value / (1 + taxRate);
+      };
       const price = net(amount(text(item, 'PrecioUnitarioItem')));
       const billed = net(amount(text(item, 'MontoItem')));
       return {
@@ -262,10 +260,18 @@ function amount(value: string | null): number | null {
   return parsed < 1e12 ? parsed : null;
 }
 
-/** `ITBIS1` states the rate as a whole percentage (`18`). */
-function percent(value: string | null): number | null {
-  const parsed = amount(value);
-  return parsed === null ? null : parsed / 100;
+/**
+ * The rate of a group: what the document states (`ITBIS1` holds a whole percentage, `18`), or else
+ * what its own totals say it charged. Null when it says neither: whoever records it chooses, since a
+ * rate assumed here would be the one of the day this was written.
+ */
+function rateOf(totals: string, group: 1 | 2): number | null {
+  const stated = amount(text(totals, `ITBIS${group}`));
+  if (stated !== null) return toFraction(stated);
+  const base = amount(text(totals, `MontoGravadoI${group}`));
+  const tax = amount(text(totals, `TotalITBIS${group}`));
+  // Two decimals of a fraction: the whole percentage the ITBIS is stated in.
+  return base && tax !== null ? roundAmount(tax / base) : null;
 }
 
 function round2(value: number): number {

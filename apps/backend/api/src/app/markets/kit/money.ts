@@ -25,5 +25,5 @@ export function toCents(value: number): number {
   return toCentsExact(Number(value ?? 0));
 }
 
-/** A total spread over its parts, which add back up to it to the cent. */
-export { allocate } from '../../common/money';
+/** A total spread over its parts, which add back up to it to the cent; a rate as a percentage and as a fraction. */
+export { allocate, toFraction, toPercent } from '../../common/money';

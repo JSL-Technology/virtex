@@ -37,6 +37,7 @@ import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 
 import { MailService } from '../mail/mail.service';
 import { SendInvoiceDto } from './dto/send-invoice.dto';
+import { SalesTaxRatesQueryDto } from './dto/sales-tax-rates-query.dto';
 import { ComposeInvoiceMessageDto } from './dto/compose-invoice-message.dto';
 import { AiAssistPort } from '../contracts/ai/ai-assist.contract';
 import { CheckFeature } from '../saas/contracts/entitlements.contract';
@@ -189,6 +190,13 @@ export class InvoicesController {
   @HasPermission(PERMISSIONS.INVOICES_VIEW)
   context(@CurrentUser() user: AuthenticatedUser) {
     return this.invoicesService.invoicingContext(user.organizationId);
+  }
+
+  /** The tax rates an invoice of another date than today may carry. */
+  @Get('tax-rates')
+  @HasPermission(PERMISSIONS.INVOICES_VIEW)
+  taxRates(@Query() query: SalesTaxRatesQueryDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.invoicesService.salesTaxRates(user.organizationId, query.date);
   }
 
   @Get(':id')

@@ -6,6 +6,7 @@ import type {
   MarketExciseResult,
   MarketExciseTax,
 } from '../../contracts';
+import { toPercent } from '../../kit/money';
 import { exciseCatalogueCoverage, officialSpecificExcise } from './excise-specific-amounts';
 
 /**
@@ -36,7 +37,7 @@ import { exciseCatalogueCoverage, officialSpecificExcise } from './excise-specif
  *
  * - Alcohol, específico: `CantidadReferencia × GradosAlcohol% × Tasa × Subcantidad × Cantidad`.
  * - Cigarettes, específico: `Cantidad × CantidadReferencia × Tasa`.
- * - Alcohol, ad valorem: `((PrecioUnitarioReferencia / 1.18) − ISC específico unitario) /
+ * - Alcohol, ad valorem: `((PrecioUnitarioReferencia / (1 + ITBIS)) − ISC específico unitario) /
  *   (1 + tasa) × Cantidad × CantidadReferencia × tasa`, where the specific unit is the specific
  *   amount over `Cantidad × CantidadReferencia` (note 26).
  * - Cigarettes, ad valorem: the same with the specific rate itself in place of the unit.
@@ -48,8 +49,6 @@ import { exciseCatalogueCoverage, officialSpecificExcise } from './excise-specif
  * sale «a nivel de productor o fabricante» (note 22): a reseller's price already contains it.
  */
 
-/** ITBIS tasa 1, which the ad valorem formula divides the retail price by. */
-const ITBIS_1 = 0.18;
 /** The 30 % the format adds to a bulk item's unit price to reach the list price (field 108 b). */
 const BULK_MARKUP = 1.3;
 /** Table IV: `18` granel. */
@@ -91,6 +90,7 @@ const code3 = (n: number) => String(n).padStart(3, '0');
 
 const TAXES: readonly MarketExciseTax[] = [
   { code: '002', label: 'Contribución al Desarrollo de las Telecomunicaciones (Ley 153-98, art. 45)', kind: 'PERCENT_OF_PRICE', family: 'SERVICE', rate: 0.02, inConsumptionTaxBase: false, legalBasis: 'Ley 153-98, art. 45; Formato e-CF v1.0, Tabla I' },
+  // statutory-rates-allow: the ISC on insurance, whose rate the ITBIS's reduced one happens to equal.
   { code: '003', label: 'ISC — servicios de seguros en general', kind: 'PERCENT_OF_PRICE', family: 'SERVICE', rate: 0.16, inConsumptionTaxBase: false, legalBasis: BASIS_SERVICES },
   { code: '004', label: 'ISC — servicios de telecomunicaciones', kind: 'PERCENT_OF_PRICE', family: 'SERVICE', rate: 0.1, inConsumptionTaxBase: false, legalBasis: BASIS_SERVICES },
   { code: '005', label: 'Impuesto sobre el primer registro de vehículos (primera placa)', kind: 'PERCENT_OF_PRICE', family: 'VEHICLE', rate: 0.17, inConsumptionTaxBase: false, legalBasis: 'Formato e-CF v1.0, Tabla I y campo 109' },
@@ -299,9 +299,9 @@ function compute(input: MarketExciseInput): MarketExciseResult {
       // Field 108 b: the item's own unit price, raised by 30 %, in the document's currency already.
       perUnitInDocument = input.unitPrice * BULK_MARKUP * rate;
     } else {
-      // Field 108 c and d: the retail price without its ITBIS, less the specific tax per reference
+      // Field 108 c and d: the retail price without its ITBIS (the general rate of the date), less the specific tax per reference
       // unit, without the ad valorem itself, is the base of a reference unit.
-      const base = ((parsed.referenceUnitPrice ?? 0) / (1 + ITBIS_1) - specificPerReferenceUnit) / (1 + rate);
+      const base = ((parsed.referenceUnitPrice ?? 0) / (1 + input.generalTaxRate) - specificPerReferenceUnit) / (1 + rate);
       if (!(base > 0)) {
         return { ok: false, messageKey: 'invoices.excise.do.reference_price_too_low', params: { code: adValorem.code, line: input.line ?? 1 } };
       }
@@ -309,7 +309,7 @@ function compute(input: MarketExciseInput): MarketExciseResult {
     }
     components.push({
       code: adValorem.code,
-      printedRate: rate * 100,
+      printedRate: toPercent(rate),
       rateOnBase: 0,
       perUnitAmount: perUnitInDocument,
       inConsumptionTaxBase: adValorem.inConsumptionTaxBase,
@@ -319,7 +319,7 @@ function compute(input: MarketExciseInput): MarketExciseResult {
   if (other) {
     components.push({
       code: other.code,
-      printedRate: (other.rate ?? 0) * 100,
+      printedRate: toPercent(other.rate ?? 0),
       rateOnBase: other.rate ?? 0,
       perUnitAmount: 0,
       inConsumptionTaxBase: other.inConsumptionTaxBase,

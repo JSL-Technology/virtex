@@ -15,6 +15,8 @@ import type {
   MessageTone,
   TaxTreatmentValue,
   UnreceivedCauseValue,
+  CountryTaxModel,
+  SalesTaxRates,
 } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import type { DocumentLot } from '../../features/inventory/data/stock.service';
@@ -359,14 +361,12 @@ export interface PaginatedInvoices {
  * where the IVA is 16 %, and a Dominican one invoiced in dollars by default. The server knows the
  * tenant's country, its functional currency and the rates its regime levies; the client asks.
  */
-export interface InvoicingContext {
+export interface InvoicingContext extends SalesTaxRates {
   ready: boolean;
   missing: string[];
   countryCode: string | null;
   /** Null until the company's settings exist (the context then lists them as missing). */
   baseCurrency: string | null;
-  /** Rates the market levies, as fractions, standard rate first. */
-  taxRates: number[];
   /** Fixed taxes in force, with their amount per unit in the books' currency (FAC-TX-01). */
   fixedTaxes?: Array<{ id: string; name: string; nameTranslations?: LocalizedName; amount: number }>;
   /** Whether the market's regime issues sales debit notes through the product (FAC-INV-05). */
@@ -383,7 +383,7 @@ export interface InvoicingContext {
    * line's rate from the buyer's state and the jurisdictions the company registered; the form shows
    * that rate instead of asking for one.
    */
-  taxModel?: 'NATIONAL_RATES' | 'BY_JURISDICTION';
+  taxModel?: CountryTaxModel;
   /** The states the company collects in, with their combined rate today, in a `BY_JURISDICTION` market. */
   registeredJurisdictions?: Array<{ stateCode: string; rate: number }>;
   /** With no jurisdiction registered: issued untaxed (US) or refused until the tax is configured. */
@@ -602,5 +602,10 @@ export class InvoicesService {
   /** Readiness, currency, legal rates and issuable document types for this tenant's market. */
   context(): Observable<InvoicingContext> {
     return this.http.get<InvoicingContext>(`${this.apiUrl}/context`);
+  }
+
+  /** The rates of another day: an invoice bears those in force on its own date (audit 2026-12-27, FU-09). */
+  taxRates(date: string): Observable<SalesTaxRates> {
+    return this.http.get<SalesTaxRates>(`${this.apiUrl}/tax-rates`, { params: { date } });
   }
 }

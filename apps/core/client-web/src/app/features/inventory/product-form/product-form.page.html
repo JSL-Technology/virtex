@@ -377,10 +377,15 @@
               <label for="taxRate">{{ 'inventory.product_form.tax_rate' | translate }}</label>
               <!-- Las tasas del mercado, en porcentaje; se guardan como fracción (M-05). -->
               <select id="taxRate" formControlName="taxRate">
-                @for (rate of taxRates(); track rate) {
-                  @if (rate > 0) {
-                    <option [ngValue]="rate">{{ rate | vxPercent }}</option>
+                <option [ngValue]="null">
+                  @if (generalTaxRate(); as general) {
+                    {{ 'inventory.product_form.tax_rate_general' | translate: { rate: (general | vxPercent) } }}
+                  } @else {
+                    {{ 'inventory.product_form.tax_rate_companys' | translate }}
                   }
+                </option>
+                @for (rate of ownTaxRates(); track rate) {
+                  <option [ngValue]="rate">{{ rate | vxPercent }}</option>
                 }
               </select>
             </div>

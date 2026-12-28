@@ -1,7 +1,7 @@
 import { TaxTreatment } from '@virtex/shared/types';
-import { taxSchemeFor } from '../markets';
 import { allocate, roundToCurrency, sumInCurrency } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
+import { assertAllowedTaxRate, type DocumentTaxRates } from '../taxes/contracts/document-tax-rates.contract';
 
 /**
  * Re-exported so the fiscal components that already import it from here keep working. The
@@ -21,10 +21,9 @@ export { roundToCurrency };
  * 1. **The rate still came from the client.** Checking a rate against a list cannot tell an exempt
  *    book from an evasive zero on a taxable good. The rate is now derived from the catalogue and
  *    the request may only select among treatments the item allows.
- * 2. **It knew nothing about the Dominican reduced rate.** The market's tax scheme lists 18 % and
- *    0 %, so a 16 % line — the rate the DGII's own `ITBIS2` bucket exists for, and which the e-CF
- *    builder already knew how to emit — was rejected. The scheme now carries every rate the regime
- *    levies, and the two components agree because they read the same table.
+ * 2. **It knew nothing about the Dominican reduced rate.** The market's list had 18 % and 0 %, so a
+ *    16 % line — the rate the DGII's own `ITBIS2` bucket exists for, and which the e-CF builder
+ *    already knew how to emit — was rejected. Both now read the same dated table.
  * 3. **Nothing was rounded until the end.** The invoice accumulated `lineTotal * rate` in floating
  *    point while the e-CF rounded per bucket, so the document total and the transmitted total could
  *    differ by cents. Here every line is rounded to the currency's minor units first and the
@@ -81,30 +80,10 @@ export interface ComputedExcise {
   inConsumptionTaxBase: boolean;
 }
 
-export interface DocumentTaxInput {
-  /** ISO 3166-1 alpha-2 of the issuing organization; drives which rates are legal. */
-  countryCode: string | null | undefined;
+/** The rates it may carry on its date come from `documentTaxRatesOn`. */
+export interface DocumentTaxInput extends DocumentTaxRates {
   /** ISO 4217 code of the document, which fixes the rounding precision. */
   currencyCode: string;
-  /**
-   * The rates in the tenant's own tax catalogue, as fractions.
-   *
-   * Accepted alongside the country's table, not instead of it. The catalogue is seeded from that
-   * table at provisioning and editable afterwards — it is how a tenant states a reduced rate for a
-   * specific good, or a rate decreed between releases — and nothing in the calculation path read
-   * it, so a rate the tenant had deliberately configured was rejected as one its country does not
-   * levy.
-   */
-  tenantTaxRates?: readonly number[];
-  /**
-   * The national rates in force on the document's date, from `statutory_tax_rates` (audit
-   * 2026-11-07, LOC-06): `null` where the market has no national table, `[]` where nothing is in
-   * force on that date. When omitted (pure calculations with no date, the unit tests) the rates
-   * of the market's tax scheme — today's — apply; every document the service issues passes them.
-   */
-  statutoryTaxRates?: readonly number[] | null;
-  /** The document's date, named in the refusal when no rate is in force on it. */
-  taxDate?: string;
   lines: readonly TaxableLineInput[];
   /**
    * Commercial discount on the whole document, as a fraction of the post-line-discount subtotal.
@@ -180,82 +159,6 @@ export interface ComputedDocument {
   netReceivable: number;
 }
 
-const EPSILON = 1e-6;
-
-/**
- * Rates the country's regime levies, as fractions, or null when the market's base is sub-national
- * and cannot be constrained (United States, Brazil).
- *
- * `tenantRates` are the rows of the tenant's own tax catalogue, which is seeded from this table at
- * provisioning and editable afterwards. Both are consulted: the catalogue was the tenant's only
- * way to express a rate — a reduced rate for a specific good, a rate decreed between releases —
- * and nothing in the calculation path read it, so a rate a tenant had deliberately configured was
- * rejected as one its country does not levy. Two sources of truth for the same fact, and the one
- * the tenant maintained was the dead one.
- */
-export function allowedTaxFractions(
-  countryCode: string | null | undefined,
-  tenantRates: readonly number[] = [],
-  statutoryRates?: readonly number[] | null,
-): number[] | null {
-  const scheme = taxSchemeFor(countryCode);
-  const fromScheme =
-    statutoryRates !== undefined
-      ? statutoryRates === null || scheme?.configurationRequired
-        ? null
-        : [...statutoryRates]
-      : scheme && !scheme.configurationRequired && scheme.taxes.length > 0
-        ? scheme.taxes.map((t) => t.rate / 100)
-        : null;
-
-  // A market whose base is sub-national constrains nothing on its own; if the tenant has stated
-  // its own rates, those are the constraint.
-  if (!fromScheme) return tenantRates.length > 0 ? [...tenantRates] : null;
-
-  const combined = [...fromScheme];
-  for (const rate of tenantRates) {
-    if (!combined.some((known) => Math.abs(known - rate) < EPSILON)) combined.push(rate);
-  }
-  return combined;
-}
-
-/**
- * Reject a rate neither the regime nor the tenant's catalogue carries.
- *
- * Still worth doing even though the rate comes from the catalogue: a catalogue entry can be
- * edited, and an item carrying 17 % ITBIS would be transmitted to the DGII and rejected there
- * instead of here.
- */
-export function assertAllowedTaxRate(
-  countryCode: string | null | undefined,
-  requestedFraction: number,
-  tenantRates: readonly number[] = [],
-  statutoryRates?: readonly number[] | null,
-  taxDate?: string,
-): void {
-  const allowed = allowedTaxFractions(countryCode, tenantRates, statutoryRates);
-  if (!allowed) return;
-  if (allowed.some((rate) => Math.abs(rate - requestedFraction) < EPSILON)) return;
-  if (allowed.length === 0) {
-    // A date before every period recorded: there is no rate to validate against, so none is
-    // assumed (SP-03). The platform records the rate of that period, or the tenant states its own.
-    throw new BadRequestError('invoices.no_tax_rate_in_force_on_date', {
-      countryCode: countryCode ?? '—',
-      date: taxDate ?? '—',
-    });
-  }
-
-  const list = allowed.map((rate) => `${(rate * 100).toFixed(2).replace(/\.00$/, '')}%`).join(', ');
-  // A key, like every other refusal in this module. This one was a Spanish sentence built in the
-  // service and thrown as a bare `BadRequestException`, so a reader in another language got
-  // Spanish and the i18n coverage check could not see it.
-  throw new BadRequestError('invoices.tax_rate_rate_not_valid_country', {
-    rate: `${(requestedFraction * 100).toFixed(2)}%`,
-    countryCode: countryCode ?? '—',
-    allowed: list,
-  });
-}
-
 /**
  * Compute a whole sales document.
  *
@@ -289,7 +192,7 @@ export function computeDocument(input: DocumentTaxInput): ComputedDocument {
     if (effectiveRate < 0 || effectiveRate > 1) {
       throw new BadRequestError('invoices.tax_rate_must_expressed_fraction_between');
     }
-    assertAllowedTaxRate(input.countryCode, effectiveRate, input.tenantTaxRates, input.statutoryTaxRates, input.taxDate);
+    assertAllowedTaxRate(effectiveRate, input);
 
     const exciseRate = line.exciseRate ?? 0;
     if (exciseRate < 0 || exciseRate > 1) {

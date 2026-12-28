@@ -18,7 +18,7 @@ import { numericTransformerNotNull } from '../../../common/database/numeric.tran
  *
  * ## Why this table exists
  *
- * `COUNTRY_TAX_SCHEMES` marks the United States and Brazil `configurationRequired` and
+ * The packs of the United States and Brazil say `consumption: BY_JURISDICTION`, and
  * `allowedTaxFractions` therefore returned null for them — which meant **the client set the rate
  * on the request and nothing checked it**. For a product sold in the United States that is not a
  * gap in a feature: there was no jurisdiction determination, no destination sourcing, no record of

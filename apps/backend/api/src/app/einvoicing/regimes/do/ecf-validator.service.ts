@@ -84,15 +84,12 @@ export class EcfValidatorService {
   private static readonly FOREIGN_ID_MAX_LENGTH = 20;
 
   /** Throws {@link EcfValidationError} when the document cannot be accepted. */
-  assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts, itbisRatesInForce: readonly number[]): void {
-    const issues = this.validate(ctx, declared, itbisRatesInForce);
+  assertValid(ctx: EcfBuildContext, declared: number | EcfDeclaredAmounts): void {
+    const issues = this.validate(ctx, declared);
     if (issues.length > 0) throw new EcfValidationError(issues);
   }
 
   /**
-   * @param itbisRatesInForce The ITBIS rates in force on the document's date, as fractions, from
-   *   `statutory_tax_rates` (audit 2026-11-07, SP-03). They were the literal `[0, 0.16, 0.18]`, so a
-   *   rate change by law would have needed a release and would have rewritten the past.
    * @param declared What the comprobante declares (`EcfXmlBuilderService.declaredAmounts`), or
    *   only its `MontoTotal` in pesos. The payments are checked against the total in the currency
    *   they are stated in, which only the full amounts carry for a document in another currency.
@@ -100,7 +97,6 @@ export class EcfValidatorService {
   validate(
     ctx: EcfBuildContext,
     declared: number | EcfDeclaredAmounts,
-    itbisRatesInForce: readonly number[],
   ): EcfValidationIssue[] {
     const issues: EcfValidationIssue[] = [];
     const montoTotal = typeof declared === 'number' ? declared : declared.dop.montoTotal;
@@ -361,13 +357,6 @@ export class EcfValidatorService {
         }
       }
       issues.push(...exciseIssues(item, line));
-      if (!itbisRatesInForce.some((rate) => Math.abs(rate - item.itbisTasa) < 1e-6)) {
-        issues.push({
-          field: 'IndicadorFacturacion',
-          messageKey: 'einvoicing.do.item_tax_rate_not_in_force',
-          params: { line, rate: item.itbisTasa },
-        });
-      }
     });
 
     // ── Notes ────────────────────────────────────────────────────────────────
