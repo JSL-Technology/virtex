@@ -137,8 +137,10 @@ export class PeriodClosingService {
    * its calendar yet gets `null` rather than an error, because "no period configured" is a normal
    * state during onboarding and not something to interrupt every screen with.
    */
-  async currentPeriod(organizationId: string, on = new Date()): Promise<AccountingPeriod | null> {
-    const day = on.toISOString().slice(0, 10);
+  async currentPeriod(organizationId: string): Promise<AccountingPeriod | null> {
+    // Today on the company's calendar. It was the server's UTC day: on the last evening of a month
+    // in Santo Domingo, the status bar already showed the next month's period (F-45).
+    const day = await organizationToday(this.periodRepository.manager, organizationId);
     return this.periodRepository
       .createQueryBuilder('p')
       .where('p.organization_id = :organizationId', { organizationId })

@@ -46,6 +46,8 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { previousDay } from '../common/dates';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -61,14 +63,6 @@ function periodGate(): PeriodGateRegistry {
   return registry;
 }
 
-/**
- * Today as the test company's books read it (America/Santo_Domingo), which is what the server
- * compares against. The UTC date made these tests fail every evening from 20:00 in Santo Domingo,
- * when UTC has already moved to tomorrow and the adjustment reads as dated in the future.
- */
-const companyToday = (): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo' }).format(new Date());
-
 describeWithDb('inventory posting', () => {
   jest.setTimeout(120_000);
   let inventory: InventoryService;
@@ -80,6 +74,12 @@ describeWithDb('inventory posting', () => {
 
   let organizationId: string;
   let ledgerId: string;
+  /**
+   * Today on the test company's calendar, read from the company as the server reads it (F-45). The
+   * server's clock made these tests fail every evening from 20:00 in Santo Domingo, and all of
+   * 1 January, when a day the suite chose in the current year was still ahead of the company.
+   */
+  let today: string;
   const account: Record<string, string> = {};
 
   const ACTOR = '44444444-4444-4444-8444-444444444444';
@@ -149,6 +149,7 @@ describeWithDb('inventory posting', () => {
    */
   const openCompany = async (booksLanguage?: LanguageCode) => {
     organizationId = await createTestOrganization(db.admin, 'INV', { booksLanguage });
+    today = await organizationToday(db.admin.manager, organizationId);
 
     const ledger = await db.admin.getRepository(Ledger).save(
       db.uow.getRepository(Ledger).create({
@@ -201,16 +202,18 @@ describeWithDb('inventory posting', () => {
         defaultInventoryAdjustmentAccountId: account['adjustment'],
       });
 
-    const year = new Date().getFullYear();
-    await db.admin.getRepository(AccountingPeriod).save([
-      {
+    // The company's year and the one before it, both open: a document may be dated on a day that
+    // has passed, and on 1 January every such day is in the previous year.
+    const year = Number(today.slice(0, 4));
+    await db.admin.getRepository(AccountingPeriod).save(
+      [year - 1, year].map((each) => ({
         organizationId,
-        name: `Ejercicio ${year}`,
-        startDate: `${year}-01-01` as unknown as Date,
-        endDate: `${year}-12-31` as unknown as Date,
+        name: `Ejercicio ${each}`,
+        startDate: `${each}-01-01` as unknown as Date,
+        endDate: `${each}-12-31` as unknown as Date,
         status: PeriodStatus.OPEN,
-      },
-    ]);
+      })),
+    );
   };
   beforeEach(() => openCompany());
 
@@ -218,7 +221,7 @@ describeWithDb('inventory posting', () => {
     (await balances.balancesAsOf({
       organizationId,
       ledgerId,
-      asOf: `${new Date().getFullYear()}-12-31`,
+      asOf: `${today.slice(0, 4)}-12-31`,
     })).get(account[key]) ?? 0;
 
   const newProduct = (over: Partial<Product> = {}) => ({
@@ -336,7 +339,7 @@ describeWithDb('inventory posting', () => {
       const warehouse = await defaultWarehouse();
       const draft = await adjustments.create(
         {
-          date: companyToday(),
+          date: today,
           warehouseId: warehouse.id,
           reason: 'Conteo físico de fin de mes',
           lines: [{ productId: product.id, countedQuantity: 48 }],
@@ -377,7 +380,7 @@ describeWithDb('inventory posting', () => {
       const warehouse = await defaultWarehouse();
       const draft = await adjustments.create(
         {
-          date: companyToday(),
+          date: today,
           warehouseId: warehouse.id,
           reason: 'Nuevo costo del proveedor',
           lines: [{ productId: product.id, newUnitCost: 420 }],
@@ -392,11 +395,9 @@ describeWithDb('inventory posting', () => {
     }));
 
   describe('an adjustment the books can trust', () => {
-    /** Today in the tenant's calendar (Santo Domingo), which is what the posting checks against. */
-    const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo' }).format(new Date());
     const draftOf = async (lines: Array<Record<string, unknown>>, over: Record<string, unknown> = {}) =>
       adjustments.create(
-        { date: today(), warehouseId: (await defaultWarehouse()).id, reason: 'Conteo', lines, ...over } as never,
+        { date: today, warehouseId: (await defaultWarehouse()).id, reason: 'Conteo', lines, ...over } as never,
         organizationId,
         ACTOR,
       );
@@ -407,7 +408,7 @@ describeWithDb('inventory posting', () => {
       db.asTenant(organizationId, async () => {
         const product = await inventory.create(newProduct() as never, organizationId, ACTOR);
         const before = await fiscalYears();
-        const nextYear = `${Number(today().slice(0, 4)) + 1}-03-01`;
+        const nextYear = `${Number(today.slice(0, 4)) + 1}-03-01`;
         await expect(draftOf([{ productId: product.id, quantityChange: -1 }], { date: nextYear })).rejects.toMatchObject({
           messageKey: 'inventory.adjustment_date_in_future',
         });
@@ -474,7 +475,8 @@ describeWithDb('inventory posting', () => {
     it('dates the kardex like the document and records a revaluation in it', () =>
       db.asTenant(organizationId, async () => {
         const product = await inventory.create(newProduct({ cost: 900, stock: 3 }) as never, organizationId, ACTOR);
-        const start = `${today().slice(0, 4)}-01-02`;
+        // A day that has passed, so the kardex date is the document's and not the posting's.
+        const start = previousDay(today);
         const draft = await draftOf([{ productId: product.id, quantityChange: -1, newUnitCost: 950 }], { date: start });
         await adjustments.post(draft.id, organizationId, ACTOR);
         const rows: Array<{ type: string; date: Date; quantity: string; value: string }> = await db.admin.query(
@@ -602,7 +604,6 @@ describeWithDb('inventory posting', () => {
       await setCompanySettings(db.admin, organizationId, { defaultGoodsReceivedNotInvoicedAccountId: grni.id });
     });
 
-    const today = () => companyToday();
     const receive = (productId: string, quantity: number, unitCost: number, sourceId: string) =>
       db.uow.transaction((manager) =>
         inventory.receiveGoods(
@@ -612,7 +613,7 @@ describeWithDb('inventory posting', () => {
             reference: 'GR-TEST',
             sourceType: 'purchase_order_receipt',
             sourceId,
-            date: today(),
+            date: today,
             lines: [{ productId, quantity, unitCost, description: 'x' }],
           },
           ACTOR,
@@ -627,7 +628,7 @@ describeWithDb('inventory posting', () => {
             reference: 'GR-TEST',
             sourceType: 'purchase_order_receipt',
             sourceId,
-            date: today(),
+            date: today,
             reason: 'Recibido por error',
             warehouseId,
             posted: true,

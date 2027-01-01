@@ -8,7 +8,8 @@ import { LedgerSettings } from './settings/ledger-settings.entity';
 import { loadDomainSettings } from '../shared/settings/entity-settings.store';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
-import { addMonthsIso, toIsoMonth, todayIso } from '../common/dates';
+import { addMonthsIso, toIsoMonth } from '../common/dates';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
@@ -29,6 +30,7 @@ export class FiscalYearArchivingService {
   @ExclusiveJob()
   async handleCron() {
     this.logger.log('Iniciando job de archivado de años fiscales...');
+    // server-calendar-allow: a once-a-month key for the cross-tenant job's lock, not a date of any company.
     const month = toIsoMonth(new Date());
     // Each tenant in its own context: fiscal years and settings are behind the row-level policies.
     await this.db.forEachTenant(async (organizationId) => {
@@ -48,9 +50,10 @@ export class FiscalYearArchivingService {
     const settings = await loadDomainSettings(this.db.getRepository(LedgerSettings).manager, LedgerSettings, organizationId);
 
     const archiveYears = settings.fiscalArchiveAfterYears;
-    // A calendar cut-off on a `date` column, in UTC. `new Date()` plus `setFullYear` reads the
-    // server's local calendar, which moves the boundary by a day either side of midnight.
-    const cutoffDate = addMonthsIso(todayIso(), -12 * archiveYears);
+    // A calendar cut-off on a `date` column, counted from the company's today: the server's UTC
+    // day moved the boundary a day ahead every evening west of Greenwich (F-45).
+    const today = await organizationToday(this.db.getRepository(LedgerSettings).manager, organizationId);
+    const cutoffDate = addMonthsIso(today, -12 * archiveYears);
 
     const yearsToArchive = await this.fiscalYearRepository.find({
       where: {

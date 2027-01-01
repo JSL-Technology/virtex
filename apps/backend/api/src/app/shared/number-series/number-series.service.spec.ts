@@ -2,6 +2,7 @@ import { NumberSeries } from './entities/number-series.entity';
 import { NumberSeriesCounter } from './entities/number-series-counter.entity';
 import { NumberSeriesService } from './number-series.service';
 import { numberSeriesFor } from './number-series.testing';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -178,7 +179,9 @@ describeWithDb('NumberSeriesService', () => {
 
     it('refuses to move the next number back: those numbers may already be on documents', () =>
       db.asTenant(organizationId, async () => {
-        const year = Number(new Date().getFullYear());
+        // The company's year: moving the next number is about the current counter, which is the
+        // company's year on its own calendar, not the server's (F-45).
+        const year = Number((await organizationToday(db.admin.manager, organizationId)).slice(0, 4));
         for (let i = 0; i < 3; i++) await allocate(organizationId, 'FIXED_ASSET', { year });
         const { id } = await seriesOf('FIXED_ASSET');
 

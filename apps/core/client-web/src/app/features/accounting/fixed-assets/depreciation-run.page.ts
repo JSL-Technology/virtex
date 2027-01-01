@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { previousIsoMonth } from '@virtex/shared/types';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
@@ -12,10 +13,12 @@ import { ActiveOrganizationService } from '../../../core/tenancy/active-organiza
 import { DepreciationRunResult, FixedAssetsService } from '../data/fixed-assets.service';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
-/** The month that just ended: what a run is usually for. */
-export function previousMonth(today = new Date()): string {
-  const date = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+/**
+ * The month that just ended on the company's calendar: what a run is usually for. The browser's
+ * month offered, from a reader ahead of the company, a month the company was still in (F-45).
+ */
+export function previousMonth(today: string = tenantToday()): string {
+  return previousIsoMonth(today);
 }
 
 /**

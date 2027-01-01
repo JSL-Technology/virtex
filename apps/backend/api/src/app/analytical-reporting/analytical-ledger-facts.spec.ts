@@ -9,6 +9,7 @@ import {
   deleteTestOrganizations,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * The analytical cube is a table with RLS that the database keeps current (AUDIT-003).
@@ -169,8 +170,8 @@ describeWithDb('analytical_ledger_facts', () => {
           manager.transaction(async (m) => {
             const [entry] = await m.query(
               `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, status)
-               VALUES ($1, $2, $3, CURRENT_DATE, 'QA rollback', 'Draft') RETURNING id`,
-              [orgA, ledgerOf[orgA], journalOf[orgA]],
+               VALUES ($1, $2, $3, $4, 'QA rollback', 'Draft') RETURNING id`,
+              [orgA, ledgerOf[orgA], journalOf[orgA], await organizationToday(m, orgA)],
             );
             const [line] = await m.query(
               `INSERT INTO journal_entry_lines (journal_entry_id, account_id, debit, credit) VALUES ($1, $2, 5, 0) RETURNING id`,

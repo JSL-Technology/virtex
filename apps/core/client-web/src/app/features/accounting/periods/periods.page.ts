@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { DialogService } from '../../../core/services/dialog.service';
 import { LucideAngularModule, Lock, Unlock, RefreshCw } from 'lucide-angular';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule, FORMAT_PIPES, FormatService } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, FormatService, tenantToday } from '@virtex/shared/ui-i18n';
 import {
   AccountingPeriod,
   AccountingPeriodsService,
@@ -65,7 +65,8 @@ export class PeriodsPage {
   readonly isEmpty = computed(() => !this.loading() && !this.failed() && this.periods().length === 0);
 
   /** Today as `YYYY-MM-DD`, the form period dates are stored in, so they compare as strings. */
-  private readonly today = localIsoDate(new Date());
+  /** The company's today: which periods have ended is the company's question, not the browser's (F-45). */
+  private readonly today = tenantToday();
 
   /**
    * The one period that can be closed now: the earliest open one that has already ended.
@@ -202,9 +203,4 @@ export class PeriodsPage {
     this.pending.set(null);
     this.notifications.showSuccess(message);
   }
-}
-
-function localIsoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

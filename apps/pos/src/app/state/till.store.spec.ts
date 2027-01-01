@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore, VirtexTranslateStore, calendarDateIn } from '@virtex/shared/ui-i18n';
 import catalogue from '../../assets/i18n/es.json';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth.service';
@@ -15,6 +15,9 @@ import { ToastService } from '../core/toast.service';
 import { startTender } from '../domain/payment';
 import { OfflineTillStore } from './offline-till.store';
 import { TillStore } from './till.store';
+
+/** The company's zone: the till dates its sales on the company's calendar, as `LocaleStore` does (F-45). */
+const TILL_ZONE = 'America/Santo_Domingo';
 
 const POS = `${environment.apiUrl}/pos`;
 const coffee: CatalogueItem = {
@@ -63,7 +66,7 @@ describe('TillStore', () => {
         },
         {
           provide: LocaleStore,
-          useValue: { setTenantContext: jest.fn(), setLanguage: jest.fn(), today: (at = new Date()) => at.toISOString().slice(0, 10) },
+          useValue: { setTenantContext: jest.fn(), setLanguage: jest.fn(), today: (at = new Date()) => calendarDateIn(TILL_ZONE, at) },
         },
       ],
     });

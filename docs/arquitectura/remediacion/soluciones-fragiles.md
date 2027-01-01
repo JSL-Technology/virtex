@@ -3262,3 +3262,140 @@ cambio.** Fallan igual en `8c2486a7`:
 Las de cuentas por pagar leen el saldo al 2026-12-31, pero la nota y la anulación se fechan con
 el día de hoy. La de inventario fecha el ajuste el 2 de enero del año en curso, que el 1 de enero
 aún es futuro. Se corrigen de raíz en F-45.
+
+## F-45 · «Hoy» salía del reloj del servidor o del navegador, no del calendario de la empresa
+
+**Evidencia.** `verify:server-calendar` daba por limpio `2bf62cc7` (2806 archivos): no leía los
+specs, y solo reconocía `new Date()` cortado en el mismo renglón. El verificador ampliado de este
+cambio, sobre el mismo commit, encuentra 60 sitios: 25 de producción y 35 en specs. A ellos se
+suman los que llegan por `todayIso()` («Today, in UTC», `common/dates.ts:206`), que él tampoco veía.
+
+```
+tenant-bookkeeping.provisioner.ts:377  const year = reference.getUTCFullYear();     (primer ejercicio: año UTC)
+tenant-bookkeeping.provisioner.ts:460  const today = toIsoDate(new Date());          (diagnóstico de la empresa)
+audit.service.ts:291,294               log.timestamp >= :from … `${filters.to}T23:59:59.999Z`   (el día del filtro, en UTC)
+audit-query.dto.ts:33,38               @IsISO8601()                                  (aceptaba un instante por un día)
+recurring-journal-entries.service.ts:172   organizationToday(…).catch(() => todayIso())   (tragaba el error y fechaba en UTC)
+fiscal-year-archiving.service.ts:53    addMonthsIso(todayIso(), -12 * archiveYears)
+reconciliation.service.ts:1023         date: toIsoDate(new Date())                   (reversión al deshacer)
+purchase-orders.service.ts:201,319     toIsoDate(dto.orderDate ?? new Date()), orderDate: toIsoDate(new Date())
+accounts-payable.service.ts:2085,2125  toIsoDate(dto.reversalDate ?? new Date())     (anulación de factura de proveedor)
+customer-payments.service.ts:628       toIsoDate(dto.reversalDate ?? new Date())     (anulación de cobro)
+period-closing.service.ts:140-141      currentPeriod(…, on = new Date()) … on.toISOString().slice(0, 10)
+dashboard.service.ts:63,73             const asOf = new Date(); … asOf.toISOString().slice(0, 10)
+price-indices.service.ts:235           toIsoMonth(todayIso())                        (mes «futuro» de un índice)
+price-index-values-data-transfer.provider.ts:166   toIsoMonth(addMonthsIso(todayIso(), -1))
+auto-reversal.service.ts:40,45         @Cron('0 4 1 * *') … Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)
+quota-window.ts:29                     DateTime.fromJSDate(now).toUTC().startOf('month')
+manager-report.builder.ts:95           report.period ?? previousMonth()              (mes UTC si faltaba)
+users.service.ts:854,946               expiresAt.setDate(expiresAt.getDate() + 7)    (día local del servidor)
+zoned-date.ts:16                       formatterOf(timeZone) con timeZone undefined → el huso del runtime
+web  fiscal-returns.page.ts:75         private readonly today = new Date()           (año, meses y vencimientos del navegador)
+web  quote-form.page.ts:584            now.getFullYear() … now.getDate()             (fecha de la cotización)
+web  periods.page.ts:68                localIsoDate(new Date())
+web  depreciation-run.page.ts:16, tax-depreciation.page.ts:29, runs.page.ts:170, budget-form.page.ts:22,
+     manager-report.page.ts:16         el mes del navegador como mes por defecto
+web  treasury.page.ts:57, aging.page.ts:59, accounts-payable/form/form.page.ts:633   toIsoDate(new Date())
+```
+
+- **Qué pasaba.** Desde las 20:00 en Santo Domingo, y todo el 1 de enero, el día UTC ya es mañana:
+  - una orden de compra, una anulación sin fecha o la reversión de una conciliación se fechaban en
+    un día al que la empresa no había llegado;
+  - el panel leía los asientos de mañana y cortaba el año en curso un día tarde;
+  - la barra de estado mostraba el período siguiente;
+  - la cuota mensual de un plan sin suscripción se renovaba a las 20:00 del último día del mes.
+- **Las reversiones automáticas** corrían a las 04:00 UTC del día 1. En Ciudad de México son las
+  22:00 del último día: las provisiones se revertían a un día futuro, y una provisión asentada esa
+  misma noche esperaba un mes entero.
+- **El primer ejercicio** de una empresa dada de alta la noche del 31 de diciembre se abría en el
+  año siguiente.
+- **El filtro de la auditoría** leía `from`/`to` en UTC: la tarde de un día en Santo Domingo caía en
+  el día siguiente.
+- **En la web**, el calendario de declaraciones, la cotización, los cierres, la depreciación, la
+  nómina, los presupuestos y el informe gerencial partían del día del navegador. Un lector en Madrid
+  veía el mes siguiente de una empresa dominicana desde las 18:00.
+- **Un huso ausente no fallaba.** `Intl` lee un `timeZone` ausente como el del runtime. Una empresa
+  cuyo huso no se cargó (una fila parcial, un mock sin él) se fechaba en el reloj del servidor sin
+  aviso.
+- **Tres pruebas fallaban por la fecha, no por el código.** Fallaban desde el 1 de enero de 2027,
+  también en `8c2486a7`: dos de cuentas por pagar y la del kárdex de inventario (ver F-44). Las
+  suites tomaban «hoy» del reloj del servidor y elegían días del año en curso que la empresa aún
+  no había vivido.
+
+**Corrección de raíz.**
+
+- **Servidor.** Cada sitio lee el calendario de su empresa:
+  - `organizationToday` (orden de compra, anulaciones, reversión de conciliación, archivado,
+    diagnóstico, panel, período actual);
+  - `organizationCalendar().booksOpenedOn` para el primer ejercicio;
+  - `countryToday(series.country)` para el mes de un índice, y `countryToday(context.country)`
+    para el ejemplo de la plantilla.
+  - Las recurrentes ya no tienen el `.catch`: una empresa cuyo calendario no se puede leer es un
+    fallo de ese tenant y lo informa `forEachTenant`.
+- **La auditoría filtra por días de la empresa.**
+  - `startOfCompanyDateSql` y `endOfCompanyDateSql` (`shared/database/company-calendar-sql.ts`)
+    dan el intervalo semiabierto de un día en el huso de la empresa.
+  - `AuditQueryDto.from/to` exige un día (`@IsIsoDate`): un instante o un día inexistente se
+    rechaza.
+- **Reversiones automáticas.** Corren a las 12:00 UTC del día 1, el primer instante en que el mes
+  terminó en todas partes, como la depreciación. Cada empresa revierte hacia su propio mes, y la
+  clave de ejecución es su mes.
+- **Cuota mensual.** `monthlyQuotaWindow(…, timeZone, now)`: sin suscripción viva, es el mes de la
+  empresa desde su medianoche, y un huso ilegible se rechaza. Con suscripción sigue anclada al
+  periodo de facturación, que es un instante.
+- **Informe gerencial.** Un informe sin mes es un fallo del informe, no un mes UTC. Los dos que lo
+  crean ya lo indican.
+- **Invitaciones.** Siete días son un instante más 604 800 000 ms, no un día local del servidor.
+- **Usos de UTC intencionados, con marca y motivo.** La clave de ejecución de los trabajos entre
+  tenants (archivado, depreciación, informe mensual) y las tasas de referencia de la plataforma: una
+  tabla para todas las empresas, fechada en el día UTC. Qué día lee cada empresa de ella es L-10.
+- **`todayIso` se retiró.** Ya no queda ningún «hoy» sin calendario.
+- **Un huso ausente o vacío es un error.** `formatterOf` lo rechaza y `zonedDate` lanza
+  `UnknownTimeZoneError`.
+- **Web.**
+  - Cada pantalla parte de `tenantToday()`: el calendario de declaraciones (año, meses abiertos,
+    vencimientos y el mes por defecto), la cotización, los cierres, la depreciación y la depreciación
+    fiscal, la nómina, los presupuestos, el informe gerencial, la tesorería, la antigüedad de saldos
+    y la factura de proveedor.
+  - La aritmética de días y meses sobre texto ISO vive en un solo módulo,
+    `libs/shared/types/calendar/iso-calendar` (`addDaysToIsoDate`, `addMonthsToIsoMonth`,
+    `previousIsoMonth`). Cuenta en UTC, así que un cambio de hora a medianoche no mueve el día. La
+    copia que tenía `payment-schedule` se retiró.
+- **Verificador.** `verify:server-calendar` ahora:
+  - lee los specs del API, la web y el TPV;
+  - reconoce el instante pasado a un ayudante de `common/dates` o `date.util`, también como valor
+    por defecto (`toIsoDate(x ?? new Date())`);
+  - sigue un nombre ligado a `new Date()` (una constante, un campo de clase, un parámetro por
+    defecto) hasta donde se corta.
+- **Pruebas.**
+  - Cada suite toma «hoy» de la empresa que creó (`organizationToday`, `countryToday`, o un huso
+    declarado en los mocks), o declara sus días.
+  - Las suites de inventario y de cuentas por pagar abren el año de la empresa y el anterior: un día
+    pasado, el 1 de enero, está en el año anterior.
+  - Dos marcas documentadas:
+    - el patrón prohibido que un test de migración busca en los valores por defecto;
+    - `pending_registrations.created_at`, que la purga compara con `localtimestamp` porque es una
+      columna sin huso. Se corrige en F-46: 122 columnas de 69 tablas guardan un instante sin su
+      huso.
+
+**Pruebas (fallan con el código anterior).** Con reloj congelado a las 02:00 UTC del 1 de enero de
+2027 (22:00 del 31 de diciembre en Santo Domingo), salvo donde se indica otra hora:
+
+- `fiscal-clock.spec`: una fecha sin huso, vacía o `null` se rechaza.
+- `auto-reversal.service.spec` (3/3): a las 04:00 UTC del 1 de febrero, Ciudad de México revierte
+  diciembre, no enero. A las 12:00 UTC revierte enero, la prueba de control que también pasa con
+  el código anterior. El cron es `0 12 1 * *`.
+- `period-close.spec`: el período actual es diciembre, no enero. Un índice de Argentina para enero
+  es futuro a las 23:00 del 31 de diciembre en Buenos Aires.
+- `dashboard-kpis.spec`: el año en curso se lee hasta el 2026-12-31.
+- `quota-window.spec`: a las 22:00 del 30 de noviembre en Santo Domingo la clave es `2026-11`; con
+  el código anterior era `2026-12`. En Madrid ya es `2026-12`. Un huso ilegible se rechaza.
+- `tenant-bookkeeping.provisioner.spec`: una empresa cuyo primer día es el 2025-12-31 abre 2025.
+- `financial-audit.spec`: el día 10 de la empresa cubre desde las 04:00 UTC del 10 hasta las 04:00
+  UTC del 11. Un instante o un día inexistente en `from` se rechaza.
+- `fiscal-returns.page.spec` (web): el calendario abre en 2026 con sus 12 meses, el mes por defecto
+  es diciembre, diciembre aún no vence y noviembre sí.
+- `iso-calendar.spec` (4/4): días a través de meses, años y bisiestos; el cambio de hora de Santiago
+  del 6 de septiembre de 2026; meses desde un día o un mes; rechazo de lo que no es ISO.
+- Las tres pruebas que fallaban el 1 de enero pasan el 1 de enero.
+- `verify:server-calendar`: 3752 archivos, ningún sitio.

@@ -71,6 +71,6 @@ describe('ManagerReportPage', () => {
   });
 
   it('defaults to the month that just ended', () => {
-    expect(previousPeriod(new Date(2026, 0, 15))).toBe('2025-12');
+    expect(previousPeriod('2026-01-15')).toBe('2025-12');
   });
 });

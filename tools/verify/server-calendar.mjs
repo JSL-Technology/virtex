@@ -25,13 +25,25 @@
  *
  * ## What it checks
  *
- * A non-test, non-migration TypeScript file under the API, the web or the POS that takes a calendar
- * part from the current instant on a clock that is not the company's:
+ * A non-migration TypeScript file under the API, the web or the POS, its tests included, that takes
+ * a calendar part from the current instant on a clock that is not the company's:
  *
  * - **in TypeScript**: `new Date()` or `new Date(Date.now())` followed by `.toISOString()` and a cut
  *   of its year, month or day (`.slice(0, 4 | 7 | 10)`, `.substring`, `.substr`, `.split('T')[0]`);
  *   or followed by `.getFullYear()`, `.getMonth()`, `.getDate()`, `.getDay()` or their `getUTC…`
  *   forms: the runtime's zone, or UTC;
+ * - **through a name** (F-45): the current instant bound to a name — `const now = new Date()`, a
+ *   class field, a default parameter — and then cut in one of those ways (`now.getFullYear()`,
+ *   `toIsoDate(today)`): the returns calendar opened on the browser's year and month that way;
+ * - **through a date helper** (F-45): the current instant handed to one that cuts a day or a month
+ *   in UTC or in the runtime's zone — `toIsoDate(new Date())`, `toIsoMonth(…)`, `addDaysIso(…)` and
+ *   the rest of `common/dates` and the web's `date.util` — also as the fallback of a value that may
+ *   be missing (`toIsoDate(dto.date ?? new Date())`), which dated every annulment with no stated
+ *   date on the server's UTC day;
+ * - **a test** (F-45): a spec that takes «today» from the server's clock tests the product on a day
+ *   the company is not in. From 20:00 in Santo Domingo, and all of 1 January, the two differ, and
+ *   the suite failed on the date, not on the code. A test states its dates, or reads the company's
+ *   (`organizationToday`, `countryToday`, `fiscalDate`, `tenantToday`);
  * - **in SQL** (L-9e): `CURRENT_DATE`, `LOCALTIMESTAMP`, `'now'::date`, `now()::date`,
  *   `CURRENT_TIMESTAMP::date`, and `date_trunc('…', now())` with no zone or with the literal
  *   `'UTC'`: the database session's `TimeZone`, or UTC. A column whose default was
@@ -61,7 +73,11 @@ const NOW = String.raw`new\s+Date\s*\(\s*(?:Date\.now\(\s*\))?\s*\)`;
 const CUT = String.raw`(?:slice|substring|substr)\(\s*0\s*,\s*(?:4|7|10)\s*\)|split\(\s*['"\x60]T['"\x60]\s*\)\s*\[\s*0\s*\]`;
 const GETTER = String.raw`get(?:UTC)?(?:FullYear|Month|Date|Day)\(\s*\)`;
 const SQL_NOW = String.raw`(?:now\(\s*\)|current_timestamp)`;
+// The date helpers that cut a day or a month from an instant in UTC (`common/dates`) or in the
+// runtime's zone (the web's `date.util`).
+const CUTTING_HELPER = String.raw`\b(?:toIsoDate|toIsoMonth|toCompactDate|toUtcDate|yearOf|monthOf|startOfMonthIso|endOfMonthIso|previousDay|nextDay|addDaysIso|addMonthsIso|endOfLastEndedMonth|monthsBetween|daysBetween)`;
 const PATTERNS = [
+  new RegExp(String.raw`${CUTTING_HELPER}\s*\(\s*(?:[^()]*?(?:\?\?|\|\|)\s*)?${NOW}`),
   new RegExp(String.raw`${NOW}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`),
   new RegExp(String.raw`${NOW}\s*\.\s*${GETTER}`),
   new RegExp(String.raw`\bCURRENT_DATE\b|\bLOCALTIMESTAMP\b|'now'\s*::\s*date|${SQL_NOW}\s*\)?\s*::\s*date\b`, 'i'),
@@ -74,7 +90,7 @@ function collect(dir) {
     if (entry === 'node_modules' || entry === 'dist') continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...collect(full));
-    else if (entry.endsWith('.ts') && !entry.endsWith('.d.ts') && !entry.endsWith('.spec.ts') && !full.includes(MIGRATIONS)) out.push(full);
+    else if (entry.endsWith('.ts') && !entry.endsWith('.d.ts') && !full.includes(MIGRATIONS)) out.push(full);
   }
   return out;
 }
@@ -105,14 +121,34 @@ function codeOf(lines) {
   });
 }
 
+// A name bound to the current instant — `const now = new Date()`, a class field, a default
+// parameter — and then cut the same way: the calendar part is still the runtime's or UTC's.
+const BOUND_TO_NOW = new RegExp(String.raw`([A-Za-z_$][\w$]*)\s*(?::\s*Date\s*)?=\s*${NOW}`, 'g');
+
+/** The patterns that read a calendar part from a name bound to the current instant in this file. */
+function boundPatterns(code) {
+  const names = new Set();
+  for (const line of code) for (const match of line.matchAll(BOUND_TO_NOW)) names.add(match[1]);
+  return [...names].flatMap((name) => {
+    const bound = name.replace(/\$/g, '\\$');
+    return [
+      new RegExp(String.raw`(?<![\w$.])${bound}\s*\.\s*${GETTER}`),
+      new RegExp(String.raw`(?<![\w$.])${bound}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`),
+      new RegExp(String.raw`${CUTTING_HELPER}\s*\(\s*${bound}\s*[,)]`),
+    ];
+  });
+}
+
 const violations = [];
 let scanned = 0;
 for (const dir of SCAN_DIRS) {
   for (const file of collect(dir)) {
     scanned++;
     const raw = readFileSync(file, 'utf8').split('\n');
-    codeOf(raw).forEach((code, index) => {
-      if (!PATTERNS.some((pattern) => pattern.test(code))) return;
+    const code = codeOf(raw);
+    const patterns = [...PATTERNS, ...boundPatterns(code)];
+    code.forEach((code, index) => {
+      if (!patterns.some((pattern) => pattern.test(code))) return;
       const context = raw.slice(Math.max(0, index - 4), index + 1).join('\n');
       if (context.includes(ALLOW)) return;
       violations.push(`${relative(ROOT, file)}:${index + 1}: ${raw[index].trim()}`);

@@ -30,6 +30,7 @@ import { PosIssuedFiscalNumbers } from './pos/issued-fiscal-numbers.source';
 import { PosOfflineNumbersService } from './pos/pos-offline-numbers.service';
 import { PosOfflinePolicyService } from './pos/pos-offline-policy.service';
 import { PosSigningDevicesService } from './pos/pos-signing-devices.service';
+import { organizationToday } from './organizations/contracts/fiscal-today.contract';
 
 /**
  * R-05 (audit 2026-12-18): a till the company authorised gets what it needs to issue e-CF without
@@ -301,7 +302,7 @@ describeWithDb('a till authorised to sign without the server (R-05)', () => {
 
       // The lost till turned up with a sale: its number is taken back, unless the DGII was told it is void.
       const [found, voided] = held.map(({ fiscalNumber }) => fiscalNumber);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = await organizationToday(db.admin.manager, organizationId);
       const claimed = await db.uow.transaction((manager) => offline.claim(manager, organizationId, TILL, found, today, lost.id));
       expect(claimed.retiredAt).toBeNull();
       await db.admin.query(`UPDATE fiscal_reusable_numbers SET voided_at = now() WHERE organization_id = $1 AND fiscal_number = $2`, [organizationId, voided]);

@@ -1980,6 +1980,9 @@ export class AccountsPayableService {
   ): Promise<VendorBill> {
     const { reason } = dto;
     return this.db.transaction(async (manager) => {
+      // The day the annulment books on: the one stated, else the company's today. It was the
+      // server's UTC day, tomorrow every evening west of Greenwich (F-45).
+      const reversalDate = dto.reversalDate ? toIsoDate(dto.reversalDate) : await organizationToday(manager, organizationId);
       // Locked first: a payment or a debit note being recorded against this bill right now must
       // either finish before the void reads the bill, or see it voided.
       await manager.query(
@@ -2082,7 +2085,7 @@ export class AccountsPayableService {
               reference: vendorBillName(bill),
               sourceType: 'vendor_bill_void',
               sourceId: bill.id,
-              date: toIsoDate(dto.reversalDate ?? new Date()),
+              date: reversalDate,
               reason,
               warehouseId: bill.receiptWarehouseId ?? null,
               place: { branchId: bill.branchId ?? null },
@@ -2122,7 +2125,7 @@ export class AccountsPayableService {
           organizationId,
           bill.journalEntryId,
           {
-            date: toIsoDate(dto.reversalDate ?? new Date()),
+            date: reversalDate,
             reason: `Anulación de factura: ${reason}`,
           },
           { actorUserId, module: 'accounts-payable', systemReason: 'vendor-bill-void' },

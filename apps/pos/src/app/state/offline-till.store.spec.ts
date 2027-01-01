@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { LocaleStore, VirtexTranslateStore } from '@virtex/shared/ui-i18n';
+import { LocaleStore, VirtexTranslateStore, calendarDateIn } from '@virtex/shared/ui-i18n';
 import { Observable, of, throwError } from 'rxjs';
 import catalogue from '../../assets/i18n/es.json';
 import { MemoryStore } from '../../testing/memory-store';
@@ -16,6 +16,9 @@ import { ToastService } from '../core/toast.service';
 import type { CartLine } from '../domain/cart';
 import type { OfflineHolding, QueuedSale } from '../domain/offline-sale';
 import { OfflineOrder, OfflineTillStore } from './offline-till.store';
+
+/** The company's zone: the till dates its sales on the company's calendar, as `LocaleStore` does (F-45). */
+const TILL_ZONE = 'America/Santo_Domingo';
 
 const SCOPE = 'org-1.main';
 const unreachable = () => throwError(() => new HttpErrorResponse({ status: 0 }));
@@ -88,7 +91,7 @@ describe('OfflineTillStore', () => {
         { provide: ToastService, useValue: toast },
         { provide: TranslateService, useValue: { instant: (key: string) => `t:${key}` } },
         { provide: VirtexTranslateStore, useValue: { canWord: (_: unknown, key: string) => key in catalogue } },
-        { provide: LocaleStore, useValue: { today: (at = new Date()) => at.toISOString().slice(0, 10) } },
+        { provide: LocaleStore, useValue: { today: (at = new Date()) => calendarDateIn(TILL_ZONE, at) } },
       ],
     });
     store = TestBed.inject(OfflineTillStore);

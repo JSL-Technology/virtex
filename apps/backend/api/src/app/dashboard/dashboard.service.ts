@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { LEDGER_STATUSES_SQL } from '../contracts/accounting/ledger-statuses.contract';
 import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
 import { AccountRole } from '../contracts/accounting/account-role.contract';
@@ -60,17 +61,18 @@ export class DashboardService {
     // computed as `revenue − expenses` was `−(revenue + expenses)`. Every KPI built on it (ROE,
     // margins, free cash flow) carried that error.
     const accounts = await this.chartOfAccountsService.findAllForOrg(organizationId);
-    const asOf = new Date();
+    // Today on the company's calendar: the server's UTC day read tomorrow's entries into the
+    // figures every evening west of Greenwich, and cut the year to date on the wrong day (F-45).
+    const today = await organizationToday(this.db.getRepository(Ledger).manager, organizationId);
     const balances = await this.accountBalances.balancesAsOf({
       organizationId,
       ledgerId: defaultLedger.id,
-      asOf,
+      asOf: today,
     });
 
     // Income-statement figures cover the fiscal year to date, never "since the tenant was created":
     // a margin or a ROE over every year at once describes no period anyone reports on (audit
     // 2026-11-07, IA-B04). Closing entries are left out so a closed year does not net to zero.
-    const today = asOf.toISOString().slice(0, 10);
     const [fiscalYear] = await this.db.query(
       `SELECT to_char(start_date, 'YYYY-MM-DD') AS start FROM fiscal_years
         WHERE organization_id = $1 AND start_date <= $2 AND end_date >= $2

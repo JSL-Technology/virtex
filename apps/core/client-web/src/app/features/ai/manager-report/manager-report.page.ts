@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { previousIsoMonth } from '@virtex/shared/types';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LucideAngularModule, Printer, Sparkles } from 'lucide-angular';
 import { Subscription, timer } from 'rxjs';
-import { FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { NotificationService } from '../../../core/services/notification';
 import { ManagerReport, ManagerReportService, ManagerReportSummary } from './manager-report.service';
@@ -12,10 +13,9 @@ import { ManagerReport, ManagerReportService, ManagerReportSummary } from './man
 const POLL_MS = 5000;
 const pending = (status: string | undefined | null) => status === 'QUEUED' || status === 'RUNNING';
 
-/** `YYYY-MM` of the month before `date`. */
-export function previousPeriod(date = new Date()): string {
-  const d = new Date(date.getFullYear(), date.getMonth() - 1, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+/** `YYYY-MM` of the month before `today`'s: the company's today, not the browser's (F-45). */
+export function previousPeriod(today: string = tenantToday()): string {
+  return previousIsoMonth(today);
 }
 
 /**

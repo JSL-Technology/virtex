@@ -45,6 +45,9 @@ export interface UserActivityEntry {
   details: Record<string, unknown> | null;
 }
 
+/** How long an invitation can be accepted: an instant seven days on, whatever the calendar. */
+const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class UsersService extends UserProfilePort {
   private readonly logger = new Logger(UsersService.name);
@@ -850,8 +853,7 @@ export class UsersService extends UserProfilePort {
     for (const role of user.roles ?? []) this.rolesService.assertCanAssignRole(actor, role);
 
     const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7);
+    const expiresAt = new Date(Date.now() + INVITATION_LIFETIME_MS);
     await this.userRepository.update(
       { id: user.id, organizationId, status: UserStatus.PENDING },
       {
@@ -942,8 +944,7 @@ export class UsersService extends UserProfilePort {
     // activating/taking over PENDING accounts.
     const rawInvitationToken = crypto.randomBytes(32).toString('base64url');
     const invitationTokenHash = crypto.createHash('sha256').update(rawInvitationToken).digest('hex');
-    const tokenExpires = new Date();
-    tokenExpires.setDate(tokenExpires.getDate() + 7);
+    const tokenExpires = new Date(Date.now() + INVITATION_LIFETIME_MS);
 
     const newUser = this.userRepository.create({
       firstName,

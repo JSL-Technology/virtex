@@ -146,12 +146,26 @@ describeWithDb('tenant bookkeeping provisioning', () => {
    */
   it('opens the calendar year as a fiscal year together with its twelve periods', async () => {
     const { organizationId } = await provision('es');
-    const year = new Date().getUTCFullYear();
+    // The year its books opened in, on its own calendar: what PostgreSQL set as its first day.
+    const [{ opened }] = await db.admin.query(`SELECT books_opened_on::text AS opened FROM organizations WHERE id = $1`, [organizationId]);
+    const year = opened.slice(0, 4);
     const years = await db.admin.getRepository(FiscalYear).findBy({ organizationId });
     expect(years.map((y) => [String(y.startDate).slice(0, 10), String(y.endDate).slice(0, 10)])).toEqual([
       [`${year}-01-01`, `${year}-12-31`],
     ]);
     expect(await db.admin.getRepository(AccountingPeriod).countBy({ organizationId })).toBe(12);
+  });
+
+  /**
+   * The year was the server's in UTC (F-45): a company created on 31 December after 20:00 in Santo
+   * Domingo opened the next year, and its first document, dated on its own today, fell outside
+   * every period. The first day is the company's; so is the year it opens.
+   */
+  it('opens the year of the company’s first day, whatever the server’s clock says', async () => {
+    const organization = await company('PROV-31DIC', { timezone: 'America/Santo_Domingo', booksLanguage: 'es', booksOpenedOn: '2025-12-31' });
+    await provisionIn(organization.id, 'DOP');
+    const years = await db.admin.getRepository(FiscalYear).findBy({ organizationId: organization.id });
+    expect(years.map((y) => [String(y.startDate).slice(0, 10), String(y.endDate).slice(0, 10)])).toEqual([['2025-01-01', '2025-12-31']]);
   });
 
   /** The working defaults a company starts with (task: initial seeding). */

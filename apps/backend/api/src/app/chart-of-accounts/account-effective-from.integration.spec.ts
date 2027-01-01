@@ -8,6 +8,7 @@ import {
   dropTestOrganization,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * A company that opens its books in November can post what it has already done this year
@@ -23,7 +24,8 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
   let db: AppRoleHarness;
   let organizationId: string;
   let otherOrganizationId: string;
-  const year = new Date().getUTCFullYear();
+  /** The year the company is in, on its own calendar (F-45). */
+  let year: number;
 
   const context = (body: unknown, orgId: string) =>
     ({
@@ -34,6 +36,7 @@ describeWithDb('an account is valid from the start of the open fiscal year', () 
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'coa-effective');
     otherOrganizationId = await createTestOrganization(db.admin, 'coa-effective-other');
+    year = Number((await organizationToday(db.admin.manager, organizationId)).slice(0, 4));
     // The company's calendar: the year already under way, open.
     await db.admin.query(
       `INSERT INTO fiscal_years (organization_id, start_date, end_date, status) VALUES ($1, $2, $3, 'OPEN')`,

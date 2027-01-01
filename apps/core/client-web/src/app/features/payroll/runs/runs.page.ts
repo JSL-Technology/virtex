@@ -1,4 +1,4 @@
-import { PERMISSIONS } from '@virtex/shared/types';
+import { PERMISSIONS, previousIsoMonth } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -9,7 +9,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Ban, Banknote, Calculator, CheckCircle, LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../core/services/notification';
 import {
   PayrollRun,
@@ -166,8 +166,8 @@ export class PayrollRunsPage {
   }
 }
 
+/** The month that just ended on the company's calendar, not the browser's (F-45). */
 function previousMonth(): { year: number; month: number } {
-  const now = new Date();
-  now.setMonth(now.getMonth() - 1);
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const month = previousIsoMonth(tenantToday());
+  return { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) };
 }

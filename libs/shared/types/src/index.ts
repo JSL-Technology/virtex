@@ -27,3 +27,4 @@ export * from './lib/contracts/request-notices.contract';
 export * from './lib/payment-terms';
 export * from './lib/contracts/till.contract';
 export * from './lib/calendar/zoned-date';
+export * from './lib/calendar/iso-calendar';

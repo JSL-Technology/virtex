@@ -25,3 +25,32 @@ export function startOfCompanyDaySql(zoneParam: string): string {
 export function companyMonthSql(zoneParam: string): string {
   return `to_char(now() AT TIME ZONE ${zoneParam}, 'YYYY-MM')`;
 }
+
+/**
+ * The first instant of a given day of the company's calendar, the inclusive bound of «from that
+ * day» against a `timestamptz` column.
+ *
+ * A bare date compared with an instant is read as midnight in the database session's `TimeZone`,
+ * UTC: «from 10 June» started at 20:00 on 9 June in Santo Domingo, and «until 10 June» ended at
+ * 20:00 on the 10th (F-45).
+ *
+ * @param dateParam the bound parameter holding a `YYYY-MM-DD` day of the company's calendar.
+ * @param zoneParam the bound parameter holding the company's IANA zone.
+ */
+export function startOfCompanyDateSql(
+  dateParam: string,
+  zoneParam: string,
+): string {
+  return `(CAST(${dateParam} AS date)::timestamp AT TIME ZONE ${zoneParam})`;
+}
+
+/**
+ * The first instant after a given day of the company's calendar: the exclusive bound of «until
+ * that day», which holds every instant of the day, however fine. @see startOfCompanyDateSql
+ */
+export function endOfCompanyDateSql(
+  dateParam: string,
+  zoneParam: string,
+): string {
+  return `((CAST(${dateParam} AS date) + 1)::timestamp AT TIME ZONE ${zoneParam})`;
+}

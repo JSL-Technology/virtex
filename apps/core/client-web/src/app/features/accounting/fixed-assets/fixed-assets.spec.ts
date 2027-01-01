@@ -458,7 +458,7 @@ describe('fixed assets', () => {
   });
 
   it('runs for the month before today', () => {
-    expect(previousMonth(new Date(2026, 0, 15))).toBe('2025-12');
-    expect(previousMonth(new Date(2026, 6, 1))).toBe('2026-06');
+    expect(previousMonth('2026-01-15')).toBe('2025-12');
+    expect(previousMonth('2026-07-01')).toBe('2026-06');
   });
 });

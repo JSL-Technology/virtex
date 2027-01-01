@@ -1,4 +1,6 @@
 import { QuotesService } from './quotes.service';
+import { fiscalDate } from '../../shared/fiscal-clock';
+import { addDaysIso } from '../../common/dates';
 import { Quote, QuoteStatus } from '../entities/quote.entity';
 import { QuoteLine } from '../entities/quote-line.entity';
 import { CreateQuoteDto } from '../dto/create-quote.dto';
@@ -9,8 +11,10 @@ import { CreateQuoteDto } from '../dto/create-quote.dto';
  */
 describe('QuotesService', () => {
   const ORG = 'org-1';
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  // The company's calendar: the quote is dated, and expires, on its today (F-45).
+  const ZONE = 'America/Santo_Domingo';
+  const today = fiscalDate(ZONE);
+  const inDays = (days: number) => addDaysIso(today, days);
 
   const computed = {
     lines: [
@@ -41,7 +45,7 @@ describe('QuotesService', () => {
       if (entity === Quote) return stored;
       // A company that has not set up branches: no membership default, no headquarters.
       if (['Branch', 'UserOrganization'].includes((entity as { name?: string }).name ?? '')) return null;
-      return { baseCurrency: 'DOP' };
+      return { baseCurrency: 'DOP', timezone: ZONE };
     }),
     find: jest.fn(async () => []),
     delete: jest.fn(),
@@ -74,7 +78,7 @@ describe('QuotesService', () => {
 
   const dto = (over: Partial<CreateQuoteDto> = {}): CreateQuoteDto => ({
     customerId: 'cus-1',
-    issueDate: todayIso,
+    issueDate: today,
     expiryDate: inDays(15),
     lines: [{ productId: 'p-1', description: ' Silla ', quantity: 1.5, unitPrice: 200, discountRate: 0.1 }],
     ...over,
@@ -86,7 +90,7 @@ describe('QuotesService', () => {
       organizationId: ORG,
       quoteNumber: 'COT-00000001',
       status,
-      issueDate: todayIso,
+      issueDate: today,
       expiryDate,
       currencyCode: 'DOP',
       documentDiscountRate: 0,
@@ -191,7 +195,7 @@ describe('QuotesService', () => {
     stored = Object.assign(quote(QuoteStatus.REJECTED, '2026-01-31'), { issueDate: '2026-01-01' });
     await service.duplicate('q-1', ORG, { id: 'user-1' });
     const [sent] = invoices.preview.mock.calls[0] as [any, string];
-    expect(sent).toMatchObject({ issueDate: todayIso, dueDate: inDays(30) });
+    expect(sent).toMatchObject({ issueDate: today, dueDate: inDays(30) });
     expect(sent.lineItems.map((l: { description: string }) => l.description)).toEqual(['A', 'B']);
   });
 });

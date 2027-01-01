@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'crypto';
@@ -1020,7 +1021,8 @@ export class ReconciliationService {
           organizationId,
           entry.id,
           {
-            date: toIsoDate(new Date()),
+            // Booked on the company's today, not the server's UTC day (F-45).
+            date: await organizationToday(manager, organizationId),
             reason: 'Conciliación deshecha: se revierte el asiento que generó',
           },
           { actorUserId, module: 'general-ledger', systemReason: 'bank-reconciliation-undo' },

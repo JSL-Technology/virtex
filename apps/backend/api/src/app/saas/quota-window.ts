@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
  *
  * With a live subscription the window is anchored to its billing day: it ends on the next
  * occurrence of the day of month the subscription period ends on, and starts one month earlier.
- * Otherwise it is the calendar month (UTC).
+ * Otherwise it is the company's calendar month, from midnight in its zone.
  *
  * It used to BE the subscription period. That is right for a monthly plan and wrong for every other:
  * on an annual plan a "10 invoices a month" quota keyed itself `2027-11-07` and became 10 invoices a
@@ -15,18 +15,23 @@ import { DateTime } from 'luxon';
 export interface QuotaWindow {
   from: Date;
   to: Date;
-  /** The counter's period key: the window's end date (anchored) or `yyyy-MM` (calendar month). */
+  /** The counter's period key: the window's end date (anchored) or `yyyy-MM` (the company's month). */
   key: string;
 }
 
 export function monthlyQuotaWindow(
   subscriptionPeriodEnd: Date | null | undefined,
   effectiveEnd: Date | null | undefined,
+  timeZone: string,
   now: Date = new Date(),
 ): QuotaWindow {
   const live = effectiveEnd && effectiveEnd > now && subscriptionPeriodEnd;
   if (!live) {
-    const start = DateTime.fromJSDate(now).toUTC().startOf('month');
+    // The company's month, from its midnight (F-45). It was the UTC month: a company in Santo
+    // Domingo got a fresh quota at 20:00 on the last day of the month, and lost it at the same hour.
+    const zoned = DateTime.fromJSDate(now).setZone(timeZone);
+    if (!zoned.isValid) throw new RangeError(`Unknown time zone «${timeZone}»: no quota month can be stated in it.`);
+    const start = zoned.startOf('month');
     return { from: start.toJSDate(), to: start.plus({ months: 1 }).toJSDate(), key: start.toFormat('yyyy-MM') };
   }
   const anchor = DateTime.fromJSDate(subscriptionPeriodEnd).toUTC();

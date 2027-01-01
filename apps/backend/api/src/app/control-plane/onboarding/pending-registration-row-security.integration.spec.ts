@@ -226,6 +226,7 @@ describeWithDb('pending_registrations row-level security', () => {
     await db.app.query(`SELECT public.pending_registration_complete($1, $2)`, [settledToday, company]);
     await db.app.query(`SELECT * FROM public.pending_registration_fail($1, 'qa', 'sub_qa_cobrada')`, [failed]);
     await db.admin.query(`UPDATE pending_registrations SET expires_at = now() - interval '1 minute' WHERE id = $1`, [expired]);
+    // server-calendar-allow: `created_at` is a wall-clock column the purge compares with localtimestamp; F-46 makes it an instant.
     await db.admin.query(`UPDATE pending_registrations SET created_at = localtimestamp - interval '25 hours' WHERE id = $1`, [settledLongAgo]);
     const [{ n: failedBefore }] = await db.admin.query(`SELECT count(*)::int AS n FROM pending_registrations WHERE status = 'failed'`);
 

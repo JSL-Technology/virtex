@@ -198,7 +198,9 @@ export class PurchaseOrdersService {
     const supplier = await manager.findOneBy(Supplier, { id: dto.supplierId, organizationId });
     if (!supplier) throw new BadRequestError('procurement.supplier_not_found');
 
-    const orderDate = toIsoDate(dto.orderDate ?? new Date());
+    // The day stated, else the company's today; the server's UTC day dated an order made in the
+    // evening west of Greenwich on the next day (F-45).
+    const orderDate = dto.orderDate ? toIsoDate(dto.orderDate) : await organizationToday(manager, organizationId);
     const order = await manager.save(
       manager.create(PurchaseOrder, {
         organizationId,
@@ -316,7 +318,7 @@ export class PurchaseOrdersService {
         manager,
         {
           supplierId,
-          orderDate: toIsoDate(new Date()),
+          // No date stated: the order is dated on the company's today, as any other.
           expectedDate: requisition.requiredDate ?? undefined,
           notes: requisition.notes ?? undefined,
           lines: requisition.lines

@@ -202,11 +202,6 @@ export function toCompactDate(value: Date | string): string {
   return toIsoDate(value).replace(/-/g, '');
 }
 
-/** Today, in UTC, as an `IsoDate`. */
-export function todayIso(): IsoDate {
-  return toIsoDate(new Date());
-}
-
 /**
  * A duration in milliseconds as the whole seconds PostgreSQL and a JWT take.
  *

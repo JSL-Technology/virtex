@@ -9,7 +9,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
-import { toIsoDate, todayIso, type IsoDate } from '../common/dates';
+import { toIsoDate, type IsoDate } from '../common/dates';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { roundAmount, sumAmounts } from '../common/money';
 import { assertBalancedLines, assertJournal, assertStoredLines, StoredLine } from './stored-lines';
@@ -168,8 +168,10 @@ export class RecurringJournalEntriesService {
     await this.db.forEachTenant(async (organizationId) => {
       const recurringEntries = await this.recurringRepository.find({ where: { organizationId, isActive: true } });
       if (recurringEntries.length === 0) return;
-      // Each company's own today: a rent due on the 1st is due on the 1st where the company is.
-      const today = await organizationToday(this.recurringRepository.manager, organizationId).catch(() => todayIso());
+      // Each company's own today: a rent due on the 1st is due on the 1st where the company is. A
+      // company whose calendar cannot be read is that tenant's failure, reported by the loop; it
+      // fell back to the server's UTC day and queued the entries of a day the company had not reached.
+      const today = await organizationToday(this.recurringRepository.manager, organizationId);
       for (const entry of recurringEntries) {
         for (const date of this.dueDates(entry, today)) {
           await this.enqueue(entry, date);

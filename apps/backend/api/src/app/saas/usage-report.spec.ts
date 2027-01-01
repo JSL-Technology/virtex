@@ -1,3 +1,4 @@
+import { fiscalDate } from '../shared/fiscal-clock';
 import { SaasService } from './saas.service';
 import { LimitType } from './entities/plan-limit.entity';
 import { QuotaPeriod } from './enums/quota-period.enum';
@@ -12,6 +13,7 @@ describe('SaaS usage report', () => {
     subscriptionPeriodStart: null,
     subscriptionPeriodEnd: null,
     gracePeriodEnd: null,
+    timezone: 'America/Santo_Domingo',
     plan: {
       slug: 'pro',
       limits: [
@@ -24,7 +26,7 @@ describe('SaaS usage report', () => {
   const query = jest.fn(async (...[sql]: [string, unknown[]?]) => [{ n: sql.includes('FROM customers') ? 42 : 7 }]);
   const usageRepository = {
     createQueryBuilder: () => ({
-      where: () => ({ andWhere: () => ({ getMany: async () => [{ resource: 'invoices', period: new Date().toISOString().slice(0, 7), count: 9 }] }) }),
+      where: () => ({ andWhere: () => ({ getMany: async () => [{ resource: 'invoices', period: fiscalDate('America/Santo_Domingo').slice(0, 7), count: 9 }] }) }),
     }),
   };
   const service = new SaasService(

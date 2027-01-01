@@ -11,6 +11,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Companies come from the suites' one factory (`createTestOrganization`), which knows what a
@@ -109,7 +110,7 @@ describeWithDb('Stock by warehouse', () => {
       await move(capital, 10);
       const draft = await transfers.create(
         {
-          date: new Date().toISOString().slice(0, 10),
+          date: await organizationToday(manager, organizationId),
           fromWarehouseId: capital,
           toWarehouseId: santiago,
           lines: [{ productId, quantity: 4 }],
@@ -137,7 +138,7 @@ describeWithDb('Stock by warehouse', () => {
       await move(capital, 2);
       const draft = await transfers.create(
         {
-          date: new Date().toISOString().slice(0, 10),
+          date: await organizationToday(manager, organizationId),
           fromWarehouseId: capital,
           toWarehouseId: santiago,
           lines: [{ productId, quantity: 3 }],

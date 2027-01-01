@@ -360,7 +360,7 @@ export class SaasService implements OnModuleInit {
       }
 
       if (periodType === QuotaPeriod.MONTHLY) {
-          return monthlyQuotaWindow(org.subscriptionPeriodEnd, this.effectiveEnd(org), targetDate).key;
+          return monthlyQuotaWindow(org.subscriptionPeriodEnd, this.effectiveEnd(org), org.timezone, targetDate).key;
       }
 
       return 'unknown_period';
@@ -619,10 +619,10 @@ export class SaasService implements OnModuleInit {
 
   /**
    * The window a monthly quota covers, matching `getPeriodKey`: the subscription's current period
-   * when there is a live one, the calendar month otherwise.
+   * when there is a live one, the company's calendar month otherwise.
    */
   private quotaWindow(org: Organization, now = new Date()): { from: Date; to: Date } {
-    const { from, to } = monthlyQuotaWindow(org.subscriptionPeriodEnd, this.effectiveEnd(org), now);
+    const { from, to } = monthlyQuotaWindow(org.subscriptionPeriodEnd, this.effectiveEnd(org), org.timezone, now);
     return { from, to };
   }
 

@@ -3,6 +3,8 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { InjectTenantRepository, storeFor } from '../shared/tenancy/tenant-unit-of-work';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
+import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.contract';
+import { endOfCompanyDateSql, startOfCompanyDateSql } from '../shared/database/company-calendar-sql';
 import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
@@ -267,7 +269,9 @@ export class AuditTrailService {
       entityId?: string;
       userId?: string;
       actionType?: ActionType;
+      /** The first day, `YYYY-MM-DD` on the company's calendar. */
       from?: string;
+      /** The last day, `YYYY-MM-DD` on the company's calendar, whole. */
       to?: string;
       peopleOnly?: boolean;
       page?: number;
@@ -288,12 +292,13 @@ export class AuditTrailService {
     if (filters.userId) query.andWhere('log.userId = :userId', { userId: filters.userId });
     if (filters.actionType) query.andWhere('log.actionType = :actionType', { actionType: filters.actionType });
     if (filters.peopleOnly) query.andWhere('log.userId IS NOT NULL');
-    if (filters.from) query.andWhere('log.timestamp >= :from', { from: filters.from });
-    if (filters.to) {
-      // A bare date is the whole of that day, not its first instant.
-      const to = /^\d{4}-\d{2}-\d{2}$/.test(filters.to) ? `${filters.to}T23:59:59.999Z` : filters.to;
-      query.andWhere('log.timestamp <= :to', { to });
+    // Days of the company's calendar, the whole of each (F-45): the trail's «when» is read where the
+    // company is, not in the database session's UTC.
+    if (filters.from || filters.to) {
+      query.setParameter('timeZone', await organizationTimeZoneOf(this.auditLogRepository.manager, organizationId));
     }
+    if (filters.from) query.andWhere(`log.timestamp >= ${startOfCompanyDateSql(':from', ':timeZone')}`, { from: filters.from });
+    if (filters.to) query.andWhere(`log.timestamp < ${endOfCompanyDateSql(':to', ':timeZone')}`, { to: filters.to });
     const [logs, total] = await query.getManyAndCount();
 
     // The trail stores the actor's id; a reader needs a name. Read here rather than asking the

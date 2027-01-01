@@ -12,6 +12,7 @@ import {
   dropTestOrganization,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Merging an account never rewrites a posted line (FIN-COA-02).
@@ -75,8 +76,8 @@ describeWithDb('merging an account leaves posted history alone', () => {
       db.admin.transaction(async (manager) => {
         const [entry] = await manager.query(
           `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, status)
-           VALUES ($1, $2, $3, CURRENT_DATE, $4, $5) RETURNING id`,
-          [organizationId, ledgerId, journalId, description, status],
+           VALUES ($1, $2, $3, $6, $4, $5) RETURNING id`,
+          [organizationId, ledgerId, journalId, description, status, await organizationToday(manager, organizationId)],
         );
         const line = async (accountId: string, debit: number, credit: number, dimensions: Record<string, string> | null = null) => {
           const [row] = await manager.query(

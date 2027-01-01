@@ -15,6 +15,7 @@ import {
   dropTestOrganization,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * The chart of accounts is one tree, and every account in it says how its foreign-currency balances
@@ -67,8 +68,8 @@ describeWithDb('the chart of accounts as one tree (FIN-COA-04, FIN-COA-05)', () 
     db.uow.transaction(async (manager) => {
       const [entry] = await manager.query(
         `INSERT INTO journal_entries (organization_id, ledger_id, journal_id, date, description, status)
-         VALUES ($1, $2, $3, CURRENT_DATE, 'Movimiento', 'Draft') RETURNING id`,
-        [organizationId, ledgerId, journalId],
+         VALUES ($1, $2, $3, $4, 'Movimiento', 'Draft') RETURNING id`,
+        [organizationId, ledgerId, journalId, await organizationToday(manager, organizationId)],
       );
       for (const [id, debit, credit, code] of [
         [accountId, 100, 0, currency],

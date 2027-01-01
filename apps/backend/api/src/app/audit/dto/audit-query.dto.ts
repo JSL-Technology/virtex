@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { ActionType } from '../entities/audit-log.entity';
 
 /**
@@ -29,13 +30,16 @@ export class AuditQueryDto {
   @IsOptional()
   actionType?: ActionType;
 
-  /** Inclusive lower bound, an ISO date or date-time. */
-  @IsISO8601()
+  /**
+   * The first day, `YYYY-MM-DD`, of the company's calendar. A day, not an instant: an instant
+   * without its zone was read in the server's UTC, and the screen asks days (F-45).
+   */
+  @IsIsoDate()
   @IsOptional()
   from?: string;
 
-  /** Inclusive upper bound. A bare date covers that whole day. */
-  @IsISO8601()
+  /** The last day, `YYYY-MM-DD`, of the company's calendar; all of it. */
+  @IsIsoDate()
   @IsOptional()
   to?: string;
 

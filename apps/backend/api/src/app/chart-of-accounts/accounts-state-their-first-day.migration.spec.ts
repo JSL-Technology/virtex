@@ -156,6 +156,7 @@ describeWithDb('AccountsStateTheirFirstDay migration', () => {
         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
           AND pg_get_expr(d.adbin, d.adrelid) ~* $1`,
       [
+        // server-calendar-allow: the patterns this test forbids in a column default, not a use of them.
         String.raw`current_date|'now'::text\)::date|now\(\)\)?::date|localtimestamp`,
       ],
     );

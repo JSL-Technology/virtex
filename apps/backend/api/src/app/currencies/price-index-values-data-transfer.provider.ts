@@ -10,7 +10,8 @@ import {
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { inflationAccountingOf } from '../markets';
-import { addMonthsIso, todayIso, toIsoMonth } from '../common/dates';
+import { addMonthsIso, toIsoMonth } from '../common/dates';
+import { countryToday } from '../shared/fiscal-clock';
 import { PriceIndicesService, trimLevel } from './price-indices.service';
 import { IsIsoDate } from '../common/validators/is-iso-date.validator';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
@@ -163,6 +164,7 @@ export class PriceIndexValuesDataTransferProvider implements DataTransferDataset
   /** The company's own series and last month, so the sample row is one it could keep. */
   private async example(context: DataTransferContext): Promise<Record<string, string>> {
     const series = inflationAccountingOf(context.country)?.series.code ?? this.indices.catalogue()[0]?.code ?? '';
-    return { seriesCode: series, period: toIsoMonth(addMonthsIso(todayIso(), -1)) };
+    // Last month where the company is: its market's calendar, not the server's UTC one (F-45).
+    return { seriesCode: series, period: toIsoMonth(addMonthsIso(countryToday(context.country), -1)) };
   }
 }

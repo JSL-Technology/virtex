@@ -1,3 +1,4 @@
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -558,6 +559,9 @@ export class CustomerPaymentsService {
     actorUserId: string,
   ): Promise<CustomerPayment> {
     return this.db.transaction(async (manager) => {
+      // The day the annulment books on: the one stated, else the company's today, not the
+      // server's UTC day (F-45).
+      const reversalDate = dto.reversalDate ? toIsoDate(dto.reversalDate) : await organizationToday(manager, organizationId);
       // The receipt itself, locked: two voids of the same receipt used to both give its amount
       // back to the invoices.
       await manager.query(
@@ -625,7 +629,7 @@ export class CustomerPaymentsService {
           organizationId,
           payment.journalEntryId,
           {
-            date: toIsoDate(dto.reversalDate ?? new Date()),
+            date: reversalDate,
             reason: `Anulación de cobro: ${dto.reason}`,
           },
           { actorUserId, module: 'accounts-receivable', systemReason: 'customer-collection-void' },

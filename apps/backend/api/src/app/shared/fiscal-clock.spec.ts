@@ -100,6 +100,15 @@ describe('fiscal-clock', () => {
     });
   });
 
+  it("refuses to state a date with no zone, rather than on the runtime's clock", () => {
+    // `Intl` reads a missing or empty zone as the server's own: a company whose zone was not loaded
+    // was dated on the server's calendar (F-45).
+    const at = new Date('2026-08-31T23:30:00Z');
+    expect(() => fiscalDate(undefined as unknown as string, at)).toThrow(UnknownTimeZoneError);
+    expect(() => fiscalDate('', at)).toThrow(UnknownTimeZoneError);
+    expect(() => fiscalDate(null as unknown as string, at)).toThrow(UnknownTimeZoneError);
+  });
+
   // L-9c: an unknown zone was read as UTC without a word, which dates an e-CF signed at 20:30 in
   // Santo Domingo the following day. A zone is checked when it is stored; one the clock cannot read
   // is a fault, and it says which zone.

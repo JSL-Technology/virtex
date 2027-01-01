@@ -18,6 +18,8 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { addDaysIso } from '../common/dates';
 
 /**
  * The workspace home page.
@@ -184,12 +186,12 @@ describeWithDb('overview', () => {
   });
 
   describe('events', () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const inDays = (days: number) => {
-      const date = new Date();
-      date.setDate(date.getDate() + days);
-      return date.toISOString().slice(0, 10);
-    };
+    // The company's today: what falls due is judged on its calendar (F-45).
+    let today: string;
+    beforeEach(async () => {
+      today = await organizationToday(db.admin.manager, organizationId);
+    });
+    const inDays = (days: number) => addDaysIso(today, days);
 
     it('lists what falls due, and marks what already has', () =>
       db.asTenant(organizationId, async () => {

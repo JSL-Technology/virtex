@@ -9,6 +9,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 
 /**
  * The AI announcing what a run found — exactly once, and only when it is news.
@@ -94,11 +95,13 @@ describeWithDb('AiRunNotifierService', () => {
 
   it('announces only new high-severity anomalies', async () => {
     const id = await run('ANOMALY');
+    // It occurred today on the company's calendar, as a detector dates what it finds.
+    const today = await organizationToday(db.admin.manager, org);
     const anomaly = (severity: string, fingerprint: string, createdHoursAgo = 0) =>
       db.admin.query(
         `INSERT INTO ai_anomalies (organization_id, run_id, detector, category, severity, score, entity_type, occurred_on, fingerprint, created_at)
-         VALUES ($1, $2, 'rule.discount', 'sales', $3, 0.9, 'invoice', current_date, $4, now() - make_interval(hours => $5))`,
-        [org, id, severity, fingerprint, createdHoursAgo],
+         VALUES ($1, $2, 'rule.discount', 'sales', $3, 0.9, 'invoice', $6, $4, now() - make_interval(hours => $5))`,
+        [org, id, severity, fingerprint, createdHoursAgo, today],
       );
     await anomaly('CRITICAL', `a-${id}`);
     await anomaly('HIGH', `b-${id}`);

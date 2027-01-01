@@ -44,7 +44,7 @@ import { TreasuryService } from '../../../core/api/treasury.service';
 import { ChartOfAccountsApiService } from '../../../core/api/chart-of-accounts.service';
 import { chargeableExpenseAccounts } from '../../../core/services/account-selection';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { toIsoDate } from '../../../shared/utils/date.util';
 import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -630,7 +630,8 @@ export class VendorBillFormPage implements OnInit {
   }
 
   private initForm(): void {
-    const today = toIsoDate(new Date());
+    // The company's today, not the browser's (F-45).
+    const today = tenantToday();
     this.form = this.fb.group({
       vendorId: ['', [Validators.required]],
       issuer: ['SUPPLIER' as BillFormValue['issuer']],

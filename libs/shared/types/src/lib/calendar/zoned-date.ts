@@ -14,6 +14,10 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 
 /** The clock of a zone; undefined when the runtime does not recognise it. */
 function formatterOf(timeZone: string): Intl.DateTimeFormat | undefined {
+  // No zone is no clock. `Intl` reads a missing or empty `timeZone` as the runtime's own, so a
+  // company whose zone was not loaded — a partial row, a mock without it — was dated on the
+  // server's clock without a word (F-45).
+  if (typeof timeZone !== 'string' || timeZone === '') return undefined;
   const kept = formatters.get(timeZone);
   if (kept) return kept;
   try {

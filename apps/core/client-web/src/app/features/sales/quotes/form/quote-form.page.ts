@@ -1,5 +1,5 @@
 import { rateRange } from '../../../../shared/validators/rate-range.validator';
-import { RATE_LIMITS } from '@virtex/shared/types';
+import { RATE_LIMITS, addDaysToIsoDate } from '@virtex/shared/types';
 import { VxBranchPickerComponent } from '../../../../shared/components/branch-picker';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnInit, computed, inject, signal } from '@angular/core';
@@ -10,7 +10,7 @@ import { LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 
 import { Observable, Subject, debounceTime, merge, switchMap, tap, catchError, of, map } from 'rxjs';
 import { PriceListsService } from '../../../masters/data/price-lists.service';
-import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, VxNumberInputDirective, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { VxFieldErrorComponent } from '../../../../shared/components/field-error';
 import { LivePreview } from '../../../../core/data/live-preview';
@@ -580,13 +580,11 @@ export class QuoteFormPage implements OnInit {
   }
 }
 
+/** The company's today, as the server dates the quote; the browser's day differed abroad (F-45). */
 function isoToday(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now.getDate()}`.padStart(2, '0')}`;
+  return tenantToday();
 }
 
 function addDays(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
+  return addDaysToIsoDate(iso, days);
 }

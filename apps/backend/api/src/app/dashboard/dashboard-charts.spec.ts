@@ -6,6 +6,8 @@ import {
   PeriodStatus,
 } from '../accounting/entities/accounting-period.entity';
 import { DashboardChartsService } from './dashboard-charts.service';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { addMonthsIso, previousDay } from '../common/dates';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -30,6 +32,10 @@ describeWithDb('dashboard charts', () => {
   let charts: DashboardChartsService;
 
   let organizationId: string;
+
+  /** Today on the company's calendar, as the alerts judge it (F-45). */
+
+  let today: string;
   let customerId: string;
 
   beforeAll(async () => {
@@ -46,6 +52,7 @@ describeWithDb('dashboard charts', () => {
 
   beforeEach(async () => {
     organizationId = await createTestOrganization(db.admin, 'DC');
+    today = await organizationToday(db.admin.manager, organizationId);
 
     const customer = await db.admin.getRepository(Customer).save(
       db.uow.getRepository(Customer).create({
@@ -57,12 +64,8 @@ describeWithDb('dashboard charts', () => {
     customerId = customer.id;
   });
 
-  const isoMonthsAgo = (months: number): string => {
-    const date = new Date();
-    date.setDate(15);
-    date.setMonth(date.getMonth() - months);
-    return date.toISOString().slice(0, 10);
-  };
+  /** The 15th of the month `months` before the company's current one. */
+  const isoMonthsAgo = (months: number): string => `${addMonthsIso(today, -months).slice(0, 7)}-15`;
 
   const invoice = (
     total: number,
@@ -185,9 +188,7 @@ describeWithDb('dashboard charts', () => {
 
     it('reports money that should already have arrived', () =>
       db.asTenant(organizationId, async () => {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        await invoice(7_500, isoMonthsAgo(1), InvoiceStatus.PENDING, yesterday.toISOString().slice(0, 10));
+        await invoice(7_500, isoMonthsAgo(1), InvoiceStatus.PENDING, previousDay(today));
 
         const [alert] = await charts.alerts(organizationId);
         expect(alert).toMatchObject({
@@ -202,13 +203,12 @@ describeWithDb('dashboard charts', () => {
       db.asTenant(organizationId, async () => {
         // A period the company owes: it was keeping its books here before the period began.
         await db.admin.query(`UPDATE organizations SET books_opened_on = books_opened_on - 365 WHERE id = $1`, [organizationId]);
-        const ended = new Date();
-        ended.setMonth(ended.getMonth() - 1);
+        const ended = addMonthsIso(today, -1);
         await db.admin.getRepository(AccountingPeriod).save({
           organizationId,
           name: 'Mes pasado',
           startDate: isoMonthsAgo(2) as unknown as Date,
-          endDate: ended.toISOString().slice(0, 10) as unknown as Date,
+          endDate: ended as unknown as Date,
           status: PeriodStatus.OPEN,
         });
 
@@ -221,13 +221,12 @@ describeWithDb('dashboard charts', () => {
       db.asTenant(organizationId, async () => {
         // The books opened today, on the company's calendar: the months before are not its to close.
         await db.admin.query(`UPDATE organizations SET books_opened_on = (now() AT TIME ZONE timezone)::date WHERE id = $1`, [organizationId]);
-        const ended = new Date();
-        ended.setMonth(ended.getMonth() - 1);
+        const ended = addMonthsIso(today, -1);
         await db.admin.getRepository(AccountingPeriod).save({
           organizationId,
           name: 'Antes del alta',
           startDate: isoMonthsAgo(2) as unknown as Date,
-          endDate: ended.toISOString().slice(0, 10) as unknown as Date,
+          endDate: ended as unknown as Date,
           status: PeriodStatus.OPEN,
         });
 

@@ -13,6 +13,8 @@ import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { AuditTrailService } from '../audit/audit.service';
 import { ActionType } from '../audit/entities/audit-log.entity';
 import { toIsoDate } from '../chart-of-accounts/account-balances.service';
+import { previousDay, startOfMonthIso } from '../common/dates';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
@@ -37,31 +39,34 @@ export class AutoReversalService {
     private readonly auditTrail: AuditTrailService,
   ) {}
 
-  @Cron('0 4 1 * *', { name: 'auto-reversals' })
+  /**
+   * Noon UTC on the first: the first moment the month has ended everywhere (at UTC−12 it is
+   * midnight), as the monthly depreciation runs.
+   *
+   * It ran at 04:00 UTC and took the month from the UTC calendar (F-45). In Mexico City that is
+   * 22:00 on the last day: the month's accruals were reversed into a day the company had not
+   * reached, and one booked later that evening waited a whole month for its reversal. Each company
+   * now reverses into its own month, the one its calendar is in.
+   */
+  @Cron('0 12 1 * *', { name: 'auto-reversals' })
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    const today = new Date();
-    const firstOfThisMonth = new Date(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1),
-    );
-    const lastOfPreviousMonth = new Date(firstOfThisMonth);
-    lastOfPreviousMonth.setUTCDate(0);
-    const periodLabel = `${lastOfPreviousMonth.getUTCFullYear()}-${String(
-      lastOfPreviousMonth.getUTCMonth() + 1,
-    ).padStart(2, '0')}`;
-
     // Tenant by tenant, each in its own context: the periods live behind the row-level policies,
     // and a query with no tenant set returns none of them, so this job used to find nothing.
     await this.db.forEachTenant(async (organizationId) => {
-      const periods = await this.db.getRepository(AccountingPeriod).find({
+      const periods = this.db.getRepository(AccountingPeriod);
+      const firstOfThisMonth = startOfMonthIso(await organizationToday(periods.manager, organizationId));
+      const lastOfPreviousMonth = previousDay(firstOfThisMonth);
+      const periodLabel = lastOfPreviousMonth.slice(0, 7);
+      const ended = await periods.find({
         where: {
           organizationId,
-          endDate: toIsoDate(lastOfPreviousMonth) as unknown as Date,
+          endDate: lastOfPreviousMonth as unknown as Date,
           status: PeriodStatus.OPEN,
         },
       });
 
-      for (const period of periods) {
+      for (const period of ended) {
         await this.schedulerLock
           .runOnce('auto-reversals', `${period.organizationId}:${periodLabel}`, () =>
             this.reverseAccrualsFor(period.organizationId, firstOfThisMonth),
@@ -77,7 +82,7 @@ export class AutoReversalService {
 
   private async reverseAccrualsFor(
     organizationId: string,
-    firstOfThisMonth: Date,
+    firstOfThisMonth: string,
   ): Promise<void> {
     const entriesToReverse = await this.db.getRepository(JournalEntry).find({
       where: {
@@ -85,7 +90,7 @@ export class AutoReversalService {
         reversesNextPeriod: true,
         isReversed: false,
         status: JournalEntryStatus.POSTED,
-        date: LessThan(toIsoDate(firstOfThisMonth) as unknown as Date),
+        date: LessThan(firstOfThisMonth as unknown as Date),
       },
     });
 

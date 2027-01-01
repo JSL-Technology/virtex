@@ -327,7 +327,7 @@ describe('fixed-asset categories and the tax book', () => {
   });
 
   it('reports the year by default, and exports every page of it with its totals', async () => {
-    expect(defaultTaxPeriod(new Date(2026, 10, 23))).toEqual({ from: '2026-01', to: '2026-10' });
+    expect(defaultTaxPeriod('2026-11-23')).toEqual({ from: '2026-01', to: '2026-10' });
     TestBed.overrideComponent(TaxDepreciationPage, { set: { template: '' } });
     const page = TestBed.createComponent(TaxDepreciationPage).componentInstance;
     page.ngOnInit();

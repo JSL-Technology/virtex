@@ -53,6 +53,7 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { selfIssuedBills } from './testing/self-issued-bills';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 
 /**
  * Supplier invoices, from recording to settlement.
@@ -83,6 +84,13 @@ describeWithDb('accounts payable', () => {
   let balances: AccountBalancesService;
 
   let organizationId: string;
+  /**
+   * Today on the company's calendar: the day an annulment or a note with no stated date books on,
+   * and so the latest day anything in a test is dated. Balances «after everything» are read at it.
+   * It was the UTC year for the period and a fixed 2026-12-31 for the balances: from 1 January
+   * 2027 what was booked today fell after the date read (F-45).
+   */
+  let today: string;
   let ledgerId: string;
   let vendorId: string;
   /** Electronic invoicing's answers, as Purchasing reaches them: the documents the company refused. */
@@ -243,17 +251,19 @@ describeWithDb('accounts payable', () => {
         defaultInventoryId: account['inventory'],
       });
 
+    today = await organizationToday(db.admin.manager, organizationId);
     await db.admin.getRepository(AccountingPeriod).save([
       { organizationId, name: 'Marzo 2026', startDate: '2026-03-01', endDate: '2026-03-31', status: PeriodStatus.OPEN },
       { organizationId, name: 'Abril 2026', startDate: '2026-04-01', endDate: '2026-04-30', status: PeriodStatus.OPEN },
       // An annulment with no stated date books today, and a posting into a date that belongs to no
       // period is refused — correctly. The tenant therefore needs a period covering now, which is
-      // also true of any real deployment: a calendar that stops in the past stops the product.
+      // also true of any real deployment: a calendar that stops in the past stops the product. Now
+      // on the company's calendar, not the server's UTC year.
       {
         organizationId,
         name: 'Período actual',
-        startDate: `${new Date().getUTCFullYear()}-01-01` as unknown as Date,
-        endDate: `${new Date().getUTCFullYear()}-12-31` as unknown as Date,
+        startDate: `${today.slice(0, 4)}-01-01` as unknown as Date,
+        endDate: `${today.slice(0, 4)}-12-31` as unknown as Date,
         status: PeriodStatus.OPEN,
       },
     ]);
@@ -1450,7 +1460,6 @@ describeWithDb('accounts payable', () => {
      * and its "void" was a stub that refused. Now it is corrected only by voiding.
      */
     describe('debit notes', () => {
-      const LATER = '2026-12-31';
 
       it('reduces what is owed, and a void gives it back and reverses the entry', () =>
         db.asTenant(organizationId, async () => {
@@ -1462,7 +1471,7 @@ describeWithDb('accounts payable', () => {
           expect(note.status).toBe(VendorDebitNoteStatus.POSTED);
           expect(note.journalEntryId).toEqual(expect.any(String));
           expect((await db.uow.getRepository(VendorBill).findOneByOrFail({ id: bill.id })).balance).toBe(10_800);
-          expect(await signedBalance('payable', LATER)).toBe(-10_800);
+          expect(await signedBalance('payable', today)).toBe(-10_800);
 
           const voided = await debitNotes.voidNote(note.id, organizationId, { reason: 'Emitida por error' }, ACTOR);
 
@@ -1472,7 +1481,7 @@ describeWithDb('accounts payable', () => {
           const restored = await db.uow.getRepository(VendorBill).findOneByOrFail({ id: bill.id });
           expect(restored.balance).toBe(11_800);
           expect(restored.status).toBe(VendorBillStatus.OPEN);
-          expect(await signedBalance('payable', LATER)).toBe(-11_800);
+          expect(await signedBalance('payable', today)).toBe(-11_800);
         }));
 
       it('settles the bill when the note takes it to zero', () =>
@@ -1655,7 +1664,6 @@ describeWithDb('accounts payable', () => {
    * what the payment settled and reverses its entry.
    */
   describe('payments as documents', () => {
-    const LATER = '2026-12-31';
     const billFor = async (amount: number) => {
       const bill = await payables.create(
         {
@@ -1720,8 +1728,8 @@ describeWithDb('accounts payable', () => {
         expect(restored.balance).toBe(20_000);
         expect(restored.status).toBe(VendorBillStatus.OPEN);
         expect(restored.paidAt).toBeNull();
-        expect(await signedBalance('bank', LATER)).toBe(0);
-        expect(await signedBalance('payable', LATER)).toBe(-20_000);
+        expect(await signedBalance('bank', today)).toBe(0);
+        expect(await signedBalance('payable', today)).toBe(-20_000);
 
         await expect(
           vendorPayments.voidPayment(batch.id, { reason: 'Otra vez' }, organizationId, ACTOR),
@@ -1749,7 +1757,6 @@ describeWithDb('accounts payable', () => {
 
   /** Debit notes carry what an issued document carries: number, date, supplier NCF, tax part. */
   describe('debit notes as documents', () => {
-    const LATER = '2026-12-31';
     const taxedBill = async () => {
       const bill = await payables.create(
         {
@@ -1767,7 +1774,7 @@ describeWithDb('accounts payable', () => {
     it('is numbered, dated as stated, and gives back the tax part to the tax account', () =>
       db.asTenant(organizationId, async () => {
         const bill = await taxedBill();
-        expect(await signedBalance('taxReceivable', LATER)).toBe(1_800);
+        expect(await signedBalance('taxReceivable', today)).toBe(1_800);
 
         const note = await debitNotes.create(
           {
@@ -1787,9 +1794,9 @@ describeWithDb('accounts payable', () => {
         expect(note.date).toBe('2026-04-02');
         expect(note.supplierFiscalNumber).toBe('B0400000001');
         expect(note.createdByUserId).toBe(ACTOR);
-        expect(await signedBalance('taxReceivable', LATER)).toBe(900);
-        expect(await signedBalance('expense', LATER)).toBe(5_000);
-        expect(await signedBalance('payable', LATER)).toBe(-5_900);
+        expect(await signedBalance('taxReceivable', today)).toBe(900);
+        expect(await signedBalance('expense', today)).toBe(5_000);
+        expect(await signedBalance('payable', today)).toBe(-5_900);
 
         const page = await debitNotes.findAll(organizationId, { supplierId: vendorId });
         expect(page.items[0]).toMatchObject({ number: 'ND-2026-000001', amount: 5_900, taxAmount: 900, supplierName: 'Suplidora del Caribe' });

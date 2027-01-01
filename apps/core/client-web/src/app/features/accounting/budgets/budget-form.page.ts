@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Copy, LucideAngularModule, Plus, Trash2 } from 'lucide-angular';
 import { Observable, map } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES, accountNameOf, VxNumberInputDirective, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, accountNameOf, VxNumberInputDirective, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { DraftShellComponent, DraftProblem, draftProblems } from '../../../shared/components/gestures';
 import { VX_SELECT } from '../../../shared/components/select';
@@ -18,10 +18,8 @@ import { Account } from '../../../core/models/account.model';
 import { Budget, BudgetsService, VarianceReport, isFavourable } from '../data/budgets.service';
 import { roundTyped } from '@virtex/shared/money';
 
-const currentPeriod = (): string => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-};
+/** The company's current month, not the browser's (F-45). */
+const currentPeriod = (): string => tenantToday().slice(0, 7);
 
 /** The months after `period`, up to the end of its year: the usual target of a copy. */
 export function restOfYear(period: string): string[] {

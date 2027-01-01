@@ -3,7 +3,8 @@ import { EntityManager } from 'typeorm';
 import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES, priceIndexSeries, type PriceIndexSeriesDefinition } from '../markets';
 import { UnprocessableEntityError } from '../i18n/localized.exception';
-import { toIsoMonth, todayIso, type IsoMonth } from '../common/dates';
+import { toIsoMonth, type IsoMonth } from '../common/dates';
+import { countryToday } from '../shared/fiscal-clock';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
@@ -230,9 +231,11 @@ export class PriceIndicesService {
 
   /** The rules every recorded month obeys, whoever records it. Throws the first refusal. */
   validateEntries(seriesCode: string, entries: readonly PriceIndexEntry[]): void {
-    this.requireSeries(seriesCode);
+    const series = this.requireSeries(seriesCode);
     if (entries.length === 0) throw new UnprocessableEntityError('price_indices.nothing_to_record');
-    const currentMonth = toIsoMonth(todayIso());
+    // The month the publisher's country is in: a series is published on its own calendar, and the
+    // server's UTC month began a month early every last evening of it west of Greenwich (F-45).
+    const currentMonth = toIsoMonth(countryToday(series.country));
     const seen = new Set<string>();
     for (const entry of entries) {
       assertMonth(entry.period);

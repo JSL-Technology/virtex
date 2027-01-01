@@ -11,6 +11,7 @@ import { Ledger } from '../entities/ledger.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ensureOrganizationSettings, findOrganizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
+import { organizationCalendar, organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { provisionAccountDefaults } from '../../chart-of-accounts/services/account-defaults.service';
 import { determineAccounts } from '../../chart-of-accounts/services/account-determination.service';
 import { LedgerSettings } from '../settings/ledger-settings.entity';
@@ -114,7 +115,7 @@ export class TenantBookkeepingProvisioner {
     // Every series in the books language: the sales documents' prefixes are per language (FAC-,
     // INV-, FAT-); the rest are the same in every language (ARQ-04).
     await this.numberSeries.provision(manager, organizationId, language);
-    await this.provisionAccountingPeriods(organizationId, new Date(), manager);
+    await this.provisionAccountingPeriods(organizationId, manager);
     await this.provisionDefaultWarehouse(organizationId, language, manager);
     // The customer, category, till and payroll lines a company works with from day one.
     await seedTenantDefaults(
@@ -362,20 +363,21 @@ export class TenantBookkeepingProvisioner {
   // ── Accounting periods ─────────────────────────────────────────────────────
 
   /**
-   * Twelve monthly periods for the calendar year the tenant is created in, all open.
+   * Twelve monthly periods for the calendar year the company's books open in, all open.
    *
    * `PeriodLockGuard` treats "no periods at all" as permissive, which meant every tenant operated
    * with no period control whatsoever and the first period a user created retroactively locked
    * every transaction dated outside it. Creating the year up front makes the guard meaningful from
    * the first document, and makes the year-end close a real operation rather than a no-op.
+   *
+   * The year is that of `books_opened_on`, the company's first day on its own calendar, which
+   * PostgreSQL sets when the company is created. It was the year of the server's clock in UTC
+   * (F-45): a company created on 31 December after 20:00 in Santo Domingo opened the next year,
+   * and its first document, dated on its own today, fell outside every period it had.
    */
-  async provisionAccountingPeriods(
-    organizationId: string,
-    reference: Date,
-    manager: EntityManager,
-  ): Promise<number> {
-    const year = reference.getUTCFullYear();
-    const { periodsCreated } = await ensureFiscalYearWithPeriods(manager, organizationId, `${year}-01-01`, 12);
+  async provisionAccountingPeriods(organizationId: string, manager: EntityManager): Promise<number> {
+    const { booksOpenedOn } = await organizationCalendar(manager, organizationId);
+    const { periodsCreated } = await ensureFiscalYearWithPeriods(manager, organizationId, `${booksOpenedOn.slice(0, 4)}-01-01`, 12);
     return periodsCreated;
   }
 
@@ -456,8 +458,9 @@ export class TenantBookkeepingProvisioner {
     // A configured chart still cannot post an invoice without a fiscal year and an open period for
     // the invoice date — the "no pertenece a ningún período" dead end. The posting path now opens a
     // missing year on demand, but naming these here puts them on the onboarding checklist instead
-    // of letting them surface at the till. `today` is the date a self-service invoice defaults to.
-    const today = toIsoDate(new Date());
+    // of letting them surface at the till. `today` is the date a self-service invoice defaults to:
+    // the company's, not the server's UTC day (F-45).
+    const today = await organizationToday(manager, organizationId);
 
     const fiscalYears = await manager
       .getRepository(FiscalYear)

@@ -5,6 +5,10 @@ import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { FinancialAuditSubscriber } from './financial-audit.subscriber';
 import { AuditTrailService } from './audit.service';
+import { AuditQueryDto } from './dto/audit-query.dto';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
 import { SecurityPolicyService } from '../auth/security-policy/security-policy.service';
 import { setCompanySettings } from '../common/database/testing/company-settings';
@@ -243,10 +247,49 @@ describeWithDb('the financial audit trail', () => {
       expect(updates.total).toBe(1);
       expect(updates.rows[0]).toMatchObject({ entity: 'invoices', actionType: ActionType.UPDATE, actorName: null });
 
-      const today = new Date().toISOString().slice(0, 10);
+      // Today on the company's calendar, as the screen asks it: the server's UTC day is a different
+      // one every evening from 20:00 in Santo Domingo (F-45).
+      const today = await organizationToday(db.uow.manager, organizationId);
       expect((await service.find(organizationId, { from: today, to: today })).total).toBe(3);
       expect((await service.find(organizationId, { to: '2000-01-01' })).total).toBe(0);
 
       expect(await service.entities(organizationId)).toEqual(['customers', 'invoices']);
     }));
+
+  /**
+   * A day of the trail is a day of the company's calendar (F-45). The filter compared the instant
+   * with a bare date, read as midnight in UTC, and closed the day at `T23:59:59.999Z`: in Santo
+   * Domingo a change at 21:30 on 10 June was listed on the 11th, and one at 23:30 on the 9th on the
+   * 10th.
+   */
+  it('reads a day of the trail on the company’s calendar, not in UTC', () =>
+    db.asTenant(organizationId, async () => {
+      const service = new AuditTrailService(db.uow.getRepository(AuditLog));
+      expect(await organizationTimeZoneOf(db.uow.manager, organizationId)).toBe('America/Santo_Domingo');
+      const entityId = '9c000000-0000-4000-8000-0000000000f5';
+      const at = async (instant: string, entity: string) =>
+        db.admin.query(
+          `INSERT INTO audit_logs (organization_id, entity, entity_id, "actionType", new_value, created_at) VALUES ($1, $2, $3, 'UPDATE', '{}', $4)`,
+          [organizationId, entity, entityId, instant],
+        );
+      await at('2026-06-10T03:30:00Z', 'day-9-late'); // 23:30 on 9 June in Santo Domingo
+      await at('2026-06-10T04:00:00Z', 'day-10-first'); // 00:00 on 10 June
+      await at('2026-06-11T01:30:00Z', 'day-10-late'); // 21:30 on 10 June
+      await at('2026-06-11T04:00:00Z', 'day-11-first'); // 00:00 on 11 June
+
+      const onThe10th = await service.find(organizationId, { from: '2026-06-10', to: '2026-06-10', entityId });
+      expect(onThe10th.rows.map((row) => row.entity).sort()).toEqual(['day-10-first', 'day-10-late']);
+      const fromThe11th = await service.find(organizationId, { from: '2026-06-11', entityId });
+      expect(fromThe11th.rows.map((row) => row.entity)).toEqual(['day-11-first']);
+      const untilThe9th = await service.find(organizationId, { to: '2026-06-09', entityId });
+      expect(untilThe9th.rows.map((row) => row.entity)).toEqual(['day-9-late']);
+    }));
+
+  it('asks days of the calendar, and refuses an instant whose zone it would have to guess', async () => {
+    const errors = async (query: Record<string, unknown>) => validate(plainToInstance(AuditQueryDto, query));
+    expect(await errors({ from: '2026-06-10', to: '2026-06-10' })).toEqual([]);
+    for (const value of ['2026-06-10T21:30:00', '2026-06-10T21:30:00Z', '2026-02-30']) {
+      expect((await errors({ from: value })).map(({ property }) => property)).toEqual(['from']);
+    }
+  });
 });

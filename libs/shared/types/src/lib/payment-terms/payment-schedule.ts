@@ -1,3 +1,4 @@
+import { addDaysToIsoDate } from '../calendar/iso-calendar';
 import { allocate, fromCents, roundToCurrency, toCents } from '../money/money';
 
 /**
@@ -131,13 +132,6 @@ export function earlyPaymentDiscountOffer(term: PaymentTermDefinition, issueDate
  */
 function inHundredths(percentage: number): boolean {
   return fromCents(toCents(percentage, 2), 2) === percentage;
-}
-
-/** `YYYY-MM-DD` plus whole days, in calendar terms (no time zone can move it). */
-export function addDaysToIsoDate(isoDate: string, days: number): string {
-  const date = new Date(`${isoDate.slice(0, 10)}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
 
 /**

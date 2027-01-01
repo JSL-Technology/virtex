@@ -366,6 +366,62 @@ describeWithDb('closing a period, with the pre-closing tasks that actually run',
 
   // ─────────────────────────────────────────────────────────────────────────
 
+  /** Only the clock is frozen: the database, its pool and its timers run as they do. */
+  const frozenAt = (instant: string) =>
+    jest.useFakeTimers({
+      now: Date.parse(instant),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime', 'performance'],
+    });
+
+  /**
+   * F-45. The status bar's period was the server's UTC day's: at 22:00 on 31 December in Santo
+   * Domingo it already showed January, a period the company had not reached.
+   */
+  it("names the period the company's today falls in, not the server's", async () => {
+    const company = await createTestOrganization(db.admin, 'Cierre-hoy');
+    try {
+      await db.admin.getRepository(AccountingPeriod).save(
+        [
+          ['2026-12-01', '2026-12-31', 'Diciembre'],
+          ['2027-01-01', '2027-01-31', 'Enero'],
+        ].map(([startDate, endDate, name]) => ({
+          organizationId: company,
+          name,
+          startDate: startDate as unknown as Date,
+          endDate: endDate as unknown as Date,
+          status: PeriodStatus.OPEN,
+        })),
+      );
+      // 02:00 UTC on 1 January 2027 is 22:00 on 31 December in Santo Domingo.
+      frozenAt('2027-01-01T02:00:00Z');
+      const period = await db.asTenant(company, () => closing.currentPeriod(company));
+      expect(period?.name).toBe('Diciembre');
+    } finally {
+      jest.useRealTimers();
+      await deleteTestOrganizations(db?.admin, company);
+    }
+  });
+
+  /**
+   * F-45. An index value was «future» by the server's UTC month: on the last evening of a month
+   * in Buenos Aires, the next month's index was taken as already published.
+   */
+  it("refuses an index value for a month its publisher's country has not reached", () => {
+    const indices = new PriceIndicesService(db.uow);
+    const series = indices.catalogue().find((each) => each.country === 'AR');
+    if (!series) throw new Error('no Argentine price index series');
+    // 02:00 UTC on 1 January 2027 is 23:00 on 31 December in Buenos Aires.
+    frozenAt('2027-01-01T02:00:00Z');
+    try {
+      expect(() => indices.validateEntries(series.code, [{ period: '2027-01', value: '100' }])).toThrow(
+        expect.objectContaining({ messageKey: 'price_indices.period_in_future' }),
+      );
+      expect(() => indices.validateEntries(series.code, [{ period: '2026-12', value: '100' }])).not.toThrow();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('closes a period whose tenant has fixed assets, instead of throwing on the date', () =>
     db.asTenant(organizationId, async () => {
       await addAsset();

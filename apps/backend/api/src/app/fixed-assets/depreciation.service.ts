@@ -224,6 +224,7 @@ export class DepreciationService extends DepreciationPort {
   @ExclusiveJob()
   async handleCron(): Promise<void> {
     const now = new Date();
+    // server-calendar-allow: the run's key, one for every tenant; each is charged on its own calendar.
     const monthJustEnded = toIsoMonth(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)));
 
     await this.schedulerLock.runOnce('monthly-depreciation', monthJustEnded, async () => {
