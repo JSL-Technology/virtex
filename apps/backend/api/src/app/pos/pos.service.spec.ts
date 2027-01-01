@@ -55,7 +55,7 @@ describe('PosService', () => {
 
   /** The market's numbering as the till sees it: by market code, an engine that may hand out a receipt. */
   type TillNumbering = { forCountry: (code: string | null) => { assignTillReceiptNumber?: (...args: never[]) => Promise<unknown> } };
-  type TillOrganization = { id: string; country: string; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string>; timezone?: string };
+  type TillOrganization = { id: string; country: string; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string>; timezone: string };
   // Every company is in a market (`FK_organizations_country`), and the organizations contracts
   // refuse an id that is none. Unless a test names one, the till's is a Dominican company with no
   // RNC yet: it hands no fiscal receipt, as one that has no number to put on it.
@@ -211,7 +211,7 @@ describe('PosService', () => {
       claim: jest.fn(async () => reservedRow),
       markSpent: jest.fn(async () => undefined),
     });
-    const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', fiscalProfile: { tipoIngreso: '01' } };
+    const DOMINICAN: TillOrganization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '131246753', fiscalProfile: { tipoIngreso: '01' } };
     // The catalogue now says 10.00; the customer paid 9.00, as the till showed it before it lost the server.
     const offlineSale = (over: Record<string, unknown> = {}) => ({
       terminalId: 'main',
@@ -285,7 +285,7 @@ describe('PosService', () => {
       const { service, inventory } = makeService({
         activeShift: openShift(),
         numbering,
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
       });
 
       const sale = await sell(service);
@@ -301,7 +301,7 @@ describe('PosService', () => {
     });
 
     describe('to a buyer who names a tax identifier (crédito fiscal at the till)', () => {
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
       const sellTo = (service: PosService, buyer: { customerName?: string; customerTaxId?: string }) =>
         service.processSale('org-1', cashier, {
           terminalId: 'main',
@@ -371,7 +371,7 @@ describe('PosService', () => {
     describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
       const paperReceipt = () =>
         jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
 
       it('asks for the pre-printed receipt first while a declared contingency covers the till', async () => {
         const assignTillReceiptNumber = paperReceipt();
@@ -422,7 +422,7 @@ describe('PosService', () => {
             }),
           }),
         },
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
         submissions: {
           handles: jest.fn(() => true),
           sealsAhead: jest.fn(() => true),
@@ -529,12 +529,12 @@ describe('PosService', () => {
       const withoutTaxId = makeService({
         activeShift: openShift(),
         numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
-        organization: { id: 'org-1', country: 'DO', taxId: null, fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: null, fiscalProfile: { tipoIngreso: '01' } },
       });
       expect(await sell(withoutTaxId.service)).toMatchObject({ fiscalNumber: null, fiscalSequence: null });
       expect(assignTillReceiptNumber).not.toHaveBeenCalled();
 
-      const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', taxId: '900123456' } });
+      const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', timezone: 'America/Bogota', taxId: '900123456' } });
       expect(await sell(noReceiptMarket.service)).toMatchObject({ fiscalNumber: null, fiscalDocumentType: null });
     });
   });
@@ -831,7 +831,12 @@ describe('PosService — reports and voids', () => {
         };
         return query;
       }),
-      findOne: jest.fn(async () => ({ id: PRODUCT, kind: 'GOOD' })),
+      // The company, whose calendar dates the reversal, and the product the sale sold.
+      findOne: jest.fn(async (_entity: unknown, options: { where: { id: string } }) =>
+        options.where.id === 'org-1'
+          ? { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' }
+          : { id: PRODUCT, kind: 'GOOD' },
+      ),
       // The sale has no returns.
       query: jest.fn(async () => []),
       save: jest.fn(async (_e, v) => v),

@@ -3399,3 +3399,13 @@ web  treasury.page.ts:57, aging.page.ts:59, accounts-payable/form/form.page.ts:6
   del 6 de septiembre de 2026; meses desde un día o un mes; rechazo de lo que no es ISO.
 - Las tres pruebas que fallaban el 1 de enero pasan el 1 de enero.
 - `verify:server-calendar`: 3752 archivos, ningún sitio.
+
+**Hallado al verificar: `pos.service.spec` fechaba sus ventas en el huso del servidor.** La suite
+completa (621 suites) falló en 19 pruebas de `pos.service.spec`, todas con `UnknownTimeZoneError`:
+
+- sus empresas simuladas no tenían huso, aunque la columna es `NOT NULL` desde L-9c;
+- la anulación devolvía un producto como empresa.
+
+Con el código anterior pasaban porque `Intl` leía el huso ausente como el del runtime. Ahora
+`TillOrganization.timezone` es obligatorio, así que una empresa simulada sin huso no compila, y la
+anulación devuelve la empresa con su huso: 46/46.
