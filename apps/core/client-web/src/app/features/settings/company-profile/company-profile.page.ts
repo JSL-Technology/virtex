@@ -127,6 +127,9 @@ export class CompanyProfilePage implements OnInit {
       legalName: ['', Validators.required],
       industry: [''],
       taxId: ['', Validators.required],
+      // A juridical or a natural person: the server checks the tax id under this kind's scheme, and
+      // the regimes the authority offers depend on it. Required beside an identifier.
+      taxpayerKind: ['', Validators.required],
       address: [''],
       city: [''],
       state: [''],
@@ -142,6 +145,16 @@ export class CompanyProfilePage implements OnInit {
     });
 
     this.profileForm.get('country')?.valueChanges.subscribe((country: string) => this.onCountryChanged(country));
+    this.profileForm
+      .get('taxpayerKind')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((kind: string | null) => {
+        this.taxpayerKind.set(kind === 'company' || kind === 'individual' ? kind : null);
+        this.syncFiscalProfile();
+        // The answers go with the new kind, as they now stand: the server judges them under it, and
+        // a regime of the other kind is not one this kind may declare.
+        if (this.profileForm.get('taxpayerKind')?.dirty) this.fiscalProfileGroup.markAsDirty();
+      });
     this.profileForm
       .get('state')
       ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
@@ -219,13 +232,14 @@ export class CompanyProfilePage implements OnInit {
     this.isLoading = true;
     this.organizationService.getProfile().subscribe({
       next: (data) => {
-        this.taxpayerKind.set(data.taxpayerKind === 'company' || data.taxpayerKind === 'individual' ? data.taxpayerKind : null);
+        this.taxpayerKind.set(data.taxpayerKind ?? null);
         this.storedFiscalProfile = data.fiscalProfile ?? {};
         this.syncFiscalProfile();
         this.profileForm.patchValue({
           legalName: data.legalName ?? '',
           industry: data.industry ?? '',
           taxId: data.taxId ?? '',
+          taxpayerKind: data.taxpayerKind ?? '',
           address: data.address ?? '',
           city: data.city ?? '',
           state: data.state ?? '',

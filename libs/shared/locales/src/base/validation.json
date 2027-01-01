@@ -2031,6 +2031,11 @@
     "en": "State whether the taxpayer is a company or an individual.",
     "pt": "Informe se o contribuinte é uma empresa ou uma pessoa física."
   },
+  "validation.taxpayer_kind.state_company_or_individual": {
+    "es": "Indica si el contribuyente es una persona jurídica (empresa) o una persona física.",
+    "en": "State whether the taxpayer is a juridical person (a company) or a natural person.",
+    "pt": "Informe se o contribuinte é uma pessoa jurídica (empresa) ou uma pessoa física."
+  },
   "validation.register_user.tax_id_must_text": {
     "es": "El ID Fiscal debe ser un texto.",
     "en": "The Tax ID must be text.",

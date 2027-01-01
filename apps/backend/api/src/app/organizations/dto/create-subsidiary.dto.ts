@@ -1,5 +1,6 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsEnum, IsString, IsNotEmpty, IsNumber, IsOptional, IsUUID, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
+import { TaxpayerKind } from '../../markets';
 
 export class CreateSubsidiaryDto {
   @IsString()
@@ -10,6 +11,14 @@ export class CreateSubsidiaryDto {
   @IsString()
   @IsNotEmpty()
   taxId: string;
+
+  /**
+   * A juridical or a natural person, as a signup states it: it selects the scheme `taxId` is
+   * checked against and what the subsidiary's documents say of their issuer
+   * (`CK_organizations_taxpayer_kind`).
+   */
+  @IsEnum(TaxpayerKind, { message: 'validation.taxpayer_kind.state_company_or_individual' })
+  taxpayerKind: TaxpayerKind;
 
   /** ISO 3166-1 alpha-2: the subsidiary's jurisdiction decides its fiscal rules (QA A-16). */
   @IsString()

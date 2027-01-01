@@ -30,7 +30,7 @@ import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
-import { canonicalizeTaxId, normalizeFiscalFields, storedDivision } from '../../markets';
+import { canonicalizeTaxId, normalizeFiscalFields, storedDivision, type TaxpayerKindValue } from '../../markets';
 import { RegistrationPaymentPort } from './ports/registration-payment.port';
 import { BadRequestError, ConflictError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
@@ -88,7 +88,7 @@ interface MaterializeAccountData {
   postalCode: string | null;
   /** The market it is registered in; the catalogue registers it (`assertMarketRegistered`). */
   countryCode: string;
-  taxpayerKind: string | null;
+  taxpayerKind: TaxpayerKindValue | null;
   fiscalProfile: Record<string, string> | null;
 }
 
@@ -207,10 +207,18 @@ export class TenantOnboardingService {
       }
     }
 
+    // The whole fiscal identity is on the row that creates the company: the identifier, the kind of
+    // person it identifies and the data the authority requires. They were written by a second
+    // save, so for an instant the company held a number without saying whose kind it was — the
+    // state `CK_organizations_taxpayer_kind` refuses (L-8b3a). The identifier has been validated
+    // arithmetically and canonicalised in this request, so it is verified by construction.
     const organization = await this.organizationsService.create(
       {
         legalName: data.organizationName,
         taxId: taxId || null,
+        taxpayerKind: data.taxpayerKind,
+        fiscalProfile: data.fiscalProfile ?? null,
+        taxIdVerifiedAt: taxId ? new Date() : null,
         industry: data.industry,
         companySize: data.companySize,
         address: data.address,
@@ -225,14 +233,6 @@ export class TenantOnboardingService {
     // writes from here on — the roles, the membership, the books, the subscription, the consent —
     // is that company's.
     await actAsCreatedTenant(manager, organization.id);
-
-    // Fiscal identity, written on the same row the organization was just created with. The
-    // identifier has been validated arithmetically and canonicalised in this request, so it is
-    // verified by construction — unlike the rows that predate the canonical form.
-    organization.taxpayerKind = data.taxpayerKind;
-    organization.fiscalProfile = data.fiscalProfile ?? null;
-    organization.taxIdVerifiedAt = taxId ? new Date() : null;
-    await manager.save(Organization, organization);
 
     // The same provisioning a subsidiary gets, so no path can create a tenant without its roles.
     const { administrator: adminRole } = await createDefaultTenantRoles(manager, organization.id);
@@ -319,7 +319,7 @@ export class TenantOnboardingService {
     organizationName: string;
     countryCode: string;
     taxId?: string | null;
-    taxpayerKind?: string | null;
+    taxpayerKind?: TaxpayerKindValue | null;
     planSlug?: string | null;
   }): Promise<{ user: User; organization: Organization }> {
     const countryCode = input.countryCode.trim().toUpperCase();

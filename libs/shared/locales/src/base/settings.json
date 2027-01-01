@@ -697,6 +697,31 @@
     "es": "Identificación fiscal",
     "pt": "Identificação fiscal"
   },
+  "settings.company_profile.taxpayer_kind": {
+    "es": "Tipo de persona",
+    "en": "Kind of person",
+    "pt": "Tipo de pessoa"
+  },
+  "settings.company_profile.taxpayer_kind_company": {
+    "es": "Jurídica (empresa)",
+    "en": "Juridical (a company)",
+    "pt": "Jurídica (empresa)"
+  },
+  "settings.company_profile.taxpayer_kind_individual": {
+    "es": "Física (persona natural)",
+    "en": "Natural person",
+    "pt": "Física (pessoa natural)"
+  },
+  "settings.company_profile.taxpayer_kind_hint": {
+    "es": "Decide con qué esquema se comprueba el identificador fiscal y qué regímenes ofrece la autoridad. Cambiarlo vuelve a comprobar ambos.",
+    "en": "It decides which scheme the tax identifier is checked against and which regimes the authority offers. Changing it checks both again.",
+    "pt": "Define com qual esquema o identificador fiscal é verificado e quais regimes a autoridade oferece. Alterá-lo verifica ambos novamente."
+  },
+  "settings.company_profile.select_taxpayer_kind": {
+    "es": "Selecciona el tipo de persona",
+    "en": "Select the kind of person",
+    "pt": "Selecione o tipo de pessoa"
+  },
   "settings.company_profile.tax_id_required": {
     "es": "El ID Fiscal es requerido.",
     "en": "The Tax ID is required.",
@@ -7204,6 +7229,26 @@
     "es": "País",
     "en": "Country",
     "pt": "País"
+  },
+  "settings.subsidiaries.taxpayer_kind": {
+    "es": "Tipo de persona",
+    "en": "Kind of person",
+    "pt": "Tipo de pessoa"
+  },
+  "settings.subsidiaries.taxpayer_kind_company": {
+    "es": "Jurídica (empresa)",
+    "en": "Juridical (a company)",
+    "pt": "Jurídica (empresa)"
+  },
+  "settings.subsidiaries.taxpayer_kind_individual": {
+    "es": "Física (persona natural)",
+    "en": "Natural person",
+    "pt": "Física (pessoa natural)"
+  },
+  "settings.subsidiaries.select_taxpayer_kind": {
+    "es": "Selecciona el tipo de persona",
+    "en": "Select the kind of person",
+    "pt": "Selecione o tipo de pessoa"
   },
   "settings.subsidiaries.create_failed": {
     "es": "No se pudo crear la subsidiaria.",

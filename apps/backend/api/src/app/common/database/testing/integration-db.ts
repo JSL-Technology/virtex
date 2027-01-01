@@ -1,5 +1,6 @@
 import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 import type { LanguageCode } from '@virtex/shared/types';
+import type { TaxpayerKindValue } from '../../../markets';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 import { marketTimeZone } from '../../../shared/fiscal-clock';
 import { marketBooksLanguage } from '../../../shared/market-defaults';
@@ -107,6 +108,12 @@ export async function createTestOrganization(
     country?: string;
     /** Its identifier: one drawn for the suite (`common/database/testing/test-taxpayer.ts`), never a fixed one. */
     taxId?: string;
+    /**
+     * Whether it is a juridical or a natural person. A company with an identifier states it
+     * (`CK_organizations_taxpayer_kind`); this fixture is a company — a juridical person — unless
+     * the suite says otherwise.
+     */
+    taxpayerKind?: TaxpayerKindValue;
     /** The language its books are kept in, for a suite whose subject depends on it; by default its market's. */
     booksLanguage?: LanguageCode;
     /** A zone of its own, for a suite about the company's clock; by default its market's. */
@@ -143,6 +150,11 @@ export async function createTestOrganization(
     country,
     timezone,
     tax_id: options.taxId ?? null,
+    // Only with an identifier or when the suite names it: a migration's suite creates companies on
+    // schemas older than the constraint, and a company without an identifier need not state it.
+    ...(options.taxId === undefined && options.taxpayerKind === undefined
+      ? {}
+      : { taxpayer_kind: options.taxpayerKind ?? 'company' }),
     books_language: options.booksLanguage ?? marketBooksLanguage(country),
     address: options.address ?? null,
     industry: options.industry ?? null,

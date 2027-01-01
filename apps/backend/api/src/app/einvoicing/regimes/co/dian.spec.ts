@@ -23,6 +23,7 @@ describe('DIAN — factura electrónica', () => {
     country: 'CO',
     legalName: 'COMERCIALIZADORA ANDINA SAS',
     taxId: '900123456-7',
+    taxpayerKind: 'company',
   } as unknown as Organization;
 
   // The buyer as the invoice froze it (L-8b2): the document recorded with the number, and the kind
@@ -244,6 +245,23 @@ describe('DIAN — factura electrónica', () => {
 
       expect(xml).toContain('schemeName="31"');
       expect(xml).toMatch(/<cac:AccountingCustomerParty>\s*<cbc:AdditionalAccountID>2<\/cbc:AdditionalAccountID>/);
+    });
+
+    it('states the issuer as the kind it registered, a natural person obligado included', () => {
+      // It was `1` for every issuer: a natural person registered with the DIAN signed as a
+      // juridical one (L-8b3a).
+      const supplier = (xml: string) => /<cac:AccountingSupplierParty>\s*<cbc:AdditionalAccountID>(\d)<\/cbc:AdditionalAccountID>/.exec(xml)?.[1];
+
+      expect(supplier(builder.build(input()).xml)).toBe('1');
+      expect(
+        supplier(builder.build(input({ organization: { ...organization, legalName: 'ANA RÍOS', taxpayerKind: 'individual' } as Organization })).xml),
+      ).toBe('2');
+    });
+
+    it('refuses an issuer whose kind is not stated', () => {
+      expect(() => builder.build(input({ organization: { ...organization, taxpayerKind: null } as Organization }))).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.issuer_kind_unknown' }),
+      );
     });
 
     it('refuses a buyer whose kind the document does not state, and a document the DIAN gives no code', () => {

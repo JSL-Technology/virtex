@@ -63,6 +63,19 @@
                     </div>
 
                     <div class="form-field">
+                        <!-- The kind decides which scheme the tax id is checked against and which
+                             regimes the authority offers; changing it re-checks both (L-8b3a). -->
+                        <label for="taxpayerKind" class="form-label">
+                            {{ 'settings.company_profile.taxpayer_kind' | translate }} <span class="required">*</span></label>
+                        <select id="taxpayerKind" formControlName="taxpayerKind" aria-describedby="taxpayerKindHint">
+                            <option value="" disabled>{{ 'settings.company_profile.select_taxpayer_kind' | translate }}</option>
+                            <option value="company">{{ 'settings.company_profile.taxpayer_kind_company' | translate }}</option>
+                            <option value="individual">{{ 'settings.company_profile.taxpayer_kind_individual' | translate }}</option>
+                        </select>
+                        <p id="taxpayerKindHint" class="field-hint">{{ 'settings.company_profile.taxpayer_kind_hint' | translate }}</p>
+                    </div>
+
+                    <div class="form-field">
                         <label for="website" class="form-label">{{ 'settings.company_profile.website' | translate }}</label>
                         <input id="website"
                                type="url"

@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { TaxpayerKind } from '../../core/services/country.service';
 
 export interface OrganizationProfile {
   id: string;
@@ -19,7 +20,8 @@ export interface OrganizationProfile {
   website?: string | null;
   industry?: string | null;
   companySize?: string | null;
-  taxpayerKind?: string | null;
+  /** A juridical or a natural person; stated whenever the company has a tax id. */
+  taxpayerKind?: TaxpayerKind | null;
   /**
    * The company's answers to what its tax authority requires, by field key. Read as stored
    * (a multi-valued answer comma-separated); sent as answered, a list where the field takes several.

@@ -194,6 +194,11 @@
     "en": "The document does not say whether {{buyer}} is a juridical or a natural person, and the authority requires it.",
     "pt": "O documento não indica se {{buyer}} é pessoa jurídica ou física, e a autoridade o exige."
   },
+  "einvoicing.issuer_kind_unknown": {
+    "es": "{{issuer}} no ha indicado si es una persona jurídica o una persona física, y la autoridad lo exige del emisor. Indícalo en el perfil de la empresa.",
+    "en": "{{issuer}} has not stated whether it is a juridical or a natural person, and the authority requires it of the issuer. State it in the company profile.",
+    "pt": "{{issuer}} não informou se é pessoa jurídica ou física, e a autoridade o exige do emitente. Informe-o no perfil da empresa."
+  },
   "einvoicing.co.dian_invoicing_resolution_with_prefix_authorised": {
     "es": "Falta la resolución de facturación de la DIAN con su prefijo y rango autorizado.",
     "en": "The DIAN invoicing resolution, with its prefix and authorized range, is missing.",

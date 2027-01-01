@@ -1,4 +1,5 @@
-import { IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { TaxpayerKind } from '../../markets';
 
 export class UpdateOrganizationDto {
   @IsOptional()
@@ -8,6 +9,15 @@ export class UpdateOrganizationDto {
   @IsOptional()
   @IsString()
   taxId?: string;
+
+  /**
+   * A juridical or a natural person. Stated with the first identifier when the company had none,
+   * and correctable: the identifier is checked again under it, and the fiscal profile judged again
+   * (`OrganizationsService.update`).
+   */
+  @IsOptional()
+  @IsEnum(TaxpayerKind, { message: 'validation.taxpayer_kind.state_company_or_individual' })
+  taxpayerKind?: TaxpayerKind;
 
   @IsOptional()
   @IsString()

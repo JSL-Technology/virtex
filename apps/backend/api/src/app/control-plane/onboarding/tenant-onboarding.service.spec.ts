@@ -210,6 +210,9 @@ describe('TenantOnboardingService', () => {
       passwordHash: 'hashed',
       organizationName: 'Test Org',
       taxId: '123456789',
+      // An RNC is a company's: a signup with an identifier says whose kind it is.
+      taxpayerKind: 'company',
+      fiscalProfile: { tipoIngresos: '01' },
       countryCode: 'DO',
       industry: null,
       companySize: null,
@@ -266,6 +269,34 @@ describe('TenantOnboardingService', () => {
       // Claimed in the materialisation's own transaction, and completed there by the company it made.
       expect(mockPendingStore.claim).toHaveBeenCalledWith(mockQueryRunner.manager, 'pending-1');
       expect(mockPendingStore.complete).toHaveBeenCalledWith(mockQueryRunner.manager, 'pending-1', 'new-org');
+    });
+
+    it('creates the company with its whole fiscal identity on the row that creates it', async () => {
+      runInTransaction();
+      mockPendingStore.claim.mockResolvedValueOnce(pending);
+      (mockQueryRunner.manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(null) // nobody in the market holds the tax id
+        .mockResolvedValueOnce({ id: 'plan-1', slug: 'pro' }); // the plan exists
+      mockOrganizationsService.create.mockResolvedValue({ id: 'new-org', legalName: 'Test Org' });
+      (mockQueryRunner.manager.create as jest.Mock).mockImplementation((_e, dto) => dto);
+      (mockQueryRunner.manager.save as jest.Mock).mockResolvedValue([]);
+
+      await service.completePendingRegistration('pending-1', subscription);
+
+      // The number, whose kind it is and what the authority requires travel in the INSERT: the
+      // table refuses a number without its kind (`CK_organizations_taxpayer_kind`), and a second
+      // save to add the kind left the first one holding exactly that (L-8b3a).
+      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          taxId: '123456789',
+          taxpayerKind: 'company',
+          fiscalProfile: { tipoIngresos: '01' },
+          taxIdVerifiedAt: expect.any(Date),
+          country: 'DO',
+        }),
+        mockQueryRunner.manager,
+      );
+      expect(mockQueryRunner.manager.save).not.toHaveBeenCalledWith(Organization, expect.anything());
     });
 
     /**

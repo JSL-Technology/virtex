@@ -27,13 +27,13 @@ import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
-import { taxSchemeFor } from '../../apps/backend/api/src/app/markets';
+import { taxSchemeFor, type TaxpayerKindValue } from '../../apps/backend/api/src/app/markets';
 import { purgeProbeAccounts } from './probe-cleanup';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
 import { openProbeSignup } from './support/probe-signup';
 
 /** A tax id that passes each country's real check-digit algorithm. */
-const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string; state: string }> = [
+const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: TaxpayerKindValue; state: string }> = [
   // Each with a division its market publishes: the probe used to write `'32'` everywhere but the
   // United States, a value no door accepts for Brazil, Chile or Mexico (L-7).
   { country: 'DO', taxId: '131190316', kind: 'company', state: '32' },

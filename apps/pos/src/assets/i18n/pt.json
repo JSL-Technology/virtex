@@ -1224,6 +1224,7 @@
   "validation.step_up.invalid_verification_scope": "Escopo de verificação inválido.",
   "validation.step_up.verification_code_not_valid": "O código de verificação não é válido.",
   "validation.switch_organization.organization_identifier_not_valid": "O identificador da organização não é válido.",
+  "validation.taxpayer_kind.state_company_or_individual": "Informe se o contribuinte é uma pessoa jurídica (empresa) ou uma pessoa física.",
   "validation.update_account.reason_change_required": "É necessário informar o motivo da alteração.",
   "validation.update_profile.phone_number_must_be_in_e_164_format": "O número deve estar no formato internacional E.164 (por exemplo, +18095551234).",
   "validation.upload_statement.closing_balance_must_number": "O saldo final deve ser um número.",

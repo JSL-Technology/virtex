@@ -137,8 +137,10 @@ export async function assignTestTaxId(
 ): Promise<string> {
   const { country = 'DO', written = (taxId: string) => taxId } = options;
   return drawn(country, async (taxId) => {
+    // The identifier drawn is a company's (`uniqueTestTaxId` checks it under that scheme), and a
+    // company with an identifier states its kind (`CK_organizations_taxpayer_kind`).
     await dataSource.query(
-      `UPDATE organizations SET tax_id = $2 WHERE id = $1`,
+      `UPDATE organizations SET tax_id = $2, taxpayer_kind = 'company' WHERE id = $1`,
       [organizationId, written(taxId)],
     );
     return taxId;

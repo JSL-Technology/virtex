@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 import { wholeSeconds } from '../../../common/dates';
 import { PendingRegistrationStatus } from '../entities/pending-registration.entity';
+import type { TaxpayerKindValue } from '../../../markets';
 
 /** What a signup gives, kept until its payment confirms it. */
 export interface PendingApplicant {
@@ -14,7 +15,7 @@ export interface PendingApplicant {
   passwordHash: string;
   organizationName: string;
   taxId: string | null;
-  taxpayerKind: string | null;
+  taxpayerKind: TaxpayerKindValue | null;
   fiscalProfile: Record<string, string> | null;
   industry: string | null;
   companySize: string | null;
@@ -141,7 +142,7 @@ interface ClaimedRow {
   password_hash: string;
   organization_name: string;
   tax_id: string | null;
-  taxpayer_kind: string | null;
+  taxpayer_kind: TaxpayerKindValue | null;
   fiscal_profile: Record<string, string> | null;
   industry: string | null;
   company_size: string | null;

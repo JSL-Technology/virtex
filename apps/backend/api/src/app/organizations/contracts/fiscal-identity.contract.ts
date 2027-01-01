@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import { fiscalAuthorityOf, resolveDocumentFiscalAttributes } from '../../markets';
+import { fiscalAuthorityOf, resolveDocumentFiscalAttributes, type TaxpayerKindValue } from '../../markets';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { existingCompanyOf } from './company.contract';
 
@@ -9,8 +9,8 @@ export interface OrganizationFiscalIdentity {
   country: string;
   /** The identifier as recorded (RNC, RFC, NIT, RUC, CUIT…), or null when it has none yet. */
   taxId: string | null;
-  /** `company` or `individual`, where the market tells them apart. */
-  taxpayerKind: string | null;
+  /** `company` or `individual`; stated whenever there is an identifier (`CK_organizations_taxpayer_kind`). */
+  taxpayerKind: TaxpayerKindValue | null;
   /** The registered name (`organizations.legal_name`, NOT NULL). */
   legalName: string;
   /**

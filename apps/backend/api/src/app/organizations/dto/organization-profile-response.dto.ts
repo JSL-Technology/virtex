@@ -1,6 +1,7 @@
 import { Expose, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrganizationResponseDto } from '../../auth/dto/user-response.dto';
+import { TaxpayerKind, type TaxpayerKindValue } from '../../markets';
 
 /**
  * The company profile, as Settings › Company profile edits it (QA A-02).
@@ -25,7 +26,7 @@ export class OrganizationProfileResponseDto extends OrganizationResponseDto {
   @ApiPropertyOptional() @Expose() companySize: string | null;
   @ApiPropertyOptional() @Expose() phone: string | null;
   @ApiPropertyOptional() @Expose() website: string | null;
-  @ApiPropertyOptional() @Expose() taxpayerKind: string | null;
+  @ApiPropertyOptional({ enum: TaxpayerKind, nullable: true }) @Expose() taxpayerKind: TaxpayerKindValue | null;
   /** The company's answers to what its authority requires (`MarketIdentity.fiscalFields`). */
   @ApiPropertyOptional() @Expose() @Transform(({ obj }) => obj.fiscalProfile ?? {}) fiscalProfile: Record<string, string>;
 

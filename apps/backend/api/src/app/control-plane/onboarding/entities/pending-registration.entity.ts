@@ -6,8 +6,10 @@ import {
   Index,
   ManyToOne,
   JoinColumn,
+  Check,
 } from 'typeorm';
 import { Organization, type FiscalRegionRef } from '../../../organizations/entities/organization.entity';
+import type { TaxpayerKindValue } from '../../../markets';
 
 export enum PendingRegistrationStatus {
   PENDING = 'pending',
@@ -31,6 +33,12 @@ export enum PendingRegistrationStatus {
  * already hashed (argon2); email/phone are pre-verified before a row is created.
  */
 @Entity({ name: 'pending_registrations' })
+// The company it will create says which kind of taxpayer holds its identifier, as the company will
+// (`IssuersStateTheirKind1790203790000`).
+@Check(
+  'CK_pending_registrations_taxpayer_kind',
+  `(taxpayer_kind IS NULL OR taxpayer_kind IN ('company', 'individual')) AND (tax_id IS NULL OR taxpayer_kind IS NOT NULL)`,
+)
 export class PendingRegistration {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -65,7 +73,7 @@ export class PendingRegistration {
 
   /** Mirrors `organizations.taxpayer_kind`; see the note on this entity about what it captures. */
   @Column({ name: 'taxpayer_kind', type: 'varchar', length: 16, nullable: true })
-  taxpayerKind: string | null;
+  taxpayerKind: TaxpayerKindValue | null;
 
   /** Mirrors `organizations.fiscal_profile`. */
   @Column({ name: 'fiscal_profile', type: 'jsonb', nullable: true })

@@ -64,7 +64,7 @@ async function main() {
   const created = await parent.call(
     'POST',
     '/api/v1/organizations/subsidiaries',
-    { legalName: `QA-FILIAL ${stamp}`, taxId: MARKET_FIXTURES.DO(stamp).taxId, country: 'DO', ownership: 100 },
+    { legalName: `QA-FILIAL ${stamp}`, taxId: MARKET_FIXTURES.DO(stamp).taxId, taxpayerKind: 'company', country: 'DO', ownership: 100 },
     freshKey(),
   );
   const subsidiaryId = created.statusCode === 201 ? created.json<{ subsidiaryOrganizationId: string }>().subsidiaryOrganizationId : '';

@@ -25,6 +25,8 @@ describe('CompanyProfilePage', () => {
   };
 
   beforeEach(async () => {
+    // One set of doubles for the suite: what an earlier test sent is not this test's.
+    jest.clearAllMocks();
     organizations.getProfile.mockReturnValue(
       of({
         id: 'org-1',
@@ -36,6 +38,7 @@ describe('CompanyProfilePage', () => {
         postalCode: '20500',
         industry: 'TECHNOLOGY',
         country: 'US',
+        taxpayerKind: 'company',
       }),
     );
     organizations.updateProfile.mockReturnValue(of({ taxId: '129007988' }));
@@ -89,6 +92,31 @@ describe('CompanyProfilePage', () => {
     component.saveProfile();
 
     expect(organizations.updateProfile).toHaveBeenCalledWith({ city: 'Arlington' });
+  });
+
+  it('shows the kind the company stated, and sends a correction with the answers judged under it', () => {
+    // The kind was read and never shown: a company recorded as the wrong kind of person had its EIN
+    // checked as an SSN, and nothing to correct it with (L-8b3a).
+    expect(component.profileForm.get('taxpayerKind')?.value).toBe('company');
+    expect(component.taxpayerKind()).toBe('company');
+
+    component.profileForm.get('taxpayerKind')?.setValue('individual');
+    component.profileForm.get('taxpayerKind')?.markAsDirty();
+    component.profileForm.get('taxpayerKind')?.updateValueAndValidity();
+    expect(component.taxpayerKind()).toBe('individual');
+    component.saveProfile();
+
+    expect(organizations.updateProfile).toHaveBeenCalledWith({ taxpayerKind: 'individual', fiscalProfile: {} });
+  });
+
+  it('does not save a tax id without the kind of person that holds it', () => {
+    component.profileForm.get('taxpayerKind')?.setValue('');
+    component.profileForm.get('city')?.setValue('Arlington');
+    component.profileForm.get('city')?.markAsDirty();
+    component.saveProfile();
+
+    expect(component.profileForm.get('taxpayerKind')?.invalid).toBe(true);
+    expect(organizations.updateProfile).not.toHaveBeenCalled();
   });
 
   it('offers this country\'s division catalogue and an example phone of this country', () => {

@@ -4,6 +4,7 @@ import { Plan } from '../../saas/entities/plan.entity';
 import type { LanguageCode } from '@virtex/shared/types';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 import { Tenant } from '../../control-plane/entities/tenant.entity';
+import type { TaxpayerKindValue } from '../../markets';
 
 @Entity('organizations')
 // One fiscal identity per market (`CompanyCountryIsOneFact1790203700000`).
@@ -12,6 +13,11 @@ import { Tenant } from '../../control-plane/entities/tenant.entity';
 @Check('CHK_organizations_logo_storage_key', `"logo_storage_key" IS NULL OR "logo_storage_key" ~ ('^logos/' || "id"::text || '/[^/]+$')`)
 // The books are kept in a language the product writes (`BooksLanguageIsOneFact1790203750000`).
 @Check('CHK_organizations_books_language', `"books_language" IN ('es', 'en', 'pt')`)
+// A company with an identifier says which kind of taxpayer holds it (`IssuersStateTheirKind1790203790000`).
+@Check(
+  'CK_organizations_taxpayer_kind',
+  `(taxpayer_kind IS NULL OR taxpayer_kind IN ('company', 'individual')) AND (tax_id IS NULL OR taxpayer_kind IS NOT NULL)`,
+)
 export class Organization {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -43,10 +49,12 @@ export class Organization {
    * Whether the tenant is a legal entity or a natural person.
    *
    * Not cosmetic: it selects which identifier scheme `tax_id` was validated against, which
-   * `RegimenFiscal` options the SAT catalogue offers, and which invoice class AFIP permits.
+   * `RegimenFiscal` options the SAT catalogue offers, which invoice class AFIP permits, and the
+   * issuer's `AdditionalAccountID` on a DIAN document. Stated whenever there is an identifier
+   * (`CK_organizations_taxpayer_kind`): a number does not say whose it is.
    */
   @Column({ type: 'varchar', name: 'taxpayer_kind', length: 16, nullable: true })
-  taxpayerKind: string | null;
+  taxpayerKind: TaxpayerKindValue | null;
 
   /**
    * The country's remaining fiscal data, keyed by `FiscalFieldSpec.key`.

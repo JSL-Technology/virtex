@@ -1,4 +1,5 @@
 import { Organization } from './entities/organization.entity';
+import { TaxpayerKind } from '../markets';
 import { organizationsServiceWith } from './testing/organizations-service';
 
 /**
@@ -40,6 +41,44 @@ describe('OrganizationsService.update — the fiscal profile', () => {
     const saved = await service.update('org-1', { phone: '8095550000' });
     expect(saved.fiscalProfile).toEqual({ tipoIngreso: '01' });
   });
+  /**
+   * Whether the company is a juridical or a natural person selects the scheme its identifier is
+   * checked against and the regimes its authority lets it declare (L-8b3a). A company could be given
+   * an identifier without it, and nothing could correct it.
+   */
+  describe('the kind of person', () => {
+    const MEXICAN = { id: 'org-1', country: 'MX', taxId: 'DEM010203AB5', taxpayerKind: 'company', fiscalProfile: { regimenFiscal: '601' } } as Partial<Organization>;
+
+    it('refuses an identifier for a company that has not said which kind it is, and takes it with the kind', async () => {
+      const { service, repository } = serviceFor({ id: 'org-1', country: 'DO', taxId: null, taxpayerKind: null, fiscalProfile: { tipoIngreso: '01' } });
+      await expect(service.update('org-1', { taxId: '131246753' })).rejects.toMatchObject({ messageKey: 'organizations.taxpayer_kind_required' });
+      expect(repository.save).not.toHaveBeenCalled();
+
+      const saved = await service.update('org-1', { taxId: '131246753', taxpayerKind: TaxpayerKind.COMPANY });
+      expect(saved).toMatchObject({ taxId: '131246753', taxpayerKind: 'company' });
+    });
+
+    it('checks the identifier under the kind stated', async () => {
+      // A twelve-character RFC is a persona moral's: as a persona física's it is not valid.
+      const { service, repository } = serviceFor(MEXICAN);
+      await expect(service.update('org-1', { taxpayerKind: TaxpayerKind.INDIVIDUAL })).rejects.toMatchObject({
+        messageKey: 'organizations.label_not_valid_name',
+      });
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('judges the regime again under a corrected kind', async () => {
+      // 601 is the general regime of personas morales: a persona física declares another.
+      const { service, repository } = serviceFor(MEXICAN);
+      const individual = { taxId: 'GODE561231GR8', taxpayerKind: TaxpayerKind.INDIVIDUAL };
+      await expect(service.update('org-1', individual)).rejects.toMatchObject({ messageKey: 'organizations.fiscal_profile_refused' });
+      expect(repository.save).not.toHaveBeenCalled();
+
+      const saved = await service.update('org-1', { ...individual, fiscalProfile: { regimenFiscal: '612' } });
+      expect(saved).toMatchObject({ taxpayerKind: 'individual', fiscalProfile: { regimenFiscal: '612' } });
+    });
+  });
+
   /**
    * The division of the address is stored in the one form signup stores, and a municipality is a
    * place within it (L-7). The profile edit wrote `state` unchecked, so a name got through, and the

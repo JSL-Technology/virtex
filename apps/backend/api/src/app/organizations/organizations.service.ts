@@ -16,7 +16,6 @@ import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
 import { MembershipService } from './services/membership.service';
 import {
-  TaxpayerKind,
   canonicalizeTaxId,
   fiscalAuthorityOf,
   fiscalFieldsFor,
@@ -84,7 +83,11 @@ export class OrganizationsService {
     // change to the tax id re-runs the market's check; an edit to the logo or the phone leaves a
     // stored identifier untouched, so the tenant is not made to re-confirm it.
     const country = organization.country;
-    const identityTouched = updateOrganizationDto.taxId !== undefined;
+    // The kind is part of the identity: it selects the scheme the identifier is checked against, so
+    // stating or correcting it re-runs that check, and the regimes the authority lets it declare
+    // (`fiscal_profile`) are judged again under it.
+    const previousKind = organization.taxpayerKind;
+    const identityTouched = updateOrganizationDto.taxId !== undefined || updateOrganizationDto.taxpayerKind !== undefined;
 
     const previousState = organization.state ?? null;
     const { fiscalProfile, ...changes } = updateOrganizationDto;
@@ -121,12 +124,12 @@ export class OrganizationsService {
       }
       // The taxpayer kind selects the scheme, exactly as at registration: a US nine-digit value is
       // a valid EIN under one prefix rule and an SSN under another, and only the kind decides which.
-      const kind =
-        organization.taxpayerKind === TaxpayerKind.COMPANY
-          ? TaxpayerKind.COMPANY
-          : organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
-            ? TaxpayerKind.INDIVIDUAL
-            : undefined;
+      // A company with an identifier always states it (`CK_organizations_taxpayer_kind`); one that
+      // is given its first identifier here states it with it.
+      const kind = organization.taxpayerKind;
+      if (!kind) {
+        throw new BadRequestError('organizations.taxpayer_kind_required', { label: fiscalIdentifierLabel(country) });
+      }
       if (!validateTaxId(country, organization.taxId, kind)) {
         throw new BadRequestError('organizations.label_not_valid_name', {
           label: fiscalIdentifierLabel(country),
@@ -142,6 +145,10 @@ export class OrganizationsService {
 
     if (fiscalProfile !== undefined) {
       organization.fiscalProfile = this.checkedFiscalProfile(organization, fiscalProfile);
+    } else if (organization.taxpayerKind !== previousKind) {
+      // What it declared as the other kind is not necessarily open to this one: the SAT's 601 is a
+      // juridical person's regime, its 612 a natural person's.
+      organization.fiscalProfile = this.checkedFiscalProfile(organization, organization.fiscalProfile ?? {});
     } else if ((organization.state ?? null) !== previousState) {
       this.checkPlacesWithinDivision(organization);
     }
@@ -156,10 +163,7 @@ export class OrganizationsService {
    */
   private checkedFiscalProfile(organization: Organization, values: Record<string, unknown>): Record<string, string> {
     const country = organization.country;
-    const kind =
-      organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
-        ? organization.taxpayerKind
-        : undefined;
+    const kind = organization.taxpayerKind ?? undefined;
     const errors = validateFiscalFields(country, kind, values, { division: organization.state });
     if (errors.length > 0) {
       throw new BadRequestError('organizations.fiscal_profile_refused', {
@@ -178,10 +182,7 @@ export class OrganizationsService {
    */
   private checkPlacesWithinDivision(organization: Organization): void {
     const country = organization.country;
-    const kind =
-      organization.taxpayerKind === TaxpayerKind.COMPANY || organization.taxpayerKind === TaxpayerKind.INDIVIDUAL
-        ? organization.taxpayerKind
-        : undefined;
+    const kind = organization.taxpayerKind ?? undefined;
     const places = new Set(
       fiscalFieldsFor(country, kind)
         .filter((field) => field.options?.some((option) => option.division !== undefined))
@@ -379,7 +380,10 @@ export class OrganizationsService {
     if (!market) {
       throw new BadRequestError('organizations.country_country_not_available_yet', { country: createSubsidiaryDto.country });
     }
-    if (!validateTaxId(country, createSubsidiaryDto.taxId)) {
+    // Checked against the scheme of the kind it states, as at registration: against every scheme of
+    // the market at once, a US SSN passed as a company's EIN and the subsidiary held no kind at all.
+    const taxpayerKind = createSubsidiaryDto.taxpayerKind;
+    if (!validateTaxId(country, createSubsidiaryDto.taxId, taxpayerKind)) {
       throw new BadRequestError('organizations.label_not_valid_name', { label: fiscalIdentifierLabel(country), name: market.profile.name });
     }
 
@@ -422,6 +426,7 @@ export class OrganizationsService {
         {
           legalName: createSubsidiaryDto.legalName,
           taxId,
+          taxpayerKind,
           country,
           taxIdVerifiedAt: new Date(),
           // Its own market's zone, not its parent's: a Colombian subsidiary of a Dominican group

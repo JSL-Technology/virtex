@@ -102,6 +102,7 @@ async function main(): Promise<void> {
   const org = await organizations.create({
     legalName: `Sonda Facturación ${stamp}`,
     taxId: dominicanRnc(String(13100000 + (stamp % 800000))),
+    taxpayerKind: 'company',
     country: 'DO',
     address: 'Av. Winston Churchill 1099',
     city: 'Santo Domingo Este',
@@ -1142,6 +1143,7 @@ async function main(): Promise<void> {
     const coOrg = await organizations.create({
       legalName: `Sonda Facturación Colombia ${stamp}`,
       taxId: colombianNit(nitBase),
+      taxpayerKind: 'company',
       country: 'CO',
       address: 'Carrera 7 # 71-21',
       city: 'Bogotá',
@@ -1188,6 +1190,7 @@ async function main(): Promise<void> {
       // An EIN carries no check digit: an IRS-assigned prefix (12) and seven digits unique to the run,
       // so the probe can run again without colliding with the last one.
       taxId: `12-${String(stamp % 10_000_000).padStart(7, '0')}`,
+      taxpayerKind: 'company',
       country: 'US',
       address: '100 Main St',
       city: 'Austin',

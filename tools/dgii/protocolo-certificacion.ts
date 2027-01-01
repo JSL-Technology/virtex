@@ -208,7 +208,7 @@ async function run(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise
     if (!orgId) {
       const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
       const org = await organizations.create({
-        legalName: `Certificación e-CF ${rnc}`, taxId: rnc, country: 'DO',
+        legalName: `Certificación e-CF ${rnc}`, taxId: rnc, taxpayerKind: 'company', country: 'DO',
         address: 'Dirección del postulante', city: 'Santo Domingo', state: '01', phone: '8095550100', email: `certificacion${stamp}@example.invalid`,
       } as never);
       await grantProbeSubscription(app, org.id, plan?.id);

@@ -97,6 +97,17 @@
           </div>
 
           <div class="form-field">
+            <!-- Asked, never assumed: the server checks the identifier under this kind's scheme and
+                 the subsidiary's documents state it of their issuer (L-8b3a). -->
+            <label for="taxpayerKind">{{ 'settings.subsidiaries.taxpayer_kind' | translate }} *</label>
+            <select id="taxpayerKind" formControlName="taxpayerKind">
+              <option value="" disabled>{{ 'settings.subsidiaries.select_taxpayer_kind' | translate }}</option>
+              <option value="company">{{ 'settings.subsidiaries.taxpayer_kind_company' | translate }}</option>
+              <option value="individual">{{ 'settings.subsidiaries.taxpayer_kind_individual' | translate }}</option>
+            </select>
+          </div>
+
+          <div class="form-field">
             <label for="country">{{ 'settings.subsidiaries.country_column' | translate }} *</label>
             <!-- A list, not free text: the jurisdiction is looked up by ISO code, and a typed
                  «República Dominicana» matched nothing (QA A-16). -->

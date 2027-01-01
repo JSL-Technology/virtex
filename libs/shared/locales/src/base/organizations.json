@@ -99,6 +99,11 @@
     "en": "The {{label}} is required for {{name}}.",
     "pt": "O {{label}} é obrigatório para {{name}}."
   },
+  "organizations.taxpayer_kind_required": {
+    "es": "Indica si la empresa es una persona jurídica o una persona física: el {{label}} se comprueba según cuál sea.",
+    "en": "State whether the company is a juridical or a natural person: the {{label}} is checked according to which it is.",
+    "pt": "Informe se a empresa é pessoa jurídica ou física: o {{label}} é verificado conforme o caso."
+  },
   "organizations.mail_settings.no_email": {
     "es": "Tu usuario no tiene correo electrónico al que enviar la prueba.",
     "en": "Your user has no e-mail address to send the test to.",

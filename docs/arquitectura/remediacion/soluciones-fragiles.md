@@ -2905,3 +2905,153 @@ cfdi.builder.ts:267-271            (customer as unknown as { fiscalProfile? }).f
   - `market-numbering.integration` (CUIT): el cliente declara su clase;
   - `regime-adapters` (NIT): el cliente declara su clase, y el documento que se construye lleva el
     comprador que congeló `buyerSnapshotOf`, no un número suelto. `buyerIs` cambia las dos cosas.
+
+## F-42 · Una empresa con identificador fiscal no decía si era una persona jurídica o una persona física, y el emisor de la DIAN siempre era «jurídica» (L-8b3a)
+
+**Evidencia.** En `abf72f6e`:
+
+```
+organization.entity.ts:49            taxpayerKind: string | null;                 (sin CHECK en la tabla)
+pending-registration.entity.ts:68    taxpayerKind: string | null;                 (sin CHECK en la tabla)
+organizations.service.ts:382         if (!validateTaxId(country, createSubsidiaryDto.taxId))   (sin clase)
+organizations.service.ts:423-426     this.create({ legalName, taxId, country, taxIdVerifiedAt })  (sin clase)
+organizations.service.ts:125-129     taxpayerKind === COMPANY ? COMPANY : === INDIVIDUAL ? INDIVIDUAL : undefined
+organizations.service.ts:160, :182   la misma normalización, para el perfil fiscal
+dian.builder.ts:176                  this.party(AccountingSupplierParty, …, '1', …)   (todo emisor, «jurídica»)
+company-profile.page.ts:222          la clase se leía y nunca se mostraba ni se podía corregir
+tenant-onboarding.service.ts:210-235 organizationsService.create({ taxId, … })   y después
+                                     organization.taxpayerKind = …; manager.save(Organization, …)
+```
+
+- **La columna aceptaba cualquier cosa.** `organizations.taxpayer_kind` y
+  `pending_registrations.taxpayer_kind` no tenían CHECK. Podían quedar nulas al lado de un
+  identificador. Los lectores normalizaban, así que una palabra que no fuera `company` ni
+  `individual` contaba como «sin clase».
+- **La filial no tenía clase.** `createSubsidiary` comprobaba el identificador contra todos los
+  esquemas del mercado a la vez:
+  - un RFC de persona física pasaba como el de una persona moral;
+  - la filial se creaba sin clase.
+- **La DIAN declaraba a todo emisor persona jurídica.** El `AdditionalAccountID` del emisor era el
+  literal `'1'`. Una persona natural inscrita como obligada firmaba como persona jurídica.
+- **En la base.** `virtex_appv` tenía 12 empresas con identificador y sin clase. Las había creado
+  `verify:invoicing-lifecycle` con `organizations.create` sin clase: 4 de República Dominicana, 4 de
+  Colombia y 4 de Estados Unidos. La migración nueva las rechazó, nombrando cada una (más abajo).
+- **El cliente.** El perfil de la empresa leía la clase para filtrar los regímenes, pero no la
+  mostraba. El formulario de filial no la pedía.
+- **El alta en dos escrituras.** `completePendingRegistration` creaba la empresa con su
+  identificador y le escribía la clase, el perfil fiscal y la fecha de verificación en un segundo
+  `save`. Entre una escritura y otra, la fila tenía un número sin clase. Con la restricción nueva,
+  toda alta pagada con identificador fallaba en el primer INSERT
+  (`23514 CK_organizations_taxpayer_kind`). No lo vio ninguna prueba unitaria, porque
+  `organizationsService.create` está simulado. Lo vio `verify:books-language` ejecutado como
+  `virtex_app`, que completa un alta de verdad.
+
+**Corrección de raíz.**
+
+- **Base de datos.** Migración `IssuersStateTheirKind1790203790000`:
+  - `CK_organizations_taxpayer_kind` y `CK_pending_registrations_taxpayer_kind`:
+    - la clase es `company` o `individual`;
+    - una fila con identificador la declara.
+
+    Un alta en espera lleva la misma regla que la empresa que creará.
+  - Datos: una clase fuera de las dos, o un identificador sin clase, detiene la migración y nombra
+    cada fila con su país y su número. No se deduce nada: Colombia emite NIT a las dos clases.
+  - `down` retira las dos restricciones. No se reescribe ninguna fila.
+- **Entidades.** `Organization.taxpayerKind` y `PendingRegistration.taxpayerKind` son
+  `TaxpayerKindValue | null`, con su `@Check`. También están tipados así el contrato
+  `OrganizationFiscalIdentity`, la respuesta del perfil y el alta. Los lectores ya no normalizan.
+- **Filial.**
+  - `CreateSubsidiaryDto.taxpayerKind` es obligatoria (`validation.taxpayer_kind.state_company_or_individual`).
+  - El identificador se comprueba con el esquema de esa clase, y la filial se crea con ella.
+- **Perfil.** `UpdateOrganizationDto.taxpayerKind` es opcional:
+  - declararla o corregirla vuelve a comprobar el identificador con esa clase;
+  - el perfil fiscal se juzga de nuevo con la clase nueva. El 601 del SAT es de personas morales y
+    el 612 de personas físicas;
+  - un identificador sin clase se rechaza (`organizations.taxpayer_kind_required`).
+- **Alta.** La empresa nace con toda su identidad fiscal en la fila que la crea: identificador,
+  clase, perfil fiscal y fecha de verificación van en `organizationsService.create`, sin segundo
+  `save`.
+- **DIAN.** `issuerAccountType` escribe `1` para una persona jurídica y `2` para una persona
+  natural. Sin clase se rechaza (`einvoicing.issuer_kind_unknown`).
+- **Cliente.**
+  - El formulario de filial pide la clase y no la supone.
+  - El perfil de la empresa muestra la clase y deja corregirla. Al cambiarla, los regímenes ofrecidos
+    se recalculan y las respuestas viajan juntas.
+  - Mensajes `settings.subsidiaries.*` y `settings.company_profile.taxpayer_kind*` en es, en y pt.
+- **Fixtures y sondas.**
+  - `createTestOrganization` escribe `taxpayer_kind` cuando hay identificador o la suite la nombra.
+    Por defecto es `company`: el fixture es una empresa.
+  - `assignTestTaxId` la escribe con el identificador. El que sortea es el de una empresa.
+  - `invoicing-lifecycle` (tres empresas), `protocolo-certificacion`, `group-operations` (la filial
+    por la API) y la tabla de `registration-provisioning` declaran la clase.
+
+**Datos de desarrollo.** Para migrar `virtex_appv` se declaró `company` en las 12 empresas de
+`invoicing-lifecycle`, sondas creadas como sociedades (`Sonda Facturación …`, `Probe Invoicing US …`),
+y la migración se ejecutó de nuevo. `virtex_test` no tenía ninguna fila así.
+
+**Límite documentado.** Las sondas de verificación crean empresas y no las borran; `probe-cleanup`
+solo libera el identificador. En `virtex_appv` había 284 empresas y 192 cuentas `@example.test`
+después de varias ejecuciones. Se corrige aparte, en F-43.
+
+Esa limpieza, además, libera el identificador de **toda** empresa de sonda, también de una que sigue
+en marcha. Durante la verificación de este cambio, `verify:load` (QA-CARGA, creada a las
+19:42:19) dio 57 de 300 ventas numeradas. Una ejecución de diagnóstico de `verify:inflation-adjustment`
+sobre la misma base (QA-AJUSTE, 19:42:36) vació su `tax_id` a mitad de la carga. Desde entonces la
+caja no encontró el RNC (`pos.service.ts:658`) y dio tiques sin número. Ejecutado solo, pasa:
+300 de 300 y 300 de 300 entre cajas. F-43 debe retirar esta interferencia: cada sonda borra su
+empresa y no toca las demás.
+
+**Hallado al verificar: `verify:inflation-adjustment` dependía del reloj.** En `abf72f6e`,
+`tools/verify/inflation-adjustment.ts:77-206` fijaba el año en el código: índices `2026-01`,
+`2026-02` y `2026-10`, asientos del `2026-01-10` al `2026-02-15`, reexpresión `period: '2026-10'`,
+reverso `2026-10-31`. Además, «un mes que no ha empezado» era `2999-01`. El 1 de enero de 2027 la
+empresa de la sonda se creó ese día, con el plan de cuentas desde el 2027-01-01 (L-9e). Los tres
+asientos se rechazaron con `financial_reporting.account_code_not_valid_until_effective`
+(`{code:"1110", effectiveFrom:"2027-01-01"}`), como `422,422,422`. No lo causa este cambio: lo
+expuso el paso de año. La corrección sigue el patrón de `verify:fixed-assets`:
+
+- el año de la prueba es el anterior del calendario de la empresa (`organizationToday`), en el que
+  todos los meses, octubre incluido, ya empezaron;
+- su ejercicio existe (`ensureFiscalYearWithPeriods`);
+- las cuentas a las que asienta (caja, capital, equipo y ventas) declaran por la API que empiezan el
+  1 de enero de ese año (`PATCH /chart-of-accounts/:id` con `effectiveFrom`), como una empresa que
+  trae su historia;
+- el mes que aún no ha empezado es el siguiente al de hoy, no una fecha lejana escrita a mano.
+
+Como `virtex_app` pasa entera (27 de 27) el 1 de enero de 2027, con la reexpresión de `2026-10`.
+
+**Pruebas.**
+
+- `issuers-state-their-kind.migration.spec` (5/5), sobre una base propia:
+  - antes, un identificador sin clase y una clase inventada se aceptan;
+  - se detiene ante una empresa con identificador y sin clase, la nombra
+    (`organizations <id> (DO 131246753, no kind)`) y no crea ninguna restricción;
+  - se detiene ante un alta en espera con la clase `moral`, y la nombra;
+  - después:
+    - `23514` al dar un identificador sin clase, con la clase `moral`, o al borrar la clase de una
+      empresa con identificador;
+    - con `individual`, se acepta;
+    - una empresa y un alta sin identificador no necesitan clase;
+  - `down` y `up` de nuevo.
+- `fiscal-profile-update.spec`, nuevo bloque «the kind of person»:
+  - un identificador sin clase se rechaza, y con la clase se guarda;
+  - un RFC de 12 caracteres declarado de persona física se rechaza;
+  - corregir la clase a persona física con un régimen 601 se rechaza, y con el 612 se guarda.
+- `subsidiary-create.spec` (2/2):
+  - la petición exige la clase;
+  - un RFC de persona física declarado de persona moral se rechaza, y como persona física pasa la
+    comprobación del identificador.
+- `tenant-onboarding.service.spec` (28/28): el alta crea la empresa con el identificador, la clase,
+  el perfil fiscal y la fecha de verificación en la misma llamada, y no guarda la empresa otra vez.
+  Con el código anterior, la prueba falla.
+- `dian.spec` (23/23): el emisor persona jurídica va `1`, el persona natural `2`, y sin clase se
+  rechaza.
+- `company-profile.spec` (cliente, 6/6):
+  - se muestra la clase registrada;
+  - la corrección viaja con el perfil fiscal;
+  - sin clase no se guarda.
+
+  Los dobles se limpian entre pruebas. Antes, las llamadas de una prueba contaban en la siguiente.
+- `subsidiaries.page.spec` (cliente, nuevo, 2/2):
+  - sin clase no se crea la filial;
+  - con clase, viaja junto al identificador.

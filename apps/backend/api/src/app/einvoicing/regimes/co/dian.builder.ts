@@ -167,13 +167,13 @@ export class DianBuilder {
     // a guess (L-8b2): the code the catalogue gives the buyer's document — a Dominican RNC is a
     // foreign NIT (`50`), not a Colombian one with its last digit split off — and the kind the
     // buyer stated. The issuer's type is the code of the market's fiscal identifier, the NIT an
-    // obligado registers with.
+    // obligado registers with, and its kind the one the company states with it.
     const { country } = organization;
     this.party(
       root.ele('cac:AccountingSupplierParty'),
       organization.legalName,
       organization.taxId,
-      '1',
+      this.issuerAccountType(organization),
       issuerRegimeDocumentCode('dian', country),
     );
 
@@ -292,6 +292,19 @@ export class DianBuilder {
     if (buyer.kind === TaxpayerKind.COMPANY) return '1';
     if (buyer.kind === TaxpayerKind.INDIVIDUAL) return '2';
     throw new BadRequestError('einvoicing.buyer_kind_unknown', { buyer: buyer.name });
+  }
+
+  /**
+   * `1` persona jurídica, `2` persona natural — the kind the issuing company states with its NIT.
+   *
+   * It was `1` for every issuer: a natural person registered as an obligado signed as a juridical
+   * one. A company with an identifier always states its kind (`CK_organizations_taxpayer_kind`,
+   * L-8b3a); one without an identifier cannot reach this builder.
+   */
+  private issuerAccountType(organization: Organization): '1' | '2' {
+    if (organization.taxpayerKind === TaxpayerKind.COMPANY) return '1';
+    if (organization.taxpayerKind === TaxpayerKind.INDIVIDUAL) return '2';
+    throw new BadRequestError('einvoicing.issuer_kind_unknown', { issuer: organization.legalName });
   }
 
   /** The NIT's verification digit, which Colombia writes as its own attribute. */

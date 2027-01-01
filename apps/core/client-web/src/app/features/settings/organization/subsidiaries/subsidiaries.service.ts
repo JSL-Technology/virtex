@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { TaxpayerKind } from '../../../../core/services/country.service';
 import { environment } from '../../../../../environments/environment';
 
 export interface Subsidiary {
@@ -26,6 +27,8 @@ export interface Subsidiary {
 export interface CreateSubsidiaryDto {
   legalName: string;
   taxId: string;
+  /** Whether the subsidiary is a juridical or a natural person; required by the server. */
+  taxpayerKind: TaxpayerKind;
   country: string;
   ownership: number;
 }
