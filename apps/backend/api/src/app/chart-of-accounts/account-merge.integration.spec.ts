@@ -2,7 +2,6 @@ import { Job } from 'bullmq';
 import { AccountJobsProcessor } from './account-jobs.processor';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import { LedgerPostingRequest } from '../contracts/ledger-posting/ledger-posting.contract';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
 import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
@@ -13,6 +12,7 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Merging an account never rewrites a posted line (FIN-COA-02).
@@ -120,7 +120,7 @@ describeWithDb('merging an account leaves posted history alone', () => {
       { sendToUser: jest.fn(async () => undefined) } as never,
       // The real trail: the merge's row is part of what this suite proves (in the company's trail,
       // in the merge's transaction).
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       new JournalQueryService(db.uow),
       ledger as never,
     );

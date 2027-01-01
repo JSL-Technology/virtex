@@ -18,8 +18,9 @@ import { JournalEntriesService } from './journal-entries.service';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { numberSeriesFor } from '../shared/number-series/number-series.testing';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
+import { auditTrailFor } from '../audit/audit.testing';
+
+
 
 /**
  * When the period of an entry is checked (R-15). Composing it and posting it in one go checks it once,
@@ -64,7 +65,7 @@ describeWithDb('the period of an entry, against the real schema', () => {
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       // The real audit trail: what a posting records is written in its own transaction, under RLS.
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
   });

@@ -2,7 +2,7 @@ import { EntityManager } from 'typeorm';
 import { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 import { NumberSeries } from './entities/number-series.entity';
 import { NumberSeriesService } from './number-series.service';
-import { OrganizationCalendarClock } from '../../organizations/organization-clock';
+import { organizationClockForTests } from '../../common/database/testing/organization-clock';
 
 /**
  * The real numbering service over a test database — for the integration suites that build their
@@ -10,5 +10,5 @@ import { OrganizationCalendarClock } from '../../organizations/organization-cloc
  * stub would hide exactly the gaps and duplicates they exist to catch.
  */
 export function numberSeriesFor(source: TenantUnitOfWork | EntityManager): NumberSeriesService {
-  return new NumberSeriesService(source.getRepository(NumberSeries), new OrganizationCalendarClock());
+  return new NumberSeriesService(source.getRepository(NumberSeries), organizationClockForTests());
 }

@@ -22,9 +22,7 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import {
   AccountBalancesService,
   FX_REVALUATION_REASON,
@@ -38,6 +36,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The statement of cash flows, against the presentation rules it has to satisfy.
@@ -90,7 +89,7 @@ describeWithDb('the statement of cash flows', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
   });

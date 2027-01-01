@@ -8,7 +8,7 @@ import { AuditTrailService } from './audit.service';
 import { AuditQueryDto } from './dto/audit-query.dto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationClockForTests } from '../common/database/testing/organization-clock';
 import { runInTenantContext } from '../shared/tenancy/tenant-context';
 import { SecurityPolicyService } from '../auth/security-policy/security-policy.service';
 import { setCompanySettings } from '../common/database/testing/company-settings';
@@ -19,6 +19,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from './audit.testing';
 
 /**
  * The ledger account a bank account and a default account point at, written by table: the trail is
@@ -234,7 +235,7 @@ describeWithDb('the financial audit trail', () => {
    */
   it('filters the trail by action, entity and date, and names the actor', () =>
     db.asTenant(organizationId, async () => {
-      const service = new AuditTrailService(db.uow.getRepository(AuditLog));
+      const service = auditTrailFor(db.uow);
       const repo = db.uow.getRepository(AuditLog);
       const entityId = '9c000000-0000-4000-8000-000000000001';
       await repo.save([
@@ -249,7 +250,7 @@ describeWithDb('the financial audit trail', () => {
 
       // Today on the company's calendar, as the screen asks it: the server's UTC day is a different
       // one every evening from 20:00 in Santo Domingo (F-45).
-      const today = await organizationToday(db.uow.manager, organizationId);
+      const today = await organizationClockForTests().today(db.uow.manager, organizationId);
       expect((await service.find(organizationId, { from: today, to: today })).total).toBe(3);
       expect((await service.find(organizationId, { to: '2000-01-01' })).total).toBe(0);
 
@@ -264,8 +265,8 @@ describeWithDb('the financial audit trail', () => {
    */
   it('reads a day of the trail on the company’s calendar, not in UTC', () =>
     db.asTenant(organizationId, async () => {
-      const service = new AuditTrailService(db.uow.getRepository(AuditLog));
-      expect(await organizationTimeZoneOf(db.uow.manager, organizationId)).toBe('America/Santo_Domingo');
+      const service = auditTrailFor(db.uow);
+      expect(await organizationClockForTests().timeZone(db.uow.manager, organizationId)).toBe('America/Santo_Domingo');
       const entityId = '9c000000-0000-4000-8000-0000000000f5';
       const at = async (instant: string, entity: string) =>
         db.admin.query(

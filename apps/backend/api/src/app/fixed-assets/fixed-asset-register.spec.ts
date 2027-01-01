@@ -27,9 +27,7 @@ import { AccountingPeriod, PeriodStatus } from '../accounting/entities/accountin
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { AccountCategory, AccountNature, AccountType } from '../chart-of-accounts/enums/account-enums';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import {
@@ -41,6 +39,7 @@ import {
 } from '../common/database/testing/integration-db';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { atInstant } from '../common/testing/clock';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The fixed-asset register against a real database and the real ledger: registering, the monthly
@@ -63,7 +62,7 @@ describeWithDb('fixed-asset register', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'fixed-asset register');
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     balances = new AccountBalancesService(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),

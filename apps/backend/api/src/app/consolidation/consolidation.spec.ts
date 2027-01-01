@@ -20,9 +20,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { FinancialReportingService } from '../financial-reporting/financial-reporting.service';
 import { ExchangeRate, ExchangeRateType } from '../currencies/entities/exchange-rate.entity';
@@ -44,6 +42,7 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { assignTestTaxId } from '../common/database/testing/test-taxpayer';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Consolidated statements: NIIF 10 and NIC 21.
@@ -83,7 +82,7 @@ describeWithDb('group consolidation', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     const balances = new AccountBalancesService(db.uow);
     const reporting = new FinancialReportingService(
       db.uow,

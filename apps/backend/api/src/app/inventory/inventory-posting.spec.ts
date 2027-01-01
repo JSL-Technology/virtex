@@ -25,9 +25,7 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
@@ -48,6 +46,7 @@ import {
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { previousDay } from '../common/dates';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Stock is an asset, and this is what makes the books say so.
@@ -98,7 +97,7 @@ describeWithDb('inventory posting', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
 
@@ -566,7 +565,7 @@ describeWithDb('inventory posting', () => {
             new EventEmitter2(),
             { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
             new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-            new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+            new ChangeAuditAdapter(auditTrailFor(db.uow)),
             testExchangeRateResolver(db.uow),
           ),
           ),

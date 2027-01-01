@@ -1,8 +1,9 @@
 import { DataSource } from 'typeorm';
-import { AuditLog } from './entities/audit-log.entity';
-import { AuditTrailService } from './audit.service';
+
+
 import { ChangeAuditAdapter } from './access-audit.adapter';
 import { APPLICATION_ROLE, describeWithDb, openTestDataSource } from '../common/database/testing/integration-db';
+import { auditTrailFor } from './audit.testing';
 
 /**
  * The trail of a write that bypasses the audit subscriber — an upsert, a delete by criteria, an
@@ -27,7 +28,7 @@ describeWithDb('ChangeAuditAdapter.recordChangesWithin', () => {
   beforeAll(async () => {
     admin = await openTestDataSource();
     ds = await openTestDataSource({ asRole: APPLICATION_ROLE });
-    adapter = new ChangeAuditAdapter(new AuditTrailService(ds.getRepository(AuditLog)));
+    adapter = new ChangeAuditAdapter(auditTrailFor(ds));
   });
 
   afterAll(async () => {

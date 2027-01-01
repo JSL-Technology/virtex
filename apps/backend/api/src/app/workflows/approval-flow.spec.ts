@@ -11,9 +11,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryApprovalHandler } from '../journal-entries/journal-entry-approval.handler';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { ExchangeRateResolver } from '../currencies/exchange-rate-resolver.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
@@ -33,6 +31,7 @@ import { WorkflowDefinition, WorkflowDefinitionStatus } from '../workflow-engine
 import { WorkflowInstance, WorkflowInstanceStatus } from '../workflow-engine/entities/workflow-instance.entity';
 import { WorkflowTask, WorkflowTaskStatus } from '../workflow-engine/entities/workflow-task.entity';
 import { WorkflowTransition } from '../workflow-engine/entities/workflow-transition.entity';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The approval chain, end to end, against a real database.
@@ -181,7 +180,7 @@ describeWithDb('approval flow', () => {
       }),
     );
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     registry = new ApprovalHandlerRegistry();
     engine = new WorkflowEngineService(db.uow, new WorkflowActionRegistry(), notifier as never);
     definitions = new WorkflowDefinitionsService(

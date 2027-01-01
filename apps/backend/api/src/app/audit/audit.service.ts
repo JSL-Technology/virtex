@@ -3,7 +3,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { AuditLog, ActionType } from './entities/audit-log.entity';
 import { InjectTenantRepository, storeFor } from '../shared/tenancy/tenant-unit-of-work';
 import { currentApiKeyId } from '../shared/tenancy/tenant-context';
-import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.contract';
+import { OrganizationClock } from '../contracts/organization-clock/organization-clock.contract';
 import { endOfCompanyDateSql, startOfCompanyDateSql } from '../shared/database/company-calendar-sql';
 import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
@@ -123,6 +123,9 @@ export class AuditTrailService {
   constructor(
     @InjectTenantRepository(AuditLog)
     private readonly auditLogRepository: Repository<AuditLog>,
+    // The company's zone, for the filter by day, through the platform's contract: the platform
+    // does not read Identity's organizations itself.
+    private readonly clock: OrganizationClock,
   ) {}
 
   /**
@@ -295,7 +298,7 @@ export class AuditTrailService {
     // Days of the company's calendar, the whole of each (F-45): the trail's «when» is read where the
     // company is, not in the database session's UTC.
     if (filters.from || filters.to) {
-      query.setParameter('timeZone', await organizationTimeZoneOf(this.auditLogRepository.manager, organizationId));
+      query.setParameter('timeZone', await this.clock.timeZone(this.auditLogRepository.manager, organizationId));
     }
     if (filters.from) query.andWhere(`log.timestamp >= ${startOfCompanyDateSql(':from', ':timeZone')}`, { from: filters.from });
     if (filters.to) query.andWhere(`log.timestamp < ${endOfCompanyDateSql(':to', ':timeZone')}`, { to: filters.to });

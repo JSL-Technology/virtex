@@ -22,9 +22,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { AdjustmentsService } from '../journal-entries/adjustments.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { ProposedAdjustment, AdjustmentStatus } from './entities/proposed-adjustment.entity';
 import { User } from '../users/entities/user.entity/user.entity';
 import { AuditAdjustmentsService } from './audit-adjustments.service';
@@ -40,6 +38,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The proposal an external auditor makes, from raising it to the entry it becomes.
@@ -84,7 +83,7 @@ describeWithDb('proposing an audit adjustment', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
 

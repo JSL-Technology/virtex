@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { UnauthorizedException } from '@nestjs/common';
-import { AuditTrailService } from '../../audit/audit.service';
 import { ChangeAuditAdapter } from '../../audit/access-audit.adapter';
-import { AuditLog } from '../../audit/entities/audit-log.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -15,6 +13,7 @@ import { AuthenticatedUser } from '../../security/principal';
 import { PrincipalResolverPort } from '../../shared/tenancy/ports/active-tenant.ports';
 import { ApiKeyExpiryNotifier } from './api-key-expiry.notifier';
 import { ApiKeysService, MAX_ACTIVE_API_KEYS } from './api-keys.service';
+import { auditTrailFor } from '../../audit/audit.testing';
 
 const DAY_MS = 86_400_000;
 
@@ -42,7 +41,7 @@ describeWithDb('API keys', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'Claves');
     otherOrganizationId = await createTestOrganization(db.admin, 'Claves ajenas');
-    service = new ApiKeysService(db.uow, identity, new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))));
+    service = new ApiKeysService(db.uow, identity, new ChangeAuditAdapter(auditTrailFor(db.uow)));
   });
 
   afterAll(async () => {

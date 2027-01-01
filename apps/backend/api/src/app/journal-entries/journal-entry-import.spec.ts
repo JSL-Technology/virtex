@@ -22,9 +22,7 @@ import {
   JournalEntryImportBatch,
 } from './entities/journal-entry-import-batch.entity';
 import { FileParserService } from './parsers/file-parser.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { PreviewImportRequestDto } from './dto/journal-entry-import.dto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { inspectedFile } from '../common/uploads/testing/inspected-file';
@@ -35,6 +33,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Importing a journal from a file.
@@ -150,7 +149,7 @@ describeWithDb('journal entry import', () => {
       },
     ]);
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     const entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),
       db.uow.getRepository(JournalEntryAttachment),

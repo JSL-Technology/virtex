@@ -8,8 +8,8 @@ import { VendorDebitNote } from './accounts-payable/entities/vendor-debit-note.e
 import { PurchaseFiscalRecordsProvider } from './accounts-payable/purchase-fiscal-records.provider';
 import { SelfIssuedBillsService } from './accounts-payable/self-issued-bills.service';
 import { ChangeAuditAdapter } from './audit/access-audit.adapter';
-import { AuditTrailService } from './audit/audit.service';
-import { AuditLog } from './audit/entities/audit-log.entity';
+
+
 import { AccountBalancesService } from './chart-of-accounts/account-balances.service';
 import {
   AppRoleHarness,
@@ -47,6 +47,7 @@ import { accountDeterminationFor, ledgerPostingFor } from './journal-entries/con
 import { numberSeriesFor } from './shared/number-series/number-series.testing';
 import { paymentTermsFor } from './payment-terms/contracts/payment-terms.testing';
 import { taxCalculationFor } from './taxes/contracts/tax-calculation.testing';
+import { auditTrailFor } from './audit/audit.testing';
 
 /**
  * QA-01 / R-02: the documents a company issues ITSELF for a purchase — E41, E43, E47 — from the bill
@@ -164,7 +165,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       new EventEmitter2(),
       { enforceLimit: async () => undefined } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
     payables = new AccountsPayableService(

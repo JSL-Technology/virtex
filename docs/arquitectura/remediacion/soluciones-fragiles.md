@@ -3358,7 +3358,7 @@ web  treasury.page.ts:57, aging.page.ts:59, accounts-payable/form/form.page.ts:6
     fiscal, la nómina, los presupuestos, el informe gerencial, la tesorería, la antigüedad de saldos
     y la factura de proveedor.
   - La aritmética de días y meses sobre texto ISO vive en un solo módulo,
-    `libs/shared/types/calendar/iso-calendar` (`addDaysToIsoDate`, `addMonthsToIsoMonth`,
+    `libs/shared/types/src/lib/calendar/iso-calendar.ts` (`addDaysToIsoDate`, `addMonthsToIsoMonth`,
     `previousIsoMonth`). Cuenta en UTC, así que un cambio de hora a medianoche no mueve el día. La
     copia que tenía `payment-schedule` se retiró.
 - **Verificador.** `verify:server-calendar` ahora:
@@ -3409,3 +3409,25 @@ completa (621 suites) falló en 19 pruebas de `pos.service.spec`, todas con `Unk
 Con el código anterior pasaban porque `Intl` leía el huso ausente como el del runtime. Ahora
 `TillOrganization.timezone` es obligatorio, así que una empresa simulada sin huso no compila, y la
 anulación devuelve la empresa con su huso: 46/46.
+
+**Hallado al verificar: la bitácora leía el huso importando Identidad.** `verify:boundaries` falló
+con cuatro pares peores que la línea base:
+
+- `audit.service.ts` (plataforma) importaba `organizationTimeZoneOf` de `organizations/contracts`
+  (identidad). Era una dependencia prohibida, y con ella aparecía el ciclo identidad ↔ plataforma.
+- Dos specs de plataforma hacían lo mismo: `financial-audit.spec` y `number-series.service.spec`.
+- `auto-reversal.service.spec` importaba la entidad `Organization` solo para distinguir la llamada.
+
+Corrección: se usa el contrato de plataforma que ya existía para la numeración.
+
+- `OrganizationClock` ofrece ahora `timeZone()` además de `today()`, e Identidad lo implementa
+  (`OrganizationCalendarClock`).
+- `AuditTrailService` recibe el reloj por inyección.
+- Las 31 suites que construían la bitácora a mano la piden a `auditTrailFor` (`audit.testing.ts`).
+- El reloj real para pruebas vive junto al arnés, en `common/database/testing/organization-clock.ts`,
+  y `numberSeriesFor` también lo toma de ahí. Así la plataforma lo alcanza a través de la
+  plataforma.
+- `tsconfig.app.json` excluye `*.testing.ts`, como ya excluía `testing/`: no se despliegan y la
+  compilación de la API no los necesita.
+
+`verify:boundaries` queda sin regresiones.

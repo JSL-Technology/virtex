@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AuditTrailService } from '../../audit/audit.service';
 import { ChangeAuditAdapter } from '../../audit/access-audit.adapter';
-import { AuditLog } from '../../audit/entities/audit-log.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -20,6 +18,7 @@ import { MAX_WEBHOOK_ENDPOINTS, WebhookEndpointsService } from './webhook-endpoi
 import { MAX_ATTEMPTS } from './webhook-schedule';
 import { signedHeaders } from './webhook-signature';
 import { WebhookTransport } from './webhook-transport';
+import { auditTrailFor } from '../../audit/audit.testing';
 
 type Sent = { url: string; headers: Record<string, string>; body: string };
 
@@ -53,7 +52,7 @@ describeWithDb('Webhooks', () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'Webhooks');
     otherOrganizationId = await createTestOrganization(db.admin, 'Webhooks ajenos');
-    endpoints = new WebhookEndpointsService(db.uow, new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))));
+    endpoints = new WebhookEndpointsService(db.uow, new ChangeAuditAdapter(auditTrailFor(db.uow)));
     deliveries = new WebhookDeliveriesService(db.uow);
     const transport = {
       post: async (url: string, headers: Record<string, string>, body: string) => {

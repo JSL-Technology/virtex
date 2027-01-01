@@ -9,6 +9,7 @@ import {
   dropTestOrganization,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from './audit.testing';
 
 /**
  * Who reads and who writes the audit trail (AUDIT-008, `AuditLogsRowSecurity1790200200000`).
@@ -42,7 +43,7 @@ describeWithDb('the audit trail under row-level security', () => {
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
-    trail = new AuditTrailService(db.uow.getRepository(AuditLog));
+    trail = auditTrailFor(db.uow);
     companyA = await createTestOrganization(db.admin, 'Rastro A');
     companyB = await createTestOrganization(db.admin, 'Rastro B');
   });

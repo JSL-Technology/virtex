@@ -20,9 +20,7 @@ import { JournalEntriesService } from '../journal-entries/journal-entries.servic
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
 import { CreateJournalEntryDto } from '../journal-entries/dto/create-journal-entry.dto';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { LedgersService } from './ledgers.service';
 import { JournalReportDto } from '../journal-entries/dto/journal-report.dto';
@@ -33,6 +31,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The libro mayor and the libro diario.
@@ -64,7 +63,7 @@ describeWithDb('general ledger and daybook', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     const balances = new AccountBalancesService(db.uow);
 
     entries = new JournalEntriesService(

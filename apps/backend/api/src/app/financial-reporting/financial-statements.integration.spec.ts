@@ -30,8 +30,9 @@ import {
   type ReportAccountLine,
 } from './financial-reporting.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditTrailService } from '../audit/audit.service';
-import { AuditLog } from '../audit/entities/audit-log.entity';
+import { auditTrailFor } from '../audit/audit.testing';
+
+
 
 /**
  * The balance sheet and the income statement against a set of books worked out by hand (R-12).
@@ -229,7 +230,7 @@ describeWithDb('the balance sheet and the income statement, against books added 
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
       // The real audit trail: what a posting records is written in its own transaction, under RLS.
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
 

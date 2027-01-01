@@ -1,7 +1,6 @@
 import { AutoReversalService } from './auto-reversal.service';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { AccountingPeriod } from '../accounting/entities/accounting-period.entity';
-import { Organization } from '../organizations/entities/organization.entity';
 
 /**
  * F-45. The job took the month from the UTC calendar: at 04:00 UTC on the 1st, a company in Mexico
@@ -20,8 +19,10 @@ describe('AutoReversalService', () => {
       runKeys: string[];
     } = { runKeys: [] };
     const manager = {
-      findOne: jest.fn(async (entity: unknown) =>
-        entity === Organization ? { id: 'org-1', timezone } : null,
+      // The company, read by id: the one row this job reads through the manager.
+      findOne: jest.fn(
+        async (_entity: unknown, { where }: { where: { id: string } }) =>
+          where.id === 'org-1' ? { id: 'org-1', timezone } : null,
       ),
     };
     const periods = {

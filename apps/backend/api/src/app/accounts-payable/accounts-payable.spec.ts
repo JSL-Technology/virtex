@@ -25,9 +25,7 @@ import { JournalEntry } from '../journal-entries/entities/journal-entry.entity';
 import { JournalEntryAttachment } from '../journal-entries/entities/journal-entry-attachment.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { testExchangeRateResolver } from '../currencies/exchange-rate-resolver.testing';
 import { AccountsPayableService } from './accounts-payable.service';
@@ -54,6 +52,7 @@ import {
 } from '../common/database/testing/integration-db';
 import { selfIssuedBills } from './testing/self-issued-bills';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Supplier invoices, from recording to settlement.
@@ -111,7 +110,7 @@ describeWithDb('accounts payable', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     // A recording stub rather than a no-op: the direction of the stock movement is the defect
     // under test. Approving a purchase never increased stock and annulling one increased it, so
     // every annulment added goods that had never arrived.

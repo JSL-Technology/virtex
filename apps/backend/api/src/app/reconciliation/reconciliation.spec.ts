@@ -23,9 +23,7 @@ import { JournalEntryAttachment } from '../journal-entries/entities/journal-entr
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { JournalEntriesService } from '../journal-entries/journal-entries.service';
 import { JournalEntryNumberingService } from '../journal-entries/journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { BankAccount, BankAccountType } from '../treasury/entities/bank-account.entity';
 import { ReconciliationService } from './reconciliation.service';
@@ -42,6 +40,7 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { stateTestBooksCurrency } from '../organizations/contracts/organization-settings.testing';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * Bank reconciliation.
@@ -70,7 +69,7 @@ describeWithDb('bank reconciliation', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
 
-    const audit = new AuditTrailService(db.uow.getRepository(AuditLog));
+    const audit = auditTrailFor(db.uow);
     const balances = new AccountBalancesService(db.uow);
     entries = new JournalEntriesService(
       db.uow.getRepository(JournalEntry),

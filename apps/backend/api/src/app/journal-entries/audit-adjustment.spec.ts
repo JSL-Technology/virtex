@@ -22,9 +22,7 @@ import { JournalEntryAttachment } from './entities/journal-entry-attachment.enti
 import { JournalEntriesService } from './journal-entries.service';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AdjustmentsService } from './adjustments.service';
-import { AuditTrailService } from '../audit/audit.service';
 import { ChangeAuditAdapter } from '../audit/access-audit.adapter';
-import { AuditLog } from '../audit/entities/audit-log.entity';
 import { AccountBalancesService } from '../chart-of-accounts/account-balances.service';
 import { CreateAuditAdjustmentDto } from './dto/audit-adjustment.dto';
 import { toIsoDate } from '../common/dates';
@@ -35,6 +33,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
+import { auditTrailFor } from '../audit/audit.testing';
 
 /**
  * The correction an external audit makes to a year that has already been closed.
@@ -77,7 +76,7 @@ describeWithDb('audit adjustments to a closed year', () => {
       new EventEmitter2(),
       { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
       new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-      new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+      new ChangeAuditAdapter(auditTrailFor(db.uow)),
       testExchangeRateResolver(db.uow),
     );
     adjustments = new AdjustmentsService(entries, db.uow);
@@ -293,7 +292,7 @@ describeWithDb('audit adjustments to a closed year', () => {
         new EventEmitter2(),
         { enforceLimit: jest.fn().mockResolvedValue(undefined) } as never,
         new JournalEntryNumberingService(numberSeriesFor(db.uow)),
-        new ChangeAuditAdapter(new AuditTrailService(db.uow.getRepository(AuditLog))),
+        new ChangeAuditAdapter(auditTrailFor(db.uow)),
         testExchangeRateResolver(db.uow),
       );
 
