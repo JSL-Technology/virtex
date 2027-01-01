@@ -7,7 +7,7 @@ import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { SaasService } from '../saas/saas.service';
 import { SaasResource } from '../saas/enums/saas-resource.enum';
-import { ForbiddenError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
+import { BadRequestError, ForbiddenError, NotFoundError, UnprocessableEntityError } from '../i18n/localized.exception';
 import { assertPartyTaxRegime } from '../localization/contracts/party-tax-regime.contract';
 import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
 import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
@@ -19,7 +19,15 @@ import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { assertNoDependents, countDependents, DependentCount, DependentReference } from '../common/database/dependents';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
-import { partyKind, taxpayerKindImpliedBy, type DocumentAppliesTo, type TaxpayerKindValue } from '../markets';
+import {
+  fiscalAuthorityOf,
+  normalizeBuyerFiscalFields,
+  partyKind,
+  taxpayerKindImpliedBy,
+  validateBuyerFiscalFields,
+  type DocumentAppliesTo,
+  type TaxpayerKindValue,
+} from '../markets';
 
 /**
  * Everything that names a customer and must outlive a change of mind about the customer record.
@@ -76,8 +84,32 @@ export class CustomersService {
    * runs on every row before committing any (QA A-10). Throws the same refusal `create` would.
    */
   async assertImportable(dto: CreateCustomerDto, organizationId: string): Promise<void> {
-    await this.resolveIdentityDocument(dto, organizationId);
+    const identity = await this.resolveIdentityDocument(dto, organizationId);
     await this.assertTaxRegime(dto.taxRegime, organizationId);
+    await this.checkedFiscalProfile(dto.fiscalProfile ?? {}, identity.taxpayerKind, organizationId);
+  }
+
+  /**
+   * What the customer answers of the fiscal data its company's authority has the company state about
+   * a buyer (`MarketIdentity.buyerFiscalFields`, L-8b3b), checked against the company's market with
+   * the kind of person the customer is, and kept as the market asks it. Every field is judged, the
+   * required ones included: this is the whole answer, as a document will state it. Refused naming
+   * each field the authority would not accept.
+   */
+  private async checkedFiscalProfile(
+    values: Record<string, unknown>,
+    kind: TaxpayerKindValue | null | undefined,
+    organizationId: string,
+  ): Promise<Record<string, string>> {
+    const country = await this.tenantCountry.resolve(organizationId);
+    const errors = validateBuyerFiscalFields(country, kind, values);
+    if (errors.length > 0) {
+      throw new BadRequestError('customers.fiscal_profile_refused', {
+        authority: fiscalAuthorityOf(country),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    return normalizeBuyerFiscalFields(country, kind, values);
   }
 
   private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
@@ -206,6 +238,7 @@ export class CustomersService {
     // or consumed the plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
     await this.assertTaxRegime(createCustomerDto.taxRegime, organizationId);
+    const fiscalProfile = await this.checkedFiscalProfile(createCustomerDto.fiscalProfile ?? {}, identity.taxpayerKind, organizationId);
 
     const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
@@ -220,6 +253,7 @@ export class CustomersService {
       const customer = manager.create(Customer, {
         ...createCustomerDto,
         ...identity,
+        fiscalProfile,
         organizationId,
       });
       const saved = await manager.save(customer);
@@ -349,7 +383,10 @@ export class CustomersService {
       taxpayerKind: customer.taxpayerKind ?? null,
       taxpayerType: customer.taxpayerType ?? null,
     };
-    const updatedCustomer = this.customerRepository.merge(customer, updateCustomerDto);
+    // The answers are replaced whole, never merged key by key: what the form sends is the answer.
+    const { fiscalProfile: statedProfile, ...changes } = updateCustomerDto;
+    const recordedProfile = { ...(customer.fiscalProfile ?? {}) };
+    const updatedCustomer = this.customerRepository.merge(customer, changes);
     if (identityTouched) {
       // `null` in the update clears a classification; left out, the recorded one still applies.
       const taxpayerType =
@@ -370,6 +407,15 @@ export class CustomersService {
           // A document issued to both keeps the kind the customer stated for it unless this says another.
           recorded.taxpayerKind,
         ),
+      );
+    }
+    // Stated, the answers are judged whole. Left out, they are judged again when the kind of person
+    // changes: an answer open to one kind is not necessarily open to the other.
+    if (statedProfile !== undefined || (updatedCustomer.taxpayerKind ?? null) !== recorded.taxpayerKind) {
+      updatedCustomer.fiscalProfile = await this.checkedFiscalProfile(
+        statedProfile ?? recordedProfile,
+        updatedCustomer.taxpayerKind,
+        organizationId,
       );
     }
     return this.db.transaction(async (manager) => {

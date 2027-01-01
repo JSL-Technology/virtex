@@ -1287,7 +1287,7 @@
   "info": {
     "title": "Virtex public API",
     "description": "Create and read customers, products and invoices of a Virtex company from another program.\n\n**Authentication.** Send an API key as `Authorization: Bearer vtxk_…`. A key belongs to one company, carries the permissions it was given and never more than the person who issued it has. Each operation states the one it needs in `x-required-scopes`.\n\n**Repeating safely.** Every `POST` takes an `Idempotency-Key`: repeat it with the same value and body, and it is carried out once.\n\n**Lists** are read with `limit` and `cursor`: ask again with the `nextCursor` you got until it is null.\n\n**Errors** are `application/problem+json` (RFC 9457). Decide on `code`; `detail` is for people.\n\n**Limits.** `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` come with every answer; a 429 says in `Retry-After` how many seconds to wait.\n\n**Webhooks.** An endpoint added in Settings › Integrations is sent a `POST` for each event it asked for, listed in `webhooks`. Verify it before reading it: `webhook-signature` is the base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body, byte for byte}` with the endpoint’s secret (what follows `whsec_`, decoded from base64). It is [Standard Webhooks](https://www.standardwebhooks.com), whose libraries do it as they are. An event is sent at least once and in no fixed order.\n\n**Compatibility.** Within this version fields, operations, events and values of an enumeration may be added, and never removed or changed: ignore what you do not know.",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "contact": {}
   },
   "tags": [],
@@ -1302,6 +1302,29 @@
       }
     },
     "schemas": {
+      "BuyerFiscalProfile": {
+        "type": "object",
+        "properties": {
+          "condicionIva": {
+            "type": "string",
+            "enum": [
+              "1",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "13",
+              "15",
+              "16"
+            ],
+            "description": "AR, AFIP: Condición frente al IVA, required of every buyer (`1` IVA Responsable Inscripto; `4` IVA Sujeto Exento; `5` Consumidor Final; `6` Responsable Monotributo; `7` Sujeto No Categorizado; `8` Proveedor del Exterior; `9` Cliente del Exterior; `10` IVA Liberado – Ley N° 19.640; `13` Monotributista Social; `15` IVA No Alcanzado; `16` Monotributo Trabajador Independiente Promovido)."
+          }
+        },
+        "additionalProperties": false
+      },
       "CreatePublicCustomer": {
         "type": "object",
         "properties": {
@@ -1329,6 +1352,25 @@
             "type": "string",
             "example": "DO",
             "description": "The country that issued `taxId`; the company’s when left out."
+          },
+          "taxpayerKind": {
+            "description": "A company or a natural person. Required with a `taxId` the country issues to both (a NIT, a RUC); one issued to one kind says it, and a contradiction is refused.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxpayerKind"
+              }
+            ]
+          },
+          "fiscalProfile": {
+            "example": {
+              "condicionIva": "1"
+            },
+            "description": "What the company’s tax authority has it state about a buyer: only what the company’s own market asks, required where that market requires it. A key or a code the market does not publish is refused. Sent on an update, it replaces the whole answer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuyerFiscalProfile"
+              }
+            ]
           },
           "contactPerson": {
             "type": "string",
@@ -2092,6 +2134,28 @@
               "null"
             ]
           },
+          "taxpayerKind": {
+            "description": "A company or a natural person; stated whenever there is a `taxId`.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxpayerKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fiscalProfile": {
+            "example": {
+              "condicionIva": "1"
+            },
+            "description": "What the customer answers of the fiscal data the company’s tax authority has it state about a buyer. Empty where the market asks nothing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuyerFiscalProfile"
+              }
+            ]
+          },
           "contactPerson": {
             "type": [
               "string",
@@ -2169,6 +2233,8 @@
           "taxId",
           "taxIdType",
           "taxIdCountry",
+          "taxpayerKind",
+          "fiscalProfile",
           "contactPerson",
           "email",
           "phone",
@@ -2996,6 +3062,15 @@
           "data"
         ]
       },
+      "TaxpayerKind": {
+        "type": "string",
+        "enum": [
+          "company",
+          "individual"
+        ],
+        "description": "A company or a natural person; stated whenever there is a `taxId`.",
+        "additionalProperties": false
+      },
       "UpdatePublicCustomer": {
         "type": "object",
         "properties": {
@@ -3023,6 +3098,25 @@
             "type": "string",
             "example": "DO",
             "description": "The country that issued `taxId`; the company’s when left out."
+          },
+          "taxpayerKind": {
+            "description": "A company or a natural person. Required with a `taxId` the country issues to both (a NIT, a RUC); one issued to one kind says it, and a contradiction is refused.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaxpayerKind"
+              }
+            ]
+          },
+          "fiscalProfile": {
+            "example": {
+              "condicionIva": "1"
+            },
+            "description": "What the company’s tax authority has it state about a buyer: only what the company’s own market asks, required where that market requires it. A key or a code the market does not publish is refused. Sent on an update, it replaces the whole answer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BuyerFiscalProfile"
+              }
+            ]
           },
           "contactPerson": {
             "type": "string",

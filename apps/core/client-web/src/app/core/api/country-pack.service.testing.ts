@@ -1,5 +1,5 @@
 import { Provider, WritableSignal, computed, signal } from '@angular/core';
-import type { TenantCountryPackResponse } from '@virtex/shared/types';
+import type { CountryPackFiscalField, TenantCountryPackResponse } from '@virtex/shared/types';
 import { CountryPackService } from './country-pack.service';
 
 /** The Dominican pack: what the forms were written for, and what their tests assume. */
@@ -15,6 +15,8 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
     purchaseClassification: true,
   },
   products: { fiscalAttributes: [] },
+  // The DGII asks nothing of a buyer beyond its name, document and address.
+  customers: { fiscalAttributes: [] },
   purchases: {
     fiscalAttributes: [
       {
@@ -29,12 +31,13 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         type: 'select',
         multiple: false,
         options: [
-          { code: '06', label: 'Other admitted deductions', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions' },
-          { code: '09', label: 'Purchases and expenses forming part of the cost of sales', labelKey: 'accounts_payable.purchase_category.cost_of_sales' },
+          { code: '06', label: 'Other admitted deductions', labelKey: 'accounts_payable.purchase_category.other_admitted_deductions', appliesTo: null },
+          { code: '09', label: 'Purchases and expenses forming part of the cost of sales', labelKey: 'accounts_payable.purchase_category.cost_of_sales', appliesTo: null },
         ],
         hideCodes: false,
         pattern: null,
         example: null,
+        appliesTo: null,
       },
     ],
     selfIssuedDocuments: [
@@ -62,6 +65,28 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
 };
 
 /** Another market's pack, for a test about a market that is not the Dominican Republic. */
+/** What AFIP has every comprobante state about its buyer (RG 5616), as the Argentine pack publishes it, abridged. */
+export const AR_RECEIVER_VAT_CONDITION: CountryPackFiscalField = {
+  key: 'condicionIva',
+  // The wording travels in `labelKey`, as for the Dominican field above; the codes' labels are AFIP's own.
+  label: 'VAT condition',
+  labelKey: 'fiscal.labels.vat_condition',
+  help: null,
+  helpKey: 'fiscal.help.ar_receiver_vat_condition',
+  required: true,
+  type: 'select',
+  multiple: false,
+  options: [
+    { code: '1', label: 'IVA Responsable Inscripto', labelKey: null, appliesTo: null },
+    { code: '5', label: 'Consumidor Final', labelKey: null, appliesTo: null },
+    { code: '6', label: 'Responsable Monotributo', labelKey: null, appliesTo: null },
+  ],
+  hideCodes: false,
+  pattern: null,
+  example: null,
+  appliesTo: null,
+};
+
 export function testCountryPack(overrides: Partial<TenantCountryPackResponse>): TenantCountryPackResponse {
   return { ...DOMINICAN_TEST_PACK, ...overrides };
 }
@@ -92,7 +117,15 @@ export function provideMutableTestCountryPack(): {
 function providePackState(state: WritableSignal<TenantCountryPackResponse | null>): Provider {
   const stub: Pick<
     CountryPackService,
-    'pack' | 'withholding' | 'partyTaxRegimes' | 'fiscalNumbering' | 'purchaseFiscalFields' | 'selfIssuedPurchaseDocuments' | 'productFiscalFields' | 'einvoicingRegime'
+    | 'pack'
+    | 'withholding'
+    | 'partyTaxRegimes'
+    | 'fiscalNumbering'
+    | 'purchaseFiscalFields'
+    | 'selfIssuedPurchaseDocuments'
+    | 'productFiscalFields'
+    | 'buyerFiscalFields'
+    | 'einvoicingRegime'
   > = {
     pack: state.asReadonly(),
     withholding: computed(() => state()?.withholding.applies ?? false),
@@ -101,6 +134,7 @@ function providePackState(state: WritableSignal<TenantCountryPackResponse | null
     purchaseFiscalFields: computed(() => state()?.purchases.fiscalAttributes ?? []),
     selfIssuedPurchaseDocuments: computed(() => state()?.purchases.selfIssuedDocuments ?? []),
     productFiscalFields: computed(() => state()?.products?.fiscalAttributes ?? []),
+    buyerFiscalFields: computed(() => state()?.customers?.fiscalAttributes ?? []),
     einvoicingRegime: computed(() => state()?.einvoicing ?? null),
   };
   return { provide: CountryPackService, useValue: stub };

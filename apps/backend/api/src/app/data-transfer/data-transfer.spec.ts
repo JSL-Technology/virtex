@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 import * as ExcelJS from 'exceljs';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
@@ -29,6 +29,16 @@ class ContactDto {
   @IsOptional()
   @IsString()
   code?: string;
+}
+
+class BuyerDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsOptional()
+  @IsObject()
+  fiscalProfile?: Record<string, string>;
 }
 
 class BalanceDto {
@@ -125,6 +135,35 @@ describeWithDb('data transfer', () => {
   };
   const ledgerUser = () => user(['balances:view', 'balances:create']);
 
+  /**
+   * Columns the company's market adds (L-8b3b): a buyer's answer to its authority, carried in one
+   * entry of an object property. Each market names its own; the company's is the one read.
+   */
+  let buyers: BuyerDto[];
+  let askedOf: string[];
+  const buyersDataset: DataTransferDataset<BuyerDto> = {
+    id: 'buyers',
+    labelKey: 'data_transfer.datasets.buyers',
+    viewPermission: 'buyers:view',
+    columns: [{ key: 'nombre', property: 'name', required: true }],
+    marketColumns: (country) => {
+      askedOf.push(country);
+      return [
+        { key: 'fiscal_condicion', property: 'fiscalProfile.condition', required: true, example: `${country}-1` },
+        { key: 'fiscal_giro', property: 'fiscalProfile.activity' },
+      ];
+    },
+    exportPage: async () => ({ rows: [{ name: 'Ana', fiscalProfile: { condition: '5', activity: 'Comercio' } }, { name: 'Luis', fiscalProfile: {} }], total: 2 }),
+    import: {
+      createPermission: 'buyers:create',
+      dto: BuyerDto,
+      create: async (dto) => {
+        buyers.push(dto);
+      },
+    },
+  };
+  const buyerUser = () => user(['buyers:view', 'buyers:create']);
+
   /** A CSV as the import routes hand it over: inspected, typed by its bytes. */
   const csvFile = (text: string) => inspectedFile('dataImport', 'contactos.csv', text);
 
@@ -134,12 +173,15 @@ describeWithDb('data transfer', () => {
     const registry = new DataTransferRegistry();
     registry.register(dataset as DataTransferDataset);
     registry.register(balances as DataTransferDataset);
+    registry.register(buyersDataset as DataTransferDataset);
     service = new DataTransferService(registry, db.uow.getRepository(DataTransferRun), new I18nService());
   });
 
   beforeEach(() => {
     stored = [];
     posted = [];
+    buyers = [];
+    askedOf = [];
     refuseCommit = false;
   });
 
@@ -315,9 +357,46 @@ describeWithDb('data transfer', () => {
       await expect(service.import(user(['contacts:view']), 'contacts', await csvFile('nombre\nAna\n'), 'commit')).rejects.toMatchObject(
         { messageKey: 'data_transfer.not_allowed_to_import' },
       );
-      expect(service.datasets(user(['contacts:view']))).toEqual([
+      expect(await service.datasets(user(['contacts:view']))).toEqual([
         expect.objectContaining({ id: 'contacts', importable: false }),
       ]);
+    }));
+
+  it('carries the columns the company’s market adds, into and out of one entry of the record', () =>
+    db.asTenant(organizationId, async () => {
+      const [country] = (await db.admin.query(`SELECT country FROM organizations WHERE id = $1`, [organizationId])) as { country: string }[];
+      expect((await service.datasets(buyerUser()))[0].columns).toEqual([
+        { key: 'nombre', required: true },
+        { key: 'fiscal_condicion', required: true },
+        { key: 'fiscal_giro', required: false },
+      ]);
+      expect(askedOf).toEqual([country.country]);
+
+      const template = (await service.template(buyerUser(), 'buyers')).body.toString('utf-8');
+      expect(template).toMatch(/nombre[;,]fiscal_condicion[;,]fiscal_giro/);
+      expect(template).toContain(`${country.country}-1`);
+
+      const exported = (await service.export(buyerUser(), 'buyers', 'csv')).body.toString('utf-8');
+      expect(exported).toMatch(/Ana[;,]5[;,]Comercio/);
+
+      const imported = await service.import(buyerUser(), 'buyers', await csvFile('nombre,fiscal_condicion,fiscal_giro\nAna,1,\nLuis,5,Servicios\n'), 'commit');
+      expect(imported).toMatchObject({ status: DataTransferStatus.COMPLETED, importedRows: 2 });
+      expect(buyers.map((dto) => [dto.name, dto.fiscalProfile])).toEqual([
+        ['Ana', { condition: '1' }],
+        ['Luis', { condition: '5', activity: 'Servicios' }],
+      ]);
+
+      // A required market column is as required as a fixed one: the file is refused whole.
+      const missing = await service.import(buyerUser(), 'buyers', await csvFile('nombre\nAna\n'), 'commit');
+      expect(missing.problems).toEqual([expect.objectContaining({ key: 'data_transfer.missing_columns', params: { columns: 'fiscal_condicion' } })]);
+    }));
+
+  it('refuses a dataset whose market repeats a fixed column, instead of letting one cell win', () =>
+    db.asTenant(organizationId, async () => {
+      const registry = new DataTransferRegistry();
+      registry.register({ ...buyersDataset, marketColumns: () => [{ key: 'nombre', property: 'fiscalProfile.name' }] } as DataTransferDataset);
+      const broken = new DataTransferService(registry, db.uow.getRepository(DataTransferRun), new I18nService());
+      await expect(broken.datasets(buyerUser())).rejects.toThrow('declares the column nombre twice');
     }));
 
   it('keeps a real history: who, what and how it went', () =>

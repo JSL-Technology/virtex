@@ -79,6 +79,12 @@ export enum CustomerStatus {
   'CK_customers_taxpayer_kind',
   `(taxpayer_kind IS NULL OR taxpayer_kind IN ('company', 'individual')) AND ("taxId" IS NULL OR taxpayer_kind IS NOT NULL)`,
 )
+// The answers to the company's market's buyer fields, a JSON object of strings (L-8b3b); which keys
+// and codes are the market's, checked on every write.
+@Check(
+  'CK_customers_fiscal_profile',
+  `jsonb_typeof(fiscal_profile) = 'object' AND NOT jsonb_path_exists(fiscal_profile, '$.* ? (@.type() != "string")')`,
+)
 @Check(
   'CK_customers_taxpayer_kind_type',
   `(COALESCE(taxpayer_type, '') <> 'INDIVIDUAL' OR COALESCE(taxpayer_kind, '') = 'individual')
@@ -208,6 +214,16 @@ export class Customer {
    */
   @Column({ name: 'tax_regime', type: 'varchar', length: 24, nullable: true })
   taxRegime?: string | null;
+
+  /**
+   * What the customer answers of the fiscal data its company's authority has the company state about
+   * a buyer (`MarketIdentity.buyerFiscalFields`, L-8b3b): AFIP's receiver VAT condition. Checked
+   * against the company's market with the customer's kind of person on every write, and frozen on
+   * each document with the rest of the buyer (`invoices.customer_fiscal_profile`). Empty where the
+   * market asks nothing of a buyer.
+   */
+  @Column({ name: 'fiscal_profile', type: 'jsonb', default: () => `'{}'` })
+  fiscalProfile: Record<string, string>;
 
   @Column({ nullable: true, type: 'text' })
   address?: string;

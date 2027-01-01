@@ -32,6 +32,8 @@ describe('SUNAT — comprobante de pago electrónico', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'PE',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
 
   const invoice = {

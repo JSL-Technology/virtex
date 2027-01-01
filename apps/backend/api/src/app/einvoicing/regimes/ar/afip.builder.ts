@@ -2,6 +2,7 @@ import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { buyerFiscalFieldProblems } from '../../../markets';
 import { regimeBuyerDocument } from '../buyer-document';
 import type { DocumentBuyer } from '../document-buyer';
 import { issuedDocumentType } from '../fiscal-number';
@@ -64,6 +65,11 @@ export interface AfipRequest {
     ImpTrib: number;
     MonId: string;
     MonCotiz: number;
+    /**
+     * The buyer's VAT condition, by AFIP's code (`FEParamGetCondicionIvaReceptor`): mandatory under
+     * RG 5616, after `MonCotiz` and `CanMisMonExt` and before `CbtesAsoc` in `FECAEDetRequest`.
+     */
+    CondicionIVAReceptorId: number;
     Iva?: { Id: number; BaseImp: number; Importe: number }[];
     CbtesAsoc?: AfipAssociatedDocument[];
   }[];
@@ -131,6 +137,7 @@ export class AfipBuilder {
           ImpTrib: round(invoice.excise ?? 0),
           MonId: currency === 'ARS' ? 'PES' : this.currencyCode(currency),
           MonCotiz: currency === 'ARS' ? 1 : Number(invoice.exchangeRate ?? 1),
+          CondicionIVAReceptorId: this.receiverCondition(input.buyer),
           ...(associated ? { CbtesAsoc: associated } : {}),
           ...(vat > 0
             ? {
@@ -191,14 +198,6 @@ export class AfipBuilder {
   }
 
   /**
-   * `1` factura A, `6` factura B, `11` factura C, and `3`/`8`/`13` for their credit notes.
-   *
-   * An A invoice goes to a responsable inscripto, a B to a consumidor final or monotributista, and
-   * a C is what a monotributista issues. Getting it wrong is not cosmetic: an A invoice lets the
-   * buyer take the VAT credit, and issuing one to someone not entitled to it is a fiscal problem
-   * for both parties.
-   */
-  /**
    * AFIP's `CbteTipo`, as the document was numbered by the market's own rule — the class (A, B, C)
    * follows from the issuer's and the buyer's VAT condition, decided once at issuance
    * (`markets/ar/documents.ts`) and never again here.
@@ -244,6 +243,23 @@ export class AfipBuilder {
         CbteFch: this.yyyymmdd(reference.issueDate),
       },
     ];
+  }
+
+  /**
+   * `CondicionIVAReceptorId`: the condition the buyer answered and the document froze (L-8b3b). The
+   * request carried none, which AFIP rejects since RG 5616 (10245, 10246). A document whose buyer
+   * has not answered, or answered a code AFIP does not publish (10242), is refused here by the same
+   * rule the numbering applied, naming the field — never sent with a condition supplied for it.
+   */
+  private receiverCondition(buyer: DocumentBuyer): number {
+    const [problem] = buyerFiscalFieldProblems('AR', buyer.kind, buyer.fiscalProfile);
+    if (problem) {
+      throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+        field: problem.label,
+        authority: 'AFIP',
+      });
+    }
+    return Number(buyer.fiscalProfile['condicionIva']);
   }
 
   /**

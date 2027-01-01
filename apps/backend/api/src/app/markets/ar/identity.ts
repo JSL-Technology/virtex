@@ -70,6 +70,27 @@ const VAT_CONDITIONS: readonly FiscalFieldOption[] = [
   { code: '16', label: 'Monotributo Trabajador Independiente Promovido' },
 ];
 
+/**
+ * The buyer's VAT condition, as AFIP publishes it for the receiver of a comprobante
+ * (`FEParamGetCondicionIvaReceptor`; «Manual para el desarrollador — Facturación Electrónica RG 4291,
+ * Proyecto FE v4.8», table «Condición Frente al IVA del receptor»). Wider than the issuer's list: a
+ * buyer can be a foreign customer, an unregistered subject or outside VAT's scope, none of whom
+ * issue a Factura. The labels are AFIP's own wording, against which the request is validated.
+ */
+export const RECEIVER_VAT_CONDITIONS: readonly FiscalFieldOption[] = [
+  { code: '1', label: 'IVA Responsable Inscripto' },
+  { code: '4', label: 'IVA Sujeto Exento' },
+  { code: '5', label: 'Consumidor Final' },
+  { code: '6', label: 'Responsable Monotributo' },
+  { code: '7', label: 'Sujeto No Categorizado' },
+  { code: '8', label: 'Proveedor del Exterior' },
+  { code: '9', label: 'Cliente del Exterior' },
+  { code: '10', label: 'IVA Liberado – Ley N° 19.640' },
+  { code: '13', label: 'Monotributista Social' },
+  { code: '15', label: 'IVA No Alcanzado' },
+  { code: '16', label: 'Monotributo Trabajador Independiente Promovido' },
+];
+
 export const identity: MarketIdentity = {
   documents: DOCUMENTS,
   checksums: {
@@ -99,6 +120,22 @@ export const identity: MarketIdentity = {
       example: '0001',
       help: 'El punto de venta habilitado en AFIP para facturación electrónica.',
       helpKey: 'fiscal.help.ar_point_of_sale',
+    },
+  ],
+  buyerFiscalFields: [
+    {
+      // `CondicionIVAReceptorId`: mandatory on every comprobante under RG 5616 (errors 10245 and
+      // 10246 without it, 10242 for a code AFIP does not publish), and the condition that decides,
+      // with the issuer's, whether a responsable inscripto issues an A or a B (error 10243 for a
+      // class it does not admit).
+      key: 'condicionIva',
+      label: 'Condición frente al IVA',
+      labelKey: 'fiscal.labels.vat_condition',
+      required: true,
+      type: 'select',
+      options: RECEIVER_VAT_CONDITIONS,
+      help: 'AFIP la exige en cada comprobante (RG 5616) y decide si la factura es A o B.',
+      helpKey: 'fiscal.help.ar_receiver_vat_condition',
     },
   ],
   supranationalRegimeCodes: {},

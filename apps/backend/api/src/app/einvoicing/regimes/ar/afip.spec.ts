@@ -38,6 +38,8 @@ describe('AFIP — WSFEv1', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'AR',
+    // What the buyer answered of AFIP's receiver VAT condition, frozen on the document (L-8b3b).
+    fiscalProfile: { condicionIva: '1' },
   };
 
   const invoice = {
@@ -222,6 +224,30 @@ describe('AFIP — WSFEv1', () => {
           ),
         ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
       }
+    });
+
+    /**
+     * `CondicionIVAReceptorId` (RG 5616): the request carried none, and AFIP rejects it without
+     * (10245, 10246) or with a code it does not publish (10242) — L-8b3b.
+     */
+    it('states the buyer’s VAT condition the document froze, where AFIP’s detail places it', () => {
+      const [detail] = builder.build(input()).FeDetReq;
+      expect(detail.CondicionIVAReceptorId).toBe(1);
+      const keys = Object.keys(builder.build(input({ invoice: { ...invoice, type: InvoiceType.CREDIT_NOTE, fiscalDocumentType: '3' } as Invoice, modifies: ASSOCIATED })).FeDetReq[0]);
+      expect(keys.indexOf('CondicionIVAReceptorId')).toBe(keys.indexOf('MonCotiz') + 1);
+      expect(keys.indexOf('CbtesAsoc')).toBe(keys.indexOf('CondicionIVAReceptorId') + 1);
+
+      const consumer = builder.build(input({ buyer: { ...registeredBuyer, identity: null, kind: null, fiscalProfile: { condicionIva: '5' } } }));
+      expect(consumer.FeDetReq[0].CondicionIVAReceptorId).toBe(5);
+    });
+
+    it('refuses a buyer that has not answered its condition, or answered one AFIP does not publish', () => {
+      expect(() => builder.build(input({ buyer: { ...registeredBuyer, fiscalProfile: {} } }))).toThrow(
+        expect.objectContaining({ messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Condición frente al IVA', authority: 'AFIP' } }),
+      );
+      expect(() => builder.build(input({ buyer: { ...registeredBuyer, fiscalProfile: { condicionIva: '2' } } }))).toThrow(
+        expect.objectContaining({ messageKey: 'invoices.buyer_fiscal_field_invalid' }),
+      );
     });
 
     it('declares the concept from what was actually sold', () => {

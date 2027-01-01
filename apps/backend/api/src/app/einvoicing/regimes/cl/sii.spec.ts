@@ -33,6 +33,8 @@ describe('SII — Documento Tributario Electrónico', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'CL',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
 
   const invoice = {

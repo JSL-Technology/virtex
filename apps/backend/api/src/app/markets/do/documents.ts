@@ -163,7 +163,7 @@ export const documents: MarketDocuments = {
     valueFloor: 'COST',
     legalBasis: 'Código Tributario (Ley 11-92), arts. 50.k, 336.2 y 340.a; Formato e-CF v1.0, campo TipoPago (3: Gratuito)',
   },
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   // «se debe colocar en palabras la denominación del tipo de e-CF» (Informe Técnico e-CF §18.2.1);
   // the names above are the DGII's own table of types (ibid., «Los tipos de e-CF son»). QA-21.
   printedTitle: 'TYPE_NAME',

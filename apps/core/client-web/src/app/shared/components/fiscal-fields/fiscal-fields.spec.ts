@@ -47,7 +47,7 @@ describe('fiscal field controls', () => {
   });
 
   it('clears a place once the address moves to another division, as the server would refuse it', () => {
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     syncFiscalFieldControls(group, [MUNICIPALITY], fb, { division: '32' });
     group.get('municipio')?.setValue('320100');
     syncFiscalFieldControls(group, [MUNICIPALITY], fb, { division: '32' });
@@ -57,7 +57,7 @@ describe('fiscal field controls', () => {
   });
 
   it('builds one control per field, required where the authority requires it', () => {
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     syncFiscalFieldControls(group, [INCOME, RESPONSIBILITIES], fb);
     expect(Object.keys(group.controls)).toEqual(['tipoIngreso', 'responsabilidades']);
     expect(group.valid).toBe(false);
@@ -66,7 +66,7 @@ describe('fiscal field controls', () => {
   });
 
   it('builds a document’s fields optional: an empty answer declares the company’s', () => {
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     syncFiscalFieldControls(group, [INCOME], fb, { required: false });
     expect(group.valid).toBe(true);
   });
@@ -97,7 +97,7 @@ describe('VxFiscalFieldsComponent', () => {
     };
     TestBed.configureTestingModule({ imports: [VxFiscalFieldsComponent], providers: [provideTranslateService({ lang: 'es' })] });
     const fb = TestBed.inject(FormBuilder);
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     syncFiscalFieldControls(group, [INCOME, REGIME], fb);
     const fixture = TestBed.createComponent(VxFiscalFieldsComponent);
     fixture.componentRef.setInput('group', group);

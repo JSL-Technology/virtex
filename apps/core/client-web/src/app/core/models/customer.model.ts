@@ -37,6 +37,12 @@ export interface Customer {
   /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
   taxRegime?: string | null;
   /**
+   * What the buyer answers of the fiscal data the company's authority has it state about a buyer,
+   * by the market's keys and codes (L-8b3b): AFIP's receiver VAT condition. Sent whole: it
+   * replaces what the customer answered before.
+   */
+  fiscalProfile?: Record<string, string | string[]>;
+  /**
    * The company payment term this customer's documents fall due under (ARQ-11); null: the company
    * default. It replaces a sentence and a number of days that nothing kept consistent.
    */

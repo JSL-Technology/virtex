@@ -3055,3 +3055,210 @@ Como `virtex_app` pasa entera (27 de 27) el 1 de enero de 2027, con la reexpresi
 - `subsidiaries.page.spec` (cliente, nuevo, 2/2):
   - sin clase no se crea la filial;
   - con clase, viaja junto al identificador.
+
+## F-44 · La condición de IVA del comprador no se pedía, no llegaba a la numeración y AFIP nunca la recibía (L-8b3b)
+
+**Evidencia.** En `8c2486a7`:
+
+```
+market-fiscal.adapter.ts:293     taxpayerKind: !customer?.taxpayerType ? null : … === INDIVIDUAL ? 'individual' : 'company'
+market-fiscal.adapter.ts:294-295 // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
+                                 fiscalAttributes: null,
+markets/ar/documents.ts:61-62    const buyerRegistered = document.buyer.fiscalAttributes?.['condicionIva'] === '1';
+                                 const cls = originalClass ?? (issuer === 'C' ? 'C' : buyerRegistered ? 'A' : 'B');
+afip.builder.ts:50-68            interface AfipRequest … MonId, MonCotiz, Iva?, CbtesAsoc?   (sin CondicionIVAReceptorId)
+afip.builder.ts:133-134          MonCotiz: …, ...(associated ? { CbtesAsoc } : {})             (sin la condición)
+afip.builder.ts:196              «An A invoice goes to a responsable inscripto, a B to a consumidor final or monotributista»
+market-numbering.spec.ts:203     expect(typeOf('AR', responsable)).toBe('6');                  (comprador desconocido ⇒ B)
+customers-data-transfer.provider.ts:27-50   columnas fijas: una hoja no podía declarar la condición
+customer-quick-create.component.ts:83-89    companyName, country, identityDocumentTypeCode, taxId, email   (sin clase)
+```
+
+- **La condición del comprador no existía.** `customers` no tenía dónde guardar datos que la
+  autoridad pide del comprador. El adaptador entregaba `fiscalAttributes: null` a la numeración en
+  toda factura, y la numeración leía a todo comprador como «no inscripto».
+- **Toda factura de un responsable inscripto era B.** Con `null`, `buyerRegistered` siempre era
+  falso: una venta entre dos responsables inscriptos salía como factura B. Según la tabla de
+  condiciones de ARCA, el código 1 solo es válido para las clases A y C, así que AFIP la rechaza
+  (10243).
+- **La regla, además, estaba mal.** Aun con el dato, solo la condición 1 daba A. La tabla oficial
+  admite para la clase A los códigos 1, 6, 13 y 16 (inscripto, monotributo, monotributista social,
+  monotributo trabajador independiente promovido), y para la B los códigos 4, 5, 7, 8, 9, 10 y 15.
+  El comentario de `afip.builder.ts:196` decía lo contrario: que el monotributista recibe B. La
+  prueba de `market-numbering.spec.ts:203` daba por buena una B para un comprador desconocido, en
+  vez de negarse a decidir.
+- **AFIP no recibía la condición.** `FECAEDetRequest` no llevaba `CondicionIVAReceptorId`. La
+  RG 5616 la hace obligatoria en todo comprobante: sin ella, AFIP rechaza con 10245 y 10246.
+- **La clase de persona se leía del cliente vivo.** `taxpayerKind` salía de la clasificación de
+  retenciones del cliente en el momento de numerar (`taxpayerType`), no del comprador que el
+  documento congeló en L-8b2. Un agente de retención que es persona física se leía como empresa.
+- **Sin forma de contestar.** No lo pedían el formulario, ni la importación, ni la API pública, ni la
+  reemisión de un documento rechazado.
+- **Hallado al verificar: el alta rápida no preguntaba la clase.** El diálogo de alta rápida no
+  preguntaba si el cliente era empresa o persona. Para un documento que se expide a las dos (un NIT,
+  un pasaporte), el servidor lo rechaza desde L-8b2 (`taxpayer_kind_required`), y el diálogo solo
+  podía mostrar ese rechazo, sin ningún campo con el que contestarlo.
+- **Hallado al verificar: un spec del cliente no compilaba.** En `8c2486a7`,
+  `npx tsc -p apps/core/client-web/tsconfig.spec.json` falla en
+  `fiscal-fields.spec.ts:52` (`'320100'` no es asignable a `never`). El grupo se creaba con
+  `fb.group({})` sin tipo, así que sus controles no aceptaban ningún valor.
+
+**Fuente oficial.** ARCA, manual para el desarrollador de factura electrónica v4.8, revisión del
+01/12/2026:
+
+- `CondicionIVAReceptorId`, `Int(2)`, va después de `MonCotiz` y `CanMisMonExt` y antes de
+  `CbtesAsoc`.
+- Es obligatoria según la RG 5616. Errores 10242 (no permitida), 10243 (no válida para la clase),
+  10245 y 10246 (obligatoria).
+- La tabla `FEParamGetCondicionIvaReceptor` tiene 11 códigos con sus clases; está transcrita en
+  `markets/ar/identity.ts` (`RECEIVER_VAT_CONDITIONS`) y en `markets/ar/documents.ts`
+  (`RECEIVER_CLASS`).
+- `CanMisMonExt` es opcional y no se envía. `MonCotiz` se envía siempre.
+
+**Corrección de raíz.**
+
+- **El mercado declara qué pide del comprador.**
+  - `MarketIdentity.buyerFiscalFields` es obligatorio en los 20 mercados y en el neutral. La AR
+    declara `condicionIva`, obligatoria, con los 11 códigos oficiales. Los demás mercados declaran
+    `[]` hasta sus propios cambios: SII (L-8b3c), NF-e (L-8b3d), DIAN (L-8b3e) y CFDI (L-8b3f).
+  - El comprador por defecto de cada mercado contesta esas preguntas
+    (`documents.defaultCustomer.fiscalProfile`). El «Consumidor final» de AR contesta 5.
+  - Consultas nuevas: `buyerFiscalFieldsFor`, `validateBuyerFiscalFields`,
+    `normalizeBuyerFiscalFields` y `buyerFiscalFieldProblems`. Comparten la validación del perfil
+    de la empresa (`normalizeFiscalValues`).
+- **Base de datos.** Migración `BuyersStateTheirFiscalData1790203800000`:
+  - `customers.fiscal_profile` y `invoices.customer_fiscal_profile`, `jsonb NOT NULL DEFAULT '{}'`.
+  - `CK_customers_fiscal_profile` y `CK_invoices_customer_fiscal_profile`: un objeto cuyos valores
+    son todos texto (`jsonb_path_exists`, inmutable).
+  - Datos: el «Consumidor final» de cada empresa argentina contesta `{"condicionIva":"5"}`. Sus
+    borradores lo congelan. Un documento emitido queda como se emitió, y no se deduce nada de
+    ningún otro cliente.
+  - `down` retira las dos restricciones y las dos columnas.
+- **El documento congela la respuesta.** `buyerSnapshotOf` copia el perfil del cliente al
+  redactar, y `buyerSnapshotFrom` copia el del documento original en las notas. `documentBuyerOf`
+  lo entrega a los constructores. La numeración lee el comprador congelado, no el cliente vivo:
+  `taxpayerKind` es `invoice.customerTaxpayerKind`, y `fiscalProfile` es el perfil congelado.
+- **La numeración se niega a adivinar.**
+  - `MarketFiscalAdapter.assign` rechaza, antes de decidir el tipo, a un comprador que no contestó
+    (`invoices.buyer_fiscal_field_missing`) o que contestó un código que la autoridad no publica
+    (`invoices.buyer_fiscal_field_invalid`). El mensaje nombra el campo y la autoridad.
+  - `typeOf` de AR decide la clase con la tabla oficial. Sin condición del comprador, devuelve
+    `null`.
+- **AFIP recibe la condición.** `FECAEDetRequest.CondicionIVAReceptorId` va donde el manual lo
+  coloca y sale de la respuesta congelada. El constructor aplica la misma regla que la numeración y
+  rechaza, nombrando el campo, en vez de enviar una condición inventada. Se retiró el comentario
+  equivocado.
+- **La clase y la condición coinciden por construcción:**
+  - al emitir, la clase sale de la condición;
+  - una nota sigue la clase de su original y congela el perfil de ese original;
+  - una reemisión que corrige la condición vuelve a decidir la clase (abajo).
+- **Cliente (servidor).**
+  - `CreateCustomerDto.fiscalProfile`: el servicio lo juzga entero contra el mercado de la empresa y
+    la clase de persona del cliente, y lo guarda normalizado. Si lo rechaza, nombra cada campo
+    (`customers.fiscal_profile_refused`).
+  - Una actualización que lo trae lo reemplaza entero. Una que cambia la clase sin traerlo vuelve a
+    juzgar el que había.
+  - `assertImportable` aplica la misma regla.
+- **Reemisión.** `ReissueRejectedDto.customerFiscalProfile` corrige la respuesta, juzgada igual que
+  la de un cliente. Si cambia, el mercado decide otra vez el tipo: una A cuyo comprador resultó
+  consumidor final se reemite como B, con un número nuevo, y el anterior vuelve a su rango.
+- **Importación.** `DataTransferDataset.marketColumns(country)`: columnas que añade el mercado de la
+  empresa. La hoja, la plantilla y la exportación de una empresa argentina llevan
+  `fiscal_condicion_iva`, obligatoria. La de una dominicana no. `property` acepta una ruta
+  (`fiscalProfile.condicionIva`), y el servicio lee y escribe solo esa entrada. Una columna del
+  mercado que repita una clave fija es un defecto del conjunto y se rechaza; no se resuelve por el
+  orden.
+- **API pública (contrato 1.1.0).** `PublicCustomer` muestra `taxpayerKind` y `fiscalProfile`,
+  y `CreatePublicCustomer` los acepta, por el mismo servicio.
+  - `fiscalProfile` es un tipo con nombre, `BuyerFiscalProfile`, no un objeto abierto. Tiene una
+    propiedad por cada pregunta que algún mercado hace al comprador, con el mercado, la autoridad y
+    los códigos que publica (`enum`).
+  - Se escribe a partir de las declaraciones de los mercados (`buyerFiscalQuestions`). Un mercado
+    que empieza a preguntar algo cambia el contrato publicado en el mismo cambio, y la prueba del
+    contrato lo exige.
+  - Como todo lo que se envía, una clave que no está descrita se rechaza
+    (`additionalProperties: false`).
+  - Sube la versión menor del contrato. En Argentina, un cliente creado por la API ya debe traer
+    la condición, igual que por la pantalla; la v1 aún no tiene integradores.
+- **Paquete del país.** `customers.fiscalAttributes` publica los campos del comprador. El campo y
+  sus opciones llevan `appliesTo`.
+- **Cliente web.**
+  - El formulario del cliente y el alta rápida dibujan los campos con `vx-fiscal-fields`, y
+    `fiscalFieldOfPack` traduce su declaración.
+  - Los controles siguen a los campos y a la clase de persona.
+  - El cliente existente muestra su respuesta, llegue antes el paquete o el cliente.
+  - Se envía la respuesta entera (`answeredFiscalFields`). Sin el campo obligatorio no se guarda.
+  - El alta rápida pregunta la clase cuando el documento se expide a las dos, y la exige mientras la
+    pregunta.
+  - `vx-fiscal-fields` lee las claves de catálogo (`labelKey`, `helpKey` y el `labelKey` de cada
+    opción) y, donde no las hay, muestra la redacción de la autoridad.
+- **Mensajes** en es, en y pt:
+  - `fiscal.help.ar_receiver_vat_condition`;
+  - `invoices.buyer_fiscal_field_missing` e `invoices.buyer_fiscal_field_invalid`;
+  - `customers.fiscal_profile_refused`.
+
+**Despliegue y recuperación.**
+
+- Despliegue: la migración añade dos columnas con su valor por defecto y escribe solo el
+  «Consumidor final» argentino y sus borradores.
+- Recuperación: `down` retira las columnas. Una versión anterior no las lee.
+- Efecto al desplegar: una empresa argentina cuyos clientes no contestaron ve rechazada la emisión
+  con el nombre del campo. Es el mismo rechazo que AFIP daría, pero antes de consumir un número.
+
+**Pruebas.**
+
+- `buyers-state-their-fiscal-data.migration.spec` (3/3), sobre una base propia:
+  - el «Consumidor final» argentino contesta 5 y su borrador lo congela;
+  - el dominicano no contesta nada, y ningún otro comprador argentino se deduce;
+  - un documento emitido no cambia;
+  - `23514` ante un valor que no es texto o un perfil que no es objeto, y `23502` ante `NULL`;
+  - `down` y `up` de nuevo.
+- `markets/fiscal-fields.spec` (41/41): los 11 códigos de AR; los rechazos; la normalización; los
+  problemas al emitir; el comprador por defecto de cada mercado contesta lo que su mercado pide.
+- `market-numbering.spec` (67/67):
+  - A para 1, 6, 13 y 16, B para 4, 5, 7, 8, 9, 10 y 15, `null` sin condición, y todo código
+    ofrecido tiene clase;
+  - la numeración lee el perfil congelado, no el del cliente vivo;
+  - rechaza, nombrando el campo, a un comprador que no contestó o que contestó un código inválido;
+  - México no pide nada y no rechaza.
+  - La aserción antigua (`typeOf('AR', responsable) === '6'`) se corrigió: con el código anterior,
+    la prueba nueva falla.
+- `market-numbering.integration.spec`, con rangos y RLS: un consumidor final recibe B (`6`), un
+  responsable inscripto identificado por CUIT recibe A (`1`), y un comprador que no contestó se
+  rechaza nombrando a AFIP.
+- `buyer-snapshot.spec`: el documento congela una copia de la respuesta (un cambio posterior del
+  cliente no la alcanza), y la nota la copia del original.
+- `public-api-document.spec` (7/7): el contrato publicado es el que se genera, `BuyerFiscalProfile`
+  lista los 11 códigos de AFIP, y toda propiedad tiene un tipo.
+- `afip.spec`: la condición congelada va en el detalle justo después de `MonCotiz` y antes de
+  `CbtesAsoc`; un consumidor final anónimo va con 5; se rechaza un comprador que no contestó o que
+  contestó el código 2.
+- `party-identity-documents.integration.spec`, como `virtex_app` con RLS:
+  - se pide a todo comprador argentino, con los códigos de AFIP;
+  - no se pide nada en República Dominicana, y allí una respuesta se rechaza;
+  - una actualización que trae la respuesta la reemplaza entera, y una que no la trae la conserva.
+- `invoice-rejection.service.spec` (12/12):
+  - corregida la condición, el mercado decide otra vez y la reemisión sale como B con número nuevo;
+  - con la misma respuesta se conservan el tipo y el número;
+  - una respuesta inválida se rechaza y no se reemite nada.
+- `regimes/{br,cl,co,ec,mx,pe}/*.spec`: sus compradores de prueba contestan `{}`, lo que su
+  mercado pide hoy; cambiarán en L-8b3c a L-8b3f.
+- `data-transfer.spec`: las columnas del mercado aparecen en la lista, la plantilla, la exportación
+  y la importación, en una entrada del registro; una columna obligatoria del mercado que falta
+  rechaza el archivo; una clave repetida es un defecto.
+- Cliente:
+  - `customer-form.spec`: pide la condición, no guarda sin ella y envía la respuesta; muestra la
+    respuesta del cliente aunque el paquete llegue después.
+  - `customer-quick-create.spec`: pide la clase solo para un documento que se expide a las dos; pide
+    la condición y no envía sin ella; donde no se pide nada, envía `{}`.
+  - `fiscal-fields.spec`: compila.
+
+**Hallado al verificar: tres pruebas fallan desde el 1 de enero de 2027, sin relación con este
+cambio.** Fallan igual en `8c2486a7`:
+
+- `accounts-payable.spec`: debit notes, y voids de pagos;
+- `inventory-posting.spec`: `dates the kardex like the document`.
+
+Las de cuentas por pagar leen el saldo al 2026-12-31, pero la nota y la anulación se fechan con
+el día de hoy. La de inventario fecha el ajuste el 2 de enero del año en curso, que el 1 de enero
+aún es futuro. Se corrigen de raíz en F-45.

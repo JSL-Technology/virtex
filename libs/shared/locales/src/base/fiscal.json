@@ -187,6 +187,11 @@
     "en": "It determines which class of document (A, B, C) you may issue.",
     "pt": "Determina qual classe de documento (A, B, C) você pode emitir."
   },
+  "fiscal.help.ar_receiver_vat_condition": {
+    "es": "AFIP la exige en cada comprobante (RG 5616) y decide si la factura es A o B.",
+    "en": "AFIP requires it on every document (RG 5616), and it decides whether the invoice is an A or a B.",
+    "pt": "A AFIP a exige em cada comprovante (RG 5616) e ela decide se a fatura é A ou B."
+  },
   "fiscal.help.br_state_registration": {
     "es": "Indica ISENTO si no eres contribuyente de ICMS.",
     "en": "Enter ISENTO if you are not an ICMS taxpayer.",

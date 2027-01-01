@@ -200,4 +200,53 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       expect(frozen.saved).toMatchObject({ customerTaxpayerKind: 'company' });
     });
   });
+
+  /**
+   * AFIP checks the receiver VAT condition a comprobante states against its register, and the class
+   * follows from it (L-8b3b). A corrected condition is judged as a customer's, and the market decides
+   * the class again: a rejected factura A whose buyer is a consumidor final is reissued as a B, with
+   * a new number, never as the A it was.
+   */
+  describe('a corrected answer of the buyer to its market (L-8b3b)', () => {
+    const argentine = () => {
+      const parts = harness();
+      Object.assign(parts.document, {
+        fiscalDocumentType: '1',
+        fiscalNumber: '0004-00000012',
+        customerTaxpayerKind: 'individual',
+        customerFiscalProfile: { condicionIva: '1' },
+      });
+      Object.assign(parts.locked.submission, { countryCode: 'AR', documentType: '1', fiscalNumber: '0004-00000012' });
+      parts.invoices.assignFiscalNumber.mockResolvedValue({
+        assignment: { fiscalNumber: '0004-00000013', documentType: '6', expiresAt: null, sequence: 13, series: '0004' },
+      });
+      return parts;
+    };
+
+    it('is decided again by the market, not kept as the class the document had', async () => {
+      const { service, invoices, rejections } = argentine();
+      const saved = await service.reissue('inv-44', { reason: 'Es consumidor final', customerFiscalProfile: { condicionIva: '5' } } as never, 'org-1', 'u-1');
+      expect(invoices.assignFiscalNumber).toHaveBeenCalledWith(expect.anything(), null, 'org-1', expect.anything());
+      expect(saved).toMatchObject({ customerFiscalProfile: { condicionIva: '5' }, fiscalDocumentType: '6', fiscalNumber: '0004-00000013' });
+      expect(rejections.release).toHaveBeenCalled();
+    });
+
+    it('keeps the type and the number when the answer is the same', async () => {
+      const { service, invoices } = argentine();
+      const saved = await service.reissue('inv-44', { reason: 'Reenvío', customerFiscalProfile: { condicionIva: ' 1 ' } } as never, 'org-1', 'u-1');
+      expect(invoices.assignFiscalNumber).not.toHaveBeenCalled();
+      expect(saved).toMatchObject({ fiscalDocumentType: '1', fiscalNumber: '0004-00000012', customerFiscalProfile: { condicionIva: '1' } });
+    });
+
+    it('is refused when AFIP would not accept it, and nothing changes', async () => {
+      const { service, rejections } = argentine();
+      for (const customerFiscalProfile of [{}, { condicionIva: '2' }, { condicionIva: '5', otro: 'x' }]) {
+        await expect(service.reissue('inv-44', { reason: 'Corregido', customerFiscalProfile } as never, 'org-1', 'u-1')).rejects.toMatchObject({
+          messageKey: 'customers.fiscal_profile_refused',
+          params: expect.objectContaining({ authority: 'AFIP' }),
+        });
+      }
+      expect(rejections.reissue).not.toHaveBeenCalled();
+    });
+  });
 });

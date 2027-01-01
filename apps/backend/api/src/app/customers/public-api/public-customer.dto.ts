@@ -1,14 +1,37 @@
 import { ApiProperty, ApiPropertyOptional, IntersectionType, PartialType } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsEmail, IsEnum, IsIn, IsInt, IsISO31661Alpha2, IsNotEmpty, IsObject, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
 import { CursorPage, CursorQueryDto } from '../../common/public-api/cursor-page';
 import { DescribesIntegrationEvent } from '../../contracts/integration-events/integration-events.contract';
 import type { PaymentTerms } from '../../contracts/payment-terms/payment-terms.contract';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { buyerFiscalQuestions, TaxpayerKind, type BuyerFiscalQuestion } from '../../markets';
 import { Customer, CustomerStatus } from '../entities/customer.entity';
 
 const text = (max: number) => ({ maxLength: max });
 const nullableText = { type: String, nullable: true } as const;
+
+/**
+ * What a buyer answers of the fiscal data its company's market asks of it (L-8b3b): one property
+ * per question any market asks, with the market and authority that ask it and the codes they
+ * publish. Read off the markets' own declarations (`buyerFiscalQuestions`), so a market that starts
+ * asking something changes the committed contract in the same change. A company is asked only what
+ * its own market asks; anything else it is sent is refused.
+ */
+export class BuyerFiscalProfile {}
+for (const question of buyerFiscalQuestions()) ApiPropertyOptional(buyerFiscalProperty(question))(BuyerFiscalProfile.prototype, question.key);
+
+/** The contract of one question: a code among those published where every market that asks it offers a list. */
+function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
+  const listed = askedBy.every(({ field }) => field.type === 'select' && !field.multiple);
+  const codes = [...new Set(askedBy.flatMap(({ field }) => field.options?.map(({ code }) => code) ?? []))];
+  const asked = askedBy.map(({ market, authority, field }) => {
+    const whom = field.appliesTo ? `of a ${field.appliesTo.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ')}` : 'of every buyer';
+    const options = field.options?.map(({ code, label }) => `\`${code}\` ${label}`).join('; ');
+    return `${market}, ${authority}: ${field.label}, ${field.required ? 'required' : 'optional'} ${whom}${options ? ` (${options})` : ''}.`;
+  });
+  return { type: String, ...(listed ? { enum: codes } : {}), description: asked.join(' ') };
+}
 
 /**
  * A customer, as other programs see it. Its own shape, not the entity's: a column added or renamed
@@ -34,6 +57,16 @@ export class PublicCustomer {
 
   @ApiProperty({ ...nullableText, example: 'DO', description: 'The country that issued `taxId`.' })
   taxIdCountry: string | null;
+
+  @ApiProperty({ enum: TaxpayerKind, enumName: 'TaxpayerKind', nullable: true, description: 'A company or a natural person; stated whenever there is a `taxId`.' })
+  taxpayerKind: TaxpayerKind | null;
+
+  @ApiProperty({
+    type: () => BuyerFiscalProfile,
+    example: { condicionIva: '1' },
+    description: 'What the customer answers of the fiscal data the company’s tax authority has it state about a buyer. Empty where the market asks nothing.',
+  })
+  fiscalProfile: Record<string, string>;
 
   @ApiProperty(nullableText)
   contactPerson: string | null;
@@ -130,6 +163,26 @@ class CustomerDetails {
   @IsISO31661Alpha2()
   taxIdCountry?: string;
 
+  @ApiPropertyOptional({
+    enum: TaxpayerKind,
+    enumName: 'TaxpayerKind',
+    description: 'A company or a natural person. Required with a `taxId` the country issues to both (a NIT, a RUC); one issued to one kind says it, and a contradiction is refused.',
+  })
+  @BlankToUndefined()
+  @IsOptional()
+  @IsEnum(TaxpayerKind)
+  taxpayerKind?: TaxpayerKind;
+
+  @ApiPropertyOptional({
+    type: () => BuyerFiscalProfile,
+    example: { condicionIva: '1' },
+    description:
+      'What the company’s tax authority has it state about a buyer: only what the company’s own market asks, required where that market requires it. A key or a code the market does not publish is refused. Sent on an update, it replaces the whole answer.',
+  })
+  @IsOptional()
+  @IsObject()
+  fiscalProfile?: Record<string, string>;
+
   @ApiPropertyOptional(text(255))
   @BlankToUndefined()
   @IsOptional()
@@ -208,6 +261,8 @@ export function toPublicCustomer(customer: Customer, paymentTermDays: number | n
     taxId: customer.taxId ?? null,
     taxIdType: customer.identityDocumentTypeCode ?? null,
     taxIdCountry: customer.identityDocumentCountry ?? null,
+    taxpayerKind: (customer.taxpayerKind as TaxpayerKind | null | undefined) ?? null,
+    fiscalProfile: { ...(customer.fiscalProfile ?? {}) },
     contactPerson: customer.contactPerson ?? null,
     email: customer.email ?? null,
     phone: customer.phone ?? null,

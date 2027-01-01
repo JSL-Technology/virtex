@@ -58,6 +58,6 @@ export const documents: MarketDocuments = {
   counterpartyVerdictCodes: null,
   // The regime writes the nota de débito (05) now, as its own comprobante naming what it modifies.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   numbering: NUMBERING,
 };

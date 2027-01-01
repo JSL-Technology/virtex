@@ -92,9 +92,14 @@ export interface DocumentToNumber {
      */
     documentCountry: string | null;
     countryCode: string | null;
+    /** A juridical or a natural person, as the document froze it (`invoices.customer_taxpayer_kind`). */
     taxpayerKind: TaxpayerKindValue | null;
-    /** The buyer's market-specific fiscal data (a VAT condition), where it is recorded. */
-    fiscalAttributes: Readonly<Record<string, string>> | null;
+    /**
+     * What the buyer answered of the market's buyer fields (`MarketIdentity.buyerFiscalFields`), as
+     * the document froze it (`invoices.customer_fiscal_profile`): AFIP's receiver VAT condition. The
+     * required ones have been checked before the numbering reads them.
+     */
+    fiscalProfile: Readonly<Record<string, string>>;
   };
   /** The issuer's fiscal data the authority required at registration (`organizations.fiscal_profile`). */
   issuerFiscalProfile: Readonly<Record<string, string>>;
@@ -386,8 +391,13 @@ export interface MarketDocuments {
    * authority would reject.
    */
   debitNotes: boolean;
-  /** The customer a sale names when it names nobody: «Consumidor final», «Público en general». */
-  defaultCustomer: { nameKey: string };
+  /**
+   * The customer a sale names when it names nobody: «Consumidor final», «Público en general».
+   * `fiscalProfile` is what it answers of the market's buyer fields (`MarketIdentity.buyerFiscalFields`)
+   * — in Argentina, condition `5`, Consumidor Final: that is what this customer is, by definition,
+   * and the company is not asked to say it. Empty where the market asks nothing of a buyer.
+   */
+  defaultCustomer: { nameKey: string; fiscalProfile: Readonly<Record<string, string>> };
   /**
    * What heads the printed document. `TYPE_NAME`: the authority prescribes that it state, in
    * words, the denomination of its document type — the DGII's «Tipo de Comprobante Fiscal

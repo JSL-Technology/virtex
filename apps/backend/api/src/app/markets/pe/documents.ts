@@ -90,6 +90,6 @@ export const documents: MarketDocuments = {
   // Both notes are written now: each as its own UBL document, referencing the one it corrects
   // with the code of its own catalogue.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   numbering: NUMBERING,
 };

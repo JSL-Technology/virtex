@@ -66,6 +66,6 @@ export const documents: MarketDocuments = {
   // The regime writes both notes now: each as its own UBL document, referencing the one it
   // corrects and carrying the DIAN's concepto for why.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   numbering: NUMBERING,
 };

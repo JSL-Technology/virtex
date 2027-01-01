@@ -33,6 +33,8 @@ describe('SRI — comprobante electrónico', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'EC',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
   const named = (document: { code: string; country: string }, taxId: string): DocumentBuyer => ({
     ...buyer,

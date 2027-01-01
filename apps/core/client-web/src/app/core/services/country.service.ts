@@ -27,6 +27,8 @@ export type TaxpayerKind = 'company' | 'individual';
 export interface FiscalFieldOption {
   code: string;
   label: string;
+  /** Catalogue key of the label, where the option is a category read in the reader's language. */
+  labelKey?: string;
   appliesTo?: TaxpayerKind[];
   /** The first-level division of the address the entry lies in: offered only within it. */
   division?: string;
@@ -41,7 +43,11 @@ export interface FiscalFieldOption {
 export interface FiscalFieldSpec {
   key: string;
   label: string;
+  /** Catalogue key of the label; absent, `label` is shown as the authority words it. */
+  labelKey?: string;
   help?: string;
+  /** Catalogue key of the help; absent, `help` is shown as it is. */
+  helpKey?: string;
   required: boolean;
   type: 'select' | 'text';
   /** True when the authority admits several answers at once (Colombia's DIAN responsibilities). */

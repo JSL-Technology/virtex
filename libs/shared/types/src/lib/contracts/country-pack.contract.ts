@@ -70,6 +70,8 @@ export interface CountryPackFiscalOption {
   code: string;
   label: string;
   labelKey: string | null;
+  /** Offered only to these kinds of person, where the authority's catalogue says so; null: to every kind. */
+  appliesTo: Array<'company' | 'individual'> | null;
 }
 
 /**
@@ -99,6 +101,8 @@ export interface CountryPackFiscalField {
   pattern: string | null;
   /** Placeholder, in the market's own shape. */
   example: string | null;
+  /** Asked only of these kinds of person; null: of every kind. */
+  appliesTo: Array<'company' | 'individual'> | null;
 }
 
 export interface PublicCountryPack {
@@ -141,6 +145,16 @@ export interface PublicCountryPack {
      * the supplier's own document.
      */
     selfIssuedDocuments: CountryPackSelfIssuedDocument[];
+  };
+
+  customers: {
+    /**
+     * What the company's authority has it state about a buyer on every document, beyond the buyer's
+     * name, document and address: AFIP's receiver VAT condition. Answered once on the customer and
+     * frozen on each document. Empty where the authority asks nothing more of a buyer: the customer
+     * form then shows no such section.
+     */
+    fiscalAttributes: CountryPackFiscalField[];
   };
 
   products: {

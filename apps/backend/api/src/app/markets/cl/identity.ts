@@ -72,5 +72,6 @@ export const identity: MarketIdentity = {
       example: '620100',
     },
   ],
+  buyerFiscalFields: [],
   supranationalRegimeCodes: {},
 };

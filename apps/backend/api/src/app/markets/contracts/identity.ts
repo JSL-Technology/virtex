@@ -178,6 +178,17 @@ export interface MarketIdentity {
   /** Registration data the authority requires. Empty where it requires none. */
   fiscalFields: readonly FiscalFieldSpec[];
   /**
+   * What the authority has the issuer state about its BUYER on a document, beyond the buyer's name,
+   * document and address: AFIP's `CondicionIVAReceptorId` (RG 5616). A fact about the buyer, not
+   * about one sale, so it is answered once on the customer (`customers.fiscal_profile`), checked
+   * against these fields with the customer's kind of person, and frozen on each document with the
+   * rest of the buyer (`invoices.customer_fiscal_profile`), so a document re-sent later states what it
+   * was issued with. A required field the document's buyer does not answer stops the document
+   * before it is numbered, naming the field: a code is never supplied for the buyer. Empty where the
+   * authority asks nothing more of the buyer.
+   */
+  buyerFiscalFields: readonly FiscalFieldSpec[];
+  /**
    * The code this market's e-invoicing regime gives a document no single state issues — a
    * passport — by document code, then by regime tag. A passport is `06` to one authority and `41`
    * to another; the passport itself names neither, the markets do.

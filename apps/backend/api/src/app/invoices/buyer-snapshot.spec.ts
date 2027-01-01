@@ -36,7 +36,17 @@ describe('the buyer a document records', () => {
       customerTaxIdCountry: 'XX',
       customerTaxpayerKind: 'individual',
       customerCountry: 'US',
+      // What the buyer answered its market (L-8b3b): nothing is asked in the United States.
+      customerFiscalProfile: {},
     });
+  });
+
+  it('freezes the answer the buyer gave its market, a copy the customer can no longer change', () => {
+    const answers = { condicionIva: '1' };
+    const frozen = buyerSnapshotOf(customer({ country: 'AR', fiscalProfile: answers }));
+    answers.condicionIva = '5';
+    expect(frozen.customerFiscalProfile).toEqual({ condicionIva: '1' });
+    expect(buyerSnapshotFrom(frozen).customerFiscalProfile).toEqual({ condicionIva: '1' });
   });
 
   it('a customer without a number names no document, and a country that is not a code is none', () => {

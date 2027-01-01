@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, translateOrLiteral } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
 import { fiscalOptionsFor } from './fiscal-field-controls';
@@ -29,21 +30,21 @@ import { VxOptionCodePipe } from './option-code.pipe';
       @for (field of fields(); track field.key) {
         <div class="form-field" [class.full-width]="field.type === 'select' && options(field).length > 6">
           <label [attr.for]="idPrefix() + field.key">
-            {{ field.label }}@if (field.required && !optional()) {<span aria-hidden="true"> *</span>}
+            {{ field.labelKey ? (field.labelKey | translate) : field.label }}@if (field.required && !optional()) {<span aria-hidden="true"> *</span>}
           </label>
           @if (field.type === 'select' && !field.multiple) {
             <select [id]="idPrefix() + field.key" [formControlName]="field.key"
                     [attr.aria-describedby]="idPrefix() + field.key + '-hint'">
               <option value="">{{ emptyOption() | translate }}{{ defaultOf(field) }}</option>
               @for (option of options(field); track option.code) {
-                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.label }}</option>
+                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
               }
             </select>
           } @else if (field.type === 'select') {
             <select [id]="idPrefix() + field.key" [formControlName]="field.key" multiple [attr.size]="5"
                     [attr.aria-describedby]="idPrefix() + field.key + '-hint'">
               @for (option of options(field); track option.code) {
-                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.label }}</option>
+                <option [value]="option.code">{{ option.code | vxOptionCode: field }}{{ option.labelKey ? (option.labelKey | translate) : option.label }}</option>
               }
             </select>
           } @else {
@@ -52,7 +53,7 @@ import { VxOptionCodePipe } from './option-code.pipe';
           }
           <p class="field-hint" [id]="idPrefix() + field.key + '-hint'">
             @if (field.multiple) {{{ 'fiscal.fields.select_several' | translate }} }
-            {{ field.help ?? '' }}
+            {{ field.helpKey ? (field.helpKey | translate) : (field.help ?? '') }}
           </p>
           @if (invalid(field.key)) {
             <p class="field-error" role="alert">
@@ -71,6 +72,8 @@ import { VxOptionCodePipe } from './option-code.pipe';
   ],
 })
 export class VxFiscalFieldsComponent {
+  private readonly translate = inject(TranslateService);
+
   /** The group whose controls `syncFiscalFieldControls` built for `fields`. */
   readonly group = input.required<FormGroup>();
   readonly fields = input.required<readonly FiscalFieldSpec[]>();
@@ -94,7 +97,8 @@ export class VxFiscalFieldsComponent {
     const code = this.defaults()[field.key];
     if (!code) return '';
     const option = (field.options ?? []).find((candidate) => candidate.code === code);
-    return ` (${option ? `${new VxOptionCodePipe().transform(option.code, field)}${option.label}` : code})`;
+    const label = option ? translateOrLiteral(this.translate, option.labelKey, undefined, option.label) : null;
+    return ` (${option ? `${new VxOptionCodePipe().transform(option.code, field)}${label}` : code})`;
   }
 
   protected invalid(key: string): boolean {

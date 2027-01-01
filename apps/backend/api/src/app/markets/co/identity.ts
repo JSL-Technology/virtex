@@ -98,5 +98,6 @@ export const identity: MarketIdentity = {
       helpKey: 'fiscal.help.co_responsibilities',
     },
   ],
+  buyerFiscalFields: [],
   supranationalRegimeCodes: { PASSPORT: { dian: '41' }, FOREIGN_TAX_ID: { dian: '50' } },
 };

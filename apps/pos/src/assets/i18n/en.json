@@ -369,6 +369,8 @@
   "inventory.warehouse_inactive": "The warehouse «{{name}}» is closed.",
   "inventory.warehouse_not_found": "The warehouse does not exist in this company.",
   "invoice.pdf.contingency_legend_do": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.",
+  "invoices.buyer_fiscal_field_invalid": "{{authority}} does not accept what the buyer states as «{{field}}». Correct it on the customer’s record and issue the document again.",
+  "invoices.buyer_fiscal_field_missing": "{{authority}} requires the document to state the buyer’s {{field}}. Fill it in on the customer’s record and issue the document again.",
   "invoices.debit_note_type_not_valid": "Type {{type}} is not a debit note type in this market.",
   "invoices.document_fiscal_attributes_missing": "{{authority}} asks for these details on every document and the company has not set them: {{fields}}. Set them in Settings › Company profile › Tax details, or state them on the document.",
   "invoices.document_type_requires_buyer_tax_id": "Document type {{type}} requires the buyer's valid tax identifier. Record it on the customer, or issue the type that applies to a final consumer.",

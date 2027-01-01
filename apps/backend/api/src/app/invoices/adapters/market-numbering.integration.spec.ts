@@ -281,9 +281,31 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         expect(await issue('MX', { currencyCode: 'MXN' })).toEqual({ fiscalNumber: null, documentType: 'I', expiresAt: null, sequence: null, series: null });
       }));
 
+    /**
+     * The class follows from both VAT conditions (RG 5616, L-8b3b): a responsable inscripto issues A
+     * to a buyer registered as one or as a monotributista, B to a consumidor final. A buyer that has
+     * not answered is refused: the class was guessed as B, which AFIP rejects for a registered buyer.
+     */
     it('Argentina records the class AFIP will number, from the issuer and the buyer, and no number', () =>
       db.asTenant(organizationId, async () => {
-        expect(await issue('AR', { currencyCode: 'ARS' })).toMatchObject({ fiscalNumber: null, documentType: '6', sequence: null });
+        expect(await issue('AR', { currencyCode: 'ARS', customerFiscalProfile: { condicionIva: '5' } })).toMatchObject({
+          fiscalNumber: null,
+          documentType: '6',
+          sequence: null,
+        });
+        const registered = {
+          currencyCode: 'ARS',
+          customerTaxId: '30709876542',
+          customerTaxIdType: 'CUIT',
+          customerTaxIdCountry: 'AR',
+          customerTaxpayerKind: 'company',
+          customerFiscalProfile: { condicionIva: '1' },
+        } as Partial<Invoice>;
+        expect(await issue('AR', registered)).toMatchObject({ fiscalNumber: null, documentType: '1', sequence: null });
+        await expect(issue('AR', { currencyCode: 'ARS' })).rejects.toMatchObject({
+          messageKey: 'invoices.buyer_fiscal_field_missing',
+          params: { authority: 'AFIP' },
+        });
       }));
 
     it('a range is refused where the market does not number from one: it would never be drawn', () =>

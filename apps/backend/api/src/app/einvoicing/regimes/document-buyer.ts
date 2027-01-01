@@ -22,6 +22,11 @@ export interface DocumentBuyer {
   postalCode: string | null;
   /** ISO 3166-1 alpha-2, or null. */
   country: string | null;
+  /**
+   * What the buyer answered of the issuer's market's buyer fields (`MarketIdentity.buyerFiscalFields`),
+   * as the document froze it: AFIP's `CondicionIVAReceptorId`.
+   */
+  fiscalProfile: Readonly<Record<string, string>>;
 }
 
 type FrozenBuyer = Pick<
@@ -31,6 +36,7 @@ type FrozenBuyer = Pick<
   | 'customerTaxIdType'
   | 'customerTaxIdCountry'
   | 'customerTaxpayerKind'
+  | 'customerFiscalProfile'
   | 'customerAddress'
   | 'customerCity'
   | 'customerStateOrProvince'
@@ -60,5 +66,6 @@ export function documentBuyerOf(invoice: FrozenBuyer): DocumentBuyer {
     stateOrProvince: invoice.customerStateOrProvince?.trim() || null,
     postalCode: invoice.customerPostalCode?.trim() || null,
     country: invoice.customerCountry ?? null,
+    fiscalProfile: { ...(invoice.customerFiscalProfile ?? {}) },
   };
 }

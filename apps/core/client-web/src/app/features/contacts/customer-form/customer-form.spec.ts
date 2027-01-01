@@ -4,7 +4,7 @@ import { CustomersService } from '../../../core/api/customers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
-import { provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
+import { AR_RECEIVER_VAT_CONDITION, provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
 import { IdentityDocumentsService, IdentityDocumentTypeOption } from '../../../core/api/identity-documents.service';
 
 const documentType = (code: string, appliesTo: IdentityDocumentTypeOption['appliesTo']): IdentityDocumentTypeOption => ({
@@ -99,6 +99,41 @@ describe('CustomerFormPage', () => {
     expect(kindSelect()).toBeNull();
     component.saveCustomer();
     expect(mockCustomersService.createCustomer.mock.calls.at(-1)[0].taxpayerKind ?? null).toBeNull();
+  });
+
+  /**
+   * AFIP has every comprobante state its buyer's VAT condition, and the class follows from it
+   * (L-8b3b): the form asks it of every customer of an Argentine company, refuses to save without
+   * it, and sends the answer whole.
+   */
+  it('asks what the company’s authority has every document state about the buyer', () => {
+    pack.set(testCountryPack({ countryCode: 'AR', customers: { fiscalAttributes: [AR_RECEIVER_VAT_CONDITION] } }));
+    fixture.detectChanges();
+    const condition = fixture.nativeElement.querySelector('#buyer-fiscal-condicionIva') as HTMLSelectElement;
+    expect([...condition.options].map((option) => option.value)).toEqual(['', '1', '5', '6']);
+
+    component.customerForm.patchValue({ companyName: 'Mayorista Cordobés SA', country: 'AR' });
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).not.toHaveBeenCalled();
+    expect(component.problems().length).toBeGreaterThan(0);
+
+    component.fiscalProfileGroup.patchValue({ condicionIva: '1' });
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ fiscalProfile: { condicionIva: '1' } }));
+  });
+
+  it('shows the answer a customer gave, whether the pack or the customer arrives first', () => {
+    mockCustomersService.getCustomerById.mockReturnValue(
+      of({ id: '7', companyName: 'Monotributista', country: 'AR', fiscalProfile: { condicionIva: '6' } }),
+    );
+    fixture.componentRef.setInput('id', '7');
+    fixture.detectChanges();
+    pack.set(testCountryPack({ countryCode: 'AR', customers: { fiscalAttributes: [AR_RECEIVER_VAT_CONDITION] } }));
+    fixture.detectChanges();
+    expect(component.fiscalProfileGroup.get('condicionIva')?.value).toBe('6');
+
+    component.saveCustomer();
+    expect(mockCustomersService.updateCustomer).toHaveBeenLastCalledWith('7', expect.objectContaining({ fiscalProfile: { condicionIva: '6' } }));
   });
 
   it('asks nothing about it where the market has no regime of the kind', () => {

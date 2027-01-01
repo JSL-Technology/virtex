@@ -39,6 +39,8 @@ describe('CFDI 4.0', () => {
     stateOrProvince: null,
     postalCode: '37000',
     country: 'MX',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
 
   const invoice = {

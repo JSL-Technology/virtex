@@ -83,22 +83,29 @@ async function seedTenantWorkingDefaults(
   // A customer of that name with no tax id is adopted first rather than duplicated: a company that
   // already created its own by hand, or a database migrated down and up again, keeps one, with its
   // history.
+  //
+  // It answers the market's buyer fields as what it is (`defaultCustomer.fiscalProfile`): in
+  // Argentina, condition 5, Consumidor Final, which every document to it states (L-8b3b). An adopted
+  // customer keeps an answer it already gave.
   const market = marketFor(country);
   const finalConsumerName = t(market.documents.defaultCustomer.nameKey);
+  const finalConsumerProfile = JSON.stringify(market.documents.defaultCustomer.fiscalProfile);
   await runner.query(
-    `UPDATE "customers" SET "is_final_consumer" = true
+    `UPDATE "customers"
+        SET "is_final_consumer" = true,
+            "fiscal_profile" = CASE WHEN "fiscal_profile" = '{}'::jsonb THEN $3::jsonb ELSE "fiscal_profile" END
       WHERE "id" = (
         SELECT "id" FROM "customers"
          WHERE "organization_id" = $1 AND lower("companyName") = lower($2) AND "taxId" IS NULL
          ORDER BY "created_at" LIMIT 1)
         AND NOT EXISTS (SELECT 1 FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer")`,
-    [organizationId, finalConsumerName],
+    [organizationId, finalConsumerName, finalConsumerProfile],
   );
   await runner.query(
-    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer")
-     SELECT $1, $2, $3, 'ACTIVE', true
+    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer", "fiscal_profile")
+     SELECT $1, $2, $3, 'ACTIVE', true, $4::jsonb
       WHERE NOT EXISTS (SELECT 1 FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer")`,
-    [organizationId, finalConsumerName, country],
+    [organizationId, finalConsumerName, country, finalConsumerProfile],
   );
 
   // A category for products created before anyone has thought about categories.

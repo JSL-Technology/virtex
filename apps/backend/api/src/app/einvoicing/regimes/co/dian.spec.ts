@@ -37,6 +37,8 @@ describe('DIAN — factura electrónica', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'CO',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
 
   const invoice = {

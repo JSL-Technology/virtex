@@ -136,5 +136,6 @@ export const identity: MarketIdentity = {
     },
     TAX_REGIME_FIELD,
   ],
+  buyerFiscalFields: [],
   supranationalRegimeCodes: {},
 };

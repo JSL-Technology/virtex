@@ -4,7 +4,7 @@ import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-se
 import { DrawnFiscalNumber, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import {
-  TaxpayerType,
+  buyerFiscalFieldProblems,
   fiscalAuthorityOf,
   validateTaxId,
   type DocumentPurpose,
@@ -173,6 +173,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
 
     const organization = await organizationFiscalIdentity(context.manager, context.organizationId);
     const document = this.documentToNumber(context, purpose, original, organization);
+    this.assertBuyerAnswered(document);
     const today = fiscalDate(organization.timeZone);
     const type = context.preferTraditional && !requested
       ? await this.preprintedFirst(document, context, today)
@@ -258,6 +259,21 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     return !live.has(preprinted.code) && live.has(electronic.code) ? electronic : preprinted;
   }
 
+  /**
+   * What the authority has the issuer state about its buyer (`MarketIdentity.buyerFiscalFields`),
+   * answered on the document before its type is decided: AFIP's receiver VAT condition decides the
+   * class, and the request without it is rejected (RG 5616). A buyer that has not answered is named
+   * with the field it lacks; nothing is supplied in its place (L-8b3b).
+   */
+  private assertBuyerAnswered(document: DocumentToNumber): void {
+    const [problem] = buyerFiscalFieldProblems(this.market.code, document.buyer.taxpayerKind, document.buyer.fiscalProfile);
+    if (!problem) return;
+    throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+      field: problem.label,
+      authority: fiscalAuthorityOf(this.market.code),
+    });
+  }
+
   /** A type that names the buyer for their tax credit needs a buyer the market's rule recognises. */
   private assertBuyerQualifies(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
     if (!type.requiresBuyerTaxId) return;
@@ -278,21 +294,21 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     organization: OrganizationFiscalIdentity,
   ): DocumentToNumber {
     const { invoice } = context;
-    const customer = invoice.customer;
     return {
       purpose,
       emissionKind: context.emissionKind ?? null,
-      // The buyer as the document records them, and only so (L-8b): the number, the document it is
-      // and where the buyer is were frozen together when it was drafted, and a customer edited
-      // since does not change whom the document names.
+      // The buyer as the document records them, and only so (L-8b): the number, the document it is,
+      // the kind of person, where the buyer is and what it answered of the market's buyer fields were
+      // frozen together when it was drafted, and a customer edited since does not change whom the
+      // document names. The kind used to be read from the live customer's withholding
+      // classification, and the buyer's answers were never handed over (L-8b3b).
       buyer: {
         taxId: invoice.customerTaxId ?? null,
         documentCode: invoice.customerTaxIdType ?? null,
         documentCountry: invoice.customerTaxIdCountry ?? null,
         countryCode: invoice.customerCountry ?? null,
-        taxpayerKind: !customer?.taxpayerType ? null : customer.taxpayerType === TaxpayerType.INDIVIDUAL ? 'individual' : 'company',
-        // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
-        fiscalAttributes: null,
+        taxpayerKind: invoice.customerTaxpayerKind ?? null,
+        fiscalProfile: { ...(invoice.customerFiscalProfile ?? {}) },
       },
       issuerFiscalProfile: organization.fiscalProfile,
       chargesTax: roundToCurrency(Number(invoice.tax ?? 0), invoice.currencyCode ?? '') > 0,

@@ -27,6 +27,7 @@ describeWithDb('party identity documents', () => {
   let suppliers: SuppliersService;
   let dominican: string;
   let colombian: string;
+  let argentine: string;
 
   /** The company's market, as `TenantCountryResolver` answers it. */
   const countryOf = new Map<string, string>();
@@ -62,11 +63,15 @@ describeWithDb('party identity documents', () => {
     colombian = await createTestOrganization(db.admin, 'QA-l8a colombian', {
       country: 'CO',
     });
+    argentine = await createTestOrganization(db.admin, 'QA-l8b3b argentine', {
+      country: 'AR',
+    });
     countryOf.set(dominican, 'DO');
     countryOf.set(colombian, 'CO');
+    countryOf.set(argentine, 'AR');
   });
   afterAll(async () => {
-    await deleteTestOrganizations(db?.admin, dominican, colombian);
+    await deleteTestOrganizations(db?.admin, dominican, colombian, argentine);
     await db?.close();
   });
 
@@ -286,6 +291,81 @@ describeWithDb('party identity documents', () => {
         taxpayerType: null,
       });
       expect(await kindOf(id)).toBe('company');
+    });
+  });
+
+  /**
+   * What the company's authority has it state about a buyer (L-8b3b): AFIP's receiver VAT
+   * condition, which decides whether a factura is an A or a B and which every comprobante carries
+   * since RG 5616. The customer answers it once; it was never asked, and the numbering read every
+   * buyer as «not registered».
+   */
+  describe('the fiscal data a buyer answers to its market', () => {
+    const profileOf = async (id: string) =>
+      (
+        await db.admin.query(
+          `SELECT fiscal_profile AS profile FROM customers WHERE id = $1`,
+          [id],
+        )
+      )[0].profile;
+    const importable = (organizationId: string, dto: Record<string, unknown>) =>
+      db.asTenant(organizationId, () =>
+        customers.assertImportable(
+          { companyName: 'Comprador', country: 'AR', ...dto } as never,
+          organizationId,
+        ),
+      );
+
+    it('is asked of every Argentine buyer, by the codes AFIP publishes', async () => {
+      await expect(importable(argentine, {})).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+        params: { authority: 'AFIP', fields: 'Condición frente al IVA' },
+      });
+      await expect(
+        importable(argentine, { fiscalProfile: { condicionIva: '2' } }),
+      ).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+      });
+      await expect(
+        importable(argentine, {
+          fiscalProfile: { condicionIva: '5', regimen: 'X' },
+        }),
+      ).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+      });
+      await expect(
+        importable(argentine, { fiscalProfile: { condicionIva: '5' } }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('is nothing where the market asks nothing of a buyer, and an answer there is refused', async () => {
+      await expect(importable(dominican, {})).resolves.toBeUndefined();
+      await expect(
+        importable(dominican, { fiscalProfile: { condicionIva: '5' } }),
+      ).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+        params: { authority: 'DGII' },
+      });
+    });
+
+    it('is replaced whole by an update that states it, and kept by one that does not', async () => {
+      const [{ id }] = await db.admin.query(
+        `INSERT INTO customers (organization_id, "companyName", email, fiscal_profile)
+         VALUES ($1, 'Cliente argentino', 'ar-l8b3b@example.test', '{"condicionIva": "1"}') RETURNING id`,
+        [argentine],
+      );
+      const update = (dto: Record<string, unknown>) =>
+        db.asTenant(argentine, () =>
+          customers.update(id, dto as never, argentine),
+        );
+      await update({ phone: '1145550000' });
+      expect(await profileOf(id)).toEqual({ condicionIva: '1' });
+      await update({ fiscalProfile: { condicionIva: ' 6 ' } });
+      expect(await profileOf(id)).toEqual({ condicionIva: '6' });
+      await expect(update({ fiscalProfile: {} })).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+      });
+      expect(await profileOf(id)).toEqual({ condicionIva: '6' });
     });
   });
 });

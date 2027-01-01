@@ -36,5 +36,6 @@ export const identity: MarketIdentity = {
   },
   structuralChecks: ['sv_nit'],
   fiscalFields: [],
+  buyerFiscalFields: [],
   supranationalRegimeCodes: {},
 };

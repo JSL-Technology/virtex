@@ -10,6 +10,8 @@ import { Customer } from './entities/customer.entity';
 import { PaymentTerms } from '../contracts/payment-terms/payment-terms.contract';
 import { BadRequestError } from '../i18n/localized.exception';
 import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { DataTransferColumn } from '../contracts/data-transfer/data-transfer.contract';
+import { buyerFiscalFieldsFor } from '../markets';
 
 /**
  * Customers, for export and import (QA A-10). Imported rows go through `CreateCustomerDto` and
@@ -49,6 +51,21 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Import
     { key: 'condicion_pago', property: 'paymentTermCode', example: 'NET30' },
     { key: 'dias_credito', property: 'creditDays' },
   ] as const;
+
+  /**
+   * What the company's authority has it state about a buyer (`MarketIdentity.buyerFiscalFields`,
+   * L-8b3b): one column per field, keyed by the field — `fiscal_condicion_iva` for AFIP's receiver
+   * VAT condition — and carried in the customer's `fiscalProfile`. A field every buyer answers is a
+   * required column; one asked of a kind of person only is checked row by row by the service.
+   */
+  marketColumns(country: string): readonly DataTransferColumn[] {
+    return buyerFiscalFieldsFor(country).map((field) => ({
+      key: `fiscal_${field.key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`,
+      property: `fiscalProfile.${field.key}`,
+      required: field.required && !field.appliesTo,
+      example: field.example ?? field.options?.[0]?.code,
+    }));
+  }
 
   readonly import = {
     createPermission: PERMISSIONS.CUSTOMERS_CREATE,

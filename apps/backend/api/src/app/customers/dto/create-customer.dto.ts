@@ -5,6 +5,7 @@ import {
   IsISO31661Alpha2,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -114,6 +115,16 @@ export class CreateCustomerDto {
   @IsOptional()
   @MaxLength(24, { message: 'validation.constraints.max_length|{"max":24}' })
   taxRegime?: string | null;
+
+  /**
+   * What the customer answers of the fiscal data its company's authority has the company state about
+   * a buyer (`MarketIdentity.buyerFiscalFields`, L-8b3b): AFIP's receiver VAT condition. Keys and
+   * codes are checked by the service against the company's market, with the customer's kind of
+   * person; a required one is asked when the customer is created.
+   */
+  @IsOptional()
+  @IsObject()
+  fiscalProfile?: Record<string, unknown>;
 
   @BlankToUndefined()
   @IsString()

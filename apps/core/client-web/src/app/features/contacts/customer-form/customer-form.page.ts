@@ -23,10 +23,26 @@ import { CountryPackService } from '../../../core/api/country-pack.service';
 import { AuthService } from '../../../core/services/auth';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { PriceList } from '../../../core/models/price-list.model';
+import type { TaxpayerKind } from '../../../core/services/country.service';
+import {
+  VxFiscalFieldsComponent,
+  answeredFiscalFields,
+  fiscalFieldOfPack,
+  fiscalFieldsFor,
+  syncFiscalFieldControls,
+} from '../../../shared/components/fiscal-fields';
 
 @Component({
   selector: 'app-customer-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y, VxPaymentTermSelectComponent],
+  imports: [
+    VxNumberInputDirective,
+    ReactiveFormsModule,
+    TranslateModule,
+    DraftShellComponent,
+    ...VX_FORM_A11Y,
+    VxPaymentTermSelectComponent,
+    VxFiscalFieldsComponent,
+  ],
   templateUrl: './customer-form.page.html',
   styleUrls: ['./customer-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +116,28 @@ export class CustomerFormPage implements OnInit {
   /** Asked only where the market has regimes of their own for a customer to be under. */
   protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
 
+  /**
+   * What the company's authority has every document state about its buyer, beyond its name,
+   * document and address (L-8b3b): AFIP's receiver VAT condition, which decides whether a factura
+   * is an A or a B. Asked of every customer, domestic or not — a buyer abroad answers «Cliente del
+   * Exterior» — and drawn by the one fiscal-fields component.
+   */
+  private readonly buyerFieldsOfMarket = computed(() => this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack));
+
+  /**
+   * The kind of person the customer is, for the fields and codes asked of one kind only: the one the
+   * form asks where the document is issued to both, else the one the document is issued to.
+   */
+  protected readonly buyerKind = signal<TaxpayerKind | null>(null);
+
+  protected readonly buyerFields = computed(() => fiscalFieldsFor(this.buyerFieldsOfMarket(), this.buyerKind()));
+
+  /** The customer's answers, one control per field of `buyerFields`, built by `syncFiscalFieldControls`. */
+  readonly fiscalProfileGroup: FormGroup = inject(FormBuilder).group({});
+
+  /** What an existing customer answered, kept until the fields it answers are known. */
+  private readonly answeredOnRecord = signal<Readonly<Record<string, string | string[]>>>({});
+
   /** The customer's country as the form holds it, to offer that country's states. */
   private readonly customerCountry = signal('');
 
@@ -128,6 +166,21 @@ export class CustomerFormPage implements OnInit {
   isLoading = signal(true);
 
   constructor() {
+    // The controls follow the fields: a field the pack adds gets one, a field of the other kind of
+    // person loses it. An existing customer's answers land in them once both are known.
+    effect(() => {
+      const fields = this.buyerFields();
+      const kind = this.buyerKind();
+      const onRecord = this.answeredOnRecord();
+      syncFiscalFieldControls(this.fiscalProfileGroup, fields, this.fb, { kind });
+      for (const field of fields) {
+        const control = this.fiscalProfileGroup.get(field.key);
+        const answer = onRecord[field.key];
+        if (control && answer !== undefined && (control.value === '' || (Array.isArray(control.value) && !control.value.length))) {
+          control.setValue(field.multiple && typeof answer === 'string' ? answer.split(',') : answer, { emitEvent: false });
+        }
+      }
+    });
     effect(() => {
       const idValue = this.id();
       if (idValue) {
@@ -178,6 +231,7 @@ export class CustomerFormPage implements OnInit {
       //  su calendario, o una cuenta que lleva una persona: se le saca del calendario y se le
       //  recuerda a mano.
       automaticReminders: [true],
+      fiscalProfile: this.fiscalProfileGroup,
     });
     if (this.canViewPriceLists) {
       this.priceListsApi.getPriceLists().pipe(catchError(() => of([] as PriceList[]))).subscribe((lists) =>
@@ -199,7 +253,19 @@ export class CustomerFormPage implements OnInit {
     // same shape — so it is re-applied whenever the type changes.
     this.customerForm
       .get('identityDocumentTypeCode')
-      ?.valueChanges.subscribe(() => this.syncTaxIdValidators());
+      ?.valueChanges.subscribe(() => {
+        this.syncTaxIdValidators();
+        this.syncBuyerKind();
+      });
+    this.customerForm.get('taxpayerKind')?.valueChanges.subscribe(() => this.syncBuyerKind());
+  }
+
+  /** The kind the customer is, as `buyerKind` reads it from the document and the form. */
+  private syncBuyerKind(): void {
+    const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
+    const issuedTo = this.documentTypes().find((type) => type.code === selected)?.appliesTo;
+    const stated = this.customerForm?.get('taxpayerKind')?.value as TaxpayerKind | '' | undefined;
+    this.buyerKind.set(issuedTo === 'company' || issuedTo === 'individual' ? issuedTo : stated || null);
   }
 
   /**
@@ -216,8 +282,9 @@ export class CustomerFormPage implements OnInit {
       if (preset) control.setValue(preset.code, { emitEvent: false });
     }
     // Whether the type was just preset or arrived with an existing customer, the tax-id field's
-    // shape check follows it.
+    // shape check follows it, and so does the kind of person the fiscal fields are asked of.
     this.syncTaxIdValidators();
+    this.syncBuyerKind();
   }
 
   /**
@@ -267,7 +334,10 @@ export class CustomerFormPage implements OnInit {
     this.isLoading.set(true);
     this.customersService.getCustomerById(id).subscribe({
       next: (customer) => {
-        this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' });
+        const { fiscalProfile, ...fields } = customer;
+        this.customerForm.patchValue({ ...fields, priceListId: customer.priceListId ?? '' });
+        this.answeredOnRecord.set(fiscalProfile ?? {});
+        this.syncBuyerKind();
         this.isLoading.set(false);
       },
       error: () => {
@@ -299,6 +369,8 @@ export class CustomerFormPage implements OnInit {
           postalCode: 'contacts.customer_form.postal_code',
           country: 'contacts.customer_form.country',
           paymentTermId: 'payment_terms.selector.label',
+          // A fiscal field the authority requires, named as the form draws it.
+          ...Object.fromEntries(this.buyerFields().map((field) => [field.key, field.labelKey ?? field.label])),
         }),
       );
       return;
@@ -307,7 +379,7 @@ export class CustomerFormPage implements OnInit {
     this.problems.set([]);
 
     this.isLoading.set(true);
-    const { taxpayerType, taxpayerKind, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
+    const { taxpayerType, taxpayerKind, taxRegime, priceListId, fiscalProfile, ...rest } = this.customerForm.getRawValue();
 
     // "Sin clasificar" is the select's empty option, and the field help tells the user to leave it
     // there when they do not know the classification. It was sent as the empty string, which
@@ -315,7 +387,8 @@ export class CustomerFormPage implements OnInit {
     // DEFAULT state of the form could not be saved at all: every customer created without touching
     // this select came back `400 taxpayerType does not accept that value`. Null is the value that
     // means "unclassified" in the column, and the one the validator lets through.
-    const formValue = formPayload(
+    const formValue = {
+      ...formPayload(
       {
         ...rest,
         taxpayerType: taxpayerType || null,
@@ -332,7 +405,11 @@ export class CustomerFormPage implements OnInit {
       //  Mandar `""` era lo que hacía imposible dar de alta un cliente (QA C-04): la API lo leía
       //  como un correo y un tipo de documento inválidos.
       this.id() ? 'update' : 'create',
-    );
+      ),
+      // The whole answer, as the server keeps it: never cleaned by `formPayload`, whose blanks mean
+      // «leave it» on create — an unanswered field here means «not answered», and is left out.
+      fiscalProfile: answeredFiscalFields(fiscalProfile),
+    };
 
     const customerId = this.id();
     const operation = customerId

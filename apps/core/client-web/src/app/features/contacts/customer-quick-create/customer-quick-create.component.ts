@@ -2,12 +2,14 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -23,6 +25,15 @@ import { VxDialogComponent } from '../../../shared/components/dialog';
 import { VX_SELECT } from '../../../shared/components/select';
 import { CountryOption } from '../../../core/i18n/countries';
 import { NotificationService } from '../../../core/services/notification';
+import { CountryPackService } from '../../../core/api/country-pack.service';
+import type { TaxpayerKind } from '../../../core/services/country.service';
+import {
+  VxFiscalFieldsComponent,
+  answeredFiscalFields,
+  fiscalFieldOfPack,
+  fiscalFieldsFor,
+  syncFiscalFieldControls,
+} from '../../../shared/components/fiscal-fields';
 
 /**
  * Register a customer without leaving the document being drafted.
@@ -37,12 +48,15 @@ import { NotificationService } from '../../../core/services/notification';
  * Everything else about the customer is filled in later, from the customer's own screen. The one
  * thing this must not do is create a record the invoice cannot then be issued against, which is
  * why the fiscal identifier is here at all: it is optional to the customer table and mandatory to
- * several kinds of comprobante.
+ * several kinds of comprobante. For the same reason it asks what the server refuses a customer
+ * without: whether a company or a natural person, for a document issued to both (L-8b2), and what
+ * the company's authority has every document state about its buyer (L-8b3b) — without them the
+ * dialog could only show a refusal it offered no field to answer.
  */
 @Component({
   selector: 'app-customer-quick-create',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, VxDialogComponent, ...VX_SELECT, ...VX_FORM_A11Y],
+  imports: [ReactiveFormsModule, TranslateModule, VxDialogComponent, VxFiscalFieldsComponent, ...VX_SELECT, ...VX_FORM_A11Y],
   templateUrl: './customer-quick-create.component.html',
   styleUrls: ['./customer-quick-create.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +70,7 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
   private readonly countryNames = inject(CountryNamesService);
   private readonly locale = inject(LocaleStore);
   private readonly translate = inject(TranslateService);
+  private readonly countryPack = inject(CountryPackService);
 
   /** What the operator had already typed into the field that opened this. */
   readonly initialName = input('');
@@ -80,16 +95,54 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
   protected readonly failure = signal<string | null>(null);
 
 
+  /** The customer's answers to its market, one control per field of `buyerFields`. */
+  protected readonly fiscalProfileGroup: FormGroup = this.fb.group({});
+
   protected readonly form = this.fb.group({
     companyName: ['', Validators.required],
     // El país del tenant, no una constante: decide contra qué registro se valida el documento.
     country: [this.locale.tenantContext()?.countryCode ?? '', Validators.required],
     identityDocumentTypeCode: [''],
     taxId: [''],
+    taxpayerKind: ['' as TaxpayerKind | ''],
     email: ['', [Validators.email]],
+    fiscalProfile: this.fiscalProfileGroup,
   });
 
+  /** The selected document, its number and the kind stated, as signals the fields below follow. */
+  private readonly documentCode = signal('');
+  private readonly hasTaxId = signal(false);
+  private readonly statedKind = signal<TaxpayerKind | ''>('');
+
+  /** Whether a company or a natural person is asked: of a number whose document is issued to both. */
+  protected readonly asksTaxpayerKind = computed(
+    () => this.hasTaxId() && this.documentTypes().find((type) => type.code === this.documentCode())?.appliesTo === 'both',
+  );
+
+  /** The kind the customer is, for fields and codes asked of one kind only. */
+  private readonly buyerKind = computed<TaxpayerKind | null>(() => {
+    const issuedTo = this.hasTaxId() ? this.documentTypes().find((type) => type.code === this.documentCode())?.appliesTo : undefined;
+    if (issuedTo === 'company' || issuedTo === 'individual') return issuedTo;
+    return (this.asksTaxpayerKind() && this.statedKind()) || null;
+  });
+
+  /** What the company's authority has every document state about its buyer (AFIP's receiver VAT condition). */
+  protected readonly buyerFields = computed(() =>
+    fiscalFieldsFor(this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack), this.buyerKind()),
+  );
+  protected readonly kindOfBuyer = this.buyerKind;
+
   constructor() {
+    effect(() => syncFiscalFieldControls(this.fiscalProfileGroup, this.buyerFields(), this.fb, { kind: this.buyerKind() }));
+    // Required exactly while it is asked, as the server requires it.
+    effect(() => {
+      const kind = this.form.controls.taxpayerKind;
+      kind.setValidators(this.asksTaxpayerKind() ? [Validators.required] : []);
+      kind.updateValueAndValidity({ emitEvent: false });
+    });
+    this.form.controls.identityDocumentTypeCode.valueChanges.subscribe((code) => this.documentCode.set(code ?? ''));
+    this.form.controls.taxId.valueChanges.subscribe((taxId) => this.hasTaxId.set(!!taxId?.trim()));
+    this.form.controls.taxpayerKind.valueChanges.subscribe((kind) => this.statedKind.set(kind ?? ''));
     this.identityDocuments
       .list({ appliesTo: 'both', usedFor: 'invoicing' })
       .pipe(catchError(() => of([] as IdentityDocumentTypeOption[])))
@@ -100,6 +153,7 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
           const preset = types.find((type) => type.isDefault) ?? types[0];
           if (preset) control.setValue(preset.code, { emitEvent: false });
         }
+        this.documentCode.set(control?.value ?? '');
       });
   }
 
@@ -136,8 +190,12 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
         identityDocumentTypeCode: value.taxId?.trim()
           ? (value.identityDocumentTypeCode ?? undefined)
           : undefined,
+        // Only what the dialog asked: a kind left from a document issued to both would contradict
+        // one issued to a single kind, which says it by itself.
+        taxpayerKind: (this.asksTaxpayerKind() && value.taxpayerKind) || undefined,
         email: value.email?.trim() ?? '',
         phone: '',
+        fiscalProfile: answeredFiscalFields(value.fiscalProfile as Record<string, unknown>),
       })
       .subscribe({
         next: (customer) => {

@@ -27,7 +27,7 @@ import {
 const document = (overrides: Partial<DocumentToNumber> = {}): DocumentToNumber => ({
   purpose: 'INVOICE',
   emissionKind: null,
-  buyer: { taxId: null, documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: null, fiscalAttributes: null },
+  buyer: { taxId: null, documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: null, fiscalProfile: {} },
   issuerFiscalProfile: {},
   chargesTax: true,
   original: null,
@@ -77,7 +77,7 @@ describe('every market declares a numbering its own catalogue can honour', () =>
       {},
       { chargesTax: false },
       { emissionKind: numbering.emissionKinds[numbering.emissionKinds.length - 1] },
-      { buyer: { taxId: '00000000000', documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: 'company', fiscalAttributes: null } },
+      { buyer: { taxId: '00000000000', documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: 'company', fiscalProfile: {} } },
     ];
     const issuer = market.code === 'AR' ? { issuerFiscalProfile: { condicionIva: '1' } } : {};
     for (const purpose of ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE'] as const) {
@@ -112,7 +112,9 @@ describe('every market declares a numbering its own catalogue can honour', () =>
     for (const market of markets) {
       if (market.documents.numbering.source === 'NONE') continue;
       const issuer = market.code === 'AR' ? { issuerFiscalProfile: { condicionIva: '1' } } : {};
-      const resolved = market.documents.numbering.typeOf(document({ ...issuer, purpose: 'DEBIT_NOTE' }));
+      // To the buyer every market has, answering what its market asks of a buyer.
+      const buyer = { ...document().buyer, fiscalProfile: market.documents.defaultCustomer.fiscalProfile };
+      const resolved = market.documents.numbering.typeOf(document({ ...issuer, buyer, purpose: 'DEBIT_NOTE' }));
       if (market.documents.debitNotes) expect(resolved).not.toBeNull();
     }
   });
@@ -200,8 +202,18 @@ describe('the rules each market declares', () => {
 
   it('AR: the class follows from both parties, as AFIP codes the VAT condition', () => {
     const responsable = { issuerFiscalProfile: { condicionIva: '1' } };
-    expect(typeOf('AR', responsable)).toBe('6');
-    expect(typeOf('AR', { ...responsable, buyer: { ...document().buyer, fiscalAttributes: { condicionIva: '1' } } })).toBe('1');
+    const toBuyer = (condicionIva: string) => ({ ...responsable, buyer: { ...document().buyer, fiscalProfile: { condicionIva } } });
+    // AFIP's table «Condición Frente al IVA del receptor»: a responsable inscripto issues an A to a
+    // responsable inscripto and to every monotributista, a B to everybody else (L-8b3b). The A used
+    // to be given only to condition 1, so a monotributista received a B.
+    for (const condition of ['1', '6', '13', '16']) expect(typeOf('AR', toBuyer(condition))).toBe('1');
+    for (const condition of ['4', '5', '7', '8', '9', '10', '15']) expect(typeOf('AR', toBuyer(condition))).toBe('6');
+    // A buyer who has not stated its condition decides nothing: it was read as «not registered», and
+    // every invoice to another responsable inscripto was issued as a B.
+    expect(typeOf('AR', responsable)).toBeNull();
+    // Every condition the buyer field offers has a class.
+    const offered = (knownMarket('AR')?.identity.buyerFiscalFields[0].options ?? []).map((option) => option.code);
+    expect(offered.filter((condition) => typeOf('AR', toBuyer(condition)) === null)).toEqual([]);
     // An exempt issuer and a monotributista issue C, never B.
     expect(typeOf('AR', { issuerFiscalProfile: { condicionIva: '4' } })).toBe('11');
     expect(typeOf('AR', { issuerFiscalProfile: { condicionIva: '6' } })).toBe('11');
@@ -296,15 +308,53 @@ describe('MarketFiscalAdapter — the one engine', () => {
   it('records only the type where the authority stamps or counts, and draws nothing', async () => {
     const mx = await adapter('MX').assignSalesNumber({ invoice: invoice({ currencyCode: 'MXN' }), organizationId: 'org', manager: managerWith() });
     expect(mx).toEqual({ fiscalNumber: null, documentType: 'I', expiresAt: null, sequence: null, series: null });
-    const ar = await adapter('AR').assignSalesNumber({ invoice: invoice({ currencyCode: 'ARS' }), organizationId: 'org', manager: managerWith(organization({ condicionIva: '6' })) });
+    const ar = await adapter('AR').assignSalesNumber({
+      invoice: invoice({ currencyCode: 'ARS', customerFiscalProfile: { condicionIva: '5' } }),
+      organizationId: 'org',
+      manager: managerWith(organization({ condicionIva: '6' })),
+    });
     expect(ar.documentType).toBe('11');
     expect(drawNext).not.toHaveBeenCalled();
   });
 
   it('says which fiscal fact is missing when the market cannot decide the type', async () => {
     await expect(
-      adapter('AR').assignSalesNumber({ invoice: invoice({ currencyCode: 'ARS' }), organizationId: 'org', manager: managerWith(organization({})) }),
+      adapter('AR').assignSalesNumber({
+        invoice: invoice({ currencyCode: 'ARS', customerFiscalProfile: { condicionIva: '1' } }),
+        organizationId: 'org',
+        manager: managerWith(organization({})),
+      }),
     ).rejects.toMatchObject({ messageKey: 'invoices.document_type_undetermined' });
+  });
+
+  /**
+   * The buyer as the document froze it (L-8b3b): its kind and its receiver VAT condition. The kind
+   * used to be read from the live customer's withholding classification, and the condition was
+   * never handed to the numbering, which read it as «not registered».
+   */
+  it('reads the buyer the document froze, and names the field a buyer has not answered', async () => {
+    const issuer = () => managerWith(organization({ condicionIva: '1' }));
+    const live = { taxpayerType: 'COMPANY', fiscalProfile: { condicionIva: '5' } };
+    // A factura A names its buyer by CUIT: the monotributista is identified, as AFIP requires of an A.
+    const monotributista = invoice({
+      currencyCode: 'ARS',
+      customer: live as never,
+      customerTaxId: '20123456786',
+      customerTaxIdType: 'CUIT',
+      customerTaxIdCountry: 'AR',
+      customerTaxpayerKind: 'individual',
+      customerFiscalProfile: { condicionIva: '6' },
+    });
+    await expect(adapter('AR').assignSalesNumber({ invoice: monotributista, organizationId: 'org', manager: issuer() })).resolves.toMatchObject({ documentType: '1' });
+
+    await expect(
+      adapter('AR').assignSalesNumber({ invoice: invoice({ currencyCode: 'ARS', customer: live as never, customerFiscalProfile: {} }), organizationId: 'org', manager: issuer() }),
+    ).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Condición frente al IVA', authority: 'AFIP' } });
+    await expect(
+      adapter('AR').assignSalesNumber({ invoice: invoice({ currencyCode: 'ARS', customerFiscalProfile: { condicionIva: '2' } }), organizationId: 'org', manager: issuer() }),
+    ).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_invalid' });
+    // A market that asks nothing of the buyer is not refused for it.
+    await expect(adapter('MX').assignSalesNumber({ invoice: invoice({ currencyCode: 'MXN', customerFiscalProfile: {} }), organizationId: 'org', manager: managerWith() })).resolves.toMatchObject({ documentType: 'I' });
   });
 
   it('issues no fiscal identity where the product issues none, and refuses a type asked for there', async () => {

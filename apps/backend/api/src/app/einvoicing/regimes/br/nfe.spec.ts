@@ -39,6 +39,8 @@ describe('NFe 4.00', () => {
     stateOrProvince: 'RJ',
     postalCode: '20040-020',
     country: 'BR',
+    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
+    fiscalProfile: {},
   };
 
   const invoice = {

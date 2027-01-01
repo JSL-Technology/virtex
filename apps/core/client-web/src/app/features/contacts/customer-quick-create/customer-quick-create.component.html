@@ -56,6 +56,22 @@
       <input id="taxId" formControlName="taxId" />
     </div>
 
+    @if (asksTaxpayerKind()) {
+      <div class="form-field">
+        <label for="quickTaxpayerKind">{{ 'contacts.customer_form.taxpayer_kind' | translate }} *</label>
+        <select id="quickTaxpayerKind" formControlName="taxpayerKind" aria-describedby="quickTaxpayerKindHint">
+          <option value=""></option>
+          <option value="company">{{ 'contacts.customer_form.taxpayer_kind_company' | translate }}</option>
+          <option value="individual">{{ 'contacts.customer_form.taxpayer_kind_individual' | translate }}</option>
+        </select>
+        <small id="quickTaxpayerKindHint" class="field-hint">{{ 'contacts.customer_form.taxpayer_kind_hint' | translate }}</small>
+      </div>
+    }
+
+    @if (buyerFields().length > 0) {
+      <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="buyerFields()" [kind]="kindOfBuyer()" idPrefix="quick-fiscal-" />
+    }
+
     <div class="form-field">
       <label for="email">{{ 'contacts.customer_form.email' | translate }}</label>
       <input id="email" type="email" formControlName="email" />

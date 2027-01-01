@@ -499,8 +499,83 @@ export function normalizeFiscalFields(
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
 ): Record<string, string> {
+  return normalizeFiscalValues(fiscalFieldsFor(countryCode, kind), values);
+}
+
+// ── What the authority asks the issuer to state about its buyer ─────────────────────────────────
+
+/**
+ * The buyer fields of the issuer's market (`MarketIdentity.buyerFiscalFields`) that apply to a buyer
+ * of one kind. A buyer of no stated kind — a consumer with no number — is asked every field.
+ */
+export function buyerFiscalFieldsFor(countryCode: string | null | undefined, kind?: TaxpayerKindValue | null): readonly FiscalFieldSpec[] {
+  const fields = knownMarket(countryCode)?.identity.buyerFiscalFields ?? [];
+  return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
+}
+
+/** A question some market asks of a buyer, with every market that asks it under that key. */
+export interface BuyerFiscalQuestion {
+  key: string;
+  askedBy: ReadonlyArray<{ market: string; authority: string; field: FiscalFieldSpec }>;
+}
+
+/**
+ * Every question any market asks of a buyer, by key, in a stable order: what a contract that serves
+ * every market describes (the public API's `BuyerFiscalProfile`). Read off the markets' own
+ * declarations, so a market that starts asking something changes the contract with it.
+ */
+export function buyerFiscalQuestions(): BuyerFiscalQuestion[] {
+  const byKey = new Map<string, Array<BuyerFiscalQuestion['askedBy'][number]>>();
+  for (const market of allMarkets()) {
+    for (const field of market.identity.buyerFiscalFields) {
+      const asked = byKey.get(field.key) ?? [];
+      asked.push({ market: market.code, authority: market.profile.fiscalAuthority, field });
+      byKey.set(field.key, asked);
+    }
+  }
+  return [...byKey]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, askedBy]) => ({ key, askedBy: askedBy.sort((a, b) => a.market.localeCompare(b.market)) }));
+}
+
+/**
+ * Check what a customer answers of its company's market's buyer fields: only those keys, only the
+ * authority's codes, every required one answered. The same validator as the company's own.
+ */
+export function validateBuyerFiscalFields(
+  countryCode: string | null | undefined,
+  kind: TaxpayerKindValue | null | undefined,
+  values: Readonly<Record<string, unknown>> = {},
+): FiscalFieldError[] {
+  return validateFiscalValues(buyerFiscalFieldsFor(countryCode, kind), kind ?? undefined, values);
+}
+
+/** The buyer's answers worth storing: the fields asked, trimmed. */
+export function normalizeBuyerFiscalFields(
+  countryCode: string | null | undefined,
+  kind: TaxpayerKindValue | null | undefined,
+  values: Readonly<Record<string, unknown>> = {},
+): Record<string, string> {
+  return normalizeFiscalValues(buyerFiscalFieldsFor(countryCode, kind), values);
+}
+
+/**
+ * What a document's frozen buyer lacks or states wrongly of the fields its market asks, at the
+ * moment it is issued. A key the market no longer asks is not an error here: the document states
+ * what it was drafted with, and the authority reads only what it asks.
+ */
+export function buyerFiscalFieldProblems(
+  countryCode: string | null | undefined,
+  kind: TaxpayerKindValue | null | undefined,
+  values: Readonly<Record<string, unknown>> = {},
+): FiscalFieldError[] {
+  return validateBuyerFiscalFields(countryCode, kind, values).filter((error) => error.reason !== 'unexpected');
+}
+
+/** The answers to a set of fields worth storing: only those fields, trimmed, multi-valued ones sorted. */
+function normalizeFiscalValues(fields: readonly FiscalFieldSpec[], values: Readonly<Record<string, unknown>>): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const field of fiscalFieldsFor(countryCode, kind)) {
+  for (const field of fields) {
     const raw = values[field.key];
     if (field.multiple) {
       const selected = parseMultiValue(raw);

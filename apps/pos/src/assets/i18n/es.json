@@ -369,6 +369,8 @@
   "inventory.warehouse_inactive": "El almacén «{{name}}» está cerrado.",
   "inventory.warehouse_not_found": "El almacén no existe en esta empresa.",
   "invoice.pdf.contingency_legend_do": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.",
+  "invoices.buyer_fiscal_field_invalid": "{{authority}} no acepta lo que el comprador declara en «{{field}}». Corrígelo en la ficha del cliente y vuelve a emitir el documento.",
+  "invoices.buyer_fiscal_field_missing": "{{authority}} exige que el documento indique del comprador: {{field}}. Complétalo en la ficha del cliente y vuelve a emitir el documento.",
   "invoices.debit_note_type_not_valid": "El tipo {{type}} no es un tipo de nota de débito de este mercado.",
   "invoices.document_fiscal_attributes_missing": "{{authority}} pide en cada comprobante estos datos y la empresa no los tiene definidos: {{fields}}. Defínelos en Configuración › Perfil de la empresa › Datos fiscales, o indícalos en el documento.",
   "invoices.document_type_requires_buyer_tax_id": "El tipo de comprobante {{type}} exige el identificador fiscal válido del comprador. Regístralo en el cliente o emite el tipo que corresponde a un consumidor final.",

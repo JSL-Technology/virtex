@@ -85,6 +85,16 @@ export class CountryPackService {
   );
 
   /**
+   * What the market's authority has the company state about a buyer on every document, beyond its
+   * name, document and address: AFIP's receiver VAT condition (L-8b3b). Answered on the customer,
+   * in its `fiscalProfile`, and frozen on each document. Empty while the pack loads and where the
+   * authority asks nothing more of a buyer — the customer forms then show no such section.
+   */
+  readonly buyerFiscalFields = computed<readonly CountryPackFiscalField[]>(
+    () => this.pack()?.customers?.fiscalAttributes ?? [],
+  );
+
+  /**
    * What this market's electronic-invoicing regime is and what it asks of the company.
    *
    * The settings screen used to carry the list itself, keyed by country code — `EC: [...]`,

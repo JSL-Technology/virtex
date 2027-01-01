@@ -369,6 +369,8 @@
   "inventory.warehouse_inactive": "O depósito «{{name}}» está fechado.",
   "inventory.warehouse_not_found": "O depósito não existe nesta empresa.",
   "invoice.pdf.contingency_legend_do": "e-CF emitido en modalidad de Contingencia, el cual podrá ser consultado para su validez fiscal, a partir de las setenta y dos (72) horas.",
+  "invoices.buyer_fiscal_field_invalid": "{{authority}} não aceita o que o comprador declara em «{{field}}». Corrija-o no cadastro do cliente e emita o documento novamente.",
+  "invoices.buyer_fiscal_field_missing": "{{authority}} exige que o documento informe do comprador: {{field}}. Preencha-o no cadastro do cliente e emita o documento novamente.",
   "invoices.debit_note_type_not_valid": "O tipo {{type}} não é um tipo de nota de débito deste mercado.",
   "invoices.document_fiscal_attributes_missing": "{{authority}} pede estes dados em cada comprovante e a empresa não os definiu: {{fields}}. Defina-os em Configurações › Perfil da empresa › Dados fiscais, ou informe-os no documento.",
   "invoices.document_type_requires_buyer_tax_id": "O tipo de documento {{type}} exige o identificador fiscal válido do comprador. Registre-o no cliente ou emita o tipo que corresponde a um consumidor final.",

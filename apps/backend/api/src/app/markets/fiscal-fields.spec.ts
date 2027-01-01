@@ -1,4 +1,8 @@
 import {
+  buyerFiscalFieldProblems,
+  buyerFiscalFieldsFor,
+  normalizeBuyerFiscalFields,
+  validateBuyerFiscalFields,
   documentFiscalFieldsFor,
   resolveDocumentFiscalAttributes,
   validateDocumentFiscalAttributes,
@@ -155,7 +159,7 @@ describe('country fiscal fields', () => {
 
     it('every select option carries a non-empty code and label', () => {
       for (const market of allMarkets()) {
-        for (const field of market.identity.fiscalFields) {
+        for (const field of [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields]) {
           if (field.type !== 'select') continue;
           expect(field.options?.length).toBeGreaterThan(0);
           for (const option of field.options ?? []) {
@@ -166,9 +170,14 @@ describe('country fiscal fields', () => {
       }
     });
 
-    /** Every field any screen asks, of the company, of a purchase or of a product. */
+    /** Every field any screen asks, of the company, of a buyer, of a purchase or of a product. */
     const askedBy = (market: ReturnType<typeof allMarkets>[number]) =>
-      [...market.identity.fiscalFields, ...market.purchases.fiscalAttributes, ...(market.taxes.excise?.productFields ?? [])].map((field) => ({ market: market.code, field }));
+      [
+        ...market.identity.fiscalFields,
+        ...market.identity.buyerFiscalFields,
+        ...market.purchases.fiscalAttributes,
+        ...(market.taxes.excise?.productFields ?? []),
+      ].map((field) => ({ market: market.code, field }));
 
     it('shows beside a label only a code the authority publishes, never a name of the product’s (QA-24)', () => {
       const internal = allMarkets()
@@ -188,7 +197,7 @@ describe('country fiscal fields', () => {
 
     it('every text field carries an anchored pattern', () => {
       for (const market of allMarkets()) {
-        for (const field of market.identity.fiscalFields) {
+        for (const field of [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields]) {
           if (field.type !== 'text') continue;
           expect(field.pattern).toBeDefined();
           expect(() => new RegExp(field.pattern as string)).not.toThrow();
@@ -210,6 +219,46 @@ describe('country fiscal fields', () => {
    * What the authority asks of each DOCUMENT (audit 2026-12-13, F-06): the Dominican TipoIngresos
    * is an element of every e-CF and a field of every 607 line, not a property of the company.
    */
+  /**
+   * What the authority has the issuer state about its buyer (L-8b3b): AFIP's receiver VAT condition
+   * under RG 5616. The builders sent nothing, and the numbering read the condition as «not
+   * registered», so every A was issued as a B.
+   */
+  describe('fields asked of the buyer', () => {
+    it('Argentina asks the receiver VAT condition, with the eleven codes AFIP publishes', () => {
+      const [condition] = buyerFiscalFieldsFor('AR');
+      expect(condition.key).toBe('condicionIva');
+      expect(condition.required).toBe(true);
+      expect((condition.options ?? []).map((option) => option.code)).toEqual(['1', '4', '5', '6', '7', '8', '9', '10', '13', '15', '16']);
+      expect(buyerFiscalFieldsFor('DO')).toEqual([]);
+      expect(buyerFiscalFieldsFor(null)).toEqual([]);
+    });
+
+    it('refuses a buyer with no condition, one AFIP does not publish, and a key nobody asked', () => {
+      expect(validateBuyerFiscalFields('AR', 'company', { condicionIva: '1' })).toEqual([]);
+      expect(validateBuyerFiscalFields('AR', null, {}).map((error) => error.reason)).toEqual(['required']);
+      expect(validateBuyerFiscalFields('AR', 'individual', { condicionIva: '2' }).map((error) => error.reason)).toEqual(['unknown_option']);
+      expect(validateBuyerFiscalFields('DO', 'company', { condicionIva: '1' }).map((error) => error.reason)).toEqual(['unexpected']);
+    });
+
+    it('stores only what the market asks, trimmed', () => {
+      expect(normalizeBuyerFiscalFields('AR', 'company', { condicionIva: ' 6 ', giro: 'x' })).toEqual({ condicionIva: '6' });
+      expect(normalizeBuyerFiscalFields('US', 'company', { condicionIva: '6' })).toEqual({});
+    });
+
+    it('at issue, names what the frozen buyer lacks, and not a key the market stopped asking', () => {
+      expect(buyerFiscalFieldProblems('AR', 'company', {}).map((error) => `${error.key}:${error.reason}`)).toEqual(['condicionIva:required']);
+      expect(buyerFiscalFieldProblems('DO', 'company', { condicionIva: '1' })).toEqual([]);
+    });
+
+    it('every market’s default customer answers its buyer fields', () => {
+      const unanswered = allMarkets().flatMap((market) =>
+        validateBuyerFiscalFields(market.code, null, market.documents.defaultCustomer.fiscalProfile).map((error) => `${market.code} ${error.key}: ${error.reason}`),
+      );
+      expect(unanswered).toEqual([]);
+    });
+  });
+
   describe('fields asked of every document', () => {
     it('the Dominican income type is one, and a market that asks nothing of a document has none', () => {
       expect(documentFiscalFieldsFor('DO').map((field) => field.key)).toEqual(['tipoIngreso']);

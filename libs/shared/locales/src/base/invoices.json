@@ -1143,6 +1143,16 @@
     "en": "The document type cannot be determined: the company is missing a fiscal detail {{authority}} requires (for instance, its tax condition). Complete it in Settings › Company profile.",
     "pt": "Não é possível determinar o tipo de documento: falta um dado fiscal da empresa que {{authority}} exige (por exemplo, sua condição perante o imposto). Complete-o em Configurações › Perfil da empresa."
   },
+  "invoices.buyer_fiscal_field_missing": {
+    "es": "{{authority}} exige que el documento indique del comprador: {{field}}. Complétalo en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} requires the document to state the buyer’s {{field}}. Fill it in on the customer’s record and issue the document again.",
+    "pt": "{{authority}} exige que o documento informe do comprador: {{field}}. Preencha-o no cadastro do cliente e emita o documento novamente."
+  },
+  "invoices.buyer_fiscal_field_invalid": {
+    "es": "{{authority}} no acepta lo que el comprador declara en «{{field}}». Corrígelo en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} does not accept what the buyer states as «{{field}}». Correct it on the customer’s record and issue the document again.",
+    "pt": "{{authority}} não aceita o que o comprador declara em «{{field}}». Corrija-o no cadastro do cliente e emita o documento novamente."
+  },
   "invoices.draft_cannot_be_debited": {
     "es": "Un borrador no admite nota de débito: edítalo directamente.",
     "en": "A draft takes no debit note: edit it directly.",

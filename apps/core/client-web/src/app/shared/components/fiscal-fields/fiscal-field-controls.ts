@@ -1,5 +1,34 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import type { CountryPackFiscalField } from '@virtex/shared/types';
 import { FiscalFieldOption, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
+
+/**
+ * A field the company's country pack publishes (`CountryPackFiscalField`) as the fiscal-field
+ * controls and `vx-fiscal-fields` take it: the same declaration, with its catalogue keys kept so the
+ * component reads them in the reader's language and the authority's own wording where there is none.
+ */
+export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpec {
+  return {
+    key: field.key,
+    label: field.label,
+    labelKey: field.labelKey ?? undefined,
+    help: field.help ?? undefined,
+    helpKey: field.helpKey ?? undefined,
+    required: field.required,
+    type: field.type,
+    multiple: field.multiple,
+    options: field.options.map((option) => ({
+      code: option.code,
+      label: option.label,
+      labelKey: option.labelKey ?? undefined,
+      appliesTo: option.appliesTo ?? undefined,
+    })),
+    hideCodes: field.hideCodes,
+    pattern: field.pattern ?? undefined,
+    example: field.example ?? undefined,
+    appliesTo: field.appliesTo ?? undefined,
+  };
+}
 
 /** The fields that apply to one kind of taxpayer. With no kind, every field. */
 export function fiscalFieldsFor(fields: readonly FiscalFieldSpec[], kind?: TaxpayerKind | null): FiscalFieldSpec[] {

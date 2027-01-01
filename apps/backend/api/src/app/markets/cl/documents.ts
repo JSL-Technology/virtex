@@ -68,6 +68,6 @@ export const documents: MarketDocuments = {
   counterpartyVerdictCodes: null,
   // The regime writes the nota de débito (56) now, referring to the DTE it corrects.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   numbering: NUMBERING,
 };

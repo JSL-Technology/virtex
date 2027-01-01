@@ -20,6 +20,7 @@ export type BuyerSnapshot = Pick<
   | 'customerTaxIdType'
   | 'customerTaxIdCountry'
   | 'customerTaxpayerKind'
+  | 'customerFiscalProfile'
   | 'customerCountry'
 >;
 
@@ -37,6 +38,9 @@ export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
     customerTaxIdType: customer.identityDocumentTypeCode ?? null,
     customerTaxIdCountry: customer.identityDocumentCountry ?? null,
     customerTaxpayerKind: customer.taxpayerKind ?? null,
+    // What the buyer answered of the market's buyer fields (L-8b3b), copied so a later edit of the
+    // customer does not change what an issued document states.
+    customerFiscalProfile: { ...(customer.fiscalProfile ?? {}) },
     customerCountry: isoCountry(customer.country),
   };
 }
@@ -53,6 +57,7 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
     customerTaxIdType: document.customerTaxIdType ?? null,
     customerTaxIdCountry: document.customerTaxIdCountry ?? null,
     customerTaxpayerKind: document.customerTaxpayerKind ?? null,
+    customerFiscalProfile: { ...(document.customerFiscalProfile ?? {}) },
     customerCountry: document.customerCountry ?? null,
   };
 }

@@ -108,6 +108,10 @@ export enum PaymentMethod {
 @Entity({ name: 'invoices' })
 @Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Check(
+  'CK_invoices_customer_fiscal_profile',
+  `jsonb_typeof(customer_fiscal_profile) = 'object' AND NOT jsonb_path_exists(customer_fiscal_profile, '$.* ? (@.type() != "string")')`,
+)
+@Check(
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
 )
@@ -304,6 +308,15 @@ export class Invoice {
    */
   @Column({ name: 'customer_taxpayer_kind', type: 'varchar', length: 16, nullable: true })
   customerTaxpayerKind?: TaxpayerKindValue | null;
+
+  /**
+   * What the buyer answered of its company's market's buyer fields, frozen with the document
+   * (L-8b3b): AFIP's receiver VAT condition, which the document states and which decides its class.
+   * Required ones are checked when the document is issued, and a document is not issued without
+   * them.
+   */
+  @Column({ name: 'customer_fiscal_profile', type: 'jsonb', default: () => `'{}'` })
+  customerFiscalProfile: Record<string, string>;
 
   /**
    * The buyer's city, state and postal code, frozen at issuance like the street (L-8b2). The NF-e

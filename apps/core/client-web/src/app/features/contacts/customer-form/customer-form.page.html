@@ -98,6 +98,10 @@
               <small class="field-hint">{{ 'contacts.party_tax_regime.customer_hint' | translate }}</small>
             </div>
           }
+          @if (buyerFields().length > 0) {
+            <!-- What the company's authority has every document state about its buyer (L-8b3b). -->
+            <vx-fiscal-fields class="full-width" [group]="fiscalProfileGroup" [fields]="buyerFields()" [kind]="buyerKind()" idPrefix="buyer-fiscal-" />
+          }
         </section>
 
         <section class="form-section">

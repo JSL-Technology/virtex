@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { TaxpayerKind } from '../../markets';
 
 /**
@@ -45,6 +45,16 @@ export class ReissueRejectedDto {
   @IsOptional()
   @IsEnum(TaxpayerKind)
   customerTaxpayerKind?: TaxpayerKind | null;
+
+  /**
+   * The buyer's answers to what its market's authority asks of a buyer, corrected (L-8b3b): AFIP's
+   * receiver VAT condition, which AFIP checks against its own register. The whole answer, judged as
+   * a customer's is; where the document's type follows from it (factura A or B) the market decides
+   * the type again, and a number drawn for the other type is not reused.
+   */
+  @IsOptional()
+  @IsObject()
+  customerFiscalProfile?: Record<string, string>;
 
   @IsOptional()
   @IsString()

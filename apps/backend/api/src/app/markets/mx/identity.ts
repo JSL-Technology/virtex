@@ -113,5 +113,6 @@ export const identity: MarketIdentity = {
       helpKey: 'fiscal.help.mx_tax_regime',
     },
   ],
+  buyerFiscalFields: [],
   supranationalRegimeCodes: {},
 };
