@@ -132,7 +132,7 @@ psycopg-binary==3.3.6
     # via psycopg
 psycopg-pool==3.3.3
     # via psycopg
-pyarrow==26.0.0
+pyarrow==26.0.1
     # via triad
 pycparser==3.11
     # via cffi

@@ -277,7 +277,7 @@
     "nestjs-throttler-storage-redis": "^0.5.1",
     "nestjs-typeorm-paginate": "^4.1.0",
     "ng-recaptcha-19": "^20.0.4",
-    "node-forge": "1.4.4",
+    "node-forge": "1.5.0",
     "nodemailer": "^10.1.2",
     "openid-client": "^6.8.8",
     "opossum": "^9.0.0",
@@ -338,10 +338,10 @@
       "websocket-driver": "^0.8.3"
     },
     "engine.io-client": {
-      "ws": "^8.23.1"
+      "ws": "^8.23.4"
     },
     "@module-federation/dts-plugin": {
-      "ws": "^8.23.1"
+      "ws": "^8.23.4"
     },
     "@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk",
     "axios": "$axios",
