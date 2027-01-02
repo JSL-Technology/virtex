@@ -47,8 +47,31 @@ export interface FiscalDocumentTypeSpec {
   isCreditNote: boolean;
   /** True when the buyer's tax identifier is mandatory for the type. */
   requiresBuyerTaxId: boolean;
+  /**
+   * The parts of the buyer's address the authority reads on a document of this type, each with
+   * whether it must be there and the longest it accepts: the SII's `DirRecep` (70) and `CmnaRecep`
+   * (20), required on a factura and optional on a note. Checked on the document's frozen buyer
+   * before it is numbered, so a document the authority would refuse for its address is never
+   * given a folio. Absent where the authority reads none of it.
+   */
+  buyerAddress?: BuyerAddressRules;
   sortOrder: number;
 }
+
+/**
+ * A part of the buyer's address, as the document froze it: the street line, and the locality — the
+ * market's own unit (`MarketAddressModel.locality`), the Chilean comuna.
+ */
+export type BuyerAddressPart = 'street' | 'locality';
+
+/** What the authority asks of one part of the buyer's address on a document type. */
+export interface BuyerAddressRule {
+  required: boolean;
+  /** The longest the authority's schema accepts, in characters. */
+  maxLength: number;
+}
+
+export type BuyerAddressRules = Readonly<Partial<Record<BuyerAddressPart, BuyerAddressRule>>>;
 
 /**
  * A document type as its market declares it: the market's code is implied, and whether it credits
@@ -100,6 +123,11 @@ export interface DocumentToNumber {
      * required ones have been checked before the numbering reads them.
      */
     fiscalProfile: Readonly<Record<string, string>>;
+    /**
+     * Where the buyer is, as the document froze it (`invoices.customer_address`, `customer_city`):
+     * what a type's `buyerAddress` rules are checked against.
+     */
+    address: Readonly<Record<BuyerAddressPart, string | null>>;
   };
   /** The issuer's fiscal data the authority required at registration (`organizations.fiscal_profile`). */
   issuerFiscalProfile: Readonly<Record<string, string>>;

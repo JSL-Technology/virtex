@@ -38,6 +38,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         pattern: null,
         example: null,
         appliesTo: null,
+        requiredOf: null,
       },
     ],
     selfIssuedDocuments: [
@@ -62,6 +63,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
   examples: { city: 'Santo Domingo', postalCode: '10101', phone: '809 555 0100' },
   divisionLabel: 'Provincia',
   divisions: [],
+  locality: null,
 };
 
 /** Another market's pack, for a test about a market that is not the Dominican Republic. */
@@ -85,6 +87,28 @@ export const AR_RECEIVER_VAT_CONDITION: CountryPackFiscalField = {
   pattern: null,
   example: null,
   appliesTo: null,
+  requiredOf: null,
+};
+
+/**
+ * What the SII has a factura state about its receptor (GiroRecep), as the Chilean pack publishes
+ * it: required of a buyer that states a RUT, and of no one else (L-8b3c).
+ */
+export const CL_BUYER_LINE_OF_BUSINESS: CountryPackFiscalField = {
+  key: 'giro',
+  label: 'Giro comercial',
+  labelKey: 'fiscal.labels.line_of_business',
+  help: null,
+  helpKey: 'fiscal.help.cl_buyer_line_of_business',
+  required: true,
+  type: 'text',
+  multiple: false,
+  options: [],
+  hideCodes: false,
+  pattern: '^.{3,40}$',
+  example: 'Comercio mayorista',
+  appliesTo: null,
+  requiredOf: 'identified',
 };
 
 export function testCountryPack(overrides: Partial<TenantCountryPackResponse>): TenantCountryPackResponse {

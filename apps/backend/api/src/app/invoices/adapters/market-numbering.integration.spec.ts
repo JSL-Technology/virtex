@@ -104,8 +104,14 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       id: '00000000-0000-0000-0000-000000000000',
       organizationId,
       customerId,
-      // Denormalised onto the document at issuance, exactly as `issueWithin` leaves it.
+      // Denormalised onto the document at issuance, exactly as `issueWithin` leaves it: a Chilean
+      // company, with the giro it answered and the street and comuna the SII requires on a factura
+      // (L-8b3c). Another market's test states its own buyer.
       customerTaxId: '76086428-5',
+      customerTaxpayerKind: 'company',
+      customerFiscalProfile: { giro: 'Comercio al por mayor' },
+      customerAddress: 'Av. Brasil 1234',
+      customerCity: 'Valparaíso',
       type: InvoiceType.INVOICE,
       issueDate: TODAY,
       currencyCode: 'CLP',
@@ -140,6 +146,10 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     );
 
   describe('Chile — SII', () => {
+    /** The last folio the 33 range handed out: a refused document must not have spent one. */
+    const nextFolio = () =>
+      db.uow.transaction(async (manager) => Number((await lockedRange(manager, 'CL', '33')).currentSequence));
+
     it('draws the folio from the CAF authorised for the type the sale is, and records it', () =>
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'CL', documentType: '33', startsAt: 500, endsAt: 599, authorizationCode: 'CAF-2026-33' });
@@ -156,6 +166,40 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         await expect(issue('CL', { tax: 0, total: 100_000 }, '33')).rejects.toMatchObject({
           messageKey: 'invoices.you_asked_type_requested_document_type',
         });
+      }));
+
+    /**
+     * What the SII requires of a factura's receptor beyond its RUT (Formato DTE v2.5, fields 57, 60
+     * and 61): its giro, and the street and comuna of its address. A document lacking one is refused
+     * before a folio is drawn for it, naming what is missing, and one whose address is longer than
+     * the schema takes is refused rather than cut to fit.
+     */
+    it.each<[string, Partial<Invoice>, Record<string, unknown>]>([
+      ['no giro', { customerFiscalProfile: {} }, { messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Giro comercial', authority: 'SII' } }],
+      ['no street', { customerAddress: null }, { messageKey: 'invoices.buyer_street_missing', params: { type: '33', authority: 'SII' } }],
+      ['no comuna', { customerCity: '  ' }, { messageKey: 'invoices.buyer_locality_missing', params: { type: '33', locality: 'Comuna' } }],
+      ['a street longer than 70', { customerAddress: 'A'.repeat(71) }, { messageKey: 'invoices.buyer_street_too_long', params: { maxLength: 70 } }],
+      ['a comuna longer than 20', { customerCity: 'C'.repeat(21) }, { messageKey: 'invoices.buyer_locality_too_long', params: { maxLength: 20 } }],
+    ])('refuses a factura to a buyer with %s, before spending a folio', (_case, change, refusal) =>
+      db.asTenant(organizationId, async () => {
+        await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100 });
+        const before = await nextFolio();
+
+        await expect(issue('CL', change)).rejects.toMatchObject(refusal);
+        expect(await nextFolio()).toBe(before);
+      }));
+
+    it('numbers a nota de crédito whose buyer states no address, which a note may leave out', () =>
+      db.asTenant(organizationId, async () => {
+        await register({ countryCode: 'CL', documentType: '61', startsAt: 1, endsAt: 100 });
+
+        const note = await db.uow.transaction((manager) =>
+          market('CL').assignCreditNoteNumber({
+            ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, customerAddress: null, customerCity: null } as Partial<Invoice>),
+            originalInvoice: { fiscalDocumentType: '33', fiscalNumber: '500' } as Invoice,
+          }),
+        );
+        expect(note).toMatchObject({ documentType: '61', fiscalNumber: '1' });
       }));
 
     it('keeps the CAF key encrypted at rest and hands it back only when asked for', () =>

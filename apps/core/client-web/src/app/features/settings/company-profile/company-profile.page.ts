@@ -98,6 +98,8 @@ export class CompanyProfilePage implements OnInit {
   readonly taxIdExample = computed(() => this.config()?.taxIdExample ?? '');
   readonly divisions = computed(() => this.config()?.address.divisions ?? null);
   readonly divisionLabel = computed(() => this.config()?.address.divisionLabel ?? '');
+  /** The market's name for the locality line where it is not the city: a Chilean company's comuna, which its DTE states. */
+  readonly localityLabel = computed(() => this.config()?.address.localityLabel ?? null);
   readonly postalCodeLabel = computed(() => this.config()?.address.postalCodeLabel ?? '');
   readonly phoneExample = computed(() => exampleNationalNumber(this.selectedCountry()));
 

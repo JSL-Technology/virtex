@@ -278,6 +278,7 @@ export class LocalizationService implements OnModuleInit {
         postalCodePattern: profile.address.postalCodePattern,
         postalCodeRequired: profile.address.postalCodeRequired,
         divisionLabel: t(profile.address.divisionLabel, profile.address.divisionLabelKey),
+        localityLabel: profile.address.locality ? t(profile.address.locality.label, profile.address.locality.labelKey) : null,
         postalCodeLabel: t(profile.address.postalCodeLabel, profile.address.postalCodeLabelKey),
       },
       electronicInvoicing: { required: market.einvoicing.required, regime: market.einvoicing.regime },

@@ -129,16 +129,12 @@ export class FiscalRegimeSettings {
   @Column({ name: 'resolution_number', type: 'varchar', length: 64, nullable: true })
   resolutionNumber?: string | null;
 
-  /** Chile: the tenant's economic activity code, which the SII requires on every DTE. */
-  @Column({ name: 'activity_code', type: 'varchar', length: 16, nullable: true })
-  activityCode?: string | null;
-
-  /** Chile: the comuna of the issuing address, which the SII requires and an address line is not. */
-  @Column({ name: 'origin_comuna', type: 'varchar', length: 64, nullable: true })
-  originComuna?: string | null;
-
-  /** Chile: the city of the issuing address. */
-  @Column({ name: 'origin_city', type: 'varchar', length: 64, nullable: true })
+  /**
+   * Chile: the city the DTE may state beside the comuna of origin (`CiudadOrigen`, optional), as long
+   * as the SII's schema takes it (`CiudadType`, 20). The giro and activity code are the company's
+   * fiscal profile, and the address and comuna of origin the company's own address (L-8b3c).
+   */
+  @Column({ name: 'origin_city', type: 'varchar', length: 20, nullable: true })
   originCity?: string | null;
 
   // ── Transmission (FAC-EINV-04) ─────────────────────────────────────────────────────────────

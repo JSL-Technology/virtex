@@ -72,6 +72,25 @@ export const identity: MarketIdentity = {
       example: '620100',
     },
   ],
-  buyerFiscalFields: [],
+  /**
+   * The SII's `GiroRecep`: the buyer's line of business, which the Formato DTE (v2.5, field 57)
+   * makes obligatory on a factura and a factura exenta and the schema caps at 40 characters. It
+   * was never written, so every factura the product built was one the SII refuses (L-8b3c).
+   */
+  buyerFiscalFields: [
+    {
+      key: 'giro',
+      label: 'Giro comercial',
+      labelKey: 'fiscal.labels.line_of_business',
+      required: true,
+      // Every DTE names a RUT: a buyer without one receives none, and is asked no giro.
+      requiredOf: 'identified',
+      type: 'text',
+      pattern: '^.{3,40}$',
+      example: 'Comercio al por menor de alimentos',
+      help: 'El SII exige el giro del comprador en cada factura.',
+      helpKey: 'fiscal.help.cl_buyer_line_of_business',
+    },
+  ],
   supranationalRegimeCodes: {},
 };

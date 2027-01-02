@@ -3431,3 +3431,144 @@ Corrección: se usa el contrato de plataforma que ya existía para la numeració
   compilación de la API no los necesita.
 
 `verify:boundaries` queda sin regresiones.
+
+## F-49 · La factura del SII no decía el giro del comprador, y el emisor se describía con datos de otra cosa (L-8b3c)
+
+**Evidencia.** En `c6fe76af`:
+
+```
+sii.builder.ts:113       emisor.ele('GiroEmis', {}, (organization.industry ?? '').slice(0, 80));
+sii.builder.ts:114       emisor.ele('Acteco', {}, input.activityCode);
+sii.builder.ts:121-123   RznSocRecep, y DirRecep / CmnaRecep solo «if (buyer.address)» / «if (buyer.city)»   (sin GiroRecep)
+sii.builder.ts:240       if (!input.activityCode?.trim()) throw … economic_activity_code_sii_requires_document
+sii.adapter.ts:64-67     exige settings.activityCode, settings.originComuna y settings.originCity
+sii.adapter.ts:100-104   activityCode: settings.activityCode … address: organization.address ?? ''
+markets/cl/identity.ts:66-73   codigoActividadEconomica: campo obligatorio del perfil fiscal, '^\d{6}$'
+markets/cl/identity.ts:75      buyerFiscalFields: []
+fiscal-regime-settings.entity.ts:133-141   activity_code varchar(16), origin_comuna varchar(64), origin_city varchar(64)
+```
+
+Fuentes: *Formato de Documentos Tributarios Electrónicos* v2.5 (SII, 2026-02), pp. 16–20, y su
+esquema `docs/fiscal/cl-chile/02-xsd/schema_dte_extraido/DTE_v10.xsd` (actualizado el 06/02/2026).
+
+- **GiroRecep nunca se escribía.** El campo 57 es obligatorio (código 1) en la factura afecta (33)
+  y en la exenta (34), y opcional (código 3) en las notas. Sin él el SII rechaza el DTE. El producto
+  no tenía dónde guardar el giro de un cliente: toda factura que construía era una que el SII
+  rechaza.
+- **GiroEmis era el sector de la empresa.** `organizations.industry` es la pregunta del producto
+  sobre qué pantallas mostrar. Se cortaba a 80 caracteres y, si faltaba, se escribía vacío. El giro
+  que la empresa declaró en su perfil fiscal (`markets/cl/identity.ts`) no se leía nunca.
+- **El código de actividad estaba dos veces.** Una vez en el perfil fiscal, validado por el mercado
+  (`^\d{6}$`), y otra en `fiscal_regime_settings.activity_code`, un texto libre de 16 caracteres.
+  El DTE leía la copia sin validar.
+- **La comuna de origen estaba fuera de la dirección.** `origin_comuna` repetía una línea de la
+  dirección de la empresa, y DirOrigen se escribía vacío cuando la empresa no tenía dirección.
+  Ninguna longitud se comprobaba contra el esquema (DirOrigen y DirRecep 70, CmnaRecep y
+  CiudadOrigen 20, según `SiiTypes_v10.xsd`).
+- **La dirección del comprador se escribía si estaba.** En una factura la calle y la comuna del
+  receptor son obligatorias (campos 60 y 61). El DTE las omitía sin avisar, y la comuna era el texto
+  de la ciudad.
+
+**Corrección.**
+
+- **El mercado declara lo que pide del comprador.** `markets/cl/identity.ts` añade el campo de
+  comprador `giro` (`^.{3,40}$`, la longitud de GiroRecep) con `requiredOf: 'identified'`: es
+  obligatorio para un comprador que indica un RUT y opcional para el que no. Todo DTE del producto
+  nombra un RUT (`requiresBuyerTaxId` en los cuatro tipos), así que al «Consumidor final» no se le
+  pide un giro que no tiene. La misma regla se aplica en:
+  - el servicio de clientes, que además vuelve a juzgar las respuestas cuando el cliente pasa a
+    indicar un RUT o deja de hacerlo;
+  - la reemisión;
+  - la numeración y el constructor;
+  - los formularios (`buyerFieldsBinding`).
+- **Cada tipo de documento declara la dirección que lee.** `FiscalDocumentTypeSpec.buyerAddress`
+  dice qué parte es obligatoria y su longitud máxima: calle 70 y comuna 20 obligatorias en 33 y 34,
+  opcionales en 56 y 61. `MarketFiscalAdapter.assertBuyerAddress` lo comprueba **antes de gastar un
+  folio**, nombra la parte que falta y nunca la recorta. Los mensajes son claves literales
+  (`BUYER_ADDRESS_REFUSALS`), de modo que `i18n:verify` las ve.
+- **La localidad de una dirección chilena es la comuna.** `MarketAddressModel.locality` la declara.
+  El paquete de país la publica (`locality`, `localityLabel`), los tres formularios la rotulan
+  «Comuna» y el DTE la escribe en CmnaRecep y CmnaOrigen.
+- **El emisor se lee de donde se declaró.**
+  - `SiiRegimeAdapter.issuerOf` valida el perfil con la regla del mercado y entrega giro y Acteco;
+    si falta uno, nombra cuál (`einvoicing.missing.cl.giro` / `acteco`).
+  - `originOf` toma la dirección y la comuna de la empresa, comprobadas contra el esquema
+    (`origin_address`, `origin_commune`).
+  - La configuración solo guarda la ciudad de origen, que es opcional (`origin_city` varchar(20)).
+- **Migración `SiiIssuerStatesItsDataOnce1790203900000`:**
+  - copia un `activity_code` de seis dígitos al perfil fiscal cuando el perfil no tiene respuesta;
+  - lleva la comuna a la línea de localidad de la dirección, y la ciudad que esa línea tenía a
+    `origin_city` cuando la configuración no declara una;
+  - se detiene, diciendo cuántas, si una ciudad no es ni la comuna ni la ciudad de origen (perdería
+    una de las dos) o si una ciudad de origen no cabe en 20 caracteres;
+  - reduce `origin_city` a 20 y retira `activity_code` y `origin_comuna`.
+
+  `down` vuelve a crear las dos columnas desde donde ahora viven los datos.
+
+**Despliegue y recuperación.** La migración corre antes que la aplicación nueva. Si se detiene,
+nada cambia (una transacción) y el mensaje dice qué decidir. La aplicación anterior falla al leer la
+configuración de facturación electrónica sobre el esquema nuevo (pide dos columnas que ya no
+existen): para volver a ella se corre antes `migration:revert`, que recrea las columnas desde el
+perfil fiscal y la dirección. Se probó hacia atrás y hacia
+adelante en `virtex_test` y `virtex_appv`, y `check:schema-drift` no muestra deriva.
+
+**Pruebas.**
+
+- `sii-issuer-states-its-data-once.migration.spec` (PostgreSQL real, 4/4), que comprueba que:
+  - el código pasa al perfil y una respuesta vacía no cuenta;
+  - la comuna pasa a la dirección y conserva la ciudad que desplaza;
+  - otro mercado no se toca;
+  - queda solo `origin_city(20)`, y PostgreSQL rechaza 21 caracteres;
+  - `down` y `up` dan el mismo resultado;
+  - la migración se detiene por una ciudad ambigua y por una ciudad demasiado larga.
+- `sii.spec`:
+  - GiroEmis, Acteco, DirOrigen, CmnaOrigen y CiudadOrigen salen de lo declarado, en el orden del
+    esquema, y el sector no aparece;
+  - GiroRecep va detrás de RznSocRecep, con DirRecep y CmnaRecep;
+  - un comprador sin giro se rechaza nombrando el campo;
+  - una nota sin dirección del comprador sale sin ella.
+- `regime-adapters.spec`:
+  - el DTE firmado lleva emisor y receptor como cada uno se declaró;
+  - ocho casos de emisor incompleto o demasiado largo, cada uno con su clave.
+- `market-numbering.integration.spec`:
+  - cinco rechazos de una factura (sin giro, sin calle, sin comuna, calle de 71, comuna de 21), cada
+    uno **sin gastar el folio**;
+  - una nota de crédito sin dirección sí se numera.
+- `fiscal-fields.spec`:
+  - el «Consumidor final» de cada mercado responde lo que su mercado le pide;
+  - el giro chileno se pide solo a quien indica un RUT.
+- `party-identity-documents.integration.spec`:
+  - un cliente chileno con RUT y sin giro se rechaza;
+  - el «Consumidor final» se edita sin giro;
+  - al pasar a indicar un RUT se le exige el giro aunque la actualización no lo mencione.
+- `customer-form.spec` (web): el giro es obligatorio exactamente mientras el cliente indica un RUT.
+
+**Queda aparte (F-47, F-48).** Esta revisión encontró, en el mismo módulo, defectos que no son de
+datos del emisor ni del comprador, y se registran por separado:
+
+- F-47: el DD del timbre no incluye CAF ni TSTED; el sello se calcula sobre UTF-8 y el SII lo
+  verifica sobre ISO-8859-1; TmstFirma se inventa a las 12:00; la tasa tiene un `?? 19` por
+  defecto; MntNeto se escribe en la exenta; no se comprueba la longitud de los nombres (100).
+- F-48: el envío es un POST del DTE suelto, sin EnvioDTE, Carátula, semilla, token ni DTEUpload.
+
+**Hallado al verificar: dos fallos de los verificadores.**
+
+- **`verify:security` fallaba desde F-45.** `subscription-writes` llamaba «código de ejecución» a
+  todo lo que no fuera `.spec.ts`, así que `audit.testing.ts` y `number-series.testing.ts` contaban
+  como código que importa el arnés de pruebas. Esos dos archivos son soporte de pruebas:
+  `tsconfig.app.json` los deja fuera de la compilación y boundaries impide que producción los
+  importe. El verificador ahora cuenta como soporte de pruebas lo mismo que la compilación: el arnés
+  y los `*.testing.ts` de cada módulo. Además comprueba que ningún archivo de ejecución importe un
+  `*.testing`, porque esa es la garantía en la que se apoya la exención. Se probó con un archivo de
+  ejecución temporal que importaba `./audit.testing`: el verificador lo detectó, y el archivo se
+  borró.
+- **El adaptador del SII importaba la entidad de Identidad.** `verify:boundaries` subió de 58 a 59
+  el par ventas → identidad, porque `issuerOf` y `originOf` tipaban la empresa como la entidad
+  `Organization`. Ahora la tipan con los contratos públicos `OrganizationFiscalIdentity` y
+  `OrganizationIssuerParticulars`, y el verificador vuelve a quedar sin regresiones.
+- **El contrato público cambia de forma compatible.** `BuyerFiscalProfile` se genera a partir de
+  lo que preguntan los mercados, así que gana el campo opcional `giro`. `verify:public-api` falló
+  hasta que se regeneró `docs/api/public-api-v1.openapi.json` (`WRITE_PUBLIC_API_CONTRACT=1` con
+  `public-api-document.spec`). La descripción dice la regla tal como es: «required, when `taxId` is
+  stated», y el patrón `^.{3,40}$`. Decir «required of every buyer» habría sido falso.
+  `public-api-compat` confirma que el contrato respeta todo lo que prometía en HEAD.

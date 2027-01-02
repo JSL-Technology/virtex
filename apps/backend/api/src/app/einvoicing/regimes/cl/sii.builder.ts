@@ -5,6 +5,7 @@ import { requireBuyerDocument } from '../buyer-document';
 import type { DocumentBuyer } from '../document-buyer';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { buyerFiscalFieldProblems } from '../../../markets';
 import { issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 
@@ -42,10 +43,23 @@ export interface SiiBuildInput {
   modifies?: ModifiedDocumentReference | null;
   /** The authorised range this folio was drawn from, and the key that seals its timbre. */
   caf: { folio: number; rangeFrom: number; rangeTo: number; authorizedOn: string; privateKeyPem: string; rawCafXml: string };
-  /** The tenant's economic activity code, which the SII requires on the document. */
+  /** What the company declared to the SII (`organizations.fiscal_profile`). */
+  issuer: SiiIssuer;
+  /** Where the document is issued from. */
+  origin: SiiOrigin;
+}
+
+/** `GiroEmis` and `Acteco`: the company's giro and economic activity code, as it registered them. */
+export interface SiiIssuer {
+  giro: string;
   activityCode: string;
-  /** Comuna and city of the issuing address. */
-  origin: { comuna: string; city: string; address: string };
+}
+
+/** `DirOrigen`, `CmnaOrigen` and the optional `CiudadOrigen`: the company's address and comuna. */
+export interface SiiOrigin {
+  address: string;
+  comuna: string;
+  city: string | null;
 }
 
 export class SiiBuilder {
@@ -110,15 +124,20 @@ export class SiiBuilder {
     const emisor = encabezado.ele('Emisor');
     emisor.ele('RUTEmisor', {}, this.rut(organization.taxId));
     emisor.ele('RznSoc', {}, organization.legalName);
-    emisor.ele('GiroEmis', {}, (organization.industry ?? '').slice(0, 80));
-    emisor.ele('Acteco', {}, input.activityCode);
+    emisor.ele('GiroEmis', {}, input.issuer.giro);
+    emisor.ele('Acteco', {}, input.issuer.activityCode);
     emisor.ele('DirOrigen', {}, input.origin.address);
     emisor.ele('CmnaOrigen', {}, input.origin.comuna);
-    emisor.ele('CiudadOrigen', {}, input.origin.city);
+    if (input.origin.city) emisor.ele('CiudadOrigen', {}, input.origin.city);
 
+    // The receptor in the schema's order: RUT, name, giro, then the address — its street and its
+    // comuna, the locality of a Chilean address. The numbering stopped a factura whose buyer lacks
+    // either, or states one longer than the schema takes (`markets/cl/documents.ts`), before a
+    // folio was drawn for it; a note may carry them, and does when the buyer has them.
     const receptor = encabezado.ele('Receptor');
     receptor.ele('RUTRecep', {}, this.rut(this.buyerRut(buyer)));
     receptor.ele('RznSocRecep', {}, buyer.name);
+    receptor.ele('GiroRecep', {}, this.buyerGiro(buyer));
     if (buyer.address) receptor.ele('DirRecep', {}, buyer.address);
     if (buyer.city) receptor.ele('CmnaRecep', {}, buyer.city);
 
@@ -182,8 +201,9 @@ export class SiiBuilder {
     return root.end({ pretty: false });
   }
 
-  /** `33` factura afecta, `34` exenta, `56` nota de débito, `61` nota de crédito. */
   /**
+   * `33` factura afecta, `34` exenta, `56` nota de débito, `61` nota de crédito.
+   *
    * The authority's type the document was numbered as — recorded at issuance by the market's own
    * rule (`markets/<cc>/documents.ts`), never decided again here: two copies of the rule is how a
    * document ends up numbered from one range and built as another type.
@@ -192,7 +212,22 @@ export class SiiBuilder {
     return issuedDocumentType(invoice, ['33', '34', '56', '61']);
   }
 
-  /** `12345678-9` — the SII writes the RUT with its check character and no thousands dots. */
+  /**
+   * `GiroRecep`: the buyer's line of business, as it answered the market's buyer field and the
+   * document froze it (L-8b3c). A buyer without one is refused by the rule the numbering applied,
+   * naming the field — a document is never sent with a giro supplied for its buyer.
+   */
+  private buyerGiro(buyer: DocumentBuyer): string {
+    const [problem] = buyerFiscalFieldProblems('CL', { kind: buyer.kind, taxId: buyer.identity?.taxId }, buyer.fiscalProfile);
+    if (problem) {
+      throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+        field: problem.label,
+        authority: 'SII',
+      });
+    }
+    return buyer.fiscalProfile['giro'];
+  }
+
   /**
    * The buyer's RUT, which is the only document the SII names a receptor by: a buyer the document
    * names by another (a passport) is refused by name rather than written into the RUT's place, as
@@ -202,6 +237,7 @@ export class SiiBuilder {
     return requireBuyerDocument('sii', buyer, { code: 'RUT', country: 'CL' });
   }
 
+  /** `12345678-9` — the SII writes the RUT with its check character and no thousands dots. */
   private rut(value: string | null | undefined): string {
     const raw = (value ?? '').replace(/[.\s]/g, '').toUpperCase();
     if (raw.includes('-')) return raw;
@@ -237,7 +273,6 @@ export class SiiBuilder {
         to: input.caf.rangeTo,
       });
     }
-    if (!input.activityCode?.trim()) throw new BadRequestError('einvoicing.cl.economic_activity_code_sii_requires_document');
   }
 
   private date(value: Date | string): string {

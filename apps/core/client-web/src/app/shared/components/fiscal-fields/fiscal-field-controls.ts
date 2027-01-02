@@ -27,7 +27,22 @@ export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpe
     pattern: field.pattern ?? undefined,
     example: field.example ?? undefined,
     appliesTo: field.appliesTo ?? undefined,
+    requiredOf: field.requiredOf ?? undefined,
   };
+}
+
+/**
+ * The buyer fields of the company's market as they bind one buyer, as the server judges them
+ * (`markets/queries/identity.ts`): those of its kind, and a field required only of an identified
+ * buyer optional while it states no tax ID — so the form marks and requires what the server will.
+ */
+export function buyerFieldsBinding(
+  fields: readonly FiscalFieldSpec[],
+  buyer: { kind: TaxpayerKind | null; identified: boolean },
+): FiscalFieldSpec[] {
+  return fiscalFieldsFor(fields, buyer.kind).map((field) =>
+    field.requiredOf === 'identified' && !buyer.identified ? { ...field, required: false } : field,
+  );
 }
 
 /** The fields that apply to one kind of taxpayer. With no kind, every field. */

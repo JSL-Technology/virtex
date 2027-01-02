@@ -71,6 +71,12 @@ export interface PublicCountryConfig {
   address: {
     divisionLabel: string;
     divisions?: AdministrativeDivision[];
+    /**
+     * The market's name for the locality line of an address, in the reader's language, where it is
+     * not the city: Chile's comuna, which its documents read as one (`MarketAddressModel.locality`).
+     * Null where the locality is the city.
+     */
+    localityLabel: string | null;
     postalCodeLabel: string;
     postalCodePattern?: string;
     postalCodeRequired: boolean;

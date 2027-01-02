@@ -361,6 +361,7 @@ export class InvoiceRejectionService {
     market: string,
   ): Promise<boolean> {
     const kindBefore = invoice.customerTaxpayerKind ?? null;
+    const identifiedBefore = !!invoice.customerTaxId?.trim();
     if (dto.customerTaxId !== undefined) {
       const taxId = dto.customerTaxId ?? undefined;
       const named = dto.customerTaxIdType?.trim() || undefined;
@@ -387,14 +388,16 @@ export class InvoiceRejectionService {
     if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
     if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;
 
-    // The answers, stated or left as frozen, are judged again whenever either they or the kind of
-    // person change: an answer open to one kind is not necessarily open to the other.
+    // The answers, stated or left as frozen, are judged again whenever they, the kind of person or
+    // whether the buyer states a tax ID change: an answer open to one kind is not necessarily open
+    // to the other, and a field required only of an identified buyer binds one that now is.
     const kindChanged = (invoice.customerTaxpayerKind ?? null) !== kindBefore;
-    if (dto.customerFiscalProfile === undefined && !kindChanged) return false;
+    const identifiedChanged = !!invoice.customerTaxId?.trim() !== identifiedBefore;
+    if (dto.customerFiscalProfile === undefined && !kindChanged && !identifiedChanged) return false;
     const before = invoice.customerFiscalProfile ?? {};
     const stated = dto.customerFiscalProfile ?? before;
     const kind = invoice.customerTaxpayerKind ?? null;
-    const errors = validateBuyerFiscalFields(market, kind, stated);
+    const errors = validateBuyerFiscalFields(market, { kind, taxId: invoice.customerTaxId }, stated);
     if (errors.length > 0) {
       throw new BadRequestError('customers.fiscal_profile_refused', {
         authority: fiscalAuthorityOf(market),

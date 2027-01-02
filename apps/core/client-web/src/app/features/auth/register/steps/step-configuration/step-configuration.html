@@ -92,7 +92,7 @@
     <div class="form-field">
       <app-auth-input
         formControlName="city"
-        [label]="'auth.step_configuration.city' | translate"
+        [label]="localityLabel()"
         [required]="true"
         [errorMessage]="errorFor('city')">
       </app-auth-input>

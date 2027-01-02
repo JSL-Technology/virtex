@@ -25,6 +25,20 @@ export interface MarketAddressModel {
   divisionLabelKey?: string;
   /** First-level divisions, where the market's e-invoicing requires a coded value. */
   divisions?: readonly AdministrativeDivision[];
+  /**
+   * The unit an address names below the division, where the market's documents read it by the
+   * market's own name and not as a city: Chile's comuna, which the SII requires on a factura
+   * (`CmnaRecep`, `CmnaOrigen`) while the city is optional. Where it is declared, the address's
+   * locality line IS that unit — the forms ask for it by this name, and the documents write what
+   * was answered — instead of a builder reading a city as a comuna. Absent where the locality is
+   * the city.
+   */
+  locality?: {
+    /** The market's own word: «Comuna». */
+    label: string;
+    /** Catalogue key of the word, for a reader in another language. */
+    labelKey: string;
+  };
   postalCodeLabel: string;
   /** Catalogue key of `postalCodeLabel` where it is generic; a local name (CEP, ZIP code) has none. */
   postalCodeLabelKey?: string;

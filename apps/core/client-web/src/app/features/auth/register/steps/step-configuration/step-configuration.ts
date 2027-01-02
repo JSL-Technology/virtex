@@ -143,6 +143,8 @@ export class StepConfiguration {
   /** The shape the client validates against, following the taxpayer kind. */
   readonly taxIdPattern = computed(() => this.documentSpec()?.pattern ?? null);
   readonly divisionLabel = computed(() => this.config()?.address.divisionLabel ?? this.translate.instant('fiscal.labels.region'));
+  /** The market's name for the locality line where it is not the city (a Chilean address's comuna), or the city's. */
+  readonly localityLabel = computed(() => this.config()?.address.localityLabel ?? this.translate.instant('auth.step_configuration.city'));
   readonly postalCodeLabel = computed(() => this.config()?.address.postalCodeLabel ?? this.translate.instant('fiscal.labels.postal_code'));
   readonly postalCodeRequired = computed(() => this.config()?.address.postalCodeRequired ?? false);
 

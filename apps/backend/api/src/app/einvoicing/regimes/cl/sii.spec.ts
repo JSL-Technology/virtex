@@ -20,7 +20,8 @@ describe('SII — Documento Tributario Electrónico', () => {
     country: 'CL',
     legalName: 'COMERCIAL SANTIAGO SPA',
     taxId: '76123456-7',
-    industry: 'Venta al por menor',
+    // The product's question about which screens to show: not the giro, and never read as one.
+    industry: 'retail',
   } as unknown as Organization;
 
   // The buyer as the invoice froze it (L-8b2).
@@ -33,8 +34,8 @@ describe('SII — Documento Tributario Electrónico', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'CL',
-    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
-    fiscalProfile: {},
+    // What its market asks of a buyer beyond its document: its giro, the SII's GiroRecep (L-8b3c).
+    fiscalProfile: { giro: 'Comercio al por mayor de insumos' },
   };
 
   const invoice = {
@@ -92,8 +93,10 @@ describe('SII — Documento Tributario Electrónico', () => {
       privateKeyPem: '-----BEGIN RSA PRIVATE KEY-----\nMII\n-----END RSA PRIVATE KEY-----',
       rawCafXml: '<CAF version="1.0"><DA><RE>76123456-7</RE></DA></CAF>',
     },
-    activityCode: '471000',
-    origin: { comuna: 'Santiago', city: 'Santiago', address: 'Av. Providencia 1234' },
+    // What the company declared to the SII, from its fiscal profile (the adapter reads it).
+    issuer: { giro: 'Venta al por menor de computadores', activityCode: '474100' },
+    // Its own address and comuna, and the city the settings may add.
+    origin: { address: 'Av. Providencia 1234', comuna: 'Providencia', city: 'Santiago' },
     ...overrides,
   });
 
@@ -240,16 +243,68 @@ describe('SII — Documento Tributario Electrónico', () => {
     expect(xml).toMatch(/<FRMT algoritmo="SHA1withRSA"\s*\/?>/);
   });
 
-  it('carries the issuer’s economic activity, which the SII requires', () => {
+  /**
+   * The emisor the company declared (L-8b3c). `GiroEmis` was the company's industry — the product's
+   * question about which screens to show — cut at 80 characters and written empty when unset.
+   */
+  it('states the giro and activity the company declared, and the address and comuna it is issued from', () => {
     const { xml } = builder.build(input());
 
-    expect(xml).toContain('<Acteco>471000</Acteco>');
-    expect(xml).toContain('<CmnaOrigen>Santiago</CmnaOrigen>');
+    expect(xml).toContain('<GiroEmis>Venta al por menor de computadores</GiroEmis>');
+    expect(xml).not.toContain('retail');
+    expect(xml).toContain('<Acteco>474100</Acteco>');
+    expect(xml).toContain('<DirOrigen>Av. Providencia 1234</DirOrigen>');
+    expect(xml).toContain('<CmnaOrigen>Providencia</CmnaOrigen>');
+    expect(xml).toContain('<CiudadOrigen>Santiago</CiudadOrigen>');
+    // In the schema's order.
+    const order = ['<RznSoc>', '<GiroEmis>', '<Acteco>', '<DirOrigen>', '<CmnaOrigen>', '<CiudadOrigen>'].map((tag) => xml.indexOf(tag));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('leaves out the city of origin the settings do not state, which is optional', () => {
+    const { xml } = builder.build(input({ origin: { address: 'Av. Providencia 1234', comuna: 'Providencia', city: null } }));
+
+    expect(xml).not.toContain('CiudadOrigen');
+    expect(xml).toContain('<CmnaOrigen>Providencia</CmnaOrigen>');
+  });
+
+  /**
+   * `GiroRecep`, obligatory on a factura (Formato DTE v2.5, field 57), was never written: every
+   * factura the product built was one the SII refuses (L-8b3c).
+   */
+  it('states the giro the buyer answered, after its name, and its address and comuna', () => {
+    const { xml } = builder.build(input());
+
+    expect(xml).toContain('<GiroRecep>Comercio al por mayor de insumos</GiroRecep>');
+    expect(xml).toContain('<DirRecep>Av. Brasil 1234</DirRecep>');
+    // The locality of a Chilean address is its comuna (`markets/cl/profile.ts`).
+    expect(xml).toContain('<CmnaRecep>Valparaíso</CmnaRecep>');
+    const order = ['<RUTRecep>', '<RznSocRecep>', '<GiroRecep>', '<DirRecep>', '<CmnaRecep>'].map((tag) => xml.indexOf(tag));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('refuses a buyer that has not answered its giro, naming the field, rather than sending one for it', () => {
+    expect(() => builder.build(input({ buyer: { ...buyer, fiscalProfile: {} } }))).toThrow(
+      expect.objectContaining({ messageKey: 'invoices.buyer_fiscal_field_missing', params: expect.objectContaining({ field: 'Giro comercial', authority: 'SII' }) }),
+    );
+  });
+
+  it('leaves a note’s receptor address out when its buyer has none, which a note may', () => {
+    const { xml } = builder.build(
+      input({
+        invoice: { ...invoice, type: InvoiceType.CREDIT_NOTE, fiscalDocumentType: '61' } as Invoice,
+        modifies: REFERENCE,
+        buyer: { ...buyer, address: null, city: null },
+      }),
+    );
+
+    expect(xml).not.toContain('DirRecep');
+    expect(xml).not.toContain('CmnaRecep');
+    expect(xml).toContain('<GiroRecep>Comercio al por mayor de insumos</GiroRecep>');
   });
 
   it.each([
     ['sin CAF', { caf: { ...{ folio: 150, rangeFrom: 100, rangeTo: 200, authorizedOn: '2026-01-15', rawCafXml: '' }, privateKeyPem: '' } as SiiBuildInput['caf'] }, 'einvoicing.cl.sii_caf_missing_without_key_document'],
-    ['sin actividad económica', { activityCode: '' }, 'einvoicing.cl.economic_activity_code_sii_requires_document'],
     ['el receptor sin RUT', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.cl.customer_customer_has_no_rut'],
   ])('refuses to build %s', (_name, overrides, messageKey) => {
     expect(() => builder.build(input(overrides as Partial<SiiBuildInput>))).toThrow(

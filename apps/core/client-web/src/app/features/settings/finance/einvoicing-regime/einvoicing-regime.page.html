@@ -70,22 +70,10 @@
               <input formControlName="resolutionNumber" maxlength="64" />
             </label>
           }
-          @if (needs('activityCode')) {
-            <label class="form-field">
-              <span>{{ 'settings.pages.einvoicing.activity_code' | translate }}</span>
-              <input formControlName="activityCode" maxlength="16" />
-            </label>
-          }
-          @if (needs('originComuna')) {
-            <label class="form-field">
-              <span>{{ 'settings.pages.einvoicing.origin_comuna' | translate }}</span>
-              <input formControlName="originComuna" maxlength="64" />
-            </label>
-          }
           @if (needs('originCity')) {
             <label class="form-field">
               <span>{{ 'settings.pages.einvoicing.origin_city' | translate }}</span>
-              <input formControlName="originCity" maxlength="64" />
+              <input formControlName="originCity" maxlength="20" />
             </label>
           }
         </div>

@@ -86,7 +86,7 @@ describe('EinvoicingRegimePage', () => {
       regime: 'SII DTE',
       required: true,
       channel: 'ENDPOINT',
-      settingsFields: ['activityCode', 'originComuna', 'originCity'],
+      settingsFields: ['originCity'],
       rangeSecret: 'AUTHORISED_FOLIOS',
     },
     CO: { regime: 'DIAN Factura Electrónica', required: true, channel: 'ENDPOINT', settingsFields: ['resolutionNumber'], rangeSecret: 'TECHNICAL_KEY' },
@@ -200,8 +200,6 @@ describe('EinvoicingRegimePage', () => {
     flush('CL');
 
     component.settingsForm.patchValue({
-      activityCode: '620200',
-      originComuna: 'Providencia',
       originCity: 'Santiago',
       // Left over from a market this tenant is not in. Sending it would store a blank where the
       // server expects two digits or nothing at all.
@@ -212,9 +210,9 @@ describe('EinvoicingRegimePage', () => {
 
     const saved = httpMock.expectOne((r) => r.url === `${regime}/settings` && r.method === 'PUT');
     // Never the environment: it changes through its own, re-authenticated control (F-01).
+    // Only the city of origin: the giro, the activity code and the comuna are the company's own
+    // profile, stored once (L-8b3c).
     expect(saved.request.body).toEqual({
-      activityCode: '620200',
-      originComuna: 'Providencia',
       originCity: 'Santiago',
     });
     saved.flush({ environment: 'PRODUCTION' });
@@ -237,12 +235,10 @@ describe('EinvoicingRegimePage', () => {
   it('renders stored nulls as empty fields rather than the string "null"', () => {
     flush('CL', {
       environment: 'CERTIFICATION',
-      activityCode: '620200',
-      originComuna: null,
       originCity: null,
     } as FiscalRegimeSettings);
 
-    expect(component.settingsForm.controls.originComuna.value).toBe('');
+    expect(component.settingsForm.controls.originCity.value).toBe('');
   });
 
   describe('transmission (FAC-EINV-04)', () => {

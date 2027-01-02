@@ -37,6 +37,9 @@ export const profile: MarketProfile = {
     divisionLabel: 'Región',
     divisionLabelKey: 'fiscal.labels.region',
     divisions: DIVISIONS,
+    // A Chilean address names its comuna, and the SII reads it as one (`CmnaRecep`, `CmnaOrigen`),
+    // while the city is optional on every DTE the product issues.
+    locality: { label: 'Comuna', labelKey: 'fiscal.labels.commune' },
     postalCodeLabel: 'Código postal',
     postalCodeLabelKey: 'fiscal.labels.postal_code',
     postalCodePattern: '^\\d{7}$',

@@ -1148,6 +1148,26 @@
     "en": "{{authority}} requires the document to state the buyer’s {{field}}. Fill it in on the customer’s record and issue the document again.",
     "pt": "{{authority}} exige que o documento informe do comprador: {{field}}. Preencha-o no cadastro do cliente e emita o documento novamente."
   },
+  "invoices.buyer_street_missing": {
+    "es": "{{authority}} exige la dirección del comprador en el documento {{type}}. Complétala en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} requires the buyer’s address on document {{type}}. Fill it in on the customer’s record and issue the document again.",
+    "pt": "{{authority}} exige o endereço do comprador no documento {{type}}. Preencha-o no cadastro do cliente e emita o documento novamente."
+  },
+  "invoices.buyer_street_too_long": {
+    "es": "{{authority}} admite hasta {{maxLength}} caracteres en la dirección del comprador del documento {{type}}. Acórtala en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} accepts up to {{maxLength}} characters in the buyer’s address on document {{type}}. Shorten it on the customer’s record and issue the document again.",
+    "pt": "{{authority}} aceita até {{maxLength}} caracteres no endereço do comprador do documento {{type}}. Encurte-o no cadastro do cliente e emita o documento novamente."
+  },
+  "invoices.buyer_locality_missing": {
+    "es": "{{authority}} exige la {{locality}} del comprador en el documento {{type}}. Complétala en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} requires the buyer’s {{locality}} on document {{type}}. Fill it in on the customer’s record and issue the document again.",
+    "pt": "{{authority}} exige a {{locality}} do comprador no documento {{type}}. Preencha-a no cadastro do cliente e emita o documento novamente."
+  },
+  "invoices.buyer_locality_too_long": {
+    "es": "{{authority}} admite hasta {{maxLength}} caracteres en la {{locality}} del comprador del documento {{type}}. Corrígela en la ficha del cliente y vuelve a emitir el documento.",
+    "en": "{{authority}} accepts up to {{maxLength}} characters in the buyer’s {{locality}} on document {{type}}. Correct it on the customer’s record and issue the document again.",
+    "pt": "{{authority}} aceita até {{maxLength}} caracteres na {{locality}} do comprador do documento {{type}}. Corrija-a no cadastro do cliente e emita o documento novamente."
+  },
   "invoices.buyer_fiscal_field_invalid": {
     "es": "{{authority}} no acepta lo que el comprador declara en «{{field}}». Corrígelo en la ficha del cliente y vuelve a emitir el documento.",
     "en": "{{authority}} does not accept what the buyer states as «{{field}}». Correct it on the customer’s record and issue the document again.",

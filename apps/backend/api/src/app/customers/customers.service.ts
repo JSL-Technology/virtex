@@ -22,6 +22,7 @@ import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tena
 import {
   fiscalAuthorityOf,
   normalizeBuyerFiscalFields,
+  type BuyerStanding,
   partyKind,
   taxpayerKindImpliedBy,
   validateBuyerFiscalFields,
@@ -86,7 +87,7 @@ export class CustomersService {
   async assertImportable(dto: CreateCustomerDto, organizationId: string): Promise<void> {
     const identity = await this.resolveIdentityDocument(dto, organizationId);
     await this.assertTaxRegime(dto.taxRegime, organizationId);
-    await this.checkedFiscalProfile(dto.fiscalProfile ?? {}, identity.taxpayerKind, organizationId);
+    await this.checkedFiscalProfile(dto.fiscalProfile ?? {}, { kind: identity.taxpayerKind, taxId: identity.taxId }, organizationId);
   }
 
   /**
@@ -98,18 +99,18 @@ export class CustomersService {
    */
   private async checkedFiscalProfile(
     values: Record<string, unknown>,
-    kind: TaxpayerKindValue | null | undefined,
+    buyer: BuyerStanding,
     organizationId: string,
   ): Promise<Record<string, string>> {
     const country = await this.tenantCountry.resolve(organizationId);
-    const errors = validateBuyerFiscalFields(country, kind, values);
+    const errors = validateBuyerFiscalFields(country, buyer, values);
     if (errors.length > 0) {
       throw new BadRequestError('customers.fiscal_profile_refused', {
         authority: fiscalAuthorityOf(country),
         fields: errors.map((error) => error.label).join(', '),
       });
     }
-    return normalizeBuyerFiscalFields(country, kind, values);
+    return normalizeBuyerFiscalFields(country, buyer.kind, values);
   }
 
   private async assertTaxRegime(taxRegime: string | null | undefined, organizationId: string): Promise<void> {
@@ -238,7 +239,11 @@ export class CustomersService {
     // or consumed the plan-limit check on its way to failing.
     const identity = await this.resolveIdentityDocument(createCustomerDto, organizationId);
     await this.assertTaxRegime(createCustomerDto.taxRegime, organizationId);
-    const fiscalProfile = await this.checkedFiscalProfile(createCustomerDto.fiscalProfile ?? {}, identity.taxpayerKind, organizationId);
+    const fiscalProfile = await this.checkedFiscalProfile(
+      createCustomerDto.fiscalProfile ?? {},
+      { kind: identity.taxpayerKind, taxId: identity.taxId },
+      organizationId,
+    );
 
     const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
@@ -410,11 +415,14 @@ export class CustomersService {
       );
     }
     // Stated, the answers are judged whole. Left out, they are judged again when the kind of person
-    // changes: an answer open to one kind is not necessarily open to the other.
-    if (statedProfile !== undefined || (updatedCustomer.taxpayerKind ?? null) !== recorded.taxpayerKind) {
+    // changes — an answer open to one kind is not necessarily open to the other — or when the
+    // customer comes to state a tax ID or stops stating one: a field required only of a buyer with
+    // one binds it from then on (`FiscalFieldSpec.requiredOf`).
+    const identifiedChanged = !!updatedCustomer.taxId?.trim() !== !!recorded.taxId?.trim();
+    if (statedProfile !== undefined || (updatedCustomer.taxpayerKind ?? null) !== recorded.taxpayerKind || identifiedChanged) {
       updatedCustomer.fiscalProfile = await this.checkedFiscalProfile(
         statedProfile ?? recordedProfile,
-        updatedCustomer.taxpayerKind,
+        { kind: updatedCustomer.taxpayerKind, taxId: updatedCustomer.taxId },
         organizationId,
       );
     }

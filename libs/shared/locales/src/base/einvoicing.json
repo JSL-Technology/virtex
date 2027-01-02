@@ -159,11 +159,6 @@
     "en": "Customer “{{customer}}” has no RUT.",
     "pt": "O cliente «{{customer}}» não tem RUT."
   },
-  "einvoicing.cl.economic_activity_code_sii_requires_document": {
-    "es": "Falta el código de actividad económica que el SII exige en el documento.",
-    "en": "The economic activity code the SII requires on the document is missing.",
-    "pt": "Falta o código de atividade econômica exigido pelo SII no documento."
-  },
   "einvoicing.cl.folio_folio_outside_authorised_range_from": {
     "es": "El folio {{folio}} está fuera del rango autorizado ({{from}}–{{to}}). El SII verifica el timbre contra la clave emitida con ese rango.",
     "en": "Folio {{folio}} is outside the authorized range ({{from}}–{{to}}). The SII verifies the stamp against the key issued with that range.",
@@ -1695,14 +1690,29 @@
     "pt": "A autoridade não recebe uma resposta comercial para um documento {{type}}."
   },
   "einvoicing.missing.cl.acteco": {
-    "es": "el código de actividad económica (Acteco)",
-    "en": "the economic activity code (Acteco)",
-    "pt": "o código de atividade econômica (Acteco)"
+    "es": "el código de actividad económica (Acteco), en el perfil fiscal de la empresa",
+    "en": "the economic activity code (Acteco), in the company’s fiscal profile",
+    "pt": "o código de atividade econômica (Acteco), no perfil fiscal da empresa"
+  },
+  "einvoicing.missing.cl.giro": {
+    "es": "el giro comercial, en el perfil fiscal de la empresa",
+    "en": "the line of business, in the company’s fiscal profile",
+    "pt": "o ramo de atividade, no perfil fiscal da empresa"
   },
   "einvoicing.missing.cl.origin_commune": {
-    "es": "la comuna y la ciudad de origen",
-    "en": "the commune and city of origin",
-    "pt": "a comuna e a cidade de origem"
+    "es": "la comuna de la dirección de la empresa, de hasta {{maxLength}} caracteres",
+    "en": "the commune of the company’s address, of up to {{maxLength}} characters",
+    "pt": "a comuna do endereço da empresa, de até {{maxLength}} caracteres"
+  },
+  "einvoicing.missing.cl.origin_address": {
+    "es": "la dirección de la empresa, de hasta {{maxLength}} caracteres",
+    "en": "the company’s address, of up to {{maxLength}} characters",
+    "pt": "o endereço da empresa, de até {{maxLength}} caracteres"
+  },
+  "einvoicing.missing.cl.origin_city": {
+    "es": "una ciudad de origen de hasta {{maxLength}} caracteres",
+    "en": "a city of origin of up to {{maxLength}} characters",
+    "pt": "uma cidade de origem de até {{maxLength}} caracteres"
   },
   "einvoicing.missing.cl.caf_for_folio": {
     "es": "el archivo CAF que autoriza este folio",

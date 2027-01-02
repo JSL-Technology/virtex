@@ -207,6 +207,11 @@
     "en": "The SII prints it on every electronic tax document.",
     "pt": "O SII o imprime em cada documento tributário eletrônico."
   },
+  "fiscal.help.cl_buyer_line_of_business": {
+    "es": "El SII exige el giro del comprador en cada factura.",
+    "en": "The SII requires the buyer’s line of business on every factura.",
+    "pt": "O SII exige o ramo de atividade do comprador em cada factura."
+  },
   "fiscal.help.co_responsibilities": {
     "es": "Selecciona todas las que figuren en tu RUT. Viajan como lista en el XML de la factura electrónica.",
     "en": "Select every one listed on your RUT. They travel as a list in the electronic invoice's XML.",
@@ -281,6 +286,11 @@
     "es": "Giro comercial",
     "en": "Line of business",
     "pt": "Ramo de atividade"
+  },
+  "fiscal.labels.commune": {
+    "es": "Comuna",
+    "en": "Commune",
+    "pt": "Comuna"
   },
   "fiscal.labels.point_of_sale": {
     "es": "Punto de venta",

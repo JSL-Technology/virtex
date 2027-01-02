@@ -132,8 +132,6 @@ export class EinvoicingRegimePage implements OnInit {
     stateCode: [''],
     municipalityCode: [''],
     resolutionNumber: [''],
-    activityCode: [''],
-    originComuna: [''],
     originCity: [''],
   });
 
@@ -262,8 +260,6 @@ export class EinvoicingRegimePage implements OnInit {
       stateCode: settings.stateCode ?? '',
       municipalityCode: settings.municipalityCode ?? '',
       resolutionNumber: settings.resolutionNumber ?? '',
-      activityCode: settings.activityCode ?? '',
-      originComuna: settings.originComuna ?? '',
       originCity: settings.originCity ?? '',
     };
   }

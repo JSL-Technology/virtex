@@ -34,6 +34,7 @@ const DO_WITH_FISCAL: CountryConfig = {
   address: {
     divisionLabel: 'Provincia',
     divisions: [{ code: '01', name: 'Distrito Nacional' }],
+    localityLabel: null,
     postalCodeLabel: 'Código postal',
     postalCodePattern: '^\\d{5}$',
     postalCodeRequired: false,

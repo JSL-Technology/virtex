@@ -28,7 +28,10 @@ function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
   const asked = askedBy.map(({ market, authority, field }) => {
     const whom = field.appliesTo ? `of a ${field.appliesTo.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ')}` : 'of every buyer';
     const options = field.options?.map(({ code, label }) => `\`${code}\` ${label}`).join('; ');
-    return `${market}, ${authority}: ${field.label}, ${field.required ? 'required' : 'optional'} ${whom}${options ? ` (${options})` : ''}.`;
+    // A field required only of a buyer that states a tax ID says so: one without it is not asked to answer.
+    const required = !field.required ? 'optional' : field.requiredOf === 'identified' ? 'required, when `taxId` is stated,' : 'required';
+    const shape = field.type === 'text' && field.pattern ? `, matching \`${field.pattern}\`` : '';
+    return `${market}, ${authority}: ${field.label}, ${required} ${whom}${shape}${options ? ` (${options})` : ''}.`;
   });
   return { type: String, ...(listed ? { enum: codes } : {}), description: asked.join(' ') };
 }

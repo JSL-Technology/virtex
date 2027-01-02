@@ -26,6 +26,7 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
     pattern: field.pattern ?? null,
     example: field.example ?? null,
     appliesTo: field.appliesTo ? [...field.appliesTo] : null,
+    requiredOf: field.requiredOf ?? null,
   };
 }
 
@@ -81,5 +82,6 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
     examples: profile ? { ...profile.examples } : { city: '', postalCode: null, phone: '' },
     divisionLabel: profile?.address.divisionLabel ?? null,
     divisions: (profile?.address.divisions ?? []).map(({ code, name }) => ({ code, name })),
+    locality: profile?.address.locality ? { ...profile.address.locality } : null,
   };
 }

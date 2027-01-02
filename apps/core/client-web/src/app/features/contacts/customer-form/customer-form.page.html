@@ -129,7 +129,7 @@
 
           <div class="form-row three-cols">
             <div class="form-field">
-              <label for="city">{{ 'contacts.customer_form.city' | translate }}</label>
+              <label for="city">{{ (locality()?.labelKey ?? 'contacts.customer_form.city') | translate }}</label>
               <input id="city" formControlName="city" [placeholder]="examples()?.city ?? ''" />
             </div>
             <div class="form-field">

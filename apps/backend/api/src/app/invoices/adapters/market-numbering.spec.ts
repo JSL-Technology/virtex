@@ -27,7 +27,7 @@ import {
 const document = (overrides: Partial<DocumentToNumber> = {}): DocumentToNumber => ({
   purpose: 'INVOICE',
   emissionKind: null,
-  buyer: { taxId: null, documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: null, fiscalProfile: {} },
+  buyer: { taxId: null, documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: null, fiscalProfile: {}, address: { street: null, locality: null } },
   issuerFiscalProfile: {},
   chargesTax: true,
   original: null,
@@ -77,7 +77,7 @@ describe('every market declares a numbering its own catalogue can honour', () =>
       {},
       { chargesTax: false },
       { emissionKind: numbering.emissionKinds[numbering.emissionKinds.length - 1] },
-      { buyer: { taxId: '00000000000', documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: 'company', fiscalProfile: {} } },
+      { buyer: { taxId: '00000000000', documentCode: null, documentCountry: null, countryCode: null, taxpayerKind: 'company', fiscalProfile: {}, address: { street: null, locality: null } } },
     ];
     const issuer = market.code === 'AR' ? { issuerFiscalProfile: { condicionIva: '1' } } : {};
     for (const purpose of ['INVOICE', 'CREDIT_NOTE', 'DEBIT_NOTE'] as const) {
@@ -300,7 +300,21 @@ describe('MarketFiscalAdapter — the one engine', () => {
 
   it('names the contradiction where the type follows from the document, instead of issuing another', async () => {
     const assign = (tax: number, requestedType?: string) =>
-      adapter('CL').assignSalesNumber({ invoice: invoice({ tax, currencyCode: 'CLP', customerTaxId: '76086428-5' }), organizationId: 'org', manager: managerWith(), requestedType });
+      adapter('CL').assignSalesNumber({
+        invoice: invoice({
+          tax,
+          currencyCode: 'CLP',
+          customerTaxId: '76086428-5',
+          customerTaxpayerKind: 'company',
+          // What the SII requires of a factura's receptor beyond its RUT (L-8b3c).
+          customerFiscalProfile: { giro: 'Comercio al por mayor' },
+          customerAddress: 'Av. Brasil 1234',
+          customerCity: 'Valparaíso',
+        } as Partial<Invoice>),
+        organizationId: 'org',
+        manager: managerWith(),
+        requestedType,
+      });
     await expect(assign(0, '33')).rejects.toMatchObject({ messageKey: 'invoices.you_asked_type_requested_document_type' });
     await expect(assign(0)).resolves.toMatchObject({ documentType: '34' });
   });

@@ -4,7 +4,7 @@ import { CustomersService } from '../../../core/api/customers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
-import { AR_RECEIVER_VAT_CONDITION, provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
+import { AR_RECEIVER_VAT_CONDITION, CL_BUYER_LINE_OF_BUSINESS, provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
 import { IdentityDocumentsService, IdentityDocumentTypeOption } from '../../../core/api/identity-documents.service';
 
 const documentType = (code: string, appliesTo: IdentityDocumentTypeOption['appliesTo']): IdentityDocumentTypeOption => ({
@@ -134,6 +134,36 @@ describe('CustomerFormPage', () => {
 
     component.saveCustomer();
     expect(mockCustomersService.updateCustomer).toHaveBeenLastCalledWith('7', expect.objectContaining({ fiscalProfile: { condicionIva: '6' } }));
+  });
+
+  /**
+   * The SII's giro is asked of every Chilean customer and required of one that states a RUT, as the
+   * server requires it (L-8b3c): a customer with no RUT — the «Consumidor final» — is saved
+   * without one, and one with a RUT is not saved until it answers.
+   */
+  it('requires the Chilean giro exactly while the customer states a RUT', () => {
+    pack.set(testCountryPack({ countryCode: 'CL', customers: { fiscalAttributes: [CL_BUYER_LINE_OF_BUSINESS] } }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#buyer-fiscal-giro')).not.toBeNull();
+
+    component.customerForm.patchValue({ companyName: 'Cliente sin RUT', country: 'CL' });
+    fixture.detectChanges();
+    expect(component.fiscalProfileGroup.get('giro')?.hasError('required')).toBe(false);
+
+    component.customerForm.patchValue({ taxId: '76086428-5' });
+    fixture.detectChanges();
+    expect(component.fiscalProfileGroup.get('giro')?.hasError('required')).toBe(true);
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).not.toHaveBeenCalled();
+
+    component.fiscalProfileGroup.patchValue({ giro: 'Comercio al por mayor' });
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ fiscalProfile: { giro: 'Comercio al por mayor' } }));
+
+    component.customerForm.patchValue({ taxId: '' });
+    component.fiscalProfileGroup.patchValue({ giro: '' });
+    fixture.detectChanges();
+    expect(component.fiscalProfileGroup.get('giro')?.hasError('required')).toBe(false);
   });
 
   it('asks nothing about it where the market has no regime of the kind', () => {

@@ -539,15 +539,33 @@ export function buyerFiscalQuestions(): BuyerFiscalQuestion[] {
 }
 
 /**
+ * Who a buyer is to its market's questions: the kind of person it is, for the fields asked of one
+ * kind only, and the tax ID it states, for the fields required only of a buyer that states one
+ * (`FiscalFieldSpec.requiredOf`). Every caller says both: neither is ever assumed.
+ */
+export interface BuyerStanding {
+  kind: TaxpayerKindValue | null | undefined;
+  taxId: string | null | undefined;
+}
+
+/** The buyer fields as they bind one buyer: a field required only of an identified buyer is optional to one with no tax ID. */
+function buyerFieldsBinding(countryCode: string | null | undefined, buyer: BuyerStanding): FiscalFieldSpec[] {
+  const identified = !!buyer.taxId?.trim();
+  return buyerFiscalFieldsFor(countryCode, buyer.kind).map((field) =>
+    field.requiredOf === 'identified' && !identified ? { ...field, required: false } : field,
+  );
+}
+
+/**
  * Check what a customer answers of its company's market's buyer fields: only those keys, only the
  * authority's codes, every required one answered. The same validator as the company's own.
  */
 export function validateBuyerFiscalFields(
   countryCode: string | null | undefined,
-  kind: TaxpayerKindValue | null | undefined,
+  buyer: BuyerStanding,
   values: Readonly<Record<string, unknown>> = {},
 ): FiscalFieldError[] {
-  return validateFiscalValues(buyerFiscalFieldsFor(countryCode, kind), kind ?? undefined, values);
+  return validateFiscalValues(buyerFieldsBinding(countryCode, buyer), buyer.kind ?? undefined, values);
 }
 
 /** The buyer's answers worth storing: the fields asked, trimmed. */
@@ -566,10 +584,10 @@ export function normalizeBuyerFiscalFields(
  */
 export function buyerFiscalFieldProblems(
   countryCode: string | null | undefined,
-  kind: TaxpayerKindValue | null | undefined,
+  buyer: BuyerStanding,
   values: Readonly<Record<string, unknown>> = {},
 ): FiscalFieldError[] {
-  return validateBuyerFiscalFields(countryCode, kind, values).filter((error) => error.reason !== 'unexpected');
+  return validateBuyerFiscalFields(countryCode, buyer, values).filter((error) => error.reason !== 'unexpected');
 }
 
 /** The answers to a set of fields worth storing: only those fields, trimmed, multi-valued ones sorted. */

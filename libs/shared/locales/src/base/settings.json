@@ -3380,11 +3380,6 @@
     "en": "Preferred language",
     "pt": "Idioma preferido"
   },
-  "settings.pages.einvoicing.activity_code": {
-    "es": "Código de actividad económica",
-    "en": "Economic activity code",
-    "pt": "Código de atividade econômica"
-  },
   "settings.pages.einvoicing.add_range": {
     "es": "Registrar rango",
     "en": "Register range",
@@ -3494,11 +3489,6 @@
     "es": "Ciudad de origen",
     "en": "Origin city",
     "pt": "Cidade de origem"
-  },
-  "settings.pages.einvoicing.origin_comuna": {
-    "es": "Comuna de origen",
-    "en": "Origin comuna",
-    "pt": "Comuna de origem"
   },
   "settings.pages.einvoicing.range": {
     "es": "Rango",

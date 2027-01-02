@@ -20,7 +20,7 @@ export interface MarketEInvoicing {
   /**
    * What the regime needs from the company beyond the environment, by field name, for the screen
    * that asks for it: `establishment` and `emissionPoint` in Ecuador, `stateCode` and
-   * `municipalityCode` in Brazil, the DIAN's `resolutionNumber`, the SII's `activityCode`.
+   * `municipalityCode` in Brazil, the DIAN's `resolutionNumber`, the SII's `originCity`.
    *
    * The screen used to carry this list itself, keyed by country code, so a market that gained a
    * regime asked for nothing until the client was edited too.

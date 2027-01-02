@@ -31,7 +31,7 @@ import {
   VxFiscalFieldsComponent,
   answeredFiscalFields,
   fiscalFieldOfPack,
-  fiscalFieldsFor,
+  buyerFieldsBinding,
   syncFiscalFieldControls,
 } from '../../../shared/components/fiscal-fields';
 
@@ -126,9 +126,12 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
     return (this.asksTaxpayerKind() && this.statedKind()) || null;
   });
 
-  /** What the company's authority has every document state about its buyer (AFIP's receiver VAT condition). */
+  /**
+   * What the company's authority has every document state about its buyer (AFIP's receiver VAT
+   * condition, the SII's giro), required as the server requires it of this buyer.
+   */
   protected readonly buyerFields = computed(() =>
-    fiscalFieldsFor(this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack), this.buyerKind()),
+    buyerFieldsBinding(this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack), { kind: this.buyerKind(), identified: this.hasTaxId() }),
   );
   protected readonly kindOfBuyer = this.buyerKind;
 

@@ -1321,6 +1321,10 @@
               "16"
             ],
             "description": "AR, AFIP: Condición frente al IVA, required of every buyer (`1` IVA Responsable Inscripto; `4` IVA Sujeto Exento; `5` Consumidor Final; `6` Responsable Monotributo; `7` Sujeto No Categorizado; `8` Proveedor del Exterior; `9` Cliente del Exterior; `10` IVA Liberado – Ley N° 19.640; `13` Monotributista Social; `15` IVA No Alcanzado; `16` Monotributo Trabajador Independiente Promovido)."
+          },
+          "giro": {
+            "type": "string",
+            "description": "CL, SII: Giro comercial, required, when `taxId` is stated, of every buyer, matching `^.{3,40}$`."
           }
         },
         "additionalProperties": false

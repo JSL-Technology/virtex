@@ -418,9 +418,43 @@ describeWithDb('the six regime adapters', () => {
       };
     };
 
+    /**
+     * The emisor as the company declared it (L-8b3c): its giro and activity code in its fiscal
+     * profile, and the address and comuna it issues from as its own address — a Chilean address's
+     * locality is its comuna.
+     */
+    const CHILEAN_ISSUER: Partial<Organization> = {
+      fiscalProfile: { giro: 'Servicios de software', codigoActividadEconomica: '620100' },
+      address: 'Av. Providencia 1234',
+      city: 'Providencia',
+    };
+
+    /** A buyer of a factura, with the giro and the address the SII requires of it. */
+    const chileanBuyer = async () => {
+      await db.admin.getRepository(Customer).update(customerId, {
+        fiscalProfile: { giro: 'Comercio al por mayor' },
+        address: 'Av. Brasil 1234',
+        city: 'Valparaíso',
+      });
+      await buyerIs('770123456', 'RUT', 'CL');
+    };
+
+    const chileanRange = async () => {
+      const authorisation = caf();
+      await registerRange({
+        organizationId,
+        countryCode: 'CL',
+        documentType: '33',
+        startsAt: 1,
+        endsAt: 100,
+        secret: authorisation.xml,
+        secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
+      });
+    };
+
     it('seals the timbre with the CAF key and the document with the certificate', () =>
       db.asTenant(organizationId, async () => {
-        const rut = await issuerIs('CL');
+        const rut = await issuerIs('CL', CHILEAN_ISSUER);
         const authorisation = caf(rut);
         await registerRange({
           organizationId,
@@ -431,18 +465,22 @@ describeWithDb('the six regime adapters', () => {
           secret: authorisation.xml,
           secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
         });
-        await settingsFor({
-          countryCode: 'CL',
-          activityCode: '620200',
-          originComuna: 'Providencia',
-          originCity: 'Santiago',
-        });
-        await buyerIs('770123456', 'RUT', 'CL');
+        await settingsFor({ countryCode: 'CL', originCity: 'Santiago' });
+        await chileanBuyer();
 
         const built = await adapter().build(
           contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 }),
         );
         const sealed = adapter().seal(built, certificate);
+
+        // The emisor and the receptor as each declared itself, read from where each is stored once.
+        expect(sealed.payload).toContain('<GiroEmis>Servicios de software</GiroEmis>');
+        expect(sealed.payload).toContain('<Acteco>620100</Acteco>');
+        expect(sealed.payload).toContain('<DirOrigen>Av. Providencia 1234</DirOrigen>');
+        expect(sealed.payload).toContain('<CmnaOrigen>Providencia</CmnaOrigen>');
+        expect(sealed.payload).toContain('<CiudadOrigen>Santiago</CiudadOrigen>');
+        expect(sealed.payload).toContain('<GiroRecep>Comercio al por mayor</GiroRecep>');
+        expect(sealed.payload).toContain('<CmnaRecep>Valparaíso</CmnaRecep>');
 
         // The document's signature: the taxpayer's certificate, over `Documento` by id.
         expect(verifies(sealed.payload)).toBe(true);
@@ -467,6 +505,7 @@ describeWithDb('the six regime adapters', () => {
 
     it('refuses a folio whose range carries no CAF, rather than issuing an unsealed timbre', () =>
       db.asTenant(organizationId, async () => {
+        await issuerIs('CL', CHILEAN_ISSUER);
         await registerRange({
           organizationId,
           countryCode: 'CL',
@@ -474,34 +513,36 @@ describeWithDb('the six regime adapters', () => {
           startsAt: 1,
           endsAt: 100,
         });
-        await settingsFor({
-          countryCode: 'CL',
-          activityCode: '620200',
-          originComuna: 'Providencia',
-          originCity: 'Santiago',
-        });
+        await chileanBuyer();
 
         await expect(
           adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-        ).rejects.toThrow(RegimeNotConfigured);
+        ).rejects.toMatchObject({ missing: 'einvoicing.missing.cl.caf_for_folio' });
       }));
 
-    it('refuses without the activity code the SII requires on every DTE', () =>
+    /**
+     * What the emisor lacks is named, and nothing is written in its place (L-8b3c): the giro was the
+     * company's industry, written empty when unset; the address of origin was written empty; the
+     * activity code and the comuna were a second copy on the settings.
+     */
+    it.each<[string, Partial<Organization>, string]>([
+      ['no giro', { fiscalProfile: { codigoActividadEconomica: '620100' } }, 'einvoicing.missing.cl.giro'],
+      ['a giro the market’s rule refuses', { fiscalProfile: { giro: 'SW', codigoActividadEconomica: '620100' } }, 'einvoicing.missing.cl.giro'],
+      ['no activity code', { fiscalProfile: { giro: 'Servicios de software' } }, 'einvoicing.missing.cl.acteco'],
+      ['an activity code of five digits', { fiscalProfile: { giro: 'Servicios de software', codigoActividadEconomica: '62010' } }, 'einvoicing.missing.cl.acteco'],
+      ['no address', { address: null }, 'einvoicing.missing.cl.origin_address'],
+      ['an address longer than the schema takes', { address: 'A'.repeat(71) }, 'einvoicing.missing.cl.origin_address'],
+      ['no comuna', { city: null }, 'einvoicing.missing.cl.origin_commune'],
+      ['a comuna longer than the schema takes', { city: 'C'.repeat(21) }, 'einvoicing.missing.cl.origin_commune'],
+    ])('refuses an emisor with %s, naming it', (_case, change, missing) =>
       db.asTenant(organizationId, async () => {
-        const authorisation = caf();
-        await registerRange({
-          organizationId,
-          countryCode: 'CL',
-          documentType: '33',
-          startsAt: 1,
-          endsAt: 100,
-          secret: authorisation.xml,
-          secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
-        });
+        await issuerIs('CL', { ...CHILEAN_ISSUER, ...change });
+        await chileanRange();
+        await chileanBuyer();
 
         await expect(
           adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-        ).rejects.toThrow(RegimeNotConfigured);
+        ).rejects.toMatchObject({ missing });
       }));
   });
 

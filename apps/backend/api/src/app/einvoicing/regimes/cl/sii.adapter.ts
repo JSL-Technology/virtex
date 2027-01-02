@@ -16,7 +16,22 @@ import {
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
-import { SiiBuilder } from './sii.builder';
+import { SiiBuilder, SiiIssuer, SiiOrigin } from './sii.builder';
+import type {
+  OrganizationFiscalIdentity,
+  OrganizationIssuerParticulars,
+} from '../../../organizations/contracts/fiscal-identity.contract';
+import { validateFiscalFields } from '../../../markets';
+
+/**
+ * The longest `DirOrigen`, `CmnaOrigen` and `CiudadOrigen` the SII's schema takes
+ * (`docs/fiscal/cl-chile/02-xsd/schema_dte_extraido/DTE_v10.xsd`, of 06/02/2026: 70, and
+ * `ComunaType` and `CiudadType` of `SiiTypes_v10.xsd`, 20). The Formato DTE's table says 60 for the
+ * address; the schema is what the SII validates a document against.
+ */
+const ORIGIN_ADDRESS_MAX = 70;
+const ORIGIN_COMUNA_MAX = 20;
+const ORIGIN_CITY_MAX = 20;
 
 /**
  * Chile — Documento Tributario Electrónico, SII.
@@ -60,13 +75,8 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
     const settings = await this.settingsOf(context.manager, context.organizationId, 'CL');
-
-    if (!settings?.activityCode) {
-      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.acteco');
-    }
-    if (!settings.originComuna || !settings.originCity) {
-      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.origin_commune');
-    }
+    const issuer = this.issuerOf(organization);
+    const origin = this.originOf(organization, settings?.originCity ?? null);
 
     const folio = this.assignedNumber(context, this.regime);
     const documentType = this.builder.documentType(context.invoice);
@@ -97,12 +107,8 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
         privateKeyPem: privateKeyOf(cafXml, this.regime),
         rawCafXml: cafXml,
       },
-      activityCode: settings.activityCode,
-      origin: {
-        comuna: settings.originComuna,
-        city: settings.originCity,
-        address: organization.address ?? '',
-      },
+      issuer,
+      origin,
     });
 
     // The timbre is sealed HERE, not in `seal`, and the reason is a security property rather than
@@ -143,6 +149,49 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
         referenceUri: `#${documentId}`,
       }),
     };
+  }
+
+  /**
+   * `GiroEmis` and `Acteco`: what the company declared to the SII when it registered, in its fiscal
+   * profile (`organizations.fiscal_profile`), checked by the market's own rule for those fields
+   * (`markets/cl/identity.ts`). The giro was read from the company's industry — a product field
+   * about which screens to show, written as an empty `GiroEmis` when unset — and the activity code
+   * from a second copy on the e-invoicing settings that nothing kept equal to the first (L-8b3c).
+   */
+  private issuerOf(organization: Pick<OrganizationFiscalIdentity, 'taxpayerKind'> & Pick<OrganizationIssuerParticulars, 'fiscalProfile'>): SiiIssuer {
+    const problems = validateFiscalFields('CL', organization.taxpayerKind ?? undefined, organization.fiscalProfile ?? {});
+    const giro = organization.fiscalProfile?.['giro']?.trim();
+    const activityCode = organization.fiscalProfile?.['codigoActividadEconomica']?.trim();
+    if (!giro || problems.some((problem) => problem.key === 'giro')) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.giro');
+    }
+    if (!activityCode || problems.some((problem) => problem.key === 'codigoActividadEconomica')) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.acteco');
+    }
+    return { giro, activityCode };
+  }
+
+  /**
+   * `DirOrigen` and `CmnaOrigen`, obligatory on a factura (Formato DTE v2.5, fields 44 and 45): the
+   * company's own address and its comuna — the locality of a Chilean
+   * address (`markets/cl/profile.ts`). The comuna was a second field of the e-invoicing settings,
+   * beside an address read from the company, and the address was written empty when there was none.
+   * `CiudadOrigen` is optional, and written when the settings state it.
+   */
+  private originOf(organization: Pick<OrganizationIssuerParticulars, 'address' | 'city'>, city: string | null): SiiOrigin {
+    const address = organization.address?.trim() ?? '';
+    const comuna = organization.city?.trim() ?? '';
+    if (!address || [...address].length > ORIGIN_ADDRESS_MAX) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.origin_address', { maxLength: ORIGIN_ADDRESS_MAX });
+    }
+    if (!comuna || [...comuna].length > ORIGIN_COMUNA_MAX) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.origin_commune', { maxLength: ORIGIN_COMUNA_MAX });
+    }
+    const stated = city?.trim() || null;
+    if (stated && [...stated].length > ORIGIN_CITY_MAX) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.origin_city', { maxLength: ORIGIN_CITY_MAX });
+    }
+    return { address, comuna, city: stated };
   }
 
   /**

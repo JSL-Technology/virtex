@@ -47,7 +47,7 @@ describe('CompanyProfilePage', () => {
         countryCode: 'US',
         taxIdLabel: 'EIN',
         taxIdExample: '12-3456789',
-        address: { divisionLabel: 'State', divisions: [{ code: 'DC', name: 'District of Columbia' }], postalCodeLabel: 'ZIP code', postalCodeRequired: true },
+        address: { divisionLabel: 'State', divisions: [{ code: 'DC', name: 'District of Columbia' }], localityLabel: null, postalCodeLabel: 'ZIP code', postalCodeRequired: true },
       }),
     );
 

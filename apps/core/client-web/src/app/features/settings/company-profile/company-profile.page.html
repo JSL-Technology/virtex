@@ -128,7 +128,7 @@
                     <!-- No example city: any one city is some country's, and the old «Santo Domingo»
                          was shown to companies everywhere (QA A-02). -->
                     <div class="form-field">
-                        <label for="city" class="form-label">{{ 'settings.company_profile.city' | translate }}</label>
+                        <label for="city" class="form-label">{{ localityLabel() || ('settings.company_profile.city' | translate) }}</label>
                         <input id="city" type="text" formControlName="city" autocomplete="address-level2">
                     </div>
 

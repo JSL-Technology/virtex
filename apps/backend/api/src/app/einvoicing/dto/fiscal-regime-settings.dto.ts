@@ -81,21 +81,9 @@ export class UpsertFiscalRegimeSettingsDto {
   @IsOptional()
   resolutionNumber?: string;
 
-  /** Chile: the economic activity code the SII requires on every DTE. */
+  /** Chile: the optional city of origin the DTE states beside its comuna (`CiudadOrigen`, 20). */
   @IsString()
-  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
-  @IsOptional()
-  activityCode?: string;
-
-  /** Chile: comuna of the issuing address, which the SII requires and an address line is not. */
-  @IsString()
-  @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
-  @IsOptional()
-  originComuna?: string;
-
-  /** Chile: city of the issuing address. */
-  @IsString()
-  @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
+  @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
   @IsOptional()
   originCity?: string;
 

@@ -235,10 +235,10 @@ describe('country fiscal fields', () => {
     });
 
     it('refuses a buyer with no condition, one AFIP does not publish, and a key nobody asked', () => {
-      expect(validateBuyerFiscalFields('AR', 'company', { condicionIva: '1' })).toEqual([]);
-      expect(validateBuyerFiscalFields('AR', null, {}).map((error) => error.reason)).toEqual(['required']);
-      expect(validateBuyerFiscalFields('AR', 'individual', { condicionIva: '2' }).map((error) => error.reason)).toEqual(['unknown_option']);
-      expect(validateBuyerFiscalFields('DO', 'company', { condicionIva: '1' }).map((error) => error.reason)).toEqual(['unexpected']);
+      expect(validateBuyerFiscalFields('AR', { kind: 'company', taxId: '30709876542' }, { condicionIva: '1' })).toEqual([]);
+      expect(validateBuyerFiscalFields('AR', { kind: null, taxId: null }, {}).map((error) => error.reason)).toEqual(['required']);
+      expect(validateBuyerFiscalFields('AR', { kind: 'individual', taxId: '20123456786' }, { condicionIva: '2' }).map((error) => error.reason)).toEqual(['unknown_option']);
+      expect(validateBuyerFiscalFields('DO', { kind: 'company', taxId: '101000001' }, { condicionIva: '1' }).map((error) => error.reason)).toEqual(['unexpected']);
     });
 
     it('stores only what the market asks, trimmed', () => {
@@ -247,15 +247,35 @@ describe('country fiscal fields', () => {
     });
 
     it('at issue, names what the frozen buyer lacks, and not a key the market stopped asking', () => {
-      expect(buyerFiscalFieldProblems('AR', 'company', {}).map((error) => `${error.key}:${error.reason}`)).toEqual(['condicionIva:required']);
-      expect(buyerFiscalFieldProblems('DO', 'company', { condicionIva: '1' })).toEqual([]);
+      expect(buyerFiscalFieldProblems('AR', { kind: 'company', taxId: '30709876542' }, {}).map((error) => `${error.key}:${error.reason}`)).toEqual(['condicionIva:required']);
+      expect(buyerFiscalFieldProblems('DO', { kind: 'company', taxId: '101000001' }, { condicionIva: '1' })).toEqual([]);
     });
 
     it('every market’s default customer answers its buyer fields', () => {
+      // «Consumidor final» states no tax ID: it is the buyer of a sale to no one in particular.
       const unanswered = allMarkets().flatMap((market) =>
-        validateBuyerFiscalFields(market.code, null, market.documents.defaultCustomer.fiscalProfile).map((error) => `${market.code} ${error.key}: ${error.reason}`),
+        validateBuyerFiscalFields(market.code, { kind: null, taxId: null }, market.documents.defaultCustomer.fiscalProfile).map(
+          (error) => `${market.code} ${error.key}: ${error.reason}`,
+        ),
       );
       expect(unanswered).toEqual([]);
+    });
+
+    /**
+     * The SII's giro is the receptor's of a factura, and every Chilean DTE names a RUT (L-8b3c): a
+     * buyer that states one answers it, one that states none — its «Consumidor final» — is asked no
+     * giro it does not have, and a document is never numbered without it.
+     */
+    it('asks the Chilean giro of a buyer that states a RUT, and of no one else', () => {
+      const reasons = (taxId: string | null, values: Record<string, string>) =>
+        validateBuyerFiscalFields('CL', { kind: 'company', taxId }, values).map((error) => `${error.key}:${error.reason}`);
+      expect(reasons('76086428-5', {})).toEqual(['giro:required']);
+      expect(reasons('76086428-5', { giro: 'Comercio al por mayor' })).toEqual([]);
+      expect(reasons(null, {})).toEqual([]);
+      expect(reasons('  ', {})).toEqual([]);
+      // Answered without a RUT, it is still held to the authority's shape.
+      expect(reasons(null, { giro: 'X' })).toEqual(['giro:bad_format']);
+      expect(buyerFiscalFieldProblems('CL', { kind: 'company', taxId: '76086428-5' }, {}).map((error) => error.label)).toEqual(['Giro comercial']);
     });
   });
 

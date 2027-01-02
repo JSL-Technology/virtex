@@ -29,6 +29,7 @@ export const DOMINICAN_CONFIG: CountryConfig = {
       { code: '01', name: 'Distrito Nacional' },
       { code: '32', name: 'Santo Domingo' },
     ],
+    localityLabel: null,
     postalCodeLabel: 'Código postal',
     postalCodePattern: '^\\d{5}$',
     postalCodeRequired: false,
@@ -57,6 +58,7 @@ export const US_CONFIG: CountryConfig = {
   address: {
     divisionLabel: 'State',
     divisions: [{ code: 'TX', name: 'Texas' }],
+    localityLabel: null,
     postalCodeLabel: 'ZIP code',
     postalCodePattern: '^\\d{5}(-\\d{4})?$',
     postalCodeRequired: true,

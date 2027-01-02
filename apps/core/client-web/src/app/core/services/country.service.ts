@@ -58,6 +58,8 @@ export interface FiscalFieldSpec {
   pattern?: string;
   example?: string;
   appliesTo?: TaxpayerKind[];
+  /** A buyer field required only of a buyer that states a tax ID: see `buyerFieldsBinding`. */
+  requiredOf?: 'identified';
   /**
    * The authority asks it of every document, not only of the company: the company's answer is the
    * default each document starts with, and a document may state its own (the Dominican
@@ -84,6 +86,8 @@ export interface CountryConfig {
   address: {
     divisionLabel: string;
     divisions?: AdministrativeDivision[];
+    /** The market's name for the locality line where it is not the city (Chile's «Comuna»), translated; null otherwise. */
+    localityLabel: string | null;
     postalCodeLabel: string;
     postalCodePattern?: string;
     postalCodeRequired: boolean;

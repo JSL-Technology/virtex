@@ -151,6 +151,14 @@ export interface FiscalFieldSpec {
   /** Restrict the whole field to one kind of taxpayer. */
   appliesTo?: readonly TaxpayerKindValue[];
   /**
+   * Buyer fields only. `identified`: `required` binds a buyer that states a tax ID, and the field
+   * is optional to one that states none. Where every document of the market names its buyer's tax
+   * ID — every Chilean DTE names a RUT — a buyer without one is issued nothing that reads the
+   * answer, its «Consumidor final» included, and is not made to invent one (L-8b3c). A buyer with
+   * one answers it before it is saved, and a document is never numbered without it.
+   */
+  requiredOf?: 'identified';
+  /**
    * The authority asks it of every DOCUMENT, not once of the taxpayer: the Dominican
    * `TipoIngresos` is a field of each e-CF and of each line of the 607, and one company can issue
    * operations income and a lease in the same month (audit 2026-12-13, F-06). The taxpayer's answer

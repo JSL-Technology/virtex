@@ -27,8 +27,8 @@ import type { TaxpayerKind } from '../../../core/services/country.service';
 import {
   VxFiscalFieldsComponent,
   answeredFiscalFields,
+  buyerFieldsBinding,
   fiscalFieldOfPack,
-  fiscalFieldsFor,
   syncFiscalFieldControls,
 } from '../../../shared/components/fiscal-fields';
 
@@ -119,8 +119,9 @@ export class CustomerFormPage implements OnInit {
   /**
    * What the company's authority has every document state about its buyer, beyond its name,
    * document and address (L-8b3b): AFIP's receiver VAT condition, which decides whether a factura
-   * is an A or a B. Asked of every customer, domestic or not — a buyer abroad answers «Cliente del
-   * Exterior» — and drawn by the one fiscal-fields component.
+   * is an A or a B, asked of every customer — a buyer abroad answers «Cliente del Exterior» — and
+   * the SII's giro, required of a buyer that states a RUT (L-8b3c). Drawn by the one fiscal-fields
+   * component.
    */
   private readonly buyerFieldsOfMarket = computed(() => this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack));
 
@@ -130,7 +131,12 @@ export class CustomerFormPage implements OnInit {
    */
   protected readonly buyerKind = signal<TaxpayerKind | null>(null);
 
-  protected readonly buyerFields = computed(() => fiscalFieldsFor(this.buyerFieldsOfMarket(), this.buyerKind()));
+  /** Whether the customer states a tax ID: a field required only of an identified buyer binds it then. */
+  private readonly identified = signal(false);
+
+  protected readonly buyerFields = computed(() =>
+    buyerFieldsBinding(this.buyerFieldsOfMarket(), { kind: this.buyerKind(), identified: this.identified() }),
+  );
 
   /** The customer's answers, one control per field of `buyerFields`, built by `syncFiscalFieldControls`. */
   readonly fiscalProfileGroup: FormGroup = inject(FormBuilder).group({});
@@ -149,6 +155,15 @@ export class CustomerFormPage implements OnInit {
   protected readonly divisions = computed(() => {
     const pack = this.countryPack.pack();
     return pack && pack.countryCode === this.customerCountry() ? pack.divisions : [];
+  });
+
+  /**
+   * What the locality line is in the company's market, when the customer is there and it is not the
+   * city: a Chilean buyer's comuna, which the SII requires on a factura (`CmnaRecep`).
+   */
+  protected readonly locality = computed(() => {
+    const pack = this.countryPack.pack();
+    return pack && pack.countryCode === this.customerCountry() ? pack.locality : null;
   });
 
   /** Placeholders in the company's own market's shapes — never another country's examples. */
@@ -258,6 +273,10 @@ export class CustomerFormPage implements OnInit {
         this.syncBuyerKind();
       });
     this.customerForm.get('taxpayerKind')?.valueChanges.subscribe(() => this.syncBuyerKind());
+    this.identified.set(!!(this.customerForm.get('taxId')?.value as string | null)?.trim());
+    this.customerForm
+      .get('taxId')
+      ?.valueChanges.subscribe((taxId: string | null) => this.identified.set(!!taxId?.trim()));
   }
 
   /** The kind the customer is, as `buyerKind` reads it from the document and the form. */

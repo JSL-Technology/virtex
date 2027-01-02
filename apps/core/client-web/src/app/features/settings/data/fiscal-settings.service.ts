@@ -214,8 +214,6 @@ export interface FiscalRegimeSettings {
   stateCode?: string | null;
   municipalityCode?: string | null;
   resolutionNumber?: string | null;
-  activityCode?: string | null;
-  originComuna?: string | null;
   originCity?: string | null;
   /** The company's electronic receptor requires counterparties to authenticate first. */
   inboundAuthentication?: boolean;

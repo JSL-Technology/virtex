@@ -103,6 +103,11 @@ export interface CountryPackFiscalField {
   example: string | null;
   /** Asked only of these kinds of person; null: of every kind. */
   appliesTo: Array<'company' | 'individual'> | null;
+  /**
+   * A buyer field's `required` binds only a buyer that states a tax ID (`identified`), the field
+   * being optional to one that states none; null: `required` binds every buyer it is asked of.
+   */
+  requiredOf: 'identified' | null;
 }
 
 export interface PublicCountryPack {
@@ -263,4 +268,9 @@ export interface TenantCountryPackResponse extends PublicCountryPack {
   /** What the first-level division is called there (State, Provincia…), verbatim. */
   divisionLabel: string | null;
   divisions: CountryPackDivision[];
+  /**
+   * What the locality line of an address is there, where it is not the city: Chile's comuna, which
+   * its documents read as one. The market's word and its catalogue key; null where it is the city.
+   */
+  locality: { label: string; labelKey: string } | null;
 }

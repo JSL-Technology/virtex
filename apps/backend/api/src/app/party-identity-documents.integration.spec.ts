@@ -28,6 +28,7 @@ describeWithDb('party identity documents', () => {
   let dominican: string;
   let colombian: string;
   let argentine: string;
+  let chilean: string;
 
   /** The company's market, as `TenantCountryResolver` answers it. */
   const countryOf = new Map<string, string>();
@@ -68,10 +69,20 @@ describeWithDb('party identity documents', () => {
     });
     countryOf.set(dominican, 'DO');
     countryOf.set(colombian, 'CO');
+    chilean = await createTestOrganization(db.admin, 'QA-l8b3c chilean', {
+      country: 'CL',
+    });
+    countryOf.set(chilean, 'CL');
     countryOf.set(argentine, 'AR');
   });
   afterAll(async () => {
-    await deleteTestOrganizations(db?.admin, dominican, colombian, argentine);
+    await deleteTestOrganizations(
+      db?.admin,
+      dominican,
+      colombian,
+      argentine,
+      chilean,
+    );
     await db?.close();
   });
 
@@ -366,6 +377,58 @@ describeWithDb('party identity documents', () => {
         messageKey: 'customers.fiscal_profile_refused',
       });
       expect(await profileOf(id)).toEqual({ condicionIva: '6' });
+    });
+
+    /**
+     * The SII's giro is the receptor's of a factura, and every Chilean DTE names a RUT (L-8b3c): a
+     * buyer that states one answers it, and one that states none — the «Consumidor final» — is
+     * saved, and edited, without a giro it does not have.
+     */
+    it('asks the Chilean giro of a buyer that states a RUT, and of no one else', async () => {
+      const chileanBuyer = (dto: Record<string, unknown>) =>
+        db.asTenant(chilean, () =>
+          customers.assertImportable(
+            { companyName: 'Comprador', country: 'CL', ...dto } as never,
+            chilean,
+          ),
+        );
+      await expect(
+        chileanBuyer({ taxId: '76086428-5', taxpayerKind: 'company' }),
+      ).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+        params: { authority: 'SII', fields: 'Giro comercial' },
+      });
+      await expect(
+        chileanBuyer({
+          taxId: '76086428-5',
+          taxpayerKind: 'company',
+          fiscalProfile: { giro: 'Comercio al por mayor' },
+        }),
+      ).resolves.toBeUndefined();
+      await expect(chileanBuyer({})).resolves.toBeUndefined();
+
+      const [{ id }] = await db.admin.query(
+        `INSERT INTO customers (organization_id, "companyName", email, is_final_consumer)
+         VALUES ($1, 'Consumidor final', 'cl-l8b3c@example.test', true) RETURNING id`,
+        [chilean],
+      );
+      const update = (dto: Record<string, unknown>) =>
+        db.asTenant(chilean, () => customers.update(id, dto as never, chilean));
+      await update({ companyName: 'Consumidor Final', fiscalProfile: {} });
+      expect(await profileOf(id)).toEqual({});
+      // Coming to state a RUT, it answers the giro with it, even where the update says nothing of it.
+      await expect(
+        update({ taxId: '76086428-5', taxpayerKind: 'company' }),
+      ).rejects.toMatchObject({
+        messageKey: 'customers.fiscal_profile_refused',
+        params: { fields: 'Giro comercial' },
+      });
+      await update({
+        taxId: '76086428-5',
+        taxpayerKind: 'company',
+        fiscalProfile: { giro: 'Comercio al por mayor' },
+      });
+      expect(await profileOf(id)).toEqual({ giro: 'Comercio al por mayor' });
     });
   });
 });

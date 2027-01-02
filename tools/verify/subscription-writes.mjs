@@ -40,9 +40,11 @@
  * - SQL that inserts, updates or deletes rows of those three tables.
  * - SQL that sets one of the derived columns on `organizations`.
  *
- * Test support under `common/database/testing/` sets up its scenarios by writing these rows
- * directly. It is skipped only because no runtime file imports it, which this check also checks.
- * Annotate a genuine exception with `subscription-writes-allow` and say why.
+ * Test support sets up its scenarios by writing these rows directly: the harness under
+ * `common/database/testing/`, and a `*.testing.ts` beside its module — the same files
+ * `tsconfig.app.json` leaves out of the build. It is skipped only because no runtime file imports
+ * it, which this check also checks. Annotate a genuine exception with `subscription-writes-allow`
+ * and say why.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -90,7 +92,10 @@ const PATTERNS = [
 ];
 
 /** A runtime file that imports test support would ship the scenario writers above. */
-const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*\/database\/testing(?:\/[^'"]*)?['"]/;
+const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*(?:\/database\/testing(?:\/[^'"]*)?|\.testing)['"]/;
+
+/** Test support, as the application build counts it: the harness, and a module's `*.testing.ts`. */
+const isTestSupport = (rel) => rel.includes(TEST_SUPPORT) || rel.endsWith('.testing.ts');
 
 function collect(dir) {
   const out = [];
@@ -172,7 +177,7 @@ const violations = [];
 for (const file of collect(SCAN_DIR)) {
   const rel = relative(ROOT, file);
   const source = readFileSync(file, 'utf8');
-  const inTestSupport = rel.includes(TEST_SUPPORT);
+  const inTestSupport = isTestSupport(rel);
 
   if (!inTestSupport && IMPORTS_TEST_SUPPORT.test(source)) {
     const line = source.split('\n').findIndex((text) => IMPORTS_TEST_SUPPORT.test(text));

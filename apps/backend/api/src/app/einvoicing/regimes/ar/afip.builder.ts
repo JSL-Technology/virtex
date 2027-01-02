@@ -252,7 +252,7 @@ export class AfipBuilder {
    * rule the numbering applied, naming the field — never sent with a condition supplied for it.
    */
   private receiverCondition(buyer: DocumentBuyer): number {
-    const [problem] = buyerFiscalFieldProblems('AR', buyer.kind, buyer.fiscalProfile);
+    const [problem] = buyerFiscalFieldProblems('AR', { kind: buyer.kind, taxId: buyer.identity?.taxId }, buyer.fiscalProfile);
     if (problem) {
       throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
         field: problem.label,

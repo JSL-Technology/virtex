@@ -7,6 +7,7 @@ import {
   buyerFiscalFieldProblems,
   fiscalAuthorityOf,
   validateTaxId,
+  type BuyerAddressPart,
   type DocumentPurpose,
   type DocumentToNumber,
   type IssuingPoint,
@@ -40,6 +41,12 @@ const WRONG_PURPOSE: Readonly<Record<NumberedPurpose, string>> = {
   INVOICE: 'invoices.document_type_type_not_sales_document',
   CREDIT_NOTE: 'invoices.type_type_not_valid_credit_note',
   DEBIT_NOTE: 'invoices.debit_note_type_not_valid',
+};
+
+/** What a buyer's address is refused for, by the part the authority reads: each message named once. */
+const BUYER_ADDRESS_REFUSALS: Readonly<Record<BuyerAddressPart, { missing: string; tooLong: string }>> = {
+  street: { missing: 'invoices.buyer_street_missing', tooLong: 'invoices.buyer_street_too_long' },
+  locality: { missing: 'invoices.buyer_locality_missing', tooLong: 'invoices.buyer_locality_too_long' },
 };
 
 /**
@@ -179,6 +186,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       ? await this.preprintedFirst(document, context, today)
       : this.resolveType(document, requested);
     this.assertBuyerQualifies(type, document);
+    this.assertBuyerAddress(type, document);
 
     if (numbering.source !== 'AUTHORITY_RANGE') {
       // The authority's stamp or its own counter is the document's identity; only the type is known now.
@@ -266,7 +274,11 @@ export class MarketFiscalAdapter implements FiscalAdapter {
    * with the field it lacks; nothing is supplied in its place (L-8b3b).
    */
   private assertBuyerAnswered(document: DocumentToNumber): void {
-    const [problem] = buyerFiscalFieldProblems(this.market.code, document.buyer.taxpayerKind, document.buyer.fiscalProfile);
+    const [problem] = buyerFiscalFieldProblems(
+      this.market.code,
+      { kind: document.buyer.taxpayerKind, taxId: document.buyer.taxId },
+      document.buyer.fiscalProfile,
+    );
     if (!problem) return;
     throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
       field: problem.label,
@@ -283,6 +295,35 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     const foreign = !!document.buyer.documentCountry && document.buyer.documentCountry.toUpperCase() !== this.market.code;
     if (foreign || !validateTaxId(this.market.code, taxId)) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
+    }
+  }
+
+  /**
+   * The parts of the buyer's address the type's authority reads (`buyerAddress`), on the buyer the
+   * document froze: each required one there, none longer than the authority's schema takes. A
+   * document the authority would refuse for its receptor's address is stopped here, before a folio
+   * is drawn for it, naming the part — never cut to fit, which would send another address (L-8b3c).
+   */
+  private assertBuyerAddress(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
+    const rules = type.buyerAddress;
+    if (!rules) return;
+    const locality = this.market.profile?.address.locality;
+    for (const part of ['street', 'locality'] as const) {
+      const rule = rules[part];
+      if (!rule) continue;
+      const value = document.buyer.address[part]?.trim() ?? '';
+      const params = {
+        type: type.code,
+        authority: fiscalAuthorityOf(this.market.code),
+        // The market's own name for the unit: «Comuna». Without one, the part is the city.
+        locality: locality?.label ?? '',
+        maxLength: rule.maxLength,
+      };
+      if (!value) {
+        if (rule.required) throw new BadRequestError(BUYER_ADDRESS_REFUSALS[part].missing, params);
+        continue;
+      }
+      if ([...value].length > rule.maxLength) throw new BadRequestError(BUYER_ADDRESS_REFUSALS[part].tooLong, params);
     }
   }
 
@@ -309,6 +350,7 @@ export class MarketFiscalAdapter implements FiscalAdapter {
         countryCode: invoice.customerCountry ?? null,
         taxpayerKind: invoice.customerTaxpayerKind ?? null,
         fiscalProfile: { ...(invoice.customerFiscalProfile ?? {}) },
+        address: { street: invoice.customerAddress ?? null, locality: invoice.customerCity ?? null },
       },
       issuerFiscalProfile: organization.fiscalProfile,
       chargesTax: roundToCurrency(Number(invoice.tax ?? 0), invoice.currencyCode ?? '') > 0,
