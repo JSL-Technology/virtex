@@ -1544,10 +1544,10 @@
     "en": "“{{text}}” (not translated)",
     "pt": "“{{text}}” (sem tradução)"
   },
-  "einvoicing.issuer_resolution_not_in_market": {
-    "es": "El régimen fiscal del mercado de tu empresa ({{country}}) no usa una resolución del emisor.",
-    "en": "The fiscal regime of your company's market ({{country}}) does not use an issuer resolution.",
-    "pt": "O regime fiscal do mercado da sua empresa ({{country}}) não usa uma resolução do emissor."
+  "einvoicing.setting_not_in_market": {
+    "es": "El régimen fiscal del mercado de tu empresa ({{country}}) no usa el dato «{{field}}»: no se guarda.",
+    "en": "The fiscal regime of your company's market ({{country}}) does not use «{{field}}»: it is not stored.",
+    "pt": "O regime fiscal do mercado da sua empresa ({{country}}) não usa o dado «{{field}}»: ele não é guardado."
   },
   "einvoicing.issuer_resolution_incomplete": {
     "es": "Indica el número y la fecha de la resolución del emisor, o ninguno de los dos.",

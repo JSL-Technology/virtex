@@ -1,6 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { marketFieldsCheck } from './fiscal-settings-by-market';
 
 /**
  * Which of the authority's two worlds the tenant is transmitting to.
@@ -68,12 +69,14 @@ export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
 // The transmission credential, sealed by `CryptoUtil`: the column admits nothing else.
 @Check('CHK_fiscal_regime_settings_credential_ciphertext_sealed', sealedValueCheck('credential_ciphertext'))
 @Check('CHK_fiscal_regime_settings_status_endpoint_https', `"status_endpoint" IS NULL OR "status_endpoint" LIKE 'https://%'`)
-// Chile's issuer resolution is one fact, of up to six digits, and only the Chilean regime's (F-48).
+// The issuer resolution is one fact, of up to six digits (F-48); which market has one is below.
 @Check(
   'CHK_fiscal_regime_settings_issuer_resolution',
   `("issuer_resolution_number" IS NULL) = ("issuer_resolution_date" IS NULL) AND ` +
-    `("issuer_resolution_number" IS NULL OR ("country_code" = 'CL' AND "issuer_resolution_number" BETWEEN 0 AND 999999))`,
+    `("issuer_resolution_number" IS NULL OR "issuer_resolution_number" BETWEEN 0 AND 999999)`,
 )
+// Each setting only in the settings of a market that declares it (F-62).
+@Check('CHK_fiscal_regime_settings_market_fields', marketFieldsCheck())
 @Index('UQ_fiscal_regime_settings_org_country', ['organizationId', 'countryCode'], { unique: true })
 export class FiscalRegimeSettings {
   @PrimaryGeneratedColumn('uuid')

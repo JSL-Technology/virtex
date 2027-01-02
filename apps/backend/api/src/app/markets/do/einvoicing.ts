@@ -10,6 +10,9 @@ export const einvoicing: MarketEInvoicing = {
   regime: 'DGII e-CF',
   channel: 'CERTIFICATE',
   settingsFields: [],
+  // Every electronic receptor may protect its «Recepción» and «Aprobación comercial» with a token
+  // (*Descripción Técnica Emisores Electrónicos*; `dgii-receptor-auth.service.ts`): the company chooses.
+  inboundAuthentication: true,
   rangeSecret: null,
   signing: { regime: 'DGII', representativeAllowed: true },
   // TesteCF (pre-certificación), CerteCF (certificación) and production: the DGII's three

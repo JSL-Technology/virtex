@@ -5377,6 +5377,74 @@ Esos bloques se corrigen en los commits siguientes de F-53a.
   todavía en los mercados cuyo documento declara el momento: queda pendiente en F-53a.
 - **La regla B09-20 no se comprueba.** La SEFAZ rechaza una NF-e normal cuyo `dhEmi` tiene más de
   30 días. Emitir en contingencia es del protocolo (F-53c).
-- **Un `numeric_code` ya guardado en la configuración de una empresa brasileña queda sin lector.**
-  Lo resuelve el bloque siguiente: cada campo de la configuración fiscal solo se guarda en el mercado
-  que lo declara.
+- **Un `numeric_code` ya guardado en la configuración de una empresa brasileña quedaba sin lector.**
+  Resuelto en F-62: cada campo de la configuración fiscal solo se guarda en el mercado que lo declara,
+  y la migración borra esos códigos.
+
+## F-62 · Un dato de la configuración fiscal se guardaba en cualquier mercado, y sobrevivía al régimen que dejaba de leerlo
+
+**Problema.** Cada mercado declara lo que su régimen pide a la empresa (`settingsFields`), pero en
+`fd581189` nadie lo hacía cumplir, salvo la resolución del SII:
+
+- **El servicio guardaba lo que recibía.** `FiscalRegimeSettingsService.upsert` copiaba la petición a la
+  fila (`fiscal-regime-settings.service.ts:92`, `Object.assign(row, rest)`). Solo la resolución del
+  emisor comprobaba su mercado (`:105-111`). Una empresa chilena podía guardar códigos IBGE, y una
+  peruana un código numérico del SRI.
+- **La declaración no estaba tipada.** `settingsFields` era `readonly string[]`
+  (`markets/contracts/einvoicing.ts:28`): un nombre mal escrito en un mercado compilaba y la pantalla
+  no pedía nada.
+- **Un dato retirado quedaba guardado.** Desde F-53a la NF-e genera su `cNF` para cada documento, y
+  Brasil ya no declara `numericCode`. Los códigos ya guardados para empresas brasileñas seguían en
+  `fiscal_regime_settings.numeric_code`, sin pantalla que los mostrara ni lector que los usara.
+- **`inbound_authentication` no tenía mercado.** Solo el receptor de la DGII define el servicio de
+  autenticación (`dgii-receptor-auth.service.ts`), pero cualquier empresa podía declarar que lo exige
+  (`dto/fiscal-regime-settings.dto.ts:114`).
+- **La base de datos solo protegía la resolución.** Lo hacía nombrando el país en la entidad
+  (`fiscal-regime-settings.entity.ts:75`, `"country_code" = 'CL'`).
+
+**Corrección.**
+
+- **Lista cerrada.** `FISCAL_SETTINGS_FIELDS` y el tipo `FiscalSettingsField` (`markets/contracts`) son
+  la lista de datos que un mercado puede declarar, y `settingsFields` tiene ese tipo.
+  `SETTINGS_FIELD_COLUMNS` es un `Record` sobre esa lista: un dato nuevo sin columna no compila.
+- **El receptor se declara aparte.** `MarketEInvoicing.inboundAuthentication` lo declara, y solo la
+  República Dominicana lo hace. No va en `settingsFields`: para un mercado por certificado, un campo
+  declarado ahí hace que la pantalla muestre un formulario vacío
+  (`einvoicing-regime.page.html:35`).
+- **Una regla, sin países.** `assertDeclaredByMarket` juzga la fila tal como se guardaría, así que
+  nombra tanto un dato recibido ahora como uno que quedó de antes
+  (`einvoicing.setting_not_in_market`, con el dato y el país). Reemplaza la comprobación propia de la
+  resolución, que conserva el par y la fecha.
+- **La base de datos lo comprueba.** `CHK_fiscal_regime_settings_market_fields` se construye con las
+  mismas declaraciones (`marketFieldsCheck`), así que la entidad no nombra ningún país.
+  `CHK_fiscal_regime_settings_issuer_resolution` conserva el par y el rango.
+- **La migración `FiscalSettingsBelongToTheirMarket1790204400000`:**
+  - borra el `numeric_code` de los mercados que no son Ecuador, el valor que F-53a retiró;
+  - se detiene ante cualquier otro dato fuera de su mercado, nombrando la fila y la columna, porque es
+    un valor que alguien escribió y solo esa persona sabe dónde va;
+  - instala las dos restricciones;
+  - con `down`, restaura la restricción anterior de la resolución. Los códigos brasileños borrados no
+    vuelven: ninguna versión posterior a F-53a los lee.
+- **Registro y migración no pueden divergir.** Un mercado que declara un dato nuevo necesita una
+  migración nueva: la prueba en PostgreSQL de abajo falla mientras no exista.
+
+**Pruebas.**
+
+- **`fiscal-regime-settings.integration.spec.ts`, como el rol de la aplicación.** Comprueba que:
+  - se rechaza un `numericCode` brasileño, con el dato y el país, y no se guarda nada;
+  - se guardan los códigos IBGE de Brasil y los datos del SRI de Ecuador, y un `null` borra un dato;
+  - una empresa dominicana puede exigir autenticación y una peruana no, aunque puede enviar `false`;
+  - la resolución en una empresa peruana se rechaza con la clave genérica.
+- **Comprobación en PostgreSQL de todos los mercados.** Para cada mercado que conoce el producto y cada
+  dato, un `INSERT` en su propio `SAVEPOINT` se acepta si y solo si el mercado lo declara, y cuando se
+  rechaza es esta restricción la que responde. La prueba compara con las declaraciones de los mercados,
+  no con la expresión de la entidad. Para comprobar que detecta una divergencia, volví a declarar
+  `numericCode` en Brasil temporalmente: la prueba falló con «BR numericCode: declared true, stored
+  false».
+- **`fiscal-settings-belong-to-their-market.migration.spec.ts`, en una base migrada hasta justo antes.**
+  Comprueba que:
+  - la migración se detiene ante una fila chilena con `state_code`, la nombra y no cambia nada;
+  - luego borra el código brasileño, conserva el ecuatoriano e instala las restricciones, que rechazan
+    la resolución y la autenticación fuera de su mercado, y la restricción del par sigue respondiendo;
+  - `down` vuelve a la restricción anterior.
+- **`check:schema-drift`** no encuentra diferencias entre las entidades y las migraciones.

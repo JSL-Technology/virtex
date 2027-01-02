@@ -9,7 +9,12 @@ import {
   UpsertFiscalRegimeSettingsDto,
 } from '../dto/fiscal-regime-settings.dto';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
-import { knownMarket, marketEnvironmentLimitations, marketEnvironments } from '../../markets';
+import {
+  FISCAL_SETTINGS_FIELDS,
+  knownMarket,
+  marketEnvironmentLimitations,
+  marketEnvironments,
+} from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
@@ -90,26 +95,43 @@ export class FiscalRegimeSettingsService {
     }
     const row = existing ?? this.settings.create({ organizationId, countryCode });
     Object.assign(row, rest);
-    await this.assertIssuerResolution(organizationId, countryCode, row);
+    this.assertDeclaredByMarket(countryCode, row);
+    await this.assertIssuerResolution(organizationId, row);
     return this.settings.save(row);
+  }
+
+  /**
+   * A setting holds a value only where the company's market declares it (F-62): among its settings
+   * fields (`markets/<cc>/einvoicing.ts`, `settingsFields`), or, for the receptor's authentication,
+   * as a service its authority defines (`inboundAuthentication`). This service knows no country
+   * (F-52). The row as it would be stored is what is judged, so a value left from before is named as
+   * well as one sent now. The database holds the same (`CHK_fiscal_regime_settings_market_fields`);
+   * it is refused here first, by name.
+   */
+  private assertDeclaredByMarket(countryCode: string, row: FiscalRegimeSettings): void {
+    const einvoicing = knownMarket(countryCode)?.einvoicing;
+    const declared: readonly string[] = einvoicing?.settingsFields ?? [];
+    const undeclared = FISCAL_SETTINGS_FIELDS.find(
+      (field) => row[field] !== null && row[field] !== undefined && !declared.includes(field),
+    );
+    if (undeclared) {
+      throw new BadRequestError('einvoicing.setting_not_in_market', { field: undeclared, country: countryCode });
+    }
+    if (row.inboundAuthentication && einvoicing?.inboundAuthentication !== true) {
+      throw new BadRequestError('einvoicing.setting_not_in_market', { field: 'inboundAuthentication', country: countryCode });
+    }
   }
 
   /**
    * The resolution by which the authority authorised the company to issue (F-48) is one fact: its
    * number and its date, or neither, given on a day that has come in the company's own calendar.
-   * Only a market whose regime asks for it takes one: the market declares it among its settings
-   * fields (`markets/<cc>/einvoicing.ts`, `settingsFields`), and this service knows no country
-   * (F-52). The database holds the pairing and the market as well
-   * (`CHK_fiscal_regime_settings_issuer_resolution`); they are refused here first, by name.
+   * The database holds the pairing (`CHK_fiscal_regime_settings_issuer_resolution`); it is refused
+   * here first, by name. Which market takes one is `assertDeclaredByMarket`'s.
    */
-  private async assertIssuerResolution(organizationId: string, countryCode: string, row: FiscalRegimeSettings): Promise<void> {
+  private async assertIssuerResolution(organizationId: string, row: FiscalRegimeSettings): Promise<void> {
     const number = row.issuerResolutionNumber ?? null;
     const date = row.issuerResolutionDate ?? null;
     if (number === null && date === null) return;
-    const declared = knownMarket(countryCode)?.einvoicing.settingsFields ?? [];
-    if (!declared.includes('issuerResolutionNumber') || !declared.includes('issuerResolutionDate')) {
-      throw new BadRequestError('einvoicing.issuer_resolution_not_in_market', { country: countryCode });
-    }
     if (number === null || date === null) throw new BadRequestError('einvoicing.issuer_resolution_incomplete');
     const today = await organizationToday(this.db.manager, organizationId);
     if (date > today) throw new BadRequestError('einvoicing.issuer_resolution_in_future', { date, today });

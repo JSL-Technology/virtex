@@ -1,6 +1,28 @@
 import type { CoverageLine } from './coverage';
 
 /**
+ * Every setting a regime may ask of the company beyond the environment, by the name the API and
+ * the screen use for it (`fiscal_regime_settings`). A market declares the ones its regime asks for
+ * (`MarketEInvoicing.settingsFields`), and only those are stored for its companies: the service
+ * refuses the others by name, and `CHK_fiscal_regime_settings_market_fields`, built from the same
+ * declarations, refuses them in the database (F-62).
+ */
+export const FISCAL_SETTINGS_FIELDS = [
+  'establishment',
+  'emissionPoint',
+  'numericCode',
+  'stateCode',
+  'municipalityCode',
+  'resolutionNumber',
+  'originCity',
+  'issuerResolutionNumber',
+  'issuerResolutionDate',
+] as const;
+
+/** One of the settings a market may declare. */
+export type FiscalSettingsField = (typeof FISCAL_SETTINGS_FIELDS)[number];
+
+/**
  * Whether a market's law requires electronic invoicing, and what the product does about it.
  */
 export interface MarketEInvoicing {
@@ -24,8 +46,18 @@ export interface MarketEInvoicing {
    *
    * The screen used to carry this list itself, keyed by country code, so a market that gained a
    * regime asked for nothing until the client was edited too.
+   *
+   * A field the market does not declare is not stored for its companies (F-62): a value a regime
+   * never reads is one nobody can correct, and it used to survive the regime that stopped reading it
+   * (Brazil's `numericCode`, F-53a).
    */
-  settingsFields: readonly string[];
+  settingsFields: readonly FiscalSettingsField[];
+  /**
+   * The company's electronic receptor may require its counterparties to authenticate first, where
+   * the market's authority defines a receptor with such a service (the DGII's `autenticacion`).
+   * Omitted where it does not: no company of the market may declare it (`inbound_authentication`).
+   */
+  inboundAuthentication?: true;
   /**
    * What the authority issues WITH an authorised range, where it issues anything: Chile's CAF file,
    * the DIAN's technical key. Null where a range is numbers alone.
