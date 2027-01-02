@@ -18,6 +18,8 @@ import {
   VxNumberInputDirective,
 } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
+import type { PublicCountryPack } from '@virtex/shared/types';
+import { CountryPackService } from '../../../../core/api/country-pack.service';
 import { FiscalEmissionMode } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
 import {
@@ -35,7 +37,9 @@ import {
 } from './authority-file-text';
 
 /** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
-export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
+export type FiscalRangeSecretKind = NonNullable<
+  PublicCountryPack['einvoicing']['rangeSecret']
+>;
 
 /**
  * The number ranges the tenant's authority granted it, in any market that numbers from one: the
@@ -69,6 +73,7 @@ export class FiscalRangesCardComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly countryPack = inject(CountryPackService);
 
   /** The market's document types, from its catalogue (`GET localization/fiscal-document-types`). */
   readonly documentTypes = input<FiscalDocumentTypeView[]>([]);
@@ -76,8 +81,14 @@ export class FiscalRangesCardComponent implements OnInit {
   readonly emissionMode = input<FiscalEmissionMode>('BOTH');
   /** Whether the market has both kinds of document, so the mode narrows the types offered. */
   readonly emissionModeApplies = input(false);
-  /** What the market's authority issues with a range, or null where it issues nothing. */
-  readonly secretKind = input<FiscalRangeSecretKind | null>(null);
+  /**
+   * What the market's authority issues with a range, or null where it issues nothing — from the
+   * market's own package, not from whichever page shows the card: the fiscal page left it unsaid,
+   * so a Chilean range was asked for without its CAF and the server refused it (F-47).
+   */
+  readonly secretKind = computed<FiscalRangeSecretKind | null>(
+    () => this.countryPack.einvoicingRegime()?.rangeSecret ?? null,
+  );
   /** Shown, not changeable: the reader may see the ranges without `taxes:edit`. */
   readonly readonly = input(false);
   /** A range was registered, retired or reactivated: whatever depends on it should be read again. */

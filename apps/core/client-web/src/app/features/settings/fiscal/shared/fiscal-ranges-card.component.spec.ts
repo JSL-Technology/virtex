@@ -6,6 +6,11 @@ import {
 } from '@angular/common/http/testing';
 import { FiscalRangesCardComponent } from './fiscal-ranges-card.component';
 import {
+  DOMINICAN_TEST_PACK,
+  provideMutableTestCountryPack,
+  testCountryPack,
+} from '../../../../core/api/country-pack.service.testing';
+import {
   FiscalDocumentTypeView,
   FiscalRange,
 } from '../../data/fiscal-settings.service';
@@ -83,10 +88,36 @@ describe('FiscalRangesCardComponent', () => {
     fixture.detectChanges();
   };
 
+  // The company's market, whose package says what its authority issues with a range: the card
+  // reads it there, whichever page shows it (F-48).
+  const packs = provideMutableTestCountryPack();
+  const inChile = () =>
+    packs.set(
+      testCountryPack({
+        countryCode: 'CL',
+        einvoicing: {
+          regime: 'SII DTE',
+          required: true,
+          channel: 'CERTIFICATE',
+          settingsFields: [
+            'originCity',
+            'issuerResolutionNumber',
+            'issuerResolutionDate',
+          ],
+          rangeSecret: 'AUTHORISED_FOLIOS',
+        },
+      }),
+    );
+
   beforeEach(async () => {
+    packs.set(DOMINICAN_TEST_PACK);
     await TestBed.configureTestingModule({
       imports: [FiscalRangesCardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        packs.provider,
+      ],
     }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -118,7 +149,8 @@ describe('FiscalRangesCardComponent', () => {
   });
 
   it("sends the authority file as it was read, and no kind: which it is, is the market's fact (F-47)", () => {
-    create([], { secretKind: 'AUTHORISED_FOLIOS' });
+    inChile();
+    create([]);
 
     const file =
       '<?xml version="1.0"?>\n<AUTORIZACION>\n<CAF version="1.0"/>\n</AUTORIZACION>\n';
@@ -147,7 +179,8 @@ describe('FiscalRangesCardComponent', () => {
   });
 
   it('asks for what the authority issued with the range before the server refuses the range without it', () => {
-    create([], { secretKind: 'AUTHORISED_FOLIOS' });
+    inChile();
+    create([]);
 
     component.form.patchValue({
       documentType: '33',
@@ -161,8 +194,42 @@ describe('FiscalRangesCardComponent', () => {
     expect(component.form.controls.secret.hasError('required')).toBe(true);
   });
 
+  it("asks for the authority's file as soon as the market says it issues one, whenever its package arrives", () => {
+    // The fiscal page shows the card before the company's package has loaded, and never passed
+    // the kind at all: a Chilean range was asked for without its CAF, and the server refused it.
+    packs.set(null);
+    create([]);
+    component.form.patchValue({
+      documentType: '33',
+      startsAt: 1,
+      endsAt: 100,
+      secret: '',
+    });
+    expect(component.secretKind()).toBeNull();
+    expect(component.form.controls.secret.hasError('required')).toBe(false);
+
+    inChile();
+    fixture.detectChanges();
+    expect(component.secretKind()).toBe('AUTHORISED_FOLIOS');
+    expect(component.form.controls.secret.hasError('required')).toBe(true);
+  });
+
+  it('asks for no file where the authority issues nothing with a range', () => {
+    create([]);
+    expect(component.secretKind()).toBeNull();
+    component.form.patchValue({
+      documentType: 'B01',
+      startsAt: 1,
+      endsAt: 100,
+      validUntil: '2027-12-31',
+      secret: '',
+    });
+    expect(component.form.controls.secret.valid).toBe(true);
+  });
+
   it('reads the SII file in ISO-8859-1, keeping its Ñ, where the browser would have read UTF-8', async () => {
-    create([], { secretKind: 'AUTHORISED_FOLIOS' });
+    inChile();
+    create([]);
     // «COMPAÑÍA»: Ñ is 0xD1 and Í 0xCD in ISO-8859-1, neither a valid UTF-8 sequence there.
     const bytes = Uint8Array.from(
       [...'<?xml version="1.0"?><AUTORIZACION><RS>COMPA']

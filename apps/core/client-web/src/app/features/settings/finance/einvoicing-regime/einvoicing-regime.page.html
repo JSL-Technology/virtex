@@ -25,7 +25,14 @@
 
     <!-- The authority's environment, a suspended exchange and documents to review (audit 2026-12-13). -->
     <vx-authority-conduct-card [context]="invoicing()" />
+  }
 
+  <!--
+    What the regime asks of the company, in a market with a channel to configure and in one reached
+    with the certificate alike: the SII authenticates with the certificate and still needs the
+    resolution that authorised the company, which its envío declares (F-48).
+  -->
+  @if (hasRegime() || (configuredWithCertificate() && fields().length > 0)) {
     <section class="card e-settings">
       <h2>{{ 'settings.pages.einvoicing.settings_title' | translate }}</h2>
       <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
@@ -105,7 +112,9 @@
         </button>
       </form>
     </section>
+  }
 
+  @if (hasRegime()) {
     <section class="card e-transmission" aria-labelledby="e-transmission-title">
       <h2 id="e-transmission-title">{{ 'settings.pages.einvoicing.transmission.title' | translate }}</h2>
       <p class="field-hint">{{ 'settings.pages.einvoicing.transmission.intro' | translate }}</p>
@@ -160,7 +169,6 @@
       [documentTypes]="documentTypes()"
       [emissionMode]="emissionMode()"
       [emissionModeApplies]="invoicing()?.emissionModeApplies === true"
-      [secretKind]="secretKind()"
       (changed)="loadInvoicingState()"
     />
 

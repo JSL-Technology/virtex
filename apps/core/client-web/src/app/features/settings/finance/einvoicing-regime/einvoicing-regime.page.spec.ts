@@ -82,10 +82,11 @@ describe('EinvoicingRegimePage', () => {
       settingsFields: ['stateCode', 'municipalityCode', 'numericCode'],
       rangeSecret: null,
     },
+    // The SII, like the DGII, is reached with the certificate of whoever sends (F-48).
     CL: {
       regime: 'SII DTE',
       required: true,
-      channel: 'ENDPOINT',
+      channel: 'CERTIFICATE',
       settingsFields: ['originCity', 'issuerResolutionNumber', 'issuerResolutionDate'],
       rangeSecret: 'AUTHORISED_FOLIOS',
     },
@@ -245,13 +246,34 @@ describe('EinvoicingRegimePage', () => {
     expect(component.settingsForm.controls.issuerResolutionNumber.invalid).toBe(true);
   });
 
-  it("hands the ranges card the material its market's ranges carry, and the market's types", () => {
-    flush('CL', null, [range()]);
+  it("shows the ranges card the market's types, and the card asks for the material its market's ranges carry", () => {
+    flush('CO', null, [range({ secretKind: 'TECHNICAL_KEY' })]);
 
-    // A tenant should not have to know that their CAF is called `AUTHORISED_FOLIOS` in this product.
-    expect(card().secretKind()).toBe('AUTHORISED_FOLIOS');
+    // The card reads it from the market itself, so the fiscal page's copy asks for it too (F-48).
+    expect(card().secretKind()).toBe('TECHNICAL_KEY');
     expect(card().documentTypes().map((type) => type.code)).toEqual(['33', '61']);
     expect(card().ranges()).toHaveLength(1);
+  });
+
+  it('tells a Chilean tenant where its certificate and folios live, and still asks for its SII resolution', () => {
+    flush('CL');
+
+    // Nothing to contract: no endpoint, no credential, and the certificate, the CAF and the
+    // emission mode are the fiscal section's.
+    expect(fixture.nativeElement.textContent).toContain('settings.pages.einvoicing.configured_elsewhere');
+    expect(fixture.nativeElement.querySelector('.e-transmission')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(FiscalRangesCardComponent))).toBeNull();
+    // What the envío's carátula declares is the company's to say, and this is where it says it.
+    const form = fixture.nativeElement.querySelector('.e-settings') as HTMLElement;
+    expect(form.querySelector('[formcontrolname="issuerResolutionNumber"]')).not.toBeNull();
+    expect(form.querySelector('[formcontrolname="issuerResolutionDate"]')).not.toBeNull();
+    expect(form.querySelector('[formcontrolname="originCity"]')).not.toBeNull();
+  });
+
+  it('shows a Dominican tenant nothing to fill in here: its regime asks for no field', () => {
+    flush('DO');
+    expect(fixture.nativeElement.textContent).toContain('settings.pages.einvoicing.configured_elsewhere');
+    expect(fixture.nativeElement.querySelector('.e-settings')).toBeNull();
   });
 
   it('asks for no authority material where the market issues none with its ranges', () => {

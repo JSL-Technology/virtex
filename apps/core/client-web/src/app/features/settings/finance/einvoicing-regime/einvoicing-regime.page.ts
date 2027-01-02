@@ -22,7 +22,6 @@ import {
 import { FiscalEmissionMode, InvoicesService, InvoicingContext } from '../../../../core/services/invoices';
 import {
   EmissionModeCardComponent,
-  FiscalRangeSecretKind,
   FiscalRangesCardComponent,
   SigningCertificateCardComponent,
   AuthorityConductCardComponent,
@@ -109,11 +108,6 @@ export class EinvoicingRegimePage implements OnInit {
 
   /** Which settings fields this market needs. Empty for a market with no regime at all. */
   readonly fields = computed<readonly string[]>(() => this.regime()?.settingsFields ?? []);
-
-  /** Whether this market's ranges carry authority-issued material. */
-  readonly secretKind = computed<FiscalRangeSecretKind | null>(
-    () => (this.regime()?.rangeSecret as FiscalRangeSecretKind | null) ?? null,
-  );
 
   /** Whether the market has a regime whose channel this screen configures at all. */
   readonly hasRegime = computed(() => this.regime()?.channel === 'ENDPOINT');

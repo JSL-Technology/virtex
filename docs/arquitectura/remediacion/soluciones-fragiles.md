@@ -4112,6 +4112,15 @@ titular del certificado guardado (`signing_certificates.holder_tax_id`).
     lo tiene: `einvoicing.transmission.certificate_channel` (DGII, SII) y
     `einvoicing.transmission.no_regime` (sin régimen).
   - `.env.example` documenta `EINVOICE_CL_ENVIRONMENT` y `EINVOICE_CL_BASE_URL`.
+- **El cliente.**
+  - La tarjeta de rangos recibía de la página el tipo de material de la autoridad
+    (`secretKind = input(null)`). La página fiscal no se lo pasaba (`features/settings/fiscal/fiscal.page.html:7-14`
+    en `978ca2a0`), así que en esa pantalla un rango chileno se pedía sin su CAF y el servidor lo
+    rechazaba. Ahora la tarjeta lo lee del paquete del mercado (`CountryPackService.einvoicingRegime().rangeSecret`),
+    sea cual sea la página que la muestre, y lo exige en cuanto el paquete llega.
+  - La página del régimen, en un mercado de certificado, dice dónde están el certificado y los rangos.
+    Si el régimen pide campos (el SII: la resolución y la ciudad de origen), muestra también el
+    formulario de configuración. No muestra la tarjeta de transmisión.
 
 **Despliegue y recuperación.** No hay migración. El software no está en producción: ningún envío
 real quedó con un `trackingId` del POST anterior. En una base de desarrollo, un `trackingId` que no
@@ -4148,6 +4157,11 @@ quedan en su fila sin leerse, y no se pueden volver a guardar. Volver atrás es 
   - sin resolución, nada se envía y no está configurado.
 - `transmission-config.spec.ts`: guardar un canal en `DO`, `CL` (certificado) o `US` (sin
   régimen) se rechaza con su clave, y no se escribe nada.
+- `fiscal-ranges-card.component.spec.ts`: la tarjeta exige el CAF cuando el paquete de Chile llega
+  después de mostrarse, y no pide archivo donde la autoridad no lo emite.
+- `einvoicing-regime.page.spec.ts`: Chile ve el aviso y el formulario de la resolución, sin la
+  transmisión ni los rangos; la República Dominicana no tiene nada que llenar; la tarjeta de rangos
+  de Colombia pide su clave técnica.
 - `regime-adapters.spec.ts` construye el adaptador como el módulo. `authority-token-broker.spec.ts`,
   `do/dgii-auth.service.spec.ts` y las dos suites del SII usan la misma caché en memoria
   (`regimes/authority-token-store.testing.ts`).
