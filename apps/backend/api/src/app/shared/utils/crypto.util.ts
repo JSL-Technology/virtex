@@ -3,6 +3,19 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 /**
+ * The one shape a sealed value has: `v2:` and the IV (12 bytes), the ciphertext and the tag (16 bytes),
+ * in lower-case hex. Written in a form PostgreSQL's regular expressions read the same way: the CHECK on
+ * each sealed column is this pattern.
+ */
+export const SEALED_VALUE_PATTERN = '^v2:([0-9a-f]{24}):((?:[0-9a-f]{2})*):([0-9a-f]{32})$';
+const SEALED_VALUE = new RegExp(SEALED_VALUE_PATTERN);
+
+/** The CHECK of a column that holds a value this cipher sealed: an entity declares it with `@Check`. */
+export function sealedValueCheck(column: string): string {
+  return `"${column}" ~ '${SEALED_VALUE_PATTERN}'`;
+}
+
+/**
  * The one place this application encrypts data at rest.
  *
  * ## Why there is exactly one
@@ -21,30 +34,24 @@ import * as crypto from 'crypto';
  *
  * ## Format
  *
- * New values are written as `v2:iv:ct:tag`, all hex. The version prefix is what makes the next
- * migration possible without another round of trial decryption, and it distinguishes a current
- * value from the two historical three-part shapes at a glance.
+ * One shape, `v2:iv:ct:tag`, all lower-case hex: a 96-bit IV, the ciphertext and a 128-bit tag
+ * ({@link SEALED_VALUE_PATTERN}). `decrypt` reads that shape and nothing else, and every column that
+ * holds one carries a CHECK with the same pattern (`SealedColumnsHoldOnlySealedValues1790203100000`):
+ * a value in any other shape cannot be stored, so there is nothing to read it as.
  *
- * ## Reading what is already stored
- *
- * `decrypt` accepts, in order:
- *
- *  - `v2:iv:ct:tag` — current.
- *  - `iv:tag:ct`    — this class before versioning (TOTP secrets, half of `encrypted_ip`).
- *  - `iv:ct:tag`    — `SecretEncryptionService` and `TokenService` (IdP client secrets, the other
- *                     half of `encrypted_ip`).
- *  - `iv:ct`        — the original AES-256-CBC values.
- *
- * The two three-part shapes are ambiguous by inspection, so they are resolved by trial: GCM
- * authenticates, therefore the wrong interpretation fails cleanly rather than returning plausible
- * garbage. Every candidate is also tried against each key in the ring.
+ * Until then `decrypt` also read the shapes the earlier implementations had written (`iv:tag:ct`,
+ * `iv:ct:tag` by trial, the unauthenticated AES-256-CBC `iv:ct`), and a key derived from the literal
+ * salt `'salt'`. No published version ever wrote them, and no database holds one: the migration
+ * proves it before it adds the CHECKs.
  *
  * ## Key rotation
  *
  * `ENCRYPTION_SECRET_PREVIOUS` is accepted for DECRYPTION only. Writing always uses the current
  * secret, so data re-encrypts itself as it is touched and the old secret can be dropped once the
- * longest-lived ciphertext has been rewritten. This mirrors `RS_RETIRED_PUBLIC_KEYS` in
- * `KeyManagementService`, which is the same idea for signing keys.
+ * longest-lived ciphertext has been rewritten. GCM authenticates, so a value is opened by the key
+ * that sealed it and fails cleanly under any other: trying the ring newest first never returns
+ * plausible garbage. This mirrors `RS_RETIRED_PUBLIC_KEYS` in `KeyManagementService`, the same idea
+ * for signing keys.
  */
 @Injectable()
 export class CryptoUtil {
@@ -55,7 +62,6 @@ export class CryptoUtil {
   private readonly ivLength = 12;
   /** GCM's authentication tag width (128 bits). */
   private readonly tagLength = 16;
-  private static readonly VERSION = 'v2';
 
   /** The key new data is written with. */
   private readonly key: Buffer;
@@ -85,9 +91,6 @@ export class CryptoUtil {
       );
     }
 
-    // Pre-L-13 data was keyed from the literal salt `'salt'`. Decrypt-only, forever cheap to keep.
-    keys.push(crypto.scryptSync(secret, 'salt', 32));
-
     this.decryptionKeys = keys;
   }
 
@@ -96,46 +99,14 @@ export class CryptoUtil {
     const cipher = crypto.createCipheriv(this.algorithm, this.key, iv);
     const ct = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
     const tag = cipher.getAuthTag();
-    return `${CryptoUtil.VERSION}:${iv.toString('hex')}:${ct.toString('hex')}:${tag.toString('hex')}`;
+    return `v2:${iv.toString('hex')}:${ct.toString('hex')}:${tag.toString('hex')}`;
   }
 
   decrypt(text: string): string {
-    const parts = text.split(':');
-
-    if (parts[0] === CryptoUtil.VERSION && parts.length === 4) {
-      const [, iv, ct, tag] = parts;
-      return this.tryKeys((key) => this.gcm(key, iv, ct, tag));
-    }
-
-    if (parts.length === 3) {
-      const [iv, second, third] = parts;
-      // Ambiguous by shape, resolved by authentication: `iv:tag:ct` first because that is what this
-      // class wrote, `iv:ct:tag` second for the values the other two services wrote.
-      return this.tryKeys((key) => {
-        try {
-          return this.gcm(key, iv, third, second);
-        } catch {
-          return this.gcm(key, iv, second, third);
-        }
-      });
-    }
-
-    if (parts.length === 2) {
-      const [iv, ct] = parts;
-      return this.tryKeys((key) => this.cbc(key, iv, ct));
-    }
-
-    throw new Error('Invalid encryption format');
-  }
-
-  /**
-   * Whether a stored value is already in the current format.
-   *
-   * Used by the re-encryption sweep so it can skip what it has already rewritten, and by
-   * `verify:crypto` to report how much of the estate is still on a legacy shape.
-   */
-  static isCurrentFormat(value: string): boolean {
-    return value.startsWith(`${CryptoUtil.VERSION}:`) && value.split(':').length === 4;
+    const parts = SEALED_VALUE.exec(text);
+    if (!parts) throw new Error('Invalid encryption format');
+    const [, iv, ct, tag] = parts;
+    return this.tryKeys((key) => this.gcm(key, iv, ct, tag));
   }
 
   /** Try each key in the ring, newest first, and report only that it failed. */
@@ -151,22 +122,10 @@ export class CryptoUtil {
   }
 
   private gcm(key: Buffer, ivHex: string, ctHex: string, tagHex: string): string {
-    const tag = Buffer.from(tagHex, 'hex');
-    if (tag.length !== this.tagLength) {
-      throw new Error('Authentication tag has the wrong length');
-    }
-    const decipher = crypto.createDecipheriv(this.algorithm, key, Buffer.from(ivHex, 'hex'));
-    decipher.setAuthTag(tag);
-    return Buffer.concat([
-      decipher.update(Buffer.from(ctHex, 'hex')),
-      decipher.final(),
-    ]).toString('utf8');
-  }
-
-  private cbc(key: Buffer, ivHex: string, ctHex: string): string {
-    const decipher = crypto.createDecipheriv('aes-256-cbc', key, Buffer.from(ivHex, 'hex'));
-    let out = decipher.update(ctHex, 'hex', 'utf8');
-    out += decipher.final('utf8');
-    return out;
+    const decipher = crypto.createDecipheriv(this.algorithm, key, Buffer.from(ivHex, 'hex'), {
+      authTagLength: this.tagLength,
+    });
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(ctHex, 'hex')), decipher.final()]).toString('utf8');
   }
 }

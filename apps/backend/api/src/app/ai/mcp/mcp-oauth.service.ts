@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { In, IsNull, MoreThan, Repository } from 'typeorm';
 import { McpOAuthClient } from './entities/mcp-oauth-client.entity';
 import { McpOAuthCode } from './entities/mcp-oauth-code.entity';
 import { McpOAuthToken } from './entities/mcp-oauth-token.entity';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export const MCP_SCOPES = ['erp:read', 'erp:draft'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
@@ -47,9 +47,20 @@ export const sha256 = (value: string) => createHash('sha256').update(value).dige
 const base64url = (buffer: Buffer) => buffer.toString('base64url');
 
 /** S256: BASE64URL(SHA256(verifier)) must equal the challenge (RFC 7636). */
+/**
+ * The S256 challenge a verifier answers (RFC 7636 §4.2), or null for one that is not a verifier
+ * (§4.1: 43 to 128 unreserved characters). It is what the redemption compares with the challenge
+ * agreed at consent: the verifier itself never leaves the process.
+ */
+export function s256Challenge(verifier: string): string | null {
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return null;
+  return base64url(createHash('sha256').update(verifier).digest());
+}
+
 export function pkceMatches(verifier: string, challenge: string): boolean {
-  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return false;
-  const computed = Buffer.from(base64url(createHash('sha256').update(verifier).digest()));
+  const answer = s256Challenge(verifier);
+  if (answer === null) return false;
+  const computed = Buffer.from(answer);
   const given = Buffer.from(challenge);
   return computed.length === given.length && timingSafeEqual(computed, given);
 }
@@ -87,10 +98,14 @@ export function parseScopes(scope: string | undefined): McpScope[] {
 @Injectable()
 export class McpOAuthService {
   constructor(
-    @InjectRepository(McpOAuthClient) private readonly clients: Repository<McpOAuthClient>,
-    @InjectRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
-    @InjectRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
+    @InjectTenantRepository(McpOAuthClient) private readonly clients: Repository<McpOAuthClient>,
+    @InjectTenantRepository(McpOAuthCode) private readonly codes: Repository<McpOAuthCode>,
+    @InjectTenantRepository(McpOAuthToken) private readonly tokens: Repository<McpOAuthToken>,
     private readonly config: ConfigService,
+    // The codes and the tokens are reached before anyone is authenticated through their functions
+    // (`McpOAuthCodeRowSecurity1790201600000`, `McpOAuthTokenRowSecurity1790201700000`), and a
+    // person's tokens as that person.
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   frontendUrl(): string {
@@ -172,69 +187,125 @@ export class McpOAuthService {
 
   private async exchangeCode(body: Record<string, unknown>) {
     const code = String(body['code'] ?? '');
-    const row = code ? await this.codes.findOne({ where: { codeHash: sha256(code) } }) : null;
-    if (!row || row.usedAt || row.expiresAt.getTime() < Date.now()) throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
-    if (row.clientId !== body['client_id'] || row.redirectUri !== body['redirect_uri']) throw new OAuthError('invalid_grant', 'The code was issued to another client or address.');
-    if (!pkceMatches(String(body['code_verifier'] ?? ''), row.codeChallenge)) throw new OAuthError('invalid_grant', 'code_verifier does not match.');
-    // One use only, even under a race: the update that marks it used is the claim.
-    const claimed = await this.codes.update({ codeHash: row.codeHash, usedAt: IsNull() }, { usedAt: new Date() });
-    if (!claimed.affected) throw new OAuthError('invalid_grant', 'The code was already used.');
-    return this.issueTokens(row.clientId, row.userId, row.organizationId, row.scope, randomUUID());
+    if (!code) throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
+    const text = (value: unknown) => (typeof value === 'string' ? value : null);
+    // Nobody is signed in: the agent presents the code. `mcp_oauth_code_redeem` locks it by its
+    // hash and spends it only for its client, its address and the S256 of the right verifier, so
+    // "once" holds under a race and a wrong attempt does not spend it.
+    const [redeemed] = (await this.db.query(`SELECT * FROM mcp_oauth_code_redeem($1, $2, $3, $4)`, [
+      sha256(code),
+      text(body['client_id']),
+      text(body['redirect_uri']),
+      s256Challenge(String(body['code_verifier'] ?? '')),
+    ])) as Array<{ code_outcome: 'invalid' | 'wrong-client' | 'wrong-verifier' | 'redeemed'; code_user: string; code_organization: string; code_scope: string }>;
+    switch (redeemed.code_outcome) {
+      case 'redeemed':
+        return this.issueTokens(String(body['client_id']), redeemed.code_user, redeemed.code_organization, redeemed.code_scope, randomUUID());
+      case 'wrong-client':
+        throw new OAuthError('invalid_grant', 'The code was issued to another client or address.');
+      case 'wrong-verifier':
+        throw new OAuthError('invalid_grant', 'code_verifier does not match.');
+      default:
+        throw new OAuthError('invalid_grant', 'The code is invalid, used or expired.');
+    }
+  }
+
+  /** The codes that lapsed more than an hour ago, removed; how many. */
+  async purgeExpiredCodes(): Promise<number> {
+    const [{ removed }] = (await this.db.query(`SELECT mcp_oauth_codes_purge_expired() AS removed`)) as Array<{ removed: number }>;
+    return Number(removed);
   }
 
   private async refresh(body: Record<string, unknown>) {
     const presented = String(body['refresh_token'] ?? '');
-    const row = presented ? await this.tokens.findOne({ where: { tokenHash: sha256(presented), kind: 'REFRESH' } }) : null;
-    if (!row || row.clientId !== body['client_id']) throw new OAuthError('invalid_grant', 'Unknown refresh token.');
-    if (row.revokedAt) {
-      // A spent refresh token presented again: someone else has a copy. Everything from it goes.
-      await this.revokeFamily(row.familyId);
-      throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
-    }
-    if (row.expiresAt.getTime() < Date.now()) throw new OAuthError('invalid_grant', 'The refresh token expired.');
-    const claimed = await this.tokens.update({ id: row.id, revokedAt: IsNull() }, { revokedAt: new Date() });
-    if (!claimed.affected) {
-      await this.revokeFamily(row.familyId);
-      throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
-    }
+    if (!presented) throw new OAuthError('invalid_grant', 'Unknown refresh token.');
     const asked = typeof body['scope'] === 'string' ? parseScopes(body['scope']) : null;
-    const granted = row.scope.split(' ');
-    if (asked && asked.some((scope) => !granted.includes(scope))) throw new OAuthError('invalid_scope', 'A refresh cannot widen the scope.');
-    return this.issueTokens(row.clientId, row.userId, row.organizationId, (asked ?? granted).join(' '), row.familyId);
+    const access = base64url(randomBytes(32));
+    const refresh = base64url(randomBytes(32));
+    // Nobody is signed in: the agent presents its refresh token. `mcp_oauth_token_rotate` locks it,
+    // spends it and writes the new pair in one statement, so a concurrent reuse either finds the
+    // pair and revokes it with the rest of the family, or waits for it (`McpOAuthTokenRowSecurity1790201700000`).
+    const [rotated] = (await this.db.query(`SELECT * FROM mcp_oauth_token_rotate($1, $2, $3, $4, $5, $6, $7)`, [
+      sha256(presented),
+      typeof body['client_id'] === 'string' ? body['client_id'] : null,
+      asked ? asked.join(' ') : null,
+      sha256(access),
+      sha256(refresh),
+      ACCESS_TTL_SECONDS,
+      REFRESH_TTL_MS / 1000,
+    ])) as Array<{ token_outcome: 'unknown' | 'reused' | 'expired' | 'wider-scope' | 'rotated'; token_scope: string | null }>;
+    switch (rotated.token_outcome) {
+      case 'rotated':
+        return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh, scope: rotated.token_scope ?? '' };
+      case 'reused':
+        throw new OAuthError('invalid_grant', 'The refresh token was already used; the authorisation has been revoked.');
+      case 'expired':
+        throw new OAuthError('invalid_grant', 'The refresh token expired.');
+      case 'wider-scope':
+        throw new OAuthError('invalid_scope', 'A refresh cannot widen the scope.');
+      default:
+        throw new OAuthError('invalid_grant', 'Unknown refresh token.');
+    }
   }
 
+  /**
+   * The first pair of an authorisation, written as the person whose code was just redeemed: their
+   * tokens are theirs (`mcp_oauth_tokens_own`). Expiries are the database's clock, the one they are
+   * compared on.
+   */
   private async issueTokens(clientId: string, userId: string, organizationId: string, scope: string, familyId: string) {
     const access = base64url(randomBytes(32));
     const refresh = base64url(randomBytes(32));
-    await this.tokens.save([
-      this.tokens.create({ tokenHash: sha256(access), kind: 'ACCESS', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + ACCESS_TTL_SECONDS * 1000), revokedAt: null }),
-      this.tokens.create({ tokenHash: sha256(refresh), kind: 'REFRESH', familyId, clientId, userId, organizationId, scope, expiresAt: new Date(Date.now() + REFRESH_TTL_MS), revokedAt: null }),
-    ]);
+    await this.db.withinPerson(userId, () =>
+      this.db.query(
+        `INSERT INTO mcp_oauth_tokens (token_hash, kind, family_id, client_id, user_id, organization_id, scope, expires_at)
+         VALUES ($1, 'ACCESS', $3, $4, $5, $6, $7, now() + make_interval(secs => $8)),
+                ($2, 'REFRESH', $3, $4, $5, $6, $7, now() + make_interval(secs => $9))`,
+        [sha256(access), sha256(refresh), familyId, clientId, userId, organizationId, scope, ACCESS_TTL_SECONDS, REFRESH_TTL_MS / 1000],
+      ),
+    );
     return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_SECONDS, refresh_token: refresh, scope };
   }
 
   /** RFC 7009: revoking either token ends the whole authorisation. Unknown tokens are not an error. */
   async revoke(token: string): Promise<void> {
-    const row = token ? await this.tokens.findOne({ where: { tokenHash: sha256(token) } }) : null;
-    if (row) await this.revokeFamily(row.familyId);
+    if (!token) return;
+    await this.db.query(`SELECT mcp_oauth_token_revoke($1)`, [sha256(token)]);
   }
 
-  private async revokeFamily(familyId: string): Promise<void> {
-    await this.tokens.update({ familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
-  }
-
+  /** On every MCP call, before anyone is authenticated: the live access token whose hash this is. */
   async resolve(accessToken: string): Promise<ResolvedToken | null> {
     if (!accessToken) return null;
-    const row = await this.tokens.findOne({ where: { tokenHash: sha256(accessToken), kind: 'ACCESS', revokedAt: IsNull(), expiresAt: MoreThan(new Date()) } });
-    if (!row) return null;
-    if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 5 * 60_000) await this.tokens.update({ id: row.id }, { lastUsedAt: new Date() });
-    return { userId: row.userId, organizationId: row.organizationId, clientId: row.clientId, scopes: row.scope.split(' ') as McpScope[], familyId: row.familyId };
+    const [live] = (await this.db.query(`SELECT * FROM mcp_oauth_token_resolve($1)`, [sha256(accessToken)])) as Array<{
+      token_user: string;
+      token_organization: string;
+      token_client: string;
+      token_scope: string;
+      token_family: string;
+    }>;
+    if (!live) return null;
+    return {
+      userId: live.token_user,
+      organizationId: live.token_organization,
+      clientId: live.token_client,
+      scopes: live.token_scope.split(' ') as McpScope[],
+      familyId: live.token_family,
+    };
+  }
+
+  /** The authorisations whose every token lapsed more than a day ago, removed; how many tokens. */
+  async purgeExpiredTokens(): Promise<number> {
+    const [{ removed }] = (await this.db.query(`SELECT mcp_oauth_tokens_purge_expired() AS removed`)) as Array<{ removed: number }>;
+    return Number(removed);
   }
 
   // ── A person's connected agents ─────────────────────────────────────────────
 
   async grants(userId: string, organizationId: string) {
-    const rows = await this.tokens.find({ where: { userId, organizationId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { createdAt: 'DESC' } });
+    // The person's own tokens, read as them.
+    const rows = await this.db.withinPerson(userId, () =>
+      this.tokens.find({ where: { userId, organizationId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { createdAt: 'DESC' } }),
+    );
     const clients = new Map((await this.clients.find({ where: { clientId: In([...new Set(rows.map((row) => row.clientId))]) } })).map((client) => [client.clientId, client]));
     const families = new Map<string, { id: string; client: string; scope: string; since: Date; lastUsedAt: Date | null }>();
     for (const row of rows) {
@@ -252,6 +323,8 @@ export class McpOAuthService {
   }
 
   async revokeGrant(userId: string, organizationId: string, familyId: string): Promise<void> {
-    await this.tokens.update({ familyId, userId, organizationId, revokedAt: IsNull() }, { revokedAt: new Date() });
+    await this.db.withinPerson(userId, () =>
+      this.tokens.update({ familyId, userId, organizationId, revokedAt: IsNull() }, { revokedAt: new Date() }),
+    );
   }
 }

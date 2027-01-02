@@ -81,7 +81,7 @@
           }
           @case (4) {
             <div class="step-content">
-              <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()"></app-step-configuration>
+              <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()" (divisionChanged)="onDivisionChange()"></app-step-configuration>
             </div>
           }
           @case (5) {

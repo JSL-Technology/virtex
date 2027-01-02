@@ -2,8 +2,7 @@ import * as crypto from 'crypto';
 import { DianBuilder, DianBuildInput } from './dian.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
-import { TaxpayerType } from '../../../markets';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Colombia — factura electrónica DIAN, UBL 2.1.
@@ -16,17 +15,36 @@ import { TaxpayerType } from '../../../markets';
 describe('DIAN — factura electrónica', () => {
   const builder = new DianBuilder();
 
+  // A Colombian issuer: every company is in a market (`FK_organizations_country`), and the builder
+  // reads the buyer's document catalogue of the issuer's. The fixture said none, and the builder
+  // filled in `'CO'` for it.
   const organization = {
     id: 'org-1',
+    country: 'CO',
     legalName: 'COMERCIALIZADORA ANDINA SAS',
     taxId: '900123456-7',
+    taxpayerKind: 'company',
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'DISTRIBUIDORA DEL CARIBE SAS',
-    taxId: '901654321-3',
-  } as unknown as Customer;
+  // The buyer as the invoice froze it (L-8b2): the document recorded with the number, and the kind
+  // the buyer stated — a NIT is issued to companies and natural persons alike.
+  const buyer: DocumentBuyer = {
+    name: 'DISTRIBUIDORA DEL CARIBE SAS',
+    identity: { taxId: '901654321-3', document: { code: 'NIT', country: 'CO' } },
+    kind: 'company',
+    address: null,
+    number: null,
+    complement: null,
+    district: null,
+    localityCode: null,
+    city: null,
+    stateOrProvince: null,
+    postalCode: null,
+    country: 'CO',
+    // What its RUT records, as the customer answered the market's buyer fields (L-8b3e): its
+    // responsibilities, and the tax it is responsible for.
+    fiscalProfile: { responsabilidadesFiscales: 'O-13,O-23', tributo: '01' },
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -65,9 +83,11 @@ describe('DIAN — factura electrónica', () => {
   const input = (overrides: Partial<DianBuildInput> = {}): DianBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     technicalKey: 'fc8eac422eba16e22ffd8c6f94b3f40a6e38162c',
     environment: '2',
+    // What the company's RUT records, as the adapter resolves it from its fiscal profile.
+    issuer: { responsibilities: ['O-15'], taxScheme: { id: 'ZA', name: 'IVA e INC' } },
     resolution: {
       number: '18760000001',
       prefix: 'SETP',
@@ -175,16 +195,53 @@ describe('DIAN — factura electrónica', () => {
       expect(xml).toContain('>900123456<');
     });
 
+    describe('what each party declares of itself (L-8b3e)', () => {
+      const partyOf = (xml: string, element: string) => xml.slice(xml.indexOf(`<cac:${element}>`), xml.indexOf(`</cac:${element}>`));
+
+      it('states the responsibilities each party’s RUT records, separated by `;`, after its document', () => {
+        const { xml } = builder.build(input());
+
+        const supplier = partyOf(xml, 'AccountingSupplierParty');
+        const customer = partyOf(xml, 'AccountingCustomerParty');
+        // FAJ26 (issuer, 1..1) and FAK26 (buyer): each its own, where none was written.
+        expect(supplier).toContain('<cbc:TaxLevelCode>O-15</cbc:TaxLevelCode>');
+        expect(customer).toContain('<cbc:TaxLevelCode>O-13;O-23</cbc:TaxLevelCode>');
+        // Inside cac:PartyTaxScheme, between cbc:CompanyID and cac:TaxScheme, as the annex orders it.
+        expect(customer.indexOf('<cbc:CompanyID')).toBeLessThan(customer.indexOf('<cbc:TaxLevelCode>'));
+        expect(customer.indexOf('<cbc:TaxLevelCode>')).toBeLessThan(customer.indexOf('<cac:TaxScheme>'));
+      });
+
+      it('states the tax each party is responsible for, with the name table 13.2.6.2 gives its code', () => {
+        const { xml } = builder.build(input({ buyer: { ...buyer, fiscalProfile: { responsabilidadesFiscales: 'R-99-PN', tributo: 'ZZ' } } }));
+
+        // The issuer's and the buyer's own, where both were written `01 IVA`.
+        expect(partyOf(xml, 'AccountingSupplierParty')).toMatch(/<cac:TaxScheme>\s*<cbc:ID>ZA<\/cbc:ID>\s*<cbc:Name>IVA e INC<\/cbc:Name>/);
+        const customer = partyOf(xml, 'AccountingCustomerParty');
+        expect(customer).toContain('<cbc:TaxLevelCode>R-99-PN</cbc:TaxLevelCode>');
+        expect(customer).toMatch(/<cac:TaxScheme>\s*<cbc:ID>ZZ<\/cbc:ID>\s*<cbc:Name>No aplica<\/cbc:Name>/);
+      });
+
+      it.each([
+        ['has not answered', {}, 'invoices.buyer_fiscal_field_missing', 'Responsabilidades fiscales'],
+        ['states no tax scheme', { responsabilidadesFiscales: 'O-13' }, 'invoices.buyer_fiscal_field_missing', 'Tributo del que es responsable'],
+        ['states «No aplica – Otros» beside another responsibility', { responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' }, 'invoices.buyer_fiscal_field_invalid', 'Responsabilidades fiscales'],
+        ['states a tax scheme outside the table', { responsabilidadesFiscales: 'O-13', tributo: '03' }, 'invoices.buyer_fiscal_field_invalid', 'Tributo del que es responsable'],
+      ])('refuses a buyer that %s, naming the field, and writes no default in its place', (_case, fiscalProfile, messageKey, field) => {
+        expect(() => builder.build(input({ buyer: { ...buyer, fiscalProfile } }))).toThrow(
+          expect.objectContaining({ messageKey, params: { field, authority: 'DIAN' } }),
+        );
+      });
+    });
+
     it('states a natural-person buyer by their cédula, not as a NIT, keeping every digit', () => {
       const { xml } = builder.build(
         input({
-          customer: {
-            ...customer,
-            companyName: 'JUAN PÉREZ GÓMEZ',
-            taxId: '1020304050',
-            identityDocumentTypeCode: 'CC',
-            taxpayerType: TaxpayerType.INDIVIDUAL,
-          } as unknown as Customer,
+          buyer: {
+            ...buyer,
+            name: 'JUAN PÉREZ GÓMEZ',
+            identity: { taxId: '1020304050', document: { code: 'CC', country: 'CO' } },
+            kind: 'individual',
+          },
         }),
       );
 
@@ -199,18 +256,70 @@ describe('DIAN — factura electrónica', () => {
     it('states a passport buyer as tipo 41, alphanumeric, from the catalogue', () => {
       const { xml } = builder.build(
         input({
-          customer: {
-            ...customer,
-            companyName: 'MARY SMITH',
-            taxId: 'X1234567',
-            identityDocumentTypeCode: 'PASSPORT',
-            identityDocumentCountry: 'XX',
-          } as unknown as Customer,
+          buyer: {
+            ...buyer,
+            name: 'MARY SMITH',
+            identity: { taxId: 'X1234567', document: { code: 'PASSPORT', country: 'XX' } },
+            kind: 'individual',
+          },
         }),
       );
 
       expect(xml).toContain('schemeName="41"');
       expect(xml).toContain('>X1234567<');
+    });
+
+    it('states a buyer named by another country\'s tax document as tipo 50, NIT de otro país', () => {
+      // A Dominican RNC went as `31`, a Colombian NIT, its last digit split off as a check digit (L-8b2).
+      const { xml } = builder.build(
+        input({
+          buyer: {
+            ...buyer,
+            name: 'COMERCIAL QUISQUEYA SRL',
+            identity: { taxId: '131246796', document: { code: 'RNC', country: 'DO' } },
+          },
+        }),
+      );
+
+      expect(xml).toContain('schemeName="50"');
+      expect(xml).not.toContain('schemeName="31">13124679<');
+    });
+
+    it('states a natural person holding a NIT as persona natural, a withholding agent included', () => {
+      // It was `1` whenever the classification was not INDIVIDUAL: a natural person the DIAN
+      // designated a withholding agent was declared a company (L-8b2).
+      const { xml } = builder.build(input({ buyer: { ...buyer, name: 'ANA RÍOS', kind: 'individual' } }));
+
+      expect(xml).toContain('schemeName="31"');
+      expect(xml).toMatch(/<cac:AccountingCustomerParty>\s*<cbc:AdditionalAccountID>2<\/cbc:AdditionalAccountID>/);
+    });
+
+    it('states the issuer as the kind it registered, a natural person obligado included', () => {
+      // It was `1` for every issuer: a natural person registered with the DIAN signed as a
+      // juridical one (L-8b3a).
+      const supplier = (xml: string) => /<cac:AccountingSupplierParty>\s*<cbc:AdditionalAccountID>(\d)<\/cbc:AdditionalAccountID>/.exec(xml)?.[1];
+
+      expect(supplier(builder.build(input()).xml)).toBe('1');
+      expect(
+        supplier(builder.build(input({ organization: { ...organization, legalName: 'ANA RÍOS', taxpayerKind: 'individual' } as Organization })).xml),
+      ).toBe('2');
+    });
+
+    it('refuses an issuer whose kind is not stated', () => {
+      expect(() => builder.build(input({ organization: { ...organization, taxpayerKind: null } as Organization }))).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.issuer_kind_unknown' }),
+      );
+    });
+
+    it('refuses a buyer whose kind the document does not state, and a document the DIAN gives no code', () => {
+      expect(() => builder.build(input({ buyer: { ...buyer, kind: null } }))).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.buyer_kind_unknown' }),
+      );
+      expect(() =>
+        builder.build(
+          input({ buyer: { ...buyer, identity: { taxId: '123', document: { code: 'NOT_A_DOCUMENT', country: 'CO' } } } }),
+        ),
+      ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
     });
 
     it('states the IVA with its base, its rate and its amount', () => {
@@ -341,7 +450,7 @@ describe('DIAN — factura electrónica', () => {
 
     it.each([
       ['el emisor sin NIT', { organization: { ...organization, taxId: null } as unknown as Organization }, 'einvoicing.co.organization_has_no_nit_electronic_invoice'],
-      ['el receptor sin documento', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.co.customer_customer_has_no_identification_document'],
+      ['el receptor sin documento', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.co.customer_customer_has_no_identification_document'],
       ['sin clave técnica', { technicalKey: '' }, 'einvoicing.co.invoicing_resolution_technical_key_missing_cufe'],
     ])('refuses to build with %s', (_name, overrides, messageKey) => {
       expect(() => builder.build(input(overrides as Partial<DianBuildInput>))).toThrow(

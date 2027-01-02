@@ -329,7 +329,7 @@ Agrupados por módulo. La columna «Lectura» distingue lo que casi seguro tiene
 | **auth** | 4 | `POST /logout-all`, `POST /sessions/revoke-others`, `GET /password-policy` |
 | **einvoicing** | 3 | `GET /messages`, `POST /received/approval`, `POST /sequences/void` |
 | **consolidation** | 3 | `POST /run`, mapeo (2) |
-| **analytical-reporting** | 3 | `POST /query`, `/refresh-view`, `/synchronize-view` |
+| **analytical-reporting** | 2 | `POST /query`, `/rebuild-facts` |
 | **units-of-measure** | 2 | `GET`, `POST` — la página que los necesita usa datos hardcodeados |
 | **manufacturing** | 2 | `GET/POST /manufacturing/orders` |
 | **reports** | 2 | `GET /reports/aging`, `POST /reports/generate` |

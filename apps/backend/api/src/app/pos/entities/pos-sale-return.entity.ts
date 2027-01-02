@@ -1,5 +1,6 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
+import { Audited } from '../../audit/audited.decorator';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { PosSale } from './pos-sale.entity';
 import { PosShift } from './pos-shift.entity';
@@ -28,6 +29,7 @@ export interface PosSaleReturnItem {
  * authority (DO: Nota de Crédito Electrónica E34 that cites the sale's E32). See the migration
  * `PosSaleReturns1790010000000` for the rules it records.
  */
+@Audited()
 @Entity({ name: 'pos_sale_returns' })
 @Check('CHK_pos_sale_returns_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
 @Index('IDX_pos_sale_returns_sale', ['organizationId', 'posSaleId'])
@@ -57,7 +59,7 @@ export class PosSaleReturn {
   @Column({ name: 'pos_sale_id', type: 'uuid' })
   posSaleId: string;
 
-  @ManyToOne(() => PosSale, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosSale, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_pos_sale_returns_sale' })
   sale?: PosSale;
 
@@ -65,7 +67,7 @@ export class PosSaleReturn {
   @Column({ name: 'shift_id', type: 'uuid' })
   shiftId: string;
 
-  @ManyToOne(() => PosShift, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosShift, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'shift_id', foreignKeyConstraintName: 'FK_pos_sale_returns_shift' })
   shift?: PosShift;
 

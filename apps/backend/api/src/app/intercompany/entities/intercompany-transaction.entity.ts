@@ -1,4 +1,6 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -35,7 +37,9 @@ export enum IntercompanyTransactionStatus {
  * because the rate that applied on the transaction date is the rate both halves must use, and
  * looking it up again later can find a different one.
  */
+@Audited()
 @Entity({ name: 'intercompany_transactions' })
+@Check('CHK_intercompany_transactions_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Index('IDX_intercompany_from_org_status', ['fromOrganizationId', 'status'])
 @Index('IDX_intercompany_to_org_status', ['toOrganizationId', 'status'])
 export class IntercompanyTransaction {
@@ -71,12 +75,13 @@ export class IntercompanyTransaction {
   @Column('decimal', { precision: 18, scale: 2, transformer: numericTransformerNotNull })
   amount: number;
 
-  /** Legacy column, kept in step with `currencyCode` so old rows still read. */
-  @Column()
-  currency: string;
+  /** The source company's document currency, as the currency master names it (IntercompanyCurrencyCode1790203300000). */
+  @Column({ name: 'currency_code', type: 'varchar', length: 3 })
+  currencyCode: string;
 
-  @Column({ name: 'currency_code', type: 'varchar', length: 3, nullable: true })
-  currencyCode: string | null;
+  @ManyToOne('Currency', { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'currency_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_intercompany_transactions_currency' })
+  currencyOf?: { code: string };
 
   /** Source currency → destination base currency, on the transaction date. */
   @Column('decimal', {

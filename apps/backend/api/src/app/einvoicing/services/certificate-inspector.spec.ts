@@ -38,7 +38,7 @@ const ALLOW_TEST = { allowTestCertificates: true };
 const DO = certificatePolicyFor('DO')!;
 const MX = certificatePolicyFor('MX')!;
 const CO = certificatePolicyFor('CO')!;
-const colmado = { country: 'DO', taxId: '130-45678-1' };
+const colmado = { country: 'DO', taxId: '130-45678-1', timeZone: 'America/Santo_Domingo' };
 
 describe('certificate inspector', () => {
   it('reads the identifier a certificate carries and that it is self-signed', () => {
@@ -107,7 +107,7 @@ describe('certificate inspector', () => {
 
   it('refuses when the company has no identifier to compare with', () => {
     const facts = inspectCertificate(load('test-ecf-do-130456781.p12'));
-    expect(refusal(() => assessCertificate(facts, { country: 'DO', taxId: null }, DO, ALLOW_TEST))).toBe(
+    expect(refusal(() => assessCertificate(facts, { country: 'DO', taxId: null, timeZone: 'America/Santo_Domingo' }, DO, ALLOW_TEST))).toBe(
       'einvoicing.certificate.organization_has_no_tax_id',
     );
   });
@@ -115,7 +115,7 @@ describe('certificate inspector', () => {
   describe('in other markets', () => {
     it("accepts a Mexican CSD issued to the company's RFC", () => {
       const facts = inspectCertificate(load('test-ecf-mx-eku9003173c9.p12'));
-      expect(assessCertificate(facts, { country: 'MX', taxId: 'EKU9003173C9' }, MX, ALLOW_TEST)).toEqual({
+      expect(assessCertificate(facts, { country: 'MX', taxId: 'EKU9003173C9', timeZone: 'America/Mexico_City' }, MX, ALLOW_TEST)).toEqual({
         holderTaxId: 'EKU9003173C9',
         holderKind: 'company',
         test: true,
@@ -125,13 +125,13 @@ describe('certificate inspector', () => {
     it('refuses a Mexican CSD of another RFC', () => {
       const facts = inspectCertificate(load('test-ecf-mx-eku9003173c9.p12'));
       expect(
-        refusal(() => assessCertificate(facts, { country: 'MX', taxId: 'IIA040805DZ4' }, MX, ALLOW_TEST)),
+        refusal(() => assessCertificate(facts, { country: 'MX', taxId: 'IIA040805DZ4', timeZone: 'America/Mexico_City' }, MX, ALLOW_TEST)),
       ).toBe('einvoicing.certificate.belongs_to_other_company');
     });
 
     it('matches a Colombian NIT recorded with its check digit against a certificate without it', () => {
       const facts = inspectCertificate(load('test-ecf-co-900373913.p12'));
-      expect(assessCertificate(facts, { country: 'CO', taxId: '900373913-4' }, CO, ALLOW_TEST)).toMatchObject({
+      expect(assessCertificate(facts, { country: 'CO', taxId: '900373913-4', timeZone: 'America/Bogota' }, CO, ALLOW_TEST)).toMatchObject({
         holderKind: 'company',
         test: true,
       });
@@ -139,7 +139,7 @@ describe('certificate inspector', () => {
 
     it('refuses a Dominican certificate for a Colombian company', () => {
       const facts = inspectCertificate(load('test-ecf-do-130456781.p12'));
-      expect(refusal(() => assessCertificate(facts, { country: 'CO', taxId: '900373913-4' }, CO, ALLOW_TEST))).toBe(
+      expect(refusal(() => assessCertificate(facts, { country: 'CO', taxId: '900373913-4', timeZone: 'America/Bogota' }, CO, ALLOW_TEST))).toBe(
         'einvoicing.certificate.holder_unidentified',
       );
     });
@@ -156,7 +156,7 @@ describe('sameIdentifier', () => {
 });
 
 describe('assertStoredCertificateUsable', () => {
-  const stored = { holderKind: 'company', holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
+  const stored = { holderKind: 'company' as const, holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
 
   it('accepts a certificate still in force for the same company', () => {
     expect(() => assertStoredCertificateUsable(stored, colmado, DO, ALLOW_TEST)).not.toThrow();
@@ -164,7 +164,7 @@ describe('assertStoredCertificateUsable', () => {
 
   it("refuses one whose company's identifier has since changed", () => {
     expect(
-      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190316' }, DO, ALLOW_TEST)),
+      refusal(() => assertStoredCertificateUsable(stored, { country: 'DO', taxId: '131190316', timeZone: 'America/Santo_Domingo' }, DO, ALLOW_TEST)),
     ).toBe('einvoicing.certificate.belongs_to_other_company');
   });
 
@@ -184,7 +184,7 @@ describe('assertStoredCertificateUsable', () => {
  * expired at 21:00 in Santo Domingo on 18 December was announced as expired «el 19/12/2026».
  */
 describe('the dates a certificate refusal names', () => {
-  const stored = { holderKind: 'company', holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
+  const stored = { holderKind: 'company' as const, holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
   // 01:00 UTC on the 19th is 21:00 on the 18th in Santo Domingo (UTC−4, no daylight saving).
   const eveningOfThe18th = new Date('2026-12-19T01:00:00Z');
   const now = new Date('2026-12-19T03:00:00Z');

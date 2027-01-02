@@ -22,7 +22,11 @@ import { BiModule } from './bi.module';
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
         autoLoadEntities: true,
-        synchronize: config.get<boolean>('DB_SYNCHRONIZE', false),
+        // Never: `dim_time` is created by the baseline migration, so seeding needs a migrated
+        // database, not a synchronized one. This module reads the environment raw — no
+        // validation schema — and `config.get<boolean>` returned the STRING 'false', which is
+        // truthy: `DB_SYNCHRONIZE=false` used to synchronize the schema (AUDIT-011).
+        synchronize: false,
         logging: false,
       }),
     }),

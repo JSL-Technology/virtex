@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, LessThanOrEqual } from 'typeorm';
+import { EntityManager, LessThanOrEqual } from 'typeorm';
 import { ExchangeRate } from './entities/exchange-rate.entity';
 import {
   ExchangeRates,
@@ -17,12 +17,13 @@ import { currentTenantStore } from '../shared/tenancy/tenant-context';
  * `toIsoDate`, which accepts both.
  */
 type Quote = Pick<ExchangeRate, 'rate' | 'rateType' | 'source'> & { date: Date | string };
-import { OrgSettingsService } from '../organizations/services/org-settings.service';
+import { TenantFxPolicyPort } from './ports/tenant-fx-policy.port';
 import { BadRequestError } from '../i18n/localized.exception';
 import { addNotice } from '../i18n/request-notices';
 import { convert, roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { differenceInCalendarDays } from 'date-fns';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How a rate was arrived at: the contract's shape, re-exported for this module's own files. */
 export type { ResolvedRate };
@@ -79,8 +80,8 @@ export class ExchangeRateResolver implements ExchangeRates {
   private readonly logger = new Logger(ExchangeRateResolver.name);
 
   constructor(
-    private readonly dataSource: DataSource,
-    private readonly orgSettings: OrgSettingsService,
+    private readonly db: TenantUnitOfWork,
+    private readonly fxPolicy: TenantFxPolicyPort,
   ) {}
 
   /**
@@ -130,7 +131,7 @@ export class ExchangeRateResolver implements ExchangeRates {
       };
     }
 
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
 
     const direct = await this.lookup(em, from, to, date, type);
     if (direct) {
@@ -244,7 +245,7 @@ export class ExchangeRateResolver implements ExchangeRates {
     date: string,
     requestedRate: number | null,
   ): Promise<ResolvedRate> {
-    const settings = await this.orgSettings.getForOrg(organizationId, manager);
+    const settings = await this.fxPolicy.policyFor(organizationId, manager);
     const resolved = await this.resolve(
       fromCurrency,
       toCurrency,
@@ -319,8 +320,8 @@ export class ExchangeRateResolver implements ExchangeRates {
     organizationId: string,
     manager?: EntityManager,
   ): Promise<ExchangeRateType> {
-    const settings = await this.orgSettings.getForOrg(organizationId, manager);
-    return (settings?.exchangeRateType as ExchangeRateType) ?? ExchangeRateType.OFFICIAL;
+    const settings = await this.fxPolicy.policyFor(organizationId, manager);
+    return settings?.exchangeRateType ?? ExchangeRateType.OFFICIAL;
   }
 
   private async resolveOrNull(

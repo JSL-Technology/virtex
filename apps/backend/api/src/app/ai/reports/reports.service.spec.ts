@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import { ReportsService, canReadReport, flatten, parseContent } from './reports.service';
 import { atInstant } from '../../common/testing/clock';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 describe('report checks', () => {
   const facts = flatten({
@@ -56,7 +57,7 @@ describe('who may read a report', () => {
 describe('the last month a report can be about', () => {
   const company = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' };
   const dataSource = { manager: { findOne: jest.fn(async () => company) } } as unknown as DataSource;
-  const service = new ReportsService({} as never, {} as never, {} as never, {} as never, dataSource);
+  const service = new ReportsService({} as never, {} as never, {} as never, {} as never, new TenantUnitOfWork(dataSource));
 
   it('is read in the company’s calendar, not in UTC', async () => {
     // 23:00 of the 30th of November in Santo Domingo; December already in UTC.

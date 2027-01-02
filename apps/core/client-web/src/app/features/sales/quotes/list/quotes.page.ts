@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { FormsModule } from '@angular/forms';
 import { NavigationActionsService } from '../../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../../core/navigation/document-intent.service';
@@ -59,17 +60,17 @@ export class QuotesPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'mark-sent', label: 'sales.quotes.mark_sent', icon: Send, permission: 'invoices:create', visible: () => quote.status === 'DRAFT', run: () => ask('mark-sent') },
-            { id: 'accept', label: 'sales.quotes.accept', icon: CheckCircle, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('accept') },
-            { id: 'convert', label: 'sales.quotes.convert', icon: FileText, permission: 'invoices:create', visible: () => quote.status === 'ACCEPTED', run: () => ask('convert') },
-            { id: 'duplicate', label: 'sales.quotes.duplicate', icon: Copy, permission: 'invoices:create', run: () => ask('duplicate') },
+            { id: 'mark-sent', label: 'sales.quotes.mark_sent', icon: Send, permission: PERMISSIONS.INVOICES_CREATE, visible: () => quote.status === 'DRAFT', run: () => ask('mark-sent') },
+            { id: 'accept', label: 'sales.quotes.accept', icon: CheckCircle, permission: PERMISSIONS.INVOICES_CREATE, visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('accept') },
+            { id: 'convert', label: 'sales.quotes.convert', icon: FileText, permission: PERMISSIONS.INVOICES_CREATE, visible: () => quote.status === 'ACCEPTED', run: () => ask('convert') },
+            { id: 'duplicate', label: 'sales.quotes.duplicate', icon: Copy, permission: PERMISSIONS.INVOICES_CREATE, run: () => ask('duplicate') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'reject', label: 'sales.quotes.reject', icon: XCircle, danger: true, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status), run: () => ask('reject') },
-            { id: 'cancel', label: 'sales.quotes.cancel_quote', icon: Ban, danger: true, permission: 'invoices:create', visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('cancel') },
+            { id: 'reject', label: 'sales.quotes.reject', icon: XCircle, danger: true, permission: PERMISSIONS.INVOICES_CREATE, visible: () => ['DRAFT', 'SENT', 'ACCEPTED'].includes(quote.status), run: () => ask('reject') },
+            { id: 'cancel', label: 'sales.quotes.cancel_quote', icon: Ban, danger: true, permission: PERMISSIONS.INVOICES_CREATE, visible: () => ['DRAFT', 'SENT'].includes(quote.status), run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

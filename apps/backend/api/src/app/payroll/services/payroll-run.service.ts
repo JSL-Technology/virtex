@@ -1,7 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
+import { EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
 import { endOfMonthIso, monthBounds, monthsBetween, toIsoDate } from '../../common/dates';
 import { roundAmount, sumAmounts } from '../../common/money';
 import {
@@ -22,7 +21,7 @@ import { PayslipLine } from '../entities/payslip-line.entity';
 import { PayrollConcept } from '../entities/payroll-concept.entity';
 import { PayrollInput } from '../entities/payroll-input.entity';
 import { computesPayroll, payrollEngineFor, marketFor } from '../../markets';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { PayrollParametersService } from './payroll-parameters.service';
 import {
   ComputedPayslip,
@@ -39,6 +38,7 @@ import {
   PAYROLL_RUN_PAID,
   PayrollRunEvent,
 } from '../../contracts/business-events/payroll-run.events';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export interface CreateRunInput {
   name?: string;
@@ -89,16 +89,16 @@ export class PayrollRunService {
   private readonly logger = new Logger(PayrollRunService.name);
 
   constructor(
-    @InjectRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
-    @InjectRepository(Payslip) private readonly payslips: Repository<Payslip>,
-    @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(EmployeeCompensation)
+    @InjectTenantRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
+    @InjectTenantRepository(Payslip) private readonly payslips: Repository<Payslip>,
+    @InjectTenantRepository(Employee) private readonly employees: Repository<Employee>,
+    @InjectTenantRepository(EmployeeCompensation)
     private readonly compensations: Repository<EmployeeCompensation>,
-    @InjectRepository(PayrollConcept)
+    @InjectTenantRepository(PayrollConcept)
     private readonly concepts: Repository<PayrollConcept>,
-    @InjectRepository(PayrollInput)
+    @InjectTenantRepository(PayrollInput)
     private readonly inputs: Repository<PayrollInput>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly parameters: PayrollParametersService,
     private readonly calculation: PayrollCalculationService,
     private readonly tenantCountry: TenantCountryResolver,
@@ -143,7 +143,7 @@ export class PayrollRunService {
     let monthlySalary = overrides.monthlySalary;
     if (monthlySalary == null) {
       const compensation = await this.compensationFor(
-        this.dataSource.manager,
+        this.db.manager,
         employeeId,
         end,
         organizationId,
@@ -307,7 +307,7 @@ export class PayrollRunService {
         ? await this.loadCorrectedPayslips(organizationId, run.correctsRunId)
         : new Map<string, ComputedPayslip>();
 
-    const calculated = await this.dataSource.transaction(async (em) => {
+    const calculated = await this.db.transaction(async (em) => {
       // The run is locked and its state read again inside the transaction (audit 2026-11-07,
       // NOM-04): a calculation racing an approval rewrote the payslips of a run already approved,
       // and the ledger was posted from the previous ones. Whichever arrives second now waits, then
@@ -410,7 +410,7 @@ export class PayrollRunService {
     actorUserId: string,
     options: { acknowledgeWarnings?: boolean } = {},
   ): Promise<PayrollRun> {
-    const approved = await this.dataSource.transaction(async (em) => {
+    const approved = await this.db.transaction(async (em) => {
       await this.lockRun(em, runId, organizationId);
       const run = await em.findOne(PayrollRun, { where: { id: runId, organizationId } });
       if (!run) throw new NotFoundError('payroll.payroll_run_id_not_found', { id: runId });
@@ -463,7 +463,7 @@ export class PayrollRunService {
     if (!from.bankAccountId && !from.bankGlAccountId) {
       throw new BadRequestError('payroll.paying_payroll_requires_selecting_bank_account');
     }
-    const paid = await this.dataSource.transaction(async (em) => {
+    const paid = await this.db.transaction(async (em) => {
       await this.lockRun(em, runId, organizationId);
       const run = await em.findOne(PayrollRun, { where: { id: runId, organizationId } });
       if (!run) throw new NotFoundError('payroll.payroll_run_id_not_found', { id: runId });
@@ -541,7 +541,7 @@ export class PayrollRunService {
   async cancel(runId: string, organizationId: string): Promise<PayrollRun> {
     // Under the run's lock, like every transition (NOM-04): a cancellation racing an approval
     // could otherwise cancel a run whose entry had just been posted.
-    return this.dataSource.transaction(async (em) => {
+    return this.db.transaction(async (em) => {
       await this.lockRun(em, runId, organizationId);
       const run = await em.findOne(PayrollRun, { where: { id: runId, organizationId } });
       if (!run) throw new NotFoundError('payroll.payroll_run_id_not_found', { id: runId });

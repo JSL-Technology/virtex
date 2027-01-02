@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -38,17 +39,17 @@ export class CustomersPage implements OnInit {
         {
           id: 'sell',
           items: [
-            { id: 'invoice', label: 'contacts.customers.menu.new_invoice', icon: FileText, permission: 'invoices:create', run: () => open(`/invoices/new?customerId=${customer.id}`) },
-            { id: 'quote', label: 'contacts.customers.menu.new_quote', icon: FilePen, permission: 'invoices:create', run: () => open(`/quotes/new?customerId=${customer.id}`) },
-            { id: 'collect', label: 'contacts.customers.menu.register_collection', icon: HandCoins, permission: 'accounts_receivable:collect', visible: () => !customer.isFinalConsumer, run: () => open(`/customer-receipts/new?customerId=${customer.id}`) },
-            { id: 'statement', label: 'contacts.customers.menu.statement', icon: ScrollText, permission: 'accounting:view', run: () => open(`/accounting/partner-ledger?type=customer&partnerId=${customer.id}`) },
+            { id: 'invoice', label: 'contacts.customers.menu.new_invoice', icon: FileText, permission: PERMISSIONS.INVOICES_CREATE, run: () => open(`/invoices/new?customerId=${customer.id}`) },
+            { id: 'quote', label: 'contacts.customers.menu.new_quote', icon: FilePen, permission: PERMISSIONS.INVOICES_CREATE, run: () => open(`/quotes/new?customerId=${customer.id}`) },
+            { id: 'collect', label: 'contacts.customers.menu.register_collection', icon: HandCoins, permission: PERMISSIONS.ACCOUNTS_RECEIVABLE_COLLECT, visible: () => !customer.isFinalConsumer, run: () => open(`/customer-receipts/new?customerId=${customer.id}`) },
+            { id: 'statement', label: 'contacts.customers.menu.statement', icon: ScrollText, permission: PERMISSIONS.ACCOUNTING_VIEW, run: () => open(`/accounting/partner-ledger?type=customer&partnerId=${customer.id}`) },
           ],
         },
         {
           id: 'record',
           items: [
-            { id: 'edit', label: 'contacts.customers.edit', icon: Pencil, permission: 'customers:edit', run: () => open(`/contacts/customers/${customer.id}/edit`) },
-            { id: 'delete', label: 'contacts.customers.delete', icon: Trash2, danger: true, permission: 'customers:delete', visible: () => !customer.isFinalConsumer, run: () => this.deleteCustomer(customer) },
+            { id: 'edit', label: 'contacts.customers.edit', icon: Pencil, permission: PERMISSIONS.CUSTOMERS_EDIT, run: () => open(`/contacts/customers/${customer.id}/edit`) },
+            { id: 'delete', label: 'contacts.customers.delete', icon: Trash2, danger: true, permission: PERMISSIONS.CUSTOMERS_DELETE, visible: () => !customer.isFinalConsumer, run: () => this.deleteCustomer(customer) },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.loadCustomers() }] },

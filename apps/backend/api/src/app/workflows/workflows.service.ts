@@ -1,10 +1,8 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { ApprovalPolicy, DocumentTypeForApproval } from './entities/approval-policy.entity';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
-import { ApprovalDecision, ApprovalStepAction } from './entities/approval-step-action.entity';
 import { ApprovalHandlerRegistry } from './approval-handler.registry';
 import { CreateApprovalPolicyDto, UpdateApprovalPolicyDto } from './dto/approval-policy.dto';
 import {
@@ -14,9 +12,7 @@ import {
   InternalServerError,
   NotFoundError,
 } from '../i18n/localized.exception';
-import { giveRequestsTheirRun } from '../database/migrations/support/approval-runs-1790133900000';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import {
   WorkflowDefinitionsService,
   WorkflowEngineService,
@@ -33,6 +29,18 @@ import {
   stepOrderOf,
 } from './approval-policy-graph';
 import { APPROVAL_DECIDED, APPROVAL_REQUESTED, ApprovalDecidedEvent, ApprovalRequestedEvent } from './events/approval.events';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+
+/**
+ * A request as the approval endpoints answer it: with the step it waits on, or the one decided last
+ * when it is resolved. The run says which (ApprovalsOnlyOnTheEngine1790202400000): the row keeps no
+ * copy.
+ */
+export type ApprovalRequestState = ApprovalRequest & { readonly currentStep: number | null };
+
+function withStep(request: ApprovalRequest, step: number | null): ApprovalRequestState {
+  return Object.assign(request, { currentStep: step });
+}
 
 /** Who is acting, and under what authority. */
 export interface ApprovalActor {
@@ -103,13 +111,13 @@ export class WorkflowsService {
   private readonly logger = new Logger(WorkflowsService.name);
 
   constructor(
-    @InjectRepository(ApprovalPolicy)
+    @InjectTenantRepository(ApprovalPolicy)
     private readonly policyRepository: Repository<ApprovalPolicy>,
-    @InjectRepository(ApprovalRequest)
+    @InjectTenantRepository(ApprovalRequest)
     private readonly requestRepository: Repository<ApprovalRequest>,
     private readonly handlers: ApprovalHandlerRegistry,
-    private readonly auditTrail: AuditTrailService,
-    private readonly dataSource: DataSource,
+    private readonly changeAudit: ChangeAuditPort,
+    private readonly db: TenantUnitOfWork,
     private readonly engine: WorkflowEngineService,
     private readonly definitions: WorkflowDefinitionsService,
     /** Optional so the flow runs without listeners (unit tests); nothing depends on being heard. */
@@ -174,7 +182,7 @@ export class WorkflowsService {
       // no longer exists. Whoever deletes it decides those first.
       throw new BadRequestError('workflows.policy_cannot_deleted_has_pending_pending', { pending });
     }
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const result = await manager.delete(ApprovalPolicy, { id: policyId, organizationId });
       if (result.affected === 0) {
         throw new NotFoundError('workflows.approval_policy_not_found');
@@ -191,7 +199,7 @@ export class WorkflowsService {
   private async assertRolesBelongToTenant(steps: { roleId: string }[], organizationId: string): Promise<void> {
     const ids = [...new Set((steps ?? []).map((step) => step.roleId))];
     if (ids.length === 0) return;
-    const rows: { id: string }[] = await this.dataSource.query(
+    const rows: { id: string }[] = await this.db.query(
       `SELECT id FROM roles WHERE id = ANY($1::uuid[]) AND (organization_id = $2 OR organization_id IS NULL)`,
       [ids, organizationId],
     );
@@ -231,7 +239,7 @@ export class WorkflowsService {
     requestedByUserId: string | null = null,
     manager?: EntityManager,
   ): Promise<ApprovalRequest | null> {
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
 
     const policy = await em.findOne(ApprovalPolicy, {
       where: { organizationId, documentType },
@@ -271,24 +279,24 @@ export class WorkflowsService {
         status: ApprovalStatus.PENDING,
         requestedByUserId,
         amount,
-        currentStep: chain[0].order,
       }),
     );
 
-    await this.auditTrail.recordWithManager(em, {
+    await this.changeAudit.recordChangesWithin(em, [{
       userId: requestedByUserId,
       organizationId,
       entity: 'approval_requests',
       entityId: saved.id,
-      actionType: ActionType.CREATE,
-      newValue: {
+      action: 'CREATE',
+      after: {
         event: 'approval-requested',
         documentType,
         documentId,
         amount,
         steps: chain.map((step) => step.order),
       },
-    });
+      before: null,
+    }]);
 
     return saved;
   }
@@ -299,10 +307,13 @@ export class WorkflowsService {
    * Called by whoever owns the transaction that raised the request, once it has committed —
    * `startApprovalProcess` runs inside the caller's transaction and cannot know when that is.
    * Never throws: the request exists either way, and a notice that fails is logged.
+   *
+   * Looked up within the company that raised it, so a request id from another company announces
+   * nothing to anybody.
    */
-  async announcePending(requestId: string): Promise<void> {
+  async announcePending(organizationId: string, requestId: string): Promise<void> {
     try {
-      const request = await this.requestRepository.findOne({ where: { id: requestId } });
+      const request = await this.requestRepository.findOne({ where: { id: requestId, organizationId } });
       if (!request?.instanceId || request.status !== ApprovalStatus.PENDING) return;
       const [task] = await this.engine.openTasksFor([request.instanceId], request.organizationId);
       if (task) this.announceStep(request, task);
@@ -352,7 +363,7 @@ export class WorkflowsService {
    * posted at once or wait for someone: the same policy lookup `startApprovalProcess` makes.
    */
   async approvalSteps(organizationId: string, documentType: DocumentTypeForApproval, amount: number): Promise<number> {
-    const policy = await this.dataSource.manager.findOne(ApprovalPolicy, {
+    const policy = await this.db.manager.findOne(ApprovalPolicy, {
       where: { organizationId, documentType },
       relations: ['steps'],
     });
@@ -366,15 +377,14 @@ export class WorkflowsService {
   /**
    * Grant one step. On the final step, post the document in the same transaction.
    */
-  async approve(requestId: string, actor: ApprovalActor, comment?: string): Promise<ApprovalRequest> {
+  async approve(requestId: string, actor: ApprovalActor, comment?: string): Promise<ApprovalRequestState> {
     // Announced once the transaction has committed: a notice about an approval that rolled back
     // would tell somebody to act on something that did not happen.
-    const { request, open } = await this.dataSource.transaction(async (manager) => {
+    const { request, open } = await this.db.transaction(async (manager) => {
       const decided = await this.decide(manager, requestId, actor, 'approve', comment);
       const step = stepOrderOf(decided.task.nodeId);
 
       if (decided.open) {
-        await manager.update(ApprovalRequest, { id: requestId }, { currentStep: decided.request.currentStep });
         await this.recordDecision(manager, decided.request, actor, 'approval-step-granted', {
           step,
           nextStep: decided.request.currentStep,
@@ -418,11 +428,11 @@ export class WorkflowsService {
   }
 
   /** Refuse the request. The document is told, in the same transaction. */
-  async reject(requestId: string, actor: ApprovalActor, reason: string): Promise<ApprovalRequest> {
+  async reject(requestId: string, actor: ApprovalActor, reason: string): Promise<ApprovalRequestState> {
     const trimmed = (reason ?? '').trim();
     if (!trimmed) throw new BadRequestError('workflows.reason_rejection_required');
 
-    const { request } = await this.dataSource.transaction(async (manager) => {
+    const { request } = await this.db.transaction(async (manager) => {
       const decided = await this.decide(manager, requestId, actor, 'reject', trimmed);
       decided.request.status = ApprovalStatus.REJECTED;
       decided.request.rejectionReason = trimmed;
@@ -448,50 +458,26 @@ export class WorkflowsService {
     return request;
   }
 
-  /**
-   * Give a run to the requests of this tenant the previous version wrote.
-   *
-   * It writes none: it did not know the workflow engine. That happens when it serves beside this
-   * one during a rollout, or when it came back for a while. Every reading calls this first, so nobody
-   * finds a request without its step; it asks an index that is otherwise empty. It leaves with the
-   * copies the previous version needs (tools/db/awaiting-removal.json).
-   */
-  async adopt(organizationId: string, manager?: EntityManager): Promise<void> {
-    const requests = manager ? manager.getRepository(ApprovalRequest) : this.requestRepository;
-    if (!(await requests.exists({ where: { organizationId, instanceId: IsNull() } }))) return;
-    const convert = (tx: EntityManager) =>
-      giveRequestsTheirRun(tx, {
-        organizationId,
-        // Its policy was left without steps. It stays without a run, as nobody could decide it.
-        onUndecidable: (error) => this.logger.error(error.message),
-      });
-    await (manager ? convert(manager) : this.dataSource.transaction(convert));
-  }
-
   /** Requests this tenant has open, for the approval inbox, each with the step it waits on. */
-  async pendingFor(organizationId: string): Promise<ApprovalRequest[]> {
-    await this.adopt(organizationId);
+  async pendingFor(organizationId: string): Promise<ApprovalRequestState[]> {
     const pending = await this.requestRepository.find({
       where: { organizationId, status: ApprovalStatus.PENDING },
       order: { id: 'ASC' },
     });
     const tasks = await this.openSteps(pending, organizationId);
-    for (const request of pending) {
-      request.currentStep = stepOrderOf(tasks.get(request.id)?.nodeId ?? '');
-    }
-    return pending;
+    return pending.map((request) => withStep(request, stepOrderOf(tasks.get(request.id)?.nodeId ?? '')));
   }
 
   /** The step each pending request waits on, by request. */
   async openSteps(requests: readonly ApprovalRequest[], organizationId: string): Promise<Map<string, WorkflowTask>> {
     const tasks = await this.engine.openTasksFor(
-      requests.flatMap((request) => request.instanceId ?? []),
+      requests.map((request) => request.instanceId),
       organizationId,
     );
     const byRun = new Map(tasks.map((task) => [task.instanceId, task]));
     return new Map(
       requests.flatMap((request) => {
-        const task = request.instanceId ? byRun.get(request.instanceId) : undefined;
+        const task = byRun.get(request.instanceId);
         return task ? [[request.id, task] as const] : [];
       }),
     );
@@ -499,10 +485,8 @@ export class WorkflowsService {
 
   /** The decisions taken on one request, oldest first. */
   async historyFor(requestId: string, organizationId: string): Promise<ApprovalStepDecision[]> {
-    await this.adopt(organizationId);
     const request = await this.requestRepository.findOne({ where: { id: requestId, organizationId } });
     if (!request) throw new NotFoundError('workflows.approval_request_not_found');
-    if (!request.instanceId) return [];
     const tasks = await this.engine.decisionsOf(request.instanceId, organizationId);
     return tasks.map((task) => ({
       id: task.id,
@@ -531,7 +515,7 @@ export class WorkflowsService {
     actor: ApprovalActor,
     outcome: 'approve' | 'reject',
     comment?: string,
-  ): Promise<{ request: ApprovalRequest; task: WorkflowTask; open: WorkflowTask | null }> {
+  ): Promise<{ request: ApprovalRequestState; task: WorkflowTask; open: WorkflowTask | null }> {
     const request = await manager.findOne(ApprovalRequest, {
       where: { id: requestId, organizationId: actor.organizationId },
       lock: { mode: 'pessimistic_write' },
@@ -541,11 +525,7 @@ export class WorkflowsService {
       throw new BadRequestError('workflows.request_has_already_processed');
     }
 
-    if (!request.instanceId) {
-      await this.adopt(actor.organizationId, manager);
-      ({ instanceId: request.instanceId } = await manager.findOneByOrFail(ApprovalRequest, { id: requestId }));
-    }
-    const runs = request.instanceId ? [request.instanceId] : [];
+    const runs = [request.instanceId];
 
     const [task] = await this.engine.openTasksFor(runs, request.organizationId, manager);
     // A pending request always waits on a step: both are written in one transaction.
@@ -567,19 +547,8 @@ export class WorkflowsService {
       run.status === WorkflowInstanceStatus.RUNNING
         ? await this.engine.openTasksFor(runs, request.organizationId, manager)
         : [];
-    request.currentStep = stepOrderOf((open ?? task).nodeId);
-    // The previous version's copy. After the task: that order is how the database tells whose
-    // decision it is (migration 1790133900000).
-    await manager.insert(ApprovalStepAction, {
-      requestId,
-      organizationId: request.organizationId,
-      stepOrder: stepOrderOf(task.nodeId) ?? 0,
-      roleId: task.assigneeRoleId,
-      actorUserId: actor.userId,
-      decision: outcome === 'reject' ? ApprovalDecision.REJECTED : ApprovalDecision.APPROVED,
-      comment: comment ?? null,
-    });
-    return { request, task, open };
+    // The step now open, or the one just decided when none is.
+    return { request: withStep(request, stepOrderOf((open ?? task).nodeId)), task, open };
   }
 
   private async recordDecision(
@@ -589,19 +558,20 @@ export class WorkflowsService {
     event: string,
     detail: Record<string, unknown>,
   ): Promise<void> {
-    await this.auditTrail.recordWithManager(manager, {
+    await this.changeAudit.recordChangesWithin(manager, [{
       userId: actor.userId,
       organizationId: request.organizationId,
       entity: 'approval_requests',
       entityId: request.id,
-      actionType: ActionType.UPDATE,
-      newValue: {
+      action: 'UPDATE',
+      after: {
         event,
         status: request.status,
         documentType: request.documentType,
         documentId: request.documentId,
         ...detail,
       },
-    });
+      before: null,
+    }]);
   }
 }

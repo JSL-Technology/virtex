@@ -1,4 +1,5 @@
 import { INVOICE_LIST_SORT, InvoicesService } from './invoices.service';
+import { invoicesServiceWith } from './testing/invoices-service';
 
 /** QA B-01: the invoice list is ordered by the server, from a whitelist. */
 describe('Invoice list ordering', () => {
@@ -16,9 +17,7 @@ describe('Invoice list ordering', () => {
   }
 
   function invoicesWith(qb: unknown): InvoicesService {
-    const service = Object.create(InvoicesService.prototype) as InvoicesService;
-    Object.assign(service, { invoicesRepository: { createQueryBuilder: () => qb } });
-    return service;
+    return invoicesServiceWith({ invoicesRepository: { createQueryBuilder: () => qb } });
   }
 
   it('orders invoices by a whitelisted column, with the default order as tie-break', async () => {

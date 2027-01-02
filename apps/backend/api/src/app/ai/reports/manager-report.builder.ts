@@ -28,6 +28,7 @@ export function monthBounds(period: string): { start: string; end: string; previ
  * request reads the company's own calendar instead (`ReportsService.lastEndedMonth`).
  */
 export function previousMonth(today: Date = new Date()): string {
+  // server-calendar-allow: the scheduler's one month for every tenant, asked at noon UTC on the 1st.
   const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
@@ -92,7 +93,11 @@ export class ManagerReportBuilder implements ReportBuilder, OnModuleInit {
   }
 
   async build(organizationId: string, report: AiReport, access: MemberAccess | null): Promise<ReportBrief> {
-    const period = report.period ?? previousMonth();
+    // Both writers state the month — the scheduler, and a person's request on the company's own
+    // calendar. A report without one is a fault to report, not a month to take from the UTC
+    // calendar, which for a request made on the evening of the 1st west of Greenwich was not yet over (F-45).
+    if (!report.period) throw new Error(`Manager report ${report.id} states no month`);
+    const period = report.period;
     const bounds = monthBounds(period);
     const ctx: CopilotToolContext = {
       organizationId,

@@ -14,9 +14,7 @@ describe('TenantIsolationCheck', () => {
 
   /** `bootstrapping` is the one deployment door, read from the validated configuration. */
   const check = (query: jest.Mock, bootstrapping = false) =>
-    new TenantIsolationCheck({ options: { type: 'postgres' }, query } as never, {
-      get: () => bootstrapping,
-    } as never);
+    new TenantIsolationCheck({ options: { type: 'postgres' }, query } as never, { get: () => bootstrapping } as never);
 
   const enforcing = { user: 'virtex_app', bypasses: false, policies: 120, exempt: 0 };
 

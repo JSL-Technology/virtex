@@ -16,7 +16,8 @@ import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
 import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
 import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
-import { DgiiTransportError, deliveryOf } from './dgii-delivery';
+import { DgiiTransportError } from './dgii-delivery';
+import { deliveryOf, failureEvidence } from '../authority-delivery';
 import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { EcfSignerService } from './ecf-signer.service';
@@ -35,7 +36,7 @@ import { declaredIncomeType, paymentFormCode, unitOfMeasureCode } from './dgii-c
 import { ecfIssuerOf } from './dgii-issuer';
 import { DgiiOfflineIssuingService } from './dgii-offline-issuing.service';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { certificateExpiredError } from '../../services/certificate-inspector';
 import { organizationTimeZoneOf } from '../../../organizations/contracts/fiscal-today.contract';
 import { BadRequestError } from '../../../i18n/localized.exception';
@@ -426,7 +427,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
         return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
       }
-      const evidence = { lookup: { service: 'consultarfce', answered: false, error: describeFailure(error) } };
+      const evidence = { lookup: { service: 'consultarfce', answered: false, error: failureEvidence(error) } };
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya tiene el resumen; no se retransmite a ciegas.`);
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
     }
@@ -600,7 +601,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
       }
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
-      const evidence = { lookup: { service: 'consultatrackids', answered: false, error: describeFailure(error) } };
+      const evidence = { lookup: { service: 'consultatrackids', answered: false, error: failureEvidence(error) } };
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
     }
     if (entries === null) {
@@ -682,7 +683,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     return this.unknown(eNcf, 'einvoicing.do.send_outcome_unknown', {
       delivery: FiscalDelivery.UNKNOWN,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
-      evidence: { ...evidence, send: { error: describeFailure(error) } },
+      evidence: { ...evidence, send: { error: failureEvidence(error) } },
     });
   }
 
@@ -742,7 +743,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         raw: null,
         delivery: FiscalDelivery.NOT_DELIVERED,
         httpStatus: 401,
-        evidence: { ...evidence, error: describeFailure(error) },
+        evidence: { ...evidence, error: failureEvidence(error) },
       };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
@@ -755,7 +756,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       raw: null,
       delivery: FiscalDelivery.NOT_DELIVERED,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
-      evidence: { ...evidence, error: describeFailure(error) },
+      evidence: { ...evidence, error: failureEvidence(error) },
     };
   }
 
@@ -829,7 +830,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       // `FechaHoraFirma` in the ISSUER's time zone rather than the server's: Santo Domingo is four
       // hours behind UTC, so a sale made after 20:00 was signed with tomorrow's date — a signing
       // timestamp later than the comprobante's own `FechaEmision`, which the DGII rejects.
-      fechaHoraFirma: dayFirstTimestamp(organizationTimeZone(org)),
+      fechaHoraFirma: dayFirstTimestamp(org.timezone),
       emisor: { ...ecfIssuerOf(org), numeroFacturaInterna: invoice.invoiceNumber },
       comprador: {
         // `RNCComprador` for a Dominican RNC or cédula, `IdentificadorExtranjero` for anything else,
@@ -837,8 +838,8 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         ...dgiiBuyerIdentification(buyerIdentityOf(invoice)),
         // Where the buyer is, on the one type whose schema states it (the 46); the builder leaves it
         // out of every other.
-        pais: dgiiCountryName(invoice.customerCountry ?? invoice.customer?.country) ?? undefined,
-        razonSocial: invoice.customerName || invoice.customer?.companyName || undefined,
+        pais: dgiiCountryName(invoice.customerCountry) ?? undefined,
+        razonSocial: invoice.customerName || undefined,
         direccion: invoice.customerAddress || undefined,
         // Where the buyer receives the comprobante, and whom to reach about it (I-04). The builder
         // drops an address that is not one, and the types whose schema has no such element.
@@ -1023,22 +1024,13 @@ function formasPago(invoice: Invoice): EcfFormaPago[] {
 }
 
 /**
- * The buyer's identifier and its kind, as the invoice froze them. A document drafted before the
- * kind was frozen reads the customer's kind only while the customer still holds that number.
+ * The buyer's identifier and the document it is, as the document froze them, and only so (L-8b):
+ * a customer edited after the document was drafted does not change whom it names. The three are
+ * stored together or not at all (`CK_invoices_customer_tax_id_document`).
  */
 function buyerIdentityOf(invoice: Invoice): BuyerIdentity {
-  const taxId = invoice.customerTaxId ?? invoice.customer?.taxId ?? null;
-  if (invoice.customerTaxIdType) {
-    return { taxId, documentType: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry };
-  }
-  const customer = invoice.customer;
-  const sameNumber = !!customer && (!invoice.customerTaxId || invoice.customerTaxId === customer.taxId);
-  return {
-    taxId,
-    documentType: sameNumber ? customer?.identityDocumentTypeCode : null,
-    documentCountry: sameNumber ? customer?.identityDocumentCountry : null,
-    taxpayerType: customer?.taxpayerType ?? null,
-  };
+  const { customerTaxId: taxId, customerTaxIdType: documentType, customerTaxIdCountry: documentCountry } = invoice;
+  return taxId && documentType && documentCountry ? { taxId, documentType, documentCountry } : null;
 }
 
 /** `YYYY-MM-DD` (or an ISO datetime) as the DGII writes dates: `DD-MM-YYYY`. */
@@ -1106,15 +1098,6 @@ export function buyerContact(person: string | null | undefined, phone: string | 
 
 /** «Not found» in the words a DGII lookup answers it with. */
 const NOT_FOUND_TEXT = /no\s+(?:fue\s+)?encontrad/i;
-
-/** A failure, as evidence: what kind, the HTTP status and the DGII's words — never a credential. */
-function describeFailure(error: unknown): Record<string, unknown> {
-  if (error instanceof DgiiTransportError) {
-    return { kind: error.messageKey, delivery: error.delivery, httpStatus: error.httpStatus, detail: error.detail.slice(0, 300) };
-  }
-  const known = error as { messageKey?: string; message?: string; code?: string };
-  return { kind: known?.messageKey ?? known?.code ?? 'error', detail: String(known?.message ?? error).slice(0, 300) };
-}
 
 /**
  * A result with the code the DGII sent beside each of the messages it carries, read from its answer

@@ -33,7 +33,7 @@ describe('AiAgentsPanelComponent', () => {
         provideRouter([]),
         { provide: AgentsApiService, useValue: api },
         { provide: NotificationService, useValue: { showHttpError: jest.fn(), showSuccess: jest.fn() } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true, hasFeature: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['ai_agents:manage', 'purchase_orders:manage']), hasPermissions: () => true, hasFeature: () => true } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(AiAgentsPanelComponent);

@@ -1,7 +1,6 @@
 import { HelpService, chunkArticle, helpLanguageOf } from './help.service';
 import { AiKnowledgeChunk } from '../entities/ai-knowledge-chunk.entity';
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
-import type { DataSource } from 'typeorm';
+import { AppRoleHarness, describeWithDb, openAppRoleHarness } from '../../common/database/testing/integration-db';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 
@@ -95,14 +94,15 @@ describe('helpLanguageOf', () => {
 });
 
 describeWithDb('HelpService.search, by language and market', () => {
-  let dataSource: DataSource;
+  // The help corpus belongs to no company: the indexer (administrator) loads it, the application reads it.
+  let db: AppRoleHarness;
   let service: HelpService;
   const source = (name: string) => `audit-help-${name}`;
 
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
-    service = new HelpService(dataSource, dataSource.getRepository(AiKnowledgeChunk));
-    const repo = dataSource.getRepository(AiKnowledgeChunk);
+    db = await openAppRoleHarness();
+    service = new HelpService(db.uow, db.uow.getRepository(AiKnowledgeChunk));
+    const repo = db.admin.getRepository(AiKnowledgeChunk);
     await repo.delete({ source: source('ncf.md') });
     await repo.delete({ source: source('ncf.en.md') });
     await repo.delete({ source: source('cfdi.md') });
@@ -114,10 +114,10 @@ describeWithDb('HelpService.search, by language and market', () => {
   });
 
   afterAll(async () => {
-    await dataSource.getRepository(AiKnowledgeChunk).delete({ source: source('ncf.md') });
-    await dataSource.getRepository(AiKnowledgeChunk).delete({ source: source('ncf.en.md') });
-    await dataSource.getRepository(AiKnowledgeChunk).delete({ source: source('cfdi.md') });
-    await dataSource.destroy();
+    await db.admin.getRepository(AiKnowledgeChunk).delete({ source: source('ncf.md') });
+    await db.admin.getRepository(AiKnowledgeChunk).delete({ source: source('ncf.en.md') });
+    await db.admin.getRepository(AiKnowledgeChunk).delete({ source: source('cfdi.md') });
+    await db?.close();
   });
 
   it('answers in the reader\'s language, from their market only', async () => {

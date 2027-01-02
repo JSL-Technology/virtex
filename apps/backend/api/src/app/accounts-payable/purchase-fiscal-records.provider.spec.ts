@@ -17,7 +17,12 @@ describe('PurchaseFiscalRecordsProvider', () => {
       supplierFiscalNumber: 'B0100000001',
       date: '2026-08-10',
       status: VendorBillStatus.OPEN,
-      vendor: { taxId: '130862346', name: 'Suplidor SRL', country: 'DO' },
+      // Who the bill was with, as it froze them when it was recorded (L-8c).
+      supplierName: 'Suplidor SRL',
+      supplierTaxId: '130862346',
+      supplierTaxIdType: 'RNC',
+      supplierTaxIdCountry: 'DO',
+      supplierCountry: 'DO',
       servicesAmount: 250,
       goodsAmount: 750,
       taxAmount: 180,
@@ -109,6 +114,21 @@ describe('PurchaseFiscalRecordsProvider', () => {
     expect(registry.source()).toBe(instance);
   });
 
+  it('names the supplier as the bill froze them, whatever their record says now', async () => {
+    // The record renamed and given another number after the month was filed: the 606 sent again
+    // names the supplier the bill was recorded with.
+    const renamed = bill({ vendor: { name: 'Otro Nombre SRL', taxId: '101000000', country: 'US' } as never });
+    const { instance } = provider([renamed], []);
+    const [record] = await instance.fiscalDocuments({ organizationId: 'org-1', from: '2026-08-01', to: '2026-08-31' });
+    expect(record).toMatchObject({
+      supplierName: 'Suplidor SRL',
+      supplierTaxId: '130862346',
+      supplierTaxIdType: 'RNC',
+      supplierTaxIdCountry: 'DO',
+      supplierCountry: 'DO',
+    });
+  });
+
   it('reports a credit note with its bill as the comprobante it modifies, split like the bill', async () => {
     const { instance } = provider([bill()], [note()]);
     const [billRecord, noteRecord] = await instance.fiscalDocuments({ organizationId: 'org-1', from: '2026-08-01', to: '2026-08-31' });
@@ -122,6 +142,8 @@ describe('PurchaseFiscalRecordsProvider', () => {
       fiscalNumber: 'B0400000007',
       modifiedFiscalNumber: 'B0100000001',
       supplierTaxId: '130862346',
+      supplierTaxIdType: 'RNC',
+      supplierTaxIdCountry: 'DO',
       fiscalAttributes: { purchaseCategory: '02' },
       // Not what the note says: a return that codes a note on that column codes it itself.
       paymentFiscalCode: null,

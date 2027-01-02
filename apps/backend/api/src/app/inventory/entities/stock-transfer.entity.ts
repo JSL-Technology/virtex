@@ -30,14 +30,14 @@ export class StockTransfer extends BaseEntity {
   @Column({ type: 'date' })
   date: string;
 
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'from_warehouse_id', foreignKeyConstraintName: 'FK_stock_transfers_from_warehouse' })
   fromWarehouse?: Warehouse;
 
   @Column({ name: 'from_warehouse_id', type: 'uuid' })
   fromWarehouseId: string;
 
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'to_warehouse_id', foreignKeyConstraintName: 'FK_stock_transfers_to_warehouse' })
   toWarehouse?: Warehouse;
 
@@ -80,7 +80,7 @@ export class StockTransferLine {
   @Column({ name: 'transfer_id', type: 'uuid' })
   transferId: string;
 
-  @ManyToOne(() => Product, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Product, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_stock_transfer_lines_product' })
   product?: Product;
 

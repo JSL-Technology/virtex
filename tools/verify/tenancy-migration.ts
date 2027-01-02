@@ -38,6 +38,7 @@
 import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
+import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
 import { inService } from '../../apps/backend/api/src/app/saas/plan-change';
@@ -105,7 +106,7 @@ async function seed(ds: DataSource): Promise<void> {
   let minute = 0;
   for (const key of ['S1', 'P', 'S11', 'F', 'S2', 'A', 'B', 'D1', 'D2'] as const) {
     await ds.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "timezone", "created_at") VALUES ($1, $2, 'America/Santo_Domingo', now() - make_interval(mins => $3))`,
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language", "created_at") VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es', now() - make_interval(mins => $3))`,
       [C[key], NAMES[key], 100 - minute++],
     );
   }
@@ -454,7 +455,7 @@ async function main(): Promise<void> {
   await a.query(`CREATE DATABASE "${PROBE_DB}"`);
   await a.end();
 
-  const ds = new DataSource({ ...(AppDataSource.options as never), database: PROBE_DB, logging: false });
+  const ds = new DataSource({ ...(AppDataSource.options as PostgresConnectionOptions), database: PROBE_DB, logging: false });
   await ds.initialize();
   const stampOf = (m: MigrationInterface): number => Number(/(\d{13,})$/.exec(m.name ?? m.constructor.name)?.[1]);
   const nameOf = (m: MigrationInterface) => m.name ?? m.constructor.name;

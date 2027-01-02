@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
-import { fiscalDate, localHour, organizationTimeZone } from '../shared/fiscal-clock';
+import { fiscalDate, localHour } from '../shared/fiscal-clock';
 import { inService } from '../saas/contracts/entitlements.contract';
 import { AutomaticRemindersService } from './automatic-reminders.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const JOB = 'collections-automatic-reminders';
 /** Reminders leave at the first run after this hour on the company's own clock. */
@@ -26,7 +26,7 @@ export class AutomaticRemindersScheduler {
   private readonly logger = new Logger(AutomaticRemindersScheduler.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly reminders: AutomaticRemindersService,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
@@ -43,9 +43,7 @@ export class AutomaticRemindersScheduler {
     // `forEachTenant` reads an empty list as «every company»: nothing due is nothing to run.
     if (due.length === 0) return;
     const todayOf = new Map(due.map((company) => [company.organizationId, company.today]));
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
+    await this.db.forEachTenant(async (organizationId) => {
         await this.runCompany(organizationId, todayOf.get(organizationId) as string);
       },
       due.map((company) => company.organizationId),
@@ -74,11 +72,11 @@ export class AutomaticRemindersScheduler {
   async companiesDue(at: Date): Promise<Array<{ organizationId: string; today: string }>> {
     const organizations: Array<{
       id: string;
-      country: string | null;
-      timezone: string | null;
+      country: string;
+      timezone: string;
       subscription_status: string | null;
       grace_period_end: Date | null;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT id, country, timezone, subscription_status, grace_period_end FROM organizations`,
     );
     const ready = organizations
@@ -86,13 +84,13 @@ export class AutomaticRemindersScheduler {
         inService({ subscriptionStatus: organization.subscription_status, gracePeriodEnd: organization.grace_period_end }, at),
       )
       .map((organization) => {
-        const zone = organizationTimeZone(organization);
+        const zone = organization.timezone;
         return { organizationId: organization.id, today: fiscalDate(zone, at), hour: localHour(zone, at) };
       })
       .filter((company) => company.hour >= REMINDER_SEND_HOUR);
     if (ready.length === 0) return [];
 
-    const done: Array<{ run_key: string }> = await this.dataSource.query(
+    const done: Array<{ run_key: string }> = await this.db.query(
       `SELECT run_key FROM scheduled_job_runs WHERE job_name = $1 AND run_key = ANY($2::text[])`,
       [JOB, ready.map((company) => `${company.organizationId}:${company.today}`)],
     );

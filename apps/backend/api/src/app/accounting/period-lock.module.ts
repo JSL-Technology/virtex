@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountingPeriod } from './entities/accounting-period.entity';
 import { AccountPeriodLock } from './entities/account-period-lock.entity';
 import { PeriodLockGuard } from './guards/period-lock.guard';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * Lightweight module that exposes only `PeriodLockGuard`.
@@ -18,8 +18,8 @@ import { PeriodLockGuard } from './guards/period-lock.guard';
  * this module so existing consumers keep working without changes.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([AccountingPeriod, AccountPeriodLock])],
+  imports: [TenantDataModule.forFeature([AccountingPeriod, AccountPeriodLock])],
   providers: [PeriodLockGuard],
-  exports: [PeriodLockGuard, TypeOrmModule],
+  exports: [PeriodLockGuard, TenantDataModule],
 })
 export class PeriodLockModule {}

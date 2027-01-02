@@ -1,0 +1,4 @@
+cbe21a67273acd5c096903e77757aeeaeaa1935e12e8a2a03bde0b60033f4a55  01-manuales-desarrollador/Manual-Desarrollador-ARCA-COMPG-v4.0.pdf
+07c1866f67f3e95524464674de6d754fc1e75cfc9f9e915313ba2730f5cd1bf8  01-manuales-desarrollador/Manual-Desarrollador-WSFEv1-RG4291.pdf
+66523890925d5db2381afd6a18d6f8c59c2dba856f17ad235cfaed316136e328  01-manuales-desarrollador/WSFEv1-COMPG-especificacion.pdf
+d967f61f238a3b48cca0cf739dc741afdba2e28cdb373ef22c1a63dce9d4aa2f  05-referencia/00-como-funciona-la-facturacion-electronica-en-argentina.md

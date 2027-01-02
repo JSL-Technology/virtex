@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TenantWithholdingRegime } from '../fiscal/entities/tenant-withholding-regime.entity';
 import {
@@ -7,6 +6,7 @@ import {
   UpdateWithholdingRegimeDto,
 } from '../dto/withholding-regime.dto';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The withholding regimes a tenant maintains for itself.
@@ -20,7 +20,7 @@ import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 @Injectable()
 export class WithholdingRegimesService {
   constructor(
-    @InjectRepository(TenantWithholdingRegime)
+    @InjectTenantRepository(TenantWithholdingRegime)
     private readonly regimes: Repository<TenantWithholdingRegime>,
   ) {}
 

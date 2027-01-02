@@ -21,8 +21,9 @@
  *     DB_USERNAME=virtex_app DB_PASSWORD=… npm run verify:group-operations
  */
 import { DataSource } from 'typeorm';
-import { bootApplication, MARKET_FIXTURES, QA_OWNER_PASSWORD, qaCompanySession, qaMemberSession } from './support/qa-company-session';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { bootApplication, QA_OWNER_PASSWORD, qaCompanySession, qaMemberSession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
+import { asCompany } from './support/as-company';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -48,13 +49,13 @@ interface Statements {
   warnings: Array<{ code: string }>;
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
   const ds = app.get(DataSource);
   const [{ role }] = await ds.query(`SELECT current_user AS role`);
   console.log(`  conectado como ${role}`);
 
-  const parent = await qaCompanySession(app, 'Grupo', 'pro', 'DO');
+  const parent = await qaCompanySession(app, run, 'Grupo', 'pro', 'DO');
   check('a group parent on a plan with consolidation is provisioned and its owner signs in', parent.signedIn, parent.organizationId);
   const [{ today }] = await ds.query(`SELECT to_char((now() AT TIME ZONE 'America/Santo_Domingo')::date, 'YYYY-MM-DD') AS today`);
 
@@ -64,11 +65,11 @@ async function main() {
   const created = await parent.call(
     'POST',
     '/api/v1/organizations/subsidiaries',
-    { legalName: `QA-FILIAL ${stamp}`, taxId: MARKET_FIXTURES.DO(stamp).taxId, country: 'DO', ownership: 100 },
+    { legalName: `QA-FILIAL ${stamp}`, taxId: await run.unusedTaxId('DO'), taxpayerKind: 'company', country: 'DO', ownership: 100 },
     freshKey(),
   );
-  const subsidiaryId = created.statusCode === 201 ? created.json<{ subsidiaryOrganizationId: string }>().subsidiaryOrganizationId : '';
-  const inSubsidiary = <T>(sql: string, params: unknown[] = []) => runAsTenantJob(ds, subsidiaryId, () => ds.query(sql, params)) as Promise<T[]>;
+  const subsidiaryId = created.statusCode === 201 ? run.adopt(created.json<{ subsidiaryOrganizationId: string }>().subsidiaryOrganizationId) : '';
+  const inSubsidiary = <T>(sql: string, params: unknown[] = []) => asCompany(app, subsidiaryId, (db) => db.query(sql, params)) as Promise<T[]>;
   const [provisioned] = subsidiaryId
     ? await inSubsidiary<{ accounts: number; journals: number }>(
         `SELECT (SELECT count(*) FROM accounts WHERE organization_id = $1)::int AS accounts,
@@ -93,7 +94,7 @@ async function main() {
 
   // ── Each company's opening capital, posted in its own books ────────────────────────────────
   const accountsOf = async (organizationId: string, headers: Record<string, string> = {}) => {
-    const read = (sql: string) => runAsTenantJob(ds, organizationId, () => ds.query(sql, [organizationId]));
+    const read = (sql: string) => asCompany(app, organizationId, (db) => db.query(sql, [organizationId]));
     const [cash] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'CASH'`);
     const [bank] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND system_role = 'BANK'`);
     const [capital] = await read(`SELECT id FROM accounts WHERE organization_id = $1 AND code = '3100'`);
@@ -143,18 +144,18 @@ async function main() {
   );
 
   // ── Consolidation: each member read in its own context ─────────────────────────────────────
-  const run = await parent.call('POST', '/api/v1/consolidation/run', { asOfDate: today }, freshKey());
-  const statements = run.statusCode === 201 ? run.json<Statements>() : null;
+  const consolidated = await parent.call('POST', '/api/v1/consolidation/run', { asOfDate: today }, freshKey());
+  const statements = consolidated.statusCode === 201 ? consolidated.json<Statements>() : null;
   const groupCash = statements?.balanceSheet.assets.find((line) => line.code === '1110');
   const fromSubsidiary = groupCash?.contributions.find((part) => part.organizationId === subsidiaryId)?.amount;
   check(
     'consolidation reads the subsidiary from its own books: 125 000 of cash in the group, 25 000 from the subsidiary, balanced',
-    run.statusCode === 201 &&
+    consolidated.statusCode === 201 &&
       statements?.entities.find((entity) => entity.role === 'SUBSIDIARY')?.functional.assets === 25_000 &&
       groupCash?.amount === 125_000 &&
       fromSubsidiary === 25_000 &&
       statements.balanceSheet.isBalanced === true,
-    `HTTP ${run.statusCode} ${run.statusCode !== 201 ? run.body.slice(0, 240) : JSON.stringify({ groupCash: groupCash?.amount, fromSubsidiary, balanced: statements?.balanceSheet.isBalanced })}`,
+    `HTTP ${consolidated.statusCode} ${consolidated.statusCode !== 201 ? consolidated.body.slice(0, 240) : JSON.stringify({ groupCash: groupCash?.amount, fromSubsidiary, balanced: statements?.balanceSheet.isBalanced })}`,
   );
 
   // ── Who may consolidate in the parent is not thereby a member of its subsidiaries ──────────
@@ -187,14 +188,17 @@ async function main() {
     { accounts: { defaultIntercompanyPayableAccountId: ofSubsidiary.payable } },
     { ...asSubsidiary, ...freshKey() },
   );
-  const movement = { toOrganizationId: subsidiaryId, date: today, amount: 5_000, currency: 'DOP', description: 'QA préstamo a la filial', fromAccountId: ofParent.bank, toAccountId: ofSubsidiary.bank };
+  const movement = { toOrganizationId: subsidiaryId, date: today, amount: 5_000, currencyCode: 'DOP', description: 'QA préstamo a la filial', fromAccountId: ofParent.bank, toAccountId: ofSubsidiary.bank };
   const outsiderMove = await outsider.call('POST', '/api/v1/intercompany/transactions', movement, freshKey());
   const moved = await parent.call('POST', '/api/v1/intercompany/transactions', movement, freshKey());
   const transactionId = moved.statusCode === 201 ? moved.json<{ id: string }>().id : '';
   // The receiving company's half is posted by its own job, in its own context.
   let landed: { destination_journal_entry_id: string | null; status: string } | undefined;
   for (let attempt = 0; attempt < 40 && transactionId; attempt++) {
-    [landed] = await ds.query(`SELECT destination_journal_entry_id, status FROM intercompany_transactions WHERE id = $1`, [transactionId]);
+    // Read by the issuer, one of its two parties (`intercompany_transactions` policies).
+    [landed] = await asCompany(app, parent.organizationId, (db) =>
+      db.query(`SELECT destination_journal_entry_id, status FROM intercompany_transactions WHERE id = $1`, [transactionId]),
+    );
     if (landed?.destination_journal_entry_id) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -215,12 +219,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\nOperaciones de grupo: ${failures.length} comprobación(es) fallaron.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nOperaciones de grupo: todas las comprobaciones pasaron.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:group-operations', main);

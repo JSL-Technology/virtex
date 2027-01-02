@@ -30,6 +30,7 @@
 import 'reflect-metadata';
 import { Client } from 'pg';
 import { DataSource, MigrationInterface } from 'typeorm';
+import type { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
 
@@ -96,6 +97,19 @@ async function insertTenant(ds: DataSource): Promise<void> {
     }
   }
 
+  // The probe tenant is in a market wherever the column exists: only then do the per-market
+  // backfills ahead write anything — the payroll concepts of TenantWorkingDefaults1789009800000, the
+  // payment methods of CountryPacks1789010300000 — and a tenant with no market proved nothing about
+  // them (it let a write to a column renamed later pass unnoticed). And CompanyCountryIsOneFact1790203700000
+  // refuses a company that names no market.
+  if (columns.some((c) => c.column_name === 'country')) values.country = 'DO';
+  // And on that market's clock: from CompanyCalendarFacts1790203730000 the zone has no default and a
+  // made-up string is refused, as any zone that is not one is.
+  if (columns.some((c) => c.column_name === 'timezone')) values.timezone = 'America/Santo_Domingo';
+  // And keeping its books in that market's language: from BooksLanguageIsOneFact1790203750000 the
+  // column is required, with no default.
+  if (columns.some((c) => c.column_name === 'books_language')) values.books_language = 'es';
+
   const names = Object.keys(values);
   await ds.query(
     `INSERT INTO "organizations" (${names.map((n) => `"${n}"`).join(', ')})
@@ -112,7 +126,7 @@ async function main() {
   await a.query(`CREATE DATABASE "${PROBE_DB}"`);
   await a.end();
 
-  const ds = new DataSource({ ...(AppDataSource.options as never), database: PROBE_DB, logging: false });
+  const ds = new DataSource({ ...(AppDataSource.options as PostgresConnectionOptions), database: PROBE_DB, logging: false });
   await ds.initialize();
 
   let applied = 0;

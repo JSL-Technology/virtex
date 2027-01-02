@@ -26,7 +26,7 @@ export function neutralMarket(code: string): NeutralMarket {
   return {
     code,
     profile: null,
-    identity: { documents: [], checksums: {}, structuralChecks: [], fiscalFields: [], supranationalRegimeCodes: {} },
+    identity: { documents: [], checksums: {}, structuralChecks: [], fiscalFields: [], buyerFiscalFields: [], supranationalRegimeCodes: {} },
     taxes: {
       model: 'NATIONAL_RATES',
       nameKey: 'localization.country_pack.tax_name.vat',
@@ -45,7 +45,7 @@ export function neutralMarket(code: string): NeutralMarket {
       // No authority stands behind these documents, so no code explains a note.
       adjustmentCodes: null, counterpartyVerdictCodes: null,
       debitNotes: true,
-      defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+      defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
       numbering: NO_FISCAL_NUMBERING,
     },
     purchases: { supplierFiscalNumber: false, purchaseClassification: false, receivedDocument: SUPPLIER_INVOICE_NUMBER, fiscalAttributes: [] },

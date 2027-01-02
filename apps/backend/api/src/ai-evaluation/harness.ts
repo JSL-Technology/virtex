@@ -4,6 +4,12 @@ import { AiGatewayService } from '../app/ai/gateway/ai-gateway.service';
 import { CopilotService } from '../app/ai/copilot/copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../app/contracts/copilot/copilot-tools.contract';
 import { fakeTenantDataSource } from '../app/shared/tenancy/testing';
+import { TenantUnitOfWork } from '../app/shared/tenancy/tenant-unit-of-work';
+import { findOneOverCompanies, testCompany } from '../app/organizations/contracts/testing/company-double';
+import type { CopilotCase } from './cases';
+
+/** The company every evaluation acts for; its market and language are the case's. */
+const EVAL_ORGANIZATION_ID = '00000000-0000-4000-8000-0000000000bb';
 
 /** The deployment's AI settings, from the environment, with the same defaults the API boots with. */
 const AI_KEYS = [
@@ -68,7 +74,7 @@ export function evalGateway(settings = evalSettings()) {
     { get: (key: string) => settings[key] } as never,
     entitlements as never,
     requests as never,
-    fakeTenantDataSource(),
+    new TenantUnitOfWork(fakeTenantDataSource()),
     policy as never,
   );
   return { gateway, receipts };
@@ -100,13 +106,18 @@ function memoryRepo() {
 /**
  * A copilot whose tools return the case's fixtures. The tools keep their production names and
  * a neutral description; a draft tool proposes and records what it was asked, and creates nothing.
+ *
+ * Its database holds the company the case is about, in the case's market and books language: the
+ * copilot writes for a company it reads, and from L-9 a company that is not there is an error, so a
+ * database with none failed every case (F-34).
  */
 export function evalCopilot(
   gateway: AiGatewayService,
-  fixtures: Record<string, unknown>,
-  draftTool: string | undefined,
+  item: Pick<CopilotCase, 'tools' | 'draftTool' | 'country' | 'language'>,
   descriptions: Record<string, string> = {},
 ) {
+  const { tools: fixtures, draftTool } = item;
+  const company = testCompany(EVAL_ORGANIZATION_ID, { country: item.country, booksLanguage: item.language });
   const registry = new CopilotToolRegistry();
   const called: string[] = [];
   const drafts: Array<{ tool: string; input: Record<string, unknown> }> = [];
@@ -153,12 +164,12 @@ export function evalCopilot(
     memoryRepo() as never,
     memoryRepo() as never,
     memoryRepo() as never,
-    fakeTenantDataSource(),
+    new TenantUnitOfWork(fakeTenantDataSource({ findOne: findOneOverCompanies(company) })),
     { get: async () => ({ maskIdentifiers: false }) } as never,
   );
   return { copilot, called, drafts };
 }
 
 export function evalUser(language: string): CopilotUser {
-  return { id: '00000000-0000-4000-8000-0000000000aa', organizationId: '00000000-0000-4000-8000-0000000000bb', permissions: [], language, branches: null };
+  return { id: '00000000-0000-4000-8000-0000000000aa', organizationId: EVAL_ORGANIZATION_ID, permissions: [], language, branches: null };
 }

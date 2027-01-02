@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { FiscalDocumentEvent } from './entities/fiscal-document-event.entity';
 import { SigningCertificate } from './entities/signing-certificate.entity';
 import { FiscalDocumentRange } from './entities/fiscal-document-range.entity';
@@ -8,12 +7,17 @@ import { Invoice } from '../invoices/entities/invoice.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { SigningKeyRotationService } from './services/signing-key-rotation.service';
-import { AwsKmsSigningDataKeys, SIGNING_DATA_KEYS } from './services/signing-data-keys';
+import { SIGNING_DATA_KEYS } from './services/signing-data-keys';
+import { AwsKmsSigningDataKeys } from './adapters/aws-kms-signing-data-keys.adapter';
 import { CertificateVaultService } from './services/certificate-vault.service';
 import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from './regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from './regimes/do/dgii-schema-validator.service';
+import { SiiSchemaValidatorService } from './regimes/cl/sii-schema-validator.service';
+import { SiiConfigService } from './regimes/cl/sii-config.service';
+import { SiiTransportService } from './regimes/cl/sii-transport.service';
+import { SiiAuthService } from './regimes/cl/sii-auth.service';
 import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
@@ -46,10 +50,12 @@ import { SunatRegimeAdapter } from './regimes/pe/sunat.adapter';
 import { SriRegimeAdapter } from './regimes/ec/sri.adapter';
 import { SiiRegimeAdapter } from './regimes/cl/sii.adapter';
 import { NfeRegimeAdapter } from './regimes/br/nfe.adapter';
+import { IssuingApplication } from './regimes/issuing-application';
 import { AfipRegimeAdapter } from './regimes/ar/afip.adapter';
 import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
 import { TransmissionConfigService } from './services/transmission-config.service';
+import { ProcessFiscalBinding } from './services/process-fiscal-binding';
 import { AuthorityConductService } from './services/authority-conduct.service';
 import { FiscalSubmissionService } from './services/fiscal-submission.service';
 import { FiscalRejectionService } from './services/fiscal-rejection.service';
@@ -59,6 +65,7 @@ import { FiscalSubmissionAttempt } from './entities/fiscal-submission-attempt.en
 import { FiscalSubmissionTransition } from './entities/fiscal-submission-transition.entity';
 import { FiscalReusableNumber } from './entities/fiscal-reusable-number.entity';
 import { FiscalSubmissionReconciler } from './services/fiscal-submission.reconciler';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 import { FiscalContingency } from './entities/fiscal-contingency.entity';
 import { FiscalContingencyService } from './services/fiscal-contingency.service';
 import { ContingencyReplacementsService } from './services/contingency-replacements.service';
@@ -96,7 +103,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
   imports: [
     // `TenantCountryResolver`: which market's regime answers for this tenant.
     SharedModule,
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       FiscalDocumentEvent,
       SigningCertificate,
       Invoice,
@@ -132,7 +139,12 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     EcfSignerService,
     EcfXmlBuilderService,
     EcfValidatorService,
+    ProcessFiscalBinding,
     DgiiSchemaValidatorService,
+    SiiSchemaValidatorService,
+    SiiConfigService,
+    SiiTransportService,
+    SiiAuthService,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,
@@ -155,6 +167,9 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeSettingsService,
     XmlSignatureService,
     RegimeTransportService,
+    // The release this process was built from, as a document names the application that issued it
+    // (the NF-e's `verProc`).
+    IssuingApplication,
     // The regimes themselves. Until they were registered here the container had never heard of
     // them: the builders were tested standalone and nothing could reach them at issuance, which is
     // exactly what H18 describes.

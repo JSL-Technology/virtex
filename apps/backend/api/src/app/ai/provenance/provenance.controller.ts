@@ -1,6 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { DataSource } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
@@ -10,6 +9,7 @@ import { UuidParamPipe } from '../../common/pipes/uuid-param.pipe';
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { aiProvenanceOf } from '../../contracts/ai/provenance.contract';
 import { InModule } from '../../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** The permission that lets a person read each kind of record — and so where it came from. */
 const READ_PERMISSION: Record<string, string> = {
@@ -31,7 +31,7 @@ const READ_PERMISSION: Record<string, string> = {
 @InModule('inteligencia')
 @Controller('ai/provenance')
 export class ProvenanceController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   @Get(':entityType/:entityId')
   @AuthenticatedOnly(
@@ -47,7 +47,7 @@ export class ProvenanceController {
     const permission = READ_PERMISSION[entityType];
     if (!permission) throw new NotFoundError('ai.provenance.unknown_record_type');
     if (!hasPermission(user.permissions ?? [], [permission])) throw new ForbiddenError('auth.you_do_not_have_permission_perform');
-    const rows = await aiProvenanceOf(this.dataSource.manager, user.organizationId, entityType, entityId);
+    const rows = await aiProvenanceOf(this.db.manager, user.organizationId, entityType, entityId);
     return rows.map((row) => ({ source: row.source, fields: row.fields, createdAt: row.createdAt, agentRunId: row.agentRunId }));
   }
 }

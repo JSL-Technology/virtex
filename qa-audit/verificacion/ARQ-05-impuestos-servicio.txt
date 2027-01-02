@@ -1,0 +1,17 @@
+ARQ-05 — TaxCalculationService (compras por el motor fiscal único)
+Fecha: 2026-12-09T12:55:41Z
+
+== Estado actual ==
+Tests:       6 passed, 6 total
+
+== Contraprueba 1: la tasa de la línea ya no se contrasta con su impuesto (tolerancia 1 en lugar de 1e-9) ==
+Tests:       1 failed, 5 passed, 6 total
+
+== Contraprueba 2: el catálogo ignora la vigencia (effective_to) ==
+Tests:       1 failed, 5 passed, 6 total
+
+== Contraprueba 3: compras sin validar tasas (comportamiento anterior: cualquier tasa permitida) ==
+Tests:       1 failed, 5 passed, 6 total
+
+== Restaurado ==
+Tests:       6 passed, 6 total

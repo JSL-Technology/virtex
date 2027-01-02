@@ -2,7 +2,7 @@
 import { ECF_CONTINGENCY_LEGEND_KEY } from '@virtex/shared/ecf';
 import type { DocumentToNumber, MarketAdjustmentCodes, MarketCounterpartyVerdictCodes, MarketDocuments, MarketFiscalDocumentType, MarketNumbering } from '../contracts';
 import { CREDIT_NOTE_ONLY, REPORT_IN_RETURN, formatByMask } from '../kit/documents';
-import { isValidDominicanTaxId } from './identity';
+import { dominicanIdentifierOf } from './identity';
 
 /**
  * Dominican Republic — DGII.
@@ -42,17 +42,14 @@ export const DOCUMENT_TYPES: readonly MarketFiscalDocumentType[] = [
 ];
 
 /**
- * A buyer the DGII recognises as a taxpayer: an RNC (9 digits) or a cédula (11 digits) that passes its
- * own check digit. Both entitle the holder to the ITBIS credit, so both warrant a crédito fiscal; a
- * number of the right length that no taxpayer holds does not.
+ * A buyer the DGII recognises as a taxpayer: named on the invoice by an RNC or a cédula, as the
+ * invoice froze the document (`invoices.customer_tax_id_type`, L-8b), that passes that document's
+ * own check digit. Both entitle the holder to the ITBIS credit, so both warrant a crédito fiscal.
+ * Which document the number is comes from the invoice, never from how many digits it has: a
+ * passport or another state's tax number is neither, whatever its digits (QA-04).
  */
 function buyerIsTaxpayer(document: DocumentToNumber): boolean {
-  // A document another state issued — a passport, a foreign tax number — is not an RNC or a cédula,
-  // whatever its digits happen to be (QA-04).
-  const issuedBy = document.buyer.documentCountry?.trim().toUpperCase();
-  if (issuedBy && issuedBy !== 'DO') return false;
-  const digits = (document.buyer.taxId ?? '').replace(/\D/g, '');
-  return (digits.length === 9 || digits.length === 11) && isValidDominicanTaxId(digits);
+  return dominicanIdentifierOf(document.buyer.taxId, document.buyer.documentCode, document.buyer.documentCountry) !== null;
 }
 
 /**
@@ -163,7 +160,7 @@ export const documents: MarketDocuments = {
     valueFloor: 'COST',
     legalBasis: 'Código Tributario (Ley 11-92), arts. 50.k, 336.2 y 340.a; Formato e-CF v1.0, campo TipoPago (3: Gratuito)',
   },
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   // «se debe colocar en palabras la denominación del tipo de e-CF» (Informe Técnico e-CF §18.2.1);
   // the names above are the DGII's own table of types (ibid., «Los tipos de e-CF son»). QA-21.
   printedTitle: 'TYPE_NAME',

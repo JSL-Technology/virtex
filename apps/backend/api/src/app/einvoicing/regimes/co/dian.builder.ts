@@ -2,12 +2,12 @@ import * as crypto from 'crypto';
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalNumber, issuedDocumentType } from '../fiscal-number';
-import { buyerRegimeDocumentCode } from '../buyer-document';
-import { TaxpayerKind, TaxpayerType, regimeDocumentCode } from '../../../markets';
+import { issuerRegimeDocumentCode, regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
+import { TaxpayerKind, buyerFiscalFieldProblems, buyerFiscalFieldsFor, type FiscalFieldSpec } from '../../../markets';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 
 /**
@@ -41,7 +41,8 @@ import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '.
 export interface DianBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota crédito/débito: the document it corrects, and the DIAN's concepto for why. */
   modifies?: ModifiedDocumentReference | null;
   /** Issued with the invoicing resolution; secret, and per taxpayer. */
@@ -50,6 +51,40 @@ export interface DianBuildInput {
   environment: '1' | '2';
   /** The authorising resolution, which the document must carry. */
   resolution: { number: string; prefix: string; from: string; to: string; validUntil: string };
+  /** What the company's RUT records, resolved from its fiscal profile by the market's rule (L-8b3e). */
+  issuer: DianPartyTaxProfile;
+}
+
+/**
+ * What a party's `cac:PartyTaxScheme` states beyond its name and document (Anexo técnico 1.9):
+ * its responsibilities (`cbc:TaxLevelCode`, FAJ26 and FAK26, table 13.2.6.1) and the tax it is
+ * responsible for (`cac:TaxScheme`, FAJ39–41 and FAK39–41, table 13.2.6.2).
+ */
+export interface DianPartyTaxProfile {
+  /** The codes its RUT records; `R-99-PN` alone when it holds none of the others. */
+  responsibilities: readonly string[];
+  /** The code of table 13.2.6.2 and the `cbc:Name` the table gives it. */
+  taxScheme: { id: string; name: string };
+}
+
+/**
+ * A party's tax profile from its answers to the market's fields (`responsabilidadesFiscales`,
+ * `tributo`), once the market's rule has accepted them: the name of the tax scheme is the one the
+ * market's own option gives its code, so the code and the name can never disagree. Null when the
+ * answers do not name them.
+ */
+export function partyTaxProfileOf(
+  fields: readonly FiscalFieldSpec[],
+  answers: Readonly<Record<string, string>>,
+): DianPartyTaxProfile | null {
+  const responsibilities = (answers['responsabilidadesFiscales'] ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
+  const id = answers['tributo']?.trim();
+  const scheme = fields.find((field) => field.key === 'tributo')?.options?.find((option) => option.code === id);
+  if (!responsibilities.length || !scheme) return null;
+  return { responsibilities, taxScheme: { id: scheme.code, name: scheme.label } };
 }
 
 export class DianBuilder {
@@ -102,7 +137,7 @@ export class DianBuilder {
       amount(0),
       amount(invoice.total),
       (input.organization.taxId ?? '').replace(/\D/g, ''),
-      (input.customer.taxId ?? '').replace(/\D/g, ''),
+      (input.buyer.identity?.taxId ?? '').replace(/\D/g, ''),
       input.technicalKey,
       input.environment,
     ];
@@ -111,7 +146,7 @@ export class DianBuilder {
   }
 
   private ubl(input: DianBuildInput, cufe: string): string {
-    const { invoice, organization, customer } = input;
+    const { invoice, organization, buyer } = input;
     const currency = invoice.currencyCode ?? 'COP';
     const amount = (value: number) => roundToCurrency(value, currency).toFixed(2);
     const type = this.documentType(invoice);
@@ -162,24 +197,32 @@ export class DianBuilder {
     root.ele('cbc:LineCountNumeric', {}, String((invoice.lineItems ?? []).length));
 
     // Both the document type (`schemeName`) and the persona jurídica/natural axis
-    // (`AdditionalAccountID`) come from the catalogue and the recorded buyer, never a constant.
-    // Hardcoding `'31'` (NIT) and `'2'` (persona natural) declared every buyer a company's
-    // identifier AND a natural person at once, and split a real digit off any number that was not a
-    // NIT (H-06/A-02). The issuer of a Colombian factura electrónica is a NIT-registered obligado,
-    // so the supplier's type is the country's company invoicing document, still read from the
-    // catalogue rather than written as `'31'`.
-    const country = organization.country ?? 'CO';
-    const supplierScheme =
-      regimeDocumentCode('dian', { countryCode: country, kind: TaxpayerKind.COMPANY }) ?? '31';
-    this.party(root.ele('cac:AccountingSupplierParty'), organization.legalName, organization.taxId, '1', supplierScheme);
+    // (`AdditionalAccountID`) are what the document froze of its buyer, never a constant and never
+    // a guess (L-8b2): the code the catalogue gives the buyer's document — a Dominican RNC is a
+    // foreign NIT (`50`), not a Colombian one with its last digit split off — and the kind the
+    // buyer stated. The issuer's type is the code of the market's fiscal identifier, the NIT an
+    // obligado registers with, and its kind the one the company states with it.
+    const { country } = organization;
+    this.party(
+      root.ele('cac:AccountingSupplierParty'),
+      organization.legalName,
+      organization.taxId,
+      this.issuerAccountType(organization),
+      issuerRegimeDocumentCode('dian', country),
+      input.issuer,
+    );
 
-    const buyerScheme = buyerRegimeDocumentCode('dian', customer, country) ?? '31';
+    const buyerDocument = regimeBuyerDocument('dian', country, buyer);
+    if (!buyerDocument) {
+      throw new BadRequestError('einvoicing.co.customer_customer_has_no_identification_document', { customer: buyer.name });
+    }
     this.party(
       root.ele('cac:AccountingCustomerParty'),
-      customer.companyName,
-      customer.taxId,
-      this.buyerAccountType(customer, buyerScheme),
-      buyerScheme,
+      buyer.name,
+      buyerDocument.taxId,
+      this.buyerAccountType(buyer),
+      buyerDocument.code,
+      this.buyerTaxProfile(buyer),
     );
 
     if (roundToCurrency(invoice.tax ?? 0, currency) > 0) {
@@ -251,6 +294,7 @@ export class DianBuilder {
     taxId: string | null | undefined,
     accountType: '1' | '2',
     documentType: string,
+    taxProfile: DianPartyTaxProfile,
   ): void {
     // `1` persona jurídica, `2` persona natural — the party's kind, not a constant.
     node.ele('cbc:AdditionalAccountID', {}, accountType);
@@ -270,20 +314,56 @@ export class DianBuilder {
       { schemeID: isNit ? this.checkDigit(taxId) : '0', schemeName: documentType },
       isNit ? raw.replace(/\D/g, '').slice(0, -1) || raw : raw,
     );
-    legal.ele('cac:TaxScheme').ele('cbc:ID', {}, '01').up().ele('cbc:Name', {}, 'IVA');
+    // The responsibilities its RUT records, separated by `;` (FAJ26, FAK26), and the tax it is
+    // responsible for (FAJ39–41, FAK39–41), as the party declared them (L-8b3e). Neither was ever
+    // written: no responsibility at all, and `01 IVA` for every party.
+    legal.ele('cbc:TaxLevelCode', {}, taxProfile.responsibilities.join(';'));
+    legal.ele('cac:TaxScheme').ele('cbc:ID', {}, taxProfile.taxScheme.id).up().ele('cbc:Name', {}, taxProfile.taxScheme.name);
   }
 
   /**
-   * `1` persona jurídica, `2` persona natural — from the buyer's recorded taxpayer kind.
-   *
-   * When the kind was never recorded (a legacy customer), it is inferred from the resolved document:
-   * a NIT is a company's identifier, a cédula or passport a natural person's. That inference is only
-   * the last resort; the recorded kind wins.
+   * The buyer's responsibilities and tax scheme, as it answered the market's buyer fields and the
+   * document froze them, checked by the rule the numbering applied: a buyer that has not answered,
+   * or answered what the market refuses, is refused here naming the field.
    */
-  private buyerAccountType(customer: Customer, documentType: string): '1' | '2' {
-    if (customer.taxpayerType === TaxpayerType.INDIVIDUAL) return '2';
-    if (customer.taxpayerType) return '1';
-    return documentType === '31' ? '1' : '2';
+  private buyerTaxProfile(buyer: DocumentBuyer): DianPartyTaxProfile {
+    const standing = { kind: buyer.kind, taxId: buyer.identity?.taxId };
+    const [problem] = buyerFiscalFieldProblems('CO', standing, buyer.fiscalProfile);
+    const profile = problem ? null : partyTaxProfileOf(buyerFiscalFieldsFor('CO', buyer.kind), buyer.fiscalProfile);
+    if (!profile) {
+      throw new BadRequestError(problem && problem.reason !== 'required' ? 'invoices.buyer_fiscal_field_invalid' : 'invoices.buyer_fiscal_field_missing', {
+        field: problem?.label ?? buyerFiscalFieldsFor('CO').map((field) => field.label).join(', '),
+        authority: 'DIAN',
+      });
+    }
+    return profile;
+  }
+
+  /**
+   * `1` persona jurídica, `2` persona natural — the kind the document froze of its buyer.
+   *
+   * It used to be inferred: any classification but `INDIVIDUAL` was a company, a withholding agent
+   * included, and a buyer with none was a company when the document was a NIT. Colombia issues
+   * NITs to natural persons, and designates natural persons withholding agents. A buyer named by a
+   * number always states its kind (`CK_invoices_customer_taxpayer_kind`, L-8b2).
+   */
+  private buyerAccountType(buyer: DocumentBuyer): '1' | '2' {
+    if (buyer.kind === TaxpayerKind.COMPANY) return '1';
+    if (buyer.kind === TaxpayerKind.INDIVIDUAL) return '2';
+    throw new BadRequestError('einvoicing.buyer_kind_unknown', { buyer: buyer.name });
+  }
+
+  /**
+   * `1` persona jurídica, `2` persona natural — the kind the issuing company states with its NIT.
+   *
+   * It was `1` for every issuer: a natural person registered as an obligado signed as a juridical
+   * one. A company with an identifier always states its kind (`CK_organizations_taxpayer_kind`,
+   * L-8b3a); one without an identifier cannot reach this builder.
+   */
+  private issuerAccountType(organization: Organization): '1' | '2' {
+    if (organization.taxpayerKind === TaxpayerKind.COMPANY) return '1';
+    if (organization.taxpayerKind === TaxpayerKind.INDIVIDUAL) return '2';
+    throw new BadRequestError('einvoicing.issuer_kind_unknown', { issuer: organization.legalName });
   }
 
   /** The NIT's verification digit, which Colombia writes as its own attribute. */
@@ -294,9 +374,9 @@ export class DianBuilder {
 
   private assertIssuable(input: DianBuildInput): void {
     if (!input.organization.taxId?.trim()) throw new BadRequestError('einvoicing.co.organization_has_no_nit_electronic_invoice');
-    if (!input.customer.taxId?.trim()) {
+    if (!input.buyer.identity) {
       throw new BadRequestError('einvoicing.co.customer_customer_has_no_identification_document', {
-        customer: input.customer.companyName,
+        customer: input.buyer.name,
       });
     }
     if (!input.technicalKey?.trim()) throw new BadRequestError('einvoicing.co.invoicing_resolution_technical_key_missing_cufe');

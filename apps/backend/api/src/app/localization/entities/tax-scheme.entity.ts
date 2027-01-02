@@ -42,7 +42,7 @@ export class TaxScheme {
    * table existed and nothing ever read or wrote it, and the only service that referenced it loaded
    * EVERY tenant's tax rules with `find({ where: {} })` and applied them without filtering. That
    * engine is gone; tax classification lives on the catalogue and the arithmetic in
-   * `invoices/sales-tax.engine.ts`, both tenant-scoped by construction.
+   * `taxes/contracts/tax-engine.ts`, both tenant-scoped by construction.
    */
   @Column({ type: 'jsonb' })
   configurations: TaxSchemeConfiguration[];

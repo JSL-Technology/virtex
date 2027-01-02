@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import {
@@ -13,6 +12,8 @@ import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { JournalEntry, JournalEntryStatus } from '../../journal-entries/entities/journal-entry.entity';
 import { AccountingPeriod, PeriodStatus } from '../entities/accounting-period.entity';
 import { periodCloseDueSql } from '../../shared/database/period-close-due';
+import { organizationCalendar } from '../../organizations/contracts/fiscal-today.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que tiene bloqueado Contabilidad.
@@ -27,9 +28,9 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
   readonly moduleId = 'contabilidad';
 
   constructor(
-    @InjectRepository(JournalEntry)
+    @InjectTenantRepository(JournalEntry)
     private readonly entries: Repository<JournalEntry>,
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periods: Repository<AccountingPeriod>,
     private readonly registry: ModuleInboxRegistry,
   ) {
@@ -49,13 +50,15 @@ export class AccountingInboxProvider extends ModuleInboxPort implements OnModule
     });
 
     // Un periodo vencido y abierto: su fecha de fin ya pasó y nadie lo cerró — y es de la empresa:
-    // terminó después de que empezara a llevar sus libros aquí, o tiene asientos (QA U24).
+    // terminó después de que empezara a llevar sus libros aquí, o tiene asientos (QA U24). «Ya pasó»
+    // es en el calendario de la empresa, no en el del servidor (L-9c).
+    const calendar = await organizationCalendar(this.periods.manager, organizationId);
     const [overdue, overdueCount] = await this.periods
       .createQueryBuilder('p')
       .where('p.organizationId = :organizationId', { organizationId })
       .andWhere('p.status = :open', { open: PeriodStatus.OPEN })
-      .andWhere('p.endDate < CURRENT_DATE')
-      .andWhere(periodCloseDueSql('p', ':organizationId'))
+      .andWhere('p.endDate < :today', { today: calendar.today })
+      .andWhere(periodCloseDueSql('p', ':organizationId', ':booksOpenedOn'), { booksOpenedOn: calendar.booksOpenedOn })
       .orderBy('p.endDate', 'ASC')
       .take(INBOX_ITEM_LIMIT)
       .getManyAndCount();

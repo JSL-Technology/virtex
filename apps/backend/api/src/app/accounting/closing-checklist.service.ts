@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { AccountingPeriod } from './entities/accounting-period.entity';
 import {
   ApprovalRequest,
@@ -13,6 +12,7 @@ import { ClosingBlocker } from '../contracts/closing-blockers/closing-blocker.co
 import { CurrencyRevaluationService } from './services/currency-revaluation.service';
 import { InflationAdjustmentService } from './inflation-adjustment.service';
 import { toIsoMonth } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Una línea del checklist, tal como la ve el cliente.
@@ -27,7 +27,7 @@ export class ClosingChecklistService {
   private readonly logger = new Logger(ClosingChecklistService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly journalQuery: JournalQueryService,
     private readonly closingBlockers: ClosingBlockerRegistry,
     private readonly revaluation: CurrencyRevaluationService,
@@ -42,7 +42,7 @@ export class ClosingChecklistService {
       `Generando checklist de cierre para el período ${periodId} en la organización ${organizationId}`,
     );
 
-    const period = await this.dataSource
+    const period = await this.db
       .getRepository(AccountingPeriod)
       .findOneBy({ id: periodId, organizationId });
     if (!period) {
@@ -168,7 +168,7 @@ export class ClosingChecklistService {
       });
     }
 
-    const pendingApprovalsCount = await this.dataSource
+    const pendingApprovalsCount = await this.db
       .getRepository(ApprovalRequest)
       .count({
         where: {

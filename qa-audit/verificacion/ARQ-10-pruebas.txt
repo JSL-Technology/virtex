@@ -1,0 +1,44 @@
+# ARQ-10 · Pruebas y contrapruebas — 2026-12-09
+
+## Alias en el comparador único (apps/backend/api/src/app/security/guards/permission-aliases.spec.ts)
+6/6 en verde. Contraprueba: sin withAliases() en hasPermission → "1 failed, 5 passed"
+(la sesión con procurement:manage pierde lo que tenía).
+
+## Migración de roles (apps/backend/api/src/app/database/split-procurement-manage.migration.spec.ts, BD real)
+3/3 en verde: up sustituye en su sitio, conserva el resto y el orden, colapsa duplicados, es
+idempotente; down colapsa solo los seis y nunca ensancha. La lista de la migración es la del alias.
+Contraprueba: sin la cláusula HAVING de down →
+    Expected: "procurement:view"
+    Received: "procurement:view,procurement:manage"
+(un rol con solo recepción se ensancharía a comprador completo al volver atrás).
+
+## Catálogo de la pantalla de roles (roles/permission-catalogue.spec.ts)
+Antes de añadir traducciones fallaba con las seis claves que faltaban:
+    permissions.groups.{requisitions,purchase_orders,goods_receipts,rfqs,purchase_agreements,landed_costs}
+Después: 18 passed.
+
+## Cliente: el compilador rechaza permisos que no existen
+Al tipar los campos con RequiredPermission, tsc listó los usos de la palabra retirada:
+    compras.manifest.ts(160,7): error TS2820: Type '"procurement:manage"' is not assignable to type 'RouteRequirement'.
+    (y 222, 250; orders.page.ts, receipts.page.ts, requisitions.page.ts, suppliers.page.ts)
+312 literales en 57 archivos pasan a ser constantes del vocabulario; tsc app y spec: 0 errores.
+
+## Cliente: plantillas (core/modules/permission-vocabulary.spec.ts)
+3/3 en verde. Contrapruebas:
+    'rfqs:manage' → 'rfq:manage' en rfqs.page.html  → "features/purchasing/rfqs/rfqs.page.html: rfq:manage"
+    constante → literal en suppliers.page.ts          → "features/contacts/suppliers/suppliers.page.ts: 'purchase_orders:manage'"
+
+## Cliente: enlaces de lista sujetos al manifiesto (core/modules/list-actions-gated.spec.ts)
+Hallado en la verificación: 13 páginas no importaban CanOpenDirective; 5 enlaces sin ningún control
+y 14 que repetían a mano el permiso del manifiesto. 2/2 en verde.
+Contraprueba: quitar CanOpenDirective de stock.page.ts → "features/inventory/stock/stock.page.html".
+
+## Suites completas
+API (BD virtex_test): Test Suites 409 passed; Tests 5250 passed, 10 skipped, 0 failed
+Cliente: 276 suites; 1723 tests en verde (1722 + el de pagos tras completar su doble de AuthService)
+Tipos compartidos: 79 passed · POS: 42 passed
+
+## Puertas
+verify:boot ✓ · check:schema-drift ✓ · module-boundaries ✓ (8/8 tests del verificador) ·
+migration-identities ✓ (239) · verify:architecture-docs ✓ (51 documentos, 32 ADR) · i18n:verify ✓ ·
+verify:country-neutrality ✓ · eslint libs y archivos tocados: 0 errores

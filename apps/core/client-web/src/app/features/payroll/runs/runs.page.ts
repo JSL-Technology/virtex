@@ -1,3 +1,4 @@
+import { PERMISSIONS, previousIsoMonth } from '@virtex/shared/types';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
 import { ListMenuConfig, VX_CONTEXT_MENU } from '../../../shared/components/context-menu';
@@ -8,7 +9,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Ban, Banknote, Calculator, CheckCircle, LucideAngularModule, Plus, RotateCw } from 'lucide-angular';
 import { catchError, of } from 'rxjs';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { NotificationService } from '../../../core/services/notification';
 import {
   PayrollRun,
@@ -69,15 +70,15 @@ export class PayrollRunsPage {
         {
           id: 'document',
           items: [
-            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
-            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: 'payroll:approve', visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
-            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: 'payroll:pay', visible: () => run.status === 'APPROVED', run: () => ask('pay') },
+            { id: 'calculate', label: 'payroll.runs.calculate', icon: Calculator, permission: PERMISSIONS.PAYROLL_PROCESS, visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('calculate') },
+            { id: 'approve', label: 'payroll.runs.approve', icon: CheckCircle, permission: PERMISSIONS.PAYROLL_APPROVE, visible: () => run.status === 'CALCULATED', run: () => ask('approve') },
+            { id: 'pay', label: 'payroll.runs.pay', icon: Banknote, permission: PERMISSIONS.PAYROLL_PAY, visible: () => run.status === 'APPROVED', run: () => ask('pay') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: 'payroll:process', visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
+            { id: 'cancel', label: 'payroll.runs.cancel', icon: Ban, danger: true, permission: PERMISSIONS.PAYROLL_PROCESS, visible: () => ['DRAFT', 'CALCULATED'].includes(run.status), run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.reload() }] },
@@ -165,8 +166,8 @@ export class PayrollRunsPage {
   }
 }
 
+/** The month that just ended on the company's calendar, not the browser's (F-45). */
 function previousMonth(): { year: number; month: number } {
-  const now = new Date();
-  now.setMonth(now.getMonth() - 1);
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const month = previousIsoMonth(tenantToday());
+  return { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) };
 }

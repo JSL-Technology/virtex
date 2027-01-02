@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalContingency } from '../entities/fiscal-contingency.entity';
 import { UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
@@ -27,7 +27,10 @@ import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarke
 import type { MarketContingencyPolicy } from '../../markets/contracts/documents';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { companyCountryOf } from '../../organizations/contracts/company.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents in a page of the list, and in a batch replaced, where the caller asks for no number. */
@@ -104,12 +107,13 @@ export class ContingencyReplacementsService {
   private readonly logger = new Logger(ContingencyReplacementsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly ranges: FiscalRangeService,
     private readonly submissions: FiscalSubmissionService,
     private readonly registry: FiscalRegimeRegistry,
     private readonly rejections: FiscalRejectionService,
     private readonly signing: SigningReadinessService,
+    private readonly purchases: SelfIssuedPurchaseRegistry,
   ) {}
 
   /** The pre-printed documents of the company's contingencies, a page at a time, oldest first. */
@@ -117,8 +121,8 @@ export class ContingencyReplacementsService {
     organizationId: string,
     query: { contingencyId?: string; state?: ReplacementState; limit?: number; offset?: number } = {},
   ): Promise<ContingencyDocumentPage> {
-    const manager = this.dataSource.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const manager = this.db.manager;
+    const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
     if (!country || !policy) return { items: [], counts: { ...NO_PAPER_DOCUMENTS } };
     const rows = await readPaperDocuments(manager, organizationId, country, policy, {
@@ -144,7 +148,7 @@ export class ContingencyReplacementsService {
   async replace(organizationId: string, ref: PaperDocumentRef): Promise<VisibleSubmission> {
     const document = paperDocumentOf(ref);
     if (!document) throw new BadRequestError('einvoicing.replacement_names_one_document');
-    await this.assertReady(this.dataSource.manager, organizationId);
+    await this.assertReady(this.db.manager, organizationId);
     const issued = await this.issue(organizationId, document);
     try {
       const transmitted = await this.submissions.processSubmission(issued.submissionId, organizationId);
@@ -154,7 +158,7 @@ export class ContingencyReplacementsService {
       this.logger.warn(`Replacement ${issued.submissionId} will be retried: ${(error as Error).message}`);
     }
     return visibleSubmission(
-      await this.dataSource.getRepository(FiscalSubmission).findOneOrFail({ where: { id: issued.submissionId, organizationId } }),
+      await this.db.getRepository(FiscalSubmission).findOneOrFail({ where: { id: issued.submissionId, organizationId } }),
     );
   }
 
@@ -165,8 +169,8 @@ export class ContingencyReplacementsService {
    * and does not stop the others.
    */
   async replaceBatch(organizationId: string, contingencyId: string, options: { limit?: number; after?: string | null } = {}): Promise<ReplacementBatch> {
-    const manager = this.dataSource.manager;
-    const country = await this.countryOf(manager, organizationId);
+    const manager = this.db.manager;
+    const country = await companyCountryOf(manager, organizationId);
     const policy = this.requirePolicy(country);
     const contingency = await manager.findOne(FiscalContingency, { where: { id: contingencyId, organizationId } });
     if (!contingency) throw new NotFoundError('einvoicing.contingency_not_found');
@@ -202,7 +206,7 @@ export class ContingencyReplacementsService {
    * paper document is not touched.
    */
   async reissue(organizationId: string, submissionId: string, reason: string, actorUserId: string | null): Promise<VisibleSubmission> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const found = await manager.findOne(FiscalSubmission, { where: { id: submissionId, organizationId } });
       const ref = found?.replacesFiscalNumber ? documentRefOf(found) : null;
       if (!ref) throw new NotFoundError('einvoicing.replacement_not_found');
@@ -213,27 +217,39 @@ export class ContingencyReplacementsService {
         actorUserId,
         reason,
       });
+      await this.restated(manager, organizationId, 'vendorBillId' in ref ? ref.vendorBillId : null);
       await this.submissions.assertSubmissionIssuable(manager, organizationId, submissionId);
     });
     const sent = await this.submissions.processSubmission(submissionId, organizationId).catch((error: Error) => {
       this.logger.warn(`Replacement ${submissionId} will be retried: ${error.message}`);
       return null;
     });
-    return visibleSubmission(sent ?? (await this.dataSource.getRepository(FiscalSubmission).findOneOrFail({ where: { id: submissionId, organizationId } })));
+    return visibleSubmission(sent ?? (await this.db.getRepository(FiscalSubmission).findOneOrFail({ where: { id: submissionId, organizationId } })));
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
+
+  /**
+   * A purchase's replacement is built from its supplier as corrected on their record, the way the
+   * purchase's own document is sent again after a rejection: Purchasing takes the supplier again
+   * (`SelfIssuedPurchaseSource.restateCounterparty`). A sale's replacement is corrected on the sale
+   * (`InvoiceRejectionService`), so nothing is taken again here.
+   */
+  private async restated(manager: EntityManager, organizationId: string, vendorBillId: string | null | undefined): Promise<void> {
+    if (!vendorBillId) return;
+    await this.purchases.requireSource(VENDOR_BILL_PURCHASES).restateCounterparty(manager, organizationId, vendorBillId);
+  }
 
   /** Number, record and check the replacement of one document, in a transaction of its own. */
   private async issue(
     organizationId: string,
     document: { kind: PaperDocumentKind; id: string },
   ): Promise<{ submissionId: string; fiscalNumber: string }> {
-    return this.dataSource.transaction(async (manager) => {
-      const country = await this.countryOf(manager, organizationId);
+    return this.db.transaction(async (manager) => {
+      const country = await companyCountryOf(manager, organizationId);
       const policy = this.requirePolicy(country);
       const adapter = this.registry.forCountry(country);
-      if (!country || !adapter) throw new BadRequestError('einvoicing.contingency_not_in_market', { country: country ?? '—' });
+      if (!adapter) throw new BadRequestError('einvoicing.contingency_not_in_market', { country });
 
       const recorded = await this.lockDocument(manager, organizationId, document);
       if (!recorded) throw new NotFoundError('einvoicing.replacement_document_not_found');
@@ -289,6 +305,7 @@ export class ContingencyReplacementsService {
         if ((error as { code?: string }).code === '23505') throw alreadyReplaced(paper.fiscal_number, null);
         throw error;
       }
+      await this.restated(manager, organizationId, document.kind === 'PURCHASE' ? document.id : null);
       await this.submissions.assertSubmissionIssuable(manager, organizationId, submissionId);
       this.logger.log(`Organization ${organizationId}: ${paper.fiscal_number} replaced by ${fiscalNumber}`);
       return { submissionId, fiscalNumber };
@@ -313,7 +330,7 @@ export class ContingencyReplacementsService {
 
   /** The same two conditions as any e-CF: one that cannot be signed or sent spends no number. */
   private async assertReady(manager: EntityManager, organizationId: string): Promise<void> {
-    const country = await this.countryOf(manager, organizationId);
+    const country = await companyCountryOf(manager, organizationId);
     this.requirePolicy(country);
     await this.signing.assertReadyToSign(organizationId, manager);
     if (!(await this.submissions.canTransmit(organizationId, country as string, manager))) {
@@ -327,7 +344,7 @@ export class ContingencyReplacementsService {
    */
   private transmitLater(organizationId: string, submissionIds: readonly string[]): void {
     if (submissionIds.length === 0) return;
-    runAsTenantJob(this.dataSource, organizationId, async () => {
+    this.db.run(organizationId, async () => {
       for (const id of submissionIds) await this.submissions.processSubmission(id, organizationId);
     }).catch((error: Error) => this.logger.warn(`Replacements of ${organizationId} go on with the reconciler: ${error.message}`));
   }
@@ -388,15 +405,10 @@ export class ContingencyReplacementsService {
     };
   }
 
-  private requirePolicy(country: string | null): MarketContingencyPolicy {
+  private requirePolicy(country: string): MarketContingencyPolicy {
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!policy) throw new BadRequestError('einvoicing.contingency_not_in_market', { country: country ?? '—' });
+    if (!policy) throw new BadRequestError('einvoicing.contingency_not_in_market', { country });
     return policy;
-  }
-
-  private async countryOf(manager: EntityManager, organizationId: string): Promise<string | null> {
-    const [organization] = await manager.query('SELECT country FROM organizations WHERE id = $1', [organizationId]);
-    return (organization?.country ?? '').toUpperCase() || null;
   }
 }
 

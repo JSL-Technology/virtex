@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -10,8 +9,14 @@ import {
   UpsertFiscalRegimeSettingsDto,
 } from '../dto/fiscal-regime-settings.dto';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
-import { knownMarket, marketEnvironmentLimitations, marketEnvironments } from '../../markets';
+import {
+  FISCAL_SETTINGS_FIELDS,
+  knownMarket,
+  marketEnvironmentLimitations,
+  marketEnvironments,
+} from '../../markets';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A range as it is safe to show: everything except the secret. */
 export interface FiscalRangeView {
@@ -48,14 +53,14 @@ export interface FiscalRangeView {
 @Injectable()
 export class FiscalRegimeSettingsService {
   constructor(
-    @InjectRepository(FiscalRegimeSettings)
+    @InjectTenantRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
-    @InjectRepository(FiscalDocumentRange)
+    @InjectTenantRepository(FiscalDocumentRange)
     private readonly ranges: Repository<FiscalDocumentRange>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizations: Repository<Organization>,
     private readonly rangeService: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** The tenant's market, uppercased: the key of its regime and of its settings row. */
@@ -90,7 +95,46 @@ export class FiscalRegimeSettingsService {
     }
     const row = existing ?? this.settings.create({ organizationId, countryCode });
     Object.assign(row, rest);
+    this.assertDeclaredByMarket(countryCode, row);
+    await this.assertIssuerResolution(organizationId, row);
     return this.settings.save(row);
+  }
+
+  /**
+   * A setting holds a value only where the company's market declares it (F-62): among its settings
+   * fields (`markets/<cc>/einvoicing.ts`, `settingsFields`), or, for the receptor's authentication,
+   * as a service its authority defines (`inboundAuthentication`). This service knows no country
+   * (F-52). The row as it would be stored is what is judged, so a value left from before is named as
+   * well as one sent now. The database holds the same (`CHK_fiscal_regime_settings_market_fields`);
+   * it is refused here first, by name.
+   */
+  private assertDeclaredByMarket(countryCode: string, row: FiscalRegimeSettings): void {
+    const einvoicing = knownMarket(countryCode)?.einvoicing;
+    const declared: readonly string[] = einvoicing?.settingsFields ?? [];
+    const undeclared = FISCAL_SETTINGS_FIELDS.find(
+      (field) => row[field] !== null && row[field] !== undefined && !declared.includes(field),
+    );
+    if (undeclared) {
+      throw new BadRequestError('einvoicing.setting_not_in_market', { field: undeclared, country: countryCode });
+    }
+    if (row.inboundAuthentication && einvoicing?.inboundAuthentication !== true) {
+      throw new BadRequestError('einvoicing.setting_not_in_market', { field: 'inboundAuthentication', country: countryCode });
+    }
+  }
+
+  /**
+   * The resolution by which the authority authorised the company to issue (F-48) is one fact: its
+   * number and its date, or neither, given on a day that has come in the company's own calendar.
+   * The database holds the pairing (`CHK_fiscal_regime_settings_issuer_resolution`); it is refused
+   * here first, by name. Which market takes one is `assertDeclaredByMarket`'s.
+   */
+  private async assertIssuerResolution(organizationId: string, row: FiscalRegimeSettings): Promise<void> {
+    const number = row.issuerResolutionNumber ?? null;
+    const date = row.issuerResolutionDate ?? null;
+    if (number === null && date === null) return;
+    if (number === null || date === null) throw new BadRequestError('einvoicing.issuer_resolution_incomplete');
+    const today = await organizationToday(this.db.manager, organizationId);
+    if (date > today) throw new BadRequestError('einvoicing.issuer_resolution_in_future', { date, today });
   }
 
   /** The environments the company's market offers, from the safest (audit 2026-12-13, F-01). */
@@ -153,7 +197,7 @@ export class FiscalRegimeSettingsService {
         where: { organizationId, countryCode },
         order: { isActive: 'DESC', documentType: 'ASC', series: 'ASC', startsAt: 'ASC' },
       }),
-      organizationToday(this.dataSource.manager, organizationId),
+      organizationToday(this.db.manager, organizationId),
     ]);
     return rows.map((range) => this.viewOf(range, today));
   }
@@ -161,7 +205,7 @@ export class FiscalRegimeSettingsService {
   /** Register a range the authority granted, superseding any active one for the same series. */
   async registerRange(organizationId: string, dto: RegisterFiscalRangeDto): Promise<FiscalRangeView> {
     const countryCode = await this.countryOf(organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const today = await organizationToday(manager, organizationId);
       const range = await this.rangeService.register(manager, {
         organizationId,
@@ -173,7 +217,6 @@ export class FiscalRegimeSettingsService {
         validUntil: dto.validUntil ?? null,
         authorizationCode: dto.authorizationCode ?? null,
         secret: dto.secret ?? null,
-        secretKind: dto.secretKind ?? null,
         today,
       });
       return this.viewOf(range, today);
@@ -189,7 +232,7 @@ export class FiscalRegimeSettingsService {
    */
   async setRangeActive(organizationId: string, rangeId: string, isActive: boolean): Promise<FiscalRangeView> {
     const countryCode = await this.countryOf(organizationId);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const today = await organizationToday(manager, organizationId);
       const range = await this.rangeService.setActive(manager, { organizationId, countryCode, rangeId, isActive, today });
       return this.viewOf(range, today);

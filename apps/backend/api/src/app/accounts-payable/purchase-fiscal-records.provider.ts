@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, Not, Repository } from 'typeorm';
 import {
   PurchaseFiscalDocument,
@@ -13,6 +12,7 @@ import { vendorBillName } from './vendor-bill-name';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorDebitNote, VendorDebitNoteStatus } from './entities/vendor-debit-note.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The states of a document of the company's own under which the authority holds nothing valid. */
 const NEVER_FILED: ReadonlySet<string> = new Set(['REJECTED', 'WITHDRAWN']);
@@ -28,9 +28,9 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   readonly sourceName = 'accounts-payable';
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly bills: Repository<VendorBill>,
-    @InjectRepository(VendorDebitNote)
+    @InjectTenantRepository(VendorDebitNote)
     private readonly debitNotes: Repository<VendorDebitNote>,
     private readonly registry: PurchaseFiscalRecordsRegistry,
     private readonly selfIssued: SelfIssuedBillsService,
@@ -42,8 +42,9 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
 
   async fiscalDocuments(query: PurchaseFiscalQuery): Promise<PurchaseFiscalDocument[]> {
     const [bills, notes, paymentCodes] = await Promise.all([
+      // The supplier is the bill's own (L-8c): the supplier record is not read.
       this.bills.find({
-        relations: ['vendor'],
+        loadEagerRelations: false,
         where: {
           organizationId: query.organizationId,
           date: Between(query.from, query.to),
@@ -54,7 +55,8 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
       }),
       // A voided note is left out the way a voided bill is: the reversal took its effect back.
       this.debitNotes.find({
-        relations: ['vendorBill', 'vendorBill.vendor'],
+        relations: ['vendorBill'],
+        loadEagerRelations: false,
         where: {
           organizationId: query.organizationId,
           date: Between(query.from, query.to),
@@ -72,7 +74,6 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
     // first remission carried the bill without it (see `purchases606`).
     const paidLater = await this.bills
       .createQueryBuilder('bill')
-      .leftJoinAndSelect('bill.vendor', 'vendor')
       .where('bill.organizationId = :organizationId', { organizationId: query.organizationId })
       .andWhere('bill.date < :fromDate', { fromDate: query.from })
       .andWhere('bill.paidAt BETWEEN :fromDate AND :toDate', { fromDate: query.from, toDate: query.to })
@@ -95,11 +96,12 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   async foreignPurchases(query: PurchaseFiscalQuery, homeCountry: string): Promise<PurchaseFiscalDocument[]> {
     const bills = await this.bills
       .createQueryBuilder('bill')
-      .innerJoinAndSelect('bill.vendor', 'vendor')
       .where('bill.organizationId = :organizationId', { organizationId: query.organizationId })
       .andWhere('bill.date BETWEEN :fromDate AND :toDate', { fromDate: query.from, toDate: query.to })
       .andWhere('bill.status NOT IN (:...excluded)', { excluded: NOT_ISSUED })
-      .andWhere('UPPER(COALESCE(vendor.country, :home)) <> :home', { home: homeCountry.toUpperCase() })
+      // Where the supplier was established when the bill was recorded, in the form the column holds
+      // (`CK_vendor_bills_supplier_country`). A supplier that never said is not abroad.
+      .andWhere('bill.supplierCountry IS NOT NULL AND bill.supplierCountry <> :home', { home: homeCountry.toUpperCase() })
       .orderBy('bill.date', 'ASC')
       .addOrderBy('bill.id', 'ASC')
       .getMany();
@@ -131,13 +133,35 @@ export class PurchaseFiscalRecordsProvider implements PurchaseFiscalRecordsSourc
   }
 }
 
+/** The supplier a purchase record names: the one its bill froze (L-8c). */
+function supplierOf(
+  bill: VendorBill,
+): Pick<PurchaseFiscalDocument, 'supplierName' | 'supplierTaxId' | 'supplierTaxIdType' | 'supplierTaxIdCountry' | 'supplierCountry'> {
+  return {
+    supplierName: bill.supplierName,
+    supplierTaxId: bill.supplierTaxId,
+    supplierTaxIdType: bill.supplierTaxIdType,
+    supplierTaxIdCountry: bill.supplierTaxIdCountry,
+    supplierCountry: bill.supplierCountry,
+  };
+}
+
+/** A credit note whose bill is not loaded names nobody, and the return refuses it by its fields. */
+const NO_SUPPLIER = {
+  supplierName: null,
+  supplierTaxId: null,
+  supplierTaxIdType: null,
+  supplierTaxIdCountry: null,
+  supplierCountry: null,
+} as const;
+
 function fromBill(bill: VendorBill, paymentCodes: ReadonlyMap<string, string>, invalid: ReadonlySet<string>): PurchaseFiscalDocument {
   return {
     kind: 'bill',
     reference: vendorBillName(bill),
-    supplierName: bill.vendor?.name ?? null,
-    supplierTaxId: bill.vendor?.taxId ?? null,
-    supplierCountry: bill.vendor?.country ?? null,
+    // Who the bill was with, as it froze them (L-8c): a supplier corrected later does not rewrite a
+    // month already filed.
+    ...supplierOf(bill),
     fiscalNumber: bill.supplierFiscalNumber ?? null,
     withoutValidDocument: invalid.has(bill.id),
     supplierDocumentNumber: bill.supplierInvoiceNumber?.trim() || null,
@@ -174,9 +198,8 @@ function fromCreditNote(note: VendorDebitNote): PurchaseFiscalDocument {
   return {
     kind: 'credit_note',
     reference: note.number,
-    supplierName: bill?.vendor?.name ?? null,
-    supplierTaxId: bill?.vendor?.taxId ?? null,
-    supplierCountry: bill?.vendor?.country ?? null,
+    // The supplier of the bill it corrects, as that bill froze them.
+    ...(bill ? supplierOf(bill) : NO_SUPPLIER),
     fiscalNumber: note.supplierFiscalNumber,
     withoutValidDocument: false,
     supplierDocumentNumber: null,

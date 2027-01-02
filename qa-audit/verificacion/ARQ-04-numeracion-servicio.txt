@@ -1,0 +1,27 @@
+NumberSeriesService — suite y contrapruebas (cada mutación se revierte al terminar)
+
+== Suite real
+Tests:       15 passed, 15 total
+
+== Contraprueba 1: leer y luego escribir (no atómico)
+Tests:       1 failed, 14 passed, 15 total
+
+== Contraprueba 2: sin la regla de no retroceder
+Tests:       1 failed, 14 passed, 15 total
+
+== Contraprueba 3: formato que solo exige {number} (olvida {year} en series anuales)
+1
+Tests:       1 failed, 14 passed, 15 total
+
+== Restaurado
+Tests:       15 passed, 15 total
+servicio idéntico al original
+
+== Prueba que cae en cada contraprueba
+1:
+  ● NumberSeriesService › no holes, no repeats › hands out every number exactly once to documents issued at the same time
+2:
+  ● NumberSeriesService › configured in Settings › refuses to move the next number back: those numbers may already be on documents
+3:
+  ● NumberSeriesService › configured in Settings › refuses a yearly format without the year, which would repeat last year’s numbers
+servicio restaurado

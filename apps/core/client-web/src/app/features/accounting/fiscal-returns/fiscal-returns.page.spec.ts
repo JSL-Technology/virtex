@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { TranslateModule, setTenantTimeZone, tenantToday } from '@virtex/shared/ui-i18n';
 import { of } from 'rxjs';
 import { FiscalReturnsPage } from './fiscal-returns.page';
 import { FiscalReturnFiling, FiscalReturnsService, ReturnFiling } from '../data/fiscal-returns.service';
@@ -120,6 +120,8 @@ describe('FiscalReturnsPage', () => {
       clearSubmission: jest.fn(),
     };
     dialog = { prompt: jest.fn(), confirm: jest.fn() };
+    // The company's zone, as the locale store sets it once the tenant is known.
+    setTenantTimeZone('America/Santo_Domingo');
     TestBed.configureTestingModule({
       imports: [FiscalReturnsPage],
       providers: [
@@ -152,7 +154,7 @@ describe('FiscalReturnsPage', () => {
   it('shows what the market declares it files, in its own order, and loads the year', () => {
     const { page } = create('DO');
     expect(page.kinds().map((filing) => filing.code)).toEqual(['606', '607', '608', '609']);
-    expect(service.filings).toHaveBeenCalledWith(new Date().getFullYear());
+    expect(service.filings).toHaveBeenCalledWith(Number(tenantToday().slice(0, 4)));
   });
 
   it('puts the monthly documents in the calendar and the on-request one in its own panel', () => {
@@ -172,7 +174,7 @@ describe('FiscalReturnsPage', () => {
 
     page.setRequestMonth('623', 3);
     page.downloadOnRequest('623');
-    expect(service.download).toHaveBeenCalledWith('623', new Date().getFullYear(), 3, {});
+    expect(service.download).toHaveBeenCalledWith('623', Number(tenantToday().slice(0, 4)), 3, {});
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('fiscal_returns.closing_month');
   });
@@ -250,6 +252,30 @@ describe('FiscalReturnsPage', () => {
     const { page } = create('MX');
     page.setYear(2025);
     expect(page.state('balanza', 1)).toBe('missing');
+  });
+
+  /**
+   * F-45. The calendar read the browser's year and month: at 22:00 in Santo Domingo on 31 December,
+   * a reader in UTC saw January of the next year, with nothing in it, and last December not yet due.
+   */
+  it("opens on the company's year and month, not the browser's", () => {
+    // Only the clock is frozen: 02:00 UTC on 1 January 2027 is 22:00 on 31 December in Santo Domingo.
+    jest.useFakeTimers({
+      now: Date.parse('2027-01-01T02:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'],
+    });
+    try {
+      const { page } = create('DO');
+      expect(page.year()).toBe(2026);
+      expect(service.filings).toHaveBeenCalledWith(2026);
+      expect(page.months()).toHaveLength(12);
+      expect(page.requestMonth('IT-1')).toBe(12);
+      // December is due on 15 January: not yet, on the company's calendar.
+      expect(page.state('606', 12)).toBe('missing');
+      expect(page.state('606', 11)).toBe('overdue');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('dates the DGII deadline on the 15th of the following month', () => {

@@ -9,7 +9,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { Idempotent } from '../shared/idempotency/idempotent.decorator';
 import { RfqsService } from './rfqs.service';
 import { AwardQuoteDto, CreateRfqDto, RecordQuoteDto } from './dto/rfq.dto';
-import { RejectDto } from './dto/purchase-order.dto';
+import { ReasonDto } from './dto/purchase-order.dto';
 import { RfqStatus } from './entities/purchase-rfq.entity';
 import { InModule } from '../shared/product-scope/product-scope';
 
@@ -48,28 +48,28 @@ export class RfqsController {
 
   @Post()
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.RFQS_MANAGE)
   create(@Body() dto: CreateRfqDto, @CurrentUser() user: AuthenticatedUser) {
     return this.rfqs.create(dto, user.organizationId, user.id);
   }
 
   @Post(':id/send')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.RFQS_MANAGE)
   send(@Param('id', UuidParamPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.rfqs.send(id, user.organizationId);
   }
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
-  cancel(@Param('id', UuidParamPipe) id: string, @Body() dto: RejectDto, @CurrentUser() user: AuthenticatedUser) {
+  @HasPermission(PERMISSIONS.RFQS_MANAGE)
+  cancel(@Param('id', UuidParamPipe) id: string, @Body() dto: ReasonDto, @CurrentUser() user: AuthenticatedUser) {
     return this.rfqs.cancel(id, user.organizationId, dto.reason);
   }
 
   @Post(':id/quotes')
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.RFQS_MANAGE)
   @ApiOperation({ summary: 'Registra la cotización de un proveedor invitado.' })
   recordQuote(@Param('id', UuidParamPipe) id: string, @Body() dto: RecordQuoteDto, @CurrentUser() user: AuthenticatedUser) {
     return this.rfqs.recordQuote(id, dto, user.organizationId);

@@ -14,6 +14,7 @@ import {
   SealedFiscalDocument,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
+import { documentBuyerOf } from '../document-buyer';
 import { SunatBuilder } from './sunat.builder';
 
 /**
@@ -51,7 +52,6 @@ export class SunatRegimeAdapter extends RegimeAdapterBase implements FiscalRegim
 
   async build(context: FiscalRegimeContext): Promise<SealedFiscalDocument> {
     const organization = await this.organizationOf(context);
-    const customer = await this.customerOf(context);
 
     // The series is the range's, not the tenant's: a taxpayer runs F001 and B001 at once, and the
     // series a document belongs to is the one its number was drawn from, recorded when it was drawn.
@@ -70,7 +70,7 @@ export class SunatRegimeAdapter extends RegimeAdapterBase implements FiscalRegim
     const { xml, documentName } = this.builder.build({
       invoice: context.invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(context.invoice),
       series: range.series,
       // On a nota de crédito/débito: the document it corrects, with SUNAT's code for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'PE'),

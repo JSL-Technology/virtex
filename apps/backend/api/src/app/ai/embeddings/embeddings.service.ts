@@ -1,8 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DataSource } from 'typeorm';
 import { AiGatewayService } from '../gateway/ai-gateway.service';
-import { withTenant } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How close two images must be (cosine similarity) to ask "is this the same product?". */
 const SAME_PRODUCT_SIMILARITY = 0.9;
@@ -30,13 +29,13 @@ export class EmbeddingsService implements OnModuleInit {
 
   constructor(
     private readonly config: ConfigService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly gateway: AiGatewayService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     try {
-      const rows: Array<{ exists: boolean }> = await this.dataSource.query(
+      const rows: Array<{ exists: boolean }> = await this.db.query(
         `SELECT to_regclass('public.product_embeddings') IS NOT NULL AS "exists"`,
       );
       this.tableExists = Boolean(rows[0]?.exists);
@@ -68,8 +67,8 @@ export class EmbeddingsService implements OnModuleInit {
     if (!this.tableExists) return null;
     const embedded = await this.gateway.embedImage(organizationId, userId, jpeg);
     if (!embedded) return null;
-    await withTenant(this.dataSource, organizationId, () =>
-      this.dataSource.query(
+    await this.db.within(organizationId, () =>
+      this.db.query(
         `INSERT INTO "product_embeddings" ("organization_id", "image_id", "source", "model", "embedding")
          VALUES ($1, $2, 'image', $3, $4::vector)`,
         [organizationId, imageId, embedded.model, toVectorLiteral(embedded.vector)],
@@ -82,7 +81,7 @@ export class EmbeddingsService implements OnModuleInit {
   async nearestProducts(organizationId: string, embedded: { vector: number[]; model: string }, limit = 3): Promise<ImageNeighbour[]> {
     if (!this.tableExists) return [];
     const vector = embedded.vector;
-    const rows: Array<{ product_id: string; similarity: string }> = await this.dataSource.query(
+    const rows: Array<{ product_id: string; similarity: string }> = await this.db.query(
       `SELECT pi."product_id", 1 - (e."embedding" <=> $2::vector) AS "similarity"
          FROM "product_embeddings" e
          JOIN "product_images" pi ON pi."id" = e."image_id"

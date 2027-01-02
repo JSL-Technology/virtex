@@ -198,6 +198,9 @@ export class SubsidiariesPage implements OnInit {
     this.createForm = this.fb.group({
       legalName: ['', [Validators.required]],
       taxId: ['', [Validators.required]],
+      // A juridical or a natural person: the server checks the identifier under that kind's scheme
+      // and the subsidiary's documents state it of their issuer. Asked, never assumed.
+      taxpayerKind: ['', [Validators.required]],
       country: ['', [Validators.required]],
       ownership: [100, [Validators.required, Validators.min(0), Validators.max(100)]]
     });
@@ -240,7 +243,7 @@ export class SubsidiariesPage implements OnInit {
   }
 
   openCreateModal() {
-    this.createForm.reset({ ownership: 100, country: this.countryService.currentCountry()?.countryCode ?? '' });
+    this.createForm.reset({ ownership: 100, taxpayerKind: '', country: this.countryService.currentCountry()?.countryCode ?? '' });
     this.showModal.set(true);
   }
 

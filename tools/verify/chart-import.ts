@@ -17,6 +17,7 @@
  */
 import { DataSource } from 'typeorm';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -58,10 +59,10 @@ function multipart(fileName: string, content: string): { payload: string; header
   return { payload, headers: { 'content-type': `multipart/form-data; boundary=${boundary}` } };
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
   const ds = app.get(DataSource);
-  const company = await qaCompanySession(app, 'Plan');
+  const company = await qaCompanySession(app, run, 'Plan');
   const organizationId = company.organizationId;
   check('a company is provisioned', Boolean(organizationId), organizationId);
   check('its owner signs in', company.signedIn);
@@ -230,13 +231,10 @@ async function main() {
   if (failures.length > 0) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nUN PLAN DE CUENTAS SE IMPORTA ENTERO, CON SU JERARQUÍA, O NO SE IMPORTA');
-  process.exit(0);
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:chart-import', main);

@@ -1,0 +1,44 @@
+# ARQ-10 · Comprobación en vivo (API nueva, erp migrada) — 2026-12-09
+# Guiones: scratchpad/qa/v_perm_b.js (administrador) y v_perm_c.js (usuario de recepción)
+
+## Administrador
+# Rol con la palabra retirada: la API nueva ya no la acepta
+step-up 200
+POST roles [procurement:manage] -> 400 VALIDATION_FAILED
+
+# Rol Recepción: solo ver compras y recibir mercancía
+step-up 200
+POST roles -> 201 ["procurement:view","goods_receipts:manage"]
+
+# Invitación del usuario de recepción (qa-recepcion-arq10@example.test)
+step-up 200
+POST users/invite -> 201
+
+## Usuario de recepción
+roles del usuario invitado: QA ARQ-10 Recepción = procurement:view,goods_receipts:manage
+POST auth/set-password-from-invitation -> 200
+GET auth/session -> 200 permissions = ["procurement:view","goods_receipts:manage"]
+
+# Lo que el usuario de recepción puede y no puede hacer
+ver órdenes (procurement:view)               GET procurement/orders -> 200
+crear orden de compra                        POST procurement/orders -> 403 auth.you_do_not_have_permission_perform
+crear requisición                            POST procurement/requisitions -> 403 auth.you_do_not_have_permission_perform
+crear costo de importación                   POST procurement/landed-costs -> 403 auth.you_do_not_have_permission_perform
+crear solicitud de cotización                POST procurement/rfqs -> 403 auth.you_do_not_have_permission_perform
+registrar recepción (pasa el guard: 400/404) POST procurement/receipts -> 400
+
+Antes del cambio, las cinco escrituras exigían la misma palabra (procurement:manage): quien podía
+recibir podía también crear y enviar órdenes. El 400 de la recepción es la validación del cuerpo
+vacío, es decir, el guard de permisos ya lo dejó pasar.
+
+## Interfaz, con la sesión del usuario de recepción (v_perm_ui.js; capturas ARQ-10-recepcion-*.png)
+/purchasing/orders ["Nueva orden: oculto"]
+/purchasing/receipts ["Nueva recepción: visible"]
+El enlace de «Nueva orden» lo oculta CanOpenDirective leyendo el manifiesto, que ahora exige
+purchase_orders:manage; el de recepción lo enseña porque exige goods_receipts:manage.
+
+## Enlaces de lista que ahora pasan por el manifiesto (administrador, v_listactions.js)
+admin /accounting/fixed-assets ["Categorías: visible","Depreciación fiscal: visible","Ejecutar depreciación: visible","Nuevo activo: visible"]
+admin /inventory/stock ["Nueva transferencia: visible","Nuevo ajuste: visible"]
+admin /accounts-payable/payments ["Registrar pago: visible"]
+Quien tiene acceso sigue viéndolos; quien no (usuario de recepción en /purchasing/orders) no.

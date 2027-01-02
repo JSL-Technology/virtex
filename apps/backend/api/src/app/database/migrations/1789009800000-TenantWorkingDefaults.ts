@@ -5,9 +5,9 @@ import pt from '../../i18n/messages/pt.json';
 import {
   SeedLanguage,
   UNITS_OF_MEASURE,
-  seedTenantWorkingDefaults,
+  seedTenantWorkingDefaults1789,
   seedUnitsOfMeasure,
-} from '../seeds/tenant-defaults';
+} from './support/tenant-defaults-1789009800000';
 
 /** The generated API catalogues, read directly: migrations run without the application's DI. */
 const CATALOGUES: Record<SeedLanguage, Record<string, string>> = { es, en, pt };
@@ -22,7 +22,7 @@ const translate = (key: string, language: SeedLanguage): string =>
  * - The unit-of-measure catalogue. It was empty: its seeder was never registered, so the product
  *   form had nothing to offer and every product carried the column default.
  * - For every existing tenant, the working part of the seed provisioning runs
- *   (`seedTenantWorkingDefaults`): the final consumer, a default product category, a cash account
+ *   (`seedTenantWorkingDefaults1789`, in the schema of this point in the history): the final consumer, a default product category, a cash account
  *   on the chart's cash account, and the payroll concepts of the tenant's country pack. Idempotent, so a tenant that already has any of them keeps its own.
  *
  * Runs per tenant with `app.current_organization` set, so it reads and writes through row-level
@@ -57,7 +57,7 @@ export class TenantWorkingDefaults1789009800000 implements MigrationInterface {
 
     for (const tenant of tenants) {
       await queryRunner.query(`SELECT set_config('app.current_organization', $1, true)`, [tenant.id]);
-      await seedTenantWorkingDefaults(
+      await seedTenantWorkingDefaults1789(
         queryRunner,
         {
           organizationId: tenant.id,

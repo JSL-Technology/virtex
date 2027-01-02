@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Repository } from 'typeorm';
 import {
   ClosingBlocker,
@@ -8,6 +7,7 @@ import {
 } from '../contracts/closing-blockers/closing-blocker.contract';
 import { ClosingBlockerRegistry } from '../contracts/closing-blockers/closing-blocker.registry';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que Compras aporta al checklist de cierre de Contabilidad: facturas de proveedor sin aprobar.
@@ -23,7 +23,7 @@ export class VendorBillClosingBlockersProvider implements ClosingBlockerProvider
   readonly providerName = 'accounts-payable';
 
   constructor(
-    @InjectRepository(VendorBill)
+    @InjectTenantRepository(VendorBill)
     private readonly vendorBills: Repository<VendorBill>,
     private readonly registry: ClosingBlockerRegistry,
   ) {}

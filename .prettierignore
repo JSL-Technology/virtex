@@ -4,3 +4,6 @@
 /.nx/cache
 /.nx/workspace-data
 .angular
+
+# Generated from official sources by tools/markets/catalogues.mjs; `verify:market-catalogues` checks them byte for byte.
+/apps/backend/api/src/app/markets/br/profile/ibge-localities.json

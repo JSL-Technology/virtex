@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { FiscalEnvironment, FISCAL_ENVIRONMENTS } from '../entities/fiscal-regime-settings.entity';
 import { certificatePolicyFor } from '../contracts/certificate-policy';
 import { fiscalAuthoritySuspensions } from './fiscal-metrics';
 import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A suspension of the exchange with the authority, as `fiscal_regime_settings` holds it. */
 export interface AuthoritySuspension {
@@ -45,10 +46,10 @@ export interface AuthoritySuspension {
 export class AuthorityConductService {
   private readonly logger = new Logger(AuthorityConductService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** The environment the company sends to; certification until it chooses otherwise. */
-  async environmentOf(organizationId: string, countryCode: string, manager: EntityManager = this.dataSource.manager): Promise<FiscalEnvironment> {
+  async environmentOf(organizationId: string, countryCode: string, manager: EntityManager = this.db.manager): Promise<FiscalEnvironment> {
     const rows: Array<{ environment: string | null }> = await manager.query(
       `SELECT "environment" FROM "fiscal_regime_settings" WHERE "organization_id" = $1 AND "country_code" = $2`,
       [organizationId, countryCode.toUpperCase()],
@@ -72,7 +73,7 @@ export class AuthorityConductService {
       certificate_id: string | null;
       reason: string | null;
       messages: unknown;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT "environment", "authority_suspended_at" AS since, "authority_suspended_environment" AS suspended_environment,
               "authority_suspended_certificate_id" AS certificate_id, "authority_suspension_reason" AS reason,
               "authority_suspension_messages" AS messages
@@ -109,7 +110,7 @@ export class AuthorityConductService {
     const reason = words.length ? words.join(' · ').slice(0, 2000) : null;
     const environment = await this.environmentOf(organizationId, country);
     const certificateId = await this.activeCertificateId(organizationId, country);
-    await this.dataSource.query(
+    await this.db.query(
       `INSERT INTO "fiscal_regime_settings" ("organization_id", "country_code", "environment",
               "authority_suspended_at", "authority_suspended_environment", "authority_suspended_certificate_id", "authority_suspension_reason",
               "authority_suspension_messages")
@@ -128,7 +129,7 @@ export class AuthorityConductService {
 
   /** Resume the exchange. True when there was a suspension to lift. */
   async lift(organizationId: string, countryCode: string, why = 'resumed by a person'): Promise<boolean> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE "fiscal_regime_settings"
           SET "authority_suspended_at" = NULL, "authority_suspended_environment" = NULL,
               "authority_suspended_certificate_id" = NULL, "authority_suspension_reason" = NULL,
@@ -150,7 +151,7 @@ export class AuthorityConductService {
    * this moment (`services/contingency-recovery.ts`).
    */
   async markUnreachable(organizationId: string, countryCode: string): Promise<void> {
-    await this.dataSource.query(
+    await this.db.query(
       `INSERT INTO "fiscal_authority_reachability" ("organization_id", "country_code", "unreachable_since", "unreachable_at", "updated_at")
        VALUES ($1, $2, now(), now(), now())
        ON CONFLICT ("organization_id", "country_code") DO UPDATE SET
@@ -167,7 +168,7 @@ export class AuthorityConductService {
    * did end one. A verdict on a document sent before says nothing of the reception now.
    */
   async markAnswered(organizationId: string, countryCode: string, sentAt: Date): Promise<boolean> {
-    const result = await this.dataSource.query(
+    const result = await this.db.query(
       `UPDATE "fiscal_authority_reachability"
           SET "unreachable_since" = NULL, "unreachable_at" = NULL, "recovered_at" = now(), "updated_at" = now()
         WHERE "organization_id" = $1 AND "country_code" = $2
@@ -182,7 +183,7 @@ export class AuthorityConductService {
 
   /** Since when, and until when last, the authority was found unreachable; null while it is not. */
   async outage(organizationId: string, countryCode: string): Promise<{ since: Date; latest: Date } | null> {
-    const rows: Array<{ since: Date | null; latest: Date | null }> = await this.dataSource.query(
+    const rows: Array<{ since: Date | null; latest: Date | null }> = await this.db.query(
       `SELECT "unreachable_since" AS since, "unreachable_at" AS latest FROM "fiscal_authority_reachability"
         WHERE "organization_id" = $1 AND "country_code" = $2`,
       [organizationId, countryCode.toUpperCase()],
@@ -194,7 +195,7 @@ export class AuthorityConductService {
   private async activeCertificateId(organizationId: string, countryCode: string): Promise<string | null> {
     const regime = certificatePolicyFor(countryCode)?.regime;
     if (!regime) return null;
-    const rows: Array<{ id: string }> = await this.dataSource.query(
+    const rows: Array<{ id: string }> = await this.db.query(
       `SELECT "id" FROM "signing_certificates"
         WHERE "organization_id" = $1 AND "regime" = $2 AND "is_active" = true
         ORDER BY "created_at" DESC LIMIT 1`,

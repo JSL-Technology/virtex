@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../scheduling/exclusive-job';
-import { forEachTenant } from '../tenancy/tenant-job';
-import { currentTenantStore } from '../tenancy/tenant-context';
+import { TenantUnitOfWork } from '../tenancy/tenant-unit-of-work';
 
 /**
  * How long a request is remembered by its `Idempotency-Key`. Far beyond any retry — a till that
@@ -25,22 +23,28 @@ const BATCH = 5_000;
 export class IdempotencyRetentionService {
   private readonly logger = new Logger(IdempotencyRetentionService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   @Cron('17 5 * * *')
   @ExclusiveJob()
   async nightly(only?: readonly string[]): Promise<void> {
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => void (await this.purge(organizationId)),
+    await this.db.forEachTenant(async (organizationId) => void (await this.purge(organizationId)),
       only,
       (organizationId, error) => this.logger.error({ event: 'idempotency_retention_failed', organizationId, error: (error as Error)?.message }, 'could not forget old requests'),
     );
   }
 
-  /** One company's, in its tenant context. Returns how many were forgotten. */
-  async purge(organizationId: string): Promise<number> {
-    const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+  /**
+   * One company's, in that company's unit of work: the current one when it is this company's, else
+   * one of its own (`within`). Never on a connection without a company, where RLS would show no row
+   * and the purge would report zero forgotten in silence. Returns how many were forgotten.
+   */
+  purge(organizationId: string): Promise<number> {
+    return this.db.within(organizationId, () => this.purgeInUnitOfWork(organizationId));
+  }
+
+  private async purgeInUnitOfWork(organizationId: string): Promise<number> {
+    const manager = this.db.manager;
     let forgotten = 0;
     for (let last = BATCH; last === BATCH; forgotten += last) {
       const [{ n }]: Array<{ n: number }> = await manager.query(

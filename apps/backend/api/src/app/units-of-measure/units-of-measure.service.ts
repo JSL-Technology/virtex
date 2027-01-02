@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { UnitOfMeasure } from './entities/unit-of-measure.entity';
 import { TenantUnitOfMeasure } from './entities/tenant-unit-of-measure.entity';
 import { CreateUnitOfMeasureDto } from './dto/create-unit-of-measure.dto';
 import { CreateTenantUnitOfMeasureDto } from './dto/create-tenant-unit-of-measure.dto';
 import { ConflictError, NotFoundError } from '../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** One unit as the screens list it: the shared catalogue and the company's own, side by side. */
 export interface UnitView {
@@ -31,11 +31,11 @@ export interface UnitView {
 @Injectable()
 export class UnitsOfMeasureService {
   constructor(
-    @InjectRepository(UnitOfMeasure)
+    @InjectTenantRepository(UnitOfMeasure)
     private readonly uomRepository: Repository<UnitOfMeasure>,
-    @InjectRepository(TenantUnitOfMeasure)
+    @InjectTenantRepository(TenantUnitOfMeasure)
     private readonly tenantUnits: Repository<TenantUnitOfMeasure>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** The shared catalogue and, when a company is known, its own units. */
@@ -72,7 +72,7 @@ export class UnitsOfMeasureService {
   async removeForTenant(organizationId: string, id: string): Promise<void> {
     const unit = await this.tenantUnits.findOne({ where: { id, organizationId } });
     if (!unit) throw new NotFoundError('uom.errors.not_found', { id });
-    const rows: Array<{ count: number }> = await this.dataSource.query(
+    const rows: Array<{ count: number }> = await this.db.query(
       `SELECT COUNT(*)::int AS count FROM "products" WHERE "organization_id" = $1 AND "unit_of_measure" = $2`,
       [organizationId, unit.symbol],
     );

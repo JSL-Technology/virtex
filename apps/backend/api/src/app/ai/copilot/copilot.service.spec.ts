@@ -2,6 +2,7 @@ import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 import { CopilotService, transcriptEntries } from './copilot.service';
 import { CopilotToolRegistry, CopilotUser, s } from '../../contracts/copilot/copilot-tools.contract';
 import type { ConverseRequest } from '../gateway/ai-gateway.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The copilot acts as the person, never as more: it is offered only the tools the person may use,
@@ -66,6 +67,17 @@ type Script = (request: ConverseRequest) => Promise<void>;
 
 /** The price `draft_quote` previews at; a test changes it to see a confirmation refused. */
 let quoteTotal = 100;
+
+/**
+ * The company the person works for, as the organizations contracts read it: every company is in a
+ * market, and its clock is its own (a test moves it to see «today» follow the company).
+ */
+let company: { id: string; country: string; timezone: string; booksLanguage: string } = {
+  id: 'org-1',
+  country: 'DO',
+  timezone: 'America/Santo_Domingo',
+  booksLanguage: 'es',
+};
 
 /** What `sales_trend` reports now; a test changes it to see a pinned chart follow the data. */
 let trend: number[] = [100, 250, 175];
@@ -142,7 +154,11 @@ function build(script: Script) {
   const messages = repo<Record<string, unknown> & { id?: string }>();
   const actions = repo<Record<string, unknown> & { id?: string }>();
   const charts = repo<Record<string, unknown> & { id?: string }>();
-  const dataSource = fakeTenantDataSource();
+  const dataSource = fakeTenantDataSource({
+    // By the entity's name: the organizations module's entity is not this module's to import.
+    findOne: async (entity: { name?: string }, { where }: { where: { id?: string } }) =>
+      entity.name === 'Organization' && where.id === company.id ? company : null,
+  });
   const service = new CopilotService(
     gateway as never,
     registry,
@@ -151,7 +167,7 @@ function build(script: Script) {
     messages as never,
     actions as never,
     charts as never,
-    dataSource,
+    new TenantUnitOfWork(dataSource),
     { get: async () => ({ maskIdentifiers: true }) } as never,
   );
   return { service, gateway, offered, created, conversations, messages, actions, charts, dataSource };
@@ -178,6 +194,30 @@ const chartInput = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('CopilotService', () => {
+  // «Today» is the company's day, on its own clock: the turn read `countryToday(market.country)`,
+  // the country's zone, so a company that keeps another (here Tokyo, already the 15th while Santo
+  // Domingo is on the 14th) was told the day of a clock it does not keep.
+  it("tells the model the company's own day, on the company's own clock", async () => {
+    let turn = '';
+    const { service } = build(async (request) => {
+      turn = JSON.stringify(request.history.at(-1));
+    });
+    company = { ...company, timezone: 'Asia/Tokyo' };
+    jest.useFakeTimers({
+      now: new Date('2026-06-15T02:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
+    });
+    try {
+      const conversation = await service.create(user);
+      await service.send(user, conversation.id, '¿qué vence hoy?', sink());
+    } finally {
+      jest.useRealTimers();
+      company = { ...company, timezone: 'America/Santo_Domingo' };
+    }
+    expect(turn).toContain('today: 2026-06-15;');
+    expect(turn).toContain('company country: DO;');
+  });
+
   it('offers only the tools the person may use', async () => {
     const { service, offered } = build(async () => undefined);
     const conversation = await service.create(user);

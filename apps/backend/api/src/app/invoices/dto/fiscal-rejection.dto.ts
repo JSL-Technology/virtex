@@ -1,4 +1,5 @@
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsObject, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { TaxpayerKind } from '../../markets';
 
 /**
  * What may be corrected when a document the authority rejected is sent again (audit 2026-12-12,
@@ -20,8 +21,10 @@ export class ReissueRejectedDto {
 
   /**
    * Which document the corrected identifier is, by the identity-document catalogue's key (QA-04):
-   * a passport is sent as a foreign identifier, an RNC as an RNC. Omitted, the catalogue recognises
-   * the number by its shape among the documents the company's country issues.
+   * a passport is sent as a foreign identifier, an RNC as an RNC. Omitted, a buyer named by another
+   * state's document keeps it, and any other is recognised among the documents the company's
+   * country issues, by each one's pattern and check digit; a value two of them accept is refused
+   * until this names one (L-8b).
    */
   @IsOptional()
   @IsString()
@@ -33,6 +36,25 @@ export class ReissueRejectedDto {
   @IsString()
   @Matches(/^[A-Za-z]{2}$/, { message: 'validation.constraints.country_code' })
   customerTaxIdCountry?: string | null;
+
+  /**
+   * Whether the buyer is a company or a natural person, for a corrected document issued to both
+   * kinds (L-8b2). Omitted, the kind the document already froze for its buyer answers; a document
+   * issued to one kind answers by itself.
+   */
+  @IsOptional()
+  @IsEnum(TaxpayerKind)
+  customerTaxpayerKind?: TaxpayerKind | null;
+
+  /**
+   * The buyer's answers to what its market's authority asks of a buyer, corrected (L-8b3b): AFIP's
+   * receiver VAT condition, which AFIP checks against its own register. The whole answer, judged as
+   * a customer's is; where the document's type follows from it (factura A or B) the market decides
+   * the type again, and a number drawn for the other type is not reused.
+   */
+  @IsOptional()
+  @IsObject()
+  customerFiscalProfile?: Record<string, string>;
 
   @IsOptional()
   @IsString()

@@ -7,11 +7,12 @@ import {
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
-import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
 
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
@@ -52,11 +53,11 @@ export class UpsertFiscalRegimeSettingsDto {
   emissionPoint?: string;
 
   /**
-   * Ecuador and Brazil: eight digits the issuer chooses.
+   * Ecuador: eight digits the issuer chooses, part of the clave de acceso.
    *
-   * Part of the access key in both, which is why the length is enforced here rather than padded
-   * later: a seven-digit code padded to eight silently produces a different key than the one the
-   * taxpayer believes they issued under.
+   * Which is why the length is enforced here rather than padded later: a seven-digit code padded to
+   * eight silently produces a different key than the one the taxpayer believes they issued under.
+   * Brazil's NF-e draws its own for each document (rule B03-10, `drawNfeNumericCode`).
    */
   @IsString()
   @Matches(/^\d{8}$/, { message: 'einvoicing.numeric_code_must_exactly_eight_digits' })
@@ -81,23 +82,27 @@ export class UpsertFiscalRegimeSettingsDto {
   @IsOptional()
   resolutionNumber?: string;
 
-  /** Chile: the economic activity code the SII requires on every DTE. */
+  /** Chile: the optional city of origin the DTE states beside its comuna (`CiudadOrigen`, 20). */
   @IsString()
-  @MaxLength(16, { message: 'validation.constraints.max_length|{"max":16}' })
-  @IsOptional()
-  activityCode?: string;
-
-  /** Chile: comuna of the issuing address, which the SII requires and an address line is not. */
-  @IsString()
-  @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
-  @IsOptional()
-  originComuna?: string;
-
-  /** Chile: city of the issuing address. */
-  @IsString()
-  @MaxLength(64, { message: 'validation.constraints.max_length|{"max":64}' })
+  @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
   @IsOptional()
   originCity?: string;
+
+  /**
+   * Chile: `NroResol` — the number of the resolution by which the SII authorised the company to
+   * issue DTE, as the SII publishes it among the company's data in its environment (F-48). Up to six
+   * digits (`NroResolType`). Given with its date, or cleared with it (`null`).
+   */
+  @IsInt({ message: 'validation.constraints.is_int' })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(999_999, { message: 'validation.constraints.max|{"max":999999}' })
+  @IsOptional()
+  issuerResolutionNumber?: number | null;
+
+  /** Chile: `FchResol` — the date of that resolution: `YYYY-MM-DD`, and a day that exists. */
+  @IsIsoDate({ message: 'validation.constraints.is_iso_date' })
+  @IsOptional()
+  issuerResolutionDate?: string | null;
 
   /**
    * The company's electronic receptor requires its counterparties to authenticate first (a token
@@ -160,21 +165,19 @@ export class RegisterFiscalRangeDto {
   authorizationCode?: string;
 
   /**
-   * The material the authority issued with the range: the CAF XML in Chile, the ClaveTécnica in
-   * Colombia.
+   * The material the authority issued with the range: the SII's authorisation of folios (the
+   * `AUTORIZACION` file) in Chile, the ClaveTécnica in Colombia. Required in those markets and
+   * refused in the others; which of the two it is, is the market's fact (`rangeSecret`), so it is
+   * not asked for.
    *
    * Encrypted before it reaches a column, and never returned by any read endpoint. Anyone holding
-   * a CAF can stamp documents in the taxpayer's name, and anyone holding a technical key can
+   * a CAF's key can stamp documents in the taxpayer's name, and anyone holding a technical key can
    * compute a CUFE the DIAN accepts as theirs.
    */
   @IsString()
   @Length(1, 100_000)
   @IsOptional()
   secret?: string;
-
-  @IsEnum(FiscalRangeSecretKind)
-  @IsOptional()
-  secretKind?: FiscalRangeSecretKind;
 }
 
 /** Put a range back in force, or retire it. A boolean, not a truthy field: `"false"` is not false. */

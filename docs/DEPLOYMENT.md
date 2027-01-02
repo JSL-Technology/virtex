@@ -50,8 +50,15 @@ available. Every other value — including unset — is treated as a real deploy
 ## 2. Run the migrations
 
 ```bash
-npm run migration:run
+npm run db:deploy
 ```
+
+It runs `npm run migration:run` and then `npm run db:role-passwords`, which gives `virtex_app` and
+`virtex_ai_engine` the passwords in `APP_DB_PASSWORD` and `AI_ENGINE_DB_PASSWORD` (at least 16
+printable ASCII characters each). No migration sets a password: a role belongs to the whole server and
+a migration builds one database, so two databases migrated on one server used to rewrite the same
+role, and the password travelled in the statement's text. `db:role-passwords` sends PostgreSQL its
+SCRAM verifier instead.
 
 Safe on an empty database and on one that predates the baseline: the baseline detects an existing
 schema and adopts the migration history without touching anything.
@@ -312,11 +319,11 @@ latency, outcome — never the user's input). The plan features `ai_vision`, `ai
 ### 7.2 Database
 
 The `AiPlatform` migration creates the role the engine connects as, `virtex_ai_engine`, with no
-BYPASSRLS: it reads the source tables and writes only the `ai_*` tables it produces. Give it a
-password before migrating, the same way `virtex_app` gets one:
+BYPASSRLS: it reads the source tables and writes only the `ai_*` tables it produces. It gets its
+password the same way `virtex_app` does, after the migrations:
 
 ```bash
-AI_ENGINE_DB_PASSWORD='…' npm run migration:run
+AI_ENGINE_DB_PASSWORD='…' npm run db:deploy
 ```
 
 If the database offers the `vector` extension, the migration installs it and creates

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -13,7 +14,6 @@ import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { VxPagerComponent } from '../../../shared/components/pager';
 import { VX_SELECT } from '../../../shared/components/select';
 import { VxBranchLabelComponent, VxBranchPickerComponent } from '../../../shared/components/branch-picker';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { BranchesService } from '../../../core/tenancy/branches.service';
@@ -30,10 +30,11 @@ export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 
  * the list Odoo keeps under *Receipts*, NetSuite under *Item Receipts*. A delivery used to be a
  * table inside the order it arrived against, and could be found only by opening that order.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-goods-receipts-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, 
+  imports: [CanOpenDirective, ...VX_CONTEXT_MENU, 
     FormsModule, ...VX_FORM_A11Y,
     RouterLink,
     TranslateModule,
@@ -45,7 +46,6 @@ export const GOODS_RECEIPT_TONE: Record<GoodsReceiptStatus, VxTone> = { POSTED: 
     VxPagerComponent,
     VxBranchPickerComponent,
     VxBranchLabelComponent,
-    HasPermissionDirective,
     RowLinkDirective,
   ],
   templateUrl: './receipts.page.html',
@@ -67,7 +67,7 @@ export class GoodsReceiptsPage implements OnInit {
         {
           id: 'corrections',
           items: [
-            { id: 'void', label: 'purchasing.receipts.void', icon: Ban, danger: true, permission: 'procurement:manage', visible: () => receipt.status === 'POSTED', run: () => ask('void') },
+            { id: 'void', label: 'purchasing.receipts.void', icon: Ban, danger: true, permission: PERMISSIONS.GOODS_RECEIPTS_MANAGE, visible: () => receipt.status === 'POSTED', run: () => ask('void') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

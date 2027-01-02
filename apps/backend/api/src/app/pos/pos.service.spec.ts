@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PosService } from './pos.service';
+import { taxCalculationAt } from '../taxes/contracts/tax-calculation.testing';
+import { partyDocumentsAsDeclared } from '../localization/contracts/party-document-resolver.testing';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSaleStatus } from './entities/pos-sale.entity';
 
@@ -27,6 +29,9 @@ const noPictures = {
     new Map(products.map((product) => [product.id, product.imageUrl ?? null])),
 } as never;
 
+/** The real tax engine, at the rates a Dominican company's catalogue holds: 18 % and exempt. */
+const tillTaxes = taxCalculationAt({ countryCode: 'DO', tenantTaxRates: [0.18] });
+
 describe('PosService', () => {
   const WIDGET = '11111111-1111-4111-8111-111111111111';
   const SERVICE = '22222222-2222-4222-8222-222222222222';
@@ -50,7 +55,11 @@ describe('PosService', () => {
 
   /** The market's numbering as the till sees it: by market code, an engine that may hand out a receipt. */
   type TillNumbering = { forCountry: (code: string | null) => { assignTillReceiptNumber?: (...args: never[]) => Promise<unknown> } };
-  type TillOrganization = { id: string; country: string | null; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string> };
+  type TillOrganization = { id: string; country: string; taxId: string | null; taxpayerKind?: string; legalName?: string; fiscalProfile?: Record<string, string>; timezone: string };
+  // Every company is in a market (`FK_organizations_country`), and the organizations contracts
+  // refuse an id that is none. Unless a test names one, the till's is a Dominican company with no
+  // RNC yet: it hands no fiscal receipt, as one that has no number to put on it.
+  const UNREGISTERED: TillOrganization = { id: 'org-1', country: 'DO', taxId: null, legalName: 'QA-Tienda', timezone: 'America/Santo_Domingo' };
 
   const makeService = (
     overrides: { activeShift?: any; inventory?: any; prices?: any; numbering?: TillNumbering; organization?: TillOrganization; submissions?: any; signing?: any; contingencies?: any; offlineNumbers?: any; received?: any } = {},
@@ -85,16 +94,17 @@ describe('PosService', () => {
         // The books' currency, which every sale is stated in.
         entity.name === 'OrganizationSettings'
           ? { organizationId: 'org-1', baseCurrency: 'DOP' }
-          : options.where.id === 'org-1' ? (overrides.organization ?? null) : (catalogue[options.where.id] ?? null)),
+          : options.where.id === 'org-1' ? (overrides.organization ?? UNREGISTERED) : (catalogue[options.where.id] ?? null)),
       createQueryBuilder: jest.fn(() => lockedQuery),
       // The tenant's standard rate, for a product marked taxed with no rate of its own (QA C-08).
       query: jest.fn(async () => [{ rate: 18 }]),
     };
+    // The unit of work: the sale's transaction, then the company's own unit of work the e-CF is
+    // sealed on (`within`, the request's) and sent on (`run`, a job of its own) once the sale commits.
     const dataSource: any = {
       transaction: jest.fn(async (cb) => cb(manager)),
-      // The tenant-scoped connection the e-CF is sent on, after the sale commits.
-      createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
-      createEntityManager: jest.fn(() => manager),
+      within: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
+      run: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
     };
     const posting: any = { post: jest.fn().mockResolvedValue(undefined), reverse: jest.fn().mockResolvedValue(undefined) };
     // The market's numbering. By default a market whose till hands out no authority receipt.
@@ -107,7 +117,7 @@ describe('PosService', () => {
       paperIssuing: jest.fn(async () => ({ declarationRequired: false, covered: true })),
       assertPaperAllowed: jest.fn(async () => undefined),
     };
-    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never);
+    const service = new PosService(shiftsRepo, salesRepo, inventory, dataSource, posting, numbering as never, overrides.prices ?? noPriceLists, noPictures, tillTaxes, submissions, signing, contingencies as never, (overrides.offlineNumbers ?? {}) as never, {} as never, partyDocumentsAsDeclared());
     return { service, shiftsRepo, salesRepo, inventory, manager, lockedQuery, posting, submissions, signing, contingencies };
   };
 
@@ -201,7 +211,7 @@ describe('PosService', () => {
       claim: jest.fn(async () => reservedRow),
       markSpent: jest.fn(async () => undefined),
     });
-    const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', fiscalProfile: { tipoIngreso: '01' } };
+    const DOMINICAN: TillOrganization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '131246753', fiscalProfile: { tipoIngreso: '01' } };
     // The catalogue now says 10.00; the customer paid 9.00, as the till showed it before it lost the server.
     const offlineSale = (over: Record<string, unknown> = {}) => ({
       terminalId: 'main',
@@ -275,7 +285,7 @@ describe('PosService', () => {
       const { service, inventory } = makeService({
         activeShift: openShift(),
         numbering,
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
       });
 
       const sale = await sell(service);
@@ -291,7 +301,7 @@ describe('PosService', () => {
     });
 
     describe('to a buyer who names a tax identifier (crédito fiscal at the till)', () => {
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
       const sellTo = (service: PosService, buyer: { customerName?: string; customerTaxId?: string }) =>
         service.processSale('org-1', cashier, {
           terminalId: 'main',
@@ -312,10 +322,29 @@ describe('PosService', () => {
           organization,
         });
 
-        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '1-01-23456-3' });
+        const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '131-24679-6' });
 
-        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '101234563' }));
-        expect(sale).toMatchObject({ customerTaxId: '101234563', fiscalDocumentType: 'E31' });
+        // The number with the document it is, as the sale freezes it (L-8c).
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(
+          expect.objectContaining({ buyer: { taxId: '131246796', type: 'RNC', country: 'DO' } }),
+        );
+        // With the document the catalogue recognised it as, stored beside it (L-8b).
+        expect(sale).toMatchObject({ customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', fiscalDocumentType: 'E31' });
+      });
+
+      it('refuses an identifier no document of the market accepts, before any number is drawn (L-8b)', async () => {
+        const assignTillReceiptNumber = jest.fn();
+        const { service } = makeService({
+          activeShift: openShift(),
+          numbering: { forCountry: jest.fn(() => ({ assignTillReceiptNumber })) },
+          organization,
+        });
+
+        // Nine digits whose check digit is no RNC's: not stored by its shape.
+        await expect(sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '131000001' })).rejects.toMatchObject({
+          message: 'pos.buyer_document_invalid',
+        });
+        expect(assignTillReceiptNumber).not.toHaveBeenCalled();
       });
 
       it('refuses an identifier with no name — a crédito fiscal names who it is for', async () => {
@@ -345,7 +374,7 @@ describe('PosService', () => {
     describe('under a declared contingency (Decreto 587-24, art. 40.2)', () => {
       const paperReceipt = () =>
         jest.fn().mockResolvedValue({ fiscalNumber: 'B0200000007', documentType: 'B02', expiresAt: '2027-12-31', sequence: 7, series: '' });
-      const organization = { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
+      const organization = { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } };
 
       it('asks for the pre-printed receipt first while a declared contingency covers the till', async () => {
         const assignTillReceiptNumber = paperReceipt();
@@ -396,7 +425,7 @@ describe('PosService', () => {
             }),
           }),
         },
-        organization: { id: 'org-1', country: 'DO', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: '130456781', taxpayerKind: 'company', legalName: 'QA-Tienda', fiscalProfile: { tipoIngreso: '01' } },
         submissions: {
           handles: jest.fn(() => true),
           sealsAhead: jest.fn(() => true),
@@ -503,12 +532,12 @@ describe('PosService', () => {
       const withoutTaxId = makeService({
         activeShift: openShift(),
         numbering: { forCountry: () => ({ assignTillReceiptNumber }) },
-        organization: { id: 'org-1', country: 'DO', taxId: null, fiscalProfile: { tipoIngreso: '01' } },
+        organization: { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo', taxId: null, fiscalProfile: { tipoIngreso: '01' } },
       });
       expect(await sell(withoutTaxId.service)).toMatchObject({ fiscalNumber: null, fiscalSequence: null });
       expect(assignTillReceiptNumber).not.toHaveBeenCalled();
 
-      const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', taxId: '900123456' } });
+      const noReceiptMarket = makeService({ activeShift: openShift(), organization: { id: 'org-1', country: 'CO', timezone: 'America/Bogota', taxId: '900123456' } });
       expect(await sell(noReceiptMarket.service)).toMatchObject({ fiscalNumber: null, fiscalDocumentType: null });
     });
   });
@@ -805,7 +834,12 @@ describe('PosService — reports and voids', () => {
         };
         return query;
       }),
-      findOne: jest.fn(async () => ({ id: PRODUCT, kind: 'GOOD' })),
+      // The company, whose calendar dates the reversal, and the product the sale sold.
+      findOne: jest.fn(async (_entity: unknown, options: { where: { id: string } }) =>
+        options.where.id === 'org-1'
+          ? { id: 'org-1', country: 'DO', timezone: 'America/Santo_Domingo' }
+          : { id: PRODUCT, kind: 'GOOD' },
+      ),
       // The sale has no returns.
       query: jest.fn(async () => []),
       save: jest.fn(async (_e, v) => v),
@@ -814,7 +848,7 @@ describe('PosService — reports and voids', () => {
     const dataSource: any = { transaction: jest.fn(async (cb) => cb(manager)) };
     const posting: any = { post: jest.fn(), reverse: jest.fn().mockResolvedValue(undefined) };
     const submissions: any = { handles: jest.fn(() => true) };
-    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never);
+    const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, tillTaxes, submissions, {} as never, {} as never, {} as never, {} as never, partyDocumentsAsDeclared());
     return { service, inventory, manager, posting };
   };
 

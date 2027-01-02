@@ -1,6 +1,7 @@
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { CountryConfig, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
 import { fiscalFieldsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { applyAddressModel, structuredAddressControls } from '../../../shared/components/address-lines';
 
 /**
  * The company half of a signup: its fiscal configuration, what it does, and the plan it pays for.
@@ -23,18 +24,19 @@ export function buildConfigurationGroup(fb: FormBuilder): FormGroup {
     // validated at all.
     taxpayerKind: ['company', [Validators.required]],
     taxId: ['', [Validators.required]],
-    fiscalRegionId: [null],
     currency: ['', [Validators.required]],
     // Country-specific fiscal answers, added and removed as the country or the taxpayer kind
     // changes. Declared as an empty group rather than a fixed set, because which controls exist is
     // a property of the country.
     fiscalProfile: fb.group({}),
     // The fiscal address. Structured, because every electronic-invoicing regime in these markets
-    // stamps these fields individually.
+    // stamps these fields individually; the country's model adds the lines its documents state
+    // apart (Brazil's número, complemento, bairro and IBGE município) and says which are required.
     address: ['', [Validators.required]],
     city: ['', [Validators.required]],
     state: ['', [Validators.required]],
     postalCode: [''],
+    ...structuredAddressControls(),
   });
 }
 
@@ -62,28 +64,15 @@ export function applyCountryConfig(configuration: FormGroup, config: CountryConf
   // a natural person: an EIN pattern applied to an SSN rejects a valid value.
   syncTaxIdValidator(configuration, config);
 
-  // The postal code is required only where the country requires it — United States sales tax is
-  // destination-based and cannot be computed without a ZIP, whereas most of Latin America does not
-  // use postal codes on fiscal documents at all.
-  const postalCodeControl = configuration.get('postalCode');
-  const postalValidators = config.address.postalCodeRequired ? [Validators.required] : [];
-  if (config.address.postalCodePattern) {
-    postalValidators.push(Validators.pattern(config.address.postalCodePattern));
-  }
-  postalCodeControl?.setValidators(postalValidators);
-  postalCodeControl?.updateValueAndValidity({ emitEvent: false });
-
-  // Switching country invalidates a division code from the previous country's catalogue.
-  const stateControl = configuration.get('state');
-  if (config.address.divisions && stateControl?.value) {
-    const stillValid = config.address.divisions.some((d) => d.code === stateControl.value);
-    if (!stillValid) stateControl.setValue('', { emitEvent: false });
-  }
+  // The address lines as the country's model has them, for the company's own address: the postal
+  // code only where the country requires it (United States sales tax cannot be computed without a
+  // ZIP), Brazil's número and bairro, the município by its IBGE code. Switching country empties a
+  // division, a part or a locality code of the previous country, which the server would refuse.
+  applyAddressModel(configuration, config.address, 'company');
 
   syncFiscalFields(configuration, config, fb);
 
   configuration.get('currency')?.setValue(config.currency, { emitEvent: false });
-  configuration.get('fiscalRegionId')?.setValue(config.fiscalRegionId ?? null, { emitEvent: false });
   configuration.get('country')?.setValue(config.countryCode, { emitEvent: false });
 }
 
@@ -106,7 +95,16 @@ export function syncFiscalFields(
   const group = configuration.get('fiscalProfile') as FormGroup | null;
   if (!group) return;
   const kind = configuration.get('taxpayerKind')?.value as TaxpayerKind | undefined;
-  syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind });
+  const division = (configuration.get('state')?.value as string | null | undefined) ?? null;
+  syncFiscalFieldControls(group, fiscalFieldsFor(config?.fiscalFields ?? [], kind), fb, { kind, division });
+}
+
+/**
+ * After the division of the address changes: an answer that is a place within the previous one (a
+ * Dominican municipality) is cleared, because the server would refuse it.
+ */
+export function onDivisionChanged(configuration: FormGroup, config: CountryConfig | null, fb: FormBuilder): void {
+  syncFiscalFields(configuration, config, fb);
 }
 
 /**
@@ -149,7 +147,11 @@ export function companyPayload(value: {
     taxId: string;
     fiscalProfile?: Record<string, string>;
     address: string;
+    addressNumber?: string;
+    addressComplement?: string;
+    addressDistrict?: string;
     city: string;
+    localityCode?: string;
     state: string;
     postalCode?: string;
   };
@@ -157,8 +159,7 @@ export function companyPayload(value: {
   const plan = value.plan as { selectedPlanId: string; billingPeriod: string };
   return {
     organizationName: business.companyName,
-    // The country is the authoritative fiscal field. The server resolves the region from it and
-    // ignores any region id the client supplies.
+    // The only statement of the market: the region is the server's catalogue row for it.
     countryCode: configuration.country,
     taxpayerKind: configuration.taxpayerKind,
     taxId: configuration.taxId,
@@ -166,7 +167,13 @@ export function companyPayload(value: {
     industry: business.industry,
     companySize: business.companySize || undefined,
     address: configuration.address,
-    city: configuration.city,
+    // A line the country does not have is empty, and not sent: the server refuses it there.
+    addressNumber: configuration.addressNumber || undefined,
+    addressComplement: configuration.addressComplement || undefined,
+    addressDistrict: configuration.addressDistrict || undefined,
+    // The catalogue's name of the locality where the country codes them (see `bindAddressLines`).
+    city: configuration.city || undefined,
+    localityCode: configuration.localityCode || undefined,
     state: configuration.state,
     postalCode: configuration.postalCode || undefined,
     planId: plan.selectedPlanId,

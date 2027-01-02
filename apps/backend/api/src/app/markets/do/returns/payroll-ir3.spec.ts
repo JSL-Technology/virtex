@@ -23,6 +23,7 @@ describe('DGII IR-3 — conciliación de retenciones de asalariados', () => {
       taxId: '131246753',
       legalName: 'Empresa SRL',
       country: 'DO',
+      taxpayerKind: 'company',
       fiscalProfile: {},
     },
     period: { year: 2026, month: 9, from: '2026-09-01', to: '2026-09-30' },

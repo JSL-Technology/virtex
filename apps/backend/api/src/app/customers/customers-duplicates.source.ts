@@ -1,9 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
 import { DuplicateRecord, DuplicateSourceRegistry } from '../contracts/data-quality/duplicate-sources.contract';
 import { PERMISSIONS } from '../shared/permissions';
 import { Customer, CustomerStatus } from './entities/customer.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Customers, offered to the duplicate check: every one not set inactive. */
 @Injectable()
@@ -14,7 +14,7 @@ export class CustomersDuplicatesSource implements OnModuleInit {
 
   constructor(
     private readonly registry: DuplicateSourceRegistry,
-    @InjectRepository(Customer) private readonly customers: Repository<Customer>,
+    @InjectTenantRepository(Customer) private readonly customers: Repository<Customer>,
   ) {}
 
   onModuleInit(): void {

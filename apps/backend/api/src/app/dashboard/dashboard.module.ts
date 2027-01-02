@@ -9,8 +9,8 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { AuthModule } from '../auth/auth.module';
 import { CacheModule } from '@nestjs/cache-manager';
 import { FinancialReportingModule } from '../financial-reporting/financial-reporting.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -19,7 +19,7 @@ import { Organization } from '../organizations/entities/organization.entity';
     ChartOfAccountsModule,
     InventoryModule,
     FinancialReportingModule,
-    TypeOrmModule.forFeature([Organization]),
+    TenantDataModule.forFeature([Organization]),
   ],
 
   controllers: [DashboardController],

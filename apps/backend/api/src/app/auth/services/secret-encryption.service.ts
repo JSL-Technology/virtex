@@ -13,8 +13,7 @@ import { InternalServerError } from '../../i18n/localized.exception';
  * It is now a thin, named façade over {@link CryptoUtil}: the call sites keep reading as what they
  * are (encrypting an IdP secret, not "using the crypto utility"), the domain-specific error
  * message is preserved, and there is exactly one key derivation and one format in the process.
- * Values written by the previous implementation are still readable — `CryptoUtil.decrypt`
- * resolves the old three-part shape by trial decryption.
+ * `identity_providers.client_secret_encrypted` admits only that format (its CHECK).
  */
 @Injectable()
 export class SecretEncryptionService {

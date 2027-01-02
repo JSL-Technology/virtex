@@ -1,16 +1,16 @@
-import { CREDENTIAL_OVERLAP_HOURS, IntegrationEventType, OutboundFailure, PublicApiScope, WEBHOOK_TEST_EVENT } from '@virtex/shared/types';
+import { CREDENTIAL_OVERLAP_HOURS, IntegrationEventType, OutboundFailure, PERMISSIONS, PublicApiScope, WEBHOOK_TEST_EVENT } from '@virtex/shared/types';
 
 /**
  * How the screen says what the server names. Written one by one, so that a scope or an event added
  * to the shared lists does not compile until it can be read.
  */
 export const SCOPE_LABELS: Readonly<Record<PublicApiScope, string>> = {
-  'customers:view': 'settings.integrations.scope.customers_view',
-  'customers:create': 'settings.integrations.scope.customers_create',
-  'customers:edit': 'settings.integrations.scope.customers_edit',
-  'products:view': 'settings.integrations.scope.products_view',
-  'invoices:view': 'settings.integrations.scope.invoices_view',
-  'invoices:create': 'settings.integrations.scope.invoices_create',
+  [PERMISSIONS.CUSTOMERS_VIEW]: 'settings.integrations.scope.customers_view',
+  [PERMISSIONS.CUSTOMERS_CREATE]: 'settings.integrations.scope.customers_create',
+  [PERMISSIONS.CUSTOMERS_EDIT]: 'settings.integrations.scope.customers_edit',
+  [PERMISSIONS.PRODUCTS_VIEW]: 'settings.integrations.scope.products_view',
+  [PERMISSIONS.INVOICES_VIEW]: 'settings.integrations.scope.invoices_view',
+  [PERMISSIONS.INVOICES_CREATE]: 'settings.integrations.scope.invoices_create',
 };
 
 export const EVENT_LABELS: Readonly<Record<IntegrationEventType | typeof WEBHOOK_TEST_EVENT, string>> = {

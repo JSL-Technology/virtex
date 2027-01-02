@@ -2,7 +2,6 @@ import { ChartOfAccountsDataTransferProvider } from './chart-of-accounts-data-tr
 
 import { Module, forwardRef } from '@nestjs/common';
 import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { Account } from './entities/account.entity';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
@@ -18,22 +17,30 @@ import { AccountJobsProcessor } from './account-jobs.processor';
 import { WebsocketsModule } from '../websockets/websockets.module';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
 import { AccountBalancesService } from './account-balances.service';
+import { AccountStructureProvisioning, CountryChartProvisioning } from './provisioning/chart-of-accounts.provisioning';
+import { AccountDeterminationService } from './services/account-determination.service';
+import { AccountDefaults } from './entities/account-defaults.entity';
+import { AccountDefaultsService } from './services/account-defaults.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // Only entities this module owns.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Account,
       AccountSegment,
       AccountHistory,
       AccountSegmentDefinition,
       AccountHierarchyVersion,
+      // The company's default accounts (ARQ-03): the chart owns them, not Identity.
+      AccountDefaults,
     ]),
     BullModule.registerQueue({ name: 'account-jobs' }),
-    forwardRef(() => AuditModule),
+    AuditModule,
     // JournalQueryService (from JournalEntriesModule) replaces the direct JournalEntryLine
-    // repository that used to live here. The forwardRef is symmetric: JournalEntries already
-    // imports ChartOfAccounts via forwardRef for account-id resolution during posting.
+    // repository that used to live here. JournalEntries imports ChartOfAccounts back for
+    // account-id resolution during posting: the one cycle inside Accounting, so this side keeps
+    // the `forwardRef` (checked against `verify:boot`; ADR-0037).
     forwardRef(() => JournalEntriesModule),
     WebsocketsModule,
   ],
@@ -47,12 +54,20 @@ import { AccountBalancesService } from './account-balances.service';
   ],
   providers: [
     ChartOfAccountsService,
+    AccountDefaultsService,
     AccountBalancesService,
     AccountSegmentsService,
     AccountJobsProcessor,
     // «Exportar» in the chart of accounts (QA A-13).
     ChartOfAccountsDataTransferProvider,
+    // The chart's share of setting up a company: its code structure and its opening chart
+    // (contracts/tenant-provisioning).
+    AccountStructureProvisioning,
+    CountryChartProvisioning,
+    // Which account a subledger posts a concept to: one rule for all of them
+    // (contracts/accounting/account-determination, ARQ-02).
+    AccountDeterminationService,
   ],
-  exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService],
+  exports: [ChartOfAccountsService, AccountBalancesService, AccountSegmentsService, AccountDefaultsService],
 })
 export class ChartOfAccountsModule {}

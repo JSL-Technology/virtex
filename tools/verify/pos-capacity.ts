@@ -26,6 +26,8 @@ import type { Company, Order, Sold } from './support/pos-capacity-instance';
 const INSTANCES = (process.env.CAPACITY_INSTANCES ?? '1,2,3').split(',').map(Number);
 const SECONDS = Number(process.env.CAPACITY_SECONDS ?? 10);
 const TILLS = Number(process.env.CAPACITY_TILLS ?? 6);
+/** How long an instance has to close and erase what it founded once told to stop. */
+const STOP_MS = 120_000;
 const answerOf = <T>(child: ChildProcess): Promise<T> =>
   new Promise((resolve, reject) => {
     const gone = (code: number | null) => reject(new Error(`An instance ended with code ${code}`));
@@ -65,11 +67,12 @@ function postgresCpuMs(): number | null {
 async function main(): Promise<void> {
   const most = Math.max(...INSTANCES);
   const children = Array.from({ length: most }, (_, i) => fork(join(__dirname, 'support', 'pos-capacity-instance.ts'), [String(i), String(TILLS)]));
+  const ended = children.map((child) => new Promise<number | null>((resolve) => child.once('exit', (code) => resolve(code))));
   const failures: string[] = [];
   const rows: Array<Record<string, string | number | null>> = [];
   try {
     await Promise.all(children.map((child) => answerOf(child)));
-    // One by one: the signup takes its address and its RNC from the clock.
+    // One by one: the signup takes its source address from the clock.
     const companies: Company[] = [];
     for (const [i, child] of children.entries()) companies.push(await ask<Company>(child, { do: 'found', label: `Capacidad${i}` }));
 
@@ -103,9 +106,17 @@ async function main(): Promise<void> {
     console.log(`\n${availableParallelism()} processors, shared with PostgreSQL and Redis; Node ${process.version}; ${SECONDS} s each; ${TILLS} tills per instance, one sale after another.\n`);
     console.table(rows);
     console.log(`The shared company: ${sales} sales, ${numbers} different fiscal numbers.`);
-    await Promise.all(children.map((child) => ask(child, { do: 'stop' })));
   } finally {
-    for (const child of children) child.kill();
+    // Told to stop, each instance erases the company it founded, and its exit status says whether it
+    // could (F-43). Killed, it would leave the company behind: only one that does not end is.
+    for (const child of children) if (child.connected) child.send({ do: 'stop' } satisfies Order);
+    const codes = await Promise.race([Promise.all(ended), new Promise<null>((resolve) => setTimeout(() => resolve(null), STOP_MS).unref())]);
+    if (codes === null) {
+      failures.push(`an instance did not end within ${STOP_MS / 1000} s of being told to stop: the company it founded may remain`);
+      for (const child of children) child.kill();
+    } else {
+      for (const [i, code] of codes.entries()) if (code !== 0) failures.push(`instance ${i} ended with code ${code}: the company it founded may remain`);
+    }
   }
   if (process.env.OUT_DIR) {
     mkdirSync(process.env.OUT_DIR, { recursive: true });

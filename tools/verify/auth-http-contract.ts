@@ -20,22 +20,20 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyCookie from '@fastify/cookie';
+import type { InjectOptions } from 'fastify';
 import { DataSource } from 'typeorm';
 import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { JwtService } from '@nestjs/jwt';
 import { AuthConfig } from '../../apps/backend/api/src/app/auth/auth.config';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
-import { purgeProbeAccounts } from './probe-cleanup';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -83,7 +81,7 @@ const cookieHeader = (jar: Record<string, { value: string }>): string =>
     .map(([name, { value }]) => `${name}=${value}`)
     .join('; ');
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     logger: ['error'],
   });
@@ -120,30 +118,25 @@ async function main() {
   const probeAddress = `127.${(Date.now() >> 16) & 0xff}.${(Date.now() >> 8) & 0xff}.${
     (Date.now() % 254) + 1
   }`;
-  const inject = (options: Parameters<typeof server.inject>[0]) =>
-    server.inject({ remoteAddress: probeAddress, ...(options as object) } as never);
+  // `inject` is overloaded; its last signature takes nothing, so `Parameters<>` cannot name the options.
+  const inject = (options: InjectOptions) => server.inject({ remoteAddress: probeAddress, ...options });
   const ds = app.get(DataSource);
   const localization = app.get(LocalizationService);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const saas = app.get(SaasService);
 
   // The probe registers a real Dominican RNC, and `organizations` is uniquely indexed on
-  // (tax_id, fiscal_region_id). Without this the script passes once and then fails on every run
-  // after, on a machine where nothing has regressed.
-  const purged = await purgeProbeAccounts(ds);
-  if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
+  // (tax_id, country): the run draws one nobody holds, and erases its company when it ends.
+  const contractTaxId = await run.unusedTaxId('DO');
 
   // ---------------------------------------------------------------------------------------
   // A real, paid tenant to sign in as.
   // ---------------------------------------------------------------------------------------
   const password = 'C0ntract!Probe#2026';
   const email = `http-contract-${Date.now()}@example.test`;
-  const region = await localization.findRegionByCountryCode('DO');
   const plan = (await saas.getPlans())[0];
 
-  const pendingRepo = ds.getRepository(PendingRegistration);
-  const pending = await pendingRepo.save(
-    pendingRepo.create({
+  const pending = await openProbeSignup(app, {
       email,
       firstName: 'Contract',
       lastName: 'Probe',
@@ -151,10 +144,9 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: 'Contract Probe SRL',
-      taxId: '130862346',
+      taxId: contractTaxId,
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region!.id,
       industry: 'technology',
       companySize: '1-10',
       address: 'Calle Probe 1',
@@ -163,18 +155,17 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: plan.slug,
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
-  );
+  });
   // Unique per run: a provider subscription bills one subscription of ours.
   const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  await registration.completePendingRegistration(pending.id, {
+  run.adoptSignup(pending.id);
+  const owner = await registration.completePendingRegistration(pending.id, {
     customerId: `cus_contract_${providerRun}`,
     subscriptionId: `sub_contract_${providerRun}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
+  run.adopt((owner as unknown as { organizationId: string }).organizationId);
 
   // ---------------------------------------------------------------------------------------
   // The public fiscal configuration the signup form is built from.
@@ -184,15 +175,15 @@ async function main() {
   check('every supported market is offered', countries.json<unknown[]>().length >= 19);
 
   const usConfig = await inject({ method: 'GET', url: '/api/v1/localization/config/US' });
-  const us = usConfig.json<Record<string, never>>();
+  const us = usConfig.json<{ individualDocument?: unknown; address: { divisions?: unknown[] } }>();
   check('a country publishes its own fiscal specification', usConfig.statusCode === 200);
   check(
     'the United States publishes the SSN/ITIN alternative to an EIN',
-    Boolean((us as { individualDocument?: unknown }).individualDocument),
+    Boolean(us.individualDocument),
   );
   check(
     'the United States publishes its states as coded divisions',
-    ((us as { address: { divisions?: unknown[] } }).address.divisions ?? []).length === 52,
+    (us.address.divisions ?? []).length === 52,
   );
 
   // ---------------------------------------------------------------------------------------
@@ -282,7 +273,7 @@ async function main() {
     organizationName: 'Otra Empresa',
     countryCode: 'DO',
     taxpayerKind: 'company',
-    taxId: '130862346', // the identity registered above
+    taxId: contractTaxId, // the identity registered above
     firstName: 'A',
     lastName: 'B',
     password,
@@ -611,10 +602,7 @@ async function main() {
       : '\nTHE AUTHENTICATION SURFACE BEHAVES AS SPECIFIED',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:auth-contract', main);

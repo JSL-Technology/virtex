@@ -1,7 +1,8 @@
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
-import { describeWithDb, newId, openTestDataSource } from '../common/database/testing/integration-db';
+import { AppRoleHarness, describeWithDb, newId, openAppRoleHarness, openTestDataSource } from '../common/database/testing/integration-db';
 import { ControlPlaneService } from './control-plane.service';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The control plane's directory, against PostgreSQL: the invariants the database keeps for every
@@ -10,6 +11,7 @@ import { SubscriptionsService } from './subscriptions/subscriptions.service';
  * Raw SQL for the invariants, deliberately: the question is what the schema permits whoever writes,
  * not what a service happens to check before it writes.
  */
+// F-31: inserts companies itself — the placement trigger fires on the INSERT, and what it does with one that names a tenant, one that repeats an id and one the application role writes is the subject.
 describeWithDb('control plane', () => {
   jest.setTimeout(120_000);
 
@@ -22,8 +24,8 @@ describeWithDb('control plane', () => {
   async function company(label: string, tenantId?: string, run: Pick<EntityManager, 'query'> = ds): Promise<string> {
     const id = await newId(ds);
     await run.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "timezone"${tenantId ? ', "tenant_id"' : ''})
-       VALUES ($1, $2, 'America/Santo_Domingo'${tenantId ? ', $3' : ''})`,
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language"${tenantId ? ', "tenant_id"' : ''})
+       VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es'${tenantId ? ', $3' : ''})`,
       tenantId ? [id, `QA ${label} ${id.slice(0, 8)}`, tenantId] : [id, `QA ${label} ${id.slice(0, 8)}`],
     );
     companies.push(id);
@@ -83,7 +85,7 @@ describeWithDb('control plane', () => {
 
   beforeAll(async () => {
     ds = await openTestDataSource();
-    controlPlane = new ControlPlaneService(ds, new SubscriptionsService());
+    controlPlane = new ControlPlaneService(new TenantUnitOfWork(ds), new SubscriptionsService());
   });
 
   afterAll(async () => {
@@ -116,14 +118,22 @@ describeWithDb('control plane', () => {
 
   it('places nothing for an insert that names a company already there (ON CONFLICT … DO NOTHING)', async () => {
     const id = await company('Existente');
-    const [{ before }] = await ds.query(`SELECT count(*)::int AS "before" FROM "control_plane"."subscriber_organizations"`);
+    const placed = await placement(id);
+    // A name nothing else carries: a placement would name its customer and its tenant after it. The
+    // whole table is not counted, because every suite running beside this one adds and removes
+    // companies — and with them their customers — while it runs.
+    const repeated = `QA repetida ${id.slice(0, 8)}`;
     await ds.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, 'QA repetida', 'America/Santo_Domingo')
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language") VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es')
        ON CONFLICT ("id") DO NOTHING`,
-      [id],
+      [id, repeated],
     );
-    const [{ after }] = await ds.query(`SELECT count(*)::int AS "after" FROM "control_plane"."subscriber_organizations"`);
-    expect(after).toBe(before);
+    const [{ customers }] = await ds.query(
+      `SELECT count(*)::int AS "customers" FROM "control_plane"."subscriber_organizations" WHERE "name" = $1`,
+      [repeated],
+    );
+    expect(customers).toBe(0);
+    expect(await placement(id)).toEqual(placed);
   });
 
   it('refuses a new company when no active pool cell has room', async () => {
@@ -273,29 +283,30 @@ describeWithDb('control plane', () => {
   });
 });
 
-const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
-
 /**
  * The same directory as production uses it: connected as `virtex_app`, which reads it and keeps the
  * members of each contract, but writes tenants and customers only through the database's functions.
  */
-(APP_PASSWORD ? describeWithDb : describe.skip)('control plane (as virtex_app)', () => {
+describeWithDb('control plane (as virtex_app)', () => {
   jest.setTimeout(120_000);
+  // Through the role harness: it used to need the role's password, and without it the suite was
+  // skipped — locally, always (AUDIT-005). The suite above is the operator's: it suspends tenants
+  // and drains cells in the transaction that then inserts, which only the schema owner does.
+  let roles: AppRoleHarness;
   let owner: DataSource;
   let app: DataSource;
   const companies: string[] = [];
 
   beforeAll(async () => {
-    owner = await openTestDataSource();
-    app = await new DataSource({ ...(owner.options as object), username: 'virtex_app', password: APP_PASSWORD } as never).initialize();
+    roles = await openAppRoleHarness();
+    ({ app, admin: owner } = roles);
   });
 
   afterAll(async () => {
     if (owner?.isInitialized) {
       await owner.query(`DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`, [companies]);
-      await owner.destroy();
     }
-    if (app?.isInitialized) await app.destroy();
+    await roles?.close();
   });
 
   it('reads the directory, but cannot create, change or delete a tenant or a customer by itself', async () => {
@@ -316,7 +327,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       [id, 'Como la aplicación'],
       [destination, 'Destino de la aplicación'],
     ] as const) {
-      await app.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [
+      await app.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language") VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es')`, [
         companyId,
         `QA ${label} ${companyId.slice(0, 8)}`,
       ]);
@@ -341,7 +352,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
 
   it('records the founder of a company as the owner of its contract', async () => {
     const id = await newId(owner);
-    await app.query(`INSERT INTO "organizations" ("id", "legal_name", "timezone") VALUES ($1, $2, 'America/Santo_Domingo')`, [
+    await app.query(`INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language") VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es')`, [
       id,
       `QA Fundada por la aplicación ${id.slice(0, 8)}`,
     ]);
@@ -352,7 +363,7 @@ const APP_PASSWORD = process.env['APP_DB_PASSWORD'];
       `qa-control-plane-app-${founder}@virtex.test`,
     ]);
     try {
-      const service = new ControlPlaneService(app, new SubscriptionsService());
+      const service = new ControlPlaneService(new TenantUnitOfWork(app), new SubscriptionsService());
       await service.recordFounder(app.manager, id, founder);
       const [{ customer }] = await app.query(
         `SELECT t."subscriber_organization_id" AS "customer" FROM "organizations" o JOIN "control_plane"."tenants" t ON t."id" = o."tenant_id" WHERE o."id" = $1`,

@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { AiGatewayService } from './ai-gateway.service';
 import { costMicroUsd } from './ai-models';
 import { SaasResource } from '../../saas/contracts/entitlements.contract';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const settings: Record<string, unknown> = {
   ANTHROPIC_API_KEY: 'sk-test',
@@ -37,7 +38,7 @@ function build(config: Record<string, unknown> = settings) {
     { get: (key: string) => config[key] } as never,
     entitlements as never,
     requests as never,
-    fakeTenantDataSource(),
+    new TenantUnitOfWork(fakeTenantDataSource()),
     policy as never,
   );
   const create = jest.fn();

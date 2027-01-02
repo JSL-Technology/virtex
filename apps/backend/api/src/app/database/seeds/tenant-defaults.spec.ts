@@ -23,7 +23,7 @@ function recorder() {
   return { runner, statements, into };
 }
 
-const context = (country: string, booksLanguage: string): TenantDefaultsContext => ({
+const context = (country: string, booksLanguage: SeedLanguage): TenantDefaultsContext => ({
   organizationId: '00000000-0000-0000-0000-000000000001',
   country,
   booksLanguage,
@@ -89,6 +89,15 @@ describe('tenant defaults seed', () => {
     await seedTenantDefaults(runner, context('BR', 'pt'), translate);
     expect(into('customers')[0].params[1]).toBe('Consumidor final');
     expect(into('payment_methods').map((m) => m.params[2])).toContain('Boleto bancário');
+  });
+
+  it('no longer names the day column payment terms replaced (ARQ-11)', async () => {
+    const { runner, into } = recorder();
+    await seedTenantDefaults(runner, context('DO', 'es'), translate);
+    // The final consumer follows the company's default term, which a new company starts on «due on
+    // receipt»; the terms themselves are the payment-terms module's to seed.
+    expect(into('customers')[0].sql).not.toContain('payment_term');
+    expect(into('payment_terms')).toEqual([]);
   });
 
   it('is idempotent by construction: every insert is guarded', async () => {

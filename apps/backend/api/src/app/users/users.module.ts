@@ -1,5 +1,4 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { UsersService } from './users.service';
@@ -23,17 +22,20 @@ import { OrganizationsModule } from '../organizations/organizations.module';
 import { OrganizationInvitation } from '../organizations/entities/organization-invitation.entity';
 import { OrganizationInvitationsService } from './invitations/organization-invitations.service';
 import { OrganizationInvitationsController } from './invitations/organization-invitations.controller';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
+import { CredentialStore } from './persistence/credential-store';
+import { PeopleDirectory } from './persistence/people-directory';
 // SessionInvalidatorPort and PasswordVerifierPort are provided by AuthModule (imported below).
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Organization, UserWorkspace, UserNavigationFavorite, OrganizationInvitation]),
+    TenantDataModule.forFeature([User, Organization, UserWorkspace, UserNavigationFavorite, OrganizationInvitation]),
     RolesModule,
     MailModule,
     UserCacheModule,
     StorageModule,
     forwardRef(() => AuthModule),
-    forwardRef(() => AuditModule),
+    AuditModule,
     forwardRef(() => OrganizationsModule),
   ],
 
@@ -46,7 +48,9 @@ import { OrganizationInvitationsController } from './invitations/organization-in
     { provide: UserProfilePort, useExisting: UsersService },
     UserSubscriber,
     PasswordService,
+    CredentialStore,
+    PeopleDirectory,
   ],
-  exports: [UsersService, UserProfilePort, TypeOrmModule],
+  exports: [UsersService, UserProfilePort, TenantDataModule, CredentialStore, PeopleDirectory],
 })
 export class UsersModule {}

@@ -1,11 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../entities/fiscal-submission.entity';
 import { FiscalRejectionResolution, FiscalSubmissionRejection, UnreceivedCause } from '../entities/fiscal-submission-rejection.entity';
 import { FiscalAttemptKind } from '../entities/fiscal-submission-attempt.entity';
 import { FiscalRangeService } from './fiscal-range.service';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
-import { AuthorityMessageView, authorityMessagesOf, fiscalNumberText, knownMarket, sequenceOfFiscalNumber, validateTaxId } from '../../markets';
+import {
+  AuthorityMessageView,
+  authorityMessagesOf,
+  fiscalNumberText,
+  knownMarket,
+  sequenceOfFiscalNumber,
+  statedDocumentServes,
+  type StatedDocument,
+} from '../../markets';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 export { UnreceivedCause };
 
@@ -71,7 +80,7 @@ export class FiscalRejectionService {
   private readonly logger = new Logger(FiscalRejectionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly ranges: FiscalRangeService,
   ) {}
 
@@ -383,24 +392,21 @@ export class FiscalRejectionService {
     return rows[0]?.valid_until ?? null;
   }
 
-  /** A type that names the buyer for their tax credit still needs one the market recognises. */
-  assertBuyerQualifies(
-    countryCode: string,
-    documentType: string | null,
-    buyerTaxId: string | null,
-    buyerDocumentCountry: string | null = null,
-  ): void {
+  /**
+   * A type that names the buyer for their tax credit still needs one the market registers as a
+   * taxpayer, by the document the corrected document states for them (L-8c): a document of another
+   * state never qualifies (QA-04), and neither does a number with no document beside it.
+   */
+  assertBuyerQualifies(countryCode: string, documentType: string | null, buyer: StatedDocument): void {
     const type = knownMarket(countryCode)?.documents.types.find((candidate) => candidate.code === documentType);
     if (!type?.requiresBuyerTaxId) return;
-    // A document of another state never qualifies the buyer for this market's tax credit (QA-04).
-    const foreign = !!buyerDocumentCountry && buyerDocumentCountry.toUpperCase() !== countryCode.toUpperCase();
-    if (foreign || !validateTaxId(countryCode, (buyerTaxId ?? '').replace(/\s+/g, ''))) {
+    if (!statedDocumentServes(countryCode, buyer)) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
     }
   }
 
   /** Every rejected attempt of a document, newest first, as a screen may see it. */
-  async history(organizationId: string, ref: RejectedDocumentRef, manager: EntityManager = this.dataSource.manager): Promise<VisibleRejection[]> {
+  async history(organizationId: string, ref: RejectedDocumentRef, manager: EntityManager = this.db.manager): Promise<VisibleRejection[]> {
     const [column, id] = refColumn(ref);
     const rows = await manager
       .getRepository(FiscalSubmissionRejection)

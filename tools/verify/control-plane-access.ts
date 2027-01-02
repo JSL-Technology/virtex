@@ -38,7 +38,9 @@
  */
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
+import { operatorConnection } from './support/operator-connection';
 import { bootApplication, qaCompanySession, type QaCall } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 
 let failures = 0;
@@ -60,29 +62,13 @@ const ROUTES = {
 /** The routes about the person rather than the company: they answer whatever state the company is in. */
 const PERSONAL = { session: '/api/v1/auth/session', memberships: '/api/v1/organizations/memberships' } as const;
 
-/** A connection as the control plane's operator: the owner itself, or the role named in the environment. */
-async function operatorConnection(app: DataSource): Promise<{ db: DataSource; own: boolean }> {
-  const username = process.env['CONTROL_PLANE_OPERATOR_USERNAME'];
-  if (!username) return { db: app, own: false };
-  const options = app.options as { host?: string; port?: number; database?: string };
-  const db = new DataSource({
-    type: 'postgres',
-    host: options.host,
-    port: options.port,
-    database: options.database,
-    username,
-    password: process.env['CONTROL_PLANE_OPERATOR_PASSWORD'] || undefined,
-  });
-  return { db: await db.initialize(), own: true };
-}
-
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
   const ds = app.get(DataSource);
   const saas = app.get(SaasService, { strict: false });
   const operator = await operatorConnection(ds);
   try {
-    const qa = await qaCompanySession(app, 'productos');
+    const qa = await qaCompanySession(app, run, 'productos');
     check('la propietaria inicia sesión', qa.signedIn);
     const company = qa.organizationId;
     const call: QaCall = qa.call;
@@ -267,10 +253,7 @@ async function main(): Promise<void> {
       ? '\n✓ El servidor sirve a cada empresa lo que el plano de control dice: sus productos en servicio, y solo mientras su tenant y su cliente están activos.\n'
       : `\n✗ ${failures} comprobaciones fallaron.\n`,
   );
-  process.exit(failures === 0 ? 0 : 1);
+  return failures === 0 ? 0 : 1;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:control-plane-access', main);

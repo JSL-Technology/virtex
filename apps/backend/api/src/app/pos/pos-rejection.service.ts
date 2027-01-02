@@ -1,15 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PosSale } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { FiscalRejectionService, RejectedDocumentRef, UnreceivedCause, VisibleRejection } from '../einvoicing/services/fiscal-rejection.service';
 import { FiscalRefusal, FiscalSubmission } from '../einvoicing/entities/fiscal-submission.entity';
 import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submission.service';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
+import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
+import { NO_TILL_BUYER, TillBuyerDocument, tillBuyerDocument, tillBuyerStated } from './till-buyer';
 import { NotFoundError } from '../i18n/localized.exception';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
 import { AuthorityMessageView, authorityMessagesOf } from '../markets';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What the till's screens offer for a document the authority rejected or never received. */
 export interface PosRejectionState {
@@ -44,13 +48,15 @@ export class PosRejectionService {
   private readonly logger = new Logger(PosRejectionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly rejections: FiscalRejectionService,
     private readonly fiscalSubmissions: FiscalSubmissionService,
+    /** Which document a corrected buyer identifier is, by the catalogue (L-8b). */
+    private readonly buyerDocuments: PartyDocumentResolver,
   ) {}
 
   async state(organizationId: string, ref: { posSaleId: string } | { posSaleReturnId: string }): Promise<PosRejectionState> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const submission = await manager.findOne(FiscalSubmission, { where: { organizationId, ...ref } });
     const history = await this.rejections.history(organizationId, ref, manager);
     const cause = submission ? await this.rejections.causeOf(manager, submission) : null;
@@ -70,11 +76,15 @@ export class PosRejectionService {
 
   /** A rejected till sale, corrected (the buyer it names) and sent again. */
   async reissueSale(organizationId: string, saleId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSale> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const sale = await this.lock(manager, PosSale, organizationId, saleId);
-      if (dto.customerTaxId !== undefined) sale.customerTaxId = dto.customerTaxId?.replace(/[\s-]+/g, '') || null;
+      // The corrected identifier, with the document it is (L-8b): the sale stores the two together.
+      if (dto.customerTaxId !== undefined) {
+        const { country } = await organizationFiscalIdentity(manager, organizationId);
+        Object.assign(sale, await tillBuyerDocument(this.buyerDocuments, country, dto.customerTaxId, dto.customerTaxIdType));
+      }
       if (dto.customerName !== undefined) sale.customerName = dto.customerName?.trim() || null;
-      await this.renumber(manager, organizationId, { posSaleId: saleId }, sale, sale.customerTaxId, actorUserId, dto.reason);
+      await this.renumber(manager, organizationId, { posSaleId: saleId }, sale, sale, actorUserId, dto.reason);
       const kept = await manager.save(PosSale, sale);
       await this.fiscalSubmissions.assertPosSaleIssuable(kept, manager);
       return kept;
@@ -85,14 +95,14 @@ export class PosRejectionService {
 
   /** A rejected till return's credit note, sent again. */
   async reissueReturn(organizationId: string, returnId: string, dto: ReissueRejectedPosDto, actorUserId: string | null): Promise<PosSaleReturn> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const saleReturn = await this.lock(manager, PosSaleReturn, organizationId, returnId);
       // The note names the buyer of the sale it credits; it is not corrected on its own.
-      const [sale] = await manager.query(`SELECT "customer_tax_id" FROM "pos_sales" WHERE "id" = $1 AND "organization_id" = $2`, [
-        saleReturn.posSaleId,
-        organizationId,
-      ]);
-      await this.renumber(manager, organizationId, { posSaleReturnId: returnId }, saleReturn, sale?.customer_tax_id ?? null, actorUserId, dto.reason);
+      const sale = await manager.findOne(PosSale, {
+        select: { id: true, customerTaxId: true, customerTaxIdType: true, customerTaxIdCountry: true },
+        where: { id: saleReturn.posSaleId, organizationId },
+      });
+      await this.renumber(manager, organizationId, { posSaleReturnId: returnId }, saleReturn, sale ?? NO_TILL_BUYER, actorUserId, dto.reason);
       const kept = await manager.save(PosSaleReturn, saleReturn);
       await this.fiscalSubmissions.assertPosReturnIssuable(kept, manager);
       return kept;
@@ -112,19 +122,19 @@ export class PosRejectionService {
     organizationId: string,
     ref: RejectedDocumentRef,
     document: NumberedTillDocument,
-    buyerTaxId: string | null,
+    buyer: TillBuyerDocument,
     actorUserId: string | null,
     reason: string,
   ): Promise<void> {
     const { submission, cause } = await this.rejections.lockUnreceived(manager, organizationId, ref);
     const today = await organizationToday(manager, organizationId);
     if (submission.replacesFiscalNumber) {
-      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyerTaxId);
+      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, tillBuyerStated(buyer));
       return this.rejections.reissueReplacement(manager, organizationId, { submission, cause }, { today, actorUserId, reason });
     }
     const rejection = await this.rejections.archive(manager, submission, cause);
     const expiry = await this.expiryOf(manager, organizationId, submission.countryCode, document);
-    this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyerTaxId);
+    this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, tillBuyerStated(buyer));
     if (!this.rejections.mayReuseNumber(submission, cause, expiry, today)) {
       const next = await this.rejections.redraw(
         manager,
@@ -190,7 +200,7 @@ export class PosRejectionService {
   }
 
   private transmit(organizationId: string, label: string, run: () => Promise<unknown>): void {
-    runAsTenantJob(this.dataSource, organizationId, run).catch((error) =>
+    this.db.run(organizationId, run).catch((error) =>
       this.logger.error(`Fiscal transmission for ${label} failed: ${(error as Error).message}`),
     );
   }

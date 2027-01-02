@@ -1,7 +1,13 @@
-import { DataSource, Repository } from 'typeorm';
-import { Organization } from '../organizations/entities/organization.entity';
+import { Repository } from 'typeorm';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { FiscalCalendarService } from './fiscal-calendar.service';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  deleteTestOrganizations,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * What "today" and "this year" mean for a tenant.
@@ -26,68 +32,56 @@ import { FiscalCalendarService } from './fiscal-calendar.service';
  * filers close on 30 June or 30 September, and Latin American subsidiaries follow their parent's
  * year; `1 January` is simply not their year start, and the tenant's own `fiscal_years` rows say
  * what is.
+ *
+ * Asked as the application's role, in the unit of work of the company asked about: every call
+ * names its tenant first, and goes to that tenant's connection. The tenants are fixtures.
  */
-const DB_AVAILABLE = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
-const describeWithDb = DB_AVAILABLE ? describe : describe.skip;
 
 describeWithDb('fiscal calendar', () => {
   jest.setTimeout(120_000);
 
-  let dataSource: DataSource;
-  let calendar: FiscalCalendarService;
-  let organizations: Repository<Organization>;
+  let db: AppRoleHarness;
+  let calendar: Pick<FiscalCalendarService, 'today' | 'fiscalYearContaining' | 'defaultPeriod' | 'resolvePeriod'>;
   let fiscalYears: Repository<FiscalYear>;
 
   const created: string[] = [];
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'postgres',
-      host: process.env['DB_HOST'],
-      port: Number(process.env['DB_PORT'] ?? 5432),
-      username: process.env['DB_USERNAME'],
-      password: process.env['DB_PASSWORD'] || undefined,
-      database: process.env['DB_NAME'],
-      synchronize: false,
-      logging: false,
-      entities: [`${__dirname}/../**/*.entity.{js,ts}`],
-    });
-    await dataSource.initialize();
+    db = await openAppRoleHarness();
 
-    organizations = dataSource.getRepository(Organization);
-    fiscalYears = dataSource.getRepository(FiscalYear);
+    fiscalYears = db.admin.getRepository(FiscalYear);
     // Firma actual: el servicio dejó de recibir el repositorio de empresas cuando la separación
     // modular de septiembre lo movió aquí desde `shared/` — lee el inquilino por el DataSource.
     // El spec se quedó llamándolo con la firma vieja y dejó de COMPILAR, así que estas cinco
     // pruebas sobre el día contable del inquilino no se han ejecutado desde entonces.
-    calendar = new FiscalCalendarService(fiscalYears, dataSource);
+    const service = new FiscalCalendarService(db.uow.getRepository(FiscalYear), db.uow);
+    calendar = {
+      today: (organizationId, ...rest) => db.asTenant(organizationId, () => service.today(organizationId, ...rest)),
+      fiscalYearContaining: (organizationId, ...rest) =>
+        db.asTenant(organizationId, () => service.fiscalYearContaining(organizationId, ...rest)),
+      defaultPeriod: (organizationId, ...rest) => db.asTenant(organizationId, () => service.defaultPeriod(organizationId, ...rest)),
+      resolvePeriod: (organizationId, ...rest) => db.asTenant(organizationId, () => service.resolvePeriod(organizationId, ...rest)),
+    };
   });
 
   afterAll(async () => {
-    if (created.length) {
-      await dataSource
-        .createQueryBuilder()
-        .delete()
-        .from(Organization)
-        .whereInIds(created)
-        .execute();
-    }
-    if (dataSource?.isInitialized) await dataSource.destroy();
+    await deleteTestOrganizations(db?.admin, ...created);
+    await db?.close();
   });
 
-  /** A tenant in a named zone, with an optional fiscal year. */
+  /**
+   * A tenant in a named zone, with an optional fiscal year: a Dominican company unless the test
+   * names another market, from the suites' one factory. Written here by hand with no country, it
+   * stopped every test once the country became required (L-9).
+   */
   async function tenant(options: {
     timezone?: string;
     country?: string;
     year?: { startDate: string; endDate: string };
   }): Promise<string> {
-    const organization = await organizations.save(
-      organizations.create({
-        legalName: `Calendario ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        timezone: options.timezone ?? 'UTC',
-        country: options.country ?? null,
-      } as Partial<Organization>),
-    );
+    const organization = {
+      id: await createTestOrganization(db.admin, 'Calendario', { country: options.country ?? 'DO', timezone: options.timezone }),
+    };
     created.push(organization.id);
 
     if (options.year) {
@@ -125,11 +119,17 @@ describeWithDb('fiscal calendar', () => {
       expect(await calendar.today(japanese, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-02-01');
     });
 
-    it('falls back to the country’s zone when the tenant has not set one', async () => {
-      // `organizations.timezone` defaults to 'UTC' and nothing ever set it, so the country is what
-      // actually decides for the overwhelming majority of tenants.
-      const bogota = await tenant({ timezone: 'UTC', country: 'CO' });
+    it('is its market’s day for a company created without a zone of its own', async () => {
+      // The zone is given at creation (L-9c): Bogotá's for a Colombian company.
+      const bogota = await tenant({ country: 'CO' });
       expect(await calendar.today(bogota, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-01-31');
+    });
+
+    it('is the UTC day for a company that keeps its books in UTC', async () => {
+      // `'UTC'` used to mean «not set» and read as the country's zone, so this company could not
+      // exist. It is a zone like any other now.
+      const utc = await tenant({ timezone: 'UTC', country: 'CO' });
+      expect(await calendar.today(utc, { at: AT_2100_IN_SANTO_DOMINGO })).toBe('2026-02-01');
     });
   });
 

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Warehouse } from './entities/warehouse.entity';
 import { BinLocation } from './entities/bin-location.entity';
@@ -15,6 +14,7 @@ import { assertNotInUse } from '../common/database/dependents';
 import { assertBranchUsable } from '../organizations/contracts/branch.contract';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Warehouse management master data: warehouses, bin locations and landed-cost schemes.
@@ -26,11 +26,11 @@ import { translationsAfterEdit } from '../organizations/contracts/books-language
 @Injectable()
 export class SupplyChainService {
   constructor(
-    @InjectRepository(Warehouse)
+    @InjectTenantRepository(Warehouse)
     private readonly warehouseRepository: Repository<Warehouse>,
-    @InjectRepository(BinLocation)
+    @InjectTenantRepository(BinLocation)
     private readonly binLocationRepository: Repository<BinLocation>,
-    @InjectRepository(LandedCost)
+    @InjectTenantRepository(LandedCost)
     private readonly landedCostRepository: Repository<LandedCost>,
   ) {}
 

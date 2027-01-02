@@ -1,22 +1,23 @@
 import { EntityManager } from 'typeorm';
-import { DEFAULT_LANGUAGE, isLanguageCode, mergeTranslations, type LanguageCode, type LocalizedName } from '@virtex/shared/types';
-import { Organization } from '../entities/organization.entity';
+import { mergeTranslations, type LanguageCode, type LocalizedName } from '@virtex/shared/types';
+import { existingCompanyOf } from './company.contract';
 
 /**
  * The language a company keeps its books in (`LanguageAxis.Books`): the language of the record —
- * the name a master is filed under, the narratives of its entries, what a filing reads. Fixed at
- * provisioning from the company's country; the product's default language until then.
+ * the name a master is filed under, the narratives of its entries, what a filing reads.
  *
- * Other modules ask it here rather than reading the organization themselves: what the books
- * language is, and what it is before it is set, is one rule.
+ * Stated on the row that creates the company and fixed from then on (`BooksLanguageIsOneFact1790203750000`:
+ * NOT NULL, one of the languages the product writes, and refused if changed). So this is the one
+ * answer, from the first module that asks to the last, and one a reader may keep.
+ *
+ * There used to be two: this one said Spanish while provisioning had not written the column yet,
+ * and `provisionedBooksLanguage`, for the modules seeding on the same event, said the country's —
+ * so a company in the United States filed its payment terms in English and its dimensions in
+ * Spanish (L-9d).
+ * @throws NotFoundError when the company does not exist, or the caller may not see it.
  */
 export async function organizationBooksLanguage(manager: EntityManager, organizationId: string): Promise<LanguageCode> {
-  const organization = await manager.findOne(Organization, {
-    where: { id: organizationId },
-    select: ['id', 'booksLanguage'],
-  });
-  const language = organization?.booksLanguage?.slice(0, 2).toLowerCase();
-  return isLanguageCode(language) ? language : DEFAULT_LANGUAGE;
+  return (await existingCompanyOf(manager, organizationId)).booksLanguage;
 }
 
 /**

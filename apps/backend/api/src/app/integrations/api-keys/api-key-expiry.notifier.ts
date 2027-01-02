@@ -2,10 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron } from '@nestjs/schedule';
 import { API_KEY_EXPIRY_NOTICE_DAYS } from '@virtex/shared/types';
-import { DataSource } from 'typeorm';
 import { API_KEY_EXPIRING, ApiKeyExpiringEvent } from '../../contracts/business-events/integration-health.events';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Warns, once per key, that it is about to stop working: an integration that dies on a date nobody
@@ -19,16 +19,14 @@ export class ApiKeyExpiryNotifier {
   private readonly logger = new Logger(ApiKeyExpiryNotifier.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly events: EventEmitter2,
   ) {}
 
   @Cron('40 12 * * *', { name: 'api-key-expiry-notice' })
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => void (await this.notify(organizationId)),
+    await this.db.forEachTenant(async (organizationId) => void (await this.notify(organizationId)),
       undefined,
       (organizationId, error) => this.logger.error(`API key expiry notice failed for ${organizationId}: ${(error as Error).message}`),
     );
@@ -37,7 +35,7 @@ export class ApiKeyExpiryNotifier {
   /** Marks and announces the company's keys about to expire. Returns how many. */
   async notify(organizationId: string): Promise<number> {
     // Claimed in the same statement that finds them, so two runs announce each key once.
-    const [rows]: [Array<Omit<ApiKeyExpiringEvent, 'organizationId' | 'expiresAt'> & { expiresAt: Date }>, number] = await this.dataSource.query(
+    const [rows]: [Array<Omit<ApiKeyExpiringEvent, 'organizationId' | 'expiresAt'> & { expiresAt: Date }>, number] = await this.db.query(
       `UPDATE "api_keys" SET "expiry_notified_at" = now()
         WHERE "organization_id" = $1 AND "revoked_at" IS NULL AND "expiry_notified_at" IS NULL
           AND "expires_at" > now() AND "expires_at" <= now() + make_interval(days => $2)

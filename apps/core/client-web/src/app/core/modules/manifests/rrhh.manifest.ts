@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -33,7 +34,7 @@ export const RRHH_MODULE: ModuleManifest = {
       kind: WindowKind.LIST,
       // Deliberately the narrow permission: this is what lets a person see their own pay without
       // seeing anybody else's.
-      permission: 'payroll:view_own',
+      permission: PERMISSIONS.PAYROLL_VIEW_OWN,
       titleKey: 'page_titles.my_payslips',
       icon: 'FileText',
       entityKeyFn: () => 'rrhh:my-payslips',
@@ -43,7 +44,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'payroll/runs',
       kind: WindowKind.LIST,
-      permission: 'payroll:view',
+      permission: PERMISSIONS.PAYROLL_VIEW,
       titleKey: 'page_titles.payroll_runs',
       icon: 'CalendarClock',
       entityKeyFn: () => 'rrhh:payroll-runs',
@@ -53,7 +54,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'payroll/runs/:id',
       kind: WindowKind.DOCUMENT,
-      permission: 'payroll:view',
+      permission: PERMISSIONS.PAYROLL_VIEW,
       titleKey: 'page_titles.payroll_run',
       icon: 'CalendarClock',
       entityKeyFn: (p) => `rrhh:payroll-run:${p['id']}`,
@@ -62,7 +63,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'hcm/employees',
       kind: WindowKind.LIST,
-      permission: 'hcm:view',
+      permission: PERMISSIONS.HCM_VIEW,
       titleKey: 'page_titles.employees',
       icon: 'UsersRound',
       entityKeyFn: () => 'rrhh:employees',
@@ -72,7 +73,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'hcm/employees/new',
       kind: WindowKind.DRAFT,
-      permission: 'hcm:manage',
+      permission: PERMISSIONS.HCM_MANAGE,
       titleKey: 'page_titles.employee_new',
       icon: 'UserPlus',
       entityKeyFn: () => 'rrhh:employee:new',
@@ -81,7 +82,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'hcm/employees/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'hcm:view',
+      permission: PERMISSIONS.HCM_VIEW,
       titleKey: 'page_titles.employee_edit',
       icon: 'UsersRound',
       entityKeyFn: (p) => `rrhh:employee:${p['id']}`,
@@ -90,7 +91,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'hcm/departments',
       kind: WindowKind.LIST,
-      permission: 'hcm:view',
+      permission: PERMISSIONS.HCM_VIEW,
       titleKey: 'page_titles.departments',
       icon: 'Network',
       entityKeyFn: () => 'rrhh:departments',
@@ -100,7 +101,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'payroll/concepts',
       kind: WindowKind.LIST,
-      permission: 'payroll:view',
+      permission: PERMISSIONS.PAYROLL_VIEW,
       titleKey: 'page_titles.payroll_concepts',
       icon: 'ListChecks',
       entityKeyFn: () => 'rrhh:payroll-concepts',
@@ -110,7 +111,7 @@ export const RRHH_MODULE: ModuleManifest = {
     {
       path: 'payroll/parameters',
       kind: WindowKind.OVERVIEW,
-      permission: 'payroll:view',
+      permission: PERMISSIONS.PAYROLL_VIEW,
       titleKey: 'page_titles.payroll_parameters',
       icon: 'Percent',
       entityKeyFn: () => 'rrhh:payroll-parameters',

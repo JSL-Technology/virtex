@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -42,6 +43,7 @@ export enum BankAccountType {
  * statement header; it is masked at the API boundary rather than truncated here, so the record
  * stays useful and the exposure stays controlled.
  */
+@Audited()
 @Entity({ name: 'bank_accounts' })
 @Index('IDX_bank_accounts_org', ['organizationId'])
 @Index('UQ_bank_accounts_org_number', ['organizationId', 'accountNumber'], {
@@ -70,7 +72,7 @@ export class BankAccount {
   @Column({ name: 'bank_id', type: 'uuid', nullable: true })
   bankId: string | null;
 
-  @ManyToOne(() => Bank, { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne(() => Bank, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'bank_id', foreignKeyConstraintName: 'FK_bank_accounts_bank' })
   bank: Bank | null;
 

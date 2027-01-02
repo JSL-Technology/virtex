@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
@@ -10,6 +11,7 @@ import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, 
  * it, not used. Versioned the same way — a correction is the next `revision`, never an edit — and
  * under the tenant isolation policy like every other row a company owns.
  */
+@Audited()
 @Entity({ name: 'tenant_price_index_values' })
 @Index('UQ_tenant_price_index_values_revision', ['organizationId', 'seriesCode', 'period', 'revision'], { unique: true })
 @Check('CHK_tenant_price_index_values_value', `"value" > 0`)

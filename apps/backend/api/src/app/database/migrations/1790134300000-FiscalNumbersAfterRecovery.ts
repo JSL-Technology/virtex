@@ -6,7 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * The counter of every authorised range lives in the database, so a restore turns it back too: the
  * next document would take a number the authority already received on one the restore lost.
- * `database/recovery/lost-fiscal-numbers.ts` moves the counters past them and keeps each number here,
+ * `einvoicing/recovery/lost-fiscal-numbers.ts` moves the counters past them and keeps each number here,
  * where it can only be declared void or taken back by the till sale that turns up carrying it.
  *
  * A number that may only be declared void is kept as lapsed since 1900 (`valid_until`). The version

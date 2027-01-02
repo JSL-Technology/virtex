@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 
 export class AgreementLineDto {
   @IsUUID()
@@ -30,9 +31,15 @@ export class AgreementLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate is then the catalogue's;
+   * a `taxRate` sent with it must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  taxId?: string;
+
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 

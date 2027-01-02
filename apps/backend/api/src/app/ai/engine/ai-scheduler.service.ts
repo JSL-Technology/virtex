@@ -1,7 +1,6 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { EngineRunsService } from './engine-runs.service';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
@@ -12,6 +11,7 @@ import { DataQualityService } from '../data-quality/data-quality.service';
 import { previousMonth } from '../reports/manager-report.builder';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { AiSettingsService } from '../settings/ai-settings.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A tenant that ran this kind in the last 20 hours is fresh enough to skip tonight. */
 const FRESH_FOR_MS = 20 * 60 * 60 * 1000;
@@ -36,7 +36,7 @@ export class AiSchedulerService {
   private readonly logger = new Logger(AiSchedulerService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly runs: EngineRunsService,
     private readonly entitlements: EntitlementsPort,
     private readonly lock: SchedulerLockService,
@@ -53,9 +53,7 @@ export class AiSchedulerService {
     // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
     const runKey = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('ai-weekly-data-quality', runKey, async () => {
-      await forEachTenant(
-        this.dataSource,
-        async (organizationId) => {
+      await this.db.forEachTenant(async (organizationId) => {
           await this.quality.scan(organizationId);
         },
         undefined,
@@ -85,16 +83,14 @@ export class AiSchedulerService {
   /** The manager's report for `period`, for every tenant whose plan includes it and lacks one. */
   async queueMonthlyReports(period: string): Promise<number> {
     let queued = 0;
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
+    await this.db.forEachTenant(async (organizationId) => {
         if (!(await this.entitlements.checkFeature(organizationId, 'ai_manager_reports'))) return;
         // Written unasked only where the company opted in: it sends the month's statements to the
         // model provider without anyone pressing a button.
         const settings = await this.settings.get(organizationId);
         if (!settings.languageModels || !settings.scheduledReports || settings.disabledFeatures.includes('deep_analysis')) return;
         if (await this.reports.exists(organizationId, 'MANAGER_MONTHLY', period)) return;
-        const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+        const manager = currentTenantStore()?.manager ?? this.db.manager;
         const [org]: Array<{ language: string | null }> = await manager.query(
           `SELECT "books_language" AS language FROM "organizations" WHERE "id" = $1`,
           [organizationId],
@@ -125,9 +121,7 @@ export class AiSchedulerService {
   async queueAll(): Promise<{ forecasts: number; anomalies: number; cashflows: number }> {
     const counts = { forecasts: 0, anomalies: 0, cashflows: 0 };
     const since = new Date(Date.now() - FRESH_FOR_MS);
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
+    await this.db.forEachTenant(async (organizationId) => {
         if (
           (await this.entitlements.checkFeature(organizationId, 'ai_forecasting')) &&
           !(await this.runs.ranSince(organizationId, 'FORECAST', since))

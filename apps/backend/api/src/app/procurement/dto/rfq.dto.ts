@@ -1,3 +1,4 @@
+import { IsRate } from '../../shared/validation/is-rate.decorator';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -84,10 +85,16 @@ export class QuoteLineDto {
   @Min(0, { message: 'validation.constraints.min|{"min":0}' })
   unitPrice: number;
 
+  /**
+   * The tax of the company's catalogue the line bears (ARQ-05). The rate is then the catalogue's;
+   * a `taxRate` sent with it must agree.
+   */
+  @IsUUID()
+  @IsOptional()
+  taxId?: string;
+
   /** A fraction: 0.18, never 18. */
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(1, { message: 'validation.constraints.max|{"max":1}' })
+  @IsRate('tax')
   @IsOptional()
   taxRate?: number;
 }

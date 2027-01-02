@@ -1,15 +1,15 @@
-import { TaxpayerType } from '../../../markets';
-
-/** The buyer's identifier as a document froze it, with the kind of document it is where known. */
-export interface BuyerIdentity {
-  taxId: string | null | undefined;
+/**
+ * The buyer's identifier as the document froze it: the number and the document it is, together
+ * (`CK_invoices_customer_tax_id_document`, `CK_pos_sales_customer_tax_id_document`), or null for a
+ * buyer the document names by no number.
+ */
+export type BuyerIdentity = {
+  taxId: string;
   /** The identity-document catalogue's code (`RNC`, `CEDULA`, `PASSPORT`, `FOREIGN_TAX_ID`). */
-  documentType: string | null | undefined;
+  documentType: string;
   /** The country that issued it, `XX` for a document no single state issues. */
-  documentCountry: string | null | undefined;
-  /** The customer's fiscal classification, for a document drafted before the kind was frozen. */
-  taxpayerType?: TaxpayerType | string | null;
-}
+  documentCountry: string;
+} | null;
 
 /** How the e-CF names the buyer: exactly one of the two, or neither. */
 export interface DgiiBuyerIdentification {
@@ -29,28 +29,18 @@ const DOMINICAN = 'DO';
  * `RNCComprador` `1234567`, which the schema refuses (`[0-9]{11}|[0-9]{9}`): no export to a foreign
  * buyer could be issued.
  *
- * The kind is the one the document froze beside the number. A document drafted before it was has
- * only the number, and is judged as the number reads: a foreign customer, or an identifier with a
- * letter in it, is not an RNC.
+ * Which element is the document's: a Dominican one is an RNC or a cédula, any other is foreign.
+ * The number is never judged by its shape (L-8b): a foreign identifier made only of digits is not an
+ * RNC, and every number a document stores says which document it is.
  */
 export function dgiiBuyerIdentification(buyer: BuyerIdentity): DgiiBuyerIdentification {
-  const raw = (buyer.taxId ?? '').trim();
-  if (!raw) return {};
-  if (isDominican(buyer, raw)) {
-    const digits = raw.replace(/\D/g, '');
-    return digits ? { rnc: digits } : {};
+  if (!buyer) return {};
+  if (buyer.documentCountry.trim().toUpperCase() === DOMINICAN) {
+    return { rnc: buyer.taxId.replace(/\D/g, '') };
   }
-  // As stored: the catalogue's canonical form already removed what is not part of the number. A
-  // legacy value keeps its letters and digits, the only characters an identifier is made of.
-  const identifier = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
-  return identifier ? { identificadorExtranjero: identifier } : {};
-}
-
-function isDominican(buyer: BuyerIdentity, raw: string): boolean {
-  const country = buyer.documentCountry?.trim().toUpperCase();
-  if (buyer.documentType && country) return country === DOMINICAN;
-  if (buyer.taxpayerType === TaxpayerType.FOREIGN) return false;
-  return !/[A-Za-z]/.test(raw);
+  // In the letters and digits the element is written in: the catalogue's canonical form of these
+  // documents is already that, and `&` (kept by it for Mexico's RFC) is no part of a foreign one.
+  return { identificadorExtranjero: buyer.taxId.toUpperCase().replace(/[^0-9A-ZÑ]/g, '') };
 }
 
 /**

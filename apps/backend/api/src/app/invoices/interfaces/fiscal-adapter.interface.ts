@@ -1,5 +1,5 @@
 import { EntityManager } from 'typeorm';
-import type { EmissionKind } from '../../markets';
+import type { EmissionKind, StatedDocument } from '../../markets';
 import { Invoice } from '../entities/invoice.entity';
 
 export type { EmissionKind };
@@ -137,12 +137,15 @@ export interface FiscalAdapter {
      */
     preferTraditional?: boolean;
     /**
-     * The buyer's tax identifier, when they gave one: the market's taxpayer receipt is drawn instead
-     * of the consumer's (`MarketNumbering.taxpayerTillReceiptType`). Refused when the market has
-     * none, when the identifier is not one its rule recognises, and when no range is in force for
-     * it: a buyer who asked for their tax credit is never silently handed a consumer receipt.
+     * The buyer's identifier with the document it is, when they gave one, as the sale freezes it
+     * (`pos_sales.customer_tax_id*`, L-8b): the market's taxpayer receipt is drawn instead of the
+     * consumer's (`MarketNumbering.taxpayerTillReceiptType`). Refused when the market has none,
+     * when the document is not one the market registers taxpayers by or its number fails that
+     * document's rule, and when no range is in force for it: a buyer who asked for their tax credit
+     * is never silently handed a consumer receipt. Which document it is is never read from the
+     * number's shape (L-8c).
      */
-    buyerTaxId?: string | null;
+    buyer?: StatedDocument | null;
   }): Promise<FiscalNumberAssignment | null>;
 
   /**

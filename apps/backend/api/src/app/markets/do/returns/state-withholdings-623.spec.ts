@@ -13,6 +13,8 @@ describe('DGII 623 — Retenciones del Estado', () => {
 
   const withholding = (overrides: Partial<ReturnWithholdingSuffered> = {}): ReturnWithholdingSuffered => ({
     payerTaxId: STATE,
+    payerTaxIdType: 'RNC',
+    payerTaxIdCountry: 'DO',
     payerName: 'Ministerio de Prueba',
     payerType: 'GOVERNMENT',
     fiscalNumber: 'E450000000001',
@@ -27,7 +29,7 @@ describe('DGII 623 — Retenciones del Estado', () => {
   });
 
   const dataset = (rows: readonly ReturnWithholdingSuffered[], month = 12, filerTaxId = FILER): ReturnDataset => ({
-    filer: { taxId: filerTaxId, legalName: 'Proveedor SRL', country: 'DO', fiscalProfile: {} },
+    filer: { taxId: filerTaxId, legalName: 'Proveedor SRL', country: 'DO', taxpayerKind: 'company', fiscalProfile: {} },
     period: { year: 2026, month, from: '2026-01-01', to: '2026-12-31', months: 12 },
     sales: async () => [],
     purchases: async () => [],
@@ -123,9 +125,26 @@ describe('DGII 623 — Retenciones del Estado', () => {
     });
   });
 
+  it('knows the State entity by the document the paid invoice froze for it, not by its nine digits (L-8c)', async () => {
+    // The same nine digits, frozen as another state's tax number, and a Dominican cédula: neither
+    // is the RNC the tool asks for in column 1.
+    const result = await stateWithholdings623.build(
+      dataset([
+        withholding({ fiscalNumber: 'F', payerTaxIdType: 'NIT', payerTaxIdCountry: 'CO' }),
+        withholding({ fiscalNumber: 'G', payerTaxId: '00100000017', payerTaxIdType: 'CEDULA' }),
+        withholding({ fiscalNumber: 'H', payerTaxId: null, payerTaxIdType: null, payerTaxIdCountry: null }),
+      ]),
+      {},
+    );
+    expect(result.refusal).toEqual({
+      messageKey: 'compliance.do.report_623_record_incomplete',
+      params: { count: 3, documents: 'F (Ministerio de Prueba: 1); G (Ministerio de Prueba: 1); H (Ministerio de Prueba: 1)' },
+    });
+  });
+
   it('is named as the DGII\'s tool names it, by the filer\'s RNC, then by the closing month', () => {
     const period = { year: 2026, month: 12, from: '2026-01-01', to: '2026-12-31', months: 12 };
-    const filer = { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+    const filer = { taxId: '131190316', legalName: 'QA', country: 'DO', taxpayerKind: 'company' as const, fiscalProfile: {} };
     expect(stateWithholdings623.fileName(period, { filer, options: {} })).toBe('DGII_623_131190316_202612.txt');
     expect(stateWithholdings623.fileName(period)).toBe('DGII_623_202612.txt');
   });

@@ -1,4 +1,5 @@
 export * from './lib/dgii-references';
+export * from './lib/dgii-territorial-codes';
 export * from './lib/dominican-tax-id';
 export * from './lib/ecf-builder';
 export * from './lib/ecf-context';

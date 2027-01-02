@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { PosShift, PosShiftStatus } from './entities/pos-shift.entity';
 import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosSaleReturn, PosSaleReturnItem } from './entities/pos-sale-return.entity';
@@ -25,6 +25,7 @@ import { fiscalDate } from '../shared/fiscal-clock';
 import { roundAmount, sumAmounts } from '../common/money';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { AuthenticatedUser } from '../security/principal';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Below this, two quantities are the same: quantities carry six decimals. */
 const QUANTITY_EPSILON = 1e-7;
@@ -101,7 +102,7 @@ export class PosReturnsService {
   private readonly logger = new Logger(PosReturnsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly inventory: GoodsOfSaleService,
     private readonly postingService: PosPostingService,
     private readonly numbering: FiscalAdapterFactory,
@@ -112,7 +113,7 @@ export class PosReturnsService {
 
   async returnSale(organizationId: string, saleId: string, dto: ReturnSaleDto, actor: AuthenticatedUser): Promise<PosSaleReturnView> {
     let owedCountry: string | null = null;
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const sale = await manager
         .createQueryBuilder(PosSale, 'sale')
         .where('sale.organizationId = :organizationId', { organizationId })
@@ -132,12 +133,12 @@ export class PosReturnsService {
       if (!shift) throw new BadRequestError('pos.return_needs_open_shift');
 
       const identity = await organizationFiscalIdentity(manager, organizationId);
-      const timeZone = identity?.timeZone ?? 'UTC';
+      const { timeZone } = identity;
       const today = await organizationToday(manager, organizationId);
       // Past the market's window the refund is the price only, and the note says so (DO: 30 days,
       // Reglamento 293-11 arts. 8 and 28; the e-CF's `IndicadorNotaCredito` is then 1). Elsewhere
       // a return always gives the tax back.
-      const late = !creditNoteRefundsTax(identity?.country ?? null, fiscalDate(timeZone, sale.createdAt), today);
+      const late = !creditNoteRefundsTax(identity.country, fiscalDate(timeZone, sale.createdAt), today);
 
       const previous = await manager.find(PosSaleReturn, { where: { organizationId, posSaleId: sale.id } });
       const items = returnLines(sale, previous, dto.lines, late);
@@ -182,7 +183,7 @@ export class PosReturnsService {
       await this.inventory.hold(manager, organizationId, items.map((item) => item.productId));
       // The credit note, when the sale carried a comprobante: drawn inside this transaction, so a
       // refused one gives its number back.
-      const country = identity?.country ?? null;
+      const { country } = identity;
       if (sale.fiscalNumber) {
         const note = await this.creditNoteNumber(manager, organizationId, country, sale, saleReturn, timeZone);
         saleReturn.fiscalNumber = note?.fiscalNumber ?? null;
@@ -267,7 +268,7 @@ export class PosReturnsService {
 
     if (owedCountry) {
       await sealThenTransmit(
-        this.dataSource,
+        this.db,
         organizationId,
         (sealOnly, onSealed) => this.fiscalSubmissions.processPosReturn(saved.id, organizationId, onSealed, { sealOnly }),
         this.logger,
@@ -280,9 +281,9 @@ export class PosReturnsService {
 
   /** A sale's returns, oldest first, each with its credit note's verification. */
   async listReturns(organizationId: string, saleId: string): Promise<PosSaleReturnView[]> {
-    const sale = await this.dataSource.getRepository(PosSale).findOne({ where: { id: saleId, organizationId }, select: ['id'] });
+    const sale = await this.db.getRepository(PosSale).findOne({ where: { id: saleId, organizationId }, select: ['id'] });
     if (!sale) throw new NotFoundError('pos.sale_not_found');
-    const returns = await this.dataSource
+    const returns = await this.db
       .getRepository(PosSaleReturn)
       .find({ where: { organizationId, posSaleId: saleId }, order: { createdAt: 'ASC' } });
     return Promise.all(returns.map((saleReturn) => this.withFiscalStamp(organizationId, saleReturn)));
@@ -312,6 +313,7 @@ export class PosReturnsService {
   ): Promise<FiscalNumberAssignment | null> {
     const adapter = this.numbering.forCountry(country);
     const paper = await this.contingencies.paperIssuing(organizationId, saleReturn.branchId, undefined, manager);
+    const currencyCode = await organizationBaseCurrency(manager, organizationId);
     const note = new Invoice();
     Object.assign(note, {
       organizationId,
@@ -324,7 +326,7 @@ export class PosReturnsService {
       tax: saleReturn.tax,
       subtotal: saleReturn.subtotal,
       total: saleReturn.total,
-      currencyCode: await organizationBaseCurrency(manager, organizationId),
+      currencyCode,
     });
     const assignment = await adapter.assignCreditNoteNumber({
       invoice: note,
@@ -332,7 +334,7 @@ export class PosReturnsService {
       manager,
       requestedType: null,
       ...noteEmissionOf(paper),
-      originalInvoice: posSaleAsInvoice(sale, timeZone),
+      originalInvoice: posSaleAsInvoice(sale, timeZone, currencyCode),
     });
     if (!assignment.fiscalNumber && !assignment.documentType) return null;
     await this.contingencies.assertPaperAllowed(organizationId, assignment.documentType, saleReturn.branchId, undefined, manager);

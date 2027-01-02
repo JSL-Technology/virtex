@@ -5,6 +5,8 @@ import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause } from '../einvoicing/services/fiscal-rejection.service';
+import { taxCalculationFor } from '../taxes/contracts/tax-calculation.testing';
+import { partyDocumentsAsDeclared } from '../localization/contracts/party-document-resolver.testing';
 
 /**
  * A till ticket whose e-CF the DGII rejected (audit 2026-12-12, N-02), or that its rules refused
@@ -103,7 +105,7 @@ function voidHarness(options: {
   const posting: any = { reverse: jest.fn().mockResolvedValue(undefined) };
   const submissions: any = { handles: jest.fn(() => true) };
   const rejections = options.rejections ?? rejectionsDouble({ cause: options.cause, submission: options.submission ?? {} });
-  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, submissions, {} as never, {} as never, {} as never, {} as never, rejections as never);
+  const service = new PosService({} as never, {} as never, inventory, dataSource, posting, {} as never, noPriceLists, noPictures, taxCalculationFor(), submissions, {} as never, {} as never, {} as never, {} as never, partyDocumentsAsDeclared(), rejections as never);
   return { service, inventory, posting, rejections, manager };
 }
 
@@ -222,7 +224,7 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
     const dataSource: any = { transaction: jest.fn(async (cb: (m: unknown) => unknown) => cb(manager)), createQueryRunner: jest.fn() };
     const rejections = rejectionsDouble({ reusable, submission: over.submission });
     const submissions: any = { processPosSale: jest.fn(async () => null), assertPosSaleIssuable: jest.fn(async () => undefined) };
-    const service = new PosRejectionService(dataSource, rejections as never, submissions);
+    const service = new PosRejectionService(dataSource, rejections as never, submissions, partyDocumentsAsDeclared());
     // The transmission after commit runs on its own tenant connection; not under test here.
     jest.spyOn(service as never, 'transmit' as never).mockImplementation((() => undefined) as never);
     return { service, rejections, sale, submissions };
@@ -230,8 +232,8 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
 
   it('keeps the e-NCF the DGII did not consume, with the buyer corrected', async () => {
     const { service, rejections } = harness(true);
-    const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '1-31-00000-1', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
-    expect(saved).toMatchObject({ fiscalNumber: 'E320000000007', customerTaxId: '131000001', customerName: 'Comprador SRL' });
+    const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '131-24679-6', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
+    expect(saved).toMatchObject({ fiscalNumber: 'E320000000007', customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', customerName: 'Comprador SRL' });
     expect(rejections.redraw).not.toHaveBeenCalled();
     expect(rejections.reissue).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), expect.objectContaining({ fiscalNumber: 'E320000000007', reason: 'RNC corregido' }));
   });
@@ -270,9 +272,9 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
 
   it('of a ticket issued on paper, renumbers the e-CF that replaces it and never the ticket (R-03)', async () => {
     const { service, rejections, submissions } = harness(false, { sale: paper, submission: replacing });
-    const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '131000001', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
-    expect(saved).toMatchObject({ ...paper, customerTaxId: '131000001' });
-    expect(rejections.assertBuyerQualifies).toHaveBeenCalledWith('DO', 'E32', '131000001');
+    const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '131246796', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
+    expect(saved).toMatchObject({ ...paper, customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO' });
+    expect(rejections.assertBuyerQualifies).toHaveBeenCalledWith('DO', 'E32', { taxId: '131246796', type: 'RNC', country: 'DO' });
     expect(rejections.reissueReplacement).toHaveBeenCalledWith(
       expect.anything(),
       'org-1',

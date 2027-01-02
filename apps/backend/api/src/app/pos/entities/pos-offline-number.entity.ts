@@ -68,7 +68,7 @@ export class PosOfflineNumber {
   posSaleId?: string | null;
 
   /** A spent number keeps its sale: the sale cannot be deleted from under it. */
-  @ManyToOne(() => PosSale, { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne(() => PosSale, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'pos_sale_id', foreignKeyConstraintName: 'FK_pos_offline_numbers_sale' })
   posSale?: PosSale | null;
 
@@ -79,7 +79,7 @@ export class PosOfflineNumber {
   @Column({ name: 'device_id', type: 'uuid', nullable: true })
   deviceId?: string | null;
 
-  @ManyToOne(() => PosSigningDevice, { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne(() => PosSigningDevice, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'device_id', foreignKeyConstraintName: 'FK_pos_offline_numbers_device' })
   device?: PosSigningDevice | null;
 

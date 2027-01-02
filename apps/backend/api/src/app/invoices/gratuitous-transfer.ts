@@ -4,7 +4,7 @@ import { BadRequestError } from '../i18n/localized.exception';
 import { roundToCurrency, toMinorUnits } from '../common/money';
 import type { CreateInvoiceDto } from './dto/create-invoice.dto';
 import type { InvoiceConsideration } from './entities/invoice.entity';
-import type { ResolvedWithholding } from './services/withholding-resolver.service';
+import type { ResolvedWithholding } from '../contracts/withholding/withholding.contract';
 
 /**
  * The rules of a delivery free of charge (audit 2026-12-13, F-07), in one place: what the request

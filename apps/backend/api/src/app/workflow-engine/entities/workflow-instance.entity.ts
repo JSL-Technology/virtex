@@ -49,7 +49,7 @@ export class WorkflowInstance {
    * The version it runs on. RESTRICT: a definition with instances cannot be deleted — the service
    * says so first, and the database holds it when two requests race.
    */
-  @ManyToOne(() => WorkflowDefinition, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => WorkflowDefinition, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'definition_id', foreignKeyConstraintName: 'FK_workflow_instances_definition' })
   definition?: WorkflowDefinition;
 

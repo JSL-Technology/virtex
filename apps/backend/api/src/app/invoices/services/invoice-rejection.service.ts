@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { InvoiceLineItem } from '../entities/invoice-line-item.entity';
 import { InvoicesService } from '../invoices.service';
@@ -15,7 +15,9 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
-import { AuthorityMessageView, authorityMessagesOf } from '../../markets';
+import { buyerDocumentOf } from '../buyer-snapshot';
+import { AuthorityMessageView, authorityMessagesOf, fiscalAuthorityOf, normalizeBuyerFiscalFields, validateBuyerFiscalFields } from '../../markets';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What the screen offers for a document the authority holds no valid document for. */
 export interface InvoiceRejectionState {
@@ -68,7 +70,7 @@ export class InvoiceRejectionService {
   private readonly logger = new Logger(InvoiceRejectionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly invoices: InvoicesService,
     private readonly rejections: FiscalRejectionService,
     private readonly fiscalSubmissions: FiscalSubmissionService,
@@ -79,7 +81,7 @@ export class InvoiceRejectionService {
 
   /** Where the document stands with the authority, and what may be done with it. */
   async state(invoiceId: string, organizationId: string): Promise<InvoiceRejectionState> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const invoice = await manager.findOne(Invoice, { where: { id: invoiceId, organizationId } });
     if (!invoice) throw new NotFoundError('invoices.invoice_id_not_found', { id: invoiceId });
     const submission = await manager.findOne(FiscalSubmission, { where: { invoiceId, organizationId } });
@@ -103,7 +105,7 @@ export class InvoiceRejectionService {
 
   /** Send the corrected document again, as a new e-CF of the same sale. */
   async reissue(invoiceId: string, dto: ReissueRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const saved = await this.db.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;
@@ -116,8 +118,8 @@ export class InvoiceRejectionService {
         if (dto.documentType && dto.documentType.toUpperCase() !== submission.documentType) {
           throw new BadRequestError('invoices.rejection.replacement_type_fixed', { type: submission.documentType ?? '—' });
         }
-        await this.applyBuyerCorrections(invoice, dto, organizationId);
-        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
+        await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
+        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyerDocumentOf(invoice));
         const kept = await manager.save(invoice);
         await this.rejections.reissueReplacement(manager, organizationId, locked, { today, actorUserId, reason: dto.reason });
         await this.fiscalSubmissions.assertIssuable(kept, manager);
@@ -132,15 +134,19 @@ export class InvoiceRejectionService {
         throw new BadRequestError('invoices.rejection.note_type_fixed');
       }
       const typeChanges = Boolean(requested && requested !== invoice.fiscalDocumentType);
-      await this.applyBuyerCorrections(invoice, dto, organizationId);
+      const buyerFactsChange = await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
 
-      if (reusable && !typeChanges) {
-        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
+      if (reusable && !typeChanges && !buyerFactsChange) {
+        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, buyerDocumentOf(invoice));
       } else {
         const previous = this.releasableNumber(invoice, locked, today);
+        // A corrected answer the type follows from (AFIP's receiver condition: A or B) is decided
+        // by the market again, as at issue, unless a type is asked for: the one recorded may be the
+        // other class now.
+        const kept = buyerFactsChange ? null : (invoice.fiscalDocumentType ?? null);
         const { assignment } = await this.invoices.assignFiscalNumber(
           invoice,
-          invoice.type === InvoiceType.INVOICE ? (requested ?? invoice.fiscalDocumentType ?? null) : null,
+          invoice.type === InvoiceType.INVOICE ? (requested ?? kept) : null,
           organizationId,
           manager,
         );
@@ -172,7 +178,7 @@ export class InvoiceRejectionService {
 
     this.eventEmitter.emit('invoice.fiscal-reissued', { invoice: saved, actorUserId });
     this.logger.log(`Documento ${saved.invoiceNumber} reemitido corregido como ${saved.fiscalNumber ?? '—'}.`);
-    runAsTenantJob(this.dataSource, organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
+    this.db.run(organizationId, () => this.fiscalSubmissions.process(saved.id, organizationId)).catch((error) =>
       this.logger.error(`Fiscal transmission for ${saved.invoiceNumber} failed: ${(error as Error).message}`),
     );
     return saved;
@@ -183,7 +189,7 @@ export class InvoiceRejectionService {
    * never received is withdrawn — annulled without being sent.
    */
   async annul(invoiceId: string, dto: AnnulRejectedDto, organizationId: string, actorUserId: string | null): Promise<Invoice> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const invoice = await this.lockInvoice(manager, invoiceId, organizationId);
       const locked = await this.rejections.lockUnreceived(manager, organizationId, { invoiceId });
       const { submission, cause } = locked;
@@ -338,37 +344,69 @@ export class InvoiceRejectionService {
    * The buyer as corrected. A corrected identifier is checked against the identity-document
    * catalogue like a customer's, and stored with the kind of document it is (QA-04): a number
    * stored without its kind would be sent by its shape, and a passport would go as an RNC again.
+   *
+   * Which document the corrected number is, decided before it is checked, never by retrying on a
+   * refusal (L-8b):
+   * - the one the correction names;
+   * - otherwise, for a buyer the document named by another state's document (a passport, a foreign
+   *   tax number), that same document: a foreign buyer's corrected number does not become a
+   *   domestic one by its shape;
+   * - otherwise the market's own documents recognise it, so a cédula keyed where an RNC was is a
+   *   cédula, and a value two documents accept is refused until the correction names one.
    */
-  private async applyBuyerCorrections(invoice: Invoice, dto: ReissueRejectedDto, organizationId: string): Promise<void> {
+  /** The corrections to the buyer the document names; true when its answers to the market changed. */
+  private async applyBuyerCorrections(
+    invoice: Invoice,
+    dto: ReissueRejectedDto,
+    organizationId: string,
+    market: string,
+  ): Promise<boolean> {
+    const kindBefore = invoice.customerTaxpayerKind ?? null;
+    const identifiedBefore = !!invoice.customerTaxId?.trim();
     if (dto.customerTaxId !== undefined) {
-      const taxId = dto.customerTaxId?.trim() || undefined;
-      const typed = dto.customerTaxIdType?.trim() || undefined;
-      let resolved;
-      try {
-        resolved = await this.customers.resolveIdentityDocument(
-          {
-            taxId,
-            identityDocumentTypeCode: typed,
-            identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined,
-          },
-          organizationId,
-        );
-      } catch (error) {
-        // With no kind named, the catalogue recognises only the company's own country's documents
-        // by their shape. A buyer the document named by a passport or a foreign tax number keeps
-        // that kind when the corrected number is none of those; the refusal is then that kind's.
-        if (typed || !taxId || !invoice.customerTaxIdType || !invoice.customerTaxIdCountry) throw error;
-        resolved = await this.customers.resolveIdentityDocument(
-          { taxId, identityDocumentTypeCode: invoice.customerTaxIdType, identityDocumentCountry: invoice.customerTaxIdCountry },
-          organizationId,
-        );
-      }
+      const taxId = dto.customerTaxId ?? undefined;
+      const named = dto.customerTaxIdType?.trim() || undefined;
+      const foreign =
+        !!invoice.customerTaxIdType && !!invoice.customerTaxIdCountry && invoice.customerTaxIdCountry.toUpperCase() !== market.toUpperCase();
+      const document = named
+        ? { taxId, identityDocumentTypeCode: named, identityDocumentCountry: dto.customerTaxIdCountry?.trim().toUpperCase() || undefined }
+        : foreign
+          ? { taxId, identityDocumentTypeCode: invoice.customerTaxIdType ?? undefined, identityDocumentCountry: invoice.customerTaxIdCountry ?? undefined }
+          : { taxId };
+      const resolved = await this.customers.resolveIdentityDocument(
+        { ...document, taxpayerKind: dto.customerTaxpayerKind ?? undefined },
+        organizationId,
+        // The same buyer: the kind the document froze answers for a document issued to both kinds.
+        invoice.customerTaxpayerKind,
+      );
+      // A number, its document and the kind of party it identifies, or no number, as the resolver
+      // answers (`CK_invoices_customer_tax_id_document`, `CK_invoices_customer_taxpayer_kind`).
       invoice.customerTaxId = resolved.taxId ?? null;
-      invoice.customerTaxIdType = resolved.taxId ? (resolved.identityDocumentTypeCode ?? null) : null;
-      invoice.customerTaxIdCountry = resolved.taxId ? (resolved.identityDocumentCountry ?? null) : null;
+      invoice.customerTaxIdType = resolved.identityDocumentTypeCode ?? null;
+      invoice.customerTaxIdCountry = resolved.identityDocumentCountry ?? null;
+      invoice.customerTaxpayerKind = resolved.taxpayerKind ?? null;
     }
     if (dto.customerName !== undefined) invoice.customerName = dto.customerName.trim();
     if (dto.customerAddress !== undefined) invoice.customerAddress = dto.customerAddress?.trim() || null;
+
+    // The answers, stated or left as frozen, are judged again whenever they, the kind of person or
+    // whether the buyer states a tax ID change: an answer open to one kind is not necessarily open
+    // to the other, and a field required only of an identified buyer binds one that now is.
+    const kindChanged = (invoice.customerTaxpayerKind ?? null) !== kindBefore;
+    const identifiedChanged = !!invoice.customerTaxId?.trim() !== identifiedBefore;
+    if (dto.customerFiscalProfile === undefined && !kindChanged && !identifiedChanged) return false;
+    const before = invoice.customerFiscalProfile ?? {};
+    const stated = dto.customerFiscalProfile ?? before;
+    const kind = invoice.customerTaxpayerKind ?? null;
+    const errors = validateBuyerFiscalFields(market, { kind, taxId: invoice.customerTaxId }, stated);
+    if (errors.length > 0) {
+      throw new BadRequestError('customers.fiscal_profile_refused', {
+        authority: fiscalAuthorityOf(market),
+        fields: errors.map((error) => error.label).join(', '),
+      });
+    }
+    invoice.customerFiscalProfile = normalizeBuyerFiscalFields(market, kind, stated);
+    return JSON.stringify(sortedEntries(invoice.customerFiscalProfile)) !== JSON.stringify(sortedEntries(before));
   }
 
   private async lockInvoice(manager: EntityManager, invoiceId: string, organizationId: string): Promise<Invoice> {
@@ -391,4 +429,9 @@ function dateOnly(value: string | Date | null | undefined): string | null {
 
 function appendNote(notes: string | null | undefined, line: string): string {
   return notes?.trim() ? `${notes.trim()}\n${line}` : line;
+}
+
+/** A record's entries in key order, to compare two answers whatever order their keys were written in. */
+function sortedEntries(values: Readonly<Record<string, string>>): [string, string][] {
+  return Object.entries(values).sort(([a], [b]) => a.localeCompare(b));
 }

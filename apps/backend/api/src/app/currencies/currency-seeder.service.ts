@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Currency } from './entities/currency.entity';
 import { CURRENCY_CATALOGUE } from './currency-catalogue';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Brings the `currency` table into agreement with {@link CURRENCY_CATALOGUE} on every boot.
@@ -17,7 +17,7 @@ export class CurrencySeederService implements OnModuleInit {
   private readonly logger = new Logger(CurrencySeederService.name);
 
   constructor(
-    @InjectRepository(Currency)
+    @InjectTenantRepository(Currency)
     private readonly currencyRepository: Repository<Currency>,
   ) {}
 

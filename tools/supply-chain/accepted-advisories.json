@@ -27,11 +27,22 @@
         "GHSA-9239-v992-p74f",
         "GHSA-p96f-8xj2-g85p",
         "GHSA-5qxq-cgm8-6j7r",
-        "GHSA-343g-5v7x-x325"
+        "GHSA-343g-5v7x-x325",
+        "GHSA-9pfw-68pj-348w",
+        "GHSA-hjrx-998g-jwmr",
+        "GHSA-2h56-6pjq-xv8m",
+        "GHSA-5vw7-xqq4-x9hg",
+        "GHSA-p4w4-63wp-74wq",
+        "GHSA-5mp5-f8vr-fwgg",
+        "GHSA-qm2x-gh7j-rqqf",
+        "GHSA-8282-h5g3-523j",
+        "GHSA-844h-fxvq-x544",
+        "GHSA-fv35-hr65-fh5c",
+        "GHSA-q375-c72j-q2hj"
       ],
       "justification": "vulnerable_code_cannot_be_controlled_by_adversary",
-      "reason": "The advisories concern reading a crafted archive (symlink and PAX-header escapes, decompression and path-bookkeeping exhaustion, including the quadratic linkpath bookkeeping of async extraction) and writing names with newlines. tar installs for development only: nothing npm ci --omit=dev installs depends on it, so it never reaches the API, the web clients or the desktop installer. In development no archive from an untrusted source reaches it; each consumer says why.",
-      "blockedBy": "tar 8 is the only fixed line, and no release of any consumer admits it: app-builder-lib (26.18.0, and 27.0.0-alpha.16) and node-gyp (12.x, and 13.1.0) declare tar ^7.5.7, pacote (21.5.1, which @angular/cli 20 pins, and 22.0.2) ^7.4.3. It cannot be forced by override either: in tar 8.1.3's type declarations extract() returns a Promise, while node-gyp pipes its downloads into the stream tar 7's extract() returns.",
+      "reason": "The advisories concern reading a crafted archive (symlink and PAX-header escapes, decompression and path-bookkeeping exhaustion, including the quadratic linkpath bookkeeping of async extraction and of repeated drive roots, and header parsing that reads an entry differently from GNU tar or Python's tarfile: checksums, PAX keys, oversized PAX headers, ustar prefixes, GNU sparse and long names) and writing one (names with newlines, a Windows drive root that survives preservePaths: false, and the quadratic prefix split when headers are re-encoded). tar installs for development only: nothing npm ci --omit=dev installs depends on it, so it never reaches the API, the web clients or the desktop installer. In development no archive from an untrusted source reaches it, and nothing here asks it to write one; each consumer says why.",
+      "blockedBy": "tar 8 is the only fixed line, and the one tar 7 copy here serves consumers that do not admit it: app-builder-lib 26.18.0, the stable line electron-builder 26 pins, declares tar ^7.5.7 (only 27.0.0-alpha.18 moves to ^8.0.2); pacote 21.5.1, which @angular/cli 20 pins, declares ^7.4.3, and so does its latest release, 22.0.2. node-gyp 13.2.0 now declares ^8.0.2, but the node-gyp here is 12.4.0, reached through pacote's @npmcli/run-script 10. It cannot be forced by override either: in tar 8's type declarations extract() returns a Promise, while node-gyp 12 pipes its downloads into the stream tar 7's extract() returns.",
       "consumers": {
         "app-builder-lib": {
           "install": "development",
@@ -54,11 +65,13 @@
       "severity": "moderate",
       "advisories": [
         "GHSA-qxr8-q827-836c",
-        "GHSA-3g3m-2fjr-6pw4"
+        "GHSA-3g3m-2fjr-6pw4",
+        "GHSA-ph72-6qx5-m2gq",
+        "GHSA-w4g8-mp59-hhc3"
       ],
       "justification": "vulnerable_code_not_in_execute_path",
-      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires. Each needs a caller that passes ignore or signal. Where a consumer runs here it passes neither, and its patterns are fixed in its own code or written in this repository's configuration; the one that passes ignore (test-exclude's glob methods) never runs here.",
-      "blockedBy": "glob 14.0.6 is the only fix for GHSA-qxr8-q827-836c, and every consumer declares a major below 14: ^13 (@fastify/static, jest 30, cacache, @npmcli/package-json) or ^10 (typeorm 0.3, test-exclude 7). GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). typeorm 1 drops the glob 10 copy; it is a major upgrade of the data layer, to be made on its own.",
+      "reason": "GHSA-qxr8-q827-836c expands an ignore pattern without the brace limit a pattern has; GHSA-3g3m-2fjr-6pw4 lets a traversal go on after its AbortSignal fires; GHSA-w4g8-mp59-hhc3 walks into, and with a custom IgnoreLike returns, a subtree that childrenIgnored() excludes when a pattern starts with a literal path; GHSA-ph72-6qx5-m2gq builds the ignore pattern of includeChildMatches: false from an unescaped directory name. Each needs a caller that passes ignore, signal or includeChildMatches: false. Where a consumer runs here it passes none of them, and its patterns are fixed in its own code or written in this repository's configuration; the two that pass ignore (@fastify/static with wildcard: false, test-exclude's glob methods) never run here, and no consumer sets includeChildMatches.",
+      "blockedBy": "glob 15.0.14 is the only release that fixes all four (GHSA-qxr8-q827-836c in 14.0.6, GHSA-ph72-6qx5-m2gq in 15.0.5, GHSA-w4g8-mp59-hhc3 in 15.0.14), and every consumer declares a major below 14: ^13 (@fastify/static, jest 30, cacache, @npmcli/package-json) or ^10 (typeorm 0.3, test-exclude 7). No 10.x or 13.x release backports them. GHSA-3g3m-2fjr-6pw4 is fixed in glob 13.0.7, which the glob 13 copy has; no glob 10 release fixes it (it covers >=9.0.0 <13.0.7). typeorm 1 drops the glob 10 copy; it is a major upgrade of the data layer, to be made on its own.",
       "consumers": {
         "@fastify/static": {
           "install": "runtime",

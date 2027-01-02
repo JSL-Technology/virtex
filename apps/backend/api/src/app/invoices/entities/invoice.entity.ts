@@ -1,3 +1,6 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
+import { Audited } from '../../audit/audited.decorator';
+import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -18,7 +21,8 @@ import { Organization } from '../../organizations/entities/organization.entity';
 import { numericTransformer, numericTransformerNotNull, numericTransformerWithDefault } from '../../common/database/numeric.transformer';
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
-import { ADJUSTMENT_REASONS, type AdjustmentReason } from '../../markets';
+import { ADJUSTMENT_REASONS, type AdjustmentReason, type TaxpayerKindValue } from '../../markets';
+import { addressDivisionCheck, addressMarketCheck, INVOICE_BUYER_ADDRESS } from '../../shared/database/address-checks';
 
 export enum InvoiceStatus {
   /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
@@ -98,9 +102,16 @@ export enum PaymentMethod {
 }
 
 @Index('IDX_invoices_org_branch', ['organizationId', 'branchId'])
+@Index('IDX_invoices_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
+@Check('CHK_invoices_payment_schedule', `"payment_schedule" IS NULL OR (jsonb_typeof("payment_schedule") = 'array' AND jsonb_array_length("payment_schedule") >= 1)`)
+@Audited()
 @Check('CHK_invoices_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity({ name: 'invoices' })
 @Check('CHK_invoices_fiscal_attributes', `jsonb_typeof("fiscal_attributes") = 'object'`)
+@Check(
+  'CK_invoices_customer_fiscal_profile',
+  `jsonb_typeof(customer_fiscal_profile) = 'object' AND NOT jsonb_path_exists(customer_fiscal_profile, '$.* ? (@.type() != "string")')`,
+)
 @Check(
   'CHK_invoices_adjustment_reason',
   `"adjustment_reason" IS NULL OR "adjustment_reason" IN (${ADJUSTMENT_REASONS.map((reason) => `'${reason}'`).join(', ')})`,
@@ -120,13 +131,21 @@ export enum PaymentMethod {
   `"consideration" <> 'GRATUITOUS' OR ("net_receivable" = 0 AND "balance" = 0 AND "service_charge" = 0 AND "tax_withheld" = 0 AND "income_tax_withheld" = 0)`,
 )
 @Check('CHK_invoices_cancellation_mode', `"cancellation_mode" IS NULL OR "cancellation_mode" IN ('VOID', 'REPORTED', 'CREDIT_NOTE', 'REJECTED', 'WITHDRAWN')`)
-// The buyer's document is named by both halves of the catalogue's key, and only beside a number
-// (migration InvoiceBuyerDocument1790131800000, QA-04).
+// The buyer's number and the document it is, by both halves of the catalogue's key, or neither
+// (migrations InvoiceBuyerDocument1790131800000, QA-04, and DocumentBuyersStateTheirDocument
+// 1790203770000, L-8b: a number no longer travels without its document).
 @Check(
   'CK_invoices_customer_tax_id_document',
-  `("customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL) OR ("customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL AND "customer_tax_id" IS NOT NULL)`,
+  `("customer_tax_id" IS NULL AND "customer_tax_id_type" IS NULL AND "customer_tax_id_country" IS NULL)
+    OR ("customer_tax_id" IS NOT NULL AND btrim("customer_tax_id") <> '' AND "customer_tax_id_type" IS NOT NULL AND "customer_tax_id_country" IS NOT NULL)`,
 )
 @Check('CK_invoices_customer_country', `"customer_country" IS NULL OR "customer_country" ~ '^[A-Z]{2}$'`)
+// A buyer named by a number says whether it is a company or a natural person (BuyersStateTheirKind
+// 1790203780000, L-8b2); a document issued to one kind says it for them (`virtex_party_kind_serves_document`).
+@Check(
+  'CK_invoices_customer_taxpayer_kind',
+  `(customer_taxpayer_kind IS NULL OR customer_taxpayer_kind IN ('company', 'individual')) AND (customer_tax_id IS NULL OR customer_taxpayer_kind IS NOT NULL)`,
+)
 @Index('IDX_invoices_org_issue_date', ['organizationId', 'issueDate'])
 // What was issued on paper during a contingency is found by its moment, not its calendar date (R-03).
 @Index('IDX_invoices_org_issued_at', ['organizationId', 'issuedAt'])
@@ -151,6 +170,10 @@ export enum PaymentMethod {
 @Index('IDX_invoices_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
   where: '"fiscal_sequence" IS NOT NULL',
 })
+// The buyer's address as frozen holds to the model of its country, as the customer's did
+// (`AddressesStateTheirParts1790204500000`).
+@Check('CHK_invoices_customer_address_market', addressMarketCheck(INVOICE_BUYER_ADDRESS))
+@Check('CHK_invoices_customer_division_coded', addressDivisionCheck(INVOICE_BUYER_ADDRESS))
 export class Invoice {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -169,7 +192,7 @@ export class Invoice {
   @JoinColumn({ name: 'organization_id' })
   organization: Organization;
 
-  /** Internal, always-present document number from `document_sequences`. */
+  /** Internal, always-present document number from its number series (`number_series`). */
   @Column({ name: 'invoiceNumber' })
   invoiceNumber: string;
 
@@ -260,8 +283,9 @@ export class Invoice {
    * Which document `customerTaxId` is, by the identity-document catalogue's key, frozen with it
    * (QA-04). A Dominican RNC and a passport are both "the buyer's identifier", and the e-CF sends
    * them in different elements; reading the kind from the customer at send time would describe the
-   * old number by a newer record. Both or neither (`CK_invoices_customer_tax_id_document`); null on
-   * a document whose kind was never known, which readers judge by the number's shape.
+   * old number by a newer record. Present exactly when the number is
+   * (`CK_invoices_customer_tax_id_document`), and one the catalogue declares
+   * (`FK_invoices_customer_tax_id_document`): no reader judges a number by its shape (L-8b).
    */
   @Column({ name: 'customer_tax_id_type', type: 'varchar', length: 32, nullable: true })
   customerTaxIdType?: string | null;
@@ -270,15 +294,88 @@ export class Invoice {
   @Column({ name: 'customer_tax_id_country', type: 'char', length: 2, nullable: true })
   customerTaxIdCountry?: string | null;
 
+  /** The catalogue entry the buyer's document is; declared for its foreign key. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'customer_tax_id_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_invoices_customer_tax_id_document' },
+    { name: 'customer_tax_id_type', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_invoices_customer_tax_id_document' },
+  ])
+  customerTaxIdDocument?: IdentityDocumentType | null;
+
   /** Where the buyer is, ISO 3166-1 alpha-2, frozen at issuance (`PaisComprador` of an export). */
   @Column({ name: 'customer_country', type: 'char', length: 2, nullable: true })
   customerCountry?: string | null;
+
+  /**
+   * Whether the buyer is a juridical or a natural person, frozen with the document: what the DIAN
+   * reads as `AdditionalAccountID`. Stated whenever there is a number
+   * (`CK_invoices_customer_taxpayer_kind`).
+   */
+  @Column({ name: 'customer_taxpayer_kind', type: 'varchar', length: 16, nullable: true })
+  customerTaxpayerKind?: TaxpayerKindValue | null;
+
+  /**
+   * What the buyer answered of its company's market's buyer fields, frozen with the document
+   * (L-8b3b): AFIP's receiver VAT condition, which the document states and which decides its class.
+   * Required ones are checked when the document is issued, and a document is not issued without
+   * them.
+   */
+  @Column({ name: 'customer_fiscal_profile', type: 'jsonb', default: () => `'{}'` })
+  customerFiscalProfile: Record<string, string>;
+
+  /**
+   * The buyer's city, state and postal code, frozen at issuance like the street (L-8b2). The NF-e
+   * and the CFDI carry them; read from the live customer, a document re-sent after a contingency
+   * named the buyer as they were the day it was re-sent.
+   */
+  @Column({ name: 'customer_city', type: 'varchar', nullable: true })
+  customerCity?: string | null;
+
+  /** The parts of the buyer's street line and its locality's code, frozen with the rest (F-53a). */
+  @Column({ name: 'customer_address_number', type: 'varchar', length: 60, nullable: true })
+  customerAddressNumber?: string | null;
+
+  @Column({ name: 'customer_address_complement', type: 'varchar', length: 60, nullable: true })
+  customerAddressComplement?: string | null;
+
+  @Column({ name: 'customer_address_district', type: 'varchar', length: 60, nullable: true })
+  customerAddressDistrict?: string | null;
+
+  @Column({ name: 'customer_locality_code', type: 'varchar', length: 12, nullable: true })
+  customerLocalityCode?: string | null;
+
+  @Column({ name: 'customer_state_or_province', type: 'varchar', nullable: true })
+  customerStateOrProvince?: string | null;
+
+  @Column({ name: 'customer_postal_code', type: 'varchar', nullable: true })
+  customerPostalCode?: string | null;
 
   @Column('date')
   issueDate: string;
 
   @Column('date')
   dueDate: string;
+
+  /**
+   * The payment term the document was issued under, and what it gave (ARQ-11). The schedule is a
+   * snapshot — one line per installment, the amounts summing to the total — so editing the term
+   * later does not move the dates of a document already issued; `dueDate` is its last line. Null on
+   * documents issued before terms existed: those are one installment on `dueDate`.
+   */
+  @Column({ name: 'payment_term_id', type: 'uuid', nullable: true })
+  paymentTermId?: string | null;
+
+  // By name: the term is the payment-terms module's (verify:boundaries).
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
+  @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_invoices_payment_term' })
+  paymentTerm?: unknown;
+
+  @Column({ name: 'payment_schedule', type: 'jsonb', nullable: true })
+  paymentSchedule?: PaymentScheduleLine[] | null;
+
+  /** The discount for paying early the term offered on this document, if any. */
+  @Column({ name: 'early_payment_discount', type: 'jsonb', nullable: true })
+  earlyPaymentDiscount?: EarlyPaymentDiscountOffer | null;
 
   /** When the document left draft and consumed its fiscal number. */
   @Column({ name: 'issued_at', type: 'timestamptz', nullable: true })

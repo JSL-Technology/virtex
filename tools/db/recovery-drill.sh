@@ -86,8 +86,8 @@ recover() { # recover <data dir> <port> <recovery setting…>
 # is no superuser, nor above the row-level policies.
 owner=virtex_owner
 export PATH="$bin:$PATH"
-export NODE_ENV=test DB_HOST=127.0.0.1 DB_NAME=virtex DB_SSL=false REDIS_NAMESPACE="drill-$$" APP_DB_PASSWORD=drill
-export DB_MIGRATION_USERNAME=$owner DB_MIGRATION_PASSWORD=drill DB_USERNAME=virtex_app DB_PASSWORD=drill
+export NODE_ENV=test DB_HOST=127.0.0.1 DB_NAME=virtex DB_SSL=false REDIS_NAMESPACE="drill-$$" APP_DB_PASSWORD=drill-app-password
+export DB_MIGRATION_USERNAME=$owner DB_MIGRATION_PASSWORD=drill DB_USERNAME=virtex_app DB_PASSWORD=drill-app-password
 DB_PORT="$(free_port)"; export DB_PORT
 
 say "PostgreSQL $("$bin/postgres" --version | awk '{print $3}'), archivado cada ${archive_seconds} s"
@@ -108,7 +108,7 @@ DB=postgres sql "CREATE ROLE $owner LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPA
 # every database made from here on is born with it.
 [ -z "$(DB=postgres sql "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")" ] || DB=template1 sql 'CREATE EXTENSION vector' >/dev/null
 DB=postgres sql "CREATE DATABASE virtex OWNER $owner" >/dev/null
-npm run -s migration:run >"$out/migrate.log" 2>&1 </dev/null || { tail -20 "$out/migrate.log"; exit 1; }
+npm run -s db:deploy >"$out/migrate.log" 2>&1 </dev/null || { tail -20 "$out/migrate.log"; exit 1; }
 sql "SET ROLE $owner; CREATE SCHEMA drill; CREATE TABLE drill.heartbeat (at timestamptz PRIMARY KEY)" >/dev/null
 say "esquema migrado"
 
@@ -167,7 +167,7 @@ iso() { date -u -d "$1" +%Y-%m-%dT%H:%M:%S.%6NZ; }
 expect "números fiscales apartados" npm run -s db:after-recovery -- --restored-to "$(iso "$last_recovered")" --lost-until "$(iso "@$disaster")"
 # After an attack, whoever read the old passwords must not enter the new server with them.
 expect "contraseñas de los roles cambiadas" env APP_DB_PASSWORD=drill-after-recovery npm run -s db:role-passwords
-expect "la contraseña anterior ya no entra" bash -c "! PGPASSWORD=drill psql -X -w -h 127.0.0.1 -p $DB_PORT -U virtex_app -d virtex -c 'SELECT 1'"
+expect "la contraseña anterior ya no entra" bash -c "! PGPASSWORD=drill-app-password psql -X -w -h 127.0.0.1 -p $DB_PORT -U virtex_app -d virtex -c 'SELECT 1'"
 export DB_PASSWORD=drill-after-recovery
 expect "la API arranca" npm run -s verify:boot
 ready="$(now)"

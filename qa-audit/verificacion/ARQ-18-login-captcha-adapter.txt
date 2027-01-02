@@ -1,0 +1,2 @@
+Login por el navegador (pasa por HumanVerificationGuard) → sesión 200 dev@virtex.local
+[08:22:24.886] [32mINFO[39m (25324): [36mNest application successfully started[39m

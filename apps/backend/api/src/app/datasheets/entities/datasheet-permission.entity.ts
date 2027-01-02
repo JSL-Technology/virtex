@@ -42,7 +42,7 @@ export class DatasheetPermission {
   @Column({ nullable: true })
   userId: string;
 
-  @ManyToOne(() => Role, { nullable: true })
+  @ManyToOne(() => Role, { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'roleId' })
   systemRole: Role;
 

@@ -13,7 +13,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { I18nService } from './app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from './app/i18n/validation-messages';
-import { DevSeederService } from './app/auth/services/dev-seeder.service';
+import { DevTenantSeeder } from './app/control-plane/onboarding/dev-tenant.seeder';
 import { isDevLikeEnvironment } from './app/config/environment';
 import { parseTrustProxy } from './app/shared/http/trust-proxy';
 import { countRequests, endGracefully } from './app/shared/process/ending';
@@ -49,7 +49,8 @@ export function timingSafeEquals(a: string, b: string): boolean {
  * service re-threw after rolling back, and a dimension whose name failed validation was enough
  * for any tenant administrator to take the API down — repeatedly, at will.
  *
- * The call site is fixed (that route awaits now, and the name is validated at the DTO). This is
+ * The call site is fixed (the route, now `rebuild-facts`, awaits, and the name is validated at the
+ * DTO). This is
  * the backstop for the class rather than the instance: 96 places in this codebase open their own
  * transactions, and one of them forgetting an `await` should cost a log line and a request, not
  * the process serving every other customer.
@@ -310,7 +311,7 @@ async function bootstrap() {
   // env.validation.ts documents.
   if (isDevLikeEnvironment() && configService.get<boolean>('DEV_SEED') === true) {
     try {
-      await app.get(DevSeederService).seed();
+      await app.get(DevTenantSeeder).seed();
     } catch (err) {
       console.warn('Dev seed skipped:', err instanceof Error ? err.message : err);
     }

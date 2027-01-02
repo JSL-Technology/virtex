@@ -41,3 +41,5 @@ def test_every_table_the_engine_names_is_its_own_or_a_read_view():
 def test_the_pipelines_read_through_views():
     views = {name for name in referenced_tables() if name.startswith("ai_src_")}
     assert {"ai_src_issued_invoices", "ai_src_posted_bills", "ai_src_vendor_settlements", "ai_src_payroll_outflows"} <= views
+    # The cash projection reads what is owed installment by installment (ARQ-11).
+    assert {"ai_src_open_receivable_installments", "ai_src_open_payable_installments"} <= views

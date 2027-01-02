@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { WorkflowDefinition, WorkflowDefinitionStatus } from './entities/workflow-definition.entity';
@@ -10,6 +9,7 @@ import { WorkflowDefinitionsService } from './workflow-definitions.service';
 import { WorkflowEngineService } from './workflow-engine.service';
 import { WorkflowDirectoryService } from './workflow-directory.service';
 import { ListInstancesQueryDto, StartInstanceDto } from './dto/workflow.dto';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface WorkflowInstanceRow extends WorkflowInstance {
   definitionName: string | null;
@@ -48,13 +48,13 @@ export interface WorkflowInstanceDetail {
 @Injectable()
 export class WorkflowInstancesService {
   constructor(
-    @InjectRepository(WorkflowInstance)
+    @InjectTenantRepository(WorkflowInstance)
     private readonly instances: Repository<WorkflowInstance>,
-    @InjectRepository(WorkflowTask)
+    @InjectTenantRepository(WorkflowTask)
     private readonly tasks: Repository<WorkflowTask>,
-    @InjectRepository(WorkflowTransition)
+    @InjectTenantRepository(WorkflowTransition)
     private readonly transitions: Repository<WorkflowTransition>,
-    @InjectRepository(WorkflowDefinition)
+    @InjectTenantRepository(WorkflowDefinition)
     private readonly definitionsRepo: Repository<WorkflowDefinition>,
     private readonly definitions: WorkflowDefinitionsService,
     private readonly engine: WorkflowEngineService,

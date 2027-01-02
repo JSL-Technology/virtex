@@ -14,7 +14,7 @@ import type { ReturnSalesRecord } from '../../markets/contracts';
 describe('ReturnsService — one door for every market', () => {
   const organizationOf = (country: string, emissionMode: string | null = 'BOTH', policy: string | null = null, fiscalProfile: Record<string, string> = {}) =>
     ({
-      findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', legalName: 'QA', fiscalProfile }),
+      findOne: jest.fn().mockResolvedValue({ id: 'org-1', country, taxId: '131190317', taxpayerKind: 'company', legalName: 'QA', fiscalProfile }),
       // The company's settings: its emission mode, and whether it takes the dispensations (R-19).
       manager: {
         query: jest.fn(async (sql: string) => {
@@ -26,7 +26,7 @@ describe('ReturnsService — one door for every market', () => {
 
   const datasetOf = (sales: ReturnSalesRecord[] = []) => ({
     of: jest.fn(() => ({
-      filer: { taxId: '131190317', legalName: 'QA', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
+      filer: { taxId: '131190317', legalName: 'QA', country: 'DO', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } },
       period: { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' },
       sales: async () => sales,
       purchases: async () => [],
@@ -50,8 +50,8 @@ describe('ReturnsService — one door for every market', () => {
     documentType: 'E31',
     issueDate: '2026-08-15',
     counterpartyTaxId: '101234563',
-    counterpartyDocumentType: null,
-    counterpartyDocumentCountry: null,
+    counterpartyDocumentType: 'RNC',
+    counterpartyDocumentCountry: 'DO',
     counterpartyName: 'Cliente SRL',
     modifiedFiscalNumber: null,
     netAmount: 1000,
@@ -135,7 +135,7 @@ describe('ReturnsService — one door for every market', () => {
   describe('a company under a tax regime of its own (R-11)', () => {
     const PROFILE = { regimenTributario: 'RST_COMPRAS' };
     const underRst = () => {
-      const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '131246753', legalName: 'QA', country: 'DO', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
+      const data = { of: jest.fn((scope: { year: number }) => ({ ...datasetOf().of(), filer: { taxId: '131246753', legalName: 'QA', country: 'DO', taxpayerKind: 'company', fiscalProfile: PROFILE }, period: { year: scope.year, month: 12, from: `${scope.year}-01-01`, to: `${scope.year}-12-31` } })) };
       return new ReturnsService(organizationOf('DO', 'BOTH', null, PROFILE), data as never);
     };
 

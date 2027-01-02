@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Account } from '../../chart-of-accounts/entities/account.entity';
 import {
   Entity,
@@ -21,6 +22,7 @@ import { numericTransformerNotNull } from '../../common/database/numeric.transfo
 @Index('UQ_budget_lines_budget_account_dimensions', ['budgetId', 'accountId', 'dimensions'], {
   unique: true,
 })
+@Audited()
 @Entity({ name: 'budget_lines' })
 export class BudgetLine {
   @PrimaryGeneratedColumn('uuid')

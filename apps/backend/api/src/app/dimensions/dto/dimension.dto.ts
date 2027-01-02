@@ -16,19 +16,13 @@ import type { LocalizedName } from '@virtex/shared/types';
 /**
  * El juego de caracteres que puede llevar el nombre de una dimensión.
  *
- * No es una regla de estilo. El nombre de una dimensión se convierte en el nombre de una COLUMNA
- * de `analytical_report_data` y en un literal SQL dentro de la definición de esa vista
- * materializada (`AnalyticalReportingService.synchronizeView`), y la definición de una vista se
- * guarda expandida —no preparada—, así que el valor acaba en el texto de la sentencia.
+ * No es una regla de estilo. El nombre, en minúsculas y con `_` por espacios, es la clave de la
+ * dimensión en `analytical_ledger_facts.dimensions` y el alias de su columna en una consulta del
+ * cubo (`AnalyticalReportingService.sanitizeColumnName`), y un alias va en el texto de la sentencia.
+ * El servicio exige el mismo patrón, de modo que un nombre aceptado aquí no puede ser rechazado allí.
  *
- * El servicio escapa ese literal por su cuenta, y esto es la segunda capa: mientras solo existió
- * la primera, y además de forma accidental —lo que impedía la inyección era que el saneador del
- * ALIAS lanzara al evaluar la misma plantilla de cadena, un detalle del orden de evaluación—, el
- * nombre llegaba crudo desde un DTO que solo pedía `@IsString() @IsNotEmpty()`.
- *
- * El patrón es idéntico al que `sanitizeColumnName` exige, de modo que un nombre aceptado aquí no
- * puede ser rechazado allí: eso convertía un nombre válido en un 400 al reconstruir la vista, y
- * —porque el controlador no esperaba la promesa— en la caída del proceso.
+ * Hasta AUDIT-003 el nombre era además una COLUMNA de la vista `analytical_report_data` y un literal
+ * dentro de su definición. Esa vista ya no existe (AnalyticViewRetired1790202900000).
  */
 export const DIMENSION_NAME_PATTERN = /^[a-zA-Z0-9_ ]+$/;
 export const DIMENSION_NAME_MAX_LENGTH = 64;

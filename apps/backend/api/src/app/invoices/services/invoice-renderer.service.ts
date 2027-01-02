@@ -1,5 +1,6 @@
 import { fiscalQrDataUri } from '@virtex/shared/fiscal-qr';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { nextDueDateOf } from '../../shared/statements/open-installments';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as handlebars from 'handlebars';
@@ -164,12 +165,12 @@ export class InvoiceRendererService implements OnModuleDestroy {
       context.language ??
       matchLanguage(invoice.customer?.preferredLanguage) ??
       languageOfCountry(invoice.customer?.country) ??
-      matchLanguage(organization.booksLanguage) ??
-      DEFAULT_LANGUAGE;
+      organization.booksLanguage;
 
-    // No `?? 'DO'`: a document rotated to Dominican labels for an organization whose country was
-    // never set was a silent wrong answer (A-08). An unset country resolves to neutral labels below.
-    const issuerCountry = (organization.country ?? '').toUpperCase();
+    // The issuer's market (`FK_organizations_country`): never a borrowed one. `?? 'DO'` rotated a
+    // document to Dominican labels for a company whose country was never set (A-08), and there is
+    // no such company any more.
+    const issuerCountry = organization.country;
     const locale = context.locale ?? resolveLocale(language, issuerCountry);
     return { language, locale, issuerCountry };
   }
@@ -204,7 +205,9 @@ export class InvoiceRendererService implements OnModuleDestroy {
       language,
       total: money(Number(invoice.total ?? 0)),
       balance: money(Number(invoice.balance ?? invoice.total ?? 0)),
-      dueDate: invoice.dueDate ? formatLongDate(invoice.dueDate, locale) : null,
+      // The next installment still owed (ARQ-11): what a reminder asks to be paid by. With one
+      // installment it is the document's due date, as before.
+      dueDate: invoice.dueDate ? formatLongDate(nextDueDateOf(invoice), locale) : null,
     };
   }
 
@@ -266,18 +269,15 @@ export class InvoiceRendererService implements OnModuleDestroy {
     const taxColumnHeader =
       knownMarket(issuerCountry)?.taxes.principalTaxName ?? this.i18n.translate('invoice.pdf.tax_column_header', language);
 
-    // The buyer's document is named by ITS OWN row, resolved from what the customer record carries,
-    // not from the issuer's profile — a Dominican tenant invoicing a Colombian customer must print
-    // "NIT", not "Cédula" (M-07). A customer with no recorded type falls back to a neutral,
-    // translated label rather than the English literal `'ID'` the template used to embed.
-    // The kind is the one the document froze with the number it prints (QA-04); the customer's only
-    // for a document drafted before it was, and only while the customer still holds that number.
-    const frozenKind = invoice.customerTaxIdType
-      ? { code: invoice.customerTaxIdType, country: invoice.customerTaxIdCountry ?? issuerCountry }
-      : invoice.customer?.identityDocumentTypeCode && (!invoice.customerTaxId || invoice.customerTaxId === invoice.customer.taxId)
-        ? { code: invoice.customer.identityDocumentTypeCode, country: invoice.customer.identityDocumentCountry ?? issuerCountry }
+    // The buyer's document is named by ITS OWN row, not from the issuer's profile — a Dominican
+    // tenant invoicing a Colombian customer must print "NIT", not "Cédula" (M-07). It is the one the
+    // document froze with the number it prints (QA-04), and only that one (L-8b): a number always
+    // says which document it is (`CK_invoices_customer_tax_id_document`), and a buyer with none is
+    // printed with none.
+    const customerDoc =
+      invoice.customerTaxIdType && invoice.customerTaxIdCountry
+        ? findIdentityDocumentSpec(invoice.customerTaxIdCountry, invoice.customerTaxIdType)
         : null;
-    const customerDoc = frozenKind ? findIdentityDocumentSpec(frozenKind.country, frozenKind.code) : null;
 
     const format = (value: number): string =>
       withNumberSymbols(
@@ -326,6 +326,22 @@ export class InvoiceRendererService implements OnModuleDestroy {
       currencyCode: invoice.currencyCode,
       issueDate: formatDate(invoice.issueDate, locale, house),
       dueDate: formatDate(invoice.dueDate, locale, house),
+      // The installments the term gave (ARQ-11), printed when there is more than one: a customer
+      // owes each on its own date, and the document is what they pay from.
+      paymentSchedule:
+        (invoice.paymentSchedule?.length ?? 0) > 1
+          ? invoice.paymentSchedule!.map((line) => ({
+              dueDate: formatDate(line.dueDate, locale, house),
+              percentage: trimTrailingZeros(line.percentage),
+              amount: format(line.amount),
+            }))
+          : null,
+      earlyPaymentDiscount: invoice.earlyPaymentDiscount
+        ? {
+            percentage: trimTrailingZeros(invoice.earlyPaymentDiscount.percentage),
+            until: formatDate(invoice.earlyPaymentDiscount.until, locale, house),
+          }
+        : null,
       // The note's reference to what it modifies (A-01): printed, not only declared in the XML.
       reference: context.modifies
         ? {

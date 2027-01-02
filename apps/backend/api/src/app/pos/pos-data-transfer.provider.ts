@@ -1,10 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
 import { PERMISSIONS } from '../shared/permissions';
 import { PosSale } from './entities/pos-sale.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Point-of-sale sales, one row each — EXPORT ONLY (QA A-13: «Exportar» in the sales history did
@@ -30,7 +30,7 @@ export class PosSalesDataTransferProvider implements DataTransferDataset, OnModu
 
   constructor(
     private readonly registry: DataTransferRegistry,
-    @InjectRepository(PosSale) private readonly sales: Repository<PosSale>,
+    @InjectTenantRepository(PosSale) private readonly sales: Repository<PosSale>,
   ) {}
 
   onModuleInit(): void {

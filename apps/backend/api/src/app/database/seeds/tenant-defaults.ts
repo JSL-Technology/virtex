@@ -1,3 +1,4 @@
+import type { LanguageCode } from '@virtex/shared/types';
 import { marketFor, type Market } from '../../markets';
 
 /**
@@ -9,10 +10,15 @@ import { marketFor, type Market } from '../../markets';
  * concepts. Every competitor ships these; a company that has to build them before it can work is a
  * company that has not started.
  *
- * Written against a bare `query(sql, params)` so the SAME seed runs from provisioning (inside the
- * signup transaction) and from the migration that backfills tenants created before it existed —
- * two copies of a seed are two seeds that drift. Every statement is idempotent: re-running it on a
- * tenant that already has the row (or that renamed it) changes nothing.
+ * Written against a bare `query(sql, params)` so it runs inside the signup transaction, and it
+ * writes the schema as it stands at the head of the history. Every statement is idempotent:
+ * re-running it on a tenant that already has the row (or that renamed it) changes nothing.
+ *
+ * What provisioning runs, and nothing else. The two migrations that backfilled the companies
+ * created before these defaults existed keep their own copy, in the schema of their point in the
+ * history (`database/migrations/support/tenant-defaults-1789009800000.ts`): this seed follows the
+ * schema, so it cannot run before the migrations that shaped it — calling it from there failed
+ * once `payroll_concepts` renamed a column after them.
  */
 export interface SqlRunner {
   query(sql: string, params?: unknown[]): Promise<unknown>;
@@ -22,71 +28,22 @@ export interface SqlRunner {
 export type Translate = (key: string, language: SeedLanguage) => string;
 
 /**
- * The languages seeded names are written in. Kept local, with no path aliases, because the
- * backfill migration imports this file and migrations run without the application's module
- * resolution.
+ * The languages seeded names are written in: the books' (`organizations.books_language`, one of the
+ * languages the product writes). The seeds used to read a language from whatever two letters came
+ * before a dash, Spanish otherwise; the column holds only the codes now (L-9d). The migrations that
+ * seeded tenants keep their own copy (`migrations/support`), so this file follows the product.
  */
-export type SeedLanguage = 'es' | 'en' | 'pt';
-
-function seedLanguage(value: string | null | undefined): SeedLanguage {
-  const base = (value ?? '').toLowerCase().split(/[-_]/)[0];
-  return base === 'en' || base === 'pt' ? base : 'es';
-}
+export type SeedLanguage = LanguageCode;
 
 export interface TenantDefaultsContext {
   organizationId: string;
-  /** ISO 3166-1 alpha-2 of the company, upper case. */
-  country: string | null;
+  /** The company's market: ISO 3166-1 alpha-2, upper case (`FK_organizations_country`). */
+  country: string;
   /** The statutory language of the books: what seeded names are written in. */
-  booksLanguage: string | null;
+  booksLanguage: LanguageCode;
   baseCurrency: string;
   /** The ledger account cash sales post to, when the chart declares one. */
   cashAccountId: string | null;
-}
-
-/**
- * Units of measure, keyed by the code products and documents carry (`UND` is the product default).
- * Platform reference data, shared by every tenant.
- */
-export const UNITS_OF_MEASURE: ReadonlyArray<{ symbol: string; category: string; nameKey: string }> = [
-  { symbol: 'UND', category: 'Units', nameKey: 'uom.unit' },
-  { symbol: 'PAR', category: 'Units', nameKey: 'uom.pair' },
-  { symbol: 'DOC', category: 'Units', nameKey: 'uom.dozen' },
-  { symbol: 'CJ', category: 'Units', nameKey: 'uom.box' },
-  { symbol: 'PAQ', category: 'Units', nameKey: 'uom.pack' },
-  { symbol: 'JGO', category: 'Units', nameKey: 'uom.set' },
-  { symbol: 'SRV', category: 'Units', nameKey: 'uom.service' },
-  { symbol: 'G', category: 'Weight', nameKey: 'uom.gram' },
-  { symbol: 'KG', category: 'Weight', nameKey: 'uom.kilogram' },
-  { symbol: 'LB', category: 'Weight', nameKey: 'uom.pound' },
-  { symbol: 'OZ', category: 'Weight', nameKey: 'uom.ounce' },
-  { symbol: 'QQ', category: 'Weight', nameKey: 'uom.hundredweight' },
-  { symbol: 'TON', category: 'Weight', nameKey: 'uom.tonne' },
-  { symbol: 'CM', category: 'Length', nameKey: 'uom.centimetre' },
-  { symbol: 'M', category: 'Length', nameKey: 'uom.metre' },
-  { symbol: 'IN', category: 'Length', nameKey: 'uom.inch' },
-  { symbol: 'FT', category: 'Length', nameKey: 'uom.foot' },
-  { symbol: 'M2', category: 'Area', nameKey: 'uom.square_metre' },
-  { symbol: 'FT2', category: 'Area', nameKey: 'uom.square_foot' },
-  { symbol: 'M3', category: 'Volume', nameKey: 'uom.cubic_metre' },
-  { symbol: 'ML', category: 'Volume', nameKey: 'uom.millilitre' },
-  { symbol: 'L', category: 'Volume', nameKey: 'uom.litre' },
-  { symbol: 'GAL', category: 'Volume', nameKey: 'uom.gallon' },
-  { symbol: 'HR', category: 'Time', nameKey: 'uom.hour' },
-  { symbol: 'DIA', category: 'Time', nameKey: 'uom.day' },
-  { symbol: 'MES', category: 'Time', nameKey: 'uom.month' },
-];
-
-/** The global unit-of-measure catalogue. Idempotent on the symbol. */
-export async function seedUnitsOfMeasure(runner: SqlRunner): Promise<void> {
-  for (const unit of UNITS_OF_MEASURE) {
-    await runner.query(
-      `INSERT INTO "unit_of_measure" ("symbol", "category", "nameKey")
-       VALUES ($1, $2, $3)
-       ON CONFLICT DO NOTHING`,
-      [unit.symbol, unit.category, unit.nameKey],
-    );
-  }
 }
 
 /**
@@ -99,28 +56,22 @@ export async function seedTenantDefaults(
   translate: Translate,
 ): Promise<void> {
   await seedTenantWorkingDefaults(runner, context, translate);
-  const t = (key: string) => translate(key, seedLanguage(context.booksLanguage));
+  const t = (key: string) => translate(key, context.booksLanguage);
   const market = marketFor(context.country);
   await seedPaymentMethods(runner, context.organizationId, market, t);
   await seedCompanyPayrollParameters(runner, context.organizationId, market, context.baseCurrency, t);
 }
 
-/**
- * The working data alone: the default customer, a category, the till and the payroll concepts.
- *
- * Split from {@link seedTenantDefaults} because `TenantWorkingDefaults1789009800000` backfills
- * exactly these, and on a fresh database it runs before the migration that creates the payment
- * method and company payroll parameter tables (`CountryPacks1789010300000`), which backfills those.
- */
-export async function seedTenantWorkingDefaults(
+/** The working data: the default customer, a category, the till and the payroll concepts. */
+async function seedTenantWorkingDefaults(
   runner: SqlRunner,
   context: TenantDefaultsContext,
   translate: Translate,
 ): Promise<void> {
-  const language = seedLanguage(context.booksLanguage);
+  const language = context.booksLanguage;
   const t = (key: string) => translate(key, language);
   const { organizationId } = context;
-  const country = context.country?.toUpperCase() ?? null;
+  const { country } = context;
 
   // The buyer of every sale that names nobody, under the name its market gives it: «Consumidor
   // final» in the Dominican Republic — where it is also what a consumer invoice (E32) is issued to
@@ -132,22 +83,29 @@ export async function seedTenantWorkingDefaults(
   // A customer of that name with no tax id is adopted first rather than duplicated: a company that
   // already created its own by hand, or a database migrated down and up again, keeps one, with its
   // history.
+  //
+  // It answers the market's buyer fields as what it is (`defaultCustomer.fiscalProfile`): in
+  // Argentina, condition 5, Consumidor Final, which every document to it states (L-8b3b). An adopted
+  // customer keeps an answer it already gave.
   const market = marketFor(country);
   const finalConsumerName = t(market.documents.defaultCustomer.nameKey);
+  const finalConsumerProfile = JSON.stringify(market.documents.defaultCustomer.fiscalProfile);
   await runner.query(
-    `UPDATE "customers" SET "is_final_consumer" = true
+    `UPDATE "customers"
+        SET "is_final_consumer" = true,
+            "fiscal_profile" = CASE WHEN "fiscal_profile" = '{}'::jsonb THEN $3::jsonb ELSE "fiscal_profile" END
       WHERE "id" = (
         SELECT "id" FROM "customers"
          WHERE "organization_id" = $1 AND lower("companyName") = lower($2) AND "taxId" IS NULL
          ORDER BY "created_at" LIMIT 1)
         AND NOT EXISTS (SELECT 1 FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer")`,
-    [organizationId, finalConsumerName],
+    [organizationId, finalConsumerName, finalConsumerProfile],
   );
   await runner.query(
-    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer", "payment_term_days")
-     SELECT $1, $2, $3, 'ACTIVE', true, 0
+    `INSERT INTO "customers" ("organization_id", "companyName", "country", "status", "is_final_consumer", "fiscal_profile")
+     SELECT $1, $2, $3, 'ACTIVE', true, $4::jsonb
       WHERE NOT EXISTS (SELECT 1 FROM "customers" WHERE "organization_id" = $1 AND "is_final_consumer")`,
-    [organizationId, finalConsumerName, country],
+    [organizationId, finalConsumerName, country, finalConsumerProfile],
   );
 
   // A category for products created before anyone has thought about categories.
@@ -271,3 +229,4 @@ export async function seedCompanyPayrollParameters(
     );
   }
 }
+

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, Between, In, LessThan, MoreThan } from 'typeorm';
+import { Between, In, LessThan, MoreThan } from 'typeorm';
 import { FiscalYear, FiscalYearStatus } from './entities/fiscal-year.entity';
 import {
   JournalEntry,
@@ -14,11 +14,11 @@ import {
   AccountingPeriod,
   PeriodStatus,
 } from './entities/accounting-period.entity';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { addMonthsIso, monthsBetween, nextDay, previousDay, toIsoDate } from '../common/dates';
 import { allowPostingsThrough } from './period-status';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Closing a fiscal year.
@@ -54,8 +54,8 @@ export class YearEndCloseService {
   private readonly logger = new Logger(YearEndCloseService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
-    private readonly auditTrailService: AuditTrailService,
+    private readonly db: TenantUnitOfWork,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly resultTransfer: ResultTransferService,
     private readonly journalEntriesService: JournalEntriesService,
   ) {}
@@ -71,7 +71,7 @@ export class YearEndCloseService {
    * and the result the transfer will post to retained earnings.
    */
   async readiness(fiscalYearId: string, organizationId: string) {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const fiscalYear = await manager.findOneBy(FiscalYear, { id: fiscalYearId, organizationId });
     if (!fiscalYear) throw new NotFoundError('accounting.fiscal_year_not_found');
 
@@ -131,7 +131,7 @@ export class YearEndCloseService {
     organizationId: string,
     actorUserId: string,
   ): Promise<FiscalYear> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const fiscalYear = await manager.findOneBy(FiscalYear, {
         id: dto.fiscalYearId,
         organizationId,
@@ -213,20 +213,20 @@ export class YearEndCloseService {
 
       await this.openNextFiscalYear(manager, fiscalYear, organizationId);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'fiscal_years',
         entityId: fiscalYear.id,
-        actionType: ActionType.UPDATE,
-        newValue: {
+        action: 'UPDATE',
+        after: {
           status: FiscalYearStatus.CLOSED,
           event: 'fiscal-year-closed',
           periodsClosed: periodsInYear.length,
           closingJournalEntryId: fiscalYear.closingJournalEntryId,
         },
-        previousValue: { status: FiscalYearStatus.OPEN },
-      });
+        before: { status: FiscalYearStatus.OPEN },
+      }]);
 
       this.logger.log(
         `Año fiscal ${toIsoDate(fiscalYear.startDate)} – ${toIsoDate(fiscalYear.endDate)} cerrado.`,
@@ -250,7 +250,7 @@ export class YearEndCloseService {
     organizationId: string,
     actorUserId: string,
   ): Promise<FiscalYear> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const fiscalYear = await manager.findOneBy(FiscalYear, {
         id: dto.fiscalYearId,
         organizationId,
@@ -324,20 +324,20 @@ export class YearEndCloseService {
       fiscalYear.closingJournalEntryId = null;
       const reopened = await manager.save(fiscalYear);
 
-      await this.auditTrailService.recordWithManager(manager, {
+      await this.changeAudit.recordChangesWithin(manager, [{
         userId: actorUserId,
         organizationId,
         entity: 'fiscal_years',
         entityId: fiscalYear.id,
-        actionType: ActionType.UPDATE,
-        newValue: {
+        action: 'UPDATE',
+        after: {
           status: FiscalYearStatus.OPEN,
           event: 'fiscal-year-reopened',
           reason: dto.reason,
           reversedEntries: closingEntries.length,
         },
-        previousValue: { status: FiscalYearStatus.CLOSED },
-      });
+        before: { status: FiscalYearStatus.CLOSED },
+      }]);
 
       this.logger.log(
         `Año fiscal ${toIsoDate(fiscalYear.startDate)} – ${toIsoDate(fiscalYear.endDate)} reabierto. Razón: ${dto.reason}`,

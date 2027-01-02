@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Employee, EmploymentStatus } from './entities/employee.entity';
 import { Department } from './entities/department.entity';
@@ -18,8 +17,8 @@ import {
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { blindIndex } from '../common/database/encrypted-column.transformer';
 import { IdentityDocumentService } from '../localization/services/identity-document.service';
-import { IdentityDocumentType } from '../localization/entities/identity-document-type.entity';
-import { TenantCountryResolver } from '../shared/tenancy/tenant-country.resolver';
+import { IdentityDocumentType } from '../localization/contracts/identity-document-catalogue.contract';
+import { TenantCountryResolver } from '../organizations/contracts/tenant-country.resolver';
 import { marketFor, payrollEngineFor } from '../markets';
 import { StatutoryIdentifierSpec } from '../markets/contracts';
 
@@ -33,15 +32,16 @@ import { StatutoryIdentifierSpec } from '../markets/contracts';
  * out of scope and is called out as such in the audit report.
  */
 import { assertNoDependents } from '../common/database/dependents';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class HcmService {
   constructor(
-    @InjectRepository(Employee)
+    @InjectTenantRepository(Employee)
     private readonly employeeRepository: Repository<Employee>,
-    @InjectRepository(Department)
+    @InjectTenantRepository(Department)
     private readonly departmentRepository: Repository<Department>,
-    @InjectRepository(EmployeeCompensation)
+    @InjectTenantRepository(EmployeeCompensation)
     private readonly compensationRepository: Repository<EmployeeCompensation>,
     private readonly identityDocuments: IdentityDocumentService,
     private readonly tenantCountry: TenantCountryResolver,
@@ -186,24 +186,15 @@ export class HcmService {
     identityDocumentTypeCode: string | null;
     identityDocumentCountry: string | null;
   }> {
-    const raw = dto.identityDocument?.trim() ?? '';
-
-    // The tenant country decides which documents exist and which are required. It is resolved
-    // strictly when there is a value to validate; when there is not, a tenant whose country was
-    // never set is allowed to clear the field rather than fail on an unrelated defect — but a
-    // tenant that DOES have a country still has its `required` payroll document enforced below.
-    const country = raw
-      ? await this.tenantCountry.resolve(organizationId)
-      : await this.tenantCountry.resolveOrNull(organizationId);
-    if (!raw && !country) {
-      return { identityDocument: null, identityDocumentTypeCode: null, identityDocumentCountry: null };
-    }
+    // The tenant country decides which documents exist and which are required: a blank one is
+    // refused where the country's payroll requires it (`enforceRequirement`), and cleared elsewhere.
+    const country = await this.tenantCountry.resolve(organizationId);
 
     const resolved = await this.identityDocuments.resolveParty({
       value: dto.identityDocument,
       typeCode: dto.identityDocumentType,
       documentCountry: dto.identityDocumentCountry,
-      fallbackCountry: country as string,
+      fallbackCountry: country,
       appliesTo: 'individual',
       usedFor: 'payroll',
       enforceRequirement: true,
@@ -223,6 +214,11 @@ export class HcmService {
           throw new UnprocessableEntityError('hcm.identity_document_type_not_issued', {
             code: resolved.code,
             country: resolved.country,
+          });
+        case 'type_ambiguous':
+          throw new UnprocessableEntityError('hcm.identity_document_type_ambiguous', {
+            value: dto.identityDocument?.trim() ?? '',
+            documents: (resolved.documentLabels ?? []).join(' / '),
           });
         default:
           throw new UnprocessableEntityError('hcm.identity_document_invalid', {
@@ -250,7 +246,7 @@ export class HcmService {
     dto: Partial<CreateEmployeeDto>,
     organizationId: string,
   ): Promise<void> {
-    const country = await this.tenantCountry.resolveOrNull(organizationId);
+    const country = await this.tenantCountry.resolve(organizationId);
     const specs = payrollEngineFor(country)?.statutoryIdentifiers ?? [];
     if (!specs.length) return;
     for (const spec of specs) {
@@ -306,7 +302,7 @@ export class HcmService {
   async statutoryIdentifierTypesFor(
     organizationId: string,
   ): Promise<readonly StatutoryIdentifierSpec[]> {
-    const country = await this.tenantCountry.resolveOrNull(organizationId);
+    const country = await this.tenantCountry.resolve(organizationId);
     return payrollEngineFor(country)?.statutoryIdentifiers ?? [];
   }
 

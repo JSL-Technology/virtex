@@ -1,7 +1,6 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Ledger } from './entities/ledger.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { GeneralLedger, GeneralLedgerLine } from '../core/models/general-ledger.model';
@@ -15,6 +14,7 @@ import { JournalReportDto } from '../journal-entries/dto/journal-report.dto';
 import { JournalQueryService } from '../journal-entries/services/journal-query.service';
 import type { LocalizedName } from '@virtex/shared/types';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 // ── Libro diario types (owned here — they describe legal books, not custom reports) ────────────
 
@@ -61,11 +61,11 @@ export interface JournalReport {
 @Injectable()
 export class LedgersService {
   constructor(
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly ledgerRepository: Repository<Ledger>,
     private readonly balances: AccountBalancesService,
     private readonly journalQuery: JournalQueryService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -125,7 +125,7 @@ export class LedgersService {
       throw new BadRequestError('accounting.start_date_cannot_later_than_end');
     }
 
-    const account = await this.dataSource.manager.getRepository(Account).findOne({
+    const account = await this.db.manager.getRepository(Account).findOne({
       where: { id: query.accountId, organizationId },
     });
     if (!account) {
@@ -294,7 +294,7 @@ export class LedgersService {
 
     const accountIds = [...new Set(rawLines.map((row) => row.accountId))];
     const accounts = accountIds.length
-      ? await this.dataSource.manager.getRepository(Account).find({ where: { id: In(accountIds) } })
+      ? await this.db.manager.getRepository(Account).find({ where: { id: In(accountIds) } })
       : [];
     const codeById = new Map(accounts.map((a) => [a.id, a.code]));
 

@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { handleDocumentIntents } from '../../../../core/navigation/document-intent.service';
 import { AuthService } from '../../../../core/services/auth';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
@@ -84,7 +85,7 @@ export class EmployeeFormPage implements OnInit {
    * and a second re-authentication). Offered to whoever may set pay; the server re-authenticates
    * once for it and for the bank account together.
    */
-  readonly canSetPay = this.auth.hasPermissions(['payroll:edit_compensation']);
+  readonly canSetPay = this.auth.hasPermissions([PERMISSIONS.PAYROLL_EDIT_COMPENSATION]);
   readonly initialSalary = signal<number | null>(null);
   readonly initialFrequency = signal<'MONTHLY' | 'BIWEEKLY' | 'WEEKLY'>('MONTHLY');
   protected readonly payFrequencies = ['MONTHLY', 'BIWEEKLY', 'WEEKLY'] as const;

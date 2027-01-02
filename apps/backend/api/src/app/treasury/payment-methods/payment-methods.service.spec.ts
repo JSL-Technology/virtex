@@ -27,7 +27,7 @@ describe('PaymentMethodsService', () => {
       ...overrides,
     });
 
-  function serviceIn(country: string | null) {
+  function serviceIn(country: string) {
     const repository = {
       find: jest.fn(async () => rows),
       findOne: jest.fn(async ({ where }: { where: { id: string } }) => rows.find((row) => row.id === where.id) ?? null),
@@ -36,7 +36,7 @@ describe('PaymentMethodsService', () => {
       save: jest.fn(async (row: PaymentMethod) => row),
       query: jest.fn(async () => [{ next: 80 }]),
     };
-    const tenantCountry = { resolveOrNull: jest.fn(async () => country) };
+    const tenantCountry = { resolve: jest.fn(async () => country) };
     return {
       service: new PaymentMethodsService(repository as never, tenantCountry as never),
       repository,

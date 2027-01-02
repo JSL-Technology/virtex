@@ -2,7 +2,6 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { RecurringJournalEntry } from './entities/recurring-journal-entry.entity';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntriesService } from './journal-entries.service';
@@ -10,10 +9,10 @@ import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { BadRequestError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { toIsoDate } from '../common/dates';
-import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 interface RecurringJobData {
     recurringEntryId: string;
@@ -52,7 +51,7 @@ export class RecurringEntriesProcessor extends WorkerHost {
     private readonly logger = new Logger(RecurringEntriesProcessor.name);
 
     constructor(
-        private readonly dataSource: DataSource,
+        private readonly db: TenantUnitOfWork,
         private readonly journalEntriesService: JournalEntriesService,
         /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
         private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
@@ -66,7 +65,7 @@ export class RecurringEntriesProcessor extends WorkerHost {
     // The tenant travels in the payload, so the connection this job runs on carries it too.
     // Without that, the row-level policies deny every row and the job "succeeds" having done
     // nothing — a queue that quietly stops working is worse than one that fails.
-    return runAsTenantJob(this.dataSource, job.data.organizationId, () => this.runForTenant(job));
+    return this.db.run(job.data.organizationId, () => this.runForTenant(job));
   }
 
   private async runForTenant(job: Job<RecurringJobData>): Promise<void> {
@@ -75,7 +74,7 @@ export class RecurringEntriesProcessor extends WorkerHost {
 
         const postingDate = toIsoDate(dateToPost);
 
-        await this.dataSource.transaction(async manager => {
+        await this.db.transaction(async manager => {
             // Locked for the duration: two workers handling the same redelivered job would
             // otherwise both read a template that had not yet been stamped, and both post.
             const entry = await manager.findOne(RecurringJournalEntry, {

@@ -32,8 +32,9 @@ export function apiErrorBody(
   status: number,
   messageKey: string,
   params: Record<string, unknown> = {},
+  code?: string,
 ): Record<string, unknown> {
-  return apiError(status, messageKey, params).error as Record<string, unknown>;
+  return apiError(status, messageKey, params, code).error as Record<string, unknown>;
 }
 
 /**

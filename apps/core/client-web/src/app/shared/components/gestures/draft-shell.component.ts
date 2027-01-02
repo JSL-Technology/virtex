@@ -15,7 +15,8 @@ import {
 import { AbstractControl, FormGroupDirective } from '@angular/forms';
 import { Subscription, merge } from 'rxjs';
 import { TranslateService } from '@ngx-translate/core';
-import { TranslateModule } from '@virtex/shared/ui-i18n';
+import { FormatService, TranslateModule } from '@virtex/shared/ui-i18n';
+import { localizeProblemParams } from './problem-params';
 import { LucideAngularModule, ArrowLeft, AlertTriangle, Check, Loader } from 'lucide-angular';
 import { RelationshipMapLinkComponent } from '../relationship-map-link';
 
@@ -61,6 +62,9 @@ const COMMON_FIELD_KEYS: Record<string, string> = {
   quantity: 'shell.field.quantity',
   amount: 'shell.field.amount',
   unitPrice: 'shell.field.unit_price',
+  discountRate: 'shell.field.discount_rate',
+  taxRate: 'shell.field.tax_rate',
+  taxTreatment: 'shell.field.tax_treatment',
   description: 'shell.field.description',
   customerId: 'shell.field.customer',
   vendorId: 'shell.field.supplier',
@@ -87,6 +91,7 @@ export class DraftShellComponent {
   readonly invalid = input(false);
 
   private readonly translate = inject(TranslateService);
+  private readonly format = inject(FormatService);
 
   /** Errores a mostrar arriba. Vacío mientras el usuario no haya intentado guardar. */
   readonly problems = input<DraftProblem[]>([]);
@@ -170,9 +175,10 @@ export class DraftShellComponent {
    */
   protected readonly resolvedProblems = computed(() =>
     this.livingProblems().map((problem) => {
-      const field = problem.params?.['field'];
-      if (typeof field !== 'string') return problem;
-      return { ...problem, params: { ...problem.params, field: this.fieldLabel(field, problem.fieldId) } };
+      const params = localizeProblemParams(problem.params, this.format);
+      const field = params?.['field'];
+      if (typeof field !== 'string') return { ...problem, params };
+      return { ...problem, params: { ...params, field: this.fieldLabel(field, problem.fieldId) } };
     }),
   );
 
@@ -219,7 +225,13 @@ export class DraftShellComponent {
       ? Array.from(root.querySelectorAll<HTMLLabelElement>('label')).find((l) => l.htmlFor === control.id)
       : undefined;
     const wrapping = control.closest('label');
-    const text = (byFor ?? wrapping)?.textContent ?? control.getAttribute('aria-label') ?? '';
+    // A control in a line table is named by its column header (`ColumnHeaderLabelDirective`).
+    const labelledBy = (control.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => (id ? root.querySelector(`[id="${id}"]`)?.textContent ?? '' : ''))
+      .join(' ')
+      .trim();
+    const text = (byFor ?? wrapping)?.textContent ?? control.getAttribute('aria-label') ?? (labelledBy || '');
     const cleaned = text.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
     return cleaned || null;
   }

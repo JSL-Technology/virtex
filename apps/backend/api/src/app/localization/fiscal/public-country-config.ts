@@ -1,4 +1,5 @@
-import type { AdministrativeDivision, FiscalFieldSpec } from '../../markets';
+import type { PublicAddressModel } from '@virtex/shared/types';
+import type { FiscalFieldSpec } from '../../markets';
 
 /**
  * What the signup form is told about a country, before anyone has an account.
@@ -68,13 +69,12 @@ export interface PublicCountryConfig {
    */
   identityDocumentTypes: readonly PublicIdentityDocumentType[];
 
-  address: {
-    divisionLabel: string;
-    divisions?: AdministrativeDivision[];
-    postalCodeLabel: string;
-    postalCodePattern?: string;
-    postalCodeRequired: boolean;
-  };
+  /**
+   * How the country's addresses are written, in the one shape every form reads
+   * (`GET /localization/countries/:countryCode/address-model` answers the same): the lines the
+   * company's own address must state, each line's name, the divisions and localities by code.
+   */
+  address: PublicAddressModel;
 
   electronicInvoicing: { required: boolean; regime: string | null };
 
@@ -99,9 +99,6 @@ export interface PublicCountryConfig {
   dateFormat: string;
   thousandSeparator: string;
   decimalSeparator: string;
-
-  /** The `fiscal_regions` row the registration payload must reference. */
-  fiscalRegionId: string;
 }
 
 /**

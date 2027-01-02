@@ -38,7 +38,8 @@ const SCAN_DIRS = [
   join(ROOT, 'apps', 'pos', 'src'),
   join(ROOT, 'libs', 'shared'),
 ];
-const MONEY = join('libs', 'shared', 'money', 'src', 'lib', 'money.ts');
+// The one implementation (`@virtex/shared/money` re-exports it from `@virtex/shared/types`).
+const MONEY = join('libs', 'shared', 'types', 'src', 'lib', 'money', 'money.ts');
 
 /** `file:line-text` fragments that are not amounts, each with why. */
 const SANCTIONED = [

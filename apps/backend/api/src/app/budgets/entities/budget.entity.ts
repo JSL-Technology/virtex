@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { 
   Entity, 
@@ -28,6 +29,7 @@ import { BudgetLine } from './budget-line.entity';
  */
 @Index('UQ_budgets_org_period', ['organizationId', 'period'], { unique: true })
 @Check('CHK_budgets_period_format', `"period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`)
+@Audited()
 @Entity({ name: 'budgets' })
 export class Budget {
   @PrimaryGeneratedColumn('uuid')

@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { FLOW_DOCUMENT_TYPES, isFlowDocumentType } from './contracts/document-flow.contracts';
 import { DocumentFlowCatalog } from './document-flow.catalog';
 import { EDGE_SPECS, NODE_SPECS, STATUS_MAPS, statusKindOf } from './document-flow.specs';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The registry names entities and properties as strings — that is what keeps the map from
@@ -25,7 +26,7 @@ describe('relationship map registry', () => {
     });
     // Metadata only: `buildMetadatas` reads the decorators and opens no connection.
     await (dataSource as unknown as { buildMetadatas(): Promise<void> }).buildMetadatas();
-    catalog = new DocumentFlowCatalog(dataSource);
+    catalog = new DocumentFlowCatalog(new TenantUnitOfWork(dataSource));
   }, 120_000);
 
   it('resolves every node and edge spec against the live entities', () => {

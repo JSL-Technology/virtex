@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { VX_DATE } from '../../../shared/components/date';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
@@ -5,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import { Observable, catchError, filter, forkJoin, map, of, take } from 'rxjs';
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent, VxTone } from '../../../shared/components/badge';
 import { AuthService } from '../../../core/services/auth';
@@ -71,7 +72,14 @@ export class FiscalReturnsPage implements OnInit {
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
 
-  private readonly today = new Date();
+  /**
+   * Today on the company's calendar (F-45). The browser's own year and month moved the calendar —
+   * which months have begun, which are overdue, the year it opens on — to the reader's zone: from
+   * Madrid, a Santo Domingo company's next month began at 18:00 on the last day of this one.
+   */
+  private readonly today = tenantToday();
+  private readonly currentYear = Number(this.today.slice(0, 4));
+  private readonly currentMonth = Number(this.today.slice(5, 7));
 
   /**
    * What this company's market files, as the server answers it.
@@ -99,7 +107,7 @@ export class FiscalReturnsPage implements OnInit {
   /** Where the product generates no return files: the market's name and the reports to use instead. */
   readonly countryName = computed(() => this.countryNames.nameOf(this.countryPack.pack()?.countryCode));
   readonly prepareWith = computed(() => this.countryPack.pack()?.fiscalReturns.prepareWith ?? []);
-  readonly year = signal(this.today.getFullYear());
+  readonly year = signal(this.currentYear);
   readonly filings = signal<FiscalReturnFiling[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -113,7 +121,7 @@ export class FiscalReturnsPage implements OnInit {
   /** The month an on-request filing is asked for, keyed by its code. */
   readonly requestMonths = signal<Readonly<Record<string, number>>>({});
 
-  readonly canFile = computed(() => this.auth.hasPermissions(['accounting:close_period']));
+  readonly canFile = computed(() => this.auth.hasPermissions([PERMISSIONS.ACCOUNTING_CLOSE_PERIOD]));
 
   /** The filings with a monthly deadline: the calendar's columns, in the market's own order. */
   readonly kinds = computed(() => this.available().filter((filing) => filing.tracked));
@@ -129,14 +137,14 @@ export class FiscalReturnsPage implements OnInit {
   /** The months of the year that have begun: a future month has nothing to file yet. */
   readonly months = computed(() => {
     const year = this.year();
-    const current = this.today.getFullYear();
-    const last = year < current ? 12 : year > current ? 0 : this.today.getMonth() + 1;
+    const current = this.currentYear;
+    const last = year < current ? 12 : year > current ? 0 : this.currentMonth;
     return Array.from({ length: last }, (_, index) => index + 1);
   });
 
   /** From this year back to the year the company started reporting; never a year before it existed. */
   readonly years = computed(() => {
-    const current = this.today.getFullYear();
+    const current = this.currentYear;
     const first = Number((this.activeSince() ?? '').slice(0, 4)) || current - 5;
     const span = Math.max(1, Math.min(current - first + 1, 6));
     return Array.from({ length: span }, (_, index) => current - index);
@@ -267,8 +275,10 @@ export class FiscalReturnsPage implements OnInit {
 
   /** A month's due date: the market's due day of the following month. */
   dueDate(month: number): string {
-    const due = new Date(this.year(), month, this.dueDay() ?? 1);
-    return `${due.getFullYear()}-${pad(due.getMonth() + 1)}-${pad(due.getDate())}`;
+    // Calendar arithmetic, in UTC so no zone's daylight-saving midnight moves the day; a due day
+    // past the month's end rolls into the next, as the authority's calendar does.
+    const due = new Date(Date.UTC(this.year(), month, this.dueDay() ?? 1));
+    return `${due.getUTCFullYear()}-${pad(due.getUTCMonth() + 1)}-${pad(due.getUTCDate())}`;
   }
 
   isBusy(kind: string, month: number, action: string): boolean {
@@ -330,7 +340,7 @@ export class FiscalReturnsPage implements OnInit {
   }
 
   requestMonth(code: string): number {
-    return this.requestMonths()[code] ?? this.today.getMonth() + 1;
+    return this.requestMonths()[code] ?? this.currentMonth;
   }
 
   /** The months a panel offers: an annual filing's closing months, otherwise the year's months. */
@@ -347,7 +357,7 @@ export class FiscalReturnsPage implements OnInit {
 
   /** The month a panel starts on: the current one, or for an annual filing the usual December close. */
   private defaultRequestMonth(filing: ReturnFiling): number {
-    if (filing.periodicity !== 'ANNUAL') return this.today.getMonth() + 1;
+    if (filing.periodicity !== 'ANNUAL') return this.currentMonth;
     const months = filing.closingMonths?.length ? filing.closingMonths : [12];
     return months.includes(12) ? 12 : months[months.length - 1];
   }
@@ -439,8 +449,8 @@ export class FiscalReturnsPage implements OnInit {
     });
   }
 
+  /** Past due once the company's today is after the due day. */
   private isPastDue(month: number): boolean {
-    const due = new Date(this.year(), month, this.dueDay() ?? 1, 23, 59, 59);
-    return this.today.getTime() > due.getTime();
+    return this.today > this.dueDate(month);
   }
 }

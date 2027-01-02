@@ -113,7 +113,7 @@ describe('company payroll parameters', () => {
         manager: { transaction: (work: (m: typeof manager) => unknown) => work(manager) },
         query: jest.fn(async () => [{ base_currency: 'USD' }]),
       };
-      const tenantCountry = { resolveOrNull: jest.fn(async () => 'US') };
+      const tenantCountry = { resolve: jest.fn(async () => 'US') };
       return { svc: new CompanyPayrollParametersService(parameters as never, tenantCountry as never), repo };
     }
 

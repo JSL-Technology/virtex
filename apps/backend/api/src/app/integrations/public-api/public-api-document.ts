@@ -8,7 +8,7 @@ import { PUBLIC_API_ROUTE } from '../../security/decorators/public-api.decorator
 import { PERMISSIONS_KEY } from '../../security/decorators/permissions.decorator';
 
 /** The version of the contract. The major is the one in the path; a compatible change raises the minor. */
-export const PUBLIC_API_VERSION = '1.0.0';
+export const PUBLIC_API_VERSION = '1.1.0';
 
 type Json = Record<string, unknown>;
 

@@ -13,6 +13,7 @@ import {
   buildConfigurationGroup,
   buildPlanGroup,
   companyPayload,
+  onDivisionChanged,
   onTaxpayerKindChanged,
 } from '../../../auth/register/company-form';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
@@ -80,6 +81,10 @@ export class AddCompanyComponent {
 
   onTaxpayerKindChange(): void {
     onTaxpayerKindChanged(this.configuration, this.countries.currentCountry(), this.fb);
+  }
+
+  onDivisionChange(): void {
+    onDivisionChanged(this.configuration, this.countries.currentCountry(), this.fb);
   }
 
   private groupFor(step: Step): FormGroup {

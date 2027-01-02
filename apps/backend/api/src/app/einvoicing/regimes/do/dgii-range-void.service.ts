@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { FiscalDocumentEvent, FiscalDocumentEventKind, TAKEN_BY_THE_AUTHORITY } from '../../entities/fiscal-document-event.entity';
 import { FiscalSubmissionStatus } from '../../entities/fiscal-submission.entity';
 import { fiscalNumberText, isElectronicDocumentType } from '../../../markets';
@@ -19,8 +18,9 @@ import {
 } from './dgii-event-transmission';
 import { AuthorityServiceNotOfferedError } from '../fiscal-regime.types';
 import type { NumberRangeVoidsPort, SequenceVoidRequest } from '../fiscal-document-events.port';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableEntityError } from '../../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Declaring to the DGII the numbers of an authorized range that will never be used (ANECF).
@@ -34,7 +34,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
   private readonly logger = new Logger(DgiiRangeVoidService.name);
 
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
     private readonly transmission: DgiiEventTransmission,
     private readonly signer: EcfSignerService,
@@ -42,7 +42,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     private readonly transport: DgiiTransportService,
     /** The tenant's authorised ranges, the DGII's among every market's. */
     private readonly ranges: FiscalRangeService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** Checks each message against its official XSD before it is signed. */
     private readonly schema: DgiiSchemaValidatorService,
   ) {}
@@ -74,7 +74,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
   ): Promise<FiscalDocumentEvent> {
     const type = request.type.trim().toUpperCase();
     const org = await this.transmission.requireTaxpayer(organizationId);
-    const countryCode = (org.country ?? '').toUpperCase();
+    const countryCode = org.country;
     // Only an electronic type is declared void to the authority; a traditional range is simply retired.
     if (!isElectronicDocumentType(countryCode, type)) {
       throw new BadRequestError('einvoicing.do.type_not_electronic_type_voiding_ranges', { type });
@@ -84,7 +84,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
     const limitation = await this.limitation(organizationId);
     if (limitation) throw new UnprocessableEntityError(limitation.messageKey, limitation.params);
 
-    const prepared = await this.dataSource.transaction(async (manager) => {
+    const prepared = await this.db.transaction(async (manager) => {
       const events = manager.getRepository(FiscalDocumentEvent);
       // Locked first, so two requests for one stretch are answered one after the other.
       const range = await this.ranges.lockContaining(manager, { organizationId, countryCode, documentType: type, series: '', number: request.from });
@@ -185,7 +185,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       throw new ConflictError('einvoicing.do.range_void_in_flight', { from: String(event.sequenceFrom), to: String(event.sequenceTo) });
     }
     const message = await this.transmission.current(event);
-    const countryCode = (org.country ?? '').toUpperCase();
+    const countryCode = org.country;
     const type = message.documentType as string;
     const stretch: VoidedSequenceRange = {
       tipoECF: type.substring(1),
@@ -200,7 +200,7 @@ export class DgiiRangeVoidService implements NumberRangeVoidsPort {
       const certificate = await this.transmission.certificateOf(org);
       const xml = this.builder.buildSequenceVoid({
         rnc: digitsOf(org.taxId),
-        fechaHoraAnulacion: dayFirstTimestamp(organizationTimeZone(org)),
+        fechaHoraAnulacion: dayFirstTimestamp(org.timezone),
         ranges: [stretch],
       });
 

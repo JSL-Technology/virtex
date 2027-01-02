@@ -7,6 +7,7 @@ import type {
   ReturnSalesRecord,
   ReturnWithholdingSuffered,
 } from '../../contracts';
+import { dominicanIdentifierOf, isPersonalDominicanIdentifier } from '../identity';
 import { checkReceivedNcf } from '../purchases';
 import { dgiiPeriod, digitsOnly, LINE_BREAK, money, round2 } from './formats';
 import { declaredSales } from './declared-sales';
@@ -794,7 +795,11 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
     reported606 += document.taxWithheld;
     const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
     const type = checked?.ok ? checked.ncf.type : null;
-    const taxId = digitsOnly(document.supplierTaxId);
+    // A person's services, by the document the bill froze for its supplier (L-8c): a cédula, or
+    // the RNC of a foreign person. An eleven-digit number of another state is no cédula.
+    const person = isPersonalDominicanIdentifier(
+      dominicanIdentifierOf(document.supplierTaxId, document.supplierTaxIdType, document.supplierTaxIdCountry),
+    );
     const category = document.fiscalAttributes['withholdingServiceCategory'] ?? '';
 
     if (withheldFromSimplifiedRegime(document)) {
@@ -813,7 +818,7 @@ function itbisWithheld(purchases: readonly ReturnPurchaseRecord[], dataset: Retu
       const reduced = document.goodsAmount > 0 && Math.abs(document.taxAmount / (document.goodsAmount + document.servicesAmount) - REDUCED_RATE) < 0.005;
       add(reduced ? 48 : 47, document.goodsAmount);
       add(39, document.servicesAmount);
-    } else if (taxId.length === 11) {
+    } else if (person) {
       add(39, document.servicesAmount + document.goodsAmount);
     } else if (THIRTY_PERCENT_SERVICES.has(category)) {
       add(43, document.servicesAmount + document.goodsAmount);

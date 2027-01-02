@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -109,7 +110,7 @@ export class SecuritySettingsPage implements OnInit {
   protected readonly actions = AUDIT_ACTIONS;
 
   /** The trail is privileged reading (`audit:view_trail`); without it the section is not offered. */
-  readonly canReadTrail = this.auth.hasPermissions(['audit:view_trail']);
+  readonly canReadTrail = this.auth.hasPermissions([PERMISSIONS.AUDIT_VIEW_TRAIL]);
   /** Changing the policy is the owner's; anyone who may open the section may read it. */
   readonly canEdit = computed(() => this.shell?.canEdit() ?? true);
 

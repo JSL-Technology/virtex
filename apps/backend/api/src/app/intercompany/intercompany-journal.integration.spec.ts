@@ -1,8 +1,13 @@
-import { DataSource } from 'typeorm';
 import { IntercompanyService } from './intercompany.service';
 import { Journal } from '../journal-entries/entities/journal.entity';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
-import { createTestOrganization, describeWithDb, dropTestOrganization, openTestDataSource } from '../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  createTestOrganization,
+  describeWithDb,
+  dropTestOrganization,
+  openAppRoleHarness,
+} from '../common/database/testing/integration-db';
 
 /**
  * An intercompany entry goes into the general journal, not into whichever journal of type GENERAL
@@ -14,12 +19,12 @@ import { createTestOrganization, describeWithDb, dropTestOrganization, openTestD
  * journal. Against the migrated schema, with the journals a provisioned company has.
  */
 describeWithDb('the intercompany entry finds its journal by code', () => {
-  let ds: DataSource;
+  let db: AppRoleHarness;
   let organizationId: string;
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
-    organizationId = await createTestOrganization(ds, 'QA intercompañía');
+    db = await openAppRoleHarness();
+    organizationId = await createTestOrganization(db.admin, 'QA intercompañía');
     // Payroll first, as a company created before the general journal would have it; the rest of the
     // catalogue after it.
     const catalogue = Object.values(SYSTEM_JOURNALS);
@@ -28,7 +33,7 @@ describeWithDb('the intercompany entry finds its journal by code', () => {
       ...catalogue.filter((journal) => journal.code !== SYSTEM_JOURNALS.payroll.code),
     ];
     for (const journal of ordered) {
-      await ds.query(`INSERT INTO journals (organization_id, code, name, type) VALUES ($1, $2, $2, $3)`, [
+      await db.admin.query(`INSERT INTO journals (organization_id, code, name, type) VALUES ($1, $2, $2, $3)`, [
         organizationId,
         journal.code,
         journal.type,
@@ -37,28 +42,32 @@ describeWithDb('the intercompany entry finds its journal by code', () => {
   }, 60_000);
 
   afterAll(async () => {
-    await dropTestOrganization(ds, organizationId);
+    await dropTestOrganization(db.admin, organizationId);
   }, 120_000);
 
-  it('several journals share the type, so the type does not identify one', async () => {
-    const [{ n }] = await ds.query(
-      `SELECT COUNT(*)::int AS n FROM journals WHERE organization_id = $1 AND type = 'GENERAL'`,
-      [organizationId],
-    );
-    expect(n).toBe(6);
-    // What the lookup by type returned here: not the general journal.
-    const byType = await ds.manager.findOneBy(Journal, { organizationId, type: 'GENERAL' });
-    expect(byType?.code).not.toBe(SYSTEM_JOURNALS.general.code);
-  });
+  afterAll(() => db?.close());
 
-  it('the intercompany entry is posted to the general journal', async () => {
-    const service = new IntercompanyService(ds, {} as never, {} as never, {} as never, {} as never);
-    const journal = await ds.transaction((manager) =>
-      (service as unknown as { requireGeneralJournal: (m: unknown, id: string) => Promise<Journal> }).requireGeneralJournal(
-        manager,
-        organizationId,
-      ),
-    );
-    expect(journal.code).toBe(SYSTEM_JOURNALS.general.code);
-  });
+  it('several journals share the type, so the type does not identify one', () =>
+    db.asTenant(organizationId, async (manager) => {
+      const [{ n }] = await db.admin.query(
+        `SELECT COUNT(*)::int AS n FROM journals WHERE organization_id = $1 AND type = 'GENERAL'`,
+        [organizationId],
+      );
+      expect(n).toBe(6);
+      // What the lookup by type returned here: not the general journal.
+      const byType = await manager.findOneBy(Journal, { organizationId, type: 'GENERAL' });
+      expect(byType?.code).not.toBe(SYSTEM_JOURNALS.general.code);
+    }));
+
+  it('the intercompany entry is posted to the general journal', () =>
+    db.asTenant(organizationId, async () => {
+      const service = new IntercompanyService(db.uow, {} as never, {} as never, {} as never, {} as never);
+      const journal = await db.uow.transaction((manager) =>
+        (service as unknown as { requireGeneralJournal: (m: unknown, id: string) => Promise<Journal> }).requireGeneralJournal(
+          manager,
+          organizationId,
+        ),
+      );
+      expect(journal.code).toBe(SYSTEM_JOURNALS.general.code);
+    }));
 });

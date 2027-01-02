@@ -28,6 +28,7 @@
  * fails to start.
  */
 import { isDevLikeEnvironment } from './environment';
+import { assertNotSimulating } from '../shared/transactions/simulation';
 
 export enum ExternalEffect {
   FiscalAuthority = 'fiscal_authority',
@@ -74,5 +75,7 @@ export class ExternalEffectDisabledError extends Error {
 
 /** Throw unless `effect` is allowed. */
 export function assertExternalEffectAllowed(effect: ExternalEffect, env: NodeJS.ProcessEnv = process.env): void {
+  // A request to an authority cannot be taken back by the rollback of a simulation (AUDIT-001).
+  assertNotSimulating(effect);
   if (!externalEffectAllowed(effect, env)) throw new ExternalEffectDisabledError(effect);
 }

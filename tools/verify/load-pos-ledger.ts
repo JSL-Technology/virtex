@@ -46,6 +46,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Client } from 'pg';
 // First, and for its effect: it says where the authority is before anything reads it.
 import { sellingCompany } from './support/selling-company';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import { bootApplication, type QaCompanySession } from './support/qa-company-session';
 
 const REQUESTS = Number(process.env.LOAD_REQUESTS ?? 300);
@@ -147,10 +148,10 @@ function summary(name: string, run: { samples: Sample[]; wallMs: number }, concu
   return result;
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
   const stock = REQUESTS * 3 + BURST + 10;
-  const { company, productId, saleAt } = await sellingCompany(app, 'Carga', stock);
+  const { company, productId, saleAt } = await sellingCompany(app, run, 'Carga', stock);
   check('a company is provisioned, its owner signs in and it has what it needs to sell', company.signedIn, company.organizationId);
   const results: Record<string, unknown> = {
     environment: { node: process.version, requests: REQUESTS, concurrency: CONCURRENCY, transport: 'fastify.inject (in process)' },
@@ -398,12 +399,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} check(s) failed`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nall checks passed');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:load', main);

@@ -1,12 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { PRODUCT_CODES, ProductCode, ProductLifecycle, isProductCode } from '@virtex/shared/types';
 import { cellDeployments } from '../../config/product-deployments';
 import { isDevLikeEnvironment } from '../../config/environment';
 import { PRODUCT_DEFINITIONS } from './product-definitions';
 import { SHARED_CAPABILITIES } from './shared-capabilities';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A product as the control plane records it. */
 export interface CatalogueEntry {
@@ -33,7 +32,7 @@ export class ProductCatalogService implements OnApplicationBootstrap {
   private readonly logger = new Logger(ProductCatalogService.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly config: ConfigService,
   ) {}
 
@@ -49,7 +48,7 @@ export class ProductCatalogService implements OnApplicationBootstrap {
 
   /** The catalogue as the control plane records it, in catalogue order. A code it does not know is left out. */
   async entries(): Promise<CatalogueEntry[]> {
-    const rows: Array<{ code: string; lifecycle: ProductLifecycle }> = await this.dataSource.query(
+    const rows: Array<{ code: string; lifecycle: ProductLifecycle }> = await this.db.query(
       `SELECT "code", "lifecycle" FROM "control_plane"."products"`,
     );
     const byCode = new Map(rows.filter((row) => isProductCode(row.code)).map((row) => [row.code as ProductCode, row.lifecycle]));
@@ -59,7 +58,7 @@ export class ProductCatalogService implements OnApplicationBootstrap {
   /** Where code, configuration and control plane disagree, in words; nothing when they agree. */
   async inconsistencies(): Promise<string[]> {
     const problems: string[] = [];
-    const rows: Array<{ code: string; lifecycle: ProductLifecycle }> = await this.dataSource.query(
+    const rows: Array<{ code: string; lifecycle: ProductLifecycle }> = await this.db.query(
       `SELECT "code", "lifecycle" FROM "control_plane"."products"`,
     );
     const recorded = new Set(rows.map((row) => row.code));
@@ -74,13 +73,13 @@ export class ProductCatalogService implements OnApplicationBootstrap {
       }
     }
 
-    const [cell] = await this.dataSource.query(`SELECT "status" FROM "control_plane"."cells" WHERE "code" = $1`, [this.cellCode()]);
+    const [cell] = await this.db.query(`SELECT "status" FROM "control_plane"."cells" WHERE "code" = $1`, [this.cellCode()]);
     if (!cell) problems.push(`this deployment is configured as cell "${this.cellCode()}", which the control plane does not have`);
     return problems;
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    if (this.dataSource.options.type !== 'postgres') return;
+    if (this.db.databaseType !== 'postgres') return;
     let problems: string[];
     try {
       problems = await this.inconsistencies();

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -67,6 +68,7 @@ export enum RuleAction {
  * foreign key and no index), ordered by priority, deactivatable, and now say explicitly whether
  * they match something that exists or record something that does not.
  */
+@Audited()
 @Entity({ name: 'reconciliation_rules' })
 @Index('IDX_reconciliation_rules_org', ['organizationId'])
 export class ReconciliationRule {

@@ -1,16 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { OnEvent } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { PERMISSIONS } from '../../shared/permissions';
-import { NotificationsService } from '../../notifications/notifications.service';
+import { InAppNotices } from '../../contracts/notifications/in-app-notices.contract';
 import { MailService } from '../../mail/mail.service';
 import { SaasResource } from '../enums/saas-resource.enum';
 import { DEFAULT_LANGUAGE, matchLanguage } from '@virtex/shared/types';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 interface PaymentFailedEvent {
   organizationId: string;
@@ -73,12 +72,13 @@ export class BillingNotificationsListener {
   private readonly logger = new Logger(BillingNotificationsListener.name);
 
   constructor(
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
-    @InjectRepository(User)
+    @InjectTenantRepository(User)
     private readonly userRepository: Repository<User>,
-    private readonly notifications: NotificationsService,
+    private readonly notifications: InAppNotices,
     private readonly mailService: MailService,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -255,7 +255,7 @@ export class BillingNotificationsListener {
       // In a tenant context of its own: the emitter's unit of work may have handed back its
       // connection by the time this async handler reads, and reading through it fails with «Query
       // runner already released» — how the payroll and approval notices were lost (QA R3-M09).
-      await runAsTenantJob(this.userRepository.manager.connection, organizationId, () =>
+      await this.db.run(organizationId, () =>
         this.deliver(organizationId, event, message, emailToo),
       );
     } catch (error) {
@@ -285,10 +285,12 @@ export class BillingNotificationsListener {
       // Each person in their own language: a tenant is not monolingual, and the one message a
       // customer must not misread is the one telling them their card was declined.
       await this.notifications
-        .createLocalizedNotification(
+        .notify(
           person.id,
           matchLanguage(person.preferredLanguage) ?? DEFAULT_LANGUAGE,
-          message,
+          // The company's: shown in its place, and the only notices a company may write for its
+          // members (`notification_company_sends`, AUDIT-008).
+          { ...message, organizationId },
         )
         .catch((error) =>
           this.logger.warn(

@@ -1,4 +1,5 @@
 
+import { schemaSynchronization } from './database/schema-synchronization';
 import { ExclusiveJobsRegistrar } from './shared/scheduling/exclusive-job';
 import { REQUEST_LOG_CONTEXT, RequestLogContext, requestIdFrom } from './shared/observability/request-id';
 import { accessLogRedaction } from './shared/observability/access-log';
@@ -19,6 +20,8 @@ import { TenantIsolationCheck } from './shared/tenancy/tenant-isolation.check';
 import { ProductAccessGuard } from './saas/guards/product-access.guard';
 import { CompanyPlacementGuard } from './control-plane/placement/company-placement.guard';
 import { ControlPlaneModule } from './control-plane/control-plane.module';
+import { OnboardingModule } from './control-plane/onboarding/onboarding.module';
+import { TenantCountryModule } from './organizations/tenant-country.module';
 import { JwtAuthGuard } from './auth/guards/jwt/jwt.guard';
 import { PublicApiGuard } from './security/guards/public-api.guard';
 import { IntegrationsModule } from './integrations/integrations.module';
@@ -45,6 +48,8 @@ import { TreasuryModule } from './treasury/treasury.module';
 import { IntercompanyModule } from './intercompany/intercompany.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { OrgSettingsModule } from './organizations/org-settings.module';
+import { SecurityPolicyModule } from './auth/security-policy/security-policy.module';
+import { LedgerSettingsModule } from './accounting/settings/ledger-settings.module';
 import { SharedModule } from './shared/shared.module';
 import { ContractsModule } from './contracts/contracts.module';
 import { I18nModule } from './i18n/i18n.module';
@@ -62,6 +67,7 @@ import { SuppliersModule } from './suppliers/suppliers.module';
 import { PriceListsModule } from './price-lists/price-lists.module';
 import { CurrenciesModule } from './currencies/currencies.module';
 import { TaxesModule } from './taxes/taxes.module';
+import { PaymentTermsModule } from './payment-terms/payment-terms.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { InboundMailModule } from './inbound-mail/inbound-mail.module';
@@ -74,7 +80,7 @@ import { WebsocketsModule } from './websockets/websockets.module';
 import { SocketAuthenticationModule } from './auth/socket-authentication.module';
 import { SsoAdminModule } from './auth/sso-admin.module';
 import { AuditModule } from './audit/audit.module';
-import { AuditAdjustmentsModule } from './audit/adjustments/audit-adjustments.module';
+import { AuditAdjustmentsModule } from './audit-adjustments/audit-adjustments.module';
 import { ComplianceModule } from './compliance/compliance.module';
 import { QueuesModule } from './queues/queues.module';
 import { HealthModule } from './health/health.module';
@@ -86,6 +92,7 @@ import { RelationshipMapModule } from './relationship-map/relationship-map.modul
 import { WorkflowEngineModule } from './workflow-engine/workflow-engine.module';
 import { AiModule } from './ai/ai.module';
 import { LocalizationModule } from './localization/localization.module';
+import { FiscalRegionDirectoryModule } from './localization/fiscal-region-directory.module';
 import { UnitsOfMeasureModule } from './units-of-measure/units-of-measure.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PushNotificationsModule } from './push-notifications/push-notifications.module';
@@ -103,7 +110,6 @@ import { PayrollModule } from './payroll/payroll.module';
 import { ProcurementModule } from './procurement/procurement.module';
 import { DatasheetsModule } from './datasheets/datasheets.module';
 import { DataTransferModule } from './data-transfer/data-transfer.module';
-import { DocumentSequencesModule } from './shared/document-sequences/document-sequences.module';
 import { envValidation } from './config/env.validation';
 import { redisConnectionOptions } from './cache/redis.config';
 import { ClusterGaugesModule } from './shared/observability/cluster-gauges';
@@ -187,7 +193,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it. Registered here rather than as a Nest provider because a subscriber has to be known
         // to the connection: the previous one was a provider nothing imported, so it never ran.
         subscribers: [FinancialAuditSubscriber],
-        synchronize: config.get<boolean>('DB_SYNCHRONIZE', false),
+        synchronize: schemaSynchronization(config.get('DB_SYNCHRONIZE'), config.get<string>('NODE_ENV')),
         logging: config.get<boolean>('DB_LOGGING', false),
         // Last line of defence for the pool. Every tenant request pins one connection for its life
         // (TenantConnectionInterceptor), so a connection handed back with a transaction still open
@@ -197,7 +203,9 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
         // it is cut off in a minute instead of holding the whole service hostage.
         extra: {
           max: Number(config.get<number>('DB_POOL_SIZE', 20)),
-          // Nobody waits for a connection for ever: past this the request is refused with a 503 and
+          // Bounded wait for a connection (AUDIT-002): pg-pool waits for ever by default, and a
+          // request that waits for ever while holding nothing to show for it is how a saturated pool
+          // turns into an API that answers nobody. Past this the request is refused with a 503 and
           // gives back what it holds, so that a pool that ran out recovers by itself.
           connectionTimeoutMillis: Number(config.get<number>('DB_POOL_WAIT_MS', 30_000)),
           idle_in_transaction_session_timeout: Number(
@@ -284,6 +292,10 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
 
 
     OrgSettingsModule,
+    // The sign-in policy, owned by auth (ARQ-03).
+    SecurityPolicyModule,
+    // How the company keeps its books, and the FX policy the rate resolver reads (ARQ-03).
+    LedgerSettingsModule,
     AuthModule,
     UsersModule,
     OrganizationsModule,
@@ -320,6 +332,7 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     PriceListsModule,
     CurrenciesModule,
     TaxesModule,
+    PaymentTermsModule,
     JournalEntriesModule,
     DashboardModule,
     ReconciliationModule,
@@ -344,6 +357,8 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     OverviewModule,
     DocumentsModule,
     LocalizationModule,
+    // Which fiscal region a country is registered under, for Identity (ARQ-01).
+    FiscalRegionDirectoryModule,
     UnitsOfMeasureModule,
     NotificationsModule,
     PushNotificationsModule,
@@ -363,11 +378,14 @@ import { LifecycleModule } from './shared/lifecycle/lifecycle.module';
     DatasheetsModule,
     DataTransferModule,
     // Document numbering, editable from «Configuración › Secuencias» (QA M-09).
-    DocumentSequencesModule,
     IdempotencyModule,
     TenancyModule,
     // What each company may use, for the product guard (`ProductAccessGuard`).
     ControlPlaneModule,
+    // Signing a company up (ARQ-07): the control plane's process, not authentication's.
+    OnboardingModule,
+    // A tenant's country, for every module (ARQ-01: Identity answers it, not platform).
+    TenantCountryModule,
     ExtensionsModule,
     PosModule,
     RelationshipMapModule,

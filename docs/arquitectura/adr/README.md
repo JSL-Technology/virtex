@@ -37,6 +37,19 @@ nuevo que la reemplaza, y el anterior pasa a «Reemplazada por ADR-NNNN».
 | [ADR-0029](0029-virtex-accounting.md) | VIRTEX Accounting: producto para firmas contables, con acceso delegado multicliente | Aceptada |
 | [ADR-0030](0030-documento-emitido-inmutable-y-redondeo-unico.md) | El documento emitido es una instantánea inmutable, y los importes se redondean con una sola regla | Aceptada |
 | [ADR-0031](0031-un-solo-motor-de-procesos.md) | Un solo motor de procesos: las aprobaciones corren sobre `workflow-engine` | Aceptada |
+| [ADR-0032](0032-numeracion-documental-unica.md) | Una sola numeración documental: series de plataforma, en la transacción del documento | Aceptada |
+| [ADR-0033](0033-motor-fiscal-unico.md) | Un solo motor fiscal y una sola aritmética de dinero para ventas, compras y caja | Aceptada |
+| [ADR-0034](0034-vocabulario-de-permisos.md) | El vocabulario de permisos es un contrato compartido, por contexto y por recurso | Aceptada |
+| [ADR-0035](0035-terminos-de-pago.md) | Los términos de pago son un maestro, y cada documento guarda su calendario | Aceptada |
+| [ADR-0036](0036-alta-de-tenants-y-sesion-compuesta.md) | El alta de una empresa es del plano de control, y la sesión la componen sus dueños | Aceptada |
+| [ADR-0037](0037-capas-sin-ciclos.md) | Las capas no tienen ciclos: el alta se compone por registro y la bitácora es plataforma | Aceptada |
+| [ADR-0038](0038-contabilizacion-por-contrato.md) | Los subledgers contabilizan por contrato y una sola regla decide la cuenta | Aceptada |
+| [ADR-0039](0039-parche-de-tenancy-acotado.md) | El parche de tenancy se verifica a sí mismo y el código nuevo pide la conexión por nombre | Reemplazada por ADR-0041 |
+| [ADR-0040](0040-configuracion-por-dominio.md) | Cada dominio es dueño de su configuración | Aceptada |
+| [ADR-0041](0041-unidad-de-trabajo-explicita.md) | El acceso a datos pasa por una unidad de trabajo explícita; TypeORM queda sin parchear | Aceptada |
+| [ADR-0042](0042-modelo-analitico-incremental.md) | El cubo analítico es una tabla con RLS que mantiene la base de datos | Aceptada |
+| [ADR-0043](0043-politicas-propias-para-filas-sin-una-empresa.md) | Las filas que no son de una sola empresa llevan políticas propias, y la conexión lleva a la persona | Aceptada |
+| [ADR-0044](0044-auditoria-de-filas-en-la-base.md) | La base de datos registra cada cambio de las tablas auditadas, lo escriba quien lo escriba | Aceptada |
 
 ## Plantilla
 

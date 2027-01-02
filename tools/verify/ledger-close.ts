@@ -42,6 +42,7 @@ import { CreateJournalEntryDto } from '../../apps/backend/api/src/app/journal-en
 import { PeriodClosingService } from '../../apps/backend/api/src/app/accounting/period-closing.service';
 import { YearEndCloseService } from '../../apps/backend/api/src/app/accounting/year-end-close.service';
 import { TemporalValidityGuard } from '../../apps/backend/api/src/app/financial-reporting/guards/temporal-validity.guard';
+import { TenantUnitOfWork } from '../../apps/backend/api/src/app/shared/tenancy/tenant-unit-of-work';
 import { Dimension } from '../../apps/backend/api/src/app/dimensions/entities/dimension.entity';
 import { DimensionValue } from '../../apps/backend/api/src/app/dimensions/entities/dimension-value.entity';
 import { DimensionRule } from '../../apps/backend/api/src/app/dimensions/entities/dimension-rule.entity';
@@ -51,6 +52,7 @@ import { ClosingChecklistService } from '../../apps/backend/api/src/app/accounti
 import { CurrencyRevaluationService } from '../../apps/backend/api/src/app/accounting/services/currency-revaluation.service';
 import { ExchangeRates } from '../../apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -67,7 +69,7 @@ const refusal = async (action: () => Promise<unknown>): Promise<string | null> =
   }
 };
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: ['error'] });
   await app.init();
 
@@ -83,21 +85,20 @@ async function main(): Promise<void> {
   const stamp = Date.now();
   const actor = '00000000-0000-4000-8000-000000000001';
   const ctx = { actorUserId: actor };
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `QA Sonda Contabilidad ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',
     phone: '8095550103',
     email: `qa-contabilidad${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
 
   const [fiscalYear] = await ds.query(
@@ -118,7 +119,7 @@ async function main(): Promise<void> {
     [orgId],
   );
   const [settings] = await ds.query(
-    `SELECT default_retained_earnings_account_id AS retained FROM organization_settings WHERE organization_id = $1`,
+    `SELECT default_retained_earnings_account_id AS retained FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
 
@@ -157,7 +158,9 @@ async function main(): Promise<void> {
   const [created] = await ds.query(`SELECT to_char(effective_from, 'YYYY-MM-DD') AS d FROM accounts WHERE id = $1`, [source.id]);
   check('una cuenta creada hoy también vale desde el inicio del ejercicio', created.d === fiscalYear.start, created.d);
 
-  const guard = new TemporalValidityGuard(ds);
+  // The guard takes the application's data access since ADR-0041: given the bare DataSource it had
+  // no `run`, and every check through it answered «this.db.run is not a function».
+  const guard = new TemporalValidityGuard(app.get(TenantUnitOfWork));
   const asRequest = (body: unknown) =>
     ({ switchToHttp: () => ({ getRequest: () => ({ body, user: { organizationId: orgId } }) }) }) as never;
   const early = `${year}-01-02`;
@@ -303,23 +306,23 @@ async function main(): Promise<void> {
     `A ${retainedA} · B ${retainedB} · total ${retainedTotal}`,
   );
 
-  await foreignCurrencyAndHierarchy(app);
+  await foreignCurrencyAndHierarchy(app, run);
 
   await app.close();
   if (failures.length > 0) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nUNA EMPRESA NUEVA LLEVA, REORGANIZA Y CIERRA SUS LIBROS');
-  process.exit(0);
+  return 0;
 }
 
 /**
  * FIN-COA-04, FIN-COA-05 and FIN-AC-03, on a company of their own: its dollar position must not
  * reach the twelve closes above, which would then need a closing rate for every month.
  */
-async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise<void> {
+async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFactory.create>>, run: ProbeRun): Promise<void> {
   const ds = app.get(DataSource);
   const organizations = app.get(OrganizationsService, { strict: false });
   const localization = app.get(LocalizationService, { strict: false });
@@ -333,21 +336,20 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
 
   const stamp = Date.now();
   const actor = '00000000-0000-4000-8000-000000000001';
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `QA Sonda Divisas ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',
     phone: '8095550104',
     email: `qa-divisas${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const one = async (sql: string, params: unknown[]) => (await ds.query(sql, params))[0];
 
@@ -371,8 +373,8 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const writer = await ds
     .query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id)
-       VALUES ($1, '1172', '{"es":"QA"}'::jsonb, 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', true, 1, $2)`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, "isPostable", version, parent_id, effective_from)
+       VALUES ($1, '1172', '{"es":"QA"}'::jsonb, 'REVENUE', 'OPERATING_REVENUE', 'CREDIT', true, 1, $2, '2020-01-01')`,
       [orgId, assets.id],
     )
     .then(
@@ -403,7 +405,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   );
   const [settings] = await ds.query(
     `SELECT default_unrealized_forex_gain_loss_account_id AS unrealized, default_forex_gain_loss_account_id AS realized
-       FROM organization_settings WHERE organization_id = $1`,
+       FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
   check(
@@ -487,7 +489,4 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   if (insertedRateId) await ds.query(`DELETE FROM exchange_rate WHERE id = $1`, [insertedRateId]);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:ledger', main);

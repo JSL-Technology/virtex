@@ -8,7 +8,7 @@ import { isDevLikeEnvironment } from '../../../config/environment';
 import { BadRequestError, UnauthorizedError } from '../../../i18n/localized.exception';
 import { loadTrustAnchors, verifyCertificateChain } from '../../services/certificate-trust';
 import { EcfSignerService } from './ecf-signer.service';
-import { elementTexts, withoutProlog } from './xml-scan';
+import { elementTexts, withoutProlog } from '../xml-scan';
 
 const COUNTRY = 'DO';
 const RNC = /^(\d{9}|\d{11})$/;

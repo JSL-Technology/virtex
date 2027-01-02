@@ -5,7 +5,6 @@ import {
   Logger,
   NestInterceptor,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Observable, from, of, switchMap, throwError } from 'rxjs';
 import { catchError, concatMap } from 'rxjs/operators';
@@ -14,6 +13,7 @@ import { IDEMPOTENT_KEY } from './idempotency.constants';
 import { IdempotencyRecord } from './idempotency-record.entity';
 import { BadRequestError, ConflictError } from '../../i18n/localized.exception';
 import { AuthenticatedRequest } from '@virtex/shared/util-auth';
+import { InjectTenantRepository } from '../tenancy/tenant-unit-of-work';
 
 /**
  * Makes a retry safe by remembering the first attempt.
@@ -48,7 +48,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
   private readonly logger = new Logger(IdempotencyInterceptor.name);
 
   constructor(
-    @InjectRepository(IdempotencyRecord)
+    @InjectTenantRepository(IdempotencyRecord)
     private readonly records: Repository<IdempotencyRecord>,
   ) {}
 

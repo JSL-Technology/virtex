@@ -1,5 +1,5 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
-import { declaresDocumentType } from './xml-scan';
+import { declaresDocumentType } from '../xml-scan';
 
 /**
  * The DGII signs and verifies with whitespace NOT preserved.

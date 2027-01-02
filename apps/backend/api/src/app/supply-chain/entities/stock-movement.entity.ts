@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm';
 import { Product } from '../../inventory/entities/product.entity';
 import { Warehouse } from './warehouse.entity';
@@ -34,6 +35,7 @@ export type StockMovementType =
  * goods receipt now records one row per line (QA C-07), with the document it came from, so "why
  * did the stock of this item change?" has an answer.
  */
+@NotAudited('the stock ledger itself: append-only, each movement points at its document')
 @Entity({ name: 'stock_movements' })
 @Index('IDX_stock_movements_product_date', ['productId', 'date'])
 @Index('IDX_stock_movements_org_warehouse_date', ['organizationId', 'warehouseId', 'date'])
@@ -55,7 +57,7 @@ export class StockMovement {
    * company-wide line could not be placed on any shelf. Rows from before warehouses were tracked
    * were assigned to the company's default warehouse when this column was added.
    */
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'warehouse_id', foreignKeyConstraintName: 'FK_stock_movements_warehouse' })
   warehouse?: Warehouse;
 

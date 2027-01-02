@@ -63,6 +63,19 @@
                     </div>
 
                     <div class="form-field">
+                        <!-- The kind decides which scheme the tax id is checked against and which
+                             regimes the authority offers; changing it re-checks both (L-8b3a). -->
+                        <label for="taxpayerKind" class="form-label">
+                            {{ 'settings.company_profile.taxpayer_kind' | translate }} <span class="required">*</span></label>
+                        <select id="taxpayerKind" formControlName="taxpayerKind" aria-describedby="taxpayerKindHint">
+                            <option value="" disabled>{{ 'settings.company_profile.select_taxpayer_kind' | translate }}</option>
+                            <option value="company">{{ 'settings.company_profile.taxpayer_kind_company' | translate }}</option>
+                            <option value="individual">{{ 'settings.company_profile.taxpayer_kind_individual' | translate }}</option>
+                        </select>
+                        <p id="taxpayerKindHint" class="field-hint">{{ 'settings.company_profile.taxpayer_kind_hint' | translate }}</p>
+                    </div>
+
+                    <div class="form-field">
                         <label for="website" class="form-label">{{ 'settings.company_profile.website' | translate }}</label>
                         <input id="website"
                                type="url"
@@ -83,10 +96,11 @@
             <div class="form-card__body">
                 <div class="form-grid">
 
-                    <!-- Country first: it decides the labels and examples of the rest of the card. -->
+                    <!-- Country first: it decides the labels and examples of the rest of the card. Shown, not
+                         asked (the control is disabled), so it carries no required marker. -->
                     <div class="form-field form-field--full">
                         <label for="country" class="form-label">
-                            {{ 'settings.company_profile.country' | translate }} <span class="required">*</span></label>
+                            {{ 'settings.company_profile.country' | translate }}</label>
                         <div class="country-select">
                             <app-country-flag [country]="selectedCountry()"></app-country-flag>
                             <select id="country" formControlName="country" aria-describedby="country-hint">
@@ -95,18 +109,10 @@
                                     <option [value]="c.code">{{ c.name }}</option>
                                 }
                             </select>
-                            @if (countryLocked()) {
-                                <lucide-icon [img]="LockIcon" size="16" class="country-lock" aria-hidden="true"></lucide-icon>
-                            }
+                            <lucide-icon [img]="LockIcon" size="16" class="country-lock" aria-hidden="true"></lucide-icon>
                         </div>
-                        @if (countryLocked()) {
-                            <p id="country-hint" class="field-hint">
-                                {{ 'settings.company_profile.country_locked' | translate: { country: countryName() } }}
-                            </p>
-                        }
-                        <p class="field-error"
-                           *ngIf="profileForm.get('country')?.touched && profileForm.get('country')?.invalid">
-                            {{ 'settings.company_profile.country_required' | translate }}
+                        <p id="country-hint" class="field-hint">
+                            {{ 'settings.company_profile.country_locked' | translate: { country: countryName() } }}
                         </p>
                     </div>
 
@@ -119,12 +125,24 @@
                                [placeholder]="'auth.step_configuration.street_number' | translate">
                     </div>
 
+                    <!-- The parts of the street line the country's documents state apart: Brazil's
+                         número, complemento and bairro, which the NF-e states beside the street. -->
+                    @for (part of parts(); track part.field) {
+                        <div class="form-field">
+                            <label [for]="part.field" class="form-label">{{ lineLabel(part) }}{{ part.requiredOfCompany ? ' *' : '' }}</label>
+                            <input [id]="part.field" type="text" [formControlName]="part.field" [attr.maxlength]="part.maxLength">
+                        </div>
+                    }
+
                     <!-- No example city: any one city is some country's, and the old «Santo Domingo»
-                         was shown to companies everywhere (QA A-02). -->
-                    <div class="form-field">
-                        <label for="city" class="form-label">{{ 'settings.company_profile.city' | translate }}</label>
-                        <input id="city" type="text" formControlName="city" autocomplete="address-level2">
-                    </div>
+                         was shown to companies everywhere (QA A-02). Where the authority codes its
+                         localities the city is not typed: the município is chosen below. -->
+                    @if (!localityCoded()) {
+                        <div class="form-field">
+                            <label for="city" class="form-label">{{ localityLabel() || ('settings.company_profile.city' | translate) }}</label>
+                            <input id="city" type="text" formControlName="city" autocomplete="address-level2">
+                        </div>
+                    }
 
                     <div class="form-field">
                         <label for="state" class="form-label">{{ divisionLabel() || ('settings.company_profile.state' | translate) }}</label>
@@ -139,6 +157,24 @@
                             <input id="state" type="text" formControlName="state" autocomplete="address-level1">
                         }
                     </div>
+
+                    <!-- The município of the UF chosen, from the IBGE's catalogue: the NF-e states its
+                         code, and the city is the catalogue's name of it. -->
+                    @if (localityCoded()) {
+                        <div class="form-field">
+                            <label for="localityCode" class="form-label">{{ localityLabel() }} *</label>
+                            <select id="localityCode" formControlName="localityCode"
+                                    [attr.aria-describedby]="lines?.localitiesFailed() ? 'localityCode-failed' : null">
+                                <option value="">{{ (lines?.localities() ? 'register.select' : 'addresses.choose_division_first') | translate }}</option>
+                                @for (locality of lines?.localities() ?? []; track locality.code) {
+                                    <option [value]="locality.code">{{ locality.name }}</option>
+                                }
+                            </select>
+                            @if (lines?.localitiesFailed()) {
+                                <p id="localityCode-failed" class="field-error" role="alert">{{ 'addresses.localities_unavailable' | translate }}</p>
+                            }
+                        </div>
+                    }
 
                     <div class="form-field">
                         <label for="postalCode" class="form-label">{{ postalCodeLabel() || ('settings.company_profile.postal_code' | translate) }}</label>
@@ -170,7 +206,7 @@
                     <p class="form-card__subtitle">{{ 'settings.company_profile.fiscal_details_hint' | translate: { authority: config()?.fiscalAuthority ?? '' } }}</p>
                 </div>
                 <div class="form-card__body">
-                    <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" />
+                    <vx-fiscal-fields [group]="fiscalProfileGroup" [fields]="fiscalFields()" [kind]="taxpayerKind()" [division]="division()" />
                 </div>
             </div>
         }

@@ -2,7 +2,6 @@ import { hasPermission } from '@virtex/shared/util-auth';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, Not, Repository } from 'typeorm';
 import { ERPVariable, VARIABLE_REGISTRY } from './variable-registry';
 import { Invoice, InvoiceStatus, InvoiceType } from '../../invoices/entities/invoice.entity';
@@ -15,7 +14,6 @@ import {
 import { Employee } from '../../hcm/entities/employee.entity';
 import { Budget } from '../../budgets/entities/budget.entity';
 import { Account, AccountType } from '../../chart-of-accounts/entities/account.entity';
-import { Organization } from '../../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { AuthenticatedUser } from '../../security/principal';
 import { FinancialReportingService } from '../../financial-reporting/financial-reporting.service';
@@ -26,7 +24,9 @@ import { taxSchemeFor } from '../../markets';
 import { roundAmount, sumAmounts } from '../../common/money';
 import { addDaysIso, toIsoDate } from '../../common/dates';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
+import { organizationFiscalIdentity, OrganizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
 
 /** How long a resolved value is reused. Long enough to serve one recalculation of a large sheet. */
 const CACHE_TTL_MS = 60_000;
@@ -83,16 +83,15 @@ export class DatasheetVariablesService {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(InvoiceLineItem)
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(InvoiceLineItem)
     private readonly invoiceLines: Repository<InvoiceLineItem>,
-    @InjectRepository(Product) private readonly products: Repository<Product>,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
-    @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(Budget) private readonly budgets: Repository<Budget>,
-    @InjectRepository(Account) private readonly accounts: Repository<Account>,
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
-    @InjectRepository(OrganizationSettings)
+    @InjectTenantRepository(Product) private readonly products: Repository<Product>,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    @InjectTenantRepository(Employee) private readonly employees: Repository<Employee>,
+    @InjectTenantRepository(Budget) private readonly budgets: Repository<Budget>,
+    @InjectTenantRepository(Account) private readonly accounts: Repository<Account>,
+    @InjectTenantRepository(OrganizationSettings)
     private readonly settings: Repository<OrganizationSettings>,
     private readonly reporting: FinancialReportingService,
     private readonly treasury: TreasuryService,
@@ -347,17 +346,12 @@ export class DatasheetVariablesService {
 
       // ── Fiscal ────────────────────────────────────────────────────────────
       case 'TAX_RATE': {
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'country'],
-        });
-        const scheme = taxSchemeFor(organization?.country);
+        const { country } = await this.ownCompany(org);
+        const scheme = taxSchemeFor(country);
         const standard = scheme?.taxes.find((tax) => tax.rate > 0);
         if (!standard) {
           // A country whose base is sub-national (US, BR) has no single national rate to state.
-          throw new BadRequestError('datasheets.country_country_has_no_single_national', {
-            country: organization?.country ?? '',
-          });
+          throw new BadRequestError('datasheets.country_country_has_no_single_national', { country });
         }
         return standard.rate;
       }
@@ -395,22 +389,10 @@ export class DatasheetVariablesService {
       }
 
       // ── System ────────────────────────────────────────────────────────────
-      case 'COMPANY_NAME': {
-        // tenant-scope-guard-allow: `org` ES la empresa activa; esta búsqueda filtra por ella, solo
-        // que la variable no se llama `organizationId`.
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'legalName'],
-        });
-        return organization?.legalName ?? '';
-      }
-      case 'COMPANY_TAX_ID': {
-        const organization = await this.organizations.findOne({
-          where: { id: org },
-          select: ['id', 'taxId'],
-        });
-        return organization?.taxId ?? '';
-      }
+      case 'COMPANY_NAME':
+        return (await this.ownCompany(org)).legalName;
+      case 'COMPANY_TAX_ID':
+        return (await this.ownCompany(org)).taxId ?? '';
       case 'TODAY_DATE':
         return today;
       case 'CURRENT_USER_NAME':
@@ -571,6 +553,11 @@ export class DatasheetVariablesService {
         .filter((line) => depreciationIds.has(line.accountId))
         .map((line) => line.amount),
     );
+  }
+
+  /** The acting company's own row: the id it is looked up by is the company. */
+  private ownCompany(organizationId: string): Promise<OrganizationFiscalIdentity> {
+    return organizationFiscalIdentity(this.settings.manager, organizationId);
   }
 
   private async baseCurrency(organizationId: string): Promise<string> {

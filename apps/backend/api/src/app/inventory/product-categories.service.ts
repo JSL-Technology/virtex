@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { ProductCategory } from './entities/product-category.entity';
 import { Product } from './entities/product.entity';
@@ -8,6 +7,7 @@ import {
   CreateProductCategoryDto,
   UpdateProductCategoryDto,
 } from './dto/product-category.dto';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How deep the tree may go. Past this the name is doing the structuring, not the hierarchy. */
 const MAX_DEPTH = 5;
@@ -23,9 +23,9 @@ const MAX_DEPTH = 5;
 @Injectable()
 export class ProductCategoriesService {
   constructor(
-    @InjectRepository(ProductCategory)
+    @InjectTenantRepository(ProductCategory)
     private readonly categories: Repository<ProductCategory>,
-    @InjectRepository(Product)
+    @InjectTenantRepository(Product)
     private readonly products: Repository<Product>,
   ) {}
 

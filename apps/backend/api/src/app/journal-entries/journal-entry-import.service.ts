@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThan, Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { parse as parseDate, isValid } from 'date-fns';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { JournalEntriesService } from './journal-entries.service';
@@ -25,6 +24,7 @@ import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { LocalizedResult } from '../i18n/localized-message';
 import { parseDecimal } from '../common/parse-decimal';
 import { toCents } from '../common/money';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * How long a previewed batch stays confirmable.
@@ -71,10 +71,10 @@ export class JournalEntryImportService {
   private readonly logger = new Logger(JournalEntryImportService.name);
 
   constructor(
-    @InjectRepository(JournalEntryImportBatch)
+    @InjectTenantRepository(JournalEntryImportBatch)
     private readonly batchRepository: Repository<JournalEntryImportBatch>,
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly fileParser: FileParserService,
     private readonly eventsGateway: EventsGateway,
   ) {}
@@ -99,13 +99,13 @@ export class JournalEntryImportService {
       });
     }
 
-    const accounts = await this.dataSource.manager.find(Account, {
+    const accounts = await this.db.manager.find(Account, {
       where: { organizationId },
       select: ['id', 'code', 'isPostable', 'isActive'],
     });
     const accountsByCode = new Map(accounts.map((account) => [account.code, account]));
 
-    const generalJournal = await this.dataSource
+    const generalJournal = await this.db
       .getRepository(Journal)
       .findOneBy({ organizationId, code: 'GENERAL' });
     if (!generalJournal) {
@@ -114,7 +114,7 @@ export class JournalEntryImportService {
       );
     }
 
-    const defaultLedger = await this.dataSource
+    const defaultLedger = await this.db
       .getRepository(Ledger)
       .findOneBy({ organizationId, isDefault: true });
     if (!defaultLedger) {
@@ -330,7 +330,7 @@ export class JournalEntryImportService {
     let processedCount = 0;
 
     try {
-      await this.dataSource.transaction(async (manager) => {
+      await this.db.transaction(async (manager) => {
         // Marked spent inside the same transaction that posts the entries: two confirms racing on
         // the same batch cannot both succeed, and a rollback leaves it PENDING and retryable.
         const claimed = await manager

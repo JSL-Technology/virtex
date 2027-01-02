@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Project } from './entities/project.entity';
 import { ProjectTask } from './entities/project-task.entity';
@@ -14,6 +13,7 @@ import { NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
 import { Page, resolvePaging, toPage } from '../common/pagination';
 import { assertTenantMember, assertTenantOwns } from '../shared/tenancy/tenant-ownership';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Projects, their tasks and timesheets.
@@ -25,11 +25,11 @@ import { assertTenantMember, assertTenantOwns } from '../shared/tenancy/tenant-o
 @Injectable()
 export class ProjectsService {
   constructor(
-    @InjectRepository(Project)
+    @InjectTenantRepository(Project)
     private readonly projectRepository: Repository<Project>,
-    @InjectRepository(ProjectTask)
+    @InjectTenantRepository(ProjectTask)
     private readonly taskRepository: Repository<ProjectTask>,
-    @InjectRepository(Timesheet)
+    @InjectTenantRepository(Timesheet)
     private readonly timesheetRepository: Repository<Timesheet>,
   ) {}
 

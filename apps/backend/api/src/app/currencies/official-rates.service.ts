@@ -1,9 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { addDaysIso, daysBetween } from '../common/dates';
 import { roundAmount } from '../common/money';
 import { ExternalEffect, externalEffectAllowed } from '../config/external-effects';
@@ -20,6 +19,7 @@ import {
 } from './entities/exchange-rate-feed-run.entity';
 import { ExchangeRate, ExchangeRateType } from './entities/exchange-rate.entity';
 import { OfficialRatesTransport } from './official-rates.transport';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The feeds this service reads: every market's (`OFFICIAL_RATE_FEEDS`), or a test's own. */
 export const OFFICIAL_RATE_FEED_REGISTRY = Symbol('OFFICIAL_RATE_FEED_REGISTRY');
@@ -117,9 +117,9 @@ export class OfficialRatesService {
 
   constructor(
     @Inject(OFFICIAL_RATE_FEED_REGISTRY) private readonly registry: OfficialRateFeedRegistry,
-    @InjectRepository(ExchangeRateFeedState) private readonly states: Repository<ExchangeRateFeedState>,
-    @InjectRepository(ExchangeRateFeedRun) private readonly runs: Repository<ExchangeRateFeedRun>,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    @InjectTenantRepository(ExchangeRateFeedState) private readonly states: Repository<ExchangeRateFeedState>,
+    @InjectTenantRepository(ExchangeRateFeedRun) private readonly runs: Repository<ExchangeRateFeedRun>,
+    private readonly db: TenantUnitOfWork,
     private readonly transport: OfficialRatesTransport,
     private readonly config: ConfigService,
     private readonly auditTrail: ChangeAuditPort,
@@ -184,7 +184,7 @@ export class OfficialRatesService {
    */
   async setStatus(code: string, status: ExchangeRateFeedStatus, actorUserId: string | null): Promise<OfficialRateFeedView> {
     this.requireFeed(code);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const repository = manager.getRepository(ExchangeRateFeedState);
       await repository.createQueryBuilder().insert().values({ code }).orIgnore().execute();
       const state = await repository.findOneOrFail({ where: { code }, lock: { mode: 'pessimistic_write' } });
@@ -271,7 +271,7 @@ export class OfficialRatesService {
         rate: roundAmount(quote.rate, 6),
       }));
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // One reading of a feed at a time: the scheduled one and an operator's cannot interleave.
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`official-rates:${code}`]);
       const outcome = await this.reconcile(manager, registered, readings, mode, options.acceptJumps ?? false);
@@ -376,7 +376,7 @@ export class OfficialRatesService {
   /** The reading's log row, and the feed's state after it. */
   private async finish(
     run: Omit<Partial<ExchangeRateFeedRun>, 'id'> & Pick<ExchangeRateFeedRun, 'feedCode' | 'status' | 'startedAt'>,
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<ExchangeRateFeedRun> {
     const finishedAt = new Date();
     const saved = await manager.getRepository(ExchangeRateFeedRun).save(
@@ -474,7 +474,7 @@ export class OfficialRatesService {
   }
 
   private async latestEffectiveOn({ feed, quoteCurrency }: RegisteredOfficialRateFeed): Promise<string | null> {
-    const [row] = await this.dataSource.query(
+    const [row] = await this.db.query(
       `SELECT to_char(MAX(date), 'YYYY-MM-DD') AS latest FROM exchange_rate
         WHERE source = $1 AND "toCurrency" = $2 AND rate_type = 'OFFICIAL'`,
       [feed.code, quoteCurrency],

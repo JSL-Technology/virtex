@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { internalNumberOf } from '@virtex/shared/offline-signing';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ChangeAuditPort } from '../contracts/audit/access-audit.contract';
 import type { SealedFiscalDocument } from '../einvoicing/regimes/fiscal-regime.types';
 import { OfflineSigningKitService } from '../einvoicing/services/offline-signing-kit.service';
@@ -10,6 +10,7 @@ import type { PosSale } from './entities/pos-sale.entity';
 import { PosSigningDeviceStatus } from './entities/pos-signing-device.entity';
 import { PosSigningLease } from './entities/pos-signing-lease.entity';
 import { TenderMethod, tenderBreakdown } from './pos-sale-fiscal-document';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How far a till's clock may be from the server's before a moment it states is not believed. */
 export const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -32,7 +33,7 @@ export interface DuplicatedSale {
 @Injectable()
 export class PosOfflineDocumentsService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly kits: OfflineSigningKitService,
     private readonly audit: ChangeAuditPort,
   ) {}
@@ -114,7 +115,7 @@ export class PosOfflineDocumentsService {
   /** The purchases of a terminal recorded twice whose online sale still stands, with nothing returned. */
   async duplicates(organizationId: string, terminalId: string): Promise<DuplicatedSale[]> {
     const rows: Array<{ id: string; number: string | null; onlineId: string; onlineNumber: string | null; total: string; at: Date }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT s."id", s."fiscal_number" AS "number", o."id" AS "onlineId", o."fiscal_number" AS "onlineNumber", o."total", o."createdAt" AS "at"
            FROM "pos_sales" s
            JOIN "pos_sales" o ON o."organization_id" = s."organization_id" AND o."idempotency_key" = s."offline_attempt_key"

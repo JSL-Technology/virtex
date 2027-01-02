@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { hasPermission } from '@virtex/shared/util-auth';
@@ -7,12 +6,12 @@ import { CopilotUser } from '../../contracts/copilot/copilot-tools.contract';
 import { AccessAuditPort } from '../../contracts/audit/access-audit.contract';
 import { EntitlementsPort } from '../../saas/contracts/entitlements.contract';
 import { loadMemberAccess } from '../../roles/contracts/member-access.contract';
-import { withTenant } from '../../shared/tenancy/tenant-job';
 import { isLocalizedError } from '../../i18n/localized.exception';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { CopilotService } from '../copilot/copilot.service';
 import { AiSettingsService } from '../settings/ai-settings.service';
 import { McpOAuthService, McpScope, ResolvedToken } from './mcp-oauth.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A tool result larger than this is cut: an agent's context is not a data export. */
 const MAX_RESULT_CHARS = 100_000;
@@ -44,7 +43,7 @@ export class McpService {
     private readonly entitlements: EntitlementsPort,
     private readonly settings: AiSettingsService,
     private readonly audit: AccessAuditPort,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async principal(accessToken: string): Promise<McpPrincipal | PrincipalRefusal> {
@@ -54,8 +53,8 @@ export class McpService {
   }
 
   async principalFor(token: ResolvedToken): Promise<McpPrincipal | PrincipalRefusal> {
-    return withTenant(this.dataSource, token.organizationId, async () => {
-      const access = await loadMemberAccess(this.dataSource.manager, token.organizationId, token.userId);
+    return this.db.within(token.organizationId, async () => {
+      const access = await loadMemberAccess(this.db.manager, token.organizationId, token.userId);
       if (!access.active) return 'not_a_member' as const;
       if (!hasPermission(access.permissions, [AI_PERMISSIONS.AI_COPILOT_USE])) return 'no_permission' as const;
       if (!(await this.entitlements.checkFeature(token.organizationId, 'ai_assistant'))) return 'not_in_plan' as const;

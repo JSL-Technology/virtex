@@ -1,6 +1,5 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -12,11 +11,12 @@ import { BackfillRatesDto, ImportRatesDto, RateHistoryQueryDto, RateScope, Recor
 import { LocalizedResult } from '../i18n/localized-message';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { SchedulerLockService } from '../shared/scheduler/scheduler-lock.service';
-import { addDaysIso, daysBetween, toIsoDate, todayIso } from '../common/dates';
+import { addDaysIso, daysBetween, toIsoDate } from '../common/dates';
 import { roundAmount } from '../common/money';
 import { XeRatesProvider } from './xe-rates.provider';
 import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { currentActor } from '../shared/tenancy/tenant-context';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The pivot the daily refresh quotes against.
@@ -120,11 +120,11 @@ export class ExchangeRatesService {
   private readonly logger = new Logger(ExchangeRatesService.name);
 
   constructor(
-    @InjectRepository(ExchangeRate)
+    @InjectTenantRepository(ExchangeRate)
     private readonly exchangeRateRepository: Repository<ExchangeRate>,
-    @InjectRepository(TenantExchangeRate)
+    @InjectTenantRepository(TenantExchangeRate)
     private readonly tenantRateRepository: Repository<TenantExchangeRate>,
-    @InjectRepository(Currency)
+    @InjectTenantRepository(Currency)
     private readonly currencyRepository: Repository<Currency>,
     private readonly configService: ConfigService,
     private readonly resolver: ExchangeRateResolver,
@@ -175,7 +175,9 @@ export class ExchangeRatesService {
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   @ExclusiveJob()
   async handleCron(): Promise<void> {
-    const day = todayIso();
+    // server-calendar-allow: the platform's reference rates are one table for every company, dated on
+    // the UTC day; which of its days a company's document reads is the resolver's question (L-10).
+    const day = toIsoDate(new Date());
     try {
       await this.schedulerLock.runOnce('exchange-rates-refresh', day, async () => {
         await this.fetchAndStore(day);
@@ -189,7 +191,9 @@ export class ExchangeRatesService {
 
   /** Refresh today's rates on demand. */
   async updateRates(): Promise<LocalizedResult<{ rates_updated: number }>> {
-    const stored = await this.fetchAndStore(todayIso());
+    // server-calendar-allow: the platform's reference rates are one table for every company, dated on
+    // the UTC day; which of its days a company's document reads is the resolver's question (L-10).
+    const stored = await this.fetchAndStore(toIsoDate(new Date()));
     if (stored === 0) {
       return { messageKey: 'currencies.no_currencies_update', rates_updated: 0 };
     }
@@ -219,7 +223,9 @@ export class ExchangeRatesService {
       });
     }
 
-    const today = todayIso();
+    // server-calendar-allow: the platform's reference rates are one table for every company, dated on
+    // the UTC day; which of its days a company's document reads is the resolver's question (L-10).
+    const today = toIsoDate(new Date());
     if (endDate > today) {
       throw new BadRequestError('currencies.future_rates_cannot_requested_end_date', { endDate, today });
     }

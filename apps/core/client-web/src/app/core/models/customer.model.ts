@@ -21,7 +21,13 @@ export interface Customer {
   /** The issuing country of that document: the CUSTOMER's, which for an exporter is not ours. */
   identityDocumentCountry?: string | null;
   address?: string;
+  /** The parts of the street line the customer's country states apart (Brazil's número, complemento, bairro). */
+  addressNumber?: string | null;
+  addressComplement?: string | null;
+  addressDistrict?: string | null;
   city?: string;
+  /** The authority's code of the locality, where the customer's country codes them (Brazil's IBGE município). */
+  localityCode?: string | null;
   stateOrProvince?: string;
   postalCode?: string;
   country: string;
@@ -32,18 +38,21 @@ export interface Customer {
    * read it had to cast.
    */
   taxpayerType?: string | null;
+  /** A company or a natural person (L-8b2); stated whenever there is a tax id. */
+  taxpayerKind?: 'company' | 'individual' | null;
   /** The tax regime of its own they are under, by a code of the market's; null under the ordinary one. */
   taxRegime?: string | null;
-  /** The terms as they are printed on the document: "Neto 30", "Contado". */
-  paymentTerms?: string | null;
   /**
-   * How many days after issue this customer's invoices fall due.
-   *
-   * Null leaves the organization's default in force; zero means due on receipt. Without it every
-   * invoice opened due on the day it was issued, and the ageing report called it overdue the next
-   * morning.
+   * What the buyer answers of the fiscal data the company's authority has it state about a buyer,
+   * by the market's keys and codes (L-8b3b): AFIP's receiver VAT condition. Sent whole: it
+   * replaces what the customer answered before.
    */
-  paymentTermDays?: number | null;
+  fiscalProfile?: Record<string, string | string[]>;
+  /**
+   * The company payment term this customer's documents fall due under (ARQ-11); null: the company
+   * default. It replaces a sentence and a number of days that nothing kept consistent.
+   */
+  paymentTermId?: string | null;
   /** The price list this customer buys at; null: the default list for the currency (FAC-PL-01). */
   priceListId?: string | null;
   /** Whether the company's automatic payment reminders go to this customer. */

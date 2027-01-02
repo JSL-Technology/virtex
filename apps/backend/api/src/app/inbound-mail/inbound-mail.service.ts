@@ -1,14 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomBytes, randomUUID } from 'crypto';
-import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
+import { In, QueryFailedError, Repository } from 'typeorm';
 import { StorageService } from '../storage/storage.service';
 import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import { UploadInspector } from '../common/uploads/upload-inspector';
-import { withTenant } from '../shared/tenancy/tenant-job';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import {
   InboundMailHandlerRegistry,
@@ -25,6 +23,7 @@ import {
   StoredInboundAttachment,
 } from './entities/inbound-message.entity';
 import { MAX_ATTACHMENTS, ParsedInboundMail, senderAllowed, tokenOf } from './inbound-payload';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export const INBOUND_MAIL_QUEUE = 'inbound-mail';
 
@@ -53,9 +52,9 @@ export class InboundMailService {
   private readonly logger = new Logger(InboundMailService.name);
 
   constructor(
-    @InjectRepository(InboundMailbox) private readonly mailboxes: Repository<InboundMailbox>,
-    @InjectRepository(InboundMessage) private readonly messages: Repository<InboundMessage>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(InboundMailbox) private readonly mailboxes: Repository<InboundMailbox>,
+    @InjectTenantRepository(InboundMessage) private readonly messages: Repository<InboundMessage>,
+    private readonly db: TenantUnitOfWork,
     private readonly storage: StorageService,
     private readonly reclaimer: StorageReclaimer,
     private readonly inspector: UploadInspector,
@@ -123,7 +122,7 @@ export class InboundMailService {
     for (const recipient of mail.recipients) {
       const token = tokenOf(recipient, domain);
       if (!token) continue;
-      [found] = await this.dataSource.query(`SELECT * FROM inbound_mailbox_by_token($1)`, [token]);
+      [found] = await this.db.query(`SELECT * FROM inbound_mailbox_by_token($1)`, [token]);
       if (found) break;
     }
     if (!found) return { accepted: false, reason: 'unknown_mailbox' };
@@ -140,7 +139,7 @@ export class InboundMailService {
     const { attachments, skipped } = await this.keep(organizationId, mail);
     let saved: InboundMessage;
     try {
-      saved = await withTenant(this.dataSource, organizationId, () =>
+      saved = await this.db.within(organizationId, () =>
         this.messages.save(
           this.messages.create({
             organizationId,
@@ -172,7 +171,7 @@ export class InboundMailService {
 
   /** The id under which this company already received the message, if it did. */
   private async receivedAs(organizationId: string, messageId: string): Promise<string | null> {
-    const existing = await withTenant(this.dataSource, organizationId, () => this.messages.findOne({ where: { organizationId, messageId }, select: { id: true } }));
+    const existing = await this.db.within(organizationId, () => this.messages.findOne({ where: { organizationId, messageId }, select: { id: true } }));
     return existing?.id ?? null;
   }
 
@@ -241,7 +240,7 @@ export class InboundMailService {
    * tenant connection: the module may spend a minute with a model and must not hold one meanwhile.
    */
   async process(organizationId: string, messageId: string, finalAttempt: boolean): Promise<void> {
-    const message = await withTenant(this.dataSource, organizationId, async () => {
+    const message = await this.db.within(organizationId, async () => {
       const row = await this.messages.findOne({ where: { id: messageId, organizationId }, relations: ['mailbox'] });
       if (!row || !['RECEIVED', 'FAILED', 'PROCESSING'].includes(row.status)) return null;
       row.status = 'PROCESSING';
@@ -258,9 +257,9 @@ export class InboundMailService {
       const outcome = await handler.handle(this.toMessage(message));
       await this.finish(organizationId, messageId, outcome.status, outcome.reason ?? null, outcome.records, outcome.review ?? null);
       if (outcome.records.length) {
-        await withTenant(this.dataSource, organizationId, async () => {
+        await this.db.within(organizationId, async () => {
           for (const record of outcome.records) {
-            await recordAiProvenance(this.dataSource.manager, {
+            await recordAiProvenance(this.db.manager, {
               organizationId,
               entityType: record.type,
               entityId: record.id,
@@ -314,7 +313,7 @@ export class InboundMailService {
     records: InboundMessage['records'],
     review: InboundMailReview | null,
   ) {
-    return withTenant(this.dataSource, organizationId, () =>
+    return this.db.within(organizationId, () =>
       this.messages.update({ id: messageId, organizationId }, { status, reason, records, review: review as never, processedAt: new Date() }),
     );
   }

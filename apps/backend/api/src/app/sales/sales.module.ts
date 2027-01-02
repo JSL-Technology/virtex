@@ -1,7 +1,6 @@
 import { OrderMailHandler } from './inbox/order-mail.handler';
 import { SalesCopilotTools } from './sales.copilot-tools';
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersModule } from '../customers/customers.module';
 import { LeadsController } from './controllers/leads.controller';
 import { OpportunitiesController } from './controllers/opportunities.controller';
@@ -23,10 +22,11 @@ import { OrganizationSettings } from '../organizations/entities/organization-set
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { Customer } from '../customers/entities/customer.entity';
 import { UploadsModule } from '../common/uploads/uploads.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Lead, 
       Opportunity,
       Quote,

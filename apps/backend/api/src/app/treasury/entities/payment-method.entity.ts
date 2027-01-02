@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -41,6 +42,7 @@ import type { LocalizedName } from '@virtex/shared/types';
  * already speak (`invoices.payment_method`): a document paid by «Zelle» is a bank transfer to every
  * consumer that does not know what Zelle is.
  */
+@Audited()
 @Entity({ name: 'payment_methods' })
 @NameTranslationsCheck('payment_methods')
 @Index('UQ_payment_methods_org_code', ['organizationId', 'code'], { unique: true })

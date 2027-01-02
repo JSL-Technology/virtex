@@ -39,8 +39,10 @@ describe('dashboard KPIs', () => {
   lifetime.set('bank', 50_000);
 
   const movements = jest.fn(async () => [...ytd].map(([accountId, net]) => ({ accountId, debit: Math.max(net, 0), credit: Math.max(-net, 0) })));
+  // The company, with its zone: the figures are as of its today (F-45).
+  const company = { findOne: async () => ({ id: 'org-1', timezone: 'America/Santo_Domingo' }) };
   const dataSource = {
-    getRepository: () => ({ findOneBy: async () => ({ id: 'ledger-1', isDefault: true }) }),
+    getRepository: () => ({ findOneBy: async () => ({ id: 'ledger-1', isDefault: true }), manager: company }),
     query: jest.fn(async () => [{ start: '2026-01-01' }]),
   };
   const cache = { get: async () => undefined, set: async () => undefined };
@@ -52,6 +54,7 @@ describe('dashboard KPIs', () => {
     {} as never,
     {} as never,
     { balancesAsOf: async () => lifetime, movements } as never,
+    { accountsFor: async () => ({}) } as never,
   );
 
   it('EBITDA is the operating result plus depreciation, not the net income', async () => {
@@ -66,6 +69,20 @@ describe('dashboard KPIs', () => {
     const result = await service.getEBITDA('org-1');
     expect(result.periodFrom).toBe('2026-01-01');
     expect(movements).toHaveBeenCalledWith(expect.objectContaining({ from: '2026-01-01', excludeClosingEntries: true }));
+  });
+
+  it("reads up to the company's today, not the server's UTC day", async () => {
+    // 02:00 UTC on 1 January 2027 is 22:00 on 31 December in Santo Domingo: the year to date ends then.
+    jest.useFakeTimers({
+      now: Date.parse('2027-01-01T02:00:00Z'),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime', 'performance'],
+    });
+    try {
+      await service.getEBITDA('org-1');
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(movements).toHaveBeenLastCalledWith(expect.objectContaining({ to: '2026-12-31' }));
   });
 
   it('the net margin uses the same period (24.000 / 101.000)', async () => {

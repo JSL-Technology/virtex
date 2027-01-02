@@ -6,9 +6,10 @@
 #   docker run --rm --env-file .env.prod virtex-migrate        (once per release, before the API)
 #   docker run -d -p 3000:3000 --env-file .env.prod virtex-api
 #
-# The migrations run from source with ts-node, exactly as `npm run migration:run` does in CI and in
-# development (migration:reconcile first), so the image that migrates production is the one CI
-# proved against an empty database. The API image carries only the bundle and the production
+# The migrations run from source with ts-node, exactly as `npm run db:deploy` does in CI
+# (migration:reconcile first), so the image that migrates production is the one CI proved against an
+# empty database. After them it gives the roles the API and the engine enter with their passwords
+# (`db:role-passwords`, from APP_DB_PASSWORD and AI_ENGINE_DB_PASSWORD). The API image carries only the bundle and the production
 # dependencies of the root lockfile, runs as an unprivileged user and renders PDFs with the distribution's Chromium.
 ARG NODE_VERSION=22
 
@@ -42,7 +43,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
 FROM deps AS migrate
 COPY . .
 USER node
-CMD ["npm", "run", "migration:run"]
+CMD ["npm", "run", "db:deploy"]
 
 # ── runtime ──────────────────────────────────────────────────────────────────────────────────────
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime

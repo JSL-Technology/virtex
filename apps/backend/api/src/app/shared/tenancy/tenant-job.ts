@@ -1,6 +1,8 @@
 import { DataSource, EntityManager } from 'typeorm';
 import type { CompanyUnavailableReason } from '@virtex/shared/types';
-import { currentTenantStore, runInTenantContext } from './tenant-context';
+import { TenantStore, currentTenantStore, runInTenantContext } from './tenant-context';
+import { openPersonConnection, openTenantConnection, returnTenantConnection } from './tenant-connection';
+import type { ConnectionKind } from '../observability/data-access-metrics';
 import { availabilityOf, readPlacements } from './placement';
 
 /**
@@ -30,30 +32,76 @@ export async function runAsTenantJob<T>(
     );
   }
 
-  const runner = dataSource.createQueryRunner();
-  await runner.connect();
-  await runner.query(`SELECT set_config('app.current_organization', $1, false)`, [organizationId]);
-
+  const { runner, store } = await openTenantConnection(dataSource, organizationId, { kind: 'job' });
   try {
-    return await runInTenantContext(
-      { organizationId, manager: dataSource.createEntityManager(runner), job: true },
-      work,
-    );
+    return await runInTenantContext(store, work);
   } finally {
-    // RESET, never an empty string: the connection returns to a shared pool, and a value left
-    // behind would be inherited by whoever picks it up next.
-    await runner.query(`RESET app.current_organization`).catch(() => undefined);
-    await runner.release().catch(() => undefined);
+    // Work the job set off without awaiting is refused from here on (`TenantStore.ended`).
+    store.ended = true;
+    // The same cleanup a request ends with: RESET verified, a leaked transaction rolled back, the
+    // connection destroyed rather than pooled if its state is unknown (AUDIT-007). The work was
+    // awaited, so a transaction still open here gets no grace.
+    await returnTenantConnection(runner, { organizationId, graceMs: 0 });
   }
+}
+
+/**
+ * Runs `work` as ONE PERSON and no company: a connection stamped with `app.current_user_id` and an
+ * empty `app.current_organization` (`openPersonConnection`).
+ *
+ * For what a signed-in person reads of their own before a company is in play — the principal the
+ * authentication guard builds after the token's signature was verified, the companies they may act
+ * in — under the person-scoped policies (AUDIT-008). The person's id must come from something
+ * already proven (a verified token, a verified credential), never from the request body: the claim
+ * IS the authorization the policies apply.
+ */
+export async function runAsPerson<T>(
+  dataSource: DataSource,
+  userId: string,
+  work: () => Promise<T>,
+  options: { kind?: ConnectionKind; ipAddress?: string | null; impersonatorId?: string | null; origin?: string } = {},
+): Promise<T> {
+  const kind = options.kind ?? 'request';
+  const { runner, store } = await openPersonConnection(dataSource, userId, {
+    kind,
+    ipAddress: options.ipAddress,
+    impersonatorId: options.impersonatorId,
+    origin: options.origin ?? `${kind} person`,
+  });
+  try {
+    return await runInTenantContext(store, work);
+  } finally {
+    store.ended = true;
+    await returnTenantConnection(runner, { organizationId: null, graceMs: 0 });
+  }
+}
+
+/**
+ * `work` on the current unit of work when it already acts for `userId` on `dataSource` — a request
+ * of that person, with or without a company — and otherwise in a person's unit of work of its own
+ * (`runAsPerson`).
+ */
+export function withPerson<T>(dataSource: DataSource, userId: string, work: () => Promise<T>): Promise<T> {
+  const store = currentTenantStore();
+  const reusable = store && !store.ended && store.actor?.userId === userId && store.manager.connection === dataSource;
+  return reusable ? work() : runAsPerson(dataSource, userId, work);
 }
 
 /**
  * Database work as one tenant, on the connection the current unit of work already holds — or, when
  * it holds none (a route under `ShortLivedConnections` while it waits on a model), on one opened
  * for just this work and given back straight after.
+ *
+ * The current one is reused only if it is THIS company's, on THIS data source. It used to be reused
+ * whatever company it carried: `withTenant(ds, B, work)` inside a request of company A ran `work`
+ * as A. Row-level security kept B's rows out of reach, but `work` read A's rows believing them
+ * B's — the members to notify, the settings to apply. Any other unit of work gets one of its own,
+ * and so does work that outlived its request (`TenantStore.ended`).
  */
 export function withTenant<T>(dataSource: DataSource, organizationId: string, work: () => Promise<T>): Promise<T> {
-  return currentTenantStore() ? work() : runAsTenantJob(dataSource, organizationId, work);
+  const store = currentTenantStore();
+  const reusable = store && !store.ended && store.organizationId === organizationId && store.manager.connection === dataSource;
+  return reusable ? work() : runAsTenantJob(dataSource, organizationId, work);
 }
 
 /**
@@ -162,6 +210,93 @@ export async function stampTenantOnTransaction(
 }
 
 /**
+ * Makes the caller's transaction, which acts for no company, act as the company it has just
+ * created, from here to its end.
+ *
+ * For an onboarding: a signup's transaction belongs to no company until it creates one, and
+ * everything it writes afterwards — the company's roles, its owner's membership, its books, its
+ * subscription, the owner's consent — is that company's. The transaction is the onboarding's own,
+ * so it is the onboarding that says so, once, right after the company has an id.
+ *
+ * It refuses a transaction that already acts for a company. There the new company's writes go in
+ * `actAsTenantWithin`, which gives the transaction back its company: a subsidiary is created in its
+ * parent's request, and what comes after its provisioning — the link between the two — is the
+ * parent's to write (`organization_subsidiaries`). `OrganizationsService.create` used to stamp
+ * every caller's transaction with the company it created, so the parent's transaction went on as
+ * the subsidiary and the link was refused.
+ *
+ * Only the connection's setting changes. Code that asks the unit of work which company it is in
+ * still gets the caller's answer (none, for a signup): an onboarding passes the manager and the
+ * company to everything it calls.
+ */
+export async function actAsCreatedTenant(manager: EntityManager, organizationId: string): Promise<void> {
+  if (!manager.queryRunner?.isTransactionActive) {
+    throw new Error('actAsCreatedTenant claims the caller\'s transaction: outside one, a transaction-local setting lasts a single statement.');
+  }
+  const [{ acting }]: Array<{ acting: string | null }> = await manager.query(
+    `SELECT current_setting('app.current_organization', true) AS acting`,
+  );
+  if (acting) {
+    throw new Error(
+      `This transaction acts for company ${acting}: it cannot become the company it created. ` +
+        'Write the new company\'s rows in actAsTenantWithin, which gives the transaction back its company.',
+    );
+  }
+  await stampTenantOnTransaction(manager, organizationId);
+}
+
+/**
+ * Runs `work` inside the caller's transaction AS the person it has just created, then gives the
+ * transaction back the person it had: none.
+ *
+ * For a signup: the founder of a new company is created in the onboarding's transaction, and the
+ * password they chose is theirs — their credentials row is written as them
+ * (`UserSecurityRowSecurity1790201800000`), as everything of a person's is. The signup has proven
+ * control of the address already (`SignupIdentityService`); the transaction is the onboarding's
+ * own, so it is the onboarding that says, once, that it now acts for the person it created.
+ *
+ * It refuses a transaction that already acts for a person: that one would be somebody else's
+ * request creating an identity, and what it writes is not the new person's to claim. The setting is
+ * transaction-local, as `actAsTenantWithin`'s, and so is refused outside a transaction. If `work`
+ * fails the transaction is rolled back with the setting.
+ */
+export async function actAsCreatedPersonWithin<T>(manager: EntityManager, userId: string, work: () => Promise<T>): Promise<T> {
+  if (!manager.queryRunner?.isTransactionActive) {
+    throw new Error(
+      'actAsCreatedPersonWithin runs in the caller\'s transaction: outside one, a transaction-local setting lasts a single statement.',
+    );
+  }
+  const [{ acting }]: Array<{ acting: string | null }> = await manager.query(
+    `SELECT NULLIF(current_setting('app.current_user_id', true), '') AS acting`,
+  );
+  if (acting) {
+    throw new Error(`This transaction acts for person ${acting}: it cannot become the person it created.`);
+  }
+  const restore = () => manager.query(`SELECT set_config('app.current_user_id', '', true)`);
+  await manager.query(`SELECT set_config('app.current_user_id', $1, true)`, [userId]);
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    // As `actAsTenantWithin`: an aborted transaction (25P02) discards the setting with its
+    // rollback; any other failure to restore means it may still act for the person, and is not
+    // swallowed.
+    try {
+      await restore();
+    } catch (restoreError) {
+      if ((restoreError as { code?: string })?.code === '25P02') throw error;
+      throw new AggregateError(
+        [error, restoreError],
+        'actAsCreatedPersonWithin could not give the transaction back its person after a failure; the transaction must not be used further.',
+      );
+    }
+    throw error;
+  }
+  await restore();
+  return result;
+}
+
+/**
  * Runs `work` inside the caller's transaction AS `organizationId`, then gives the transaction back
  * the context it had.
  *
@@ -174,6 +309,13 @@ export async function stampTenantOnTransaction(
  * The setting is transaction-local, so this refuses to run outside a transaction: there it would
  * last one statement, and the write after it would run with no tenant — or with the session's.
  * If `work` fails the transaction is rolled back with the setting, so nothing is restored by hand.
+ *
+ * `work` also runs in a unit of work of `organizationId` on the same manager: what the code asks
+ * (`organizationId()`, `currentOrganizationId()`, a `TenantRepository`) is the company the
+ * connection acts as, not the caller's. It used to answer the caller's company while the connection
+ * acted as another, so an audit row took the wrong company (the policy of `audit_logs` refuses it)
+ * and `withTenant(organizationId)` opened a second connection outside this transaction. The person,
+ * the impersonator and the origin are the caller's: only the company changes.
  */
 export async function actAsTenantWithin<T>(
   manager: EntityManager,
@@ -192,13 +334,29 @@ export async function actAsTenantWithin<T>(
     manager.query(`SELECT set_config('app.current_organization', $1, true)`, [previous ?? '']);
 
   await manager.query(`SELECT set_config('app.current_organization', $1, true)`, [organizationId]);
+  const outer = currentTenantStore();
+  const acting: TenantStore =
+    outer && outer.manager.connection === manager.connection
+      ? { ...outer, organizationId, manager }
+      : { organizationId, manager };
   let result: T;
   try {
-    result = await work();
+    result = await runInTenantContext(acting, work);
   } catch (error) {
     // A database error has already aborted the transaction and the setting dies with it; a plain
     // one leaves the transaction usable, and the caller must not continue as somebody else.
-    await restore().catch(() => undefined);
+    try {
+      await restore();
+    } catch (restoreError) {
+      // Aborted (25P02): nothing more can run in it and the rollback discards the setting, so the
+      // original failure is the one worth reporting. Any other failure means the transaction may
+      // still be usable AS `organizationId`: that is never swallowed (AUDIT-007).
+      if ((restoreError as { code?: string })?.code === '25P02') throw error;
+      throw new AggregateError(
+        [error, restoreError],
+        'actAsTenantWithin could not give the transaction back its tenant after a failure; the transaction must not be used further.',
+      );
+    }
     throw error;
   }
   await restore();

@@ -31,7 +31,6 @@ import { EcfValidatorService } from '../../apps/backend/api/src/app/einvoicing/r
 import { EcfSignerService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/ecf-signer.service';
 import { CertificateVaultService } from '../../apps/backend/api/src/app/einvoicing/services/certificate-vault.service';
 import {
-  municipalityCode,
   provinceCode,
   paymentFormCode,
   unitOfMeasureCode,
@@ -39,7 +38,7 @@ import {
 import { PaymentMethod } from '../../apps/backend/api/src/app/invoices/entities/invoice.entity';
 import { DgiiEventXmlBuilder } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from '../../apps/backend/api/src/app/einvoicing/regimes/do/dgii-schema-validator.service';
-import { dayFirstTimestamp, fiscalDate, organizationTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
+import { dayFirstTimestamp, fiscalDate, marketTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
 import { makeTestCertificate } from './support/test-certificate';
 
 const failures: string[] = [];
@@ -63,7 +62,8 @@ function baseContext(): EcfBuildContext {
       razonSocial: 'Sonda Comercial SRL',
       nombreComercial: 'Sonda',
       direccion: 'Av. Winston Churchill 1099',
-      municipio: municipalityCode('32', 'Santo Domingo Este') ?? undefined,
+      // Santo Domingo Este, as a company of the province declares it (`fiscal_profile.municipio`).
+      municipio: '320100',
       provincia: provinceCode('32') ?? undefined,
       telefono: '8095550100',
       correo: 'facturacion@sonda.example',
@@ -278,7 +278,8 @@ async function main(): Promise<void> {
     // comprobante was signed with a date LATER than its own emission date and reported a month
     // late; the DGII rejects the first and an auditor finds the second.
     const lateEvening = new Date('2026-09-01T00:30:00Z');
-    const zone = organizationTimeZone({ country: 'DO', timezone: 'UTC' });
+    // A Dominican company's zone, as it is given one at creation (L-9c).
+    const zone = marketTimeZone('DO');
     check('la marca de tiempo fiscal usa la zona del contribuyente',
       dayFirstTimestamp(zone, lateEvening) === '31-08-2026 20:30:00', dayFirstTimestamp(zone, lateEvening));
     check('una venta de la noche del último día del mes no salta de período',

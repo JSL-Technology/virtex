@@ -12,6 +12,8 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
   /** What a customer withheld when it paid, on a receipt of the period. */
   const withholding = (overrides: Partial<ReturnWithholdingSuffered> = {}): ReturnWithholdingSuffered => ({
     payerTaxId: '101234563',
+    payerTaxIdType: 'RNC',
+    payerTaxIdCountry: 'DO',
     payerName: 'Cliente SRL',
     payerType: 'COMPANY',
     fiscalNumber: 'E310000000001',
@@ -36,7 +38,7 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     purchases: readonly ReturnPurchaseRecord[] = [],
     withholdings: readonly ReturnWithholdingSuffered[] = receiptsOf(sales),
   ): ReturnDataset => ({
-    filer: { taxId: '131-19031-6', legalName: 'Mi Empresa SRL', country: 'DO', fiscalProfile: { tipoIngreso: '01' } },
+    filer: { taxId: '131-19031-6', legalName: 'Mi Empresa SRL', country: 'DO', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } },
     period,
     sales: async () => sales,
     purchases: async () => purchases,
@@ -94,6 +96,8 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
     supplierTaxId: '130862346',
+    supplierTaxIdType: 'RNC',
+    supplierTaxIdCountry: 'DO',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
     withoutValidDocument: false,

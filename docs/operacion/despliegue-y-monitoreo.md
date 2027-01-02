@@ -5,7 +5,7 @@
 | Imagen | Dockerfile | Destino | Uso |
 |---|---|---|---|
 | `virtex-api` | `apps/backend/api/Dockerfile` | `runtime` | API NestJS (Chromium incluido para PDF), usuario `node`, `HEALTHCHECK` en `/api/v1/health/live` |
-| `virtex-api-migrate` | `apps/backend/api/Dockerfile` | `migrate` | Job previo al despliegue: `npm run migration:run` |
+| `virtex-api-migrate` | `apps/backend/api/Dockerfile` | `migrate` | Job previo al despliegue: `npm run db:deploy` (las migraciones y, después, las contraseñas de los roles) |
 | `virtex-web` | `apps/core/client-web/Dockerfile` | — | nginx sin privilegios (puerto 8080): ERP en `/`, POS en `/pos/`, `/healthz` |
 | `virtex-ai-engine` | `apps/ai-engine/Dockerfile` | `runtime` | Motor de previsiones y anomalías (Python). No abre ningún puerto: toma su trabajo de Redis |
 
@@ -68,8 +68,8 @@ Al recibir SIGTERM, la API responde 503 en `/api/v1/health/ready`, contesta las 
 | Rol | Quién lo crea | Qué necesita |
 |---|---|---|
 | Propietario del esquema (`DB_MIGRATION_USERNAME`) | Quien instala | Ser dueño de la base y tener `CREATEROLE`. No hace falta que sea superusuario ni que tenga `BYPASSRLS`, que un PostgreSQL gestionado no siempre concede |
-| `virtex_app` (`DB_USERNAME`) | Las migraciones | Contraseña (`APP_DB_PASSWORD` al migrar; para cambiarla después, `npm run db:role-passwords` en la imagen de migraciones, con las contraseñas nuevas en sus variables, y reinicia la API y el motor). La API no arranca con otro rol que esté exento del aislamiento |
-| `virtex_ai_engine` | Las migraciones | Contraseña (`AI_ENGINE_DB_PASSWORD` al migrar) |
+| `virtex_app` (`DB_USERNAME`) | Las migraciones, sin contraseña | Contraseña: `APP_DB_PASSWORD`, que `npm run db:deploy` le da después de migrar. Ninguna migración la da: un rol es de todo el servidor y una migración construye una base (F-22). Para cambiarla, `npm run db:role-passwords` en la imagen de migraciones, con las contraseñas nuevas en sus variables, y reinicia la API y el motor. La API no arranca con otro rol que esté exento del aislamiento |
+| `virtex_ai_engine` | Las migraciones, sin contraseña | Contraseña: `AI_ENGINE_DB_PASSWORD`, que da `npm run db:deploy` igual que la de `virtex_app` |
 
 En un PostgreSQL propio con `pgvector`, un superusuario ejecuta antes `CREATE EXTENSION vector` en la base. En uno gestionado la crean las migraciones, y sin la extensión se instala todo menos la búsqueda por similitud.
 

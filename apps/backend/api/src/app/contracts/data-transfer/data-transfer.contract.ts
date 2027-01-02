@@ -19,7 +19,11 @@ export interface DataTransferColumn {
    * snake_case key, never a translated label.
    */
   readonly key: string;
-  /** The DTO / record property it carries. */
+  /**
+   * The DTO / record property it carries. A dotted path names one entry of an object property: a
+   * market's column `fiscalProfile.condicionIva` carries the `condicionIva` answer of the record's
+   * `fiscalProfile`, read from and written to that entry only.
+   */
   readonly property: string;
   /** Whether an imported row must fill it. Shown in the template; enforced by the DTO. */
   readonly required?: boolean;
@@ -35,6 +39,12 @@ export interface DataTransferColumn {
 export interface DataTransferContext {
   readonly organizationId: string;
   readonly userId: string | null;
+  /**
+   * The company's market, ISO 3166-1 alpha-2 (`FK_organizations_country`): what a template's sample
+   * and a row's identifiers are shaped by. Given here so that no dataset reads the company's row —
+   * several live in `plataforma`, which reads no company.
+   */
+  readonly country: string;
 }
 
 /** How a domain accepts rows, if it accepts them at all. */
@@ -103,6 +113,14 @@ export interface DataTransferDataset<TDto extends object = object> {
   /** Reading these records by hand requires it; exporting them requires the same. */
   readonly viewPermission: string;
   readonly columns: readonly DataTransferColumn[];
+  /**
+   * The columns the company's market adds, after {@link columns}: what its authority has the
+   * company state about each record beyond the fixed ones — a buyer's receiver VAT condition in
+   * Argentina. A file, a template and an export carry them only for a company of that market, so a
+   * Dominican company's sheet never shows an Argentine column. Their keys are the market's own, as
+   * stable as the market's field keys, and never repeat a fixed key. Absent: no market adds any.
+   */
+  marketColumns?(country: string): readonly DataTransferColumn[];
   /**
    * One page of the tenant's records, as plain objects keyed by {@link DataTransferColumn.property}.
    */

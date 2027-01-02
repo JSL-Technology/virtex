@@ -36,8 +36,8 @@ docker run --rm --network host \
 ```
 
 Without the two DSNs the integration tests (`tests/test_integration_db.py`) are skipped and only the
-unit tests run. The engine's role gets its password from `AI_ENGINE_DB_PASSWORD` when the
-migrations run. `npm run verify:ai-engine-image` checks that the image, the lock (`--python-version`)
+unit tests run. The engine's role gets its password from `AI_ENGINE_DB_PASSWORD` in `npm run db:deploy`,
+after the migrations. `npm run verify:ai-engine-image` checks that the image, the lock (`--python-version`)
 and `requires-python` name the same Python, and that the deployed stage is the last one and runs as
 a non-root user.
 

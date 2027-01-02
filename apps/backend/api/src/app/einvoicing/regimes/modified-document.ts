@@ -97,6 +97,19 @@ export function requiredKey(reference: ModifiedDocumentReference): string {
 }
 
 /**
+ * The consecutive the authority counted for the referenced document, for a regime that refers to a
+ * document by it (the SII's `FolioRef`, AFIP's `Nro`), as the document recorded it when it was
+ * issued. Refused rather than read back out of the formatted number, whose digits are the market's
+ * mask and not the folio, or written as zero, which names no document at all.
+ */
+export function requiredSequence(reference: ModifiedDocumentReference): number {
+  if (reference.sequence === null || !Number.isSafeInteger(reference.sequence) || reference.sequence <= 0) {
+    throw new BadRequestError('einvoicing.modified_document_has_no_authority_sequence');
+  }
+  return reference.sequence;
+}
+
+/**
  * The authority's code for the note's reason, refused rather than guessed.
  *
  * For a regime whose authority publishes a catalogue of correction concepts: a note filed under a

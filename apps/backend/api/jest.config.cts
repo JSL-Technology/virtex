@@ -16,8 +16,14 @@ module.exports = {
   // Warns once, loudly, when no database is configured and the integration suites will skip —
   // so a green run without a DB cannot be mistaken for full coverage.
   globalSetup: '<rootDir>/jest.global-setup.cts',
+  // Fails the run if a suite left a company, a person or a signup behind in the database (F-31, F-43b).
+  globalTeardown: '<rootDir>/jest.global-teardown.cts',
   // No test reaches the network beyond this machine and its database and cache (A-08).
-  setupFiles: ['<rootDir>/jest.no-network.cts'],
+  // The harness erases a suite's companies and people through the identity module (F-43b).
+  setupFiles: [
+    '<rootDir>/jest.no-network.cts',
+    '<rootDir>/jest.test-erasure.cts',
+  ],
   // A Nest application per integration suite leaves a little of itself behind in the worker; over
   // 400 suites that grows until the runner kills the process. Recycle a worker past this size.
   workerIdleMemoryLimit: '1536MB',

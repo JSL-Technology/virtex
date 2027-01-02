@@ -22,38 +22,25 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyCookie from '@fastify/cookie';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import * as argon2 from 'argon2';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
-import { runAsTenantJob } from '../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './support/as-company';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
-import { purgeProbeAccounts } from './probe-cleanup';
+import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures.push(label);
 };
-
-/** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
 
 function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   const jar: Record<string, string> = {};
@@ -72,7 +59,7 @@ function shift(today: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'] });
   app.useGlobalPipes(
     new ValidationPipe({
@@ -94,16 +81,12 @@ async function main() {
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${stamp & 0xff}`;
 
-  await purgeProbeAccounts(ds);
-
   // ── A Starter company, through the path a paid signup takes ──────────────────────────────
   const email = `qa-cobranza-${stamp}@example.test`;
   const password = 'QaCobranza!2026';
   const region = await app.get(LocalizationService).findRegionByCountryCode('DO');
   if (!region) throw new Error('No hay región fiscal DO sembrada.');
-  const pendingRepo = ds.getRepository(PendingRegistration);
-  const pending = await pendingRepo.save(
-    pendingRepo.create({
+  const pending = await openProbeSignup(app, {
       email,
       firstName: 'QA',
       lastName: 'Cobranza',
@@ -111,10 +94,9 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: `QA-COBRANZA ${stamp}`,
-      taxId: dominicanRnc(String(13200000 + (stamp % 700000))),
+      taxId: await run.unusedTaxId('DO'),
       taxpayerKind: 'company',
       fiscalProfile: {},
-      fiscalRegionId: region.id,
       industry: 'technology',
       companySize: '1-10',
       address: 'Calle QA 1',
@@ -123,17 +105,15 @@ async function main() {
       postalCode: '10101',
       countryCode: 'DO',
       planSlug: 'starter',
-      status: PendingRegistrationStatus.PENDING,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    } as never),
-  );
-  const owner = await app.get(RegistrationService).completePendingRegistration(pending.id, {
+  });
+  run.adoptSignup(pending.id);
+  const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
-  const organizationId = (owner as unknown as { organizationId: string }).organizationId;
+  const organizationId = run.adopt((owner as unknown as { organizationId: string }).organizationId);
   check('a Starter company is provisioned', Boolean(organizationId), organizationId);
 
   const login = await server.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password }, remoteAddress });
@@ -159,18 +139,18 @@ async function main() {
   );
 
   // ── Collections on the entry plan (TES-13, TES-20) ───────────────────────────────────────
-  const today = await runAsTenantJob(ds, organizationId, () => organizationToday(ds.manager, organizationId));
+  const today = await asCompany(app, organizationId, (db) => organizationToday(db, organizationId));
   const customerEmail = `cliente-${stamp}@example.test`;
   // Fixtures and reads in the company's tenant context: under the application's role the
   // row-level policies refuse anything else, which is the point of them.
-  const asTenant = <T>(work: () => Promise<T>) => runAsTenantJob(ds, organizationId, work);
-  const [customer] = await asTenant(() => ds.query(
+  const asTenant = <T>(work: (db: EntityManager) => Promise<T>) => asCompany(app, organizationId, work);
+  const [customer] = await asTenant((db) => db.query(
     `INSERT INTO customers (organization_id, "companyName", email, status) VALUES ($1, 'QA Cliente', $2, 'ACTIVE') RETURNING id`,
     // A QA fixture: the subject here is collections, not issuing (that is `verify:invoicing`).
     [organizationId, customerEmail],
   ));
   const openInvoice = async (daysOverdue: number): Promise<string> => {
-    const [row] = await asTenant(() => ds.query(
+    const [row] = await asTenant((db) => db.query(
       `INSERT INTO invoices (organization_id, customer_id, "customerName", "invoiceNumber", "issueDate", "dueDate", status, type,
                              currency_code, exchange_rate, subtotal, tax, total, net_receivable, balance, total_in_base_currency, version)
        VALUES ($1, $2, 'QA Cliente', $3, $4, $5, 'Pending', 'INVOICE', 'DOP', 1, 1000, 0, 1000, 1000, 600, 1000, 1) RETURNING id`,
@@ -229,9 +209,9 @@ async function main() {
 
   const dayAfter = await openInvoice(1);
   const reminders = app.get(AutomaticRemindersService);
-  const first = await runAsTenantJob(ds, organizationId, () => reminders.run(organizationId, today));
-  const [step] = await asTenant(() =>
-    ds.query(`SELECT schedule_step, recipient, user_id FROM collection_activities WHERE invoice_id = $1 AND schedule_step IS NOT NULL`, [dayAfter]),
+  const first = await asCompany(app, organizationId, () => reminders.run(organizationId, today));
+  const [step] = await asTenant((db) =>
+    db.query(`SELECT schedule_step, recipient, user_id FROM collection_activities WHERE invoice_id = $1 AND schedule_step IS NOT NULL`, [dayAfter]),
   );
   check(
     'the schedule sends the invoice its step, from nobody, to the customer',
@@ -240,22 +220,20 @@ async function main() {
   );
   // The invoice two days late is at the 1-day step too, but a person reminded it today: the
   // schedule waits rather than repeat it the same day.
-  const [lateSteps] = await asTenant(() =>
-    ds.query(`SELECT count(*)::int AS n FROM collection_activities WHERE invoice_id = $1 AND schedule_step IS NOT NULL`, [late]),
+  const [lateSteps] = await asTenant((db) =>
+    db.query(`SELECT count(*)::int AS n FROM collection_activities WHERE invoice_id = $1 AND schedule_step IS NOT NULL`, [late]),
   );
   check('a person’s reminder today holds the schedule off that invoice', lateSteps.n === 0 && first.postponed >= 1, `${lateSteps.n} steps, ${first.postponed} postponed`);
-  const again = await runAsTenantJob(ds, organizationId, () => reminders.run(organizationId, today));
+  const again = await asCompany(app, organizationId, () => reminders.run(organizationId, today));
   check('a second run the same day sends nothing new', again.sent === 0, JSON.stringify(again));
 
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} check(s) failed.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nCollections, plan features and the reminder schedule: all checks passed.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:collections', main);

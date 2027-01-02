@@ -1,6 +1,6 @@
 import { LEDGER_STATUSES } from '../journal-entries/entities/journal-entry.entity';
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, SelectQueryBuilder } from 'typeorm';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import {
   JournalEntry,
@@ -9,6 +9,7 @@ import {
 } from '../journal-entries/entities/journal-entry.entity';
 import { Account, AccountType } from './entities/account.entity';
 import { previousDay, toIsoDate } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Account balances, derived from the journal.
@@ -144,10 +145,10 @@ export type { IsoDate } from '../common/dates';
 
 @Injectable()
 export class AccountBalancesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   private manager(manager?: EntityManager): EntityManager {
-    return manager ?? this.dataSource.manager;
+    return manager ?? this.db.manager;
   }
 
   /**

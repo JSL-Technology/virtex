@@ -1,9 +1,8 @@
 import { certificateRegimeFor } from '../../contracts/certificate-policy';
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import { documentBuyerOf } from '../document-buyer';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
   CertificateVaultService,
@@ -18,9 +17,11 @@ import {
   SealedFiscalDocument,
 } from '../fiscal-regime.types';
 import { CfdiBuilder } from './cfdi.builder';
+import { validateFiscalFields } from '../../../markets';
 import { modifiedDocumentOf } from '../modified-document';
 import { PacProvider } from './pac.provider';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Mexico — CFDI 4.0.
@@ -39,7 +40,7 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
   private readonly builder = new CfdiBuilder();
 
   constructor(
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly certificates: Repository<SigningCertificate>,
     private readonly vault: CertificateVaultService,
     private readonly signatures: XmlSignatureService,
@@ -51,26 +52,24 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
 
     const organization = await manager.findOne(Organization, {
       where: { id: organizationId },
-      select: ['id', 'legalName', 'taxId', 'postalCode', 'fiscalProfile'],
+      select: ['id', 'legalName', 'taxId', 'taxpayerKind', 'postalCode', 'fiscalProfile'],
     });
     if (!organization) throw new BadRequestError('einvoicing.mx.organization_has_no_rfc_cfdi_cannot');
-
-    const customer = await manager.findOne(Customer, {
-      where: { id: invoice.customerId, organizationId },
-    });
-    if (!customer) throw new BadRequestError('einvoicing.mx.customer_customer_has_no_rfc_which', { customer: '' });
+    // What the company declared, before its certificate is opened: a profile it has to correct is
+    // named whether or not it has uploaded one.
+    const issuerRegime = this.issuerRegimeOf(organization);
 
     const certificate = await this.certificate(organizationId, manager);
 
     const xml = this.builder.build({
       invoice,
       organization,
-      customer,
+      buyer: documentBuyerOf(invoice),
       // A note relates to the comprobante it corrects, by the UUID that comprobante was stamped
       // with. Resolved before anything is sealed: a relation to a document that was never stamped
       // is a relation the SAT rejects, and finding that out here is the correctable case.
       modifies: await modifiedDocumentOf(manager, invoice, 'MX'),
-      issuerRegime: organization.fiscalProfile?.['regimenFiscal'] ?? '',
+      issuerRegime,
       issuingPostalCode: organization.postalCode ?? '',
       certificateNumber: certificate.serialNumber ?? '',
       certificateBase64: this.signatures.certificateBase64(certificate),
@@ -82,6 +81,23 @@ export class CfdiRegimeAdapter implements FiscalRegimeAdapter {
       // The UUID is the PAC's to assign, on stamping. Nothing derived here would be it.
       documentKey: null,
     };
+  }
+
+  /**
+   * The issuer's régimen fiscal, from its fiscal profile, checked by the market's own rule: a code
+   * of `c_RegimenFiscal` in force, of the issuer's kind of person (`markets/mx/identity.ts`). It
+   * was read as stored (`fiscalProfile?.['regimenFiscal'] ?? ''`), so a regime the catalogue ended,
+   * or a natural person's regime stated by a company, went into the comprobante; only an empty one
+   * was refused, by the builder.
+   */
+  private issuerRegimeOf(organization: Pick<Organization, 'taxpayerKind' | 'fiscalProfile'>): string {
+    const answers = organization.fiscalProfile ?? {};
+    const problems = validateFiscalFields('MX', organization.taxpayerKind ?? undefined, answers);
+    const regime = answers['regimenFiscal']?.trim();
+    if (!regime || problems.some((problem) => problem.key === 'regimenFiscal')) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.mx.tax_regime');
+    }
+    return regime;
   }
 
   /**

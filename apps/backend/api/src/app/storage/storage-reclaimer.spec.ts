@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
 import { backoffMs, StorageReclaimer } from './storage-reclaimer.service';
 import { StorageService } from './storage.service';
@@ -33,7 +34,7 @@ describe('StorageReclaimer', () => {
       entities: [StoragePendingDeletion],
     });
     await dataSource.initialize();
-    reclaimer = new StorageReclaimer(storage as unknown as StorageService, dataSource);
+    reclaimer = new StorageReclaimer(storage as unknown as StorageService, new TenantUnitOfWork(dataSource));
   });
 
   beforeEach(async () => {

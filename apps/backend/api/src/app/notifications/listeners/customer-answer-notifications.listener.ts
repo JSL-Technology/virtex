@@ -1,12 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
 import { matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../contracts/business-events/customer-answer.events';
 import { NotificationsService } from '../notifications.service';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { membersWithPermission } from '../recipients';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A customer refused a document the company issued to it (QA-16): the refusal was kept and nobody
@@ -21,13 +20,13 @@ export class CustomerAnswerNotificationsListener {
 
   constructor(
     private readonly notifications: NotificationsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(CUSTOMER_REFUSED_DOCUMENT, { async: true })
   async onRefused(event: CustomerRefusedDocumentEvent): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, () => this.announce(event));
+      await this.db.run(event.organizationId, () => this.announce(event));
     } catch (error) {
       this.logger.warn(
         { event: 'customer_refusal_notice_failed', organizationId: event.organizationId, invoiceId: event.invoiceId },
@@ -37,7 +36,7 @@ export class CustomerAnswerNotificationsListener {
   }
 
   private async announce(event: CustomerRefusedDocumentEvent): Promise<void> {
-    const recipients = await membersWithPermission(this.dataSource, event.organizationId, PERMISSIONS.INVOICES_CREATE);
+    const recipients = await membersWithPermission(this.db, event.organizationId, PERMISSIONS.INVOICES_CREATE);
     for (const recipient of recipients) {
       await this.notifications.createLocalizedNotification(recipient.id, matchLanguage(recipient.language) ?? 'es', {
         titleKey: 'notifications.customer_refused_document.title',

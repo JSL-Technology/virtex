@@ -11,11 +11,11 @@ import { TaxJurisdictionsController } from './controllers/tax-jurisdictions.cont
 import { TaxJurisdictionsService } from './services/tax-jurisdictions.service';
 import { WithholdingRegimesService } from './services/withholding-regimes.service';
 import { WithholdingRegimesController } from './controllers/withholding-regimes.controller';
-import { EinvoicingModule } from '../einvoicing/einvoicing.module';
 // The leaf provides LocalizationService, the tax-id registry drivers and their registry,
-// TaxDeterminationService, and the LocalizationProvisioningPort binding. Re-exporting it here
+// TaxDeterminationService and the country-taxes provisioning step. Re-exporting it here
 // means all consumers of LocalizationModule continue to see those same exports.
 import { LocalizationProvisioningModule } from './localization-provisioning.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
@@ -25,7 +25,7 @@ import { LocalizationProvisioningModule } from './localization-provisioning.modu
     // entities for its own use but does not re-export TypeOrmModule, so those repository providers
     // were invisible here and Nest could not resolve either service (`can't resolve ...
     // TaxJurisdictionRepository ... in the LocalizationModule context`).
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       ReportDefinition,
       TaxJurisdiction,
       StatutoryTaxRate,
@@ -34,7 +34,6 @@ import { LocalizationProvisioningModule } from './localization-provisioning.modu
     ]),
     // The leaf provides all strategies, LocalizationService, TaxDeterminationService.
     LocalizationProvisioningModule,
-    EinvoicingModule,
   ],
   providers: [
     TaxJurisdictionsService,
@@ -45,8 +44,8 @@ import { LocalizationProvisioningModule } from './localization-provisioning.modu
     TaxJurisdictionsController,
     WithholdingRegimesController,
   ],
-  // LocalizationProvisioningModule re-exports LocalizationService, TaxDeterminationService,
-  // and LocalizationProvisioningPort — all available to consumers of LocalizationModule.
+  // LocalizationProvisioningModule re-exports LocalizationService and TaxDeterminationService —
+  // available to consumers of LocalizationModule.
   exports: [LocalizationProvisioningModule],
 })
 export class LocalizationModule {}

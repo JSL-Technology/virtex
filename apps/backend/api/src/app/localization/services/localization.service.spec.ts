@@ -50,13 +50,10 @@ describe('LocalizationService — public country configuration', () => {
     return new LocalizationService(
       fiscalRegionRepository as never,
       documentTypeRepository as never,
-      {} as never, // ChartOfAccountsService — not reached by these tests
-      {} as never, // TaxesService
       // The market's registry driver, reached through the registry the module assembles.
       new TaxIdRegistryRegistry([
         { countryCode: 'DO', ...((overrides.doStrategy as object) ?? { getTaxIdDetails: jest.fn() }) } as never,
       ]) as never,
-      {} as never, // TenantBookkeepingProvisioner — only reached when a tenant is provisioned
       // The real catalogue, not a stub: the public country config is asserted on for its
       // TRANSLATED labels, so a stub returning the key would make the test pass on a lie.
       new I18nService(),
@@ -65,9 +62,9 @@ describe('LocalizationService — public country configuration', () => {
   }
 
   describe('getPublicCountryConfig', () => {
-    it('returns the fiscal region id the registration payload must reference', async () => {
+    it('describes the market by its country alone: the payload names no region of its own', async () => {
       const config = await makeService().getPublicCountryConfig('DO');
-      expect(config.fiscalRegionId).toBe(REGION_ID);
+      expect(config).not.toHaveProperty('fiscalRegionId');
       expect(config.countryCode).toBe('DO');
       //  `RNC`, no `RNC / Cédula`.
       //
@@ -102,7 +99,7 @@ describe('LocalizationService — public country configuration', () => {
 
     it('carries the coded divisions the country publishes', async () => {
       const config = await makeService().getPublicCountryConfig('DO');
-      expect(config.address.divisionLabel).toBe('Provincia');
+      expect(config.address.division).toEqual({ label: 'Provincia', labelKey: 'fiscal.labels.province', requiredOfCompany: true });
       expect(config.address.divisions).toEqual(
         expect.arrayContaining([{ code: '01', name: 'Distrito Nacional' }]),
       );

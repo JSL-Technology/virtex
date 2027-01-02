@@ -42,7 +42,7 @@ describe('DocumentWorkflowActions', () => {
     expect(source.approve).toHaveBeenCalledWith(
       'po-1',
       { userId: 'ana', organizationId: 'org', permissions: ['procurement:approve'], roleIds: ['r1'] },
-      'Dentro de presupuesto',
+      { comment: 'Dentro de presupuesto' },
     );
     expect(result.outcome).toBe('ok');
     expect(result.summaryKey).toBe('workflow_engine.document_result.approved');
@@ -52,7 +52,7 @@ describe('DocumentWorkflowActions', () => {
   it('rejects with a reason even when the comment is empty', async () => {
     await action.run(ctx({ params: { decision: 'reject', reason: '' } }));
 
-    expect(source.reject).toHaveBeenCalledWith('po-1', expect.objectContaining({ userId: 'ana' }), 'workflow');
+    expect(source.reject).toHaveBeenCalledWith('po-1', expect.objectContaining({ userId: 'ana' }), { reason: 'workflow' });
   });
 
   it('answers «error» with the refusal when the document service says no', async () => {

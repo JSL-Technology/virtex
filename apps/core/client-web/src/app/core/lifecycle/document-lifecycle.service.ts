@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { DocumentLifecycle } from '@virtex/shared/types';
+import { DocumentLifecycle, canTransition } from '@virtex/shared/types';
 
 import { environment } from '../../../environments/environment';
 /**
@@ -34,6 +34,17 @@ export class DocumentLifecycleService {
    */
   get(documentType: string): DocumentLifecycle | null {
     return this.byType().get(documentType) ?? null;
+  }
+
+  /**
+   * Whether a document of `documentType` in `from` may move to `to`, by the declared lifecycle —
+   * for menus and other places read at a moment rather than bound reactively (forms use
+   * `lifecycleCan`). False while the lifecycles are not loaded: an action is never offered on a
+   * guess.
+   */
+  allows(documentType: string, from: string, to: string): boolean {
+    const lifecycle = this.get(documentType);
+    return lifecycle !== null && canTransition(lifecycle, from, to);
   }
 
   /** Se asegura de haberlos leído. Llamarlo dos veces no dispara dos peticiones. */

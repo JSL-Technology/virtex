@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -10,6 +11,7 @@ export type AiCashflowItemKind = 'RECEIVABLE' | 'PAYABLE';
  * is collected (or paid) within 7 days, within 30, within the horizon, and the median date.
  * "Doubtful": later already than anything this customer or company has ever paid.
  */
+@NotAudited('an AI forecast: derived data, changes nothing in the books')
 @Entity({ name: 'ai_cashflow_items' })
 @Index('IDX_ai_cashflow_items_org_run_kind', ['organizationId', 'runId', 'kind'])
 export class AiCashflowItem {

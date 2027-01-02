@@ -373,5 +373,55 @@
     "es": "«{{field}}» no es un número; escríbelo como {{example}} (línea {{line}})",
     "en": "“{{field}}” is not a number; write it as {{example}} (line {{line}})",
     "pt": "“{{field}}” não é um número; escreva como {{example}} (linha {{line}})"
+  },
+  "shell.problem_rate_range": {
+    "es": "«{{field}}» debe estar entre {{min}} % y {{max}} %",
+    "en": "“{{field}}” must be between {{min}}% and {{max}}%",
+    "pt": "“{{field}}” deve estar entre {{min}} % e {{max}} %"
+  },
+  "shell.problem_rate_range_line": {
+    "es": "«{{field}}» debe estar entre {{min}} % y {{max}} % (línea {{line}})",
+    "en": "“{{field}}” must be between {{min}}% and {{max}}% (line {{line}})",
+    "pt": "“{{field}}” deve estar entre {{min}} % e {{max}} % (linha {{line}})"
+  },
+  "shell.field.discount_rate": {
+    "es": "Descuento (%)",
+    "en": "Discount (%)",
+    "pt": "Desconto (%)"
+  },
+  "shell.field.tax_rate": {
+    "es": "Tasa de impuesto (%)",
+    "en": "Tax rate (%)",
+    "pt": "Taxa de imposto (%)"
+  },
+  "shell.field.tax_treatment": {
+    "es": "Tratamiento fiscal",
+    "en": "Tax treatment",
+    "pt": "Tratamento fiscal"
+  },
+  "shell.field.service_charge_rate": {
+    "es": "Cargo por servicio (%)",
+    "en": "Service charge (%)",
+    "pt": "Taxa de serviço (%)"
+  },
+  "shell.problem_required_cell": {
+    "es": "Obligatorio",
+    "en": "Required",
+    "pt": "Obrigatório"
+  },
+  "shell.problem_min_cell": {
+    "es": "Mínimo {{min}}",
+    "en": "At least {{min}}",
+    "pt": "Mínimo {{min}}"
+  },
+  "shell.problem_max_cell": {
+    "es": "Máximo {{max}}",
+    "en": "At most {{max}}",
+    "pt": "Máximo {{max}}"
+  },
+  "shell.problem_rate_range_cell": {
+    "es": "Entre {{min}} % y {{max}} %",
+    "en": "Between {{min}}% and {{max}}%",
+    "pt": "Entre {{min}} % e {{max}} %"
   }
 }

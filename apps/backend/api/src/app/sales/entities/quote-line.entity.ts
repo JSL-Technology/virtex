@@ -1,8 +1,10 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import type { Quote } from './quote.entity';
 import { Product } from '../../inventory/entities/product.entity';
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity({ name: 'quote_lines' })
 export class QuoteLine {
   @PrimaryGeneratedColumn('uuid')

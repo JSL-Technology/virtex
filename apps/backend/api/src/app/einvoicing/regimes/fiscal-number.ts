@@ -8,7 +8,7 @@ import { BadRequestError } from '../../i18n/localized.exception';
  *
  * Every one of these documents carries two numbers, and they are not the same:
  *
- * - **`invoiceNumber`** — the tenant's own document sequence (`FAC-1`), from `document_sequences`.
+ * - **`invoiceNumber`** — the tenant's own document sequence (`FAC-1`), from `number_series`.
  *   It identifies the sale inside this product and has no fiscal force anywhere.
  * - **`fiscalNumber`** — the number drawn from the range the authority granted (`F001-00000123`,
  *   `SETP990000001`, a bare folio). It is the document's fiscal identity.

@@ -7,7 +7,8 @@ export const einvoicing: MarketEInvoicing = {
   required: true,
   regime: 'NF-e',
   channel: 'ENDPOINT',
-  settingsFields: ['stateCode', 'municipalityCode', 'numericCode'],
+  // The `cNF` of each NF-e is drawn for it (rule B03-10), not a setting (F-53a).
+  settingsFields: ['stateCode', 'municipalityCode'],
   rangeSecret: null,
   signing: { regime: 'NFE', representativeAllowed: false },
   coverage: needsCredentials(

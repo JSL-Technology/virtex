@@ -3,7 +3,7 @@ import { CfdiBuilder, CfdiBuildInput } from './cfdi.builder';
 import { XmlSignatureService } from '../xml-signature.service';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * CFDI 4.0 — the comprobante, and the seal the SAT verifies.
@@ -21,18 +21,31 @@ describe('CFDI 4.0', () => {
 
   const organization = {
     id: 'org-1',
+    country: 'MX',
     legalName: 'DEMOSTRACIONES DEL NORTE SA DE CV',
     taxId: 'AAA010101AAA',
     postalCode: '64000',
     fiscalProfile: { regimenFiscal: '601' },
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'COMPRADORA DEL BAJIO SA DE CV',
-    taxId: 'BBB020202BB1',
+  // The buyer as the invoice froze it (L-8b2): DomicilioFiscalReceptor is the postal code the
+  // document recorded, not the customer record's on the day it is built again.
+  const buyer: DocumentBuyer = {
+    name: 'COMPRADORA DEL BAJIO SA DE CV',
+    identity: { taxId: 'BBB020202BB1', document: { code: 'RFC', country: 'MX' } },
+    kind: 'company',
+    address: null,
+    number: null,
+    complement: null,
+    district: null,
+    localityCode: null,
+    city: null,
+    stateOrProvince: null,
     postalCode: '37000',
-  } as unknown as Customer;
+    country: 'MX',
+    // Its régimen fiscal and the use it asked for, as the customer answered its market (L-8b3f).
+    fiscalProfile: { regimenFiscal: '601', usoCfdi: 'G01' },
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -86,7 +99,7 @@ describe('CFDI 4.0', () => {
   const input = (overrides: Partial<CfdiBuildInput> = {}): CfdiBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     issuerRegime: '601',
     issuingPostalCode: '64000',
     certificateNumber: '30001000000400002435',
@@ -117,6 +130,57 @@ describe('CFDI 4.0', () => {
       expect(xml).toContain('RegimenFiscal="601"');
       expect(xml).toContain('Rfc="BBB020202BB1"');
       expect(xml).toContain('DomicilioFiscalReceptor="37000"');
+    });
+
+    describe('the receiver’s regime and use (L-8b3f)', () => {
+      const receptorOf = (xml: string) => xml.slice(xml.indexOf('<cfdi:Receptor'), xml.indexOf('/>', xml.indexOf('<cfdi:Receptor')));
+
+      it('states the regime and the use the receiver declared, where `616` and `G03` went for every one', () => {
+        const receptor = receptorOf(builder.build(input()));
+        expect(receptor).toContain('RegimenFiscalReceptor="601"');
+        expect(receptor).toContain('UsoCFDI="G01"');
+      });
+
+      it('states a natural person’s personal deduction, under a regime the catalogue admits it for', () => {
+        const receptor = receptorOf(
+          builder.build(
+            input({
+              buyer: {
+                ...buyer,
+                name: 'ANA PÉREZ LÓPEZ',
+                identity: { taxId: 'PELA800101AB1', document: { code: 'RFC', country: 'MX' } },
+                kind: 'individual',
+                fiscalProfile: { regimenFiscal: '605', usoCfdi: 'D01' },
+              },
+            }),
+          ),
+        );
+        expect(receptor).toContain('RegimenFiscalReceptor="605"');
+        expect(receptor).toContain('UsoCFDI="D01"');
+      });
+
+      const person = { name: 'ANA PÉREZ LÓPEZ', identity: { taxId: 'PELA800101AB1', document: { code: 'RFC', country: 'MX' } }, kind: 'individual' as const };
+      it.each([
+        ['has not answered', {}, {}, 'invoices.buyer_fiscal_field_missing', 'Régimen fiscal'],
+        ['states no use', {}, { regimenFiscal: '601' }, 'invoices.buyer_fiscal_field_missing', 'Uso del CFDI'],
+        // CFDI40158: the regime of a natural person, stated by a company.
+        ['states a regime of another kind of person', {}, { regimenFiscal: '605', usoCfdi: 'G03' }, 'invoices.buyer_fiscal_field_invalid', 'Régimen fiscal'],
+        // CFDI40161: a personal deduction is a natural person's.
+        ['states a use of another kind of person', {}, { regimenFiscal: '601', usoCfdi: 'D01' }, 'invoices.buyer_fiscal_field_invalid', 'Uso del CFDI'],
+        // CFDI40161: the pair every receiver was given, which the catalogue refuses even to the
+        // natural person without obligations it fits.
+        ['states a use its regime does not admit', person, { regimenFiscal: '616', usoCfdi: 'G03' }, 'invoices.buyer_fiscal_field_invalid', 'Uso del CFDI'],
+        // No longer in force since 1 January 2027.
+        ['states a regime the catalogue ended', {}, { regimenFiscal: '623', usoCfdi: 'G03' }, 'invoices.buyer_fiscal_field_invalid', 'Régimen fiscal'],
+      ])('refuses a receiver that %s, naming the field, and writes no default in its place', (_case, who, fiscalProfile, messageKey, field) => {
+        expect(() => builder.build(input({ buyer: { ...buyer, ...who, fiscalProfile } }))).toThrow(expect.objectContaining({ messageKey, params: { field, authority: 'SAT' } }));
+      });
+
+      it('states the one use the catalogue admits of a natural person without obligations beside `S01`', () => {
+        const receptor = receptorOf(builder.build(input({ buyer: { ...buyer, ...person, fiscalProfile: { regimenFiscal: '616', usoCfdi: 'G02' } } })));
+        expect(receptor).toContain('RegimenFiscalReceptor="616"');
+        expect(receptor).toContain('UsoCFDI="G02"');
+      });
     });
 
     it('states the tax per concepto and again in the document summary', () => {
@@ -168,12 +232,18 @@ describe('CFDI 4.0', () => {
       );
     });
 
+    it('refuses a buyer named by a document other than a Mexican RFC, instead of writing it as one', () => {
+      // Any number went into Receptor/@Rfc, a foreigner's tax id included (L-8b2).
+      expect(() =>
+        builder.build(input({ buyer: { ...buyer, identity: { taxId: '9001234567', document: { code: 'NIT', country: 'CO' } } } })),
+      ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+    });
+
     it.each([
       ['el emisor sin RFC', { organization: { ...organization, taxId: null } as unknown as Organization }, 'einvoicing.mx.organization_has_no_rfc_cfdi_cannot'],
-      ['el receptor sin RFC', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.mx.customer_customer_has_no_rfc_which'],
-      ['sin régimen fiscal', { issuerRegime: '' }, 'einvoicing.mx.issuer_tax_regime_missing_set_under'],
+      ['el receptor sin RFC', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.mx.customer_customer_has_no_rfc_which'],
       ['sin lugar de expedición', { issuingPostalCode: '' }, 'einvoicing.mx.postal_code_place_issue_missing'],
-      ['el receptor sin código postal', { customer: { ...customer, postalCode: null } as unknown as Customer }, 'einvoicing.mx.customer_customer_has_no_postal_code'],
+      ['el receptor sin código postal', { buyer: { ...buyer, postalCode: null } }, 'einvoicing.mx.customer_customer_has_no_postal_code'],
     ])('refuses to build with %s', (_name, overrides, messageKey) => {
       expect(() => builder.build(input(overrides as Partial<CfdiBuildInput>))).toThrow(
         expect.objectContaining({ messageKey }),

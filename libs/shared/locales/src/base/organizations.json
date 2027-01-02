@@ -79,20 +79,15 @@
     "en": "The default warehouse must belong to this branch.",
     "pt": "O armazém predefinido precisa pertencer a esta filial."
   },
-  "organizations.country_cannot_change_after_provisioning": {
-    "es": "El país de una empresa ya aprovisionada no se puede cambiar aquí: su región fiscal, su plan de cuentas y sus secuencias de comprobantes se crearon para {{current}}. Contacta a soporte si necesitas migrar la jurisdicción.",
-    "en": "The country of an already-provisioned company cannot be changed here: its fiscal region, chart of accounts and document sequences were created for {{current}}. Contact support to migrate the jurisdiction.",
-    "pt": "O país de uma empresa já provisionada não pode ser alterado aqui: a sua região fiscal, o seu plano de contas e as suas sequências de comprovantes foram criados para {{current}}. Contacta o suporte para migrar a jurisdição."
-  },
   "organizations.country_country_not_available_yet": {
     "es": "El país \"{{country}}\" todavía no está disponible.",
     "en": "The country \"{{country}}\" is not available yet.",
     "pt": "O país \"{{country}}\" ainda não está disponível."
   },
-  "organizations.country_not_set": {
-    "es": "Esta empresa no tiene país configurado, y sin él no se puede validar un documento ni calcular una nómina. Fíjalo en Configuración › Perfil de la empresa.",
-    "en": "This company has no country set, and without one a document cannot be validated nor a payroll computed. Set it under Settings › Company profile.",
-    "pt": "Esta empresa não tem país configurado e, sem ele, não é possível validar um documento nem calcular uma folha de pagamento. Defina-o em Configurações › Perfil da empresa."
+  "organizations.time_zone_unknown": {
+    "es": "«{{timeZone}}» no es una zona horaria reconocida. Elige una de la lista (por ejemplo, America/Santo_Domingo).",
+    "en": "“{{timeZone}}” is not a recognized time zone. Choose one from the list (for example, America/Santo_Domingo).",
+    "pt": "“{{timeZone}}” não é um fuso horário reconhecido. Escolha um da lista (por exemplo, America/Sao_Paulo)."
   },
   "organizations.label_not_valid_name": {
     "es": "El {{label}} no es válido para {{name}}.",
@@ -103,6 +98,11 @@
     "es": "El {{label}} es obligatorio para {{name}}.",
     "en": "The {{label}} is required for {{name}}.",
     "pt": "O {{label}} é obrigatório para {{name}}."
+  },
+  "organizations.taxpayer_kind_required": {
+    "es": "Indica si la empresa es una persona jurídica o una persona física: el {{label}} se comprueba según cuál sea.",
+    "en": "State whether the company is a juridical or a natural person: the {{label}} is checked according to which it is.",
+    "pt": "Informe se a empresa é pessoa jurídica ou física: o {{label}} é verificado conforme o caso."
   },
   "organizations.mail_settings.no_email": {
     "es": "Tu usuario no tiene correo electrónico al que enviar la prueba.",
@@ -153,11 +153,6 @@
     "es": "Ese valor no es una de las opciones admitidas ({{options}}).",
     "en": "That value is not one of the accepted options ({{options}}).",
     "pt": "Esse valor não é uma das opções aceitas ({{options}})."
-  },
-  "organizations.settings.not_found": {
-    "es": "La organización todavía no tiene su configuración contable.",
-    "en": "The organization has no accounting configuration yet.",
-    "pt": "A organização ainda não tem sua configuração contábil."
   },
   "organizations.settings.number_between": {
     "es": "Debe ser un número entre {{min}} y {{max}}.",

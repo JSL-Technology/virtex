@@ -1,5 +1,5 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
+import { EntityManager, IsNull, MoreThan } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
@@ -13,6 +13,7 @@ import { namesOf } from '../people';
 import { ApiKey } from './api-key.entity';
 import { mintApiKey, readApiKey } from './api-key-token';
 import { CreateApiKeyDto } from './api-keys.dto';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Enough for one key per integration and its replacement; past that, keys are being shared around. */
 export const MAX_ACTIVE_API_KEYS = 25;
@@ -53,7 +54,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
   private readonly logger = new Logger(ApiKeysService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly identity: PrincipalResolverPort,
     private readonly audit: ChangeAuditPort,
   ) {
@@ -61,13 +62,13 @@ export class ApiKeysService extends ApiKeyAuthenticator {
   }
 
   async list(organizationId: string): Promise<ApiKeyView[]> {
-    const keys = await this.dataSource.manager.find(ApiKey, { where: { organizationId }, order: { createdAt: 'DESC' } });
-    return this.viewsOf(this.dataSource.manager, keys);
+    const keys = await this.db.manager.find(ApiKey, { where: { organizationId }, order: { createdAt: 'DESC' } });
+    return this.viewsOf(this.db.manager, keys);
   }
 
   async create(dto: CreateApiKeyDto, actor: AuthenticatedUser, ipAddress?: string): Promise<IssuedApiKey> {
     assertMayGrant(actor, dto.scopes);
-    return this.dataSource.transaction((manager) =>
+    return this.db.transaction((manager) =>
       this.issue(manager, actor, ipAddress, {
         name: dto.name,
         scopes: dto.scopes,
@@ -83,7 +84,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
    * must hold what it grants. It lives as long as the one it replaces was meant to.
    */
   async rotate(id: string, overlapHours: number, actor: AuthenticatedUser, ipAddress?: string): Promise<IssuedApiKey> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const current = await this.lockActive(manager, id, actor.organizationId);
       assertMayGrant(actor, current.scopes);
       const now = Date.now();
@@ -107,7 +108,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
   }
 
   async revoke(id: string, actor: AuthenticatedUser, ipAddress?: string): Promise<ApiKeyView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const key = await this.lockActive(manager, id, actor.organizationId);
       const before = summaryOf(key);
       key.revokedAt = new Date();
@@ -129,8 +130,8 @@ export class ApiKeysService extends ApiKeyAuthenticator {
     const presented = readApiKey(token);
     if (!presented) return null;
     const { organizationId, hash } = presented;
-    return runAsTenantJob(this.dataSource, organizationId, async () => {
-      const key = await this.dataSource.manager.findOne(ApiKey, { where: { organizationId, keyHash: hash } });
+    return this.db.run(organizationId, async () => {
+      const key = await this.db.manager.findOne(ApiKey, { where: { organizationId, keyHash: hash } });
       if (!key || statusOf(key) !== 'ACTIVE') return null;
 
       const owner = await this.ownerOf(key);
@@ -158,7 +159,7 @@ export class ApiKeysService extends ApiKeyAuthenticator {
 
   private async recordUse(key: ApiKey, ipAddress: string | null): Promise<void> {
     if (key.lastUsedAt && Date.now() - key.lastUsedAt.getTime() < USE_RECORDED_EVERY_MS) return;
-    await this.dataSource.manager.update(ApiKey, { id: key.id, organizationId: key.organizationId }, { lastUsedAt: new Date(), lastUsedIp: ipAddress });
+    await this.db.manager.update(ApiKey, { id: key.id, organizationId: key.organizationId }, { lastUsedAt: new Date(), lastUsedIp: ipAddress });
   }
 
   private async issue(

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, ILike, IsNull, Not, Repository } from 'typeorm';
+import { ILike, IsNull, Not, Repository } from 'typeorm';
 import {
   DocumentNode,
   DocumentNodeKind,
@@ -18,6 +17,7 @@ import { StorageReclaimer } from '../storage/storage-reclaimer.service';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { Page, resolvePaging, toPage } from '../common/pagination';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How deep a folder tree may go. A path nobody can read is a path nobody can navigate. */
 const MAX_DEPTH = 20;
@@ -48,11 +48,11 @@ export class DocumentsService {
   private readonly logger = new Logger(DocumentsService.name);
 
   constructor(
-    @InjectRepository(DocumentNode)
+    @InjectTenantRepository(DocumentNode)
     private readonly nodes: Repository<DocumentNode>,
     private readonly storage: StorageService,
     private readonly reclaimer: StorageReclaimer,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -345,7 +345,7 @@ export class DocumentsService {
       return node.storageKey ? [node.storageKey] : [];
     }
 
-    const rows: { storage_key: string }[] = await this.dataSource.query(
+    const rows: { storage_key: string }[] = await this.db.query(
       `WITH RECURSIVE subtree AS (
          SELECT "id", "storage_key"
            FROM "document_nodes"

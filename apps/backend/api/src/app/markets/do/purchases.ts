@@ -2,7 +2,7 @@
 import type { FiscalFieldSpec, MarketPurchases, MarketReceivedDocument, ReceivedDocumentCheck } from '../contracts';
 import { receivedDocumentResult } from '../kit/purchases';
 import { DOCUMENT_TYPES } from './documents';
-import { isPersonalDominicanTaxId } from './identity';
+import { dominicanIdentifierOf, isPersonalDominicanIdentifier } from './identity';
 import { readReceivedEcf } from './purchases/received-ecf';
 import { RENT_REGIMES, TECHNICAL_REGIMES } from './taxes';
 
@@ -282,7 +282,9 @@ const SELF_ISSUED_DOCUMENTS: MarketPurchases['selfIssuedDocuments'] = [
     code: 'E41',
     labelKey: 'fiscal.do.E41',
     counterparty: 'UNREGISTERED',
-    acceptsCounterpartyTaxId: isPersonalDominicanTaxId,
+    // A cédula, or the RNC of a foreign person, as the supplier's record states the document.
+    acceptsCounterpartyDocument: (document) =>
+      isPersonalDominicanIdentifier(dominicanIdentifierOf(document.taxId, document.type, document.country)),
     carriesConsumptionTax: true,
   },
   { code: 'E43', labelKey: 'fiscal.do.E43', counterparty: 'NONE', carriesConsumptionTax: false },

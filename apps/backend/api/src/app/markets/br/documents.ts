@@ -46,6 +46,6 @@ export const documents: MarketDocuments = {
   // A Brazilian debit note is an NF-e complementar (`finNFe` 2) referring to the NF-e whose value
   // it completes. The regime writes both it and the devolução now.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: {} },
   numbering: NUMBERING,
 };

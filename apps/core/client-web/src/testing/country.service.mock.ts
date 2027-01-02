@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { CountryConfig, SupportedCountry } from '../app/core/services/country.service';
+import { DO_ADDRESS_MODEL, US_ADDRESS_MODEL } from '../app/core/api/address-model.service.testing';
 
 /**
  * One test double for `CountryService`, shared by every spec that needs one.
@@ -23,16 +24,7 @@ export const DOMINICAN_CONFIG: CountryConfig = {
   taxIdPattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{11}$',
   taxIdHasCheckDigit: true,
   individualDocument: { code: 'CEDULA', label: 'Cédula', pattern: '^\\d{11}$' },
-  address: {
-    divisionLabel: 'Provincia',
-    divisions: [
-      { code: '01', name: 'Distrito Nacional' },
-      { code: '32', name: 'Santo Domingo' },
-    ],
-    postalCodeLabel: 'Código postal',
-    postalCodePattern: '^\\d{5}$',
-    postalCodeRequired: false,
-  },
+  address: DO_ADDRESS_MODEL,
   electronicInvoicing: { required: true, regime: 'DGII e-CF' },
   marketStatus: 'available',
   taxpayerKindRequired: true,
@@ -40,7 +32,6 @@ export const DOMINICAN_CONFIG: CountryConfig = {
   dateFormat: 'dd/MM/yyyy',
   thousandSeparator: ',',
   decimalSeparator: '.',
-  fiscalRegionId: '11111111-1111-4111-8111-111111111111',
 };
 
 export const US_CONFIG: CountryConfig = {
@@ -55,13 +46,7 @@ export const US_CONFIG: CountryConfig = {
   taxIdPattern: '^\\d{2}-?\\d{7}$',
   taxIdHasCheckDigit: false,
   individualDocument: { code: 'SSN', label: 'SSN / ITIN', pattern: '^\\d{3}-?\\d{2}-?\\d{4}$' },
-  address: {
-    divisionLabel: 'State',
-    divisions: [{ code: 'TX', name: 'Texas' }],
-    postalCodeLabel: 'ZIP code',
-    postalCodePattern: '^\\d{5}(-\\d{4})?$',
-    postalCodeRequired: true,
-  },
+  address: US_ADDRESS_MODEL,
   electronicInvoicing: { required: false, regime: null },
   marketStatus: 'available',
   taxpayerKindRequired: true,
@@ -69,7 +54,6 @@ export const US_CONFIG: CountryConfig = {
   dateFormat: 'MM/dd/yyyy',
   thousandSeparator: ',',
   decimalSeparator: '.',
-  fiscalRegionId: '22222222-2222-4222-8222-222222222222',
 };
 
 export const SUPPORTED_COUNTRIES: SupportedCountry[] = [

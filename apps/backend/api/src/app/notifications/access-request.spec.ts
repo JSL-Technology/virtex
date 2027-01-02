@@ -6,21 +6,27 @@ import { NotificationsService } from './notifications.service';
  */
 describe('access requests', () => {
   const saved: Array<{ userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }> = [];
+  type Row = { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> };
+  // The notice is inserted without being read back (AUDIT-008): what reaches `values` is what is written.
   const repo = {
     create: (row: never) => row,
-    save: jest.fn(async (row: { userId: string; titleKey: string; bodyKey: string; params: Record<string, unknown> }) => {
-      saved.push(row);
-      return row;
+    createQueryBuilder: () => ({
+      insert: () => ({
+        into: () => ({
+          values: (row: Row) => ({ updateEntity: () => ({ execute: async () => void saved.push(row) }) }),
+        }),
+      }),
     }),
   };
   const query = jest.fn();
+  // The administrators' lookup goes to `query`; the push lookup (`push_endpoints_of`) finds no browser.
+  const db = { query: (sql: string, params: unknown[]) => (sql.includes('push_endpoints_of') ? Promise.resolve([]) : query(sql, params)) };
   const service = new NotificationsService(
     repo as never,
-    { find: jest.fn().mockResolvedValue([]) } as never,
     {} as never,
     { sendToUser: jest.fn() } as never,
     { translate: (key: string) => key } as never,
-    { query } as never,
+    db as never,
   );
   const requester = { id: 'me', organizationId: 'org', firstName: 'Ana', lastName: 'Pérez', email: 'ana@x.test' };
 

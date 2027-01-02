@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { Employee } from '../../hcm/entities/employee.entity';
 import { ConceptCalculation, PayrollConcept } from '../entities/payroll-concept.entity';
@@ -8,6 +7,7 @@ import { CONCEPT_RATE_LIMIT } from '../dto/create-concept.dto';
 import { PayrollInput } from '../entities/payroll-input.entity';
 import { PayrollRun, PayrollRunStatus } from '../entities/payroll-run.entity';
 import { UpsertInputsDto } from '../dto/upsert-inputs.dto';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The per-run variable inputs (novedades): overtime hours, one-off bonuses, loan instalments.
@@ -21,11 +21,11 @@ import { UpsertInputsDto } from '../dto/upsert-inputs.dto';
 @Injectable()
 export class PayrollInputService {
   constructor(
-    @InjectRepository(PayrollInput) private readonly inputs: Repository<PayrollInput>,
-    @InjectRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
-    @InjectRepository(PayrollConcept) private readonly concepts: Repository<PayrollConcept>,
-    @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(PayrollInput) private readonly inputs: Repository<PayrollInput>,
+    @InjectTenantRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
+    @InjectTenantRepository(PayrollConcept) private readonly concepts: Repository<PayrollConcept>,
+    @InjectTenantRepository(Employee) private readonly employees: Repository<Employee>,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   list(runId: string, organizationId: string): Promise<PayrollInput[]> {
@@ -49,7 +49,7 @@ export class PayrollInputService {
 
     await this.validateReferences(dto, organizationId);
 
-    return this.dataSource.transaction(async (em) => {
+    return this.db.transaction(async (em) => {
       // Inputs change under the run's lock, and only while the run is still open (NOM-04).
       await em.query(`SELECT "id" FROM "payroll_runs" WHERE "id" = $1 AND "organization_id" = $2 FOR UPDATE`, [runId, organizationId]);
       const current = await em.findOne(PayrollRun, { where: { id: runId, organizationId }, select: ['id', 'status'] });

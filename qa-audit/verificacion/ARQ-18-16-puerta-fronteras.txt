@@ -1,0 +1,59 @@
+## node tools/verify/module-boundaries.mjs (2026-12-09)
+
+── Frontera entre módulos ──
+     430  private-import
+     232  private-import:spec
+     199  forbidden-dependency
+      97  cross-module-transaction
+      91  forbidden-dependency:spec
+      31  foreign-entity-registration
+      29  forward-ref
+      23  foreign-entity-in-controller
+      11  foreign-raw-write
+       5  module-cycle
+       3  foreign-raw-write:spec
+    1151  TOTAL   (baseline: 1151)
+
+── Metas por fase (solo producción) ──
+   ! Fin de fase 1 — Fundación de la plataforma: 9 meta(s) por cumplir (sin fecha de exigencia: solo aviso)
+       module-cycle: 5 > 0  (faltan 5)
+       forward-ref: 29 > 0  (faltan 29)
+       cross-module-transaction: 97 > 40  (faltan 57)
+       foreign-entity-registration: 31 > 0  (faltan 31)
+       forbidden-dependency: 199 > 60  (faltan 139)
+       private-import: 430 > 200  (faltan 230)
+       foreign-raw-write: 11 > 0  (faltan 11)
+       foreign-entity-in-controller: 23 > 0  (faltan 23)
+       total: 825 > 400  (faltan 425)
+   ! Fin de fase 3 — primer vertical: 19 meta(s) por cumplir (sin fecha de exigencia: solo aviso)
+       module-cycle: 5 > 0  (faltan 5)
+       forward-ref: 29 > 0  (faltan 29)
+       cross-module-transaction: 97 > 0  (faltan 97)
+       foreign-entity-registration: 31 > 0  (faltan 31)
+       forbidden-dependency: 199 > 0  (faltan 199)
+       private-import: 430 > 0  (faltan 430)
+       foreign-raw-write: 11 > 0  (faltan 11)
+       foreign-entity-in-controller: 23 > 0  (faltan 23)
+       total: 825 > 0  (faltan 825)
+       agrupación contabilidad: 112 > 0  (faltan 112)
+       agrupación compras: 90 > 0  (faltan 90)
+       agrupación reportes: 153 > 0  (faltan 153)
+       … y 7 más
+
+✓ Sin regresiones de frontera.
+
+
+## node --test tools/verify/module-boundaries.test.mjs
+ok 1 - detects each new rule, naming file and target
+ok 2 - finds an entity behind multi-line decorators (the 31 % the old scan lost)
+ok 3 - counts test scaffolding apart, as it does with .spec.ts
+ok 4 - a goal without a date warns and does not fail
+ok 5 - a goal blocks from its date on, and only from then
+ok 6 - a goal per grouping applies to every grouping through "*"
+ok 7 - refuses an owner map that names a folder that does not exist (ARQ-16)
+ok 8 - keeps the documented status table equal to the baseline (ARQ-16)
+# pass 8
+# fail 0
+
+## Contraprueba: puerta de HEAD sobre el mismo código (antes del arreglo del escaneo de entidades)
+foreign-entity-registration 17; resto idéntico (430/232/199/97/91/29/5) → los +14 son violaciones que el escaneo perdía, no código nuevo.

@@ -1,0 +1,57 @@
+ARQ-04 — numeración en la base de desarrollo (erp), antes y después de migrar
+
+== Antes: document_sequences (tipo|prefijo|próximo número)
+CUSTOMER_INVOICE|FAC-|78
+CREDIT_NOTE|NC-|1
+VENDOR_BILL|FP-|1
+JOURNAL_ENTRY|AS-|1
+QUOTE|COT-|2
+DEBIT_NOTE|ND-|1
+
+== Antes: journal_entry_sequences (ámbito|año|último número)
+GENERAL|2026|2
+VENTAS|2026|34
+reservado 03|2026|8
+
+== Migración
+Migration NumberSeries1789950000000 has been executed successfully.
+
+== Después: number_series + contadores (tipo|ámbito|formato|periodo|último)
+CREDIT_NOTE|-|NC-|{prefix}{number:8}|0|0
+CUSTOMER_INVOICE|-|FAC-|{prefix}{number:8}|0|77
+DEBIT_NOTE|-|ND-|{prefix}{number:8}|0|0
+JOURNAL_ENTRY|GENERAL|GENERAL|{prefix}-{year}-{number:6}|2026|2
+JOURNAL_ENTRY|VENTAS|VENTAS|{prefix}-{year}-{number:6}|2026|34
+PURCHASE_ORDER|-|PO|{prefix}-{year}-{number:6}|2026|8
+QUOTE|-|COT-|{prefix}{number:8}|0|1
+
+== Emisión en vivo tras migrar (API reiniciado), primera ejecución
+GET number-series → 200
+  CUSTOMER_INVOICE   -        {prefix}{number:8}         next FAC-00000078
+  QUOTE              -        {prefix}{number:8}         next COT-00000002
+  CREDIT_NOTE        -        {prefix}{number:8}         next NC-00000001
+  DEBIT_NOTE         -        {prefix}{number:8}         next ND-00000001
+  JOURNAL_ENTRY      GENERAL  {prefix}-{year}-{number:6} next GENERAL-2026-000003
+  JOURNAL_ENTRY      VENTAS   {prefix}-{year}-{number:6} next VENTAS-2026-000035
+  PURCHASE_ORDER     -        {prefix}-{year}-{number:6} next PO-2026-000009
+
+OC nueva → 201 PO-2026-000009 (esperado PO-2026-000009)
+Factura nueva → 201 FAC-00000078 (esperado FAC-00000078)
+Asiento nuevo (GENERAL) → 201 GENERAL-2026-000003 (esperado GENERAL-2026-000003)
+
+PATCH prefijo OC y formato propio → 200 próximo OC/2026/00010
+OC con la serie editada → 201 OC/2026/00010
+Restaurada → 200 próximo PO-2026-000011
+
+== Segunda ejecución (los contadores siguen; negativas con su clave localizada)
+GET number-series → 200
+
+OC nueva → 201 PO-2026-000011 (esperado PO-2026-000011)
+Factura nueva → 201 FAC-00000079 (esperado FAC-00000079)
+Asiento nuevo (GENERAL) → 201 GENERAL-2026-000004 (esperado GENERAL-2026-000004)
+
+PATCH próximo número hacia atrás → 400 {"statusCode":400,"code":"shared.document_sequence_cannot_go_back","messageKey":"shared.document_sequence_cannot_go_back","params":{"current":12},"timestamp":"2026-12-09T12:32:07.679Z","path":"/api/v1/number-series/2dd45e58-4d05-4c8e-9509-60b79a0717a6"}
+PATCH formato anual sin {year} → 400 {"statusCode":400,"code":"shared.number_series_pattern_invalid","messageKey":"shared.number_series_pattern_invalid","params":{"number":"{number}","digits":"{number:N}","year":"{year}"},"timestamp":"2026-12-09T12:32:07.693Z","path":"/api/v1/number-series/2dd45e58-4d05-4c8e-9509-60b79a0717a6"}
+PATCH prefijo OC y formato propio → 200 próximo OC/2026/00012
+OC con la serie editada → 201 OC/2026/00012
+Restaurada → 200 próximo PO-2026-000013

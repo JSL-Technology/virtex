@@ -1,11 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
+import { Injectable } from '@nestjs/common';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { Organization } from '../entities/organization.entity';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { AfterCommit } from '../../contracts/transactions/after-commit.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { actAsTenantWithin } from '../../shared/tenancy/tenant-job';
+import { NotFoundError } from '../../i18n/localized.exception';
 
 /** One tenant a person can act in, as the UI and the token both need it. */
 export interface MembershipSummary {
@@ -25,20 +26,20 @@ export interface MembershipSummary {
  * it ran, and the multi-tenancy the table exists for could not actually happen: registering an
  * owner did not create a membership, and inviting a colleague did not either.
  *
- * This service is the only place memberships are written, so "which tenants may this person act
- * in" has exactly one answer and one implementation.
+ * This service is the only place the application writes memberships, so "which tenants may this
+ * person act in" has exactly one answer and one implementation. The database writes one more: the
+ * membership of a person's home company, whenever the person is created or their home changes
+ * (`users_join_home`, `UserRowSecurity1790201900000`), so that no path can leave a person without
+ * the company they belong to.
  */
 @Injectable()
 export class MembershipService {
-  private readonly logger = new Logger(MembershipService.name);
-
   constructor(
-    @InjectRepository(UserOrganization)
+    @InjectTenantRepository(UserOrganization)
     private readonly membershipRepository: Repository<UserOrganization>,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly organizationRepository: Repository<Organization>,
     private readonly userCacheService: UserCacheService,
-    private readonly dataSource: DataSource,
     private readonly afterCommit: AfterCommit,
   ) {}
 
@@ -76,20 +77,32 @@ export class MembershipService {
   }
 
   /**
-   * Remove a membership, and make the removal take effect immediately.
+   * Remove a person from ONE company, and say whether they still belong to another.
    *
-   * Deleting the row is not sufficient on its own. `resolveOrganizationContext` validates the
-   * tenant against `user.organizations` from the CACHED projection, which lives for fifteen
-   * minutes, so a revoked membership kept working until that entry expired. Today the only
-   * caller — `UsersService.remove` — also clears the cache and ends the user's sessions, so the
-   * window was closed by luck rather than by design; a second caller would have reopened it.
+   * The caller decides from the answer whether the identity itself goes (`gone`) or stays
+   * (`stays`). That used to be a count of the person's memberships, which under the row-level
+   * policies (AUDIT-008) sees only the removing company's: it would count zero and delete someone
+   * who still works elsewhere. `membership_leave` answers inside the database, for the company
+   * acting only, and moves the person's home company off the one they left — without telling the
+   * caller which companies remain (`MembershipRowSecurity1790200600000`).
    *
-   * The caller still decides policy. This makes the removal true.
+   * Runs in the caller's transaction, as `organizationId`. The cached principal is dropped once it
+   * commits, so the removal applies to the very next request rather than at cache expiry.
    */
-  async revoke(userId: string, organizationId: string, manager?: EntityManager): Promise<void> {
-    const repo = manager ? manager.getRepository(UserOrganization) : this.membershipRepository;
-    await repo.delete({ userId, organizationId });
-    await this.userCacheService.clearUserSession(userId);
+  async leave(userId: string, organizationId: string, manager: EntityManager): Promise<'stays' | 'gone'> {
+    const [{ outcome }]: Array<{ outcome: 'stays' | 'gone' | 'not_member' }> = await actAsTenantWithin(
+      manager,
+      organizationId,
+      () => manager.query(`SELECT public.membership_leave($1) AS outcome`, [userId]),
+    );
+    if (outcome === 'not_member') {
+      // Removed concurrently, between finding the member and removing them.
+      throw new NotFoundError('users.user_id_not_found_in_your_organization', { id: userId });
+    }
+    await this.afterCommit.runAfterCommit(manager, `membership-left:${userId}:${organizationId}`, () =>
+      this.userCacheService.clearUserSession(userId),
+    );
+    return outcome;
   }
 
   /**
@@ -140,10 +153,11 @@ export class MembershipService {
   /**
    * Every tenant a person may act in, with the one they are currently in marked.
    *
-   * The active organization is always included even when no membership row exists for it, and the
-   * row is written when that happens. Without that, deploying this change would lock every user
-   * created before memberships were written out of their own tenant. The backfill migration closes
-   * the gap wholesale; this keeps the window safe and self-heals anything it missed.
+   * Only what the memberships say. The home company is one of them by construction: the database
+   * writes the membership of a person's home when the person is created or their home changes
+   * (`users_join_home`, `UserRowSecurity1790201900000`), whichever path or version writes the row.
+   * This used to write a missing one here, during the sign-in — a write on the authentication path
+   * that called itself a «remiendo», and the only place enterprise SSO's people ever got theirs.
    */
   async listFor(userId: string, activeOrganizationId?: string | null): Promise<MembershipSummary[]> {
     const rows = await this.organizationRepository
@@ -156,33 +170,6 @@ export class MembershipService {
       .select(['o.id AS id', 'o.legal_name AS "legalName"', 'o.slug AS slug'])
       .orderBy('o.legal_name', 'ASC')
       .getRawMany<{ id: string; legalName: string; slug: string }>();
-
-    if (
-      activeOrganizationId &&
-      !rows.some((row) => row.id === activeOrganizationId) &&
-      // Self-heal only a MISSING row. A row that exists but is suspended is a decision, and
-      // re-adding it here would silently undo it.
-      !(await this.hasMembershipRow(userId, activeOrganizationId))
-    ) {
-      const active = await this.organizationRepository.findOneBy({ id: activeOrganizationId });
-      if (active) {
-        this.logger.warn(
-          { event: 'membership_row_missing', userId, organizationId: activeOrganizationId },
-          'Active organization has no user_organizations row; including it and self-healing.',
-        );
-        // Con el contexto de la empresa a la que pertenece la fila.
-        //
-        // `user_organizations` tiene política de aislamiento, y este remiendo se ejecuta durante
-        // el INICIO DE SESIÓN, que por definición no tiene inquilino todavía: la autenticación
-        // ocurre antes de que haya una empresa a la que pertenecer. Sin contexto, `WITH CHECK`
-        // rechaza el INSERT y —como esto está en el camino del login— tumbaba el login entero con
-        // un 500. La fila es de esta empresa, así que se escribe como ella.
-        await runAsTenantJob(this.dataSource, activeOrganizationId, () =>
-          this.grant(userId, activeOrganizationId),
-        );
-        rows.push({ id: active.id, legalName: active.legalName, slug: active.slug });
-      }
-    }
 
     return rows.map((row) => ({
       ...row,

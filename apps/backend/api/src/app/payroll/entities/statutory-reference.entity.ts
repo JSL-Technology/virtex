@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -30,6 +31,7 @@ export enum StatutoryReferenceKey {
  * raised, every cap moves with it and nothing has to be re-entered. Global reference data, outside
  * RLS.
  */
+@Audited()
 @Entity('payroll_statutory_references')
 @Index('IDX_statutory_reference_lookup', ['countryCode', 'key', 'effectiveFrom'], { unique: true })
 export class StatutoryReference {

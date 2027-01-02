@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Patch, Post, UploadedFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IsIn, IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
@@ -17,6 +16,7 @@ import { UserCacheService } from '../auth/modules/user-cache.service';
 import { Organization } from './entities/organization.entity';
 import { OrgSettingsService } from './services/org-settings.service';
 import { InModule } from '../shared/product-scope/product-scope';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The typefaces the client can draw. Anything else would fall back silently to the default. */
 export const BRANDING_FONTS = [
@@ -59,7 +59,7 @@ export class BrandingController {
     private readonly reclaimer: StorageReclaimer,
     private readonly links: StorageLinks,
     private readonly userCache: UserCacheService,
-    @InjectRepository(Organization) private readonly organizations: Repository<Organization>,
+    @InjectTenantRepository(Organization) private readonly organizations: Repository<Organization>,
   ) {}
 
   @Get()

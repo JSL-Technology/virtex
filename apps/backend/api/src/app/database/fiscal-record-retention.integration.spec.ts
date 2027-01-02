@@ -1,7 +1,9 @@
 import { DataSource } from 'typeorm';
 import { createTestOrganization, deleteTestOrganizations, describeWithDb, dropTestOrganization, newId, openTestDataSource } from '../common/database/testing/integration-db';
+import { createTestTaxpayer } from '../common/database/testing/test-taxpayer';
 
 /** Audit 2026-12-12, H-07: issued fiscal records are kept for the market's period (DO: ten years). */
+// AUDIT-005: administrator by design — the subject is the database's own guard on fiscal records, which must refuse a deletion from whoever runs it, the schema's owner included; what the application role may do is asserted from its privileges.
 describeWithDb('fiscal records cannot be deleted while they must be kept', () => {
   let ds: DataSource;
   let organizationId: string;
@@ -73,17 +75,15 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
         ),
     };
 
-    const company = async (label: string) => {
-      const id = await createTestOrganization(ds, label);
-      await ds.query(`UPDATE organizations SET country = 'DO', tax_id = '130456781' WHERE id = $1`, [id]);
-      return id;
-    };
+    // A company with an RNC of its own, drawn for this run: a fixed one is shared with other suites
+    // (`UQ_organizations_tax_id_country`), and the closure record keeps whichever the company held.
+    const company = (label: string) => createTestTaxpayer(ds, label);
 
     const closures = (id: string) =>
       ds.query(`SELECT legal_name, tax_id, held_records, kept_until > now() + interval '9 years' AS kept, reason FROM fiscal_retention_closures WHERE closed_organization_id = $1`, [id]);
 
     it.each(Object.keys(HELD))('is refused, with nothing configured, while it holds a row of %s', async (table) => {
-      const id = await company('QA-BAJA');
+      const { id } = await company('QA-BAJA');
       await HELD[table](id);
       await expect(ds.query(`DELETE FROM organizations WHERE id = $1`, [id])).rejects.toMatchObject({
         message: expect.stringMatching(new RegExp(`período de conservación.*"${table}": 1`)),
@@ -93,7 +93,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
     });
 
     it('is refused to a role the row-level policies apply to, which would count no rows of its own accord', async () => {
-      const id = await company('QA-BAJA-RLS');
+      const { id } = await company('QA-BAJA-RLS');
       await HELD['received_fiscal_documents'](id);
       await undone(async (query) => {
         await query(`CREATE ROLE virtex_qa_operator NOLOGIN`);
@@ -107,7 +107,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
     });
 
     it('goes ahead only with a stated reason, and leaves a record that outlives the company', async () => {
-      const id = await company('QA-BAJA-MOTIVO');
+      const { id, taxId } = await company('QA-BAJA-MOTIVO');
       await HELD['pos_sales'](id);
       const close = (reason?: string) =>
         ds.transaction(async (manager) => {
@@ -122,7 +122,7 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
       expect(await ds.query(`SELECT 1 FROM pos_sales WHERE organization_id = $1`, [id])).toHaveLength(0);
       const [record, ...others] = await closures(id);
       expect(others).toHaveLength(0);
-      expect(record).toMatchObject({ tax_id: '130456781', held_records: { pos_sales: 1 }, kept: true, reason: 'Baja pedida por el cliente; archivo entregado' });
+      expect(record).toMatchObject({ tax_id: taxId, held_records: { pos_sales: 1 }, kept: true, reason: 'Baja pedida por el cliente; archivo entregado' });
 
       await expect(ds.query(`DELETE FROM fiscal_retention_closures WHERE closed_organization_id = $1`, [id])).rejects.toMatchObject({
         message: expect.stringContaining('no se modifica ni se borra'),
@@ -130,10 +130,10 @@ describeWithDb('fiscal records cannot be deleted while they must be kept', () =>
     });
 
     it('goes through without ceremony when nothing is held: no record, or only ones past their period', async () => {
-      const empty = await company('QA-BAJA-VACIA');
+      const { id: empty } = await company('QA-BAJA-VACIA');
       await ds.query(`DELETE FROM organizations WHERE id = $1`, [empty]);
 
-      const old = await company('QA-BAJA-ANTIGUA');
+      const { id: old } = await company('QA-BAJA-ANTIGUA');
       await ds.query(
         `INSERT INTO received_fiscal_documents (id, organization_id, country_code, kind, issuer_tax_id, document_number, status, payload, received_at)
          VALUES ($1, $2, 'DO', 'FISCAL_DOCUMENT', '131190316', 'E310000000002', 'RECEIVED', '<ECF/>', '2014-01-15')`,

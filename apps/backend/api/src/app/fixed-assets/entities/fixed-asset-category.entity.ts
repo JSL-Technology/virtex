@@ -113,14 +113,14 @@ export class FixedAssetCategory {
   @Column({ name: 'asset_account_id', type: 'uuid', nullable: true })
   assetAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'asset_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_asset_account' })
   assetAccount?: Ref | null;
 
   @Column({ name: 'accumulated_depreciation_account_id', type: 'uuid', nullable: true })
   accumulatedDepreciationAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'accumulated_depreciation_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_accumulated_account' })
   accumulatedDepreciationAccount?: Ref | null;
 
@@ -128,14 +128,14 @@ export class FixedAssetCategory {
   @Column({ name: 'impairment_account_id', type: 'uuid', nullable: true })
   impairmentAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'impairment_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_impairment_account' })
   impairmentAccount?: Ref | null;
 
   @Column({ name: 'depreciation_expense_account_id', type: 'uuid', nullable: true })
   depreciationExpenseAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'depreciation_expense_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_expense_account' })
   depreciationExpenseAccount?: Ref | null;
 
@@ -143,14 +143,14 @@ export class FixedAssetCategory {
   @Column({ name: 'gain_on_disposal_account_id', type: 'uuid', nullable: true })
   gainOnDisposalAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'gain_on_disposal_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_gain_account' })
   gainOnDisposalAccount?: Ref | null;
 
   @Column({ name: 'loss_on_disposal_account_id', type: 'uuid', nullable: true })
   lossOnDisposalAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'loss_on_disposal_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_loss_account' })
   lossOnDisposalAccount?: Ref | null;
 
@@ -167,7 +167,7 @@ export class FixedAssetCategory {
   @Column({ name: 'revaluation_surplus_account_id', type: 'uuid', nullable: true })
   revaluationSurplusAccountId: string | null;
 
-  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION' })
+  @ManyToOne('Account', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'revaluation_surplus_account_id', foreignKeyConstraintName: 'FK_fixed_asset_categories_surplus_account' })
   revaluationSurplusAccount?: Ref | null;
 

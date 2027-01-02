@@ -29,12 +29,12 @@ La superficie pública para otro módulo que necesite lo mismo es `workflow-engi
 
 - Un proceso nuevo con responsables no escribe su propio cursor de pasos: compila un grafo y usa `startWithin` y `completeTaskWithin`.
 - La migración convierte cada solicitud existente en una ejecución con sus decisiones. Una solicitud pendiente cuyo paso ya no existía pasa al siguiente paso que su monto alcanza. Si la política no tiene ningún paso, nadie podía decidirla antes ni puede ahora: queda sin ejecución, y la migración la nombra.
-- El cursor y el rastro anteriores conviven con la ejecución durante una versión, porque la versión anterior decide con ellos y volver a ella es la salida de una mala publicación (`docs/operacion/releases-y-reversion.md`). Esta versión los mantiene al día. Lo que escriba la anterior se reconoce porque no tiene ejecución, y `WorkflowsService.adopt` se la da antes de mostrarlo. La versión siguiente los borra (`tools/db/awaiting-removal.json`).
+- El cursor y el rastro anteriores convivieron con la ejecución mientras existió una versión anterior que decidía con ellos. Esa versión (`de0f62de`) nunca se publicó, y `ApprovalsOnlyOnTheEngine1790202400000` los retira, junto con `WorkflowsService.adopt`. Antes da su ejecución a toda solicitud que aún no la tenga, y se detiene si alguna no puede decidirse. Desde entonces la ejecución es el único registro: el paso que devuelven `pendingFor`, `approve` y `reject` sale de ella (`ApprovalRequestState`).
 - Las definiciones que la migración crea quedan archivadas: son una reconstrucción del pasado, y nada nuevo parte de ellas.
 
 ## Estado en el código
 
-En vigor desde `ApprovalsRunOnTheWorkflowEngine1790133900000`.
+En vigor desde `ApprovalsRunOnTheWorkflowEngine1790133900000`. Único registro desde `ApprovalsOnlyOnTheEngine1790202400000`.
 
 ## Cómo se verifica
 

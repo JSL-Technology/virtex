@@ -77,10 +77,12 @@ export class SocialAuthService {
           throw new ConflictError('auth.account_already_exists_email_sign_with');
         }
 
-        await this.usersService.update(user.id, {
-          authProviderId: socialUser.providerId,
-          avatarUrl: user.avatarUrl || socialUser.picture,
-        });
+        // An account that is not ACTIVE is not linked to anything: it is refused below, and a
+        // person changes their own row only while it is ACTIVE (`users_own_changes`).
+        if (user.status !== UserStatus.ACTIVE) {
+          throw new UnauthorizedError('auth.user_inactive_blocked');
+        }
+        await this.usersService.linkFederatedIdentity(user.id, socialUser.providerId, user.avatarUrl ? null : socialUser.picture ?? null);
         user.authProviderId = socialUser.providerId;
       }
 

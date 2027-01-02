@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'accounts_payable:pay'" routerLink="/accounts-payable/payments/new" class="primary-button">
+  <a listActions routerLink="/accounts-payable/payments/new" class="primary-button">
     <lucide-icon [img]="PayIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'accounts_payable.payment.record_payment' | translate }}</span>
   </a>

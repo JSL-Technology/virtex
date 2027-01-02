@@ -3,14 +3,13 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Calendar, Landmark, RefreshCw } from 'lucide-angular';
 
-import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, tenantToday } from '@virtex/shared/ui-i18n';
 import {
   BankAccount,
   BankTransfer,
   CashPosition,
   TreasuryService,
 } from '../../../core/api/treasury.service';
-import { toIsoDate } from '../../../shared/utils/date.util';
 import { VxAmountComponent } from '../../../shared/components/amount';
 import { VxDateFieldComponent } from '../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../shared/components/sort';
@@ -54,7 +53,8 @@ export class TreasuryPage {
   protected readonly RefreshIcon = RefreshCw;
   protected readonly BankIcon = Landmark;
 
-  readonly asOfDate = signal(toIsoDate(new Date()));
+  /** The company's today, not the browser's (F-45). */
+  readonly asOfDate = signal(tenantToday());
   readonly position = signal<CashPosition | null>(null);
   readonly accounts = signal<BankAccount[]>([]);
   readonly transfers = signal<BankTransfer[]>([]);

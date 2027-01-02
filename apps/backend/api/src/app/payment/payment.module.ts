@@ -1,6 +1,5 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
 import { stripeProvider } from './stripe/stripe.provider';
@@ -13,17 +12,20 @@ import { MetricsModule } from '../metrics/metrics.module';
 import { MetricsService } from '../metrics/metrics.service';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from '../audit/audit.module';
-import { RegistrationPaymentPort } from '../auth/ports/registration-payment.port';
+import { RegistrationPaymentPort } from '../control-plane/onboarding/ports/registration-payment.port';
 import { BillingStateService } from './billing-state.service';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
 import { PaymentGateway } from './payment-gateway.port';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     ConfigModule,
-    TypeOrmModule.forFeature([Organization, WebhookEvent]),
-    forwardRef(() => AuthModule),
-    forwardRef(() => AuditModule),
+    TenantDataModule.forFeature([Organization, WebhookEvent]),
+    // Plain, not `forwardRef`: Identity no longer imports this module. Signing up — the one reason
+    // it did — moved to `control-plane/onboarding` (ARQ-07), which imports both.
+    AuthModule,
+    AuditModule,
     MetricsModule,
     // The subscriptions billing state is recorded on (`SubscriptionsService`).
     ControlPlaneModule,
@@ -31,8 +33,8 @@ import { PaymentGateway } from './payment-gateway.port';
   controllers: [PaymentController],
   providers: [
     PaymentService,
-    // Bind the port token so AuthModule consumers can inject RegistrationPaymentPort without
-    // knowing about PaymentService or causing a reverse dependency.
+    // Bind the port token so onboarding can inject RegistrationPaymentPort without knowing about
+    // PaymentService.
     { provide: RegistrationPaymentPort, useExisting: PaymentService },
     stripeProvider,
     StripePaymentAdapter,

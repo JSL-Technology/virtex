@@ -13,7 +13,7 @@
  * no journal entry, no invoice, no period close. The whole test suite was green, because no test
  * ever drove the registration path end to end.
  *
- * This drives `RegistrationService.completePendingRegistration` — the exact method the Stripe
+ * This drives `TenantOnboardingService.completePendingRegistration` — the exact method the Stripe
  * webhook and `POST /auth/register-confirm` both call — and then asks the database what the
  * tenant actually got. It runs in CI.
  */
@@ -23,25 +23,27 @@ import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
-import { RegistrationService } from '../../apps/backend/api/src/app/auth/services/registration.service';
-import {
-  PendingRegistration,
-  PendingRegistrationStatus,
-} from '../../apps/backend/api/src/app/auth/entities/pending-registration.entity';
+import { TenantOnboardingService } from '../../apps/backend/api/src/app/control-plane/onboarding/tenant-onboarding.service';
 import { LocalizationService } from '../../apps/backend/api/src/app/localization/services/localization.service';
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
-import { taxSchemeFor } from '../../apps/backend/api/src/app/markets';
-import { purgeProbeAccounts } from './probe-cleanup';
+import { taxSchemeFor, type TaxpayerKindValue } from '../../apps/backend/api/src/app/markets';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
+import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
-/** A tax id that passes each country's real check-digit algorithm. */
-const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: string }> = [
-  { country: 'DO', taxId: '131190316', kind: 'company' },
-  { country: 'US', taxId: '12-3456789', kind: 'company' },
-  { country: 'MX', taxId: 'DEM010203AB5', kind: 'company' },
-  { country: 'CL', taxId: '76086428-5', kind: 'company' },
-  { country: 'BR', taxId: '11222333000181', kind: 'company' },
+/**
+ * The markets a signup is proven in. Each company's identifier is drawn by the run
+ * (`ProbeRun.unusedTaxId`), valid by the market's own check and held by nobody else.
+ */
+const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; kind: TaxpayerKindValue; state: string }> = [
+  // Each with a division its market publishes: the probe used to write `'32'` everywhere but the
+  // United States, a value no door accepts for Brazil, Chile or Mexico (L-7).
+  { country: 'DO', kind: 'company', state: '32' },
+  { country: 'US', kind: 'company', state: 'TX' },
+  { country: 'MX', kind: 'company', state: 'CMX' },
+  { country: 'CL', kind: 'company', state: 'RM' },
+  { country: 'BR', kind: 'company', state: 'SP' },
 ];
 
 const failures: string[] = [];
@@ -50,20 +52,15 @@ const check = (label: string, ok: boolean, detail = '') => {
   if (!ok) failures.push(label);
 };
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
     logger: ['error', 'warn'],
   });
   await app.init();
 
   const ds = app.get(DataSource);
-  const registration = app.get(RegistrationService);
+  const registration = app.get(TenantOnboardingService);
   const localization = app.get(LocalizationService);
-
-  // These identities are fixed and well-formed, and `organizations` is uniquely indexed on
-  // (tax_id, fiscal_region_id): without this the script passes once and fails on every run after.
-  const purged = await purgeProbeAccounts(ds);
-  if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
 
   const saas = app.get(SaasService);
 
@@ -71,7 +68,7 @@ async function main() {
   const plan = plans[0];
   if (!plan) {
     console.error('No plans seeded; SaasService.seedPlans did not run.');
-    process.exit(1);
+    return 1;
   }
 
   // The provider's references are unique per run: a provider subscription bills one subscription
@@ -85,9 +82,7 @@ async function main() {
     }
 
     const email = `provisioning-probe-${identity.country.toLowerCase()}-${Date.now()}@example.test`;
-    const repo = ds.getRepository(PendingRegistration);
-    const pending = await repo.save(
-      repo.create({
+    const pending = await openProbeSignup(app, {
         email,
         firstName: 'Provisioning',
         lastName: 'Probe',
@@ -95,24 +90,21 @@ async function main() {
         phoneVerified: false,
         // A real Argon2id hash; this path never verifies it, but the column is NOT NULL.
         passwordHash:
-          '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
+        '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
         organizationName: `Probe ${identity.country}`,
-        taxId: identity.taxId,
+        taxId: await run.unusedTaxId(identity.country),
         taxpayerKind: identity.kind,
         fiscalProfile: {},
-        fiscalRegionId: region.id,
         industry: 'technology',
         companySize: '1-10',
         address: 'Calle Probe 1',
         city: 'Ciudad Probe',
-        state: identity.country === 'US' ? 'TX' : '32',
+        state: identity.state,
         postalCode: '10101',
         countryCode: identity.country,
         planSlug: plan.slug,
-        status: PendingRegistrationStatus.PENDING,
-        expiresAt: new Date(Date.now() + 3_600_000),
-      } as never),
-    );
+    });
+    run.adoptSignup(pending.id);
 
     let user: User;
     try {
@@ -127,7 +119,7 @@ async function main() {
       continue;
     }
 
-    const orgId = (user as unknown as { organizationId: string }).organizationId;
+    const orgId = run.adopt((user as unknown as { organizationId: string }).organizationId);
     const countOf = async (table: string): Promise<number> =>
       Number(
         (
@@ -204,6 +196,18 @@ async function main() {
     );
     check(`${identity.country}: final consumer seeded`, finalConsumers === 1, `${finalConsumers} rows`);
     check(`${identity.country}: default product category`, (await countOf('product_categories')) >= 1);
+    // In the signup's own transaction (ARQ-11): a listener of the company's creation used to seed
+    // them on another connection before the signup committed, and found no company to seed.
+    const terms: Array<{ code: string; isDefault: boolean }> = await ds.query(
+      `SELECT code, is_default AS "isDefault" FROM payment_terms WHERE organization_id = $1 AND is_active ORDER BY code`,
+      [orgId],
+    );
+    check(
+      `${identity.country}: standard payment terms, due on receipt by default`,
+      terms.map((term) => term.code).join(',') === 'NET00,NET15,NET30,NET60' &&
+        terms.filter((term) => term.isDefault).map((term) => term.code).join(',') === 'NET00',
+      JSON.stringify(terms),
+    );
     const tills = Number(
       (
         await ds.query(
@@ -237,16 +241,65 @@ async function main() {
     );
   }
 
+  // The race itself (F-16): the webhook and the browser complete the same signup AT ONCE, not one
+  // after the other. Both must return the same person, and the signup must produce one company.
+  // Before the registration was claimed with a lock, the loser failed on the fiscal identity, and
+  // its failure cancelled and refunded the subscription the winner had just bound.
+  {
+    const [identity] = FISCAL_IDENTITIES;
+    const taxId = await run.unusedTaxId(identity.country);
+    const pending = await openProbeSignup(app, {
+      email: `provisioning-probe-race-${Date.now()}@example.test`,
+      firstName: 'Provisioning',
+      lastName: 'Race',
+      passwordHash:
+        '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
+      organizationName: `Probe race ${identity.country}`,
+      taxId,
+      taxpayerKind: identity.kind,
+      fiscalProfile: {},
+      address: 'Calle Probe 1',
+      city: 'Ciudad Probe',
+      state: '32',
+      postalCode: '10101',
+      countryCode: identity.country,
+      planSlug: plan.slug,
+    });
+    run.adoptSignup(pending.id);
+    const paid = {
+      customerId: `cus_probe_race_${probeRun}`,
+      subscriptionId: `sub_probe_race_${probeRun}`,
+      status: 'active',
+      currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
+    };
+    const [webhook, confirm] = await Promise.allSettled([
+      registration.completePendingRegistration(pending.id, paid),
+      registration.completePendingRegistration(pending.id, paid),
+    ]);
+    const outcome = (settled: PromiseSettledResult<User>) =>
+      settled.status === 'fulfilled' ? `person ${settled.value.id}` : `refused: ${(settled.reason as Error).message}`;
+    check(
+      'concurrent completions of one signup both return its person',
+      webhook.status === 'fulfilled' && confirm.status === 'fulfilled' && webhook.value.id === confirm.value.id,
+      `webhook ${outcome(webhook)}; confirm ${outcome(confirm)}`,
+    );
+    // Counted across every company: this verifier runs as the schema's owner (ci.yml). Every one
+    // of them is the run's, a second one included, if the race made one.
+    const companies: Array<{ id: string }> = await ds.query(`SELECT id FROM organizations WHERE tax_id = $1 AND country = $2`, [
+      taxId,
+      identity.country,
+    ]);
+    for (const company of companies) run.adopt(company.id);
+    check('concurrent completions of one signup produce one company', companies.length === 1, `${companies.length} companies`);
+  }
+
   console.log(
     failures.length
       ? `\nFAILURES:\n${failures.map((f) => `  - ${f}`).join('\n')}`
       : '\nEVERY SIGNUP PRODUCES A TENANT THAT CAN KEEP BOOKS',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:provisioning', main);

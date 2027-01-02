@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThan, Repository } from 'typeorm';
 
 import {
@@ -12,6 +11,7 @@ import { toIsoDate } from '../../common/dates';
 import { ModuleInboxRegistry } from '../../shared/inbox/module-inbox.registry';
 import { Invoice, InvoiceStatus } from '../entities/invoice.entity';
 import { organizationToday } from '../../organizations/contracts/fiscal-today.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Lo que tiene bloqueado Ventas.
@@ -29,7 +29,7 @@ export class SalesInboxProvider extends ModuleInboxPort implements OnModuleInit 
   readonly moduleId = 'ventas';
 
   constructor(
-    @InjectRepository(Invoice)
+    @InjectTenantRepository(Invoice)
     private readonly invoices: Repository<Invoice>,
     private readonly registry: ModuleInboxRegistry,
   ) {

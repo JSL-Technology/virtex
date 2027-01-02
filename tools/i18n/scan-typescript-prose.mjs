@@ -20,6 +20,14 @@
  * Comments are blanked before scanning. The documentation in this repository is largely Spanish
  * and is meant to be.
  *
+ * Test support is out of scope for the same reason as specs: no reader ever sees it. That is a
+ * file under a `testing/` folder or the jest setup (`test-setup.ts`), both of which the
+ * applications' builds exclude (`tsconfig.app.json`), or a `*.testing.ts` double beside the
+ * service it stands in for. A test double of a server answer
+ * carries the authority's own words ("Município", "Bairro") because the server sends them. The
+ * exemption holds only while nothing that ships imports test support, so the scanner checks that
+ * too, and fails naming the import.
+ *
  * ## Why a baseline rather than a clean zero
  *
  * There are sixty-odd of these, across features this sweep did not exercise. Translating them
@@ -52,6 +60,20 @@ const CATALOGUE_KEY = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/;
 /** Selectors, paths, URLs, CSS values, template fragments: not sentences. */
 const NOT_PROSE = /[/@#{}<>()[\]]|^https?:|^--|^[\w-]+$/;
 
+/** A test double or fixture: under a `testing/` folder, a `*.testing.ts` file, or the jest setup. */
+const isTestSupport = (relative) =>
+  relative.split(path.sep).includes('testing') ||
+  relative.endsWith('.testing.ts') ||
+  path.basename(relative) === 'test-setup.ts';
+
+/**
+ * An import of this repository's test support, by a relative path through a `testing/` folder or
+ * to a `*.testing` module. A framework's own testing entry point (`@angular/core/testing`) is not
+ * test support of ours and carries no interface text of ours.
+ */
+const TEST_SUPPORT_IMPORT = /^\.\.?\/(?:.*\/)?(?:testing(?:\/|$)|[^/]+\.testing$)/;
+const IMPORTS = /\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|^\s*import\s+['"]([^'"]+)['"]/gm;
+
 function* files(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
@@ -71,13 +93,23 @@ function withoutComments(source) {
 }
 
 const findings = [];
+const shippedTestSupport = [];
 for (const root of ROOTS) {
   const absolute = path.join(ROOT, root);
   if (!fs.existsSync(absolute)) continue;
   for (const file of files(absolute)) {
     const relative = path.relative(ROOT, file);
+    if (isTestSupport(relative)) continue;
     const source = withoutComments(fs.readFileSync(file, 'utf8'));
     const lines = source.split('\n');
+
+    for (const match of source.matchAll(IMPORTS)) {
+      const specifier = match[1] ?? match[2] ?? match[3];
+      if (TEST_SUPPORT_IMPORT.test(specifier)) {
+        const line = source.slice(0, match.index).split('\n').length;
+        shippedTestSupport.push(`  ${relative}:${line}  ${JSON.stringify(specifier)}`);
+      }
+    }
 
     lines.forEach((line, index) => {
       const literals = line.matchAll(/'([^'\\\n]{4,160})'|"([^"\\\n]{4,160})"|`([^`\\\n$]{4,160})`/g);
@@ -94,6 +126,13 @@ for (const root of ROOTS) {
       }
     });
   }
+}
+
+if (shippedTestSupport.length > 0) {
+  console.error('Code that ships imports test support, whose text this scanner does not read:');
+  console.error(shippedTestSupport.join('\n'));
+  console.error('\nMove what it needs out of the test double, or the test double into a spec.');
+  process.exit(1);
 }
 
 const baseline = fs.existsSync(BASELINE_FILE)

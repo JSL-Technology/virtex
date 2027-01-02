@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { InjectDataSource } from '@nestjs/typeorm';
 import { Cache } from 'cache-manager';
-import { DataSource } from 'typeorm';
 import { isProductCode, PRODUCT_CODES, type ProductCode } from '@virtex/shared/types';
 import { inService } from '../../saas/plan-change';
 import { SaasCacheKeyFactory } from '../../saas/utils/saas-cache-key.factory';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What a company may use of one product: the subscription it works under for it. */
 export interface ProductEntitlement {
@@ -37,7 +36,7 @@ const TTL_MS = 60 * 1000;
 @Injectable()
 export class ProductEntitlementsReader {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
   ) {}
 
@@ -48,7 +47,7 @@ export class ProductEntitlementsReader {
     if (Array.isArray(cached)) return cached.map(revive);
 
     const rows: Array<Omit<Stored, 'periodEnd' | 'gracePeriodEnd'> & { periodEnd: Date | null; gracePeriodEnd: Date | null }> =
-      await this.dataSource.query(
+      await this.db.query(
         `SELECT e."product_code" AS "product", s."id" AS "subscriptionId", s."plan_id" AS "planId", s."status",
                 s."period_end" AS "periodEnd", s."grace_period_end" AS "gracePeriodEnd"
            FROM "control_plane"."product_enablements" e

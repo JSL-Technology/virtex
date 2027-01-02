@@ -1,10 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { RefreshToken } from '../entities/refresh-token.entity';
 import { AuthConfig } from '../auth.config';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Authoritative answer to "is this access token's session still alive?".
@@ -55,8 +53,10 @@ export class SessionRegistryService {
 
   constructor(
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-    @InjectRepository(RefreshToken)
-    private readonly refreshTokenRepository: Repository<RefreshToken>,
+    // Asked before a request is authenticated, about the session its access token names: through
+    // `refresh_session_is_revoked`, which answers yes or no and nothing else
+    // (`RefreshTokenRowSecurity1790201500000`).
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /** Holds the moment the denylist became complete; see "When a miss is NOT meaningful". */
@@ -180,17 +180,11 @@ export class SessionRegistryService {
    */
   private async isRevokedInDatabase(sessionId: string): Promise<boolean> {
     try {
-      const rows = await this.refreshTokenRepository.find({
-        where: { sessionId },
-        select: ['id', 'isRevoked', 'expiresAt'],
-      });
-
-      // No rows at all means the family was purged or never existed — treat as revoked. This is
-      // the fail-closed direction and cannot lock out a legitimate live session, whose rows exist
-      // by construction.
-      if (!rows.length) return true;
-
-      return rows.every((row) => row.isRevoked || row.expiresAt.getTime() < Date.now());
+      // No rows at all means the family was purged or never existed: revoked. This is the
+      // fail-closed direction and cannot lock out a legitimate live session, whose rows exist by
+      // construction. Otherwise, one live row means one live session.
+      const [{ revoked }] = await this.db.query(`SELECT refresh_session_is_revoked($1) AS revoked`, [sessionId]);
+      return revoked === true;
     } catch (error) {
       // Both cache and database are unreachable. The request cannot be authorised safely.
       this.logger.error(

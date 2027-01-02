@@ -1,18 +1,16 @@
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
-import { CryptoUtil } from './crypto.util';
+import { CryptoUtil, SEALED_VALUE_PATTERN } from './crypto.util';
 
 /**
- * One primitive, one format, and everything the four previous ones wrote still readable.
+ * One primitive, one format, and nothing else read.
  *
  * There were four derivations of a key from `ENCRYPTION_SECRET` in this codebase, with three
  * different serialisations between them — and two of those wrote the SAME column
- * (`refresh_tokens.encrypted_ip`), one as `iv:tag:ct` and the other as `iv:ct:tag`. Nothing read
- * the column, so nothing ever noticed; the forensic capability it exists to provide did not
- * exist.
- *
- * These tests pin both halves of the fix: what is written now, and that nothing already stored
- * became unreadable in the process.
+ * (`refresh_tokens.encrypted_ip`), one as `iv:tag:ct` and the other as `iv:ct:tag`. For a while the
+ * one that remained read all of them, and the unauthenticated AES-256-CBC shape before them. No
+ * published version wrote those shapes and every column that holds a sealed value refuses them
+ * (SealedColumnsHoldOnlySealedValues1790203100000), so it reads its own shape and nothing else.
  */
 describe('CryptoUtil', () => {
   const SECRET = 'a'.repeat(64);
@@ -30,8 +28,8 @@ describe('CryptoUtil', () => {
     return new CryptoUtil(config);
   }
 
-  /** Reproduce, byte for byte, what each historical implementation wrote. */
-  function legacy(shape: 'iv:tag:ct' | 'iv:ct:tag', plaintext: string, ivLength = 12): string {
+  /** Reproduce, byte for byte, what each earlier implementation wrote, under the current key. */
+  function earlier(shape: 'iv:tag:ct' | 'iv:ct:tag', plaintext: string, ivLength = 12): string {
     const key = crypto.scryptSync(SECRET, SALT, 32);
     const iv = crypto.randomBytes(ivLength);
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -47,11 +45,9 @@ describe('CryptoUtil', () => {
     expect(util.decrypt(util.encrypt('203.0.113.7'))).toBe('203.0.113.7');
   });
 
-  it('writes the versioned format, so the next migration does not need trial decryption', () => {
-    const sealed = build().encrypt('hello');
-    expect(sealed.startsWith('v2:')).toBe(true);
-    expect(sealed.split(':')).toHaveLength(4);
-    expect(CryptoUtil.isCurrentFormat(sealed)).toBe(true);
+  it('writes the one shape the sealed columns admit', () => {
+    expect(build().encrypt('hello')).toMatch(new RegExp(SEALED_VALUE_PATTERN));
+    expect(build().encrypt('')).toMatch(new RegExp(SEALED_VALUE_PATTERN));
   });
 
   it('never produces the same ciphertext twice for the same plaintext', () => {
@@ -59,29 +55,36 @@ describe('CryptoUtil', () => {
     expect(util.encrypt('same')).not.toBe(util.encrypt('same'));
   });
 
-  describe('reads what the previous implementations wrote', () => {
-    // The ambiguity these two resolve is real: both are three hex fields separated by colons, and
-    // only GCM authentication can tell them apart.
-    it('reads the `iv:tag:ct` shape this class used to write (TOTP secrets)', () => {
-      expect(build().decrypt(legacy('iv:tag:ct', 'JBSWY3DPEHPK3PXP'))).toBe('JBSWY3DPEHPK3PXP');
+  describe('refuses the shapes earlier implementations wrote, though the key would open them', () => {
+    it('refuses the `iv:tag:ct` shape this class used to write (TOTP secrets)', () => {
+      expect(() => build().decrypt(earlier('iv:tag:ct', 'JBSWY3DPEHPK3PXP'))).toThrow(/Invalid encryption format/);
     });
 
-    it('reads the `iv:ct:tag` shape SecretEncryptionService wrote (IdP client secrets)', () => {
-      expect(build().decrypt(legacy('iv:ct:tag', 'client-secret'))).toBe('client-secret');
+    it('refuses the `iv:ct:tag` shape SecretEncryptionService wrote (IdP client secrets)', () => {
+      expect(() => build().decrypt(earlier('iv:ct:tag', 'client-secret'))).toThrow(/Invalid encryption format/);
     });
 
-    it('reads TokenService\'s 16-byte-IV variant (half of encrypted_ip)', () => {
-      // GCM accepts a non-standard IV length; the point is that the two writers of one column
-      // differed in the IV width as well as the field order.
-      expect(build().decrypt(legacy('iv:ct:tag', '198.51.100.9', 16))).toBe('198.51.100.9');
+    it('refuses TokenService\'s 16-byte-IV variant, versioned or not', () => {
+      const unversioned = earlier('iv:ct:tag', '198.51.100.9', 16);
+      expect(() => build().decrypt(unversioned)).toThrow(/Invalid encryption format/);
+      expect(() => build().decrypt(`v2:${unversioned}`)).toThrow(/Invalid encryption format/);
     });
 
-    it('reads the original AES-256-CBC two-field shape', () => {
+    it('refuses the original AES-256-CBC two-field shape, which no tag authenticates', () => {
       const key = crypto.scryptSync(SECRET, SALT, 32);
       const iv = crypto.randomBytes(16);
       const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
       const ct = cipher.update('legacy-cbc', 'utf8', 'hex') + cipher.final('hex');
-      expect(build().decrypt(`${iv.toString('hex')}:${ct}`)).toBe('legacy-cbc');
+      expect(() => build().decrypt(`${iv.toString('hex')}:${ct}`)).toThrow(/Invalid encryption format/);
+    });
+
+    it('opens nothing with the key of the literal salt `salt`', () => {
+      const key = crypto.scryptSync(SECRET, 'salt', 32);
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+      const ct = Buffer.concat([cipher.update('old-salt', 'utf8'), cipher.final()]);
+      const sealed = `v2:${iv.toString('hex')}:${ct.toString('hex')}:${cipher.getAuthTag().toString('hex')}`;
+      expect(() => build().decrypt(sealed)).toThrow(/no key in the ring/);
     });
   });
 
@@ -116,7 +119,7 @@ describe('CryptoUtil', () => {
     it('rejects a truncated authentication tag', () => {
       const util = build();
       const [version, iv, ct, tag] = util.encrypt('honest').split(':');
-      expect(() => util.decrypt(`${version}:${iv}:${ct}:${tag.slice(0, 8)}`)).toThrow();
+      expect(() => util.decrypt(`${version}:${iv}:${ct}:${tag.slice(0, 8)}`)).toThrow(/Invalid encryption format/);
     });
 
     it('rejects a shape it does not recognise', () => {

@@ -1,19 +1,19 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Lead } from '../entities/lead.entity';
 import { CreateLeadDto } from '../dto/create-lead.dto';
 import { Opportunity } from '../entities/opportunity.entity';
 import { Customer, CustomerStatus } from '../../customers/entities/customer.entity';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class LeadsService {
   constructor(
-    @InjectRepository(Lead) private readonly leadRepository: Repository<Lead>,
-    @InjectRepository(Opportunity) private readonly opportunityRepository: Repository<Opportunity>,
-    @InjectRepository(Customer) private readonly customerRepository: Repository<Customer>,
+    @InjectTenantRepository(Lead) private readonly leadRepository: Repository<Lead>,
+    @InjectTenantRepository(Opportunity) private readonly opportunityRepository: Repository<Opportunity>,
+    @InjectTenantRepository(Customer) private readonly customerRepository: Repository<Customer>,
   ) {}
 
   create(createDto: CreateLeadDto, organizationId: string, ownerId: string): Promise<Lead> {

@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type Stripe from 'stripe';
@@ -173,14 +173,14 @@ describe('StripePaymentAdapter', () => {
         BillingStateService,
         { provide: SubscriptionsService, useValue: subscriptions },
         { provide: STRIPE_CLIENT, useValue: stripe },
-        { provide: getRepositoryToken(Organization), useValue: organizationRepository },
+        { provide: tenantRepositoryToken(Organization), useValue: organizationRepository },
         {
           provide: ConfigService,
           useValue: {
             get: jest.fn((key: string) => (key === 'STRIPE_WEBHOOK_SECRET' ? 'whsec_test' : undefined)),
           },
         },
-        { provide: DataSource, useValue: dataSource },
+        { provide: TenantUnitOfWork, useValue: dataSource },
         { provide: SaasService, useValue: saasService },
         { provide: EventEmitter2, useValue: eventEmitter },
       ],

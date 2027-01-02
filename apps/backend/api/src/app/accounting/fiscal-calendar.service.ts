@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { EntityManager, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { Organization } from '../organizations/entities/organization.entity';
 import { FiscalYear } from './entities/fiscal-year.entity';
 import { IsoDate, toIsoDate } from '../common/dates';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { fiscalDate } from '../shared/fiscal-clock';
+import { organizationTimeZoneOf } from '../organizations/contracts/fiscal-today.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A reporting window, both ends inclusive. */
 export interface ReportingPeriod {
@@ -41,9 +42,9 @@ export interface CalendarOptions {
 @Injectable()
 export class FiscalCalendarService {
   constructor(
-    @InjectRepository(FiscalYear)
+    @InjectTenantRepository(FiscalYear)
     private readonly fiscalYearRepository: Repository<FiscalYear>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -54,12 +55,8 @@ export class FiscalCalendarService {
    * pool along with them.
    */
   async today(organizationId: string, options: CalendarOptions = {}): Promise<IsoDate> {
-    const repository = (options.manager ?? this.dataSource.manager).getRepository(Organization);
-    const organization = await repository.findOne({
-      where: { id: organizationId },
-      select: ['id', 'country', 'timezone'],
-    });
-    return fiscalDate(organizationTimeZone(organization), options.at ?? new Date());
+    const zone = await organizationTimeZoneOf(options.manager ?? this.db.manager, organizationId);
+    return fiscalDate(zone, options.at ?? new Date());
   }
 
   /**

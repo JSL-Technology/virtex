@@ -401,14 +401,8 @@ export class AiPlatform1789030000000 implements MigrationInterface {
       END
       $$;
     `);
-    // Same reasoning as `virtex_app`: no password means unreachable over TCP, which is the safe
-    // default. A deployment that runs the engine sets AI_ENGINE_DB_PASSWORD before migrating.
-    const enginePassword = process.env['AI_ENGINE_DB_PASSWORD'];
-    if (enginePassword) {
-      await q.query(
-        `ALTER ROLE virtex_ai_engine WITH PASSWORD '${enginePassword.replace(/'/g, "''")}'`,
-      );
-    }
+    // Same reasoning as `virtex_app`: no password means unreachable over TCP, and the password is
+    // given by `npm run db:role-passwords` from AI_ENGINE_DB_PASSWORD, after the migrations (F-22).
     await q.query(`GRANT USAGE ON SCHEMA public TO virtex_ai_engine`);
     // Read: the views, and the tables under them (a security-invoker view reads as its caller).
     await q.query(`

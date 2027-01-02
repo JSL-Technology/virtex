@@ -1,4 +1,5 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
+import { RESET_UNIT_OF_WORK_SQL } from './tenant-connection';
 import { Reflector } from '@nestjs/core';
 import { DataSource, EntityManager } from 'typeorm';
 import { Observable, firstValueFrom, from, of, switchMap } from 'rxjs';
@@ -144,7 +145,7 @@ describe('TenantConnectionInterceptor', () => {
     expect(ejecutado[0]).toContain("set_config('app.current_organization'");
     // Dejar el ajuste puesto sería que el siguiente en coger la conexión del pool leyera los datos
     // de otra empresa, que es exactamente lo que las políticas existen para impedir.
-    expect(ejecutado).toContain('RESET app.current_organization');
+    expect(ejecutado).toContain(RESET_UNIT_OF_WORK_SQL);
     expect(liberado()).toBe(true);
   });
 
@@ -239,7 +240,7 @@ describe('TenantConnectionInterceptor', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 150));
       expect(ejecutado).not.toContain('ROLLBACK');
-      expect(ejecutado).toContain('RESET app.current_organization');
+      expect(ejecutado).toContain(RESET_UNIT_OF_WORK_SQL);
       expect(liberado()).toBe(true);
     });
 
@@ -259,7 +260,7 @@ describe('TenantConnectionInterceptor', () => {
           await jest.advanceTimersByTimeAsync(25);
         }
         expect(ejecutado).toContain('ROLLBACK');
-        expect(ejecutado.indexOf('ROLLBACK')).toBeLessThan(ejecutado.indexOf('RESET app.current_organization'));
+        expect(ejecutado.indexOf('ROLLBACK')).toBeLessThan(ejecutado.indexOf(RESET_UNIT_OF_WORK_SQL));
         expect(runner.isTransactionActive).toBe(false);
         expect(liberado()).toBe(true);
       } finally {

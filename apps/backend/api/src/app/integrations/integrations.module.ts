@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 import { AuthModule } from '../auth/auth.module';
 import { ApiKeyAuthenticator } from '../security/ports/api-key-authenticator.port';
 import { ApiKey } from './api-keys/api-key.entity';
@@ -27,7 +27,7 @@ import { WebhooksController } from './webhooks/webhooks.controller';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ApiKey, WebhookEndpoint, IntegrationEvent, WebhookDelivery]),
+    TenantDataModule.forFeature([ApiKey, WebhookEndpoint, IntegrationEvent, WebhookDelivery]),
     // Who a key acts as, resolved the way a session is.
     AuthModule,
   ],

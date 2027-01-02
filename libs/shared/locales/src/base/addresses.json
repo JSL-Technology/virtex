@@ -1,0 +1,82 @@
+{
+  "addresses.choose_division_first": {
+    "es": "Elige primero la división",
+    "en": "Choose the division first",
+    "pt": "Escolha primeiro a divisão"
+  },
+  "addresses.lines.address": {
+    "es": "Dirección",
+    "en": "Street address",
+    "pt": "Logradouro"
+  },
+  "addresses.lines.city": {
+    "es": "Ciudad",
+    "en": "City",
+    "pt": "Cidade"
+  },
+  "addresses.lines.complement": {
+    "es": "Complemento",
+    "en": "Address line 2",
+    "pt": "Complemento"
+  },
+  "addresses.lines.country": {
+    "es": "País",
+    "en": "Country",
+    "pt": "País"
+  },
+  "addresses.lines.district": {
+    "es": "Barrio",
+    "en": "District",
+    "pt": "Bairro"
+  },
+  "addresses.lines.locality_code": {
+    "es": "Código de la localidad",
+    "en": "Locality code",
+    "pt": "Código da localidade"
+  },
+  "addresses.lines.number": {
+    "es": "Número",
+    "en": "Number",
+    "pt": "Número"
+  },
+  "addresses.lines.postal_code": {
+    "es": "Código postal",
+    "en": "Postal code",
+    "pt": "Código postal"
+  },
+  "addresses.lines.state": {
+    "es": "División territorial",
+    "en": "State or province",
+    "pt": "Estado ou província"
+  },
+  "addresses.localities_not_coded": {
+    "es": "Las direcciones de {{countryCode}} no nombran su localidad por un código de la autoridad.",
+    "en": "Addresses in {{countryCode}} do not name their locality by an authority's code.",
+    "pt": "Os endereços de {{countryCode}} não nomeiam a localidade por um código da autoridade."
+  },
+  "addresses.localities_unavailable": {
+    "es": "No se pudo cargar la lista. Vuelve a elegir la división.",
+    "en": "The list could not be loaded. Choose the division again.",
+    "pt": "Não foi possível carregar a lista. Escolha a divisão novamente."
+  },
+  "addresses.model_unavailable": {
+    "es": "No se pudo cargar cómo se escriben las direcciones de este país; se guardará tal como la escribas, si el servidor la admite.",
+    "en": "How this country's addresses are written could not be loaded; it will be saved as you write it, if the server accepts it.",
+    "pt": "Não foi possível carregar como se escrevem os endereços deste país; será salvo como você escrever, se o servidor aceitar."
+  },
+  "addresses.refused": {
+    "es": "La dirección no se puede guardar así. Revisa: {{lines}}.",
+    "en": "The address cannot be saved as it is. Check: {{lines}}.",
+    "pt": "O endereço não pode ser salvo assim. Revise: {{lines}}."
+  },
+  "addresses.unknown_country": {
+    "es": "«{{countryCode}}» no es un código de país (ISO 3166-1).",
+    "en": "“{{countryCode}}” is not a country code (ISO 3166-1).",
+    "pt": "“{{countryCode}}” não é um código de país (ISO 3166-1)."
+  },
+  "addresses.unknown_division": {
+    "es": "«{{division}}» no es una división de {{countryCode}}.",
+    "en": "“{{division}}” is not a division of {{countryCode}}.",
+    "pt": "“{{division}}” não é uma divisão de {{countryCode}}."
+  }
+}

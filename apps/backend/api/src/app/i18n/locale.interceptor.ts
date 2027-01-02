@@ -1,10 +1,10 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor, Optional } from '@nestjs/common';
 import { Observable, mergeMap, tap } from 'rxjs';
 import { LanguageCode, RegionalFormat, serializeRequestNotices } from '@virtex/shared/types';
-import { UserResponseDto, serializedUsersIn } from '../auth/dto/user-response.dto';
 import { buildLocaleContext, currentLanguage, preferenceLanguage, setRequestLocale } from './request-locale';
 import { I18nService } from './i18n.service';
 import { TenantCurrencyPort } from './ports/tenant-currency.port';
+import { LocaleSlot, localeSlotsIn } from './locale-subjects';
 import { NOTICES_HEADER, RequestNotice, collectNotices } from './request-notices';
 
 /**
@@ -18,9 +18,9 @@ import { NOTICES_HEADER, RequestNotice, collectNotices } from './request-notices
  *
  * **2. Stamp `localeContext` onto every serialised user.** There are more than twenty call sites
  * doing `plainToInstance(UserResponseDto, …)`, and adding the field at each of them would mean
- * twenty places that can forget. Matching on `instanceof UserResponseDto` is exact rather than
- * heuristic: `excludeExtraneousValues` produces real instances, so nothing else can be mistaken
- * for one.
+ * twenty places that can forget. The DTO declares itself a receiver under `LOCALE_SUBJECT`
+ * (`locale-subjects.ts`), which is exact rather than heuristic and keeps this plataforma
+ * interceptor from importing the identity module that owns the DTO (ARQ-01).
  *
  * **3. Resolve `messageKey` into `message`.** The error path was translated by the exception
  * filter; the success path was not, so "El período contable ... ha sido cerrado exitosamente."
@@ -97,16 +97,16 @@ export class LocaleInterceptor implements NestInterceptor {
 
   /** Stamp the tenant's locale context on every serialised user in the response. */
   private async stamp(body: unknown, language: LanguageCode): Promise<unknown> {
-    const users = serializedUsersIn(body);
-    if (users.length === 0) return body;
-    const defaults = await this.tenantDefaults(users);
-    for (const user of users) this.withContext(user, language, defaults);
+    const slots = localeSlotsIn(body);
+    if (slots.length === 0) return body;
+    const defaults = await this.tenantDefaults(slots);
+    for (const slot of slots) this.withContext(slot, language, defaults);
     return body;
   }
 
   /** One lookup per tenant in the response, never one per user: its currency and its format. */
-  private async tenantDefaults(users: UserResponseDto[]): Promise<Map<string, TenantDefaults>> {
-    const ids = [...new Set(users.map((u) => u.organization?.id).filter((id): id is string => !!id))];
+  private async tenantDefaults(slots: LocaleSlot[]): Promise<Map<string, TenantDefaults>> {
+    const ids = [...new Set(slots.map((slot) => slot.tenant?.id).filter((id): id is string => !!id))];
     const entries = await Promise.all(
       ids.map(async (id): Promise<[string, TenantDefaults]> => {
         if (!this.tenantCurrency) return [id, { currency: null, format: null }];
@@ -162,23 +162,17 @@ export class LocaleInterceptor implements NestInterceptor {
     delete record['messageParams'];
   }
 
-  private withContext(
-    user: UserResponseDto,
-    language: LanguageCode,
-    defaults: Map<string, TenantDefaults>,
-  ): UserResponseDto {
-    const organization = user.organization;
+  private withContext(slot: LocaleSlot, language: LanguageCode, defaults: Map<string, TenantDefaults>): void {
+    const organization = slot.tenant;
     const tenant = organization ? defaults.get(organization.id) : undefined;
-    if (organization) {
-      // The books currency, from the tenant's settings: the DTO declared `currency` and nothing
-      // ever set it, so every tenant was formatted in the `USD` fallback (QA A-12).
-      organization.currency = tenant?.currency ?? organization.currency ?? null;
-    }
-    user.localeContext = buildLocaleContext(language, organization, {
+    // The books currency, from the tenant's settings: the DTO declared `currency` and nothing
+    // ever set it, so every tenant was formatted in the `USD` fallback (QA A-12).
+    const currency = organization ? (tenant?.currency ?? organization.currency ?? null) : null;
+    const context = buildLocaleContext(language, organization ? { ...organization, currency } : null, {
       company: tenant?.format ?? null,
-      personal: user.regionalFormat ?? null,
+      personal: slot.personalFormat,
     });
-    return user;
+    slot.receive(context, currency);
   }
 }
 

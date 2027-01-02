@@ -1,10 +1,8 @@
 
-import { Injectable, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
+import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import ms from 'ms';
 import * as crypto from 'crypto';
 import * as ipaddr from 'ipaddr.js';
 import * as jwt from 'jsonwebtoken';
@@ -14,7 +12,8 @@ import { KeyManagementService } from './key-management.service';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
-import { AuthConfig } from '../auth.config';
+import { AuthConfig, parseDuration } from '../auth.config';
+import { wholeSeconds } from '../../common/dates';
 import { UserCacheService } from '../modules/user-cache.service';
 import { UsersService } from '../../users/users.service';
 import { AuthenticatedUser } from '../../security/principal';
@@ -22,27 +21,27 @@ import { GeoService } from '../../geo/geo.service';
 import { UserIdentityService } from './user-identity.service';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
 import { SecurityAnalysisService } from './security-analysis.service';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { AuthError } from '../enums/auth-error.enum';
 
 @Injectable()
 export class TokenService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    @InjectRepository(RefreshToken)
+    @InjectTenantRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
     private readonly userCacheService: UserCacheService,
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly geoService: GeoService,
     private readonly keyManagementService: KeyManagementService,
     private readonly userIdentityService: UserIdentityService,
     private readonly cryptoUtil: CryptoUtil,
-    // `forwardRef` because `SecurityAnalysisService` reaches `UsersService`, which reaches back
-    // here. The cycle is in the module graph, not in the call graph: nothing this service calls
-    // on it calls back.
-    @Inject(forwardRef(() => SecurityAnalysisService))
     private readonly securityAnalysisService: SecurityAnalysisService,
+    // A session row is its person's (`RefreshTokenRowSecurity1790201500000`): it is written, and its
+    // family read, as the person the session authenticates.
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   // The key derivation that used to live here is gone, and so is the placeholder check beside it.
@@ -107,13 +106,27 @@ export class TokenService {
    *                           when rotating, so the session keeps a stable identity across
    *                           rotations (see RefreshToken.sessionId).
    */
-  async generateAuthResponse(
+  generateAuthResponse(
     user: User,
     extraPayload: Partial<JwtPayload> = {},
     ipAddress?: string,
     userAgent?: string,
     rememberMe = false,
     options: { sessionId?: string; refreshExpirationOverride?: string } = {},
+  ) {
+    // Whoever calls this has proven who `user` is (a password, a second factor, a passkey, an
+    // identity provider, an invitation, a refresh token, an authorised impersonation). The session
+    // they are given is `user`'s, and is written as them.
+    return this.db.withinPerson(user.id, () => this.issue(user, extraPayload, ipAddress, userAgent, rememberMe, options));
+  }
+
+  private async issue(
+    user: User,
+    extraPayload: Partial<JwtPayload>,
+    ipAddress: string | undefined,
+    userAgent: string | undefined,
+    rememberMe: boolean,
+    options: { sessionId?: string; refreshExpirationOverride?: string },
   ) {
     // The session's own facts, read from the server — never from whatever the caller passed.
     //
@@ -183,12 +196,12 @@ export class TokenService {
         ? AuthConfig.JWT_REFRESH_REMEMBER_ME_EXPIRATION
         : AuthConfig.JWT_REFRESH_EXPIRATION);
 
-    let expirationDate = new Date(Date.now() + ms(refreshExpiration as ms.StringValue));
+    let expirationDate = new Date(Date.now() + parseDuration(refreshExpiration));
 
     // An impersonation lives for a fixed window counted from when it BEGAN, not from the last
     // rotation: rotating every fifteen minutes must not keep extending it.
     if (facts.impersonatorId) {
-      const windowMs = ms(AuthConfig.IMPERSONATION_SESSION_DURATION as ms.StringValue);
+      const windowMs = parseDuration(AuthConfig.IMPERSONATION_SESSION_DURATION);
       expirationDate = new Date(facts.openedAt.getTime() + windowMs);
       const remainingMs = Math.max(expirationDate.getTime() - Date.now(), 1000);
       refreshExpiration = `${Math.ceil(remainingMs / 1000)}s`;
@@ -284,11 +297,15 @@ export class TokenService {
       order: { createdAt: 'ASC' },
       select: ['id', 'createdAt', 'impersonatorId', 'impersonationOrganizationId', 'rememberMe'],
     });
+    // A rotation continues a family that exists. One that is not found (purged, or not this
+    // person's) is not a new session to be given ordinary facts: that default turned an
+    // impersonation, or a session read from the wrong unit of work, into an ordinary one.
+    if (!first) throw new UnauthorizedException(AuthError.SESSION_EXPIRED);
     return {
-      impersonatorId: first?.impersonatorId ?? null,
-      impersonationOrganizationId: first?.impersonationOrganizationId ?? null,
-      openedAt: first?.createdAt ?? new Date(),
-      rememberMe: Boolean(first?.rememberMe),
+      impersonatorId: first.impersonatorId ?? null,
+      impersonationOrganizationId: first.impersonationOrganizationId ?? null,
+      openedAt: first.createdAt,
+      rememberMe: Boolean(first.rememberMe),
     };
   }
 
@@ -298,9 +315,9 @@ export class TokenService {
     if (secret) {
       return this.jwtService.sign(payload, {
         secret,
-        // `jsonwebtoken` types this as its `StringValue` template literal rather than `string`;
-        // the value is always a duration string like '15m'.
-        expiresIn: (expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) as `${number}m`,
+        // In seconds, read by the one parser of the configuration: a string here was read by
+        // `jsonwebtoken`'s own (`ms`), which takes `'3600'` for 3.6 seconds and `'1h30m'` for nothing.
+        expiresIn: wholeSeconds(parseDuration(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION)),
         algorithm: 'HS256',
         issuer: 'virtex-api',
         audience: 'virtex-web',
@@ -310,8 +327,9 @@ export class TokenService {
     // Use jsonwebtoken directly to avoid @nestjs/jwt picking the module-level
     // `secret` (HS256) over the `privateKey` we pass (RS256).
     const { kid, privateKey } = this.keyManagementService.getActiveKey();
-    // Cast required: ms() types expect StringValue (template literal), not string
-    const expSeconds = Math.floor((ms as (v: string) => number)(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION) / 1000);
+    // The parser the cookie's max-age reads it with (`COOKIE_ACCESS_MAX_AGE`): with two, the token and
+    // the cookie carrying it could be given two lifetimes from one setting.
+    const expSeconds = wholeSeconds(parseDuration(expiresIn || AuthConfig.JWT_ACCESS_EXPIRATION));
     return jwt.sign(payload as object, privateKey, {
       expiresIn: expSeconds,
       algorithm: 'RS256',

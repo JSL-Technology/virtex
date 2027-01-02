@@ -35,7 +35,12 @@ TODAY = pd.Timestamp("2026-06-01")
 def _seed_tenant(conn: psycopg.Connection, label: str, products: int, seed: int) -> dict:
     rng = np.random.default_rng(seed)
     org = str(uuid.uuid4())
-    conn.execute("INSERT INTO organizations (id, legal_name, slug) VALUES (%s, %s, %s)", (org, f"AI test {label}", f"ai-test-{org[:8]}"))
+    # A company is of a market, and keeps its books on that market's clock and in its language: the
+    # three are NOT NULL with no default (L-9, L-9c, L-9d), so the fixture states them as a signup does.
+    conn.execute(
+        "INSERT INTO organizations (id, legal_name, slug, country, timezone, books_language) VALUES (%s, %s, %s, 'DO', 'America/Santo_Domingo', 'es')",
+        (org, f"AI test {label}", f"ai-test-{org[:8]}"),
+    )
     branch = str(uuid.uuid4())
     conn.execute("INSERT INTO branches (id, organization_id, code, name) VALUES (%s, %s, %s, %s)", (branch, org, "B1", f"Sucursal {label}"))
     warehouse = str(uuid.uuid4())

@@ -13,7 +13,7 @@
 >
   <ng-container documentActions>
     @if (canVoid()) {
-      <button *appHasPermission="'procurement:manage'" type="button" class="danger-button" [disabled]="busy()" (click)="voidReceipt()">
+      <button *appHasPermission="'goods_receipts:manage'" type="button" class="danger-button" [disabled]="busy()" (click)="voidReceipt()">
         <lucide-icon [img]="VoidIcon" size="16" aria-hidden="true"></lucide-icon>
         <span>{{ 'purchasing.receipts.void' | translate }}</span>
       </button>
@@ -109,7 +109,7 @@
                   <td class="numeric">{{ (line.returnedQuantity ?? 0) | vxNumber: '1.0-6' }}</td>
                   <td>
                     @if (doc.status === 'POSTED' && line.quantity - (line.returnedQuantity ?? 0) > 0) {
-                      <button *appHasPermission="'procurement:manage'" type="button" class="link-button" [disabled]="busy()"
+                      <button *appHasPermission="'goods_receipts:manage'" type="button" class="link-button" [disabled]="busy()"
                         (click)="returnLine(line.lineId, line.description, line.quantity - (line.returnedQuantity ?? 0))">
                         {{ 'purchasing.receipts.return' | translate }}
                       </button>

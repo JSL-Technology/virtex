@@ -30,7 +30,7 @@ describe('AI evaluation harness', () => {
       },
     };
     const item = COPILOT_CASES.cases.find((candidate) => candidate.id === 'us-quote-on-request-en')!;
-    const harness = evalCopilot(gateway, item.tools, item.draftTool);
+    const harness = evalCopilot(gateway, item);
     const user = evalUser('en');
     const conversation = await harness.copilot.create(user);
     const turn = await harness.copilot.send(user, conversation.id as string, item.question, { text: () => undefined, tool: () => undefined, proposal: () => undefined, chart: () => undefined });

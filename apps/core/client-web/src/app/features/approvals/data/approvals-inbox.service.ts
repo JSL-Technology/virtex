@@ -17,6 +17,8 @@ export interface PendingDecision {
   step: number | null;
   canDecide: boolean;
   blockedReasonKey: string | null;
+  /** The version shown, sent back with the decision; `null` where the source does not version. */
+  version: number | null;
 }
 
 /**
@@ -32,11 +34,18 @@ export class ApprovalsInboxService {
     return this.http.get<PendingDecision[]>(this.apiUrl);
   }
 
-  approve(decision: Pick<PendingDecision, 'source' | 'id'>, comment?: string): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/approve`, { comment });
+  /** The decision is taken on the version listed; refused (409) if the document moved on (QA-003). */
+  approve(decision: Pick<PendingDecision, 'source' | 'id' | 'version'>, comment?: string): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/approve`, {
+      comment,
+      expectedVersion: decision.version ?? undefined,
+    });
   }
 
-  reject(decision: Pick<PendingDecision, 'source' | 'id'>, reason: string): Observable<unknown> {
-    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/reject`, { reason });
+  reject(decision: Pick<PendingDecision, 'source' | 'id' | 'version'>, reason: string): Observable<unknown> {
+    return this.http.post(`${this.apiUrl}/${decision.source}/${decision.id}/reject`, {
+      reason,
+      expectedVersion: decision.version ?? undefined,
+    });
   }
 }

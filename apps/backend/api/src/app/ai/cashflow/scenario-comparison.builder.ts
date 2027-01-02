@@ -1,12 +1,12 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EngineRunsService } from '../engine/engine-runs.service';
 import { AiModelRun } from '../entities/ai-model-run.entity';
 import { AiReport } from '../entities/ai-report.entity';
 import { ReportBrief, ReportBuilder, ReportsService } from '../reports/reports.service';
-import { AI_PERMISSIONS } from '../../shared/permissions/ai.permissions';
+import { AI_PERMISSIONS } from '@virtex/shared/types';
 import { MemberAccess } from '../../roles/contracts/member-access.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { roundAmount } from '../../common/money';
 
 const money = (value: unknown) => {
@@ -46,7 +46,7 @@ export class ScenarioComparisonBuilder implements ReportBuilder, OnModuleInit {
   constructor(
     private readonly reports: ReportsService,
     private readonly runs: EngineRunsService,
-    @InjectRepository(AiModelRun) private readonly runRows: Repository<AiModelRun>,
+    @InjectTenantRepository(AiModelRun) private readonly runRows: Repository<AiModelRun>,
   ) {}
 
   onModuleInit(): void {

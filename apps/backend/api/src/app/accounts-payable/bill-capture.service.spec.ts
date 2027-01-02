@@ -1,6 +1,13 @@
 import { BillCaptureService, arithmeticIssues, captureSchema, marketBrief, parseExtractedBill, unitCost } from './bill-capture.service';
 import { purchaseCaptureProfile, readReceivedDocument } from '../markets';
-import { fakeTenantDataSource } from '../shared/tenancy/testing';
+import { unitOfWorkOver } from '../shared/tenancy/testing';
+import { testDouble } from '../common/testing/test-double';
+import type { Repository } from 'typeorm';
+import type { AiAssistPort } from '../contracts/ai/ai-assist.contract';
+import type { StorageService } from '../storage/storage.service';
+import type { SuppliersService } from '../suppliers/suppliers.service';
+import type { TaxIdRegistryPort } from '../localization/contracts/tax-id.contract';
+import type { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 
 const DO = purchaseCaptureProfile('DO');
 const US = purchaseCaptureProfile('US');
@@ -38,9 +45,19 @@ const read = (overrides: Record<string, unknown> = {}, profile = DO) =>
     ...overrides,
   }, profile);
 
-function build({ supplier = null as null | { id: string; name: string; taxId: string }, duplicate = false, registryName = null as string | null } = {}) {
+/**
+ * The service as the application builds it: its own unit of work over a database that answers
+ * the lookups below, a supplier directory, the taxpayer registry, and the storage and rows a
+ * staged file goes to. `ai` is the model, absent unless a test gives one.
+ */
+function build({
+  supplier = null as null | { id: string; name: string; taxId: string },
+  duplicate = false,
+  registryName = null as string | null,
+  ai = testDouble<AiAssistPort>('ai'),
+} = {}) {
   const queries: string[] = [];
-  const dataSource = {
+  const manager = {
     query: jest.fn(async (sql: string) => {
       queries.push(sql);
       if (sql.includes('FROM "vendor_bills"') && sql.includes('"supplier_fiscal_number"')) return duplicate ? [{ id: 'bill-old' }] : [];
@@ -48,14 +65,23 @@ function build({ supplier = null as null | { id: string; name: string; taxId: st
       if (sql.includes('"sku"')) return [{ id: 'prod-coffee', sku: 'CAF-1', barcode: null }];
       return [];
     }),
-    manager: { findOne: jest.fn(async () => ({ id: 'org-1', country: 'DO', taxId: '1-01-23456-3' })) },
+    findOne: jest.fn(async () => ({ id: 'org-1', country: 'DO', taxId: '1-01-23456-3' })),
   };
   const suppliers = { findByTaxId: jest.fn(async () => supplier) };
   const registry = { lookupTaxId: jest.fn(async () => ({ found: !!registryName, legalName: registryName, status: 'ACTIVO' })) };
-  const attachments = { findOne: jest.fn(async () => null) };
-  const service = new BillCaptureService({} as never, {} as never, suppliers as never, registry as never, dataSource as never, attachments as never);
-  const attachment = { id: 'att-1', fileName: 'f.jpg', mimeType: 'image/jpeg', sha256: 'x'.repeat(64), vendorBillId: null } as never;
-  return { service, suppliers, registry, attachment, queries };
+  const attachment = { id: 'att-1', fileName: 'f.jpg', mimeType: 'image/jpeg', sha256: 'x'.repeat(64), vendorBillId: null } as VendorBillAttachment;
+  // A file staged for the first time: kept by the storage, recorded as this attachment.
+  const attachments = { findOne: jest.fn(async () => null), create: (values: object) => values, save: jest.fn(async () => attachment) };
+  const storage = { upload: jest.fn(async () => ({ mimeType: 'application/xml', fileSize: 1, storageKey: 'staged/att-1' })) };
+  const service = new BillCaptureService(
+    ai,
+    testDouble<StorageService>('storage', storage),
+    testDouble<SuppliersService>('suppliers', suppliers),
+    testDouble<TaxIdRegistryPort>('registry', registry),
+    unitOfWorkOver(manager),
+    testDouble<Repository<VendorBillAttachment>>('attachments', attachments),
+  );
+  return { service, suppliers, registry, attachment, queries, storage };
 }
 
 describe('BillCaptureService.review', () => {
@@ -157,14 +183,9 @@ describe('a supplier’s electronic document (QA-17)', () => {
   });
 
   it('reads an uploaded or mailed one without a model, and leaves a photo to it', async () => {
-    const { service, attachment } = build();
+    // A company with no model: what an electronic document states needs none.
     const ai = { available: jest.fn(() => false), extract: jest.fn() };
-    const dataSource = fakeTenantDataSource();
-    const { query } = (service as unknown as { dataSource: { query: jest.Mock } }).dataSource;
-    Object.assign(dataSource, { query });
-    Object.assign(dataSource.manager, { findOne: async () => ({ id: 'org-1', country: 'DO' }) });
-    Object.assign(service, { ai, dataSource });
-    jest.spyOn(service, 'stage').mockResolvedValue(attachment);
+    const { service, attachment } = build({ ai: testDouble<AiAssistPort>('ai', ai) });
     const document = { kind: 'xml', fileName: 'E310000000101.xml', buffer: Buffer.from(discounted) } as never;
     const result = await service.capture('org-1', null, document);
     expect(result).toMatchObject({ source: 'ELECTRONIC_DOCUMENT', bill: { supplierFiscalNumber: 'E310000000101', total: 1062 } });

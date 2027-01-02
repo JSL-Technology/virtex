@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { DataSource } from 'typeorm';
 import { LanguageCode, matchLanguage } from '@virtex/shared/types';
 import { PERMISSIONS } from '../../shared/permissions';
 import {
@@ -11,9 +10,9 @@ import {
 } from '../../contracts/business-events/payroll-run.events';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../../users/events/member-joined.event';
 import { NotificationsService } from '../notifications.service';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { amountFormatterFor } from '../amount-format';
 import { Recipient, membersWithPermission } from '../recipients';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Payroll and membership in the bell (QA R3-M09: «la campana dice "No hay notificaciones" pese a
@@ -33,14 +32,14 @@ export class OperationsNotificationsListener {
 
   constructor(
     private readonly notifications: NotificationsService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @OnEvent(PAYROLL_RUN_CALCULATED, { async: true })
   async onCalculated(event: PayrollRunEvent): Promise<void> {
     await this.safely(event, async () => {
       const approvers = await membersWithPermission(
-        this.dataSource,
+        this.db,
         event.organizationId,
         PERMISSIONS.PAYROLL_APPROVE,
         event.actorUserId,
@@ -67,7 +66,7 @@ export class OperationsNotificationsListener {
   @OnEvent(MEMBER_JOINED, { async: true })
   async onMemberJoined(event: MemberJoinedEvent): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, () => this.announceMember(event));
+      await this.db.run(event.organizationId, () => this.announceMember(event));
     } catch (error) {
       this.logger.warn(
         { event: 'member_joined_notice_failed', userId: event.userId },
@@ -79,7 +78,7 @@ export class OperationsNotificationsListener {
   private async announceMember(event: MemberJoinedEvent): Promise<void> {
     let recipients = await this.members(event.organizationId, [event.invitedById], event.userId);
     if (recipients.length === 0) {
-      recipients = await membersWithPermission(this.dataSource, event.organizationId, PERMISSIONS.USERS_EDIT, event.userId);
+      recipients = await membersWithPermission(this.db, event.organizationId, PERMISSIONS.USERS_EDIT, event.userId);
     }
     for (const recipient of recipients) {
       await this.notifications.createLocalizedNotification(recipient.id, this.languageOf(recipient), {
@@ -94,7 +93,7 @@ export class OperationsNotificationsListener {
 
   private async notifyPayroll(recipients: Recipient[], event: PayrollRunEvent, step: 'calculated' | 'approved' | 'paid') {
     if (recipients.length === 0) return;
-    const format = await amountFormatterFor(this.dataSource.manager, event.organizationId);
+    const format = await amountFormatterFor(this.db.manager, event.organizationId);
     for (const recipient of recipients) {
       const language = this.languageOf(recipient);
       await this.notifications.createLocalizedNotification(recipient.id, language, {
@@ -111,7 +110,7 @@ export class OperationsNotificationsListener {
   private async members(organizationId: string, ids: (string | null)[], actorUserId: string | null): Promise<Recipient[]> {
     const wanted = [...new Set(ids.filter((id): id is string => !!id && id !== actorUserId))];
     if (wanted.length === 0) return [];
-    return this.dataSource.query(
+    return this.db.query(
       `SELECT u.id, u.preferred_language AS language
          FROM users u
          JOIN user_organizations m ON m.user_id = u.id AND m.organization_id = $1 AND m.suspended_at IS NULL
@@ -127,7 +126,7 @@ export class OperationsNotificationsListener {
    */
   private async safely(event: PayrollRunEvent, work: () => Promise<void>): Promise<void> {
     try {
-      await runAsTenantJob(this.dataSource, event.organizationId, work);
+      await this.db.run(event.organizationId, work);
     } catch (error) {
       this.logger.warn(
         { event: 'payroll_notice_failed', runId: event.runId },

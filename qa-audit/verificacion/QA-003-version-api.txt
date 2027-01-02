@@ -1,0 +1,7 @@
+1. Enviada a aprobación: PO-2026-000007 status PENDING_APPROVAL version 3 total 118
+2. Bandeja muestra: {"number":"PO-2026-000007","amount":118,"version":3}
+3. El autor la retira, sube el precio y la reenvía: version 6 total 117998.82
+4. Aprobar desde la bandeja con la versión vista (3) → 409 {"code":"common.document_changed_since_viewed","params":{"number":"PO-2026-000007","expected":3,"current":6}}
+5. Estado tras el rechazo del 409: PENDING_APPROVAL approvedBy 
+6. expectedVersion inválido (0) → 400 {"statusCode":400,"code":"VALIDATION_FAILED","messageKey":"errors.validation_failed","params":{},"fieldErrors":[{"property":"expectedVersion","key":"validation.
+7. Aprobar sobre la versión actual (6) → 200 APPROVED

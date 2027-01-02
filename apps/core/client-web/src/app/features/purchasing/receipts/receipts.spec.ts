@@ -58,7 +58,7 @@ describe('goods receipts', () => {
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showHttpError: jest.fn(), httpErrorMessage: () => 'x' } },
         { provide: DialogService, useValue: { prompt: confirmPrompt } },
         { provide: ActiveOrganizationService, useValue: { urlFor: (path: string) => path } },
-        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['procurement:manage']), hasPermissions: () => true } },
+        { provide: AuthService, useValue: { isAuthenticated$: of(true), getPermissions$: () => of(['goods_receipts:manage']), hasPermissions: () => true } },
       ],
     });
   }

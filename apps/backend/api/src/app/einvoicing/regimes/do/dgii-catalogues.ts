@@ -1,5 +1,5 @@
+import { DGII_TERRITORIAL_CODES } from '@virtex/shared/ecf';
 import { PaymentMethod } from '../../../invoices/entities/invoice.entity';
-import { DGII_TERRITORIAL_CODES } from './dgii-territorial-codes';
 import { validateDocumentFiscalAttributes } from '../../../markets';
 
 /**
@@ -10,10 +10,9 @@ import { validateDocumentFiscalAttributes } from '../../../markets';
  * whose municipality is a place name rather than a catalogue code does not validate, so every
  * document would have been rejected at certification.
  *
- * Everything here is a lookup with an explicit fallback, and no fallback invents a value: where a
- * code cannot be determined the element is omitted rather than guessed, which is the difference
- * between a document the DGII rejects with a clear reason and one it accepts describing the wrong
- * place.
+ * Where a code cannot be determined the element is omitted rather than guessed, which is the
+ * difference between a document the DGII rejects with a clear reason and one it accepts describing
+ * the wrong place.
  */
 
 // ── Provinces and municipalities (DGII six-digit territorial codes) ────────────
@@ -23,81 +22,23 @@ import { validateDocumentFiscalAttributes } from '../../../markets';
  * municipality within it, distrito municipal within that. `Provincia` carries `PP0000` and
  * `Municipio` carries `PPMM00` (or `PPMMDD` for a distrito municipal).
  *
- * The previous catalogue produced two-digit provinces and four-digit municipalities, and the
- * validator demanded exactly those, so a correctly configured issuer was refused by the product
- * and an incorrectly configured one was refused by the DGII (audit 2026-12-10, C-02). The codes
- * now come from the XSD itself ({@link DGII_TERRITORIAL_CODES}), and a spec keeps the two in step.
+ * The codes come from the XSD itself ({@link DGII_TERRITORIAL_CODES}), and a spec keeps the two in
+ * step (audit 2026-12-10, C-02).
  */
 export const DGII_TERRITORIAL_CODE_SET: ReadonlySet<string> = new Set(
   DGII_TERRITORIAL_CODES.map(([code]) => code),
 );
 
-/** The province names by their two-digit prefix, e.g. `'32' → 'Santo Domingo'`. */
-export const DOMINICAN_PROVINCE_CODES: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(
-    DGII_TERRITORIAL_CODES.filter(([code]) => code.endsWith('0000')).map(([code, name]) => [
-      code.slice(0, 2),
-      name,
-    ]),
-  ),
-);
-
 /**
- * Resolve a stored province value to its six-digit DGII code (`PP0000`).
+ * The six-digit DGII code (`PP0000`) of the province an address is in, or null.
  *
- * `organizations.state` holds the two-digit division code the signup form offers, so that passes
- * through as its `PP0000` form; a six-digit code is accepted as is, and a legacy row holding the
- * name is matched case- and accent-insensitively rather than dropped.
+ * `organizations.state` holds the two-digit division the market publishes
+ * (`profile.address.divisions`), and every door that writes it accepts nothing else
+ * (`storedDivision`). The municipality is not derived here: it is the company's own answer, a code
+ * of the same catalogue within this province (`fiscal_profile.municipio`).
  */
-export function provinceCode(value: string | null | undefined): string | null {
-  const prefix = provincePrefix(value);
-  return prefix ? `${prefix}0000` : null;
-}
-
-/**
- * The six-digit DGII code of a municipality (`PPMM00`) or distrito municipal (`PPMMDD`), or null.
- *
- * Null when it cannot be determined — `Municipio` is optional in the schema, and omitting it is
- * honest where declaring the province's cabecera for a company located elsewhere is not (the old
- * fallback did exactly that).
- */
-export function municipalityCode(
-  province: string | null | undefined,
-  municipality: string | null | undefined,
-): string | null {
-  const prefix = provincePrefix(province);
-  if (!prefix) return null;
-
-  const raw = (municipality ?? '').trim();
-  if (!raw) return null;
-  // Stored codes: the six-digit DGII code, the legacy four-digit `PPMM`, or the two-digit `MM`.
-  if (/^\d{6}$/.test(raw)) return raw.startsWith(prefix) && DGII_TERRITORIAL_CODE_SET.has(raw) ? raw : null;
-  if (/^\d{4}$/.test(raw)) return known(raw.startsWith(prefix) ? `${raw}00` : null);
-  if (/^\d{2}$/.test(raw)) return known(`${prefix}${raw}00`);
-
-  const wanted = normalize(raw).replace(/[_\s]+/g, ' ');
-  const candidates = DGII_TERRITORIAL_CODES.filter(
-    ([code, name]) => code.startsWith(prefix) && !code.endsWith('0000') && normalize(name) === wanted,
-  );
-  // A municipality and its head distrito municipal share a name; the municipality is what is meant.
-  const municipio = candidates.find(([code]) => code.endsWith('00')) ?? candidates[0];
-  return municipio ? municipio[0] : null;
-}
-
-function provincePrefix(value: string | null | undefined): string | null {
-  const raw = (value ?? '').trim();
-  if (!raw) return null;
-  if (/^\d{2}$/.test(raw)) return DOMINICAN_PROVINCE_CODES[raw] ? raw : null;
-  if (/^\d{6}$/.test(raw)) return raw.endsWith('0000') && DGII_TERRITORIAL_CODE_SET.has(raw) ? raw.slice(0, 2) : null;
-
-  const normalized = normalize(raw).replace(/^provincia /, '');
-  for (const [prefix, name] of Object.entries(DOMINICAN_PROVINCE_CODES)) {
-    if (normalize(name) === normalized) return prefix;
-  }
-  return null;
-}
-
-function known(code: string | null): string | null {
+export function provinceCode(state: string | null | undefined): string | null {
+  const code = /^\d{2}$/.test(state ?? '') ? `${state}0000` : null;
   return code && DGII_TERRITORIAL_CODE_SET.has(code) ? code : null;
 }
 
@@ -226,15 +167,4 @@ export function unitOfMeasureCode(unit: string | null | undefined): string | nul
 export function declaredIncomeType(attributes: Readonly<Record<string, string>> | null | undefined): string | null {
   const raw = (attributes?.['tipoIngreso'] ?? '').trim();
   return validateDocumentFiscalAttributes('DO', { tipoIngreso: raw }).length === 0 && raw ? raw : null;
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-/** Lower-case, accent-stripped, for matching a stored name against a catalogue label. */
-function normalize(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim();
 }

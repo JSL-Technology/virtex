@@ -78,7 +78,7 @@ Angular client-web ─►│ ai/  ai-gateway · forecasting · anomalies · prod
   - Un `@Cron` con `scheduler-lock.service.ts` dispara el reentrenamiento nocturno, escalonado por hash de empresa, usando `runAsTenantJob` (sin él, la RLS devuelve cero filas en silencio).
   - Hay disparos incrementales por evento con `@nestjs/event-emitter`, por ejemplo tras cerrar un turno de POS.
 - **Planes:** se añaden `ai_forecasting`, `ai_anomalies`, `ai_vision` y `ai_assistant` a `SAAS_FEATURE_KEYS` (`saas/saas.config.ts`). Las rutas se protegen con `@CheckFeature`. El consumo de LLM se mide con `@CheckPlanLimit(SaasResource.AI_CREDITS)`.
-- **Permisos:** `ai.permissions.ts` define `AI_FORECAST_VIEW`, `AI_ANOMALY_VIEW`, `AI_ANOMALY_RESOLVE` y `AI_VISION_USE`. Se registran en `shared/permissions/index.ts` y `config/roles.config.ts`.
+- **Permisos:** `ai.permissions.ts` define `AI_FORECAST_VIEW`, `AI_ANOMALY_VIEW`, `AI_ANOMALY_RESOLVE` y `AI_VISION_USE`. Se registran en `shared/permissions/index.ts` y `roles/roles.config.ts`.
 
 ---
 

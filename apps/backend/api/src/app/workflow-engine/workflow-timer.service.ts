@@ -1,9 +1,9 @@
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { forEachTenant } from '../shared/tenancy/tenant-job';
 import { WorkflowEngineService } from './workflow-engine.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The engine's clock.
@@ -21,7 +21,7 @@ export class WorkflowTimerService {
   private escalating = false;
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly engine: WorkflowEngineService,
   ) {}
 
@@ -31,7 +31,7 @@ export class WorkflowTimerService {
     if (this.sweeping) return;
     this.sweeping = true;
     try {
-      await forEachTenant(this.dataSource, async (organizationId) => {
+      await this.db.forEachTenant(async (organizationId) => {
         const resumed = await this.engine.resumeDueTimers(organizationId);
         if (resumed > 0) {
           this.logger.log(`Reanudadas ${resumed} instancia(s) por temporizador (empresa ${organizationId}).`);
@@ -48,7 +48,7 @@ export class WorkflowTimerService {
     if (this.escalating) return;
     this.escalating = true;
     try {
-      await forEachTenant(this.dataSource, async (organizationId) => {
+      await this.db.forEachTenant(async (organizationId) => {
         const escalated = await this.engine.escalateOverdue(organizationId);
         if (escalated > 0) this.logger.log(`${escalated} tarea(s) vencida(s) escalada(s) (empresa ${organizationId}).`);
       });

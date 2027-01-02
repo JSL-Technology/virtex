@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { ISO_MONTH_PATTERN } from '@virtex/shared/types';
 import { PRICE_INDEX_SERIES, priceIndexSeries, type PriceIndexSeriesDefinition } from '../markets';
 import { UnprocessableEntityError } from '../i18n/localized.exception';
-import { toIsoMonth, todayIso, type IsoMonth } from '../common/dates';
+import { toIsoMonth, type IsoMonth } from '../common/dates';
+import { countryToday } from '../shared/fiscal-clock';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * General price indices: the series each market prescribes for restating its statements (IAS 29),
@@ -82,7 +84,7 @@ export function trimLevel(value: string): string {
 
 @Injectable()
 export class PriceIndicesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** Every series a market prescribes, in code order. */
   catalogue(): PriceIndexSeriesDefinition[] {
@@ -114,7 +116,7 @@ export class PriceIndicesService {
     manager?: EntityManager,
   ): Promise<Map<IsoMonth, ResolvedPriceIndexValue>> {
     this.requireSeries(seriesCode);
-    const em = manager ?? this.dataSource.manager;
+    const em = manager ?? this.db.manager;
     const rows: Array<{
       period: string;
       p_id: string | null;
@@ -176,7 +178,7 @@ export class PriceIndicesService {
   async history(organizationId: string, seriesCode: string, period: IsoMonth): Promise<PriceIndexRevision[]> {
     this.requireSeries(seriesCode);
     assertMonth(period);
-    const rows: Array<Record<string, unknown>> = await this.dataSource.query(
+    const rows: Array<Record<string, unknown>> = await this.db.query(
       `
       SELECT 'PLATFORM' AS "source", "value"::text AS "value", "revision",
              to_char("published_on", 'YYYY-MM-DD') AS "publishedOn", "reference", "recorded_at" AS "recordedAt",
@@ -229,9 +231,11 @@ export class PriceIndicesService {
 
   /** The rules every recorded month obeys, whoever records it. Throws the first refusal. */
   validateEntries(seriesCode: string, entries: readonly PriceIndexEntry[]): void {
-    this.requireSeries(seriesCode);
+    const series = this.requireSeries(seriesCode);
     if (entries.length === 0) throw new UnprocessableEntityError('price_indices.nothing_to_record');
-    const currentMonth = toIsoMonth(todayIso());
+    // The month the publisher's country is in: a series is published on its own calendar, and the
+    // server's UTC month began a month early every last evening of it west of Greenwich (F-45).
+    const currentMonth = toIsoMonth(countryToday(series.country));
     const seen = new Set<string>();
     for (const entry of entries) {
       assertMonth(entry.period);
@@ -314,7 +318,7 @@ export class PriceIndicesService {
       }
       return { recorded, unchanged };
     };
-    return manager ? execute(manager) : this.dataSource.transaction(execute);
+    return manager ? execute(manager) : this.db.transaction(execute);
   }
 }
 

@@ -9,7 +9,7 @@ operaciones críticas.
 | Elemento | Estado |
 |---|---|
 | Informes operativos | Sobre la base transaccional: estados financieros, balanza, auxiliares, antigüedad de saldos (`financial-reporting`, `reports`) |
-| Analítica | Vista materializada (`analytical_report_data`) con índice único para refrescarse en concurrencia; `analytical-reporting`, `bi`, `dashboard` |
+| Analítica | Tabla de hechos `analytical_ledger_facts`, con RLS, que la base mantiene al día en la misma transacción que cambia el libro (ADR-0042); `analytical-reporting`, `bi`, `dashboard` |
 | Calidad de datos | Detección de duplicados por contrato (`contracts/data-quality`) |
 | IA | Motor en Python con rol de base propio (`apps/ai-engine`), propuestas que una persona revisa (`proposed_audit_adjustments`, sugerencias de duplicados), presupuesto de IA por empresa |
 

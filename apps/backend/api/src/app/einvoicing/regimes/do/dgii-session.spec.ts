@@ -1,6 +1,7 @@
 import { DgiiCredentialsRefusedError } from './dgii-error-message';
 import { DgiiTransportError } from './dgii-delivery';
-import { DgiiSession, DgiiSessionRefusedError, DgiiTokenSource } from './dgii-session';
+import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
+import type { AuthorityTokenSource } from '../authority-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { ServiceUnavailableError } from '../../../i18n/localized.exception';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
@@ -14,7 +15,7 @@ describe('DgiiSession', () => {
   const refusedToken = () => new DgiiTransportError('einvoicing.transport.authority_token_rejected', FiscalDelivery.NOT_DELIVERED, 401, 'HTTP 401');
 
   /** Hands out tok-1, tok-2, … and records, in order, what was asked of it. */
-  function tokens(): DgiiTokenSource & { log: string[]; getToken: jest.Mock; invalidate: jest.Mock } {
+  function tokens(): AuthorityTokenSource & { log: string[]; getToken: jest.Mock; invalidate: jest.Mock } {
     const log: string[] = [];
     let issued = 0;
     return {

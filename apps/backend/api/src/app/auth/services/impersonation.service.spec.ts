@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken } from '../../shared/tenancy/tenant-unit-of-work';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { ImpersonationService } from './impersonation.service';
 import { UserCacheService } from '../modules/user-cache.service';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
@@ -82,7 +82,7 @@ describe('ImpersonationService — privilege escalation guards', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ImpersonationService,
-        { provide: getRepositoryToken(User), useValue: userRepositoryMock },
+        { provide: tenantRepositoryToken(User), useValue: userRepositoryMock },
         { provide: UserCacheService, useValue: { clearUserSession: jest.fn() } },
         { provide: MembershipService, useValue: membershipMock },
       ],

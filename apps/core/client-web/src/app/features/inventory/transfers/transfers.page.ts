@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NavigationActionsService } from '../../../core/navigation/navigation-actions.service';
 import { DocumentIntentService } from '../../../core/navigation/document-intent.service';
@@ -9,7 +10,6 @@ import { Ban, CheckCircle, LucideAngularModule, PlusCircle, RotateCw } from 'luc
 import { TranslateModule, FORMAT_PIPES } from '@virtex/shared/ui-i18n';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxBadgeComponent } from '../../../shared/components/badge';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { StockTransfer, StockDocumentStatus, StockService } from '../data/stock.service';
@@ -17,10 +17,11 @@ import { STOCK_DOCUMENT_TONE } from '../adjustments/adjustment-form.page';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 
 /** Transfers between warehouses: drafts, and what was posted, newest first. */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-stock-transfers-page',
   standalone: true,
-  imports: [...VX_CONTEXT_MENU, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [CanOpenDirective, ...VX_CONTEXT_MENU, FormsModule, ...VX_FORM_A11Y, RouterLink, TranslateModule, LucideAngularModule, ...FORMAT_PIPES, ListShellComponent, VxBadgeComponent, RowLinkDirective],
   templateUrl: './transfers.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,13 +40,13 @@ export class StockTransfersPage implements OnInit {
         {
           id: 'document',
           items: [
-            { id: 'post', label: 'inventory.transfers.post', icon: CheckCircle, permission: 'inventory:transfer', visible: () => doc.status === 'DRAFT', run: () => ask('post') },
+            { id: 'post', label: 'inventory.transfers.post', icon: CheckCircle, permission: PERMISSIONS.INVENTORY_TRANSFER, visible: () => doc.status === 'DRAFT', run: () => ask('post') },
           ],
         },
         {
           id: 'corrections',
           items: [
-            { id: 'cancel', label: 'inventory.transfers.cancel_document', icon: Ban, danger: true, permission: 'inventory:transfer', visible: () => doc.status === 'DRAFT', run: () => ask('cancel') },
+            { id: 'cancel', label: 'inventory.transfers.cancel_document', icon: Ban, danger: true, permission: PERMISSIONS.INVENTORY_TRANSFER, visible: () => doc.status === 'DRAFT', run: () => ask('cancel') },
           ],
         },
         { id: 'list', items: [{ id: 'refresh', label: 'actions.refresh', icon: RotateCw, run: () => this.load() }] },

@@ -63,7 +63,7 @@ export function settlementOf(sale: Pick<PosSale, 'payments' | 'paymentMethod' | 
  * - Prices are net of ITBIS, as on the ticket; a line at 0 % is exempt, the Dominican catalogue's
  *   «ITBIS Exento 0%».
  */
-export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
+export function posSaleAsInvoice(sale: PosSale, timeZone: string, currencyCode: string): Invoice {
   const issueDate = fiscalDate(timeZone, sale.createdAt);
   const settlement = settlementOf(sale);
   const invoice = new Invoice();
@@ -85,7 +85,10 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     fiscalNumberExpiresAt: sale.fiscalNumberExpiresAt ?? null,
     fiscalAttributes: sale.fiscalAttributes ?? {},
     customerName: sale.customerName ?? '',
+    // The number with the document the till resolved it as (L-8b).
     customerTaxId: sale.customerTaxId ?? null,
+    customerTaxIdType: sale.customerTaxIdType ?? null,
+    customerTaxIdCountry: sale.customerTaxIdCountry ?? null,
     customerAddress: null,
     issueDate,
     dueDate: issueDate,
@@ -97,7 +100,8 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
     serviceCharge: 0,
     taxWithheld: 0,
     incomeTaxWithheld: 0,
-    currencyCode: 'DOP',
+    // The till sells in the company's currency, at the rate of one: what its ticket states.
+    currencyCode,
     exchangeRate: 1,
     originalInvoiceId: null,
   });
@@ -139,7 +143,7 @@ export function posSaleAsInvoice(sale: PosSale, timeZone: string): Invoice {
  *   the e-CF's `IndicadorNotaCredito` says the note does not reduce the ITBIS.
  *   *Verificar en certificación* that the DGII accepts those lines with `IndicadorFacturacion` 4.
  */
-export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, timeZone: string): Invoice {
+export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, timeZone: string, currencyCode: string): Invoice {
   const issueDate = fiscalDate(timeZone, saleReturn.createdAt);
   const invoice = new Invoice();
   Object.assign(invoice, {
@@ -158,7 +162,10 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     fiscalNumberExpiresAt: saleReturn.fiscalNumberExpiresAt ?? null,
     fiscalAttributes: saleReturn.fiscalAttributes ?? {},
     customerName: sale.customerName ?? '',
+    // The number with the document the till resolved it as (L-8b).
     customerTaxId: sale.customerTaxId ?? null,
+    customerTaxIdType: sale.customerTaxIdType ?? null,
+    customerTaxIdCountry: sale.customerTaxIdCountry ?? null,
     customerAddress: null,
     issueDate,
     dueDate: issueDate,
@@ -170,7 +177,8 @@ export function posReturnAsInvoice(saleReturn: PosSaleReturn, sale: PosSale, tim
     serviceCharge: 0,
     taxWithheld: 0,
     incomeTaxWithheld: 0,
-    currencyCode: 'DOP',
+    // The till sells in the company's currency, at the rate of one: what its ticket states.
+    currencyCode,
     exchangeRate: 1,
     originalInvoiceId: null,
     adjustmentReason: saleReturn.fullReturn && !saleReturn.late ? 'ANNULMENT' : 'GOODS_RETURN',

@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'fixed_assets:manage'" routerLink="/accounting/fixed-assets/categories/new" class="primary-button">
+  <a listActions routerLink="/accounting/fixed-assets/categories/new" class="primary-button">
     <lucide-icon [img]="NewIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'fixed_assets.categories.new' | translate }}</span>
   </a>

@@ -1,5 +1,4 @@
-import { Injectable, Logger, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Injectable, Logger, UnauthorizedException, Inject } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
@@ -13,6 +12,7 @@ import { AuthenticatedUser, PrincipalRole } from '../../security/principal';
 import { CachedUser } from '../interfaces/cached-user.interface';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { SessionRegistryService } from './session-registry.service';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The single place where a JWT payload becomes an authenticated principal.
@@ -51,9 +51,8 @@ export class UserIdentityService {
   ]);
 
   constructor(
-    @Inject(forwardRef(() => UsersService))
     private readonly usersService: UsersService,
-    @InjectRepository(Organization)
+    @InjectTenantRepository(Organization)
     private readonly orgRepository: Repository<Organization>,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly sessionRegistry: SessionRegistryService,

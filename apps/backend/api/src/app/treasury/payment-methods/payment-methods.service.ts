@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentMethod } from '../entities/payment-method.entity';
 import { CreatePaymentMethodDto, UpdatePaymentMethodDto } from '../dto/payment-method.dto';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { marketFor } from '../../markets';
 import { translationsAfterEdit } from '../../organizations/contracts/books-language.contract';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The company's payment methods.
@@ -23,7 +23,7 @@ import { translationsAfterEdit } from '../../organizations/contracts/books-langu
 @Injectable()
 export class PaymentMethodsService {
   constructor(
-    @InjectRepository(PaymentMethod) private readonly methods: Repository<PaymentMethod>,
+    @InjectTenantRepository(PaymentMethod) private readonly methods: Repository<PaymentMethod>,
     private readonly tenantCountry: TenantCountryResolver,
   ) {}
 
@@ -88,7 +88,7 @@ export class PaymentMethodsService {
    * fixes these codes for the 606» explains everything.
    */
   private async assertEditable(organizationId: string): Promise<void> {
-    const { payments } = marketFor(await this.tenantCountry.resolveOrNull(organizationId));
+    const { payments } = marketFor(await this.tenantCountry.resolve(organizationId));
     if (payments.catalogue === 'AUTHORITY_FIXED') {
       throw new ForbiddenError('treasury.payment_methods_fixed_in_market', {
         authority: payments.authority ?? '',

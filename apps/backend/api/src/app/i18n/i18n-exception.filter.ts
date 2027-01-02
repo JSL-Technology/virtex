@@ -14,6 +14,7 @@ import { isLocalizedError } from './localized.exception';
 import { composeKey } from '@virtex/shared/types';
 import { currentLanguage } from './request-locale';
 import { fieldLabel, fieldLabelKey } from './validation-messages';
+import { databaseFailures, isPoolAcquireTimeout } from '../shared/observability/data-access-metrics';
 import { FieldProblem, PROBLEM_MEDIA_TYPE, ProblemDetails, isPublicApiPath } from '../common/public-api/problem-details';
 
 /**
@@ -103,6 +104,8 @@ export class I18nExceptionFilter implements ExceptionFilter {
       this.logger.debug(`${where} -> ${status} ${code}`);
     }
 
+    const retryAfter = (extra as { retryAfterSeconds?: number }).retryAfterSeconds;
+    if (retryAfter) httpAdapter.setHeader(ctx.getResponse(), 'Retry-After', String(retryAfter));
     const path = httpAdapter.getRequestUrl(request) ?? '';
     if (isPublicApiPath(path)) {
       httpAdapter.setHeader(ctx.getResponse(), 'content-type', PROBLEM_MEDIA_TYPE);
@@ -188,18 +191,15 @@ export class I18nExceptionFilter implements ExceptionFilter {
   }
 
   private describe(exception: unknown): Described {
-    // The pool's own refusal (`connectionTimeoutMillis`), which has no class or code to tell it by.
-    if (exception instanceof Error && exception.message === 'timeout exceeded when trying to connect') {
-      return { status: HttpStatus.SERVICE_UNAVAILABLE, code: 'SERVER_BUSY', messageKey: 'errors.server_busy', params: {}, extra: {} };
-    }
-
     if (isLocalizedError(exception)) {
       return {
         status: exception.getStatus(),
         code: exception.code,
         messageKey: exception.messageKey,
         params: exception.params,
-        extra: {},
+        // A request that waited its whole turn for a connection (`ConnectionTurns`) is told when to
+        // try again, as one the pool itself refused is (AUDIT-002).
+        extra: exception.code === SERVER_BUSY ? { retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS } : {},
       };
     }
 
@@ -237,12 +237,33 @@ export class I18nExceptionFilter implements ExceptionFilter {
       };
     }
 
+    // The database could not serve the request at all — saturated pool, server unreachable or
+    // restarting, statement cut off by its timeout. Not a bug in a query and not the reader's input:
+    // a 503 the client may retry, each with its own code (AUDIT-002).
+    const availability = describeDatabaseAvailability(exception);
+    if (availability) {
+      databaseFailures.inc({ family: availability.family });
+      return {
+        status: availability.status,
+        code: availability.code,
+        messageKey: availability.messageKey,
+        params: {},
+        extra: availability.retryAfterSeconds ? { retryAfterSeconds: availability.retryAfterSeconds } : {},
+      };
+    }
+
     if (exception instanceof QueryFailedError) {
       const driver = exception.driverError as { code?: string; message?: string; detail?: string } | undefined;
       const mapped = describePostgresFailure(driver?.code, driver?.message ?? exception.message);
       if (mapped) {
         const duplicate = driver?.code === '23505' ? this.describeDuplicate(driver.detail) : null;
         return duplicate ?? { ...mapped, params: {}, extra: {} };
+      }
+      // A write refused by row-level security is a unit of work that ran without its tenant, or as
+      // the wrong one: a defect, so it stays a 500 — but a counted one, because an isolation
+      // failure must be visible as such and not as one more internal error.
+      if (driver?.code === '42501' && /row-level security/i.test(driver?.message ?? '')) {
+        databaseFailures.inc({ family: 'rls_denied' });
       }
       // An unmapped database failure is a bug in a query, not something a reader can act on.
       // Falling through deliberately: the generic branch logs the stack and says nothing more.
@@ -424,6 +445,82 @@ export function describePostgresFailure(
     return { status: HttpStatus.CONFLICT, code: 'RECORD_IN_USE', messageKey: 'errors.record_in_use' };
   }
   return POSTGRES_CODES[driverCode ?? ''] ?? null;
+}
+
+/** The code of «the server is busy, try again»: a pool that ran out, or a turn that ran out. */
+const SERVER_BUSY = 'SERVER_BUSY';
+const BUSY_RETRY_AFTER_SECONDS = 5;
+
+/** A database failure that is about availability, not about the request. */
+export interface DatabaseAvailabilityFailure {
+  family: 'pool_saturated' | 'unavailable' | 'statement_timeout' | 'lock_unavailable';
+  status: number;
+  code: string;
+  messageKey: string;
+  retryAfterSeconds?: number;
+}
+
+/** SQLSTATEs that mean the server cannot serve this connection now (class 08, 53300, 57P0x). */
+const UNAVAILABLE_SQLSTATES = new Set(['08000', '08001', '08003', '08004', '08006', '53300', '57P01', '57P02', '57P03']);
+const UNAVAILABLE_ERRNO = new Set(['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH']);
+
+/**
+ * Which availability failure `exception` is, or null.
+ *
+ * Kept apart from `POSTGRES_CODES` on purpose: those are answers about the reader's data; these are
+ * answers about the platform, and every one of them is counted on `db_failures_total`. Distinguished
+ * from each other because the remedies differ — a saturated pool is load (scale, or find the request
+ * holding connections), an unreachable server is an outage, a statement timeout is one slow query.
+ */
+export function describeDatabaseAvailability(exception: unknown): DatabaseAvailabilityFailure | null {
+  // The pool's own refusal (`connectionTimeoutMillis`), which has no class or code to tell it by.
+  // The same answer as a request that waited its whole turn (`ConnectionTurns`): the server is
+  // busy, which is load and not a fault, and a client may try again.
+  if (isPoolAcquireTimeout(exception)) {
+    return {
+      family: 'pool_saturated',
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: SERVER_BUSY,
+      messageKey: 'errors.server_busy',
+      retryAfterSeconds: BUSY_RETRY_AFTER_SECONDS,
+    };
+  }
+  const driver =
+    exception instanceof QueryFailedError
+      ? (exception.driverError as { code?: string } | undefined)
+      : (exception as { code?: unknown } | undefined);
+  const code = typeof driver?.code === 'string' ? driver.code : undefined;
+  const message = exception instanceof Error ? exception.message : '';
+  if (
+    (code && (UNAVAILABLE_SQLSTATES.has(code) || UNAVAILABLE_ERRNO.has(code))) ||
+    /^Connection terminated/i.test(message)
+  ) {
+    return {
+      family: 'unavailable',
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'DATABASE_UNAVAILABLE',
+      messageKey: 'errors.database_unavailable',
+      retryAfterSeconds: 15,
+    };
+  }
+  if (code === '57014') {
+    return {
+      family: 'statement_timeout',
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      code: 'DATABASE_TIMEOUT',
+      messageKey: 'errors.database_timeout',
+      retryAfterSeconds: 5,
+    };
+  }
+  if (code === '55P03') {
+    return {
+      family: 'lock_unavailable',
+      status: HttpStatus.CONFLICT,
+      code: 'CONCURRENT_UPDATE',
+      messageKey: 'errors.concurrent_update',
+    };
+  }
+  return null;
 }
 
 /** `a, "b, c", d` → `['a', 'b, c', 'd']`: PostgreSQL quotes a key value that contains a comma. */

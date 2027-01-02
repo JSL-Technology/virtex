@@ -3,7 +3,9 @@ import { hasPermission } from '@virtex/shared/util-auth';
 import {
   ApprovalSource,
   ApprovalViewer,
+  ApproveInput,
   PendingDecision,
+  RejectInput,
 } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
 import { ForbiddenError, NotFoundError } from '../i18n/localized.exception';
@@ -38,14 +40,14 @@ export class ApprovalsInboxService {
     return answers.flat().sort((a, b) => Number(b.canDecide) - Number(a.canDecide));
   }
 
-  async approve(user: AuthenticatedUser, sourceId: string, id: string, comment?: string): Promise<void> {
+  async approve(user: AuthenticatedUser, sourceId: string, id: string, input: ApproveInput = {}): Promise<void> {
     const viewer = viewerOf(user);
-    await this.source(viewer, sourceId).approve(id, viewer, comment);
+    await this.source(viewer, sourceId).approve(id, viewer, input);
   }
 
-  async reject(user: AuthenticatedUser, sourceId: string, id: string, reason: string): Promise<void> {
+  async reject(user: AuthenticatedUser, sourceId: string, id: string, input: RejectInput): Promise<void> {
     const viewer = viewerOf(user);
-    await this.source(viewer, sourceId).reject(id, viewer, reason);
+    await this.source(viewer, sourceId).reject(id, viewer, input);
   }
 
   private sourcesFor(viewer: ApprovalViewer): ApprovalSource[] {

@@ -1,17 +1,16 @@
 import { createHash } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
 import { composeKey, type LanguageCode } from '@virtex/shared/types';
-import { DataSource } from 'typeorm';
 import { csvLine } from '../../common/files/csv';
 import { type ZipEntry, zipStream } from '../../common/files/zip-stream';
 import { I18nService } from '../../i18n/i18n.service';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { currentLanguage } from '../../i18n/request-locale';
-import { organizationTimeZone } from '../../shared/fiscal-clock';
+import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { fiscalNumberText, typeOfFiscalNumber } from '../../markets';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What a document of the archive is to the company. */
 export type ArchiveSource = 'ISSUED' | 'RECEIVED' | 'DECLARED';
@@ -38,6 +37,8 @@ interface Company {
   legalName: string;
   taxId: string | null;
   timeZone: string;
+  /** Its market, whose retention policy the archive states. */
+  country: string;
 }
 
 /** A line of the index: everything as text, already in the reader's language. */
@@ -85,18 +86,18 @@ const INDEX_COLUMNS = [
 @Injectable()
 export class FiscalArchiveService {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly i18n: I18nService,
   ) {}
 
   async overview(organizationId: string): Promise<FiscalArchiveOverview> {
-    const { timeZone } = await this.company(organizationId);
-    const [policy]: Array<{ years: number; legal_basis: string | null }> = await this.dataSource.query(
+    const { timeZone, country } = await this.company(organizationId);
+    const [policy]: Array<{ years: number; legal_basis: string | null }> = await this.db.query(
       `SELECT "virtex_fiscal_retention_years"($1) AS years,
-              (SELECT p."legal_basis" FROM "fiscal_retention_policies" p JOIN "organizations" o ON upper(o."country") = p."country_code" WHERE o."id" = $1) AS legal_basis`,
-      [organizationId],
+              (SELECT p."legal_basis" FROM "fiscal_retention_policies" p WHERE p."country_code" = $2) AS legal_basis`,
+      [organizationId, country],
     );
-    const months: Array<{ month: string; issued: number; received: number; declared: number }> = await this.dataSource.query(
+    const months: Array<{ month: string; issued: number; received: number; declared: number }> = await this.db.query(
       `SELECT to_char(day, 'YYYY-MM') AS month,
               count(*) FILTER (WHERE source = 'ISSUED')::int AS issued,
               count(*) FILTER (WHERE source = 'RECEIVED')::int AS received,
@@ -115,7 +116,7 @@ export class FiscalArchiveService {
    */
   async download(organizationId: string, period: string): Promise<{ fileName: string; stream: Readable }> {
     const company = await this.company(organizationId);
-    const documents: ArchivedDocument[] = await this.dataSource.query(
+    const documents: ArchivedDocument[] = await this.db.query(
       `SELECT id, source, day::text AS day FROM (${ARCHIVED}) archived
         WHERE to_char(day, 'YYYY-MM') LIKE $3 ORDER BY source, day, number, id`,
       [organizationId, company.timeZone, `${period}%`],
@@ -146,7 +147,7 @@ export class FiscalArchiveService {
       const ofSource = documents.filter((document) => document.source === source);
       for (let from = 0; from < ofSource.length; from += BATCH) {
         const batch = ofSource.slice(from, from + BATCH);
-        const read = await runAsTenantJob(this.dataSource, organizationId, () => this.read(source, organizationId, batch.map(({ id }) => id)));
+        const read = await this.db.run(organizationId, () => this.read(source, organizationId, batch.map(({ id }) => id)));
         for (const { id, day } of batch) {
           const document = read.get(id);
           if (!document) continue;
@@ -199,15 +200,12 @@ export class FiscalArchiveService {
   }
 
   private async company(organizationId: string): Promise<Company> {
-    const [row]: Array<{ legal_name: string; tax_id: string | null; country: string | null; timezone: string | null }> = await this.dataSource.query(
-      `SELECT "legal_name", "tax_id", "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    return { legalName: row.legal_name, taxId: row.tax_id, timeZone: organizationTimeZone(row) };
+    const { legalName, taxId, timeZone, country } = await organizationFiscalIdentity(this.db.manager, organizationId);
+    return { legalName, taxId, timeZone, country };
   }
 
   private async read(source: ArchiveSource, organizationId: string, ids: readonly string[]): Promise<Map<string, ArchivedContent>> {
-    const rows: ContentRow[] = await this.dataSource.query(CONTENT[source], [organizationId, ids]);
+    const rows: ContentRow[] = await this.db.query(CONTENT[source], [organizationId, ids]);
     return new Map(rows.map((row) => [row.id, contentOf(source, row)]));
   }
 }

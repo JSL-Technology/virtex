@@ -4,7 +4,7 @@
  *
  * The defect this pins: registration persisted `taxId.replace(/[^\d]/g, '')`, deleting every
  * non-digit for every country. `organizations` carries a unique index on
- * `(tax_id, fiscal_region_id)`, so in the six markets where that stripped meaningful characters
+ * `(tax_id, country)`, so in the six markets where that stripped meaningful characters
  * two DIFFERENT companies collapsed to the same stored value, and the second one to sign up was
  * refused with a generic conflict — after paying. A unit test cannot show that: the failure is
  * the database constraint firing on the second insert, so the check has to reach a real database.
@@ -36,7 +36,9 @@ import {
   validateFiscalFields,
   validateTaxId,
 } from '../../apps/backend/api/src/app/markets';
-import { purgeProbeAccounts } from './probe-cleanup';
+import { marketTimeZone } from '../../apps/backend/api/src/app/shared/fiscal-clock';
+import { marketBooksLanguage } from '../../apps/backend/api/src/app/shared/market-defaults';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const GREEN = '\u001b[32m';
 const RED = '\u001b[31m';
@@ -59,7 +61,7 @@ const COLLIDING_PAIRS: Array<[string, string, string, string]> = [
   ['VE', 'J-30599168-5', 'V-30599168-5', 'a company and a natural person'],
 ];
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn'],
     abortOnError: false,
@@ -69,13 +71,20 @@ async function main() {
   const regions = ds.getRepository(FiscalRegion);
   const created: string[] = [];
 
-  // The identities below are the same well-formed ones `verify:provisioning` registers, and
-  // `organizations` is uniquely indexed on (tax_id, fiscal_region_id). Two verification scripts
-  // sharing one database must not depend on the order they happen to run in: whichever ran second
-  // failed on a duplicate key and reported it as the product colliding distinct taxpayers, which
-  // is the precise opposite of what it proves.
-  const released = await purgeProbeAccounts(ds);
-  if (released > 0) console.log(`\n  · released ${released} fiscal identity(ies) held by a previous run`);
+  // The identities below are the point of the checks, so they cannot be drawn, and
+  // `organizations` is uniquely indexed on (tax_id, country). A company of another run holding one
+  // would fail the insert, and read as the product colliding distinct taxpayers, the precise
+  // opposite of what it proves. So each is asked for first, and a holder is named as what it is.
+  const heldElsewhere = async (country: string, taxId: string): Promise<boolean> => {
+    const holder = await run.holderOf(taxId, country);
+    if (holder) {
+      bad(
+        `${country} ${taxId} is held by «${holder.legalName}» (${holder.id}), a company this run did not create`,
+        'an earlier run left it, or another runs beside this one: npm run verify:probe-residue -- erase <id>',
+      );
+    }
+    return holder !== null;
+  };
 
   try {
     console.log('\nCanonical form is preserved end to end');
@@ -94,17 +103,21 @@ async function main() {
         continue;
       }
       const canonical = canonicalizeTaxId(country, value);
+      if (await heldElsewhere(country, canonical)) continue;
       const saved = await orgs.save(
         orgs.create({
           legalName: `Roundtrip ${country} ${Date.now()}`,
           taxId: canonical,
-          fiscalRegionId: region.id,
           country,
+          // Every company keeps its books on a clock (L-9c) and in a language (L-9d): its market's,
+          // as the signup gives them.
+          timezone: marketTimeZone(country),
+          booksLanguage: marketBooksLanguage(country),
           taxpayerKind: TaxpayerKind.COMPANY,
           taxIdVerifiedAt: new Date(),
         }),
       );
-      created.push(saved.id);
+      created.push(run.adopt(saved.id));
 
       const reloaded = await orgs.findOneByOrFail({ id: saved.id });
       if (reloaded.taxId === canonical && canonicalizeTaxId(country, reloaded.taxId) === canonical) {
@@ -130,19 +143,21 @@ async function main() {
         continue;
       }
       const stamp = Date.now();
+      if ((await heldElsewhere(country, canonicalizeTaxId(country, a))) || (await heldElsewhere(country, canonicalizeTaxId(country, b)))) continue;
       try {
         for (const value of [a, b]) {
           const saved = await orgs.save(
             orgs.create({
               legalName: `Collision ${country} ${value} ${stamp}`,
               taxId: canonicalizeTaxId(country, value),
-              fiscalRegionId: region.id,
               country,
+              timezone: marketTimeZone(country),
+              booksLanguage: marketBooksLanguage(country),
               taxpayerKind: TaxpayerKind.COMPANY,
               taxIdVerifiedAt: new Date(),
             }),
           );
-          created.push(saved.id);
+          created.push(run.adopt(saved.id));
         }
         ok(`${country}: ${a} and ${b} coexist`, why);
       } catch (error) {
@@ -182,20 +197,15 @@ async function main() {
       }
     }
   } finally {
-    if (created.length) {
-      await orgs.delete(created);
-    }
     await app.close();
   }
 
   if (failures > 0) {
     console.error(`\n${RED}${failures} check(s) failed${RESET}\n`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nFISCAL IDENTITY SURVIVES STORAGE, AND DISTINCT TAXPAYERS STAY DISTINCT\n');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:fiscal-identity', main);

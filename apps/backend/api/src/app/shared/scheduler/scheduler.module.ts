@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduledJobRun } from './scheduled-job-run.entity';
 import { SchedulerLockService } from './scheduler-lock.service';
+import { TenantDataModule } from '../tenancy/tenant-data.module';
 
 /**
  * Global so any module with a `@Cron` can claim its work without importing anything.
@@ -12,7 +12,7 @@ import { SchedulerLockService } from './scheduler-lock.service';
  */
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([ScheduledJobRun])],
+  imports: [TenantDataModule.forFeature([ScheduledJobRun])],
   providers: [SchedulerLockService],
   exports: [SchedulerLockService],
 })

@@ -37,6 +37,7 @@ import { PurchaseOrderStatus } from '../../apps/backend/api/src/app/procurement/
 import { RfqsService } from '../../apps/backend/api/src/app/procurement/rfqs.service';
 import { PurchaseAgreementsService } from '../../apps/backend/api/src/app/procurement/purchase-agreements.service';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -45,7 +46,7 @@ function check(label: string, ok: boolean, detail = ''): void {
 }
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: ['error'] });
   await app.init();
 
@@ -63,26 +64,25 @@ async function main(): Promise<void> {
   const actor = '00000000-0000-4000-8000-000000000001';
   // A second person: whoever submits a bill the three-way match holds may not release it (CMP-01).
   const approver = '00000000-0000-4000-8000-000000000002';
-  const region = await localization.findRegionByCountryCode('DO');
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `Sonda Compras ${stamp}`,
     country: 'DO',
-    fiscalRegionId: region!.id,
     address: 'Av. 27 de Febrero 100',
     city: 'Santo Domingo',
     state: '01',
     phone: '8095550102',
     email: `compras${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
-  await localization.applyFiscalPackage(org, ds.manager);
+  await organizations.provisionFiscalPackage(org, ds.manager);
   const orgId = org.id;
   const [settings] = await ds.query(
     `SELECT default_inventory_id AS inventory, default_goods_received_not_invoiced_account_id AS grni,
             default_cost_of_goods_sold_id AS cogs
-       FROM organization_settings WHERE organization_id = $1`,
+       FROM account_defaults WHERE organization_id = $1`,
     [orgId],
   );
 
@@ -296,7 +296,11 @@ async function main(): Promise<void> {
     over = (error as { messageKey?: string }).messageKey ?? 'rechazada';
   }
   check('sin tolerancia, recibir de más se rechaza', over !== '', over || 'se recibió');
-  await ds.query(`UPDATE organization_settings SET po_receipt_over_tolerance_bps = 500 WHERE organization_id = $1`, [orgId]);
+  await ds.query(
+    `INSERT INTO procurement_settings (organization_id, po_receipt_over_tolerance_bps) VALUES ($1, 500)
+     ON CONFLICT (organization_id) DO UPDATE SET po_receipt_over_tolerance_bps = EXCLUDED.po_receipt_over_tolerance_bps`,
+    [orgId],
+  );
   const { order: overReceived } = await orders.receiveDocument(third.id, { lines: [{ lineId: third.lines[0].id, quantity: 10.5 }] } as never, orgId, actor);
   check('con 5 % de tolerancia, 10,5 de 10 se acepta', overReceived.status === PurchaseOrderStatus.RECEIVED, overReceived.status);
   let tableRefused = '';
@@ -367,12 +371,10 @@ async function main(): Promise<void> {
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nCOMPRAR MANTIENE EL MAYOR Y EL KÁRDEX DE ACUERDO');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:purchasing', main);

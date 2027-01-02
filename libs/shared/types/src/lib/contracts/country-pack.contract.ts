@@ -70,6 +70,12 @@ export interface CountryPackFiscalOption {
   code: string;
   label: string;
   labelKey: string | null;
+  /** Offered only to these kinds of person, where the authority's catalogue says so; null: to every kind. */
+  appliesTo: Array<'company' | 'individual'> | null;
+  /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
+  exclusive: boolean;
+  /** Offered only beside these answers of another field (`key`); null: beside any. */
+  onlyWith: { key: string; codes: string[] } | null;
 }
 
 /**
@@ -99,6 +105,19 @@ export interface CountryPackFiscalField {
   pattern: string | null;
   /** Placeholder, in the market's own shape. */
   example: string | null;
+  /** Asked only of these kinds of person; null: of every kind. */
+  appliesTo: Array<'company' | 'individual'> | null;
+  /**
+   * A buyer field's `required` binds only a buyer that states a tax ID (`identified`), the field
+   * being optional to one that states none; null: `required` binds every buyer it is asked of.
+   */
+  requiredOf: 'identified' | null;
+  /**
+   * Whether the field is answered follows another answer of the same profile: required when `key`
+   * holds one of `requiredFor`, to be left empty when it holds one of `refusedFor`, optional
+   * otherwise; `required` then says nothing. Null: the field stands on its own.
+   */
+  dependsOn: { key: string; requiredFor: string[]; refusedFor: string[] } | null;
 }
 
 export interface PublicCountryPack {
@@ -141,6 +160,16 @@ export interface PublicCountryPack {
      * the supplier's own document.
      */
     selfIssuedDocuments: CountryPackSelfIssuedDocument[];
+  };
+
+  customers: {
+    /**
+     * What the company's authority has it state about a buyer on every document, beyond the buyer's
+     * name, document and address: AFIP's receiver VAT condition. Answered once on the customer and
+     * frozen on each document. Empty where the authority asks nothing more of a buyer: the customer
+     * form then shows no such section.
+     */
+    fiscalAttributes: CountryPackFiscalField[];
   };
 
   products: {

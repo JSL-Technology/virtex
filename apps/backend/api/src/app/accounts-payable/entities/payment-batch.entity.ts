@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -22,6 +23,7 @@ export enum PaymentBatchStatus {
 
 /** One payment run: the bills it settled, the account the money left, and the entry it produced. */
 @Index('IDX_payment_batches_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity({ name: 'payment_batches' })
 @Index('IDX_payment_batches_org_date', ['organizationId', 'paymentDate'])
 @Index('UQ_payment_batches_org_number', ['organizationId', 'number'], { unique: true })

@@ -1,4 +1,5 @@
 import type { Customer } from '../customers/entities/customer.entity';
+import type { StatedDocument } from '../markets';
 import type { Invoice } from './entities/invoice.entity';
 
 /**
@@ -11,20 +12,59 @@ import type { Invoice } from './entities/invoice.entity';
  */
 export type BuyerSnapshot = Pick<
   Invoice,
-  'customerName' | 'customerAddress' | 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry' | 'customerCountry'
+  | 'customerName'
+  | 'customerAddress'
+  | 'customerAddressNumber'
+  | 'customerAddressComplement'
+  | 'customerAddressDistrict'
+  | 'customerCity'
+  | 'customerLocalityCode'
+  | 'customerStateOrProvince'
+  | 'customerPostalCode'
+  | 'customerTaxId'
+  | 'customerTaxIdType'
+  | 'customerTaxIdCountry'
+  | 'customerTaxpayerKind'
+  | 'customerFiscalProfile'
+  | 'customerCountry'
 >;
 
+/** The buyer's identifier as the document states it: the number with the document it is (L-8b). */
+export function buyerDocumentOf(
+  invoice: Pick<
+    Invoice,
+    'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'
+  >,
+): StatedDocument {
+  return {
+    taxId: invoice.customerTaxId ?? null,
+    type: invoice.customerTaxIdType ?? null,
+    country: invoice.customerTaxIdCountry ?? null,
+  };
+}
+
 export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
-  const taxId = customer.taxId?.trim() || null;
-  // Both halves of the catalogue's key, and only with a number: the customer's own CHECK pairs them.
-  const documented = !!taxId && !!customer.identityDocumentTypeCode && !!customer.identityDocumentCountry;
+  // A customer's number goes with the document it is, or neither is there
+  // (`CK_customers_identity_document`, L-8a), and with the kind of person it identifies
+  // (`CK_customers_taxpayer_kind`, L-8b2): they travel together, as stored.
   return {
     customerName: customer.companyName,
     customerAddress: customer.address ?? null,
-    customerTaxId: taxId,
-    customerTaxIdType: documented ? (customer.identityDocumentTypeCode as string) : null,
-    customerTaxIdCountry: documented ? (customer.identityDocumentCountry as string).toUpperCase() : null,
-    customerCountry: isoCountry(customer.country),
+    customerAddressNumber: customer.addressNumber ?? null,
+    customerAddressComplement: customer.addressComplement ?? null,
+    customerAddressDistrict: customer.addressDistrict ?? null,
+    customerCity: customer.city ?? null,
+    customerLocalityCode: customer.localityCode ?? null,
+    customerStateOrProvince: customer.stateOrProvince ?? null,
+    customerPostalCode: customer.postalCode ?? null,
+    customerTaxId: customer.taxId ?? null,
+    customerTaxIdType: customer.identityDocumentTypeCode ?? null,
+    customerTaxIdCountry: customer.identityDocumentCountry ?? null,
+    customerTaxpayerKind: customer.taxpayerKind ?? null,
+    // What the buyer answered of the market's buyer fields (L-8b3b), copied so a later edit of the
+    // customer does not change what an issued document states.
+    customerFiscalProfile: { ...(customer.fiscalProfile ?? {}) },
+    customerCountry: customer.country ?? null,
   };
 }
 
@@ -33,15 +73,18 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
   return {
     customerName: document.customerName,
     customerAddress: document.customerAddress ?? null,
+    customerAddressNumber: document.customerAddressNumber ?? null,
+    customerAddressComplement: document.customerAddressComplement ?? null,
+    customerAddressDistrict: document.customerAddressDistrict ?? null,
+    customerCity: document.customerCity ?? null,
+    customerLocalityCode: document.customerLocalityCode ?? null,
+    customerStateOrProvince: document.customerStateOrProvince ?? null,
+    customerPostalCode: document.customerPostalCode ?? null,
     customerTaxId: document.customerTaxId ?? null,
     customerTaxIdType: document.customerTaxIdType ?? null,
     customerTaxIdCountry: document.customerTaxIdCountry ?? null,
+    customerTaxpayerKind: document.customerTaxpayerKind ?? null,
+    customerFiscalProfile: { ...(document.customerFiscalProfile ?? {}) },
     customerCountry: document.customerCountry ?? null,
   };
-}
-
-/** A two-letter ISO 3166-1 code, or null: the customer's `country` is free text. */
-export function isoCountry(value: string | null | undefined): string | null {
-  const code = (value ?? '').trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? code : null;
 }

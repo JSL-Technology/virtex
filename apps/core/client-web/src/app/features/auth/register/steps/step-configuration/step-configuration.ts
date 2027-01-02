@@ -1,4 +1,6 @@
-import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,7 +16,9 @@ import { AuthInputComponent } from '../../../components/auth-input/auth-input.co
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { CountryNamesService } from '../../../../../core/i18n/countries';
 import { CountryFlagComponent } from '../../../../../shared/components/country-flag/country-flag.component';
-import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields';
+import { VxOptionCodePipe, fiscalOptionsFor } from '../../../../../shared/components/fiscal-fields';
+import { AddressModelService } from '../../../../../core/api/address-model.service';
+import { type AddressLines, addressLineLabel, bindAddressLines } from '../../../../../shared/components/address-lines';
 
 /**
  * The fiscal identity step: country, tax id, and the fiscal address.
@@ -38,15 +42,20 @@ import { VxOptionCodePipe } from '../../../../../shared/components/fiscal-fields
   templateUrl: './step-configuration.html',
   styleUrls: ['./step-configuration.scss'],
 })
-export class StepConfiguration {
+export class StepConfiguration implements OnInit {
   @Input() group!: FormGroup;
 
   /** Raised when the taxpayer kind changes, so the parent can rebuild the fiscal controls. */
   @Output() taxpayerKindChanged = new EventEmitter<void>();
 
+  /** Raised when the division of the address changes: the answers that are places within it follow. */
+  @Output() divisionChanged = new EventEmitter<void>();
+
   public countryService = inject(CountryService);
   private router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly addressModels = inject(AddressModelService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly countries = signal<SupportedCountry[]>([]);
   private readonly countryNames = inject(CountryNamesService);
@@ -65,6 +74,33 @@ export class StepConfiguration {
   readonly countriesFailed = signal(false);
 
   readonly config = computed(() => this.countryService.currentCountry());
+  private readonly config$ = toObservable(this.config);
+
+  /**
+   * The address lines of the company's country (F-53a): its parts, the localities of the division
+   * where the authority codes them. Bound once the group arrives.
+   */
+  protected lines: AddressLines | null = null;
+  private readonly address = computed(() => this.config()?.address ?? null);
+  /** The parts of the street line the country's documents state apart (Brazil's número, bairro). */
+  readonly parts = computed(() => this.address()?.parts ?? []);
+  /** The locality is chosen from the authority's catalogue, within the division (Brazil's município). */
+  readonly localityCoded = computed(() => this.address()?.locality.coded ?? false);
+
+  ngOnInit(): void {
+    this.lines = bindAddressLines({
+      group: this.group,
+      holder: 'company',
+      models: this.config$.pipe(map((config) => config?.address ?? null)),
+      service: this.addressModels,
+      destroyRef: this.destroyRef,
+    });
+  }
+
+  /** A line's name in the reader's language, or the authority's own word (CEP, ZIP code). */
+  protected lineLabel(name: { label: string; labelKey: string | null }): string {
+    return addressLineLabel(name, (key) => this.translate.instant(key));
+  }
   /** The selected country in the reader's language, for the sentences that name it. */
   readonly configCountryName = computed(() => {
     const config = this.config() as { countryCode?: string; code?: string; name?: string } | null;
@@ -139,9 +175,20 @@ export class StepConfiguration {
   readonly taxIdPlaceholder = computed(() => this.documentSpec()?.example ?? '');
   /** The shape the client validates against, following the taxpayer kind. */
   readonly taxIdPattern = computed(() => this.documentSpec()?.pattern ?? null);
-  readonly divisionLabel = computed(() => this.config()?.address.divisionLabel ?? this.translate.instant('fiscal.labels.region'));
-  readonly postalCodeLabel = computed(() => this.config()?.address.postalCodeLabel ?? this.translate.instant('fiscal.labels.postal_code'));
-  readonly postalCodeRequired = computed(() => this.config()?.address.postalCodeRequired ?? false);
+  readonly divisionLabel = computed(() => {
+    const address = this.address();
+    return address ? this.lineLabel(address.division) : this.translate.instant('fiscal.labels.region');
+  });
+  /** The market's name for the locality line (a Chilean address's comuna, a Brazilian município), or the city's. */
+  readonly localityLabel = computed(() => {
+    const address = this.address();
+    return address ? this.lineLabel(address.locality) : this.translate.instant('auth.step_configuration.city');
+  });
+  readonly postalCodeLabel = computed(() => {
+    const address = this.address();
+    return address ? this.lineLabel(address.postalCode) : this.translate.instant('fiscal.labels.postal_code');
+  });
+  readonly postalCodeRequired = computed(() => this.address()?.postalCode.requiredOfCompany ?? false);
 
   /**
    * What the country's e-invoicing regime demands, shown so the tenant understands why the fiscal
@@ -174,12 +221,9 @@ export class StepConfiguration {
     this.taxpayerKindChanged.emit();
   }
 
-  /** Options of one select, filtered to the taxpayer kind. */
+  /** Options of one select, filtered to the taxpayer kind and, for a place, to the division chosen. */
   optionsFor(field: FiscalFieldSpec) {
-    const kind = this.selectedKind();
-    return (field.options ?? []).filter(
-      (option) => !option.appliesTo || !kind || option.appliesTo.includes(kind),
-    );
+    return fiscalOptionsFor(field, this.selectedKind(), this.group.get('state')?.value as string | null);
   }
 
   /** The dynamic fiscal-field group, for the template's `formGroupName`. */
@@ -211,6 +255,7 @@ export class StepConfiguration {
     const control = this.group.get(controlName);
     if (!control?.touched || !control.errors) return '';
     if (control.errors['required']) return 'register.errors.required';
+    if (control.errors['maxlength']) return 'register.errors.too_long';
     if (control.errors['pattern']) return 'register.errors.invalid_format';
     return 'register.errors.invalid_format';
   }

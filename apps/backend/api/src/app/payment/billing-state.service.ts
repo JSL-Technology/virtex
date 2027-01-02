@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { actAsTenantWithin } from '../shared/tenancy/tenant-job';
 import type { Plan } from '../saas/entities/plan.entity';
 import { SAAS_CONFIG } from '../saas/saas.config';
 import { applyDunningWindow, type PlanChange, SubscriptionStanding } from '../saas/plan-change';
@@ -148,7 +149,13 @@ export class BillingStateService {
    * under a parent after the fact keeps its own subscription, and its own billing.
    */
   async billingParentOf(manager: EntityManager, organizationId: string): Promise<BillingParent | null> {
-    const [row]: Array<{ id: string; legal_name: string }> = await manager.query(
+    // The link is read AS the company asked about: `organization_subsidiaries` shows a link only
+    // inside the tenant of the company asking (AUDIT-008), and a payment webhook asks with no
+    // company at all — it would have found no parent, and told every subsidiary about the
+    // parent's card. Inside a transaction (the webhook's), as that company for the read; a
+    // request asks about its own company, whose context it already has.
+    const read = (): Promise<Array<{ id: string; legal_name: string }>> =>
+      manager.query(
       `SELECT p."id", p."legal_name"
          FROM "organization_subsidiaries" s
          JOIN "organizations" p ON p."id" = s."parent_organization_id"
@@ -162,6 +169,9 @@ export class BillingStateService {
         LIMIT 1`,
       [organizationId],
     );
+    const [row] = manager.queryRunner?.isTransactionActive
+      ? await actAsTenantWithin(manager, organizationId, read)
+      : await read();
     return row ? { organizationId: row.id, name: row.legal_name } : null;
   }
 }

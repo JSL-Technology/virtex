@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -16,6 +17,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * catalogue — a consultancy, a repair, a one-off part — and forcing a catalogue row for each of
  * them fills the product list with things nobody sells.
  */
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity('purchase_requisition_lines')
 @Index('IDX_purchase_requisition_lines_requisition', ['requisitionId'])
 export class PurchaseRequisitionLine extends BaseEntity {

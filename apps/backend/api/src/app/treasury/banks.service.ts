@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Bank } from './entities/bank.entity';
 import { BankAccount } from './entities/bank-account.entity';
@@ -7,6 +6,7 @@ import { CreateBankDto, UpdateBankDto } from './dto/bank.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { organizationMarket } from '../organizations/contracts/market.contract';
 import { referenceBanksFor, retiredBic, type ReferenceBank } from './reference';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A catalogue bank, with how many of the tenant's bank accounts are held there. */
 export interface BankWithUsage extends Bank {
@@ -15,8 +15,8 @@ export interface BankWithUsage extends Bank {
 
 /** What the official list for the company's country would add to its catalogue. */
 export interface ReferenceBanksStatus {
-  /** The company's country, or null when it has not stated one. */
-  country: string | null;
+  /** The company's market. */
+  country: string;
   /** How many institutions the official list for that country holds (0: no list shipped). */
   available: number;
   /** How many of them the catalogue does not have yet. */
@@ -24,7 +24,7 @@ export interface ReferenceBanksStatus {
 }
 
 export interface ReferenceBanksImport {
-  country: string | null;
+  country: string;
   added: number;
   /** Already in the catalogue, under its name, legal name, BIC or taxpayer number. */
   skipped: number;
@@ -39,8 +39,8 @@ export interface ReferenceBanksImport {
 @Injectable()
 export class BanksService {
   constructor(
-    @InjectRepository(Bank) private readonly banks: Repository<Bank>,
-    @InjectRepository(BankAccount) private readonly accounts: Repository<BankAccount>,
+    @InjectTenantRepository(Bank) private readonly banks: Repository<Bank>,
+    @InjectTenantRepository(BankAccount) private readonly accounts: Repository<BankAccount>,
   ) {}
 
   async findAll(organizationId: string): Promise<BankWithUsage[]> {

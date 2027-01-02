@@ -50,6 +50,19 @@
             <label for="taxId">{{ 'contacts.customer_form.tax_id' | translate }}</label>
             <input id="taxId" formControlName="taxId" [placeholder]="documentExample()" />
           </div>
+          @if (asksTaxpayerKind()) {
+            <div class="form-field">
+              <label for="taxpayerKind">{{ 'contacts.customer_form.taxpayer_kind' | translate }}</label>
+              <select id="taxpayerKind" formControlName="taxpayerKind" aria-describedby="taxpayerKindHint">
+                <option value=""></option>
+                <option value="company">{{ 'contacts.customer_form.taxpayer_kind_company' | translate }}</option>
+                <option value="individual">{{ 'contacts.customer_form.taxpayer_kind_individual' | translate }}</option>
+              </select>
+              <small id="taxpayerKindHint" class="field-hint">
+                {{ 'contacts.customer_form.taxpayer_kind_hint' | translate }}
+              </small>
+            </div>
+          }
 
           <!--
             What this customer withholds at source follows from this classification, the tenant's
@@ -85,6 +98,10 @@
               <small class="field-hint">{{ 'contacts.party_tax_regime.customer_hint' | translate }}</small>
             </div>
           }
+          @if (buyerFields().length > 0) {
+            <!-- What the company's authority has every document state about its buyer (L-8b3b). -->
+            <vx-fiscal-fields class="full-width" [group]="fiscalProfileGroup" [fields]="buyerFields()" [kind]="buyerKind()" idPrefix="buyer-fiscal-" />
+          }
         </section>
 
         <section class="form-section">
@@ -110,16 +127,33 @@
             <input id="address" formControlName="address" />
           </div>
 
-          <div class="form-row three-cols">
-            <div class="form-field">
-              <label for="city">{{ 'contacts.customer_form.city' | translate }}</label>
-              <input id="city" formControlName="city" [placeholder]="examples()?.city ?? ''" />
+          <!--
+            Las partes de la línea de la calle que el país del cliente declara aparte: el número, el
+            complemento y el barrio de una dirección brasileña, que la NF-e escribe junto a la calle.
+          -->
+          @if (parts().length > 0) {
+            <div class="form-row three-cols">
+              @for (part of parts(); track part.field) {
+                <div class="form-field">
+                  <label [for]="part.field">{{ lineLabel(part) }}</label>
+                  <input [id]="part.field" [formControlName]="part.field" [attr.maxlength]="part.maxLength" />
+                </div>
+              }
             </div>
+          }
+
+          <div class="form-row three-cols">
+            @if (!localityCoded()) {
+              <div class="form-field">
+                <label for="city">{{ localityLabel() }}</label>
+                <input id="city" formControlName="city" [placeholder]="examples()?.city ?? ''" />
+              </div>
+            }
             <div class="form-field">
-              <label for="stateOrProvince">{{ 'contacts.customer_form.state_province' | translate }}</label>
+              <label for="stateOrProvince">{{ divisionLabel() }}</label>
               <!--
-                The market's own list where the pack has it: US sales tax is found by the buyer's
-                state code, and a free-text «Texas» found nothing.
+                The list of the customer's country where it codes its divisions: US sales tax is
+                found by the buyer's state code, and a free-text «Texas» found nothing.
               -->
               @if (divisions().length > 0) {
                 <select id="stateOrProvince" formControlName="stateOrProvince">
@@ -132,11 +166,33 @@
                 <input id="stateOrProvince" formControlName="stateOrProvince" />
               }
             </div>
+            <!--
+              El municipio de la UF elegida, del catálogo del IBGE: la NF-e declara su código, así
+              que se elige, no se escribe, y la ciudad es el nombre que el catálogo le da.
+            -->
+            @if (localityCoded()) {
+              <div class="form-field">
+                <label for="localityCode">{{ localityLabel() }}</label>
+                <select id="localityCode" formControlName="localityCode"
+                        [attr.aria-describedby]="lines()?.localitiesFailed() ? 'localityCode-failed' : null">
+                  <option value="">{{ (lines()?.localities() ? '—' : ('addresses.choose_division_first' | translate)) }}</option>
+                  @for (locality of lines()?.localities() ?? []; track locality.code) {
+                    <option [value]="locality.code">{{ locality.name }}</option>
+                  }
+                </select>
+                @if (lines()?.localitiesFailed()) {
+                  <p id="localityCode-failed" class="field-hint" role="alert">{{ 'addresses.localities_unavailable' | translate }}</p>
+                }
+              </div>
+            }
             <div class="form-field">
               <label for="postalCode">{{ 'contacts.customer_form.postal_code' | translate }}</label>
               <input id="postalCode" formControlName="postalCode" [placeholder]="examples()?.postalCode ?? ''" />
             </div>
           </div>
+          @if (lines()?.modelFailed()) {
+            <p class="field-hint" role="alert">{{ 'addresses.model_unavailable' | translate }}</p>
+          }
 
           <div class="form-field">
             <label for="country">{{ 'contacts.customer_form.country' | translate }}</label>
@@ -165,26 +221,14 @@
             {{ 'contacts.customer_form.commercial_terms' | translate }}
           </h2>
 
+          <!-- One of the company's terms (ARQ-11): it replaces a sentence and a number of days that disagreed. -->
           <div class="form-field">
-            <label for="paymentTerms">
-              {{ 'contacts.customer_form.payment_terms' | translate }}
+            <label for="paymentTermId">
+              {{ 'payment_terms.selector.label' | translate }}
             </label>
-            <input
-              type="text"
-              id="paymentTerms"
-              maxlength="60"
-              formControlName="paymentTerms"
-              [placeholder]="'contacts.customer_form.payment_terms_placeholder' | translate"
-            />
-          </div>
-
-          <div class="form-field">
-            <label for="paymentTermDays">
-              {{ 'contacts.customer_form.credit_days' | translate }}
-            </label>
-            <input type="number" id="paymentTermDays" min="0" max="365" formControlName="paymentTermDays" />
-            <small class="field-hint">
-              {{ 'contacts.customer_form.days_added_issue_date_work_out' | translate }}
+            <vx-payment-term-select formControlName="paymentTermId" inputId="paymentTermId" describedBy="paymentTermId-hint" />
+            <small class="field-hint" id="paymentTermId-hint">
+              {{ 'payment_terms.selector.help_party' | translate }}
             </small>
           </div>
 

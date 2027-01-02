@@ -10,7 +10,7 @@
   <div class="ac__body">
     @switch (step()) {
       @case ('configuration') {
-        <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()" />
+        <app-step-configuration [group]="configuration" (taxpayerKindChanged)="onTaxpayerKindChange()" (divisionChanged)="onDivisionChange()" />
       }
       @case ('business') {
         <app-step-business [group]="business" />

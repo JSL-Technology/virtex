@@ -1,3 +1,4 @@
+import type { EarlyPaymentDiscountOffer, PaymentScheduleLine } from '@virtex/shared/types';
 import type { FiscalFieldSpec } from './country.service';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -100,6 +101,10 @@ export interface Invoice {
   } | null;
   issueDate: string;
   dueDate: string;
+  /** The term it was issued under, its installments and early-payment discount (ARQ-11). */
+  paymentTermId?: string | null;
+  paymentSchedule?: PaymentScheduleLine[] | null;
+  earlyPaymentDiscount?: EarlyPaymentDiscountOffer | null;
   issuedAt?: string | null;
   subtotal: number;
   discountTotal: number;
@@ -201,7 +206,10 @@ export interface CreateInvoiceDto {
   /** What the document states of `InvoicingContext.documentFiscalFields`; a field left out declares the company's answer. */
   fiscalAttributes?: Record<string, string | string[]>;
   issueDate: string;
-  dueDate: string;
+  /** A due date typed by hand; omitted, the payment term decides it (ARQ-11). */
+  dueDate?: string;
+  /** The payment term chosen on the invoice; omitted, the customer's, else the company default. */
+  paymentTermId?: string;
   notes?: string;
   currencyCode?: string;
   documentDiscountRate?: number;
@@ -423,14 +431,6 @@ export interface InvoicingContext {
   /** The name of the company's fiscal identifier in its market (`RNC`, `RFC`, `NIT`…). */
   taxIdLabel?: string;
   serviceChargeRate: number;
-  /**
-   * The tenant's default credit period in days, for a customer with no terms of their own.
-   *
-   * A new invoice used to open with its due date equal to its issue date — "due on receipt" —
-   * whatever terms the business actually sells on, and the ageing report then called the document
-   * overdue the next morning.
-   */
-  defaultPaymentTermDays: number;
   /** Today in the tenant's time zone (`YYYY-MM-DD`): what a new document is dated. */
   today: string;
 }

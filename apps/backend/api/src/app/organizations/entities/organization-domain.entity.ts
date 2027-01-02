@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -21,6 +22,7 @@ import { Organization } from './organization.entity';
  * ones are re-checked against DNS (see `SsoDomainReverificationService`). The migration
  * `SsoDomainClaims1789007500000` explains the read-only routing policy.
  */
+@Audited()
 @Entity({ name: 'organization_domains' })
 @Index('UQ_organization_domains_verified_domain', ['domain'], { unique: true, where: '"verified" = true' })
 @Index('UQ_organization_domains_org_domain', ['organizationId', 'domain'], { unique: true })

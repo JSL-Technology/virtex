@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as crypto from 'crypto';
 import { User, UserStatus } from '../../users/entities/user.entity/user.entity';
@@ -8,13 +7,14 @@ import { MembershipService } from '../../organizations/services/membership.servi
 import { hasPermission } from '@virtex/shared/util-auth';
 import { AuthenticatedUser } from '../../security/principal';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class ImpersonationService {
   private readonly logger = new Logger(ImpersonationService.name);
 
   constructor(
-    @InjectRepository(User) private readonly userRepository: Repository<User>,
+    @InjectTenantRepository(User) private readonly userRepository: Repository<User>,
     private readonly userCacheService: UserCacheService,
     private readonly membershipService: MembershipService,
   ) {}
@@ -131,6 +131,9 @@ export class ImpersonationService {
       throw new ForbiddenError('auth.you_do_not_have_permission_impersonate');
     }
 
+    // tenant-scope-guard-allow: `users` es global; la persona se busca por su id y lo de abajo
+    // rechaza a quien no sea miembro vivo de la empresa del actor, con la misma respuesta que «no
+    // existe». Sus roles llegan por RLS, solo los de la empresa en curso (5d-6).
     const targetUser = await this.userRepository.findOne({
       where: { id: targetUserId },
       relations: ['roles'],

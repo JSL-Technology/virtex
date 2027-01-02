@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { localizedNameIn, renderNarrative, type NarrativeRef } from '@virtex/shared/types';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -64,9 +65,9 @@ function csvRows(body: string): string[][] {
   return lines.filter(Boolean).map(parse);
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
-  const company = await qaCompanySession(app, 'Idiomas', 'pro', 'DO');
+  const company = await qaCompanySession(app, run, 'Idiomas', 'pro', 'DO');
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
 
   // ── The opening chart in every language ────────────────────────────────────────────────────
@@ -380,12 +381,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nIdioma de los libros: todas las comprobaciones pasaron.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:books-language', main);

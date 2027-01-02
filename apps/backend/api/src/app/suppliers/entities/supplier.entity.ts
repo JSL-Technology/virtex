@@ -1,3 +1,5 @@
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { TaxpayerType } from '../../markets';
 import {
@@ -19,18 +21,21 @@ export enum SupplierStatus {
   BLOCKED = 'BLOCKED',
 }
 
+@Index('IDX_suppliers_payment_term', ['paymentTermId'], { where: '"payment_term_id" IS NOT NULL' })
 @Index('UQ_suppliers_org_tax_id_key', ['organizationId', 'taxIdKey'], { unique: true, where: '"tax_id_key" IS NOT NULL' })
-@Check('CHK_suppliers_payment_term_days', `"payment_term_days" IS NULL OR ("payment_term_days" >= 0 AND "payment_term_days" <= 365)`)
 @Check('CHK_suppliers_status', `"status" IN ('ACTIVE', 'BLOCKED')`)
+// ISO 3166-1 alpha-2, as every reader compares it (PurchaseBillsStateTheirSupplier1790204300000).
+@Check('CK_suppliers_country', `"country" IS NULL OR "country" ~ '^[A-Z]{2}$'`)
+@Audited()
 @Entity({ name: 'suppliers' })
-// Both halves of the document reference travel together: a code with no country cannot be
-// resolved — a "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten
-// unchecked ones in Bogotá — and a country with no code records a document whose kind is
-// unknown.
+// A number and the document it is, or neither (L-8a): the pair alone let a number stand with no
+// document, and a document with no number. The document is one the catalogue declares, by its
+// natural key (`FK_suppliers_identity_document_type`): a code with no country cannot be resolved — a
+// "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten unchecked ones in Bogotá.
 @Check(
-  'CK_suppliers_identity_document_pair',
-  `("identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
-    OR ("identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
+  'CK_suppliers_identity_document',
+  `("taxId" IS NULL AND "identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
+    OR ("taxId" IS NOT NULL AND btrim("taxId") <> '' AND "identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
 )
 export class Supplier {
   @PrimaryGeneratedColumn('uuid')
@@ -48,8 +53,8 @@ export class Supplier {
   @Column({ nullable: true })
   phone?: string;
 
-  @Column({ nullable: true })
-  taxId?: string;
+  @Column({ type: 'varchar', nullable: true })
+  taxId?: string | null;
 
   /**
    * The kind of identifier `taxId` holds, from the identity-document catalogue.
@@ -81,6 +86,14 @@ export class Supplier {
     nullable: true,
   })
   identityDocumentCountry?: string | null;
+
+  /** The catalogue's entry for the document, by its natural key (L-8a). Never loaded by default. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'identity_document_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_suppliers_identity_document_type' },
+    { name: 'identity_document_type_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_suppliers_identity_document_type' },
+  ])
+  identityDocumentEntry?: IdentityDocumentType | null;
 
   @Column({ nullable: true })
   address?: string;
@@ -148,13 +161,30 @@ export class Supplier {
 
   // ── Commercial terms (audit 2026-11-07, CMP-17) ─────────────────────────────
 
-  /** Days of credit the supplier gives; a bill's due date defaults from it. */
-  @Column({ name: 'payment_term_days', type: 'int', nullable: true })
-  paymentTermDays?: number | null;
+  /**
+   * The payment term the supplier gives (ARQ-11); a bill's schedule and due date come from it. It
+   * was a number of days that ignored the company's default and could not say «50 % on order».
+   * Null: the company's default term applies.
+   */
+  @Column({ name: 'payment_term_id', type: 'uuid', nullable: true })
+  paymentTermId?: string | null;
 
-  /** The currency the supplier bills in; a bill with no currency takes it. */
+  // By name: the term is the payment-terms module's (verify:boundaries).
+  @ManyToOne('PaymentTerm', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
+  @JoinColumn({ name: 'payment_term_id', foreignKeyConstraintName: 'FK_suppliers_payment_term' })
+  paymentTerm?: unknown;
+
+  /**
+   * The currency the supplier bills in; a bill with no currency takes it. A reference to the
+   * currency catalogue (ARQ-11), as every document's currency already was: a free varchar(3)
+   * accepted «XXX» and the first bill then failed on the document's own foreign key.
+   */
   @Column({ name: 'currency_code', type: 'varchar', length: 3, nullable: true })
   currencyCode?: string | null;
+
+  @ManyToOne('Currency', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'currency_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_suppliers_currency' })
+  currency?: unknown;
 
   /** Where a free expense line from this supplier goes when the line names no account. */
   @Column({ name: 'default_expense_account_id', type: 'uuid', nullable: true })

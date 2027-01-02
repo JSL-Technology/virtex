@@ -1,6 +1,6 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import type { ConversationMessage } from '../gateway/ai-messages';
 
-type Message = Anthropic.Beta.Messages.BetaMessageParam;
+type Message = ConversationMessage;
 type Block = Record<string, unknown>;
 
 /** Tool results kept verbatim: those of the last few questions; older ones are replaced by a note. */

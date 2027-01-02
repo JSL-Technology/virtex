@@ -2,6 +2,7 @@ import { InvoiceRejectionService } from './invoice-rejection.service';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType } from '../entities/invoice.entity';
 import { FiscalSubmission, FiscalSubmissionStatus } from '../../einvoicing/entities/fiscal-submission.entity';
 import { UnreceivedCause } from '../../einvoicing/services/fiscal-rejection.service';
+import { unitOfWorkOver } from '../../shared/tenancy/testing';
 
 /**
  * QA-05 (QA 2026-12-19): the E440000000001 charged ITBIS, its regime's rules refused to build it
@@ -28,7 +29,10 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       fiscalSequence: 1,
       fiscalSeries: '',
       fiscalNumberExpiresAt: '2027-12-31',
-      customerTaxId: '131000001',
+      customerTaxId: '131246796',
+      customerTaxIdType: 'RNC',
+      customerTaxIdCountry: 'DO',
+      customerTaxpayerKind: 'company',
       customerName: 'Zona Franca QA SRL',
       creditedTotal: 0,
       lineItems: [],
@@ -63,7 +67,8 @@ describe('InvoiceRejectionService — a document the authority never received (Q
       }),
       save: jest.fn(async (value: unknown) => value),
     };
-    const dataSource: any = { transaction: jest.fn(async (work: (m: unknown) => unknown) => work(manager)), manager };
+    // The application's unit of work over this manager: `transaction` and `run` are its own.
+    const db = unitOfWorkOver(manager);
     const rejections: any = {
       lockUnreceived: jest.fn(async () => locked),
       archive: jest.fn(async () => ({ id: 'rej-1', organizationId: 'org-1' })),
@@ -84,8 +89,8 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     const posting: any = { postCancellation: jest.fn(async () => ({ revenueEntryId: 'je-1', costEntryId: null })) };
     const events: any = { emit: jest.fn() };
     const customers: any = { resolveIdentityDocument: jest.fn() };
-    const service = new InvoiceRejectionService(dataSource, invoices, rejections, submissions, posting, events, customers);
-    return { service, document, locked, manager, rejections, invoices, submissions, posting };
+    const service = new InvoiceRejectionService(db, invoices, rejections, submissions, posting, events, customers);
+    return { service, document, locked, manager, rejections, invoices, submissions, posting, customers };
   };
 
   it('is sent again as the type the sale should have been, its unspent number back to its range', async () => {
@@ -137,5 +142,111 @@ describe('InvoiceRejectionService — a document the authority never received (Q
     locked.cause = UnreceivedCause.REJECTED;
     const saved = await service.annul('inv-44', { reason: 'Rechazado' } as never, 'org-1', 'u-1');
     expect(saved.cancellationMode).toBe(CancellationMode.REJECTED);
+  });
+
+  describe('which document a corrected buyer identifier is, decided before it is checked (L-8b)', () => {
+    const correct = async (dto: Record<string, unknown>, frozen: Partial<Invoice> = {}) => {
+      const parts = harness();
+      Object.assign(parts.document, frozen);
+      parts.customers.resolveIdentityDocument.mockImplementation(
+        async (input: { taxId: string; taxpayerKind?: string }, _organization: string, known?: string | null) => ({
+          taxId: input.taxId.replace(/-/g, ''),
+          identityDocumentTypeCode: 'RESOLVED',
+          identityDocumentCountry: 'ZZ',
+          taxpayerKind: input.taxpayerKind ?? known ?? null,
+        }),
+      );
+      const saved = await parts.service.reissue('inv-44', { reason: 'Identificación corregida', ...dto } as never, 'org-1', 'u-1');
+      const calls = parts.customers.resolveIdentityDocument.mock.calls;
+      return {
+        saved,
+        asked: calls.map(([input]: [unknown]) => input),
+        known: calls.map((call: unknown[]) => call[2]),
+      };
+    };
+
+    it('is the document the correction names', async () => {
+      const { asked } = await correct({ customerTaxId: '001-1234567-8', customerTaxIdType: 'CEDULA', customerTaxIdCountry: 'do' });
+      expect(asked).toEqual([{ taxId: '001-1234567-8', identityDocumentTypeCode: 'CEDULA', identityDocumentCountry: 'DO' }]);
+    });
+
+    it("of a buyer named by another state's document, that same document: a passport does not become an RNC by its shape", async () => {
+      const { asked } = await correct(
+        { customerTaxId: '123456789' },
+        { customerTaxId: 'X1234567', customerTaxIdType: 'PASSPORT', customerTaxIdCountry: 'XX' },
+      );
+      expect(asked).toEqual([{ taxId: '123456789', identityDocumentTypeCode: 'PASSPORT', identityDocumentCountry: 'XX' }]);
+    });
+
+    it("of a domestic buyer, the one the market's own documents recognise", async () => {
+      const { asked } = await correct({ customerTaxId: '001-1234567-8' });
+      expect(asked).toEqual([{ taxId: '001-1234567-8' }]);
+    });
+
+    it('stores the number with the document the catalogue answered, and asks it once', async () => {
+      const { saved, asked } = await correct({ customerTaxId: '101-23456-3' });
+      expect(asked).toHaveLength(1);
+      expect(saved).toMatchObject({ customerTaxId: '101234563', customerTaxIdType: 'RESOLVED', customerTaxIdCountry: 'ZZ' });
+    });
+
+    it('stores the kind of party the resolver answered: the one the correction states, else the one the document froze (L-8b2)', async () => {
+      const stated = await correct({ customerTaxId: '9001234567', customerTaxpayerKind: 'individual' }, { customerTaxpayerKind: 'company' });
+      expect(stated.asked).toEqual([{ taxId: '9001234567', taxpayerKind: 'individual' }]);
+      expect(stated.known).toEqual(['company']);
+      expect(stated.saved).toMatchObject({ customerTaxpayerKind: 'individual' });
+
+      const frozen = await correct({ customerTaxId: '9001234567' }, { customerTaxpayerKind: 'company' });
+      expect(frozen.known).toEqual(['company']);
+      expect(frozen.saved).toMatchObject({ customerTaxpayerKind: 'company' });
+    });
+  });
+
+  /**
+   * AFIP checks the receiver VAT condition a comprobante states against its register, and the class
+   * follows from it (L-8b3b). A corrected condition is judged as a customer's, and the market decides
+   * the class again: a rejected factura A whose buyer is a consumidor final is reissued as a B, with
+   * a new number, never as the A it was.
+   */
+  describe('a corrected answer of the buyer to its market (L-8b3b)', () => {
+    const argentine = () => {
+      const parts = harness();
+      Object.assign(parts.document, {
+        fiscalDocumentType: '1',
+        fiscalNumber: '0004-00000012',
+        customerTaxpayerKind: 'individual',
+        customerFiscalProfile: { condicionIva: '1' },
+      });
+      Object.assign(parts.locked.submission, { countryCode: 'AR', documentType: '1', fiscalNumber: '0004-00000012' });
+      parts.invoices.assignFiscalNumber.mockResolvedValue({
+        assignment: { fiscalNumber: '0004-00000013', documentType: '6', expiresAt: null, sequence: 13, series: '0004' },
+      });
+      return parts;
+    };
+
+    it('is decided again by the market, not kept as the class the document had', async () => {
+      const { service, invoices, rejections } = argentine();
+      const saved = await service.reissue('inv-44', { reason: 'Es consumidor final', customerFiscalProfile: { condicionIva: '5' } } as never, 'org-1', 'u-1');
+      expect(invoices.assignFiscalNumber).toHaveBeenCalledWith(expect.anything(), null, 'org-1', expect.anything());
+      expect(saved).toMatchObject({ customerFiscalProfile: { condicionIva: '5' }, fiscalDocumentType: '6', fiscalNumber: '0004-00000013' });
+      expect(rejections.release).toHaveBeenCalled();
+    });
+
+    it('keeps the type and the number when the answer is the same', async () => {
+      const { service, invoices } = argentine();
+      const saved = await service.reissue('inv-44', { reason: 'Reenvío', customerFiscalProfile: { condicionIva: ' 1 ' } } as never, 'org-1', 'u-1');
+      expect(invoices.assignFiscalNumber).not.toHaveBeenCalled();
+      expect(saved).toMatchObject({ fiscalDocumentType: '1', fiscalNumber: '0004-00000012', customerFiscalProfile: { condicionIva: '1' } });
+    });
+
+    it('is refused when AFIP would not accept it, and nothing changes', async () => {
+      const { service, rejections } = argentine();
+      for (const customerFiscalProfile of [{}, { condicionIva: '2' }, { condicionIva: '5', otro: 'x' }]) {
+        await expect(service.reissue('inv-44', { reason: 'Corregido', customerFiscalProfile } as never, 'org-1', 'u-1')).rejects.toMatchObject({
+          messageKey: 'customers.fiscal_profile_refused',
+          params: expect.objectContaining({ authority: 'AFIP' }),
+        });
+      }
+      expect(rejections.reissue).not.toHaveBeenCalled();
+    });
   });
 });

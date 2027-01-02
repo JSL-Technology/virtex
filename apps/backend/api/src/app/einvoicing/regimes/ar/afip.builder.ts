@@ -1,12 +1,16 @@
 import { Invoice } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
 import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
-import { buyerRegimeDocumentCode } from '../buyer-document';
+import { buyerFiscalFieldProblems } from '../../../markets';
+import { regimeBuyerDocument } from '../buyer-document';
+import type { DocumentBuyer } from '../document-buyer';
 import { issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference } from '../modified-document';
 import * as forge from 'node-forge';
+
+/** The AFIP's `DocTipo` for a buyer who stated no document: «consumidor final». */
+const UNIDENTIFIED_BUYER = 99;
 
 /**
  * Argentina — AFIP, WSFEv1.
@@ -33,7 +37,8 @@ import * as forge from 'node-forge';
 export interface AfipBuildInput {
   invoice: Invoice;
   organization: Organization;
-  customer: Customer;
+  /** The buyer as the document froze them (L-8b2). */
+  buyer: DocumentBuyer;
   /** Set on a nota de crédito or de débito: the comprobante it is associated with. */
   modifies?: ModifiedDocumentReference | null;
   /** Punto de venta, four digits, assigned by AFIP per establishment. */
@@ -60,6 +65,11 @@ export interface AfipRequest {
     ImpTrib: number;
     MonId: string;
     MonCotiz: number;
+    /**
+     * The buyer's VAT condition, by AFIP's code (`FEParamGetCondicionIvaReceptor`): mandatory under
+     * RG 5616, after `MonCotiz` and `CanMisMonExt` and before `CbtesAsoc` in `FECAEDetRequest`.
+     */
+    CondicionIVAReceptorId: number;
     Iva?: { Id: number; BaseImp: number; Importe: number }[];
     CbtesAsoc?: AfipAssociatedDocument[];
   }[];
@@ -112,8 +122,7 @@ export class AfipBuilder {
           // `1` productos, `2` servicios, `3` ambos. A services document also needs the service
           // period dates, which AFIP validates against the issue date.
           Concepto: this.concept(invoice),
-          DocTipo: this.buyerDocumentType(input.customer),
-          DocNro: Number((input.customer.taxId ?? '0').replace(/\D/g, '')) || 0,
+          ...this.buyerDocument(input.buyer),
           CbteDesde: input.nextNumber,
           CbteHasta: input.nextNumber,
           CbteFch: this.yyyymmdd(invoice.issueDate),
@@ -128,6 +137,7 @@ export class AfipBuilder {
           ImpTrib: round(invoice.excise ?? 0),
           MonId: currency === 'ARS' ? 'PES' : this.currencyCode(currency),
           MonCotiz: currency === 'ARS' ? 1 : Number(invoice.exchangeRate ?? 1),
+          CondicionIVAReceptorId: this.receiverCondition(input.buyer),
           ...(associated ? { CbtesAsoc: associated } : {}),
           ...(vat > 0
             ? {
@@ -188,14 +198,6 @@ export class AfipBuilder {
   }
 
   /**
-   * `1` factura A, `6` factura B, `11` factura C, and `3`/`8`/`13` for their credit notes.
-   *
-   * An A invoice goes to a responsable inscripto, a B to a consumidor final or monotributista, and
-   * a C is what a monotributista issues. Getting it wrong is not cosmetic: an A invoice lets the
-   * buyer take the VAT credit, and issuing one to someone not entitled to it is a fiscal problem
-   * for both parties.
-   */
-  /**
    * AFIP's `CbteTipo`, as the document was numbered by the market's own rule — the class (A, B, C)
    * follows from the issuer's and the buyer's VAT condition, decided once at issuance
    * (`markets/ar/documents.ts`) and never again here.
@@ -243,10 +245,34 @@ export class AfipBuilder {
     ];
   }
 
-  /** `80` CUIT, `96` DNI, `99` consumidor final sin identificar — from the catalogue, not the length (A-02). */
-  private buyerDocumentType(customer: Customer): number {
-    const code = buyerRegimeDocumentCode('afip', customer, 'AR');
-    return code ? Number(code) : 99;
+  /**
+   * `CondicionIVAReceptorId`: the condition the buyer answered and the document froze (L-8b3b). The
+   * request carried none, which AFIP rejects since RG 5616 (10245, 10246). A document whose buyer
+   * has not answered, or answered a code AFIP does not publish (10242), is refused here by the same
+   * rule the numbering applied, naming the field — never sent with a condition supplied for it.
+   */
+  private receiverCondition(buyer: DocumentBuyer): number {
+    const [problem] = buyerFiscalFieldProblems('AR', { kind: buyer.kind, taxId: buyer.identity?.taxId }, buyer.fiscalProfile);
+    if (problem) {
+      throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+        field: problem.label,
+        authority: 'AFIP',
+      });
+    }
+    return Number(buyer.fiscalProfile['condicionIva']);
+  }
+
+  /**
+   * `DocTipo` and `DocNro`: the code the catalogue gives the buyer's document (`80` CUIT, `96` DNI)
+   * with its number, or `99` with `0` — the AFIP's consumidor final, who stated no document — for a
+   * buyer the document names by no number. Only then: a passport went as `99` with its digits as
+   * the number, a consumidor final the AFIP was told it could identify (L-8b2). A document the AFIP
+   * is given no code for is refused by name.
+   */
+  private buyerDocument(buyer: DocumentBuyer): { DocTipo: number; DocNro: number } {
+    const named = regimeBuyerDocument('afip', 'AR', buyer);
+    if (!named) return { DocTipo: UNIDENTIFIED_BUYER, DocNro: 0 };
+    return { DocTipo: Number(named.code), DocNro: Number(named.taxId.replace(/\D/g, '')) };
   }
 
   /** `1` productos, `2` servicios, `3` ambos. */

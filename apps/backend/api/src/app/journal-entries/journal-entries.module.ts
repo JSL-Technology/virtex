@@ -2,8 +2,7 @@ import { JournalEntryLinesDataTransferProvider } from './journal-entries-data-tr
 import { LedgerPostingGatewayImpl } from './ledger-posting.gateway';
 import { OpeningBalancesDataTransferProvider } from './opening-balances-data-transfer.provider';
 
-import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { Module } from '@nestjs/common';
 import { JournalEntry } from './entities/journal-entry.entity';
 import { JournalEntryLine } from './entities/journal-entry-line.entity';
 import { RecurringJournalEntry } from './entities/recurring-journal-entry.entity';
@@ -36,20 +35,20 @@ import { JournalEntryLineValuation } from './entities/journal-entry-line-valuati
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { BullModule } from '@nestjs/bullmq';
 import { RecurringEntriesProcessor } from './recurring-entries.processor';
-import { JournalEntrySequence } from './entities/journal-entry-sequence.entity';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
 import { AuditModule } from '../audit/audit.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { JournalEntryApprovalHandler } from './journal-entry-approval.handler';
 import { JournalLookupService } from './services/journal-lookup.service';
 import { JournalQueryService } from './services/journal-query.service';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
     // The budget stops an expense typed into the journal exactly as it stops the same expense
     // arriving as a supplier bill; both reach it through `BudgetControlRegistry` (contracts, global),
     // so neither module imports budgets.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       JournalEntry,
       JournalEntryLine,
       JournalEntryLineValuation,
@@ -58,22 +57,21 @@ import { JournalQueryService } from './services/journal-query.service';
       JournalEntryAttachment,
       Journal,
       DimensionRule,
-      JournalEntrySequence,
       JournalEntryImportBatch,
-      // Account is owned by ChartOfAccountsModule (imported via forwardRef below).
+      // Account is owned by ChartOfAccountsModule (imported below).
       // Ledger is owned by AccountingModule (resolved via LedgerLookupService).
     ]),
 
     BullModule.registerQueue({
       name: 'recurring-entries-processor',
     }),
-    forwardRef(() => ChartOfAccountsModule),
+    ChartOfAccountsModule,
     StorageModule,
     WebsocketsModule,
     // Import only the guard, not the full AccountingModule — breaking the forwardRef cycle.
     PeriodLockModule,
-    forwardRef(() => WorkflowsModule),
-    forwardRef(() => AuditModule),
+    WorkflowsModule,
+    AuditModule,
     // CurrenciesModule no longer imports JournalEntriesModule (CurrencyRevaluationService moved
     // to AccountingModule in Group C). This is now a one-directional dependency.
     CurrenciesModule,

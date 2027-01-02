@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { JournalEntryTemplate, JournalEntryTemplateLine } from './entities/journal-entry-template.entity';
 import { CreateJournalEntryTemplateDto, UpdateJournalEntryTemplateDto, CreateJournalEntryFromTemplateDto } from './dto/recurring-and-templates.dto';
 import { JournalEntriesService } from './journal-entries.service';
@@ -10,6 +9,7 @@ import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { toCents } from '../common/money';
 import { assertJournal, assertStoredLines } from './stored-lines';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Journal entry templates: the shape of an entry used again and again — the accounts, which side
@@ -23,14 +23,14 @@ import { assertJournal, assertStoredLines } from './stored-lines';
 @Injectable()
 export class JournalEntryTemplatesService {
   constructor(
-    @InjectRepository(JournalEntryTemplate)
+    @InjectTenantRepository(JournalEntryTemplate)
     private readonly templateRepository: Repository<JournalEntryTemplate>,
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async create(dto: CreateJournalEntryTemplateDto, organizationId: string): Promise<JournalEntryTemplate> {
-    const lines = await this.validate(this.dataSource.manager, organizationId, dto.lines);
+    const lines = await this.validate(this.db.manager, organizationId, dto.lines);
     const template = this.templateRepository.create({
       organizationId,
       name: dto.name.trim(),
@@ -56,7 +56,7 @@ export class JournalEntryTemplatesService {
     const template = await this.findOne(id, organizationId);
     if (dto.name !== undefined) template.name = dto.name.trim();
     if (dto.description !== undefined) template.description = dto.description.trim();
-    if (dto.lines) template.lines = await this.validate(this.dataSource.manager, organizationId, dto.lines);
+    if (dto.lines) template.lines = await this.validate(this.db.manager, organizationId, dto.lines);
     return this.templateRepository.save(template);
   }
 
@@ -75,9 +75,9 @@ export class JournalEntryTemplatesService {
   ): Promise<JournalEntry> {
     const template = await this.findOne(templateId, organizationId);
     if (!(dto.amount > 0)) throw new BadRequestError('journal_entries.amount_must_positive_number');
-    await assertJournal(this.dataSource.manager, organizationId, dto.journalId);
+    await assertJournal(this.db.manager, organizationId, dto.journalId);
 
-    const defaultLedger = await this.dataSource.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
+    const defaultLedger = await this.db.getRepository(Ledger).findOneBy({ organizationId, isDefault: true });
     if (!defaultLedger) {
       throw new BadRequestError('journal_entries.no_default_ledger_has_configured_organization');
     }

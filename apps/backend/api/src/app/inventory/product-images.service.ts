@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import { createHash } from 'node:crypto';
 import type { InspectedFile } from '../common/uploads/upload-inspector';
 import { ProductImage } from './entities/product-image.entity';
@@ -18,6 +17,7 @@ import {
   ProductMatch,
   StoredProductImage,
 } from './contracts/product-catalog.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Product photos, and the catalogue questions a photo-assisted form needs answered.
@@ -39,12 +39,12 @@ import {
 @Injectable()
 export class ProductImagesService implements ProductCatalogPort, ProductPicturesPort {
   constructor(
-    @InjectRepository(ProductImage) private readonly images: Repository<ProductImage>,
-    @InjectRepository(Product) private readonly products: Repository<Product>,
-    @InjectRepository(ProductCategory) private readonly categories: Repository<ProductCategory>,
+    @InjectTenantRepository(ProductImage) private readonly images: Repository<ProductImage>,
+    @InjectTenantRepository(Product) private readonly products: Repository<Product>,
+    @InjectTenantRepository(ProductCategory) private readonly categories: Repository<ProductCategory>,
     private readonly storage: StorageService,
     private readonly links: StorageLinks,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async storeImage(
@@ -134,7 +134,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
   async urlsFor(
     organizationId: string,
     products: ReadonlyArray<PictureSubject>,
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<Map<string, string | null>> {
     const urls = new Map<string, string | null>();
     if (products.length === 0) return urls;
@@ -171,10 +171,10 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
       return names.join(' › ');
     };
 
-    const units: Array<{ symbol: string; category: string }> = await this.dataSource.query(
+    const units: Array<{ symbol: string; category: string }> = await this.db.query(
       `SELECT "symbol", "category" FROM "unit_of_measure" ORDER BY "category", "symbol"`,
     );
-    const brands: Array<{ brand: string }> = await this.dataSource.query(
+    const brands: Array<{ brand: string }> = await this.db.query(
       `SELECT "brand" FROM "products"
         WHERE "organization_id" = $1 AND "brand" IS NOT NULL
         GROUP BY "brand" ORDER BY COUNT(*) DESC, "brand" LIMIT 200`,
@@ -189,7 +189,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
       })),
       units,
       brands: brands.map((row) => row.brand),
-      standardTaxRate: await standardSalesTaxRate(this.dataSource.manager, organizationId),
+      standardTaxRate: await standardSalesTaxRate(this.db.manager, organizationId),
     };
   }
 
@@ -265,7 +265,7 @@ export class ProductImagesService implements ProductCatalogPort, ProductPictures
   }
 
   async pricingHint(organizationId: string, categoryId: string | null): Promise<PricingHint> {
-    const rows: Array<{ markup: string | null; n: string }> = await this.dataSource.query(
+    const rows: Array<{ markup: string | null; n: string }> = await this.db.query(
       `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY "price" / "cost") AS "markup", COUNT(*) AS "n"
          FROM "products"
         WHERE "organization_id" = $1 AND "cost" > 0 AND "price" > 0

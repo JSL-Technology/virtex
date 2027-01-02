@@ -1,10 +1,13 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { NameTranslationsCheck, NameTranslationsColumn } from '../../common/database/name-translations.column';
 import type { LocalizedName } from '@virtex/shared/types';
 
 export type JournalType = 'SALES' | 'PURCHASES' | 'CASH' | 'BANK' | 'GENERAL';
+
+@Audited()
 
 @Entity({ name: 'journals' })
 @NameTranslationsCheck('journals')

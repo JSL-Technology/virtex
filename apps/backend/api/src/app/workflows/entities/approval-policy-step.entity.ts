@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   Entity,
@@ -16,6 +17,7 @@ import { numericTransformerNotNull } from '../../common/database/numeric.transfo
   unique: true,
   where: '"policyId" IS NOT NULL',
 })
+@Audited()
 @Entity({ name: 'approval_policy_steps' })
 export class ApprovalPolicyStep {
   @PrimaryGeneratedColumn('uuid')

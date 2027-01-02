@@ -1,8 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MEMBER_JOINED, MemberJoinedEvent } from '../events/member-joined.event';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import {
   OrganizationInvitation,
   OrganizationInvitationStatus,
@@ -18,9 +17,10 @@ import { MailService } from '../../mail/mail.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
 import { SaasService } from '../../saas/saas.service';
 import { SaasResource } from '../../saas/enums/saas-resource.enum';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { replaceRolesInOrganization } from '../persistence/identity-writes';
 import { NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { PeopleDirectory, type AddressedPerson } from '../persistence/people-directory';
 
 /** How long an invitation stays answerable. Matches the set-your-password link of a new account. */
 export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -61,14 +61,19 @@ export class OrganizationInvitationsService {
   private readonly logger = new Logger(OrganizationInvitationsService.name);
 
   constructor(
-    @InjectRepository(OrganizationInvitation)
+    @InjectTenantRepository(OrganizationInvitation)
     private readonly invitations: Repository<OrganizationInvitation>,
     private readonly membershipService: MembershipService,
     private readonly mailService: MailService,
     private readonly userCacheService: UserCacheService,
     private readonly saasService: SaasService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly rolesService: RolesService,
+    /**
+     * Whom a company has invited and who invited a person: neither is one of the people the reader
+     * sees (`UserRowSecurity1790201900000`).
+     */
+    private readonly people: PeopleDirectory,
     /** The inviter hears that the invitation was accepted (QA R3-M09). Optional for hand-built suites. */
     @Optional() private readonly events?: EventEmitter2,
   ) {}
@@ -82,7 +87,7 @@ export class OrganizationInvitationsService {
    *
    */
   async invite(
-    user: Pick<User, 'id' | 'firstName' | 'email' | 'preferredLanguage'>,
+    user: AddressedPerson,
     organizationId: string,
     role: Role,
     actor: AuthenticatedUser,
@@ -111,15 +116,12 @@ export class OrganizationInvitationsService {
     invitation.status = OrganizationInvitationStatus.PENDING;
     const saved = await this.invitations.save(invitation);
 
-    const organization = await this.dataSource
+    const organization = await this.db
       .getRepository(Organization)
       .findOne({ where: { id: organizationId }, select: ['id', 'legalName'] });
 
     try {
-      await this.mailService.sendOrganizationInvitationEmail(
-        user as User,
-        organization?.legalName ?? '',
-      );
+      await this.mailService.sendOrganizationInvitationEmail(user, organization?.legalName ?? '');
     } catch (error) {
       // The invitation exists and is listed in the addressee's session; a queue outage must not
       // turn a recorded request into an error the administrator would retry into a duplicate.
@@ -132,13 +134,15 @@ export class OrganizationInvitationsService {
     return saved;
   }
 
-  /** The invitations waiting for this person's answer. */
+  /**
+   * The invitations waiting for this person's answer. Who invited them is a person of the inviting
+   * company, not of theirs: their name, and nothing else, through `invitation_inviters`.
+   */
   async listReceived(userId: string): Promise<ReceivedInvitationView[]> {
     const rows = await this.invitations
       .createQueryBuilder('inv')
       .innerJoin(Organization, 'org', 'org.id = inv.organizationId')
       .innerJoin(Role, 'role', 'role.id = inv.roleId')
-      .leftJoin(User, 'inviter', 'inviter.id = inv.invitedById')
       .where('inv.userId = :userId', { userId })
       .andWhere('inv.status = :status', { status: OrganizationInvitationStatus.PENDING })
       .andWhere('inv.expiresAt > now()')
@@ -147,36 +151,47 @@ export class OrganizationInvitationsService {
         'inv.organizationId AS "organizationId"',
         'org.legalName AS "organizationName"',
         'role.name AS "roleName"',
-        `NULLIF(TRIM(CONCAT(inviter.firstName, ' ', inviter.lastName)), '') AS "invitedByName"`,
         'inv.expiresAt AS "expiresAt"',
         'inv.createdAt AS "createdAt"',
       ])
       .orderBy('inv.createdAt', 'DESC')
-      .getRawMany<ReceivedInvitationView>();
-    return rows;
+      .getRawMany<Omit<ReceivedInvitationView, 'invitedByName'>>();
+    const inviters = await this.people.invitersOf(rows.map((row) => row.id));
+    return rows.map((row) => {
+      const inviter = inviters.get(row.id);
+      const invitedByName = inviter ? [inviter.firstName, inviter.lastName].filter(Boolean).join(' ').trim() : '';
+      return { ...row, invitedByName: invitedByName || null };
+    });
   }
 
-  /** The invitations this tenant has sent and nobody has answered yet. */
+  /**
+   * The invitations this tenant has sent and nobody has answered yet. Whom it invited is not one of
+   * its people until they accept: their address and name, and nothing else, through
+   * `invitation_invitees`. An invitation whose addressee is gone is not listed.
+   */
   async listSent(organizationId: string): Promise<SentInvitationView[]> {
-    return this.invitations
+    const rows = await this.invitations
       .createQueryBuilder('inv')
-      .innerJoin(User, 'u', 'u.id = inv.userId')
       .innerJoin(Role, 'role', 'role.id = inv.roleId')
       .where('inv.organizationId = :organizationId', { organizationId })
       .andWhere('inv.status = :status', { status: OrganizationInvitationStatus.PENDING })
       .andWhere('inv.expiresAt > now()')
       .select([
         'inv.id AS id',
-        'u.email AS email',
-        'u.firstName AS "firstName"',
-        'u.lastName AS "lastName"',
         'inv.roleId AS "roleId"',
         'role.name AS "roleName"',
         'inv.expiresAt AS "expiresAt"',
         'inv.createdAt AS "createdAt"',
       ])
       .orderBy('inv.createdAt', 'DESC')
-      .getRawMany<SentInvitationView>();
+      .getRawMany<Omit<SentInvitationView, 'email' | 'firstName' | 'lastName'>>();
+    const invitees = await this.people.inviteesOf(rows.map((row) => row.id));
+    return rows.flatMap((row) => {
+      const invitee = invitees.get(row.id);
+      return invitee
+        ? [{ ...row, email: invitee.email, firstName: invitee.firstName ?? '', lastName: invitee.lastName ?? '' }]
+        : [];
+    });
   }
 
   /**
@@ -190,8 +205,8 @@ export class OrganizationInvitationsService {
   async accept(invitationId: string, userId: string): Promise<{ organizationId: string }> {
     const invitation = await this.findAnswerable(invitationId, userId);
 
-    const member = await runAsTenantJob(this.dataSource, invitation.organizationId, () =>
-      this.dataSource.transaction(async (manager) => {
+    const member = await this.db.run(invitation.organizationId, () =>
+      this.db.transaction(async (manager) => {
         const role = await manager.getRepository(Role).findOne({
           where: { id: invitation.roleId, organizationId: invitation.organizationId },
         });
@@ -293,13 +308,24 @@ export class OrganizationInvitationsService {
     }
   }
 
-  /** Decline. Nothing is granted and the inviting tenant sees the request disappear. */
+  /**
+   * Decline. Nothing is granted and the inviting tenant sees the request disappear.
+   *
+   * Through `organization_invitation_decline`, for the person the connection acts for: the
+   * addressee may read their invitation but not update it, since an update could also rewrite its
+   * company or its role (AUDIT-008, `OrganizationInvitationRowSecurity1790200900000`). The function
+   * changes only the status and the date, of this person's pending invitation.
+   */
   async decline(invitationId: string, userId: string): Promise<void> {
     const invitation = await this.findAnswerable(invitationId, userId);
-    await this.invitations.update(
-      { id: invitation.id, status: OrganizationInvitationStatus.PENDING },
-      { status: OrganizationInvitationStatus.DECLINED, respondedAt: new Date() },
+    const [{ declined }]: Array<{ declined: boolean }> = await this.db.query(
+      `SELECT public.organization_invitation_decline($1) AS declined`,
+      [invitation.id],
     );
+    if (!declined) {
+      // Answered or withdrawn between reading it and declining it.
+      throw new NotFoundError('users.invitation_not_found_or_expired');
+    }
   }
 
   /** Withdraw an invitation this tenant sent. */

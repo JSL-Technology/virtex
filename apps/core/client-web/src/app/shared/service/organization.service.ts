@@ -3,13 +3,20 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { TaxpayerKind } from '../../core/services/country.service';
 
 export interface OrganizationProfile {
   id: string;
   legalName: string;
   taxId?: string | null;
   address?: string | null;
+  /** The parts of the street line the country's documents state apart (Brazil's número, complemento, bairro). */
+  addressNumber?: string | null;
+  addressComplement?: string | null;
+  addressDistrict?: string | null;
   city?: string | null;
+  /** The authority's code of the locality, where the country codes them (Brazil's IBGE município). */
+  localityCode?: string | null;
   /** First-level division: a code (`TX`, `CMX`) where the country publishes a catalogue. */
   state?: string | null;
   postalCode?: string | null;
@@ -19,15 +26,14 @@ export interface OrganizationProfile {
   website?: string | null;
   industry?: string | null;
   companySize?: string | null;
-  taxpayerKind?: string | null;
+  /** A juridical or a natural person; stated whenever the company has a tax id. */
+  taxpayerKind?: TaxpayerKind | null;
   /**
    * The company's answers to what its tax authority requires, by field key. Read as stored
    * (a multi-valued answer comma-separated); sent as answered, a list where the field takes several.
    */
   fiscalProfile?: Record<string, string | string[]>;
   logoUrl?: string | null;
-  /** The country is fixed once the tenant is provisioned (its fiscal pack depends on it). */
-  countryLocked?: boolean;
 }
 
 export interface OrganizationMembership {

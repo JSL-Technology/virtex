@@ -1,10 +1,29 @@
-import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import type { MarketExcise, MarketTaxScheme, MarketWithholdingRegime, PartyTaxRegime, TaxpayerKindValue, WithholdingKind, WithholdingPartyType, WithholdingScope } from '../contracts';
+import { TaxpayerKind, TaxpayerType } from '../contracts';
 import { knownMarket, marketFor } from '../registry';
 
 /**
  * Taxes across the catalogue: the consumption taxes a company starts with, and the withholding a
  * sale is subject to.
  */
+
+/**
+ * The kind of party a withholding classification says it is, where it says one: an `INDIVIDUAL` is
+ * a natural person; a `COMPANY`, and the State and its dependencies (`GOVERNMENT`, juridical persons
+ * of public law), are juridical ones. A designated withholding agent and a party abroad may be
+ * either, so they say nothing (L-8b2): the builders used to read both as companies.
+ */
+export function taxpayerKindImpliedBy(type: TaxpayerType | `${TaxpayerType}` | null | undefined): TaxpayerKindValue | null {
+  switch (type) {
+    case TaxpayerType.INDIVIDUAL:
+      return TaxpayerKind.INDIVIDUAL;
+    case TaxpayerType.COMPANY:
+    case TaxpayerType.GOVERNMENT:
+      return TaxpayerKind.COMPANY;
+    default:
+      return null;
+  }
+}
 
 /** The consumption taxes a company of the market starts with; undefined where the product is not sold. */
 export function taxSchemeFor(countryCode: string | null | undefined): MarketTaxScheme | undefined {

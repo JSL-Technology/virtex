@@ -255,16 +255,6 @@ export class EventsGateway
     this.sendToUser(payload.userId, 'force-logout', { reason: payload.reason });
   }
 
-  @OnEvent('user.status.changed')
-  handleUserStatusChanged(payload: { userId: string; isOnline: boolean }) {
-    // Only the user's own tenant hears it. An event for somebody who is not connected has no room
-    // to go to, and broadcasting it to everyone was how the leak got in.
-    const sockets = this.connectedUsers.get(payload.userId);
-    const presence = sockets ? sockets.values().next().value : undefined;
-    if (!presence) return;
-    this.server.to(tenantRoom(presence.organizationId)).emit('user-status-update', payload);
-  }
-
   @SubscribeMessage('user-status')
   handleUserStatus(client: Socket, payload: { isOnline: boolean }): void {
     const userId = this.socketOwners.get(client.id);

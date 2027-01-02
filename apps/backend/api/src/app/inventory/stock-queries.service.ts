@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { StockMovementsQueryDto, StockOnHandQueryDto } from './dto/stock-query.dto';
 import { likeTerm } from '../common/database/search-term';
 import { roundAmount } from '../common/money';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface StockOnHandRow {
   productId: string;
@@ -51,7 +51,7 @@ const page = (query: { page?: number; limit?: number }) => {
  */
 @Injectable()
 export class StockQueriesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   async onHand(organizationId: string, query: StockOnHandQueryDto) {
     const { limit, offset, page: current } = page(query);
@@ -79,7 +79,7 @@ export class StockQueriesService {
      WHERE ${where.join(' AND ')}`;
 
     const [rows, [totals]] = await Promise.all([
-      this.dataSource.query(
+      this.db.query(
         `SELECT l."product_id" AS "productId", p."sku", p."name", l."warehouse_id" AS "warehouseId",
                 w."name" AS "warehouseName", l."quantity_on_hand" AS "quantityOnHand",
                 p."reorder_level" AS "reorderLevel", p."cost" AS "unitCost"
@@ -88,7 +88,7 @@ export class StockQueriesService {
          LIMIT ${limit} OFFSET ${offset}`,
         params,
       ),
-      this.dataSource.query(
+      this.db.query(
         `SELECT COUNT(*)::int AS "count", COALESCE(SUM(l."quantity_on_hand" * p."cost"), 0) AS "value" ${from}`,
         params,
       ),
@@ -162,7 +162,7 @@ export class StockQueriesService {
     const filtered = `FROM ledger ${cut.length ? `WHERE ${cut.join(' AND ')}` : ''}`;
 
     const [rows, [count]] = await Promise.all([
-      this.dataSource.query(
+      this.db.query(
         `${ledger}
          SELECT l."id", l."date", l."product_id" AS "productId", p."sku", p."name" AS "productName",
                 l."warehouse_id" AS "warehouseId", w."name" AS "warehouseName", l."type", l."reference",
@@ -174,7 +174,7 @@ export class StockQueriesService {
           LIMIT ${limit} OFFSET ${offset}`,
         params,
       ),
-      this.dataSource.query(`${ledger} SELECT COUNT(*)::int AS "count" ${filtered}`, params),
+      this.db.query(`${ledger} SELECT COUNT(*)::int AS "count" ${filtered}`, params),
     ]);
 
     // What was held before the first row asked for: the kardex opens with it.
@@ -186,7 +186,7 @@ export class StockQueriesService {
         openingParams.push(query.warehouseId);
         warehouseClause = `AND "warehouse_id" = $4`;
       }
-      const [opening] = await this.dataSource.query(
+      const [opening] = await this.db.query(
         `SELECT COALESCE(SUM("quantity"), 0) AS "balance" FROM "stock_movements"
           WHERE "organization_id" = $1 AND "product_id" = $2 AND "date" < $3::date ${warehouseClause}`,
         openingParams,

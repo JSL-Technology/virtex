@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Plugin, PluginStatus } from './entities/plugin.entity';
 import { PluginChannel, PluginVersion } from './entities/plugin-version.entity';
@@ -14,6 +13,7 @@ import { GrantConsentDto } from './dto/grant-consent.dto';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
 import { PluginSummaryDto } from './dto/plugin-catalogue.dto';
 import { PLATFORM_PERMISSIONS, hasPlatformPermission } from '../security/platform-permissions';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 const EMPTY_SBOM = { bomFormat: 'CycloneDX', specVersion: '1.4', components: [] };
 
@@ -31,9 +31,9 @@ export class ExtensionsService {
   private readonly logger = new Logger(ExtensionsService.name);
 
   constructor(
-    @InjectRepository(Plugin) private readonly plugins: Repository<Plugin>,
-    @InjectRepository(PluginVersion) private readonly versions: Repository<PluginVersion>,
-    @InjectRepository(TenantConsent) private readonly consents: Repository<TenantConsent>,
+    @InjectTenantRepository(Plugin) private readonly plugins: Repository<Plugin>,
+    @InjectTenantRepository(PluginVersion) private readonly versions: Repository<PluginVersion>,
+    @InjectTenantRepository(TenantConsent) private readonly consents: Repository<TenantConsent>,
     private readonly admission: PluginAdmissionService,
     private readonly sandbox: SandboxService,
     private readonly metering: MeteringService,
@@ -257,10 +257,11 @@ export class ExtensionsService {
       consent.consentedVersionId = target.id;
       if (consent.pendingVersionId === target.id) consent.pendingVersionId = null;
     } else if (!consent.consentedVersionId) {
-      // First consent, or a row written before pinning existed: pin what is current now, so the
-      // tenant keeps running what it runs today and the next publish becomes a proposal.
+      // A first consent: pin what is current now, so the tenant runs what it reviewed and the next
+      // publish becomes a proposal. An extension with no version has nothing to consent to.
       const latest = await this.latestVersion(plugin.id);
-      consent.consentedVersionId = latest?.id ?? null;
+      if (!latest) throw new NotFoundError('extensions.version_not_found');
+      consent.consentedVersionId = latest.id;
     }
 
     await this.consents.save(consent);
@@ -320,6 +321,10 @@ export class ExtensionsService {
    *  1. the version this tenant consented to — and if the caller pinned one, it must be that one;
    *  2. the newest, ONLY when there is no consent row at all, which is the case for a plugin that
    *     declares no capabilities and therefore needs none.
+   *
+   * A consent always names its version (ExtensionConsentsArePinned1790203500000). One that names no
+   * version of this extension is refused: falling back to the newest is the automatic upgrade the pin
+   * exists to prevent.
    */
   private async resolveVersion(
     pluginName: string,
@@ -340,25 +345,9 @@ export class ExtensionsService {
       where: { organizationId, pluginId: plugin.id },
     });
 
-    const consented = consent?.consentedVersionId
-      ? items.find((v) => v.id === consent.consentedVersionId)
-      : undefined;
-
-    const resolved = consented ?? newest;
+    const resolved = consent ? items.find((v) => v.id === consent.consentedVersionId) : newest;
 
     if (!resolved) throw new NotFoundError('extensions.version_not_found');
-
-    // A consent ROW that exists but carries no pin is the legacy shape the migration left
-    // behind: "no consent at all" and "consented, but never pinned" both read as `undefined`
-    // above and both fell through to `newest`, which is exactly the automatic-upgrade behaviour
-    // `consentedVersionId` exists to remove. Only the first of those two should keep floating —
-    // a plugin with no capabilities needs no pin. The second is pinned NOW, to the version
-    // resolved today, so a version published tomorrow does not silently become "consented" the
-    // next time this tenant's code runs.
-    if (consent && !consent.consentedVersionId) {
-      consent.consentedVersionId = resolved.id;
-      await this.consents.save(consent);
-    }
 
     // A pin that disagrees with the consented version is refused rather than obeyed.
     if (version && resolved.version !== version) {
@@ -517,15 +506,11 @@ export class ExtensionsService {
       // most recently published UI was mounted in every tenant that had the extension enabled —
       // `new Function(code)(virtex, root)` in the browser of whoever had the screen open, with the
       // capabilities that tenant had granted. Publishing a version WAS shipping client-side code
-      // into other people's sessions.
-      const uiVersion = consent.consentedVersionId
-        ? await this.versions.findOne({
-            where: { id: consent.consentedVersionId, pluginId: consent.pluginId },
-          })
-        : await this.versions.findOne({
-            where: { pluginId: consent.pluginId },
-            order: { createdAt: 'DESC' },
-          });
+      // into other people's sessions. A consent always names its version: there is no newest to
+      // fall back to (ExtensionConsentsArePinned1790203500000).
+      const uiVersion = await this.versions.findOne({
+        where: { id: consent.consentedVersionId, pluginId: consent.pluginId },
+      });
 
       if (!uiVersion || !uiVersion.uiEntry) continue;
       out.push({

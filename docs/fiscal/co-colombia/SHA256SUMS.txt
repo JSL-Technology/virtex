@@ -1,0 +1,189 @@
+127058a6c3ef94d74de9b5c3773891941fdc3f96f028eee28f9a07827dd1d13d  01-anexos-tecnicos/Anexo-Tecnico-Documento-Equivalente-Electronico-v1.0.pdf
+1b4022ac112232cd525a455432b2bdfc977d2edcf14c1c7aa26f8ba93fe47ded  01-anexos-tecnicos/Anexo-Tecnico-Factura-Electronica-Venta-v1.9.pdf
+0250d2833d5a38b03f2fde193e9276e2b18e3422742cd29a32581529485e99e1  01-anexos-tecnicos/Anexo-Tecnico-Resolucion-000012-2021.pdf
+868bc7ac184f646b47a61e2b3a978c0c195fc958e8ec7b54e95010717aa477e5  02-xsd/Caja-de-herramientas-FE_V19_v2026.zip
+1b4022ac112232cd525a455432b2bdfc977d2edcf14c1c7aa26f8ba93fe47ded  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Anexo técnico de factura electrónica de venta - Versión 1.9 - Resolución n.° 000165.pdf
+f72ed860a4574da70a3d632ecd5951cc8c75249a56ab0866e00ad79a45b30bae  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Clasificador de Bienes y Servicios.xls
+a154e1d2d3bac21011a00dc4605b9783e00d40407ccd0b25c72db214a4b2c073  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Comunicado impuestos saludables F.E - Actualizado.pdf
+738f8cd659a08194ccd3c7082ec91964ade3ce898cc554799d71cfb7df658e18  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/ControlVersiones Tablas.txt
+29d7cb73fd8bfd4cf4b88c7e1b059e04839595dc42f87a6b8bcf1ff9e687b19f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Códigos de asignación proveedores.xlsx
+86fc721e9311516ccf07192c721c48294a9e17ec47b3bbe7e1f599ff066cf60c  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/1.1 ControlDeCambios.xlsx
+201558b5ae8710e85cef6618c2aaf6b20a55ce869786e63850cd61bb4498e163  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/12.2.1 Mensaje de  Error.xlsx
+eea987869bfd6c2372e412cf13b27a4b8b9fc491a52f8485003fdcb2dc52687d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.1. Ambiente de Destino del Documento cbc ProfileExecutionID y cbc UUID @schemeID.xlsx
+931322bb8cd8c69882f57f6fb69646b77ca448976b4b336411f348b5bcf28cff  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.3 Tipo de Documento.xlsx
+ee20dae21787029b8d97245821971ca10045c74a982b076ba21d3a103e782b05  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.1 Tipos de operación.xlsx
+f850a76264cf59e608c3e119c70d41d80c13fecc79817dbe84ae5b2735f2b38b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.1.1 Tipos de operación Salud.xlsx
+2949c604857cb832163e09c36bff5df7c778053271b2ad51393d178294f12cc4  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.2. Documento CreditNote _ Nota Crédito.xlsx
+83028076597e9fe8693a5bc2477b2ae475410afa5b54993a7041abb7c9a268c3  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.5.3. Documento DebitNote _ Nota Débito.xlsx
+7b0ea2cc4bcdd29496fcf3c2356946126c7f7144b8b69fd398aa924333995721  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.1.6 Tipos Eventos.xlsx
+cddf3b2f221487925377c70650ed928d39fdfcf16e4ceb0f8122b34ea7e70fa2  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.1 Documento de identificación (Tipo de Identificador Fiscal).xlsx
+85047b3429ed57b6a7937d8c8787e2129883b3bb7649f15b8ad92ed93ef86cea  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.2 Tributos.xlsx
+9656a0689aa5516aecac1131f6f841c5305f579a76df379ca916d41bb80b295c  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.3. Tipo de organización jurídica (Personas Natural y Juridica) cbc AdditionalAccountID.xlsx
+0ca878628a9358c9d30a621e71b57aafefc3a45c33db85e424f09037266a39b8  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.4 Concepto de Corrección para Notas crédito cac DiscrepancyResponse cbc ResponseCode.xlsx
+801d4b7cbab860ce9f6c809c3ac6ccf0f09f175c0fda61d80c14649cc3096f38  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.5. Concepto de Corrección para Notas débito cac DiscrepancyResponsecbc ResponseCode.xlsx
+a74350a98f4400189044ab6fc0781075bb89145e0bacbe9589c801a3f4e3c755  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.6.1 Responsabilidades fiscales.xlsx
+17180fc5142ced3f3342050b7cbbc4524b2c0502d1b08b6e93f2fd05dcb88d9f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.2.6.2. Para el grupo PartyTaxScheme.xlsx
+fa36d281c4321e599cecc00a870970fb98b9bf1e6dc592ea1746b3d0979eeb36  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.1 Eventos de un Documento Electrónico.xlsx
+90e361d14835a8449046278846ae138623281324bb5afa2696612065f0ebe397  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.10. Lista de códigos para precios de referencia.xlsx
+3f36e14573a2fce3590df14c1711821e071b81c7040fccbb05180eb4701e0445  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.11 Tablas de tarifas por Impuesto.xlsx
+b7ea212c447752ba0a156f2ef03f9f88e90bbeb4bc1a4112bcb9b1dde32b34a3  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.12. Concepto de Reclamo @listID.xlsx
+f75c286c76bab2577d09bd387a93dd56ef667b77c188a4dc344bf0af463f01c5  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.13 Mandatos @schemeID.xlsx
+021c4ac6f65fc799c5f9f0698ffbd19e738afc29a862e34d3e54f52b3a32f56b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.2 Lenguaje (ISO 639) @languageID.xlsx
+daeb0017dbda8a3d4e1d0e38a8d80e862226063e13878f60c5d026cd80a561fd  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.3 Moneda (ISO 4217) @currencyID1.xlsx
+c21d2095f77defade00d98bf730e0e9b695111bc38fa303e5cf749cb45e89da8  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.4.1. Formas de Pago cbc PaymentMeans ID.xlsx
+c085486ff9b939d97e72276a4323126f8c462f74f6f7b3aca1ea3fc1b9f291e1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.4.2 Medios de Pago PaymentMeansCode.xlsx
+2a064950e897b89ee4b19c8359ce149f78e3c3e07d6dbc4ea9c8cd68925ecab0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.5 Productos @schemeID, @schemeName, @schemeAgencyID.xlsx
+64600b5f43e79b80e41f1b23f2f906e316b47e2aa8325a24f0fcbfc962656770  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.6 Unidades de Cantidad @unitCode.xlsx
+46898bfc438ab25f290f56c780dea79fcd28a363eb72410850deaeef3c2076fe  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.7 Condiciones de entrega (INCOTERMS)-LossRiskResponsibilityCode.xlsx
+7066711cafe9c6431398f38e5c3e2d1397e4872b4b6abab8f3f4ecf5f298a66a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.3.8. Códigos de descuento y recargos.xlsx
+0447c2863369f9067547606df8bfe62a44096e0f8e7ba0338662d61a0dc79e39  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.1 Países (ISO 3166-1) IdentificationCode.xlsx
+87b665bf5c727e6d5ef461ef98a6ced36702d861184c5421f3401ef63159eabf  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.2 Departamentos ISO 3166-2CO CountrySubentity, CountrySubentityCode.xlsx
+8ec83735c37dd89f45b1797f3e75c721683bac85038aa08569c5b61f98314e3b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.3 Municipios-CityName.xlsx
+e85c0fddecccf8ba3e56907ea74b7cc486625cc5fa468ac027df04abc0d5aa18  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.4.4 Códigos_Postales.xlsx
+cc175e7373639a41ed3c1b3c75e1b3b6fb955524a2a45357f6ada794168e14b6  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.1 Registro Transporte @schemeID.xlsx
+01408c5dc96616c4acef764a23be7abb6db703f90b14a4eaf1300f5d9a56c88b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.2 Remesa Transporte.xlsx
+ea1b61263e63621ce84db6f913bef951bff145576291dc546ca93c6e616e0fd9  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/13.5.3 Mandatos Profesional de cambios .xlsx
+05a8157417d5248bb270e81ca3fbb85c4aaf09f14f045c3fdbd0be1823572ff5  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/Tablas referenciadas/18.3 Control Cambiario - Debida Diligencia.xlsx
+cc89472d4b6fb06fcaf6cf75c0ae49b2e6556f2681f4d8d9ca7f0e0583b28b96  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Anexo técnico/unspsc_spanish_v14_0801.pdf
+406e84ddedae9cf6d16c54244e2830668a3b1c8dd7798512d925e6b91f75b946  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/An Introduction to Schematron.pdf
+02166186b776b130acaf684a7a43b03ce2e8d715ecd69f8b99e7dbee5cf30309  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/Schematron implementation of OASIS context_value association files for validation.pdf
+b60cd3d00205d3f2687f0bbe8b70ee52217f040fe61905da4afa52998bba7871  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/schematron-Philly-2.pdf
+2be6f0616476eb9a594a3ab5cf83b66de5aa9cd125e66f8e8394a462a9ee888a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/CatalogManager.properties
+ab9adf5cbf7b97e471f9031640cec9f35a5f2c9ec87ebb12d3f0b469a88e29a1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/ContextValueAssociation.xsd
+d889b10601f42002636c11e4181a7128d02a45ccc8fb89892cbef2bc29b523a6  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-Constraints2SchematronXSLT.xsl
+dcdd980dd91b3262618cf93be991a8bc6addb627fc3fcf6af93e346b45458323  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-cva2schXSLT.xsl
+4345e9acc4b686521229ff6f28e963cf4a4645e7017f80b89f77d9e0710a1a1b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Crane-genericode-CodeList.xsl
+40eeb35ef1fbed7cf6e16679f86bec9eb7fdfeb6733be72ab1746fecfabe6680  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/Message-Schematron-terminator.xsl
+fe84c48c7cb8d0c4fde2b5260e7ea6efabf9eb2791e4eb777f4573839f1b80c8  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/UBL-DefaultDTQ-2.1.xsl
+0602373594dc700774a86335eae134806f10ac436573c68399790b12225c8c5a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/catalog.xml
+7fbb45ceb5138a363cf341e65b3380de5c6de909d9ad33022e62b7056a4e6a11  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/genericode.xsd
+272e7ba7a42b1054571db46a0a6e030c278f5c03b4bc6b6185e6032de4c6592d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/iso_schematron_assembly.xsl
+1324f11cf1d18f0a1efcbfdfe69a6c174068e569ea16befe70f0eb853099dd79  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/iso_schematron_skeleton_for_xslt1.xsl
+fa36341d9f92e10318e1c9efa6568014b4d62ae475294b06ba46e8430fc1dac3  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/readme-Crane-cva2schXSLT.html
+47dcde8986019314ef78ae7280a94973a21d2ed95075a40a000b42da956429e1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/resolver.jar
+3b1cbaacea4c6d27f45fca6d9109ddbc4a20d1bae2dbddfcc6a39a7b1d761023  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/saxon.jar
+872e0204474137352e9be3a8d1ccd24408711a3ce1f8920210ff5ce2e5f7ae30  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/w3cschema.bat
+848d5990be48d03604a8d43bbc035b52b65f1f1a1a0cc348e420713083c4693f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/w3cschema.sh
+500288988d9da0a2479c7314f07e4684142874645b883b386880e7aa8b8f2482  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xercesImpl.jar
+c764c2a3e4b582612003d356ef8b11a38593ad976b96124b43dde5a61b24f7e1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xjparse.jar
+f3ab8215c66ea674cc2b99d040fdf6431ff02a00ee408b48f9a007e5d9bbfe5e  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xml.xsd
+7bb9ca9ddd3366ba6b1273ef028242d2e9670c9b7437a58bd5a023d2cd5a6822  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xslt.bat
+0942af165da34fd0b33c035e2c964eb31b1eae421d4e4f455415f4ecd6accf9d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Documentos de apoyo - Inglés/utils/xslt.sh
+db765ea45eef4b36216d4ce708f0f902a449d896f7ce007b53e204b35d43e1db  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/Excel/Ejemplo de factura-20190219.xlsx
+a5a18adb4e171af721b4d123b5ca9ad12f2d80dc779fbe2226a77c1777a00b93  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Combustible.xml
+9056b49ba2871163d0a77f00909fd9ef16ce399a4f2cbb062a81506943029e03  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Compra o Venta de Divisas.xml
+3843e998516f1034573d1b2df6954ff3467a0f1883e3f7ee03e4c1687ca514b5  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Consumidor Final.xml
+0bd2cf32a21c26b94ae23ec7734768ef37a0d688c32fca90cffd419e83d379cb  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/CreditNote impuestos salidables.xml
+479374b5f626453480fbf5fde226cabeb3d88e6ccb0f1c133ce7b90ac6111b06  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/CreditNote.xml
+5fefc015afbb81d798c5863a82244f0d5c4de0889702e6a3ee0e7618fdad4574  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/DebitNote impuestos salidables.xml
+e8617ce3964d497d8aae47f68fd9ece5ccc6187c1ea558da0f2a21542276de04  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/DebitNote.xml
+3067be19c60e02cc40b87bbffcc821ade44ea1b918813f31602ad7a6fa9e280a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplicacion Impuestos Saludables.xml
+1ff8b52f62f9af1c9c94a9b0e09a93d07771c43bc7e22380dd53d768371e59eb  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL-1.xml
+62d7e368be0b9a3d27995beca5f054ea482d72e6ebee754b2f76651939c25140  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL-2.xml
+ef72adbc8473d3b121bd38a4a2a193d78e260cc9c4f12d0b9f40f5c32eb8c9af  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores-ICL.xml
+b567c888a3a53a5e406fc7118d5f986e064c0aee36ca799b881dda419b337109  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Licores.xml
+4437fdb952fa403bad7738fca8241be8d636d92769bb0d1c49958a60a932160d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Muestras Gratis.xml
+d55445158d7fd99450cdab9698cd622c961dbad5ed40a66fffc15f1b2470d6c8  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion Propina.xml
+ec60986975555a60d32efda6eea62d0d254279a9799130e4c4dab491096777d7  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion cambio otra Moneda.xml
+690f99af36765f4d882fd3d604953727b2ddc238190a8c7d0ffd51a04b4ff0ec  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion nota credito sin referencia a factura.xml
+c31e30a6a66b39d4671d7e62f7fba063d89e780dd2ba79ebf8f22b07e40f6fe2  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion nota debito sin referencia a factura.xml
+9977bd20cc6ae45c20c49d02c1bff7c5fc27ca21c5a6b46a5b7d733026938782  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificacion otra Moneda  UBLExtension-CustomTagGneral-InvoiceLine.xml
+bb65bf05f77dca034c01e5d371e1890704c242febf61f769f361f7e0cb8c19c1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Ejemplificación Impuesto especial para la estabilidad fiscal.xml
+d91b4b83b2f02bcde03549c28860563dd8182b8365504f82789eb59221aa8707  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/EmisorAutoretenedor.xml
+d18a5fa5445f1317c10e6c75453d5488558bb2ad2f96cad935bbab35a7b03729  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/030 - Acuse_ReciboFEV.xml
+cd2b35ce1007a53e60e4cc672b8d90b13732957264a4dce0ed824e338b66c4c0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/031 - Reclamo de la factura Electronica de Venta.xml
+b02f936d972bb55705f334d208d7b41b840879f402248c29fb0eacada7806e83  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/032 - Recibo_B&S.xml
+1acbf2f5c9699225c78092a453567304175b7358257ca7f92f557afe65a149f7  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/033 - Aceptacion Expresa.xml
+e1bcee93a9ecc6da66b28d5c528f2643663a62c4bd3492e8c450d28c8bdbfe7f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Eventos RADIAN/034 - Aceptacion_Tacita_FEV.xml
+cf6d0266b419414ea851ca7b12b971e49697593f21890848b635445e248fd431  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Excluido de IVA.xml
+9b36193fcfe3336cdc4ac4ea3322de040563e645162245781ad5dfbc7280ea5b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ExcluidosExentos.xml
+fbf49404537ba39a99ba37b83d4fb6aab86b3c00e6fb0e3ca5da5b4d93d44aee  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Exento de IVA.xml
+14730fa97423772048984b3fe9ef9c451717b4a9fd96bad3163f5d2891f07b73  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Exportacion.xml
+df3ac68b94cf2fa4c111203d478cc451c560241c6b3d5b4f854a5ad4c65d3b2a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Factura otra Moneda.xml
+afbc1748638700b0b9639ab4daa20e6fc2d5de402c78f224c51dda5bbf40b1b4  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Generica ingresos terceros.xml
+b8973b27748d417f3e4a0fca9beb50ce435a041e2d096301d3c259898b94d408  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Generica.xml
+909585ddc86268927457acea0f5c9a3543b01b586a3422088de588aa7c7dafb0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/GenericaPagoAnticipado.xml
+48efa27b7364ab720233f3561bfbf7f5bdf08ed3fc40a161c22e1a8ee68dd5d2  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Mandatos.xml
+8173f8cdc2852cc10aae44fb3084230ae311299fe5b5b4f30b5ad71a5759ce02  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Multiples Adquirientes.xml
+4cbe037515d173f83fb01341d11230092d7db38d506aacd08c566e69ce9c3d8f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Servicios.xml
+db7d14dc83fe48cc9e0d56ab67c8ba6280ed04cbc946bf5f74143b83b7139e1f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/Transporte de Carga.xml
+9d8b8ac28af04f08e5499f9120f74e83061213114d5db08cb939ae767452ac90  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-1.xml
+7886485f3e0c4cdf52619e8f22d487b6909b1c7b208ead0bdd65b938eed4ae54  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-2.xml
+8fc6fd66544b8c34df24009e57622d8dbe287e2baa5d86a291f5395acc90b113  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA-3.xml
+20f91e4e7a8f7a3787042a021f6ef0346450a70411fbedd55ebf4c08c81a50e5  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionIBUA.xml
+35836a69f03d95362738f64204f229c9c5fd12eef0dee90ef41da4611c6c80a2  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionICUI-1.xml
+7d70d5c5c2aa6f3af1e9488de7d1641ee0cdc5be3915c13642b14e9c6a18fb9a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionICUI.xml
+e61c1afad9ac785c62c2e8b6250e4f2ec3516a55611ab143cf2799447f94b19a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Ejemplificaciones/XMLs de ejemplo/ejemplificacionINPP.xml
+fdc6527e7d7da27ce171ef0e477c6131330acd14ce44252501fec5c19670e5af  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/AlgoritmoCUDE-2.1.gc
+2c03a6c8c088dfb6b7f0c4c54ea393b9322f0a3c783670b3db062b3f117a6bce  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/AlgoritmoCUFE-2.1.gc
+2944b0d9730ed326979af2b19ba1ae562a42f2a74cdfcb3b1bf61ae508130593  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoDescuento-2.1.gc
+6008df2a9dc8fc6340ada5d5395ed4ff355eeb311935d1e57f559cf6ec1b338b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoPostal1.gc
+614110b3670df3ddc467c658aa114ea235546015150ae75e8845399af8de41ff  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/CodigoPrecioReferencia-2.1.gc
+5d0b1ebb44a156e007f7bb6e18e58644ec4dd67962f7cad054d4f8def8111202  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Concepto de Reclamo.gc
+5a562ad60dd2a74c3a68cb922ce16dfd845bceb4c9d9edcb8f7caadb9ffd0e96  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/ConceptoNotaCredito-2.1.gc
+2791c142dcc1a9819398bd73b351ff3eb2b6984d7a81f5a91161576168bc712c  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/ConceptoNotaDebito-2.1.gc
+7a1834ee58640adeaa37f2c06e718374b81adece9fc2d925d1638f3ffc16df98  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Departamentos-2.1.gc
+a76e09905d730d80d9f84dae525045fefcf5bdbb7fe5947e2804f0b1ba081d51  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/EventoDocumento-2.1.gc
+1260f0447d19c73808fa9ccef1ede4e2f8b0c24bcced935e37edca13456dd2a6  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/FormasPago-2.1.gc
+7c0b18aab5803e12625e8c0f81b2b0ca4351df62f56dc2775ba85bb444a8950d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/LanguageCode-2.1.gc
+3ece6014d07c863c69da47065d62dd3b10c62fb8bfd8bbba8e9743bd8966373a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/MediosPago-2.1.gc
+4df65e4e6775acc687fa94e7d9498d04fe613d41da8b98c87f36e1604d702c20  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Municipio-2.1.gc
+ab5928e3b42c9ec05ab00eb2c3aa18b6cb6d756ba03c87a3ccf860fa1b694b42  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/Paises-2.1.gc
+eec5a383171ec91215300749f696e27207da58311abac0604eabafa2d7e24536  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/RegistroTransporte-2.1.gc
+72a305e30c763b6458bcf5593c95d052d7a65cccf6b0542498987e54b991d4f4  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/RemesaTransporte-2.1.gc
+c17db02f046169705157bf36648ea58eecd4accf557f64ffa3fd933bf8619640  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoINC-2.1.gc
+7d02e7181897410e5ed435b720966fd9ee7f5384156331980acb4b9b8acb239e  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoIVA-2.1.gc
+bb2a5ef0c32e427d76157cef852e3b052806f8d9f5d3643e30a8c60ac836d445  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoReteFuente-2.1.gc
+620407b3d98a3cbd26a73ce2ae5485c75cb39ac52e91f5507d9cdef09787de8e  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TarifaImpuestoReteIVA-2.1.gc
+fca7486488690bb7dfea5a4fb245c4447fc1bdc24b41a01fd418649623253cb2  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoAmbiente-2.1.gc
+ffbd2f56cb2e6d7a522f5bc37ec3f9aaa907bb72592f97ad340bf3a00d14d772  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoCodigoProducto-2.1.gc
+fff211ac73d9d72dd29745efa5c02eb5cd19c0595ec8668f581f29ccc397aac6  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoDocumento-2.1.gc
+e7295b44d45f77b2996aad9e535e4827afbdfdc225b24da9d0c9f4412c24bb77  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoEntrega-2.1.gc
+844e2f5868127a1cbd33486d0f08963c3bcc7da61428b8ed8987b060a887445d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoIdFiscal-2.1.gc
+fee2b47fa9255c4a283fb89f82747cc7a66c09a69fe315712c1b0affa493d25a  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoImpuesto-2.1.gc
+7739b13fd0962ff544b81e00f01865c0a1e228e4c6bbb60c2c70a62f683050bd  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoMoneda-2.1.gc
+a08ebc2ef87d650ffa3321cb6e16a866a5f197b91573180960d39f2cb8a12ebc  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionF-2.1.gc
+f0ce6988e9993fbb8ed971be41c7872ad1c7b6b53c1f08625bf078136f95a4a1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionNC-2.1.gc
+649ea0c7ff051bc08045984d3594009411da701b968cfc59b9f215d8d9b15f3d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionND-2.1 - copia.gc
+6e9c0f832359604421fa2888d0f825999f3763c0203a72f545aa6609904d1772  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOperacionSalud-2.1.gc
+ffdaa4c59500c432560abc21c7c75bbf6397024f4bee0a3f1abbaf0d60b1154e  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoOrganizacion-2.1.gc
+97147c5b422409afbaeff1b1614956bfd5f262902f5613025c1a17b02a0351a8  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TipoResponsabilidad-2.1.gc
+f6b1ff6ace9f63b5374d90022ee6ff9917e14429104f0dd0d98f141fabb6d6d0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/TiposEventos.gc
+1eaddf034a906ef137793e97414fdd953730e4f541cc862d1d63505c2df7acbe  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Listas de valores/UnidadesMedida-2.1.gc
+2c108e803af022a16fe6febf2205e7b9f99b1616a0b69920653ed7bd50ba2947  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/DIAN-UBL21-model.sch
+8253639ecbe1b7041a87089a327070b3130d024ef57d60cb2cbf4596dedac6a7  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/DIAN-UBL21-model.sch
+82cd74788c2ee71e4d85c821034346ededcf7fe22e5169661583fd013ff26d2b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure1.sch
+21c445e9349fec3dc5b231d08c22e2e7aef0ea8687303604e4860a1a066542b9  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure2.sch
+6e776a136df4f15d4c4a2457cb7123d05920f3137f68b5442f3bb07a74bb131c  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/UBL21/UBL21-Structure3.sch
+d94b11b1af361e6a37fefa7458b3d77c53e1a25dc08302b0a00f8eda941b5385  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/listacodigos/DIAN_UBL21-listacodigos_v1.5.sch
+71fd531380f90cad541092e6b4e86d5e945a615f36fab096c42c9e5cc562e90d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/Schemes/listacodigos/DIAN_UBL21-listacodigos_v1.6.sch
+dd546e4809df86b6445589f69f0d6c9df162840ae386574ddfc1da7638103e15  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/CCTS_CCT_SchemaModule-2.1.xsd
+939172ad8dd057cd403e7f763f6532184dd5ed4b9de24c42ebb35db4792ba613  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonAggregateComponents-2.1.xsd
+bd4ad043ee1d9da1c7f8018dabf739cfafdfb59143d0d16b9ef769e6b7c408a7  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonBasicComponents-2.1.xsd
+ad7a4e490978adfbcfc5ec0bb20941cf11ac960ccf0c4de8791a7c731a8dbe87  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonExtensionComponents-2.1.xsd
+3db472305f029bba5c1ae157bfd0178f715c3f9b94bd8e6c557dbce5e88da874  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CommonSignatureComponents-2.1.xsd
+8be3379dbdcbcc7802fafdd16bac72c48fff1c0bb364213a31a17911dd06100b  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-CoreComponentParameters-2.1.xsd
+fcee77a11870208e6377ea6311b9f2a050bca24bdad8606ea02d71e9f9e72f8d  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-ExtensionContentDataType-2.1.xsd
+7dcb156e610239c97ae70940cf4653b88e48c3595bf5f56a2204a32e2893e6cf  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-QualifiedDataTypes-2.1.xsd
+17bb6b62d709b4fd81449a37655af36aa6a1276ad4fdb1b2e249a5ed4b7c2172  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-SignatureAggregateComponents-2.1.xsd
+cef924d7ba3d1d8ade14469325cde1364f8c174e46f0198ec02da8e9e748a489  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-SignatureBasicComponents-2.1.xsd
+09052d406b4293e2a5f9c2bfee6df10ad4d8d5f0b36e24a6349d7f7936d89eb6  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-UnqualifiedDataTypes-2.1.xsd
+a4f726bcf8cc3f7d9ffa4dab99e005535a8e8b60dced1e5d94578d2e05afa96e  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-XAdESv132-2.1.xsd
+1fa4625e9cefcb7a9abb5ac1b64315547450031eece8a55bd584e4ba4b79dbc1  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-XAdESv141-2.1.xsd
+101909c9f06456d61ddcc4fb982f1d40dc357b439f393b1a2eb46e42acd60809  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/common/UBL-xmldsig-core-schema-2.1.xsd
+41ead5af3ea44f1014be098061c62f8d1bfd7f7b8726997836b66e8955036a2c  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/DIAN_UBL_Structures.xsd
+9420edfe126e86eb3aa051a872940935a4badef12e56322c1a76d2cbcb07ad18  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-ApplicationResponse-2.1.xsd
+58c44a11e5ec58f287128d9e10e1314a04c3fc643fc6d6f3bd5c32503437ad1f  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-AttachedDocument-2.1.xsd
+21eee9df7418a4ec2a26d92ad80c9b41d5e884959a698793311d2c5c6754c4b0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-CreditNote-2.1.xsd
+ea5303c2191dfb579d6d53a66e41094020f33dca0531086da1bd62f722202da0  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-DebitNote-2.1.xsd
+40fae8cb436f3a9506d7acce65ba162caef3b0bed4d5cbc0992b2153ded4edf4  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSD/maindoc/UBL-Invoice-2.1.xsd
+6c7c5ca0111b1d893e013c26394dc8f17629f6ab4a5c0b52208bb49a5cfbbb08  02-xsd/caja_extraida/Caja de herramientas FE - V1.9 - (v2026-2)/XSL/DIAN-UBL21-model-compiled.xsl
+778ba92bbf207edd3d63dc2ecd581a5fcee4ba9e740319aab22e91496be352bf  03-marco-legal/Circular-000001-2019.pdf
+f7dc38f40bb5d58d783376dccd43af48725a05733d0733a7f62ce3279491abfc  03-marco-legal/Resolucion-000042-2020.pdf
+cbb4242dba1a1bb38c164406fe221de9d69bdceed77d3125f3a6e7d816513c02  03-marco-legal/Resolucion-000165-2023.pdf
+54111169913ec6c80d133b37c96bcb9ea9fa30008dcc260c13ac440da02e7c96  04-catalogos/Listado-Correos-recepcion-documentos.zip
+40c5b905d6ecf61beb5853e55a0c52007e7e039df08e2657c74e5cc0e3bca438  05-referencia/00-como-funciona-la-facturacion-electronica-en-colombia.md
+0492451523c8d81c6280bac666564571199b3d56e93db1c9379f5113365a18c7  05-referencia/Abece-sistema-de-factura-electronica.pdf
+507457c05f2d4449eb5cfc7236769d2d1db83a59efe78cca038918a7eeb8ea5d  05-referencia/Consulta-Eventos-RADIAN-FE.pdf
+0f78626fbba95700e178178369b187e39660878d5313859324e0f83a09471df7  05-referencia/Guia-Consumo-Web-Services.pdf
+e6a1d955e384cfb044f54e2c7365bfcb2d5bb86d75a58763dee4dfb246ae5940  05-referencia/Instructivo-RADIAN.pdf

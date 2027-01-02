@@ -1,12 +1,13 @@
 import { DataSource } from 'typeorm';
 import { ExclusiveJob, ExclusiveJobsRegistrar, runExclusively } from './exclusive-job';
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import { APPLICATION_ROLE, describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
 
 /** Two replicas firing the same job at once: one runs it, the other skips. */
 describeWithDb('ExclusiveJob', () => {
   let dataSource: DataSource;
   beforeAll(async () => {
-    dataSource = await openTestDataSource();
+    // Advisory locks taken by the role the replicas run as (AUDIT-005).
+    dataSource = await openTestDataSource({ asRole: APPLICATION_ROLE });
     new ExclusiveJobsRegistrar(dataSource).onModuleInit();
   });
   afterAll(() => dataSource.destroy());

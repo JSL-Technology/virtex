@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
 
@@ -10,6 +11,8 @@ export enum PeriodStatus {
 // ModuleSlug now lives in the posting port so subledgers don't depend on an
 // accounting entity to import the posting context they produce.
 export { ModuleSlug } from '../../journal-entries/accounting-posting.port';
+
+@Audited()
 
 @Entity({ name: 'accounting_periods' })
 export class AccountingPeriod {

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken } from '../../shared/tenancy/tenant-unit-of-work';
 import { TwoFactorAuthService } from './two-factor-auth.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../../users/entities/user.entity/user.entity';
 import { UserSecurity } from '../../users/entities/user-security.entity';
 import { CryptoUtil } from '../../shared/utils/crypto.util';
@@ -56,8 +56,8 @@ describe('TwoFactorAuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TwoFactorAuthService,
-        { provide: getRepositoryToken(UserSecurity), useValue: userSecurityRepo },
-        { provide: getRepositoryToken(User), useValue: userRepo },
+        { provide: tenantRepositoryToken(UserSecurity), useValue: userSecurityRepo },
+        { provide: tenantRepositoryToken(User), useValue: userRepo },
         { provide: UserCacheService, useValue: userCacheService },
         { provide: CryptoUtil, useValue: cryptoUtil },
         { provide: ConfigService, useValue: configService },

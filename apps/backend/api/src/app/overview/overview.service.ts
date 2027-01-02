@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, Repository } from 'typeorm';
+import { openInstallmentsOf, splitOverInstallments } from '../shared/statements/open-installments';
+import { In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { AuditLog, ActionType } from '../audit/entities/audit-log.entity';
-import { User } from '../users/entities/user.entity/user.entity';
 import { Invoice, InvoiceStatus } from '../invoices/entities/invoice.entity';
 import { VendorBill, VendorBillStatus } from '../accounts-payable/entities/vendor-bill.entity';
 import {
@@ -16,6 +15,10 @@ import {
   OverviewEventDto,
 } from './dto/overview.dto';
 import { periodCloseDueSql } from '../shared/database/period-close-due';
+import { organizationCalendar } from '../organizations/contracts/fiscal-today.contract';
+import { addDaysIso } from '../common/dates';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
 /**
  * Which document each audited table is, what permission it takes to see it, and where in the
@@ -23,7 +26,7 @@ import { periodCloseDueSql } from '../shared/database/period-close-due';
  *
  * Only business documents appear here. Provisioning writes far more audit rows than anything a
  * person does — a new tenant alone produces a hundred `accounting_periods` and fifty
- * `document_sequences` — and a feed led by those says nothing about the business. Anything not in
+ * `number_series` — and a feed led by those says nothing about the business. Anything not in
  * this table is not activity as far as this page is concerned.
  */
 const ACTIVITY_SOURCES: Record<
@@ -118,11 +121,10 @@ const ACTIVITY_ACTIONS = [ActionType.CREATE, ActionType.UPDATE, ActionType.DELET
 @Injectable()
 export class OverviewService {
   constructor(
-    @InjectRepository(AuditLog) private readonly auditLogs: Repository<AuditLog>,
-    @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
-    @InjectRepository(VendorBill) private readonly bills: Repository<VendorBill>,
-    @InjectRepository(AccountingPeriod)
+    @InjectTenantRepository(AuditLog) private readonly auditLogs: Repository<AuditLog>,
+    @InjectTenantRepository(Invoice) private readonly invoices: Repository<Invoice>,
+    @InjectTenantRepository(VendorBill) private readonly bills: Repository<VendorBill>,
+    @InjectTenantRepository(AccountingPeriod)
     private readonly periods: Repository<AccountingPeriod>,
   ) {}
 
@@ -192,59 +194,76 @@ export class OverviewService {
     days = 30,
     limit = 10,
   ): Promise<OverviewEventDto[]> {
-    const today = startOfDay(new Date());
-    const horizon = new Date(today);
-    horizon.setDate(horizon.getDate() + days);
+    // The company's calendar (L-9c): «due today», «overdue» and «the books started» are days of
+    // the company's clock, not of the server's, which is a day ahead every evening west of Greenwich.
+    const calendar = await organizationCalendar(this.periods.manager, organizationId);
+    const today = calendar.today;
+    const horizon = addDaysIso(today, days);
 
     const events: OverviewEventDto[] = [];
+    const windowFrom = addDaysIso(today, -365);
+    const windowTo = horizon;
+    const inWindow = (date: string) => date >= windowFrom && date <= windowTo;
 
     // The same permission the invoice list takes, not the collections one: "this invoice falls due"
     // is the invoice's own due date, and gating it more tightly than the list it came from would
     // hide from a salesperson what they can already read a click away.
     if (hasPermission(permissions, [PERMISSIONS.INVOICES_VIEW])) {
+      // Every installment still owed that falls in the window (ARQ-11), not only the last: an
+      // invoice in two halves has two dates, and the first is the one to chase. A document's
+      // installments lie between its issue date and its due date, so those bound the read.
       const open = await this.invoices.find({
         where: {
           organizationId,
           status: In([InvoiceStatus.PENDING, InvoiceStatus.PARTIALLY_PAID]),
-          dueDate: Between(isoDate(addDays(today, -365)), isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(windowFrom) as never,
+          issueDate: LessThanOrEqual(horizon) as never,
         },
         order: { dueDate: 'ASC' },
-        take: limit,
       });
       for (const invoice of open) {
-        events.push({
-          id: `invoice:${invoice.id}`,
-          kind: isoDate(invoice.dueDate) < isoDate(today) ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
-          date: isoDate(invoice.dueDate),
-          reference: invoice.invoiceNumber ?? null,
-          counterparty: invoice.customerName ?? null,
-          amount: Number(invoice.balance),
-          currencyCode: invoice.currencyCode ?? null,
-          route: '/invoices',
+        const parts = splitOverInstallments(Number(invoice.balance), openInstallmentsOf(invoice));
+        parts.forEach((part, index) => {
+          if (!inWindow(part.dueDate)) return;
+          events.push({
+            id: parts.length > 1 ? `invoice:${invoice.id}:${index}` : `invoice:${invoice.id}`,
+            kind: part.dueDate < today ? 'RECEIVABLE_OVERDUE' : 'RECEIVABLE_DUE',
+            date: part.dueDate,
+            reference: invoice.invoiceNumber ?? null,
+            counterparty: invoice.customerName ?? null,
+            amount: part.amount,
+            currencyCode: invoice.currencyCode ?? null,
+            route: '/invoices',
+          });
         });
       }
     }
 
     if (hasPermission(permissions, [PERMISSIONS.ACCOUNTS_PAYABLE_VIEW])) {
+      // As for invoices: every installment still owed in the window (ARQ-11).
       const open = await this.bills.find({
         where: {
           organizationId,
           status: In([VendorBillStatus.OPEN, VendorBillStatus.PARTIALLY_PAID]),
-          dueDate: Between(isoDate(addDays(today, -365)), isoDate(horizon)) as never,
+          dueDate: MoreThanOrEqual(windowFrom) as never,
+          date: LessThanOrEqual(horizon) as never,
         },
         order: { dueDate: 'ASC' },
-        take: limit,
       });
       for (const bill of open) {
-        events.push({
-          id: `bill:${bill.id}`,
-          kind: isoDate(bill.dueDate) < isoDate(today) ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
-          date: isoDate(bill.dueDate),
-          reference: bill.supplierFiscalNumber ?? null,
-          counterparty: null,
-          amount: Number(bill.balance),
-          currencyCode: null,
-          route: '/accounts-payable',
+        const parts = splitOverInstallments(Number(bill.balance), openInstallmentsOf({ ...bill, issueDate: bill.date }));
+        parts.forEach((part, index) => {
+          if (!inWindow(part.dueDate)) return;
+          events.push({
+            id: parts.length > 1 ? `bill:${bill.id}:${index}` : `bill:${bill.id}`,
+            kind: part.dueDate < today ? 'PAYABLE_OVERDUE' : 'PAYABLE_DUE',
+            date: part.dueDate,
+            reference: bill.supplierFiscalNumber ?? null,
+            counterparty: null,
+            amount: part.amount,
+            currencyCode: null,
+            route: '/accounts-payable',
+          });
         });
       }
     }
@@ -256,8 +275,8 @@ export class OverviewService {
         .createQueryBuilder('p')
         .where('p.organizationId = :organizationId', { organizationId })
         .andWhere('p.status = :open', { open: PeriodStatus.OPEN })
-        .andWhere('p.endDate BETWEEN :from AND :to', { from: isoDate(addDays(today, -31)), to: isoDate(horizon) })
-        .andWhere(periodCloseDueSql('p', ':organizationId'))
+        .andWhere('p.endDate BETWEEN :from AND :to', { from: addDaysIso(today, -31), to: horizon })
+        .andWhere(periodCloseDueSql('p', ':organizationId', ':booksOpenedOn'), { booksOpenedOn: calendar.booksOpenedOn })
         .orderBy('p.endDate', 'ASC')
         .take(limit)
         .getMany();
@@ -265,7 +284,7 @@ export class OverviewService {
         events.push({
           id: `period:${period.id}`,
           // Still open after its last day: the close is late, and is shown like any overdue item.
-          kind: isoDate(period.endDate) < isoDate(today) ? 'PERIOD_CLOSE_OVERDUE' : 'PERIOD_CLOSE',
+          kind: isoDate(period.endDate) < today ? 'PERIOD_CLOSE_OVERDUE' : 'PERIOD_CLOSE',
           date: isoDate(period.endDate),
           reference: period.name,
           counterparty: null,
@@ -281,21 +300,14 @@ export class OverviewService {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  /** One query for every actor in the batch, rather than one per row. */
+  /**
+   * One query for every actor in the batch, rather than one per row. Through
+   * `organization_people_names`: an actor who has since left the company is no longer one of the
+   * people it sees, and their name is still what its feed shows.
+   */
   private async actorNames(rows: AuditLog[]): Promise<Map<string, string>> {
-    const ids = [...new Set(rows.map((row) => row.userId).filter((id): id is string => !!id))];
-    if (ids.length === 0) return new Map();
-
-    const people = await this.users.find({
-      where: { id: In(ids) },
-      select: ['id', 'firstName', 'lastName'],
-    });
-    return new Map(
-      people.map((person) => [
-        person.id,
-        `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim(),
-      ]),
-    );
+    const names = await namesOfCompanyPeople(this.auditLogs.manager, rows.map((row) => row.userId));
+    return new Map([...names].map(([id, name]) => [id, fullNameOf(name) ?? '']));
   }
 }
 
@@ -314,18 +326,6 @@ function pickNumber(payload: Record<string, unknown>, keys: string[]): number | 
     if (typeof parsed === 'number' && Number.isFinite(parsed)) return parsed;
   }
   return null;
-}
-
-function startOfDay(date: Date): Date {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
-}
-
-function addDays(date: Date, days: number): Date {
-  const copy = new Date(date);
-  copy.setDate(copy.getDate() + days);
-  return copy;
 }
 
 /** `date` columns come back as strings or Dates depending on the driver's mood; normalise both. */

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../entities/fiscal-document-event.entity';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * What this tenant has declared ABOUT documents, whichever regime it files under.
@@ -14,7 +14,7 @@ import { FiscalDocumentEvent, FiscalDocumentEventKind } from '../entities/fiscal
 @Injectable()
 export class FiscalDocumentEventsService {
   constructor(
-    @InjectRepository(FiscalDocumentEvent)
+    @InjectTenantRepository(FiscalDocumentEvent)
     private readonly events: Repository<FiscalDocumentEvent>,
   ) {}
 

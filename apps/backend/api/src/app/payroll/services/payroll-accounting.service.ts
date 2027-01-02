@@ -1,17 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { AccountingPostingPort, PostingContext } from '../../journal-entries/accounting-posting.port';
-import { CreateJournalEntryLineDto } from '../../journal-entries/dto/create-journal-entry.dto';
-import { JournalEntryType } from '../../journal-entries/entities/journal-entry.entity';
+import {
+  DefaultLedger,
+  LedgerPostingContext,
+  LedgerPostingLine,
+  LedgerPostingRegistry,
+} from '../../contracts/ledger-posting/ledger-posting.contract';
+import { SYSTEM_JOURNALS } from '../../contracts/ledger-posting/system-journals';
+import { AccountDeterminationRegistry } from '../../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../../contracts/accounting/account-role.contract';
 import { BadRequestError } from '../../i18n/localized.exception';
 import { sumAmounts } from '../../common/money';
 import { PayrollRun } from '../entities/payroll-run.entity';
 import { Payslip, PayslipContribution } from '../entities/payslip.entity';
-import { LedgerNarrativeService } from '../../journal-entries/ledger-narrative.service';
-import { LedgerLookupService } from '../../accounting/services/ledger-lookup.service';
-import { JournalLookupService } from '../../journal-entries/services/journal-lookup.service';
-import { OrgSettingsService } from '../../organizations/services/org-settings.service';
-import type { OrganizationSettings } from '../../organizations/entities/organization-settings.entity';
 import { described, LedgerText } from '../../contracts/ledger-posting/ledger-text';
 
 /**
@@ -44,27 +45,42 @@ import { described, LedgerText } from '../../contracts/ledger-posting/ledger-tex
  * strategy (audit 2026-11-07, JUR-01): DO puts AFP in PENSION, SFS in HEALTH, SRL and INFOTEP in
  * OTHER; a second country's funds route themselves with no change here.
  */
+/**
+ * Who posts, as the run service knows it. The reason and the idempotency key are this service's: a
+ * caller's `systemReason` is accepted and overridden, so a run is always recorded as a run.
+ */
+export type PayrollPostingContext = Omit<LedgerPostingContext, 'systemReason' | 'idempotencyKey'> & { systemReason?: string };
+
+/** Every account a payroll run or its payment can post to, resolved together (ARQ-02). */
+const PAYROLL_ROLES = [
+  AccountRole.SALARY_EXPENSE,
+  AccountRole.EMPLOYER_CONTRIBUTIONS_EXPENSE,
+  AccountRole.PAYROLL_NET_PAYABLE,
+  AccountRole.PENSION_CONTRIBUTIONS_PAYABLE,
+  AccountRole.HEALTH_CONTRIBUTIONS_PAYABLE,
+  AccountRole.OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE,
+  AccountRole.PAYROLL_TAX_WITHHOLDING_PAYABLE,
+  AccountRole.ACCOUNTS_PAYABLE,
+] as const;
+
 @Injectable()
 export class PayrollAccountingService {
   private readonly logger = new Logger(PayrollAccountingService.name);
 
   constructor(
-    private readonly posting: AccountingPostingPort,
-    /** The ledger's narrative, in the language the books are kept in. */
-    private readonly narrative: LedgerNarrativeService,
-    private readonly ledgerLookup: LedgerLookupService,
-    private readonly journalLookup: JournalLookupService,
-    private readonly orgSettings: OrgSettingsService,
+    /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
   ) {}
 
   async postRun(
     manager: EntityManager,
     run: PayrollRun,
     payslips: Payslip[],
-    context: PostingContext,
+    context: PayrollPostingContext,
   ): Promise<string> {
-    const settings = await this.orgSettings.getForOrg(run.organizationId, manager);
-    const ledger = await this.ledgerLookup.requireDefault(run.organizationId, manager);
+    const ledger = await this.requireDefaultLedger(manager, run.organizationId);
     if (run.currencyCode !== ledger.currency) {
       // Payroll in a currency other than the books' would need conversion at the run date; refused
       // loudly rather than posted at an implicit 1:1 rate.
@@ -74,9 +90,11 @@ export class PayrollAccountingService {
       });
     }
 
-    const journal = await this.journalLookup.requireByCode(run.organizationId, 'NOMINA', manager);
+    await this.requirePayrollJournal(manager, run.organizationId);
 
-    const accounts = this.resolveAccounts(settings);
+    const accounts = this.requireAccounts(
+      await this.accountDetermination.accountsFor(manager, run.organizationId, PAYROLL_ROLES),
+    );
 
     // Aggregate the run in cents-accurate sums. Amounts may be negative when the run is an
     // adjustment (a delta), which is why the posting below is sign-aware.
@@ -98,7 +116,7 @@ export class PayrollAccountingService {
     const employerBenefitsPayable = sumAmounts(payslips.map((p) => p.otherEmployerContributions));
 
     const ledgerId = ledger.id;
-    const lines: CreateJournalEntryLineDto[] = [];
+    const lines: LedgerPostingLine[] = [];
     // Sign-aware: a positive figure posts to its natural side; a negative one (an adjustment that
     // reduces a previously-booked amount) posts to the opposite side. The entry still balances because
     // a delta of two balanced entries is itself balanced.
@@ -117,7 +135,7 @@ export class PayrollAccountingService {
 
     //  El relato del asiento en el idioma en que se llevan los libros del inquilino. Nombra la clase
     //  de pasivo; la institución ya la nombra la cuenta (AFP, IMSS…), que es del paquete del país.
-    const words = await this.narrative.describeAll(manager, run.organizationId, {
+    const words = await this.ledgerPosting.describeAll(manager, run.organizationId, {
       salary: { key: 'ledger.payroll.salary_expense' },
       employer: { key: 'ledger.payroll.employer_contributions' },
       net: { key: 'ledger.payroll.net_payable' },
@@ -149,16 +167,16 @@ export class PayrollAccountingService {
       throw new BadRequestError('payroll.run_has_no_amounts_post');
     }
 
-    const entry = await this.posting.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
+      run.organizationId,
       {
+        journalCode: SYSTEM_JOURNALS.payroll.code,
         date: run.periodEnd,
         ...described(words.entry),
-        journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
+        kind: 'SYSTEM_GENERATED',
         lines,
       },
-      run.organizationId,
       { ...context, idempotencyKey: `payroll:${run.id}`, systemReason: 'payroll-run' },
     );
 
@@ -181,16 +199,19 @@ export class PayrollAccountingService {
     run: PayrollRun,
     bankGlAccountId: string,
     netAmount: number,
-    context: PostingContext,
+    context: PayrollPostingContext,
     /** When the money left; the run's planned pay date only for callers that do not know. */
     paymentDate?: string,
   ): Promise<string | null> {
     if (netAmount === 0) return null;
 
-    const settings = await this.orgSettings.getForOrg(run.organizationId, manager);
-    const ledger = await this.ledgerLookup.requireDefault(run.organizationId, manager);
-    const journal = await this.journalLookup.requireByCode(run.organizationId, 'NOMINA', manager);
-    const netPayableAccount = settings?.defaultPayrollNetPayableAccountId;
+    const ledger = await this.requireDefaultLedger(manager, run.organizationId);
+    await this.requirePayrollJournal(manager, run.organizationId);
+    const netPayableAccount = await this.accountDetermination.accountFor(
+      manager,
+      run.organizationId,
+      AccountRole.PAYROLL_NET_PAYABLE,
+    );
     if (!netPayableAccount) {
       throw new BadRequestError('payroll.payroll_ledger_accounts_not_configured_p1', { p1: 'Sueldos por pagar' });
     }
@@ -198,14 +219,14 @@ export class PayrollAccountingService {
     const ledgerId = ledger.id;
     const value = Math.abs(netAmount);
     const payableOnDebit = netAmount > 0; // paying the liability down is a debit to it
-    const paid = await this.narrative.describeAll(manager, run.organizationId, {
+    const paid = await this.ledgerPosting.describeAll(manager, run.organizationId, {
       settled: { key: 'ledger.payroll.net_paid' },
       reversed: { key: 'ledger.payroll.net_adjusted' },
       bankOut: { key: 'ledger.payroll.bank_out' },
       bankBack: { key: 'ledger.payroll.bank_back' },
       entry: { key: 'ledger.payroll.payment', params: { run: run.name } },
     });
-    const lines: CreateJournalEntryLineDto[] = [
+    const lines: LedgerPostingLine[] = [
       payableOnDebit
         ? { accountId: netPayableAccount, debit: value, credit: 0, ...described(paid.settled), valuations: [{ ledgerId, debit: value, credit: 0 }] }
         : { accountId: netPayableAccount, debit: 0, credit: value, ...described(paid.reversed), valuations: [{ ledgerId, debit: 0, credit: value }] },
@@ -214,16 +235,16 @@ export class PayrollAccountingService {
         : { accountId: bankGlAccountId, debit: value, credit: 0, ...described(paid.bankBack), valuations: [{ ledgerId, debit: value, credit: 0 }] },
     ];
 
-    const entry = await this.posting.createWithManager(
+    const entry = await this.ledgerPosting.post(
       manager,
+      run.organizationId,
       {
+        journalCode: SYSTEM_JOURNALS.payroll.code,
         date: paymentDate ?? run.payDate,
         ...described(paid.entry),
-        journalId: journal.id,
-        entryType: JournalEntryType.SYSTEM_GENERATED,
+        kind: 'SYSTEM_GENERATED',
         lines,
       },
-      run.organizationId,
       { ...context, idempotencyKey: `payroll-payment:${run.id}`, systemReason: 'payroll-payment' },
     );
     this.logger.log(`Pago de nómina ${run.id} contabilizado en asiento ${entry.id}.`);
@@ -231,7 +252,20 @@ export class PayrollAccountingService {
   }
 
   /** Every payroll account, or a clear error naming the ones the tenant has not configured. */
-  private resolveAccounts(settings: OrganizationSettings | null) {
+  private async requireDefaultLedger(manager: EntityManager, organizationId: string): Promise<DefaultLedger> {
+    const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
+    if (!ledger) throw new BadRequestError('accounting.default_ledger_not_found');
+    return ledger;
+  }
+
+  private async requirePayrollJournal(manager: EntityManager, organizationId: string): Promise<void> {
+    const code = SYSTEM_JOURNALS.payroll.code;
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, code))) {
+      throw new BadRequestError('journal_entries.journal_code_not_found', { code });
+    }
+  }
+
+  private requireAccounts(resolved: Record<(typeof PAYROLL_ROLES)[number], string | null>) {
     const missing: string[] = [];
     const need = (id: string | null | undefined, label: string): string => {
       if (!id) {
@@ -242,23 +276,23 @@ export class PayrollAccountingService {
     };
 
     const accounts = {
-      salaryExpense: need(settings?.defaultSalaryExpenseAccountId, 'Gasto de sueldos'),
+      salaryExpense: need(resolved[AccountRole.SALARY_EXPENSE], 'Gasto de sueldos'),
       employerContributionsExpense: need(
-        settings?.defaultEmployerContributionsExpenseAccountId,
+        resolved[AccountRole.EMPLOYER_CONTRIBUTIONS_EXPENSE],
         'Gasto de aportes patronales',
       ),
-      netPayable: need(settings?.defaultPayrollNetPayableAccountId, 'Sueldos por pagar'),
-      pensionPayable: need(settings?.defaultPensionContributionsPayableAccountId, 'Aportes de pensión por pagar'),
-      healthPayable: need(settings?.defaultHealthContributionsPayableAccountId, 'Aportes de salud por pagar'),
+      netPayable: need(resolved[AccountRole.PAYROLL_NET_PAYABLE], 'Sueldos por pagar'),
+      pensionPayable: need(resolved[AccountRole.PENSION_CONTRIBUTIONS_PAYABLE], 'Aportes de pensión por pagar'),
+      healthPayable: need(resolved[AccountRole.HEALTH_CONTRIBUTIONS_PAYABLE], 'Aportes de salud por pagar'),
       otherContributionsPayable: need(
-        settings?.defaultOtherPayrollContributionsPayableAccountId,
+        resolved[AccountRole.OTHER_PAYROLL_CONTRIBUTIONS_PAYABLE],
         'Otros aportes laborales por pagar',
       ),
       isrWithholdingPayable: need(
-        settings?.defaultPayrollTaxWithholdingPayableAccountId,
+        resolved[AccountRole.PAYROLL_TAX_WITHHOLDING_PAYABLE],
         'Impuesto sobre la renta retenido por pagar',
       ),
-      accountsPayable: settings?.defaultAccountsPayableId ?? null,
+      accountsPayable: resolved[AccountRole.ACCOUNTS_PAYABLE],
     };
 
     if (missing.length > 0) {

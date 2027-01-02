@@ -1,6 +1,7 @@
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 import { FixedAsset, FixedAssetStatus } from './entities/fixed-asset.entity';
 import { FixedAssetCategory, MeasurementModel, SurplusTransfer } from './entities/fixed-asset-category.entity';
 import { FixedAssetEvent, FixedAssetEventCapitalization, FixedAssetEventType } from './entities/fixed-asset-event.entity';
@@ -19,12 +20,13 @@ import { ModuleSlug } from '../journal-entries/accounting-posting.port';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { resolvePostingPeriod } from '../accounting/period-status';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { LedgerText, narrated } from '../contracts/ledger-posting/ledger-text';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { roundAmount, toCents } from '../common/money';
 import { endOfMonthIso, previousDay, startOfMonthIso, toIsoDate, type IsoDate } from '../common/dates';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** An event as a request states it (FINB-16). */
 export interface RecordEventRequest {
@@ -293,7 +295,7 @@ const CLASS_REVALUATION_LIMIT = 500;
 @Injectable()
 export class FixedAssetEventsService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly assetPosting: AssetPostingService,
     private readonly journalLookup: JournalLookupService,
     private readonly depreciation: DepreciationService,
@@ -304,7 +306,7 @@ export class FixedAssetEventsService {
 
   /** The asset's events, oldest first, each with its entry and whether it can be voided now. */
   async list(assetId: string, organizationId: string): Promise<FixedAssetEventView[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const asset = await this.requireAsset(manager, assetId, organizationId);
     const events = await manager.find(FixedAssetEvent, { where: { fixedAssetId: assetId, organizationId }, order: { date: 'ASC', createdAt: 'ASC' } });
     return this.views(manager, asset, events);
@@ -312,14 +314,14 @@ export class FixedAssetEventsService {
 
   /** What an event would record, without recording it: what the form shows before it is saved. */
   async preview(assetId: string, request: RecordEventRequest, organizationId: string): Promise<EventAssessment> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const asset = await this.requireAsset(manager, assetId, organizationId);
     return publicAssessment(await this.assess(manager, asset, request, 'preview'));
   }
 
   /** Record an event: its entry posted, the asset revalued, its tax book's basis moved for an addition. */
   async record(assetId: string, request: RecordEventRequest, organizationId: string, actorUserId: string | null): Promise<FixedAssetEventView> {
-    const eventId = await this.dataSource.transaction(async (manager) => {
+    const eventId = await this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id: assetId, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id: assetId });
       return this.recordOn(manager, asset, request, actorUserId);
@@ -329,7 +331,7 @@ export class FixedAssetEventsService {
 
   /** The assets of a class in use, as its revaluation screen lists them — the whole class (IAS 16.36). */
   async classMembers(categoryId: string, organizationId: string): Promise<ClassMember[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     await this.requireRevaluationClass(manager, categoryId, organizationId);
     const assets = await manager.find(FixedAsset, {
       where: { organizationId, categoryId, status: FixedAssetStatus.IN_USE },
@@ -354,7 +356,7 @@ export class FixedAssetEventsService {
 
   /** What revaluing the class would record, asset by asset, without recording it. */
   async previewClass(categoryId: string, request: ClassRevaluationRequest, organizationId: string): Promise<ClassRevaluationAssessment> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const assets = await this.classInRequest(manager, categoryId, request, organizationId, false);
     const assessed: ClassRevaluationAssessment['assets'] = [];
     for (const { asset, line } of assets) {
@@ -369,7 +371,7 @@ export class FixedAssetEventsService {
    * day — all of them or none, each event its own document with its own entry.
    */
   async revalueClass(categoryId: string, request: ClassRevaluationRequest, organizationId: string, actorUserId: string | null): Promise<FixedAssetEventView[]> {
-    const recorded = await this.dataSource.transaction(async (manager) => {
+    const recorded = await this.db.transaction(async (manager) => {
       const assets = await this.classInRequest(manager, categoryId, request, organizationId, true);
       const ids: Array<{ assetId: string; eventId: string }> = [];
       for (const { asset, line } of assets) {
@@ -389,7 +391,7 @@ export class FixedAssetEventsService {
    */
   /** What an event is — which never changes —, so who may void it is known before it is voided. */
   async typeOf(assetId: string, eventId: string, organizationId: string): Promise<FixedAssetEventType> {
-    const event = await this.dataSource.manager.findOne(FixedAssetEvent, {
+    const event = await this.db.manager.findOne(FixedAssetEvent, {
       where: { id: eventId, fixedAssetId: assetId, organizationId },
       select: { id: true, type: true },
     });
@@ -398,7 +400,7 @@ export class FixedAssetEventsService {
   }
 
   async void(assetId: string, eventId: string, reason: string, organizationId: string, actorUserId: string | null): Promise<FixedAssetEventView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const asset = await manager.findOne(FixedAsset, { where: { id: assetId, organizationId }, lock: { mode: 'pessimistic_write' } });
       if (!asset) throw new NotFoundError('fixed_assets.fixed_asset_id_not_found', { id: assetId });
       const event = await manager.findOne(FixedAssetEvent, { where: { id: eventId, fixedAssetId: assetId, organizationId } });
@@ -1272,9 +1274,9 @@ export class FixedAssetEventsService {
   }
 
   private async requireRetainedEarnings(manager: EntityManager, organizationId: string): Promise<string> {
-    const { defaultRetainedEarningsAccountId } = await organizationDefaultAccounts(manager, organizationId, ['defaultRetainedEarningsAccountId']);
-    if (!defaultRetainedEarningsAccountId) throw new BadRequestError('fixed_assets.retained_earnings_account_required');
-    return defaultRetainedEarningsAccountId;
+    const retainedEarnings = (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[AccountRole.RETAINED_EARNINGS];
+    if (!retainedEarnings) throw new BadRequestError('fixed_assets.retained_earnings_account_required');
+    return retainedEarnings;
   }
 
   private async requireRevaluationClass(manager: EntityManager, categoryId: string, organizationId: string): Promise<FixedAssetCategory> {

@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { ProductCategory } from './product-category.entity';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
@@ -42,6 +43,7 @@ export enum ProductKind {
   SERVICE = 'SERVICE',
 }
 
+@Audited()
 @Entity({ name: 'products' })
 @Index(['organizationId', 'sku'], { unique: true, where: '"sku" IS NOT NULL' })
 @Index(['organizationId', 'name'], { unique: true })
@@ -196,7 +198,7 @@ export class Product {
   @Column({ name: 'excise_tax_id', type: 'uuid', nullable: true })
   exciseTaxId?: string | null;
 
-  @ManyToOne('Tax', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('Tax', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'excise_tax_id', foreignKeyConstraintName: 'FK_products_excise_tax' })
   exciseTax?: unknown;
 

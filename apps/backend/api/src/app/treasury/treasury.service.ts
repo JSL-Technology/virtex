@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { BankTransfer } from './entities/bank-transfer.entity';
 import { BanksService } from './banks.service';
 import { BankAccount } from './entities/bank-account.entity';
@@ -9,16 +8,11 @@ import {
   CreateBankAccountDto,
   UpdateBankAccountDto,
 } from './dto/bank-account.dto';
-import { Journal } from '../journal-entries/entities/journal.entity';
-import { Ledger } from '../accounting/entities/ledger.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
-import { AccountRole } from '../chart-of-accounts/enums/account-enums';
-import { AccountingPostingPort } from '../journal-entries/accounting-posting.port';
-import {
-  CreateJournalEntryDto,
-  CreateJournalEntryLineDto,
-} from '../journal-entries/dto/create-journal-entry.dto';
+import { findOrganizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
+import { AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { LedgerPostingLine, LedgerPostingRegistry, PostedLedgerEntry } from '../contracts/ledger-posting/ledger-posting.contract';
 import {
   BadRequestError,
   NotFoundError,
@@ -32,10 +26,9 @@ import { convert, roundAmount, sumAmounts, toCents } from '../common/money';
 import { ExchangeRates } from '../contracts/exchange-rates/exchange-rates.contract';
 import { FiscalCalendarService } from '../accounting/fiscal-calendar.service';
 import { Page, resolvePaging, toPage } from '../common/pagination';
-import { LedgerNarrativeService } from '../journal-entries/ledger-narrative.service';
-import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 export interface CashPositionRow {
   bankAccountId: string;
@@ -105,18 +98,17 @@ export class TreasuryService {
   private readonly logger = new Logger(TreasuryService.name);
 
   constructor(
-    @InjectRepository(BankAccount)
+    @InjectTenantRepository(BankAccount)
     private readonly bankAccountRepository: Repository<BankAccount>,
-    private readonly posting: AccountingPostingPort,
+    /** The ledger through its contract: posting, words, the default ledger (ARQ-02). */
+    private readonly ledgerPosting: LedgerPostingRegistry,
+    /** Which account each concept posts to: the one rule every subledger shares (ARQ-02). */
+    private readonly accountDetermination: AccountDeterminationRegistry,
     private readonly balances: AccountBalancesService,
     private readonly exchangeRates: ExchangeRates,
     private readonly calendar: FiscalCalendarService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly bankCatalogue: BanksService,
-    /** Narratives in the tenant's books language; see `LedgerNarrativeService`. */
-    private readonly narrative: LedgerNarrativeService = new LedgerNarrativeService(
-      new I18nService(),
-    ),
   ) {}
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -136,7 +128,7 @@ export class TreasuryService {
     organizationId: string,
     actorUserId: string,
   ): Promise<BankAccount> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const glAccount = await manager.findOneBy(Account, {
         id: dto.glAccountId,
         organizationId,
@@ -322,14 +314,13 @@ export class TreasuryService {
     account: BankAccount,
     opening: { amount: number; date: string; counterpartAccountId: string },
     actorUserId: string,
-  ) {
-    const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
+  ): Promise<PostedLedgerEntry> {
+    const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
     if (!ledger) {
       throw new BadRequestError('treasury.no_default_ledger_has_configured_organization');
     }
 
-    const journal = await manager.findOneBy(Journal, { organizationId, code: SYSTEM_JOURNALS.banks.code });
-    if (!journal) {
+    if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.banks.code))) {
       throw new BadRequestError('treasury.banks_journal_bancos_not_found');
     }
 
@@ -348,7 +339,7 @@ export class TreasuryService {
             exchangeRate: rate,
           };
 
-    const words = await this.narrative.describeAll(manager, organizationId, {
+    const words = await this.ledgerPosting.describeAll(manager, organizationId, {
       opening: { key: 'ledger.treasury.opening_balance', params: { account: account.name } },
       counterpart: {
         key: 'ledger.treasury.opening_counterpart',
@@ -356,12 +347,13 @@ export class TreasuryService {
       },
     });
 
-    return this.posting.createWithManager(
+    return this.ledgerPosting.post(
       manager,
+      organizationId,
       {
+        journalCode: SYSTEM_JOURNALS.banks.code,
         date: opening.date,
         ...described(words.opening),
-        journalId: journal.id,
         lines: [
           {
             accountId: account.glAccountId,
@@ -382,8 +374,7 @@ export class TreasuryService {
             valuations: [{ ledgerId: ledger.id, debit: 0, credit: inLedgerCurrency }],
           },
         ],
-      } as CreateJournalEntryDto,
-      organizationId,
+      },
       {
         actorUserId,
         systemReason: 'bank-account-opening-balance',
@@ -425,7 +416,7 @@ export class TreasuryService {
     // body contains: movements already posted were measured against both.
     if (dto.name !== undefined) account.name = dto.name;
     if (dto.bankName !== undefined) account.bankName = dto.bankName;
-    const bank = await this.bankCatalogue.resolveForAccount(this.dataSource.manager, dto.bankId, organizationId);
+    const bank = await this.bankCatalogue.resolveForAccount(this.db.manager, dto.bankId, organizationId);
     if (bank !== undefined) {
       account.bankId = bank?.id ?? null;
       if (bank) {
@@ -464,13 +455,13 @@ export class TreasuryService {
     // period.
     const asOfDate = asOf ? toIsoDate(asOf) : await this.calendar.today(organizationId);
 
-    const [accounts, settings, ledger] = await Promise.all([
+    const [accounts, booksCurrency, ledger] = await Promise.all([
       this.bankAccountRepository.find({
         where: { organizationId, isActive: true },
         order: { name: 'ASC' },
       }),
-      this.dataSource.manager.findOneBy(OrganizationSettings, { organizationId }),
-      this.dataSource.manager.findOneBy(Ledger, { organizationId, isDefault: true }),
+      findOrganizationBaseCurrency(this.db.manager, organizationId),
+      this.ledgerPosting.defaultLedger(this.db.manager, organizationId),
     ]);
 
     if (!ledger) {
@@ -488,7 +479,7 @@ export class TreasuryService {
         })
       : new Map<string, number>();
 
-    const baseCurrency = settings?.baseCurrency ?? ledger.currency;
+    const baseCurrency = booksCurrency ?? ledger.currency;
 
     // One query per foreign currency in play, not one per bank account: several accounts in the
     // same currency share a result, and an all-domestic tenant makes none at all.
@@ -585,7 +576,7 @@ export class TreasuryService {
     organizationId: string,
     actorUserId: string,
   ): Promise<BankTransfer> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       if (dto.fromBankAccountId === dto.toBankAccountId) {
         throw new BadRequestError('treasury.source_destination_accounts_cannot_same');
       }
@@ -595,18 +586,14 @@ export class TreasuryService {
         this.loadBankAccount(manager, dto.toBankAccountId, organizationId),
       ]);
 
-      const ledger = await manager.findOneBy(Ledger, { organizationId, isDefault: true });
+      const ledger = await this.ledgerPosting.defaultLedger(manager, organizationId);
       if (!ledger) {
         throw new BadRequestError(
           'treasury.no_default_ledger_has_configured_organization',
         );
       }
 
-      const bankJournal = await manager.findOneBy(Journal, {
-        organizationId,
-        code: SYSTEM_JOURNALS.banks.code,
-      });
-      if (!bankJournal) {
+      if (!(await this.ledgerPosting.hasJournal(manager, organizationId, SYSTEM_JOURNALS.banks.code))) {
         throw new BadRequestError('treasury.banks_journal_bancos_not_found');
       }
 
@@ -635,7 +622,7 @@ export class TreasuryService {
         }),
       );
 
-      const lines: CreateJournalEntryLineDto[] = [];
+      const lines: LedgerPostingLine[] = [];
       /**
        * One line, in ledger currency, optionally carrying what the document said.
        *
@@ -712,15 +699,15 @@ export class TreasuryService {
         );
       }
 
-      const entry = await this.posting.createWithManager(
+      const entry = await this.ledgerPosting.post(
         manager,
+        organizationId,
         {
+          journalCode: SYSTEM_JOURNALS.banks.code,
           date: toIsoDate(dto.date),
           description: `Transferencia bancaria: ${dto.description}`,
-          journalId: bankJournal.id,
           lines,
-        } as CreateJournalEntryDto,
-        organizationId,
+        },
         { actorUserId, systemReason: 'bank-transfer' },
       );
 
@@ -746,7 +733,7 @@ export class TreasuryService {
     paging: { page?: number; pageSize?: number } = {},
   ): Promise<Page<BankTransfer>> {
     const window = resolvePaging(paging.page, paging.pageSize);
-    const [items, total] = await this.dataSource.getRepository(BankTransfer).findAndCount({
+    const [items, total] = await this.db.getRepository(BankTransfer).findAndCount({
       where: { organizationId },
       order: { date: 'DESC', createdAt: 'DESC' },
       skip: window.skip,
@@ -782,9 +769,11 @@ export class TreasuryService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<string> {
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
+    // Bank fees have a column and no chart role; without the column, the exchange-difference
+    // account takes the charge, as it always did.
     const feeAccountId =
-      settings?.defaultBankFeesAccountId ?? settings?.defaultForexGainLossAccountId;
+      (await this.accountDetermination.configuredAccount(manager, organizationId, 'defaultBankFeesAccountId')) ??
+      (await this.accountDetermination.accountFor(manager, organizationId, AccountRole.FOREX_GAIN_LOSS));
     if (!feeAccountId) {
       throw new BadRequestError('treasury.no_bank_fees_account_has_configured');
     }
@@ -795,15 +784,10 @@ export class TreasuryService {
     manager: EntityManager,
     organizationId: string,
   ): Promise<string> {
-    const account = await manager.findOne(Account, {
-      where: { organizationId, systemRole: AccountRole.FOREX_GAIN_LOSS },
-    });
-    if (account) return account.id;
-
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultForexGainLossAccountId) {
+    const forexAccountId = await this.accountDetermination.accountFor(manager, organizationId, AccountRole.FOREX_GAIN_LOSS);
+    if (!forexAccountId) {
       throw new BadRequestError('treasury.no_exchange_difference_account_has_configured');
     }
-    return settings.defaultForexGainLossAccountId;
+    return forexAccountId;
   }
 }

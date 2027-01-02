@@ -1,14 +1,14 @@
 import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { RolesService } from './roles.service';
 import { RoleDelegationPort } from '../auth/ports/role-delegation.port';
 import { RolesController } from './roles.controller';
 import { Role } from './entities/role.entity';
 import { AuthModule } from '../auth/auth.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Role]),
+    TenantDataModule.forFeature([Role]),
     // `AuthModule` imports `RolesModule` back (for `RoleDelegationPort`), so this side needs
     // `forwardRef` too to break the circular reference.
     forwardRef(() => AuthModule),

@@ -34,7 +34,7 @@ export class GoodsReceiptsController {
   // No PeriodLockGuard here, as on `orders/:id/receive`: the receipt's entry is posted through the
   // ledger's own posting service, which enforces the period and account locks inside the
   // transaction. The guard would also make Purchasing depend on Accounting's period module.
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.GOODS_RECEIPTS_MANAGE)
   @ApiOperation({ summary: 'Registra una recepción contra una orden de compra: existencias y asiento.' })
   create(@Body() dto: CreateGoodsReceiptDto, @CurrentUser() user: AuthenticatedUser) {
     return this.receipts.create(dto, user.organizationId, user.id);
@@ -49,7 +49,7 @@ export class GoodsReceiptsController {
   @Post(':id/void')
   @Idempotent()
   @HttpCode(HttpStatus.OK)
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.GOODS_RECEIPTS_MANAGE)
   @ApiOperation({ summary: 'Anula una recepción no facturada: devuelve las existencias y revierte el asiento.' })
   voidReceipt(
     @Param('id', UuidParamPipe) id: string,
@@ -62,7 +62,7 @@ export class GoodsReceiptsController {
   /** Send part of a receipt back to the supplier (CMP-15). */
   @Post(':id/return')
   @Idempotent()
-  @HasPermission(PERMISSIONS.PROCUREMENT_MANAGE)
+  @HasPermission(PERMISSIONS.GOODS_RECEIPTS_MANAGE)
   @ApiOperation({ summary: 'Devuelve al proveedor parte de una recepción.' })
   returnToSupplier(@Param('id', UuidParamPipe) id: string, @Body() dto: ReturnGoodsDto, @CurrentUser() user: AuthenticatedUser) {
     return this.receipts.returnToSupplier(id, dto, user.organizationId, user.id);

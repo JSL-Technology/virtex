@@ -110,11 +110,11 @@ export class ParkedDialogComponent {
   protected readonly TrashIcon = Trash2;
 
   protected total(ticket: ParkedTicket): number {
-    return cartTotals(ticket.lines).total;
+    return cartTotals(ticket.lines, this.till.roundingCurrency()).total;
   }
 
   protected units(ticket: ParkedTicket): number {
-    return cartTotals(ticket.lines).units;
+    return cartTotals(ticket.lines, this.till.roundingCurrency()).units;
   }
 
   protected recall(ticket: ParkedTicket): void {

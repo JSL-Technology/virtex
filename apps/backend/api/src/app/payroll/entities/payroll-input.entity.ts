@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformer } from '../../common/database/numeric.transformer';
@@ -18,6 +19,7 @@ import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-own
  * A row is unique per (run, employee, concept): one overtime figure, one loan instalment, per period.
  * Editable only while the run is DRAFT/CALCULATED; an approved run is immutable, so its inputs are too.
  */
+@NotAudited('an input of the payroll run, which is audited')
 @Entity('payroll_inputs')
 @Check('CHK_payroll_inputs_not_negative', 'COALESCE("amount", 0) >= 0 AND COALESCE("quantity", 0) >= 0 AND COALESCE("rate", 0) >= 0')
 @Index('IDX_payroll_input_run_employee_concept', ['runId', 'employeeId', 'conceptCode'], {

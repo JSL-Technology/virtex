@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import type { PaymentBatch } from './payment-batch.entity';
 import type { VendorBill } from './vendor-bill.entity';
@@ -12,6 +13,7 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  * was in another currency — all of which are ordinary, and the last of which is the difference
  * between a correct ledger and a wrong one.
  */
+@Audited()
 @Entity()
 @Index('IDX_vendor_payments_bill', ['vendorBillId'])
 export class VendorPayment {

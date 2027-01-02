@@ -7,7 +7,15 @@ import { assertSelfIssuedBill, withStatedTax, type SelfIssuedBillFacts, type Sel
  * later, with a number spent.
  */
 describe('assertSelfIssuedBill', () => {
-  const informal: SelfIssuedBillSupplier = { name: 'José Ramírez', taxId: '001-1391820-5', country: 'DO', taxpayerType: TaxpayerType.INDIVIDUAL };
+  const informal: SelfIssuedBillSupplier = {
+    name: 'José Ramírez',
+    taxId: '001-1391820-5',
+    documentType: 'CEDULA',
+    documentCountry: 'DO',
+    country: 'DO',
+    taxpayerType: TaxpayerType.INDIVIDUAL,
+  };
+  const rnc = (taxId: string): SelfIssuedBillSupplier => ({ ...informal, taxId, documentType: 'RNC' });
   const abroad: SelfIssuedBillSupplier = { name: 'Cloud Inc', taxId: '98-7654321', country: 'US', taxpayerType: null };
 
   const facts = (overrides: Partial<SelfIssuedBillFacts> = {}): SelfIssuedBillFacts => ({
@@ -42,9 +50,18 @@ describe('assertSelfIssuedBill', () => {
   });
 
   it('a foreign person with an RNC of their own (it starts with 5) can be the supplier of an E41; a company cannot', () => {
-    expect(refusal(facts(), { ...informal, taxId: '501234568' })).toBeNull();
-    expect(refusal(facts(), { ...informal, taxId: '130862346' })).toBe('accounts_payable.self_issued_document_supplier_personal_id');
+    expect(refusal(facts(), rnc('501234568'))).toBeNull();
+    expect(refusal(facts(), rnc('130862346'))).toBe('accounts_payable.self_issued_document_supplier_personal_id');
     expect(refusal(facts(), { ...informal, taxId: null })).toBe('accounts_payable.self_issued_document_supplier_personal_id');
+  });
+
+  it('reads which document the supplier holds from the bill, not from the number (L-8c)', () => {
+    const personal = 'accounts_payable.self_issued_document_supplier_personal_id';
+    // Eleven digits that pass the cédula's check, frozen as another state's document or as none.
+    expect(refusal(facts(), { ...informal, documentCountry: 'CO', documentType: 'NIT' })).toBe(personal);
+    expect(refusal(facts(), { ...informal, documentType: null, documentCountry: null })).toBe(personal);
+    // A number frozen as a cédula that is no valid cédula.
+    expect(refusal(facts(), { ...informal, taxId: '501234568' })).toBe(personal);
   });
 
   it.each([TaxpayerType.COMPANY, TaxpayerType.WITHHOLDING_AGENT, TaxpayerType.GOVERNMENT])(

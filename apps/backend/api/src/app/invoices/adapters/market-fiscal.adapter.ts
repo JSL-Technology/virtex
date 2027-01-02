@@ -4,9 +4,10 @@ import { FiscalRegimeSettings } from '../../einvoicing/entities/fiscal-regime-se
 import { DrawnFiscalNumber, FiscalRangeService } from '../../einvoicing/services/fiscal-range.service';
 import { BadRequestError, InternalServerError } from '../../i18n/localized.exception';
 import {
-  TaxpayerType,
+  buyerFiscalFieldProblems,
   fiscalAuthorityOf,
-  validateTaxId,
+  statedDocumentServes,
+  type BuyerAddressPart,
   type DocumentPurpose,
   type DocumentToNumber,
   type IssuingPoint,
@@ -18,9 +19,8 @@ import {
   OrganizationFiscalIdentity,
   organizationFiscalIdentity,
 } from '../../organizations/contracts/fiscal-identity.contract';
-import { DEFAULT_FISCAL_TIME_ZONE, fiscalDate } from '../../shared/fiscal-clock';
+import { fiscalDate } from '../../shared/fiscal-clock';
 import { Invoice } from '../entities/invoice.entity';
-import type { Customer } from '../../customers/entities/customer.entity';
 import {
   EmissionKind,
   FiscalAdapter,
@@ -41,6 +41,12 @@ const WRONG_PURPOSE: Readonly<Record<NumberedPurpose, string>> = {
   INVOICE: 'invoices.document_type_type_not_sales_document',
   CREDIT_NOTE: 'invoices.type_type_not_valid_credit_note',
   DEBIT_NOTE: 'invoices.debit_note_type_not_valid',
+};
+
+/** What a buyer's address is refused for, by the part the authority reads: each message named once. */
+const BUYER_ADDRESS_REFUSALS: Readonly<Record<BuyerAddressPart, { missing: string; tooLong: string }>> = {
+  street: { missing: 'invoices.buyer_street_missing', tooLong: 'invoices.buyer_street_too_long' },
+  locality: { missing: 'invoices.buyer_locality_missing', tooLong: 'invoices.buyer_locality_too_long' },
 };
 
 /**
@@ -84,12 +90,12 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     const electronicTaxpayerReceipt = documents.numbering.electronicTaxpayerTillReceiptType;
     if (receipt || electronicReceipt) {
       this.assignTillReceiptNumber = async (context) => {
-        const buyerTaxId = (context.buyerTaxId ?? '').replace(/[\s-]/g, '');
-        if (buyerTaxId) {
+        const buyer = context.buyer?.taxId?.trim() ? context.buyer : null;
+        if (buyer) {
           if (!taxpayerReceipt && !electronicTaxpayerReceipt) {
             throw new BadRequestError('pos.buyer_tax_id_not_supported', { authority: fiscalAuthorityOf(this.market.code) });
           }
-          if (!validateTaxId(this.market.code, buyerTaxId)) {
+          if (!statedDocumentServes(this.market.code, buyer)) {
             throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', {
               type: electronicTaxpayerReceipt ?? taxpayerReceipt ?? '',
             });
@@ -174,11 +180,13 @@ export class MarketFiscalAdapter implements FiscalAdapter {
 
     const organization = await organizationFiscalIdentity(context.manager, context.organizationId);
     const document = this.documentToNumber(context, purpose, original, organization);
-    const today = fiscalDate(organization?.timeZone ?? DEFAULT_FISCAL_TIME_ZONE);
+    this.assertBuyerAnswered(document);
+    const today = fiscalDate(organization.timeZone);
     const type = context.preferTraditional && !requested
       ? await this.preprintedFirst(document, context, today)
       : this.resolveType(document, requested);
     this.assertBuyerQualifies(type, document);
+    this.assertBuyerAddress(type, document);
 
     if (numbering.source !== 'AUTHORITY_RANGE') {
       // The authority's stamp or its own counter is the document's identity; only the type is known now.
@@ -259,15 +267,65 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     return !live.has(preprinted.code) && live.has(electronic.code) ? electronic : preprinted;
   }
 
-  /** A type that names the buyer for their tax credit needs a buyer the market's rule recognises. */
+  /**
+   * What the authority has the issuer state about its buyer (`MarketIdentity.buyerFiscalFields`),
+   * answered on the document before its type is decided: AFIP's receiver VAT condition decides the
+   * class, and the request without it is rejected (RG 5616). A buyer that has not answered is named
+   * with the field it lacks; nothing is supplied in its place (L-8b3b).
+   */
+  private assertBuyerAnswered(document: DocumentToNumber): void {
+    const [problem] = buyerFiscalFieldProblems(
+      this.market.code,
+      { kind: document.buyer.taxpayerKind, taxId: document.buyer.taxId },
+      document.buyer.fiscalProfile,
+    );
+    if (!problem) return;
+    throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+      field: problem.label,
+      authority: fiscalAuthorityOf(this.market.code),
+    });
+  }
+
+  /**
+   * A type that names the buyer for their tax credit needs a buyer the market registers as a
+   * taxpayer: by one of its registration documents, as the invoice froze it, whose number passes that
+   * document's rule. A document of another state never qualifies, even when its number has the shape
+   * of a domestic one (QA-04), and neither does a number the invoice states no document for (L-8c).
+   */
   private assertBuyerQualifies(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
     if (!type.requiresBuyerTaxId) return;
-    const taxId = (document.buyer.taxId ?? '').replace(/\s+/g, '');
-    // A document of another state never qualifies the buyer for this market's tax credit, even when
-    // its number has the shape of a domestic one (QA-04).
-    const foreign = !!document.buyer.documentCountry && document.buyer.documentCountry.toUpperCase() !== this.market.code;
-    if (foreign || !validateTaxId(this.market.code, taxId)) {
+    const { taxId, documentCode, documentCountry } = document.buyer;
+    if (!statedDocumentServes(this.market.code, { taxId, type: documentCode, country: documentCountry })) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
+    }
+  }
+
+  /**
+   * The parts of the buyer's address the type's authority reads (`buyerAddress`), on the buyer the
+   * document froze: each required one there, none longer than the authority's schema takes. A
+   * document the authority would refuse for its receptor's address is stopped here, before a folio
+   * is drawn for it, naming the part — never cut to fit, which would send another address (L-8b3c).
+   */
+  private assertBuyerAddress(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
+    const rules = type.buyerAddress;
+    if (!rules) return;
+    const locality = this.market.profile?.address.locality;
+    for (const part of ['street', 'locality'] as const) {
+      const rule = rules[part];
+      if (!rule) continue;
+      const value = document.buyer.address[part]?.trim() ?? '';
+      const params = {
+        type: type.code,
+        authority: fiscalAuthorityOf(this.market.code),
+        // The market's own name for the unit: «Comuna». Without one, the part is the city.
+        locality: locality?.label ?? '',
+        maxLength: rule.maxLength,
+      };
+      if (!value) {
+        if (rule.required) throw new BadRequestError(BUYER_ADDRESS_REFUSALS[part].missing, params);
+        continue;
+      }
+      if ([...value].length > rule.maxLength) throw new BadRequestError(BUYER_ADDRESS_REFUSALS[part].tooLong, params);
     }
   }
 
@@ -276,24 +334,27 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     context: FiscalAssignmentContext,
     purpose: NumberedPurpose,
     original: Invoice | null,
-    organization: OrganizationFiscalIdentity | null,
+    organization: OrganizationFiscalIdentity,
   ): DocumentToNumber {
     const { invoice } = context;
-    const customer = invoice.customer;
     return {
       purpose,
       emissionKind: context.emissionKind ?? null,
+      // The buyer as the document records them, and only so (L-8b): the number, the document it is,
+      // the kind of person, where the buyer is and what it answered of the market's buyer fields were
+      // frozen together when it was drafted, and a customer edited since does not change whom the
+      // document names. The kind used to be read from the live customer's withholding
+      // classification, and the buyer's answers were never handed over (L-8b3b).
       buyer: {
-        taxId: (invoice.customerTaxId ?? customer?.taxId ?? '').trim() || null,
-        // The kind of document the identifier is, as the document froze it with the number
-        // (QA-04); the customer's, for a document drafted before the kind was frozen.
-        ...buyerDocumentOf(invoice, customer),
-        countryCode: invoice.customerCountry ?? customer?.country ?? null,
-        taxpayerKind: !customer?.taxpayerType ? null : customer.taxpayerType === TaxpayerType.INDIVIDUAL ? 'individual' : 'company',
-        // A buyer's market-specific fiscal data (a VAT condition) is not recorded on the customer yet.
-        fiscalAttributes: null,
+        taxId: invoice.customerTaxId ?? null,
+        documentCode: invoice.customerTaxIdType ?? null,
+        documentCountry: invoice.customerTaxIdCountry ?? null,
+        countryCode: invoice.customerCountry ?? null,
+        taxpayerKind: invoice.customerTaxpayerKind ?? null,
+        fiscalProfile: { ...(invoice.customerFiscalProfile ?? {}) },
+        address: { street: invoice.customerAddress ?? null, locality: invoice.customerCity ?? null },
       },
-      issuerFiscalProfile: organization?.fiscalProfile ?? {},
+      issuerFiscalProfile: organization.fiscalProfile,
       chargesTax: roundToCurrency(Number(invoice.tax ?? 0), invoice.currencyCode ?? '') > 0,
       original: original ? { documentType: original.fiscalDocumentType ?? null, fiscalNumber: original.fiscalNumber ?? null } : null,
     };
@@ -372,22 +433,4 @@ export class MarketFiscalAdapter implements FiscalAdapter {
       series: drawn.series,
     };
   }
-}
-
-/**
- * The buyer's document kind: frozen on the document beside its number, or, on a document drafted
- * before it was, the customer's while the customer still holds that number. Never the kind of a
- * number the customer no longer has.
- */
-function buyerDocumentOf(
-  invoice: Pick<Invoice, 'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'>,
-  customer: Pick<Customer, 'taxId' | 'identityDocumentTypeCode' | 'identityDocumentCountry'> | null | undefined,
-): { documentCode: string | null; documentCountry: string | null } {
-  if (invoice.customerTaxIdType) {
-    return { documentCode: invoice.customerTaxIdType, documentCountry: invoice.customerTaxIdCountry ?? null };
-  }
-  const sameNumber = !invoice.customerTaxId || invoice.customerTaxId === customer?.taxId;
-  return sameNumber
-    ? { documentCode: customer?.identityDocumentTypeCode ?? null, documentCountry: customer?.identityDocumentCountry ?? null }
-    : { documentCode: null, documentCountry: null };
 }

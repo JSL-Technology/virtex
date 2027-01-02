@@ -1,0 +1,17 @@
+ARQ-05 — Formulario de orden de compra: totales del motor fiscal del servidor
+Fecha: 2026-12-09T13:01:44Z
+
+== Estado actual ==
+Tests:       9 passed, 9 total
+
+== Contraprueba 1: el total vuelve a sumarse en el cliente con redondeo a centavos (comportamiento anterior) ==
+Tests:       1 failed, 8 passed, 9 total
+
+== Contraprueba 2: la vista previa no envía la moneda de la orden ==
+Tests:       1 failed, 8 passed, 9 total
+
+== Contraprueba 3: un rechazo del servidor deja de manejarse por pregunta (el estado no pasa a 'failed') ==
+Tests:       1 failed, 8 passed, 9 total
+
+== Restaurado ==
+Tests:       9 passed, 9 total

@@ -2,7 +2,8 @@ import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnSales
 import { declaredSales } from './declared-sales';
 import { electronicIssuerDispensation } from './electronic-issuer-dispensation';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
-import { compactDate, digitsOnly, dgiiPeriod, fileName, fileOf, identificationType, LINE_BREAK, money, optionalAmount, dgiiAmount, round2 } from './formats';
+import type { DominicanDocument } from '../identity';
+import { compactDate, digitsOnly, dgiiPeriod, DOMINICAN_IDENTIFICATION_TYPES, fileName, fileOf, LINE_BREAK, money, optionalAmount, dgiiAmount, round2 } from './formats';
 
 /**
  * 607 — Ventas de bienes y servicios.
@@ -226,23 +227,22 @@ function record607(sale: ReturnSalesRecord): string {
  * pasaporte (`ValidarIdentificacion`, `EnumTipoIdentificacion.Pasaporte = 3`): type 3 is where a
  * buyer without a Dominican document is filed, with their identifier as it is, letters included.
  * Every identifier used to be stripped to its digits, so a passport `X1234567` was filed as
- * `1234567`. The kind is the one the document froze with the number; a number recorded without it
- * is read by its shape, and one with a letter is no RNC.
+ * `1234567`. The kind is the one the document froze with the number, always there beside it
+ * (L-8b): a number is never read by its shape, so a foreign identifier made of digits is a `3`.
  */
 function identificationOf(sale: ReturnSalesRecord): { id: string; type: string } {
   const raw = (sale.counterpartyTaxId ?? '').trim();
   if (!raw) return { id: '', type: '' };
-  const kind = sale.counterpartyDocumentType?.trim().toUpperCase() || null;
-  const issuedBy = sale.counterpartyDocumentCountry?.trim().toUpperCase() || null;
-  const foreign = kind && issuedBy ? issuedBy !== 'DO' : /[A-Za-z]/.test(raw);
-  if (foreign) {
-    const id = raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, '');
-    return { id, type: id ? '3' : '' };
+  const kind = sale.counterpartyDocumentType?.trim().toUpperCase() ?? '';
+  const issuedBy = sale.counterpartyDocumentCountry?.trim().toUpperCase() ?? '';
+  if (!kind || !issuedBy) {
+    throw new Error(`607: ${sale.fiscalNumber} names a buyer by a number without its document`);
   }
-  const digits = digitsOnly(raw);
-  if (kind === 'RNC') return { id: digits, type: '1' };
-  if (kind === 'CEDULA') return { id: digits, type: '2' };
-  return { id: digits, type: identificationType(digits) };
+  if (issuedBy !== 'DO') return { id: raw.toUpperCase().replace(/[^0-9A-ZÑ]/g, ''), type: '3' };
+  // A buyer whose document no Dominican authority issued is a `3` (above).
+  const type = DOMINICAN_IDENTIFICATION_TYPES[kind as DominicanDocument];
+  if (!type) throw new Error(`607: the Dominican document ${kind} has no identification type`);
+  return { id: digitsOnly(raw), type };
 }
 
 function refuse(messageKey: string, params: Record<string, string | number>): MarketReturnResult {

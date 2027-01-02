@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import type { TaxGroup } from '../../localization/entities/tax-group.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
@@ -18,6 +19,8 @@ export enum TaxType {
   PERCENTAGE = 'Porcentaje',
   FIXED = 'Fijo',
 }
+
+@Audited()
 
 @Entity({ name: 'taxes' })
 @NameTranslationsCheck('taxes')

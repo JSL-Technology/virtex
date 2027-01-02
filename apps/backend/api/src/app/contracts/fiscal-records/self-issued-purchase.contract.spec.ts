@@ -3,7 +3,7 @@ import { SelfIssuedPurchaseIssuer, SelfIssuedPurchaseRegistry, SelfIssuedPurchas
 /** The meeting point of Purchasing and electronic invoicing for the documents a buyer issues (QA-01). */
 describe('SelfIssuedPurchaseRegistry', () => {
   const issuer = {} as SelfIssuedPurchaseIssuer;
-  const source: SelfIssuedPurchaseSource = { sourceName: 'vendor_bill', read: async () => null };
+  const source: SelfIssuedPurchaseSource = { sourceName: 'vendor_bill', read: async () => null, restateCounterparty: async () => undefined };
 
   it('refuses to issue with no issuer registered, rather than post a purchase whose document nobody issued', () => {
     const registry = new SelfIssuedPurchaseRegistry();

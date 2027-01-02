@@ -1,8 +1,9 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import { DataSource, EntityMetadata } from 'typeorm';
+import { EntityMetadata } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { FlowDocumentType } from './contracts/document-flow.contracts';
 import { EDGE_SPECS, EdgeSpec, NODE_SPECS, NodeSpec } from './document-flow.specs';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * A column as the SQL needs it: its quoted name, and the array cast that matches its type so an
@@ -85,7 +86,7 @@ export class DocumentFlowCatalog implements OnApplicationBootstrap {
     problems: CatalogProblem[];
   } | null = null;
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   onApplicationBootstrap(): void {
     const { problems, nodes, edges } = this.state();
@@ -265,7 +266,7 @@ export class DocumentFlowCatalog implements OnApplicationBootstrap {
   // ── Metadata helpers ─────────────────────────────────────────────────────────
 
   private metadata(entity: string): EntityMetadata {
-    const meta = this.dataSource.entityMetadatas.find(
+    const meta = this.db.entityMetadatas.find(
       (candidate) => candidate.name === entity || candidate.targetName === entity,
     );
     if (!meta) throw new Error(`no entity "${entity}"`);

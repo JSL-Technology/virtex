@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { PurchaseOrder } from './purchase-order.entity';
@@ -33,6 +34,7 @@ export enum GoodsReceiptStatus {
  * a later change of price on the order must not rewrite what was received.
  */
 @Index('IDX_purchase_order_receipts_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity('purchase_order_receipts')
 @Index('IDX_purchase_order_receipts_order', ['orderId'])
 @Index('UQ_purchase_order_receipts_org_number', ['organizationId', 'number'], { unique: true })

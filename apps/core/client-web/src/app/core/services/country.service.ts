@@ -3,12 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { PublicAddressModel } from '@virtex/shared/types';
 import { GeoLocationService } from './geo-location.service';
-
-export interface AdministrativeDivision {
-  code: string;
-  name: string;
-}
 
 /**
  * One country's fiscal configuration, exactly as the backend publishes it.
@@ -27,7 +23,15 @@ export type TaxpayerKind = 'company' | 'individual';
 export interface FiscalFieldOption {
   code: string;
   label: string;
+  /** Catalogue key of the label, where the option is a category read in the reader's language. */
+  labelKey?: string;
   appliesTo?: TaxpayerKind[];
+  /** The first-level division of the address the entry lies in: offered only within it. */
+  division?: string;
+  /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
+  exclusive?: boolean;
+  /** Offered only beside these answers of another field (Mexico's use of the CFDI, by regime). */
+  onlyWith?: { key: string; codes: string[] };
 }
 
 /**
@@ -39,7 +43,11 @@ export interface FiscalFieldOption {
 export interface FiscalFieldSpec {
   key: string;
   label: string;
+  /** Catalogue key of the label; absent, `label` is shown as the authority words it. */
+  labelKey?: string;
   help?: string;
+  /** Catalogue key of the help; absent, `help` is shown as it is. */
+  helpKey?: string;
   required: boolean;
   type: 'select' | 'text';
   /** True when the authority admits several answers at once (Colombia's DIAN responsibilities). */
@@ -50,6 +58,14 @@ export interface FiscalFieldSpec {
   pattern?: string;
   example?: string;
   appliesTo?: TaxpayerKind[];
+  /** A buyer field required only of a buyer that states a tax ID: see `buyerFieldsBinding`. */
+  requiredOf?: 'identified';
+  /**
+   * Whether it is answered follows another answer of the same profile: required when `key` holds one
+   * of `requiredFor`, not asked when it holds one of `refusedFor`, optional otherwise (see
+   * `buyerFieldsBinding`). Brazil's buyer states its Inscrição Estadual as a contribuinte de ICMS.
+   */
+  dependsOn?: { key: string; requiredFor: readonly string[]; refusedFor: readonly string[] };
   /**
    * The authority asks it of every document, not only of the company: the company's answer is the
    * default each document starts with, and a document may state its own (the Dominican
@@ -73,13 +89,11 @@ export interface CountryConfig {
 
   individualDocument: { code: string; label: string; pattern: string } | null;
 
-  address: {
-    divisionLabel: string;
-    divisions?: AdministrativeDivision[];
-    postalCodeLabel: string;
-    postalCodePattern?: string;
-    postalCodeRequired: boolean;
-  };
+  /**
+   * How the country's addresses are written: the shared model the server judges them by, the same
+   * one `AddressModelService` serves for any country (F-53a).
+   */
+  address: PublicAddressModel;
 
   electronicInvoicing: { required: boolean; regime: string | null };
 
@@ -103,8 +117,6 @@ export interface CountryConfig {
   dateFormat: string;
   thousandSeparator: string;
   decimalSeparator: string;
-
-  fiscalRegionId: string;
 }
 
 export interface SupportedCountry {
@@ -211,8 +223,8 @@ export class CountryService {
    * Load one country's configuration.
    *
    * Errors propagate. The previous implementation swallowed them and installed a fabricated config
-   * whose tax-id pattern was `.*` and whose `fiscalRegionId` was undefined — so a failed request
-   * left the form accepting any tax id and submitting a payload the server would reject. Callers
+   * whose tax-id pattern was `.*` — so a failed request left the form accepting any tax id and
+   * submitting a payload the server would reject. Callers
    * that need to survive a failure handle it explicitly; `loadFailed` lets the UI say what happened.
    */
   getCountryConfig(code: string): Observable<CountryConfig> {

@@ -1,11 +1,15 @@
 /**
  * One instance of the API for `pos-capacity.ts`, which starts it and tells it what to do: found a company,
  * join another's, sell for a while. Its arguments are its number and how many tills it has.
+ *
+ * Each instance is a probe run of its own: the company it founds is erased when it is told to stop,
+ * and the exit status says whether that worked (F-43).
  */
 import { performance } from 'node:perf_hooks';
 // First, and for its effect: it says where the authority is before anything reads it.
 import { sellingCompany, type SellingCompany } from './selling-company';
 import { bootApplication, joinQaCompany, type QaCompanySession } from './qa-company-session';
+import { runProbe, type ProbeRun } from './probe-run';
 
 const [id, tillCount] = process.argv.slice(2);
 /** More than any machine sells in the whole run. */
@@ -24,7 +28,7 @@ export interface Sold {
   cpuMs: number;
 }
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
   const tills: Array<() => Promise<{ ms: number; refused: string | null }>> = [];
   let company: QaCompanySession | undefined;
@@ -50,8 +54,7 @@ async function main(): Promise<void> {
 
   const obey = async (order: Order): Promise<unknown> => {
     if (order.do === 'found') {
-      // The first one releases what an earlier run left; the others would take this run's.
-      own = await sellingCompany(app, order.label, STOCK, { besideOthers: id !== '0' });
+      own = await sellingCompany(app, run, order.label, STOCK);
       company = own.company;
       await openTills(own.saleAt);
       return { organizationId: company.organizationId, email: company.email, productId: own.productId } satisfies Company;
@@ -92,16 +95,16 @@ async function main(): Promise<void> {
     return null;
   };
 
-  process.on('message', (order: Order) => {
-    obey(order).then(
-      (answer) => process.send?.({ answer }, () => order.do === 'stop' && process.exit(0)),
-      (error: Error) => process.send?.({ error: error.stack ?? String(error) }),
-    );
+  // Told to stop, the instance answers and ends the run, which erases what it founded.
+  return new Promise<number>((stopped) => {
+    process.on('message', (order: Order) => {
+      obey(order).then(
+        (answer) => process.send?.({ answer }, () => order.do === 'stop' && stopped(0)),
+        (error: Error) => process.send?.({ error: error.stack ?? String(error) }),
+      );
+    });
+    process.send?.({ answer: 'ready' });
   });
-  process.send?.({ answer: 'ready' });
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe(`pos-capacity#${id}`, main);

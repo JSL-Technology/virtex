@@ -1,5 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { Module } from '@nestjs/common';
 import { CacheModule } from '@nestjs/cache-manager';
 import { DatasheetBook } from './entities/datasheet-book.entity';
 import { DatasheetSheet } from './entities/datasheet-sheet.entity';
@@ -17,13 +16,13 @@ import { VendorBill } from '../accounts-payable/entities/vendor-bill.entity';
 import { Employee } from '../hcm/entities/employee.entity';
 import { Budget } from '../budgets/entities/budget.entity';
 import { Account } from '../chart-of-accounts/entities/account.entity';
-import { Organization } from '../organizations/entities/organization.entity';
 import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
 import { FinancialReportingModule } from '../financial-reporting/financial-reporting.module';
 import { TreasuryModule } from '../treasury/treasury.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { SharedModule } from '../shared/shared.module';
 import { AccountingModule } from '../accounting/accounting.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The variables and datasets a spreadsheet may read.
@@ -35,7 +34,7 @@ import { AccountingModule } from '../accounting/accounting.module';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       DatasheetBook,
       DatasheetSheet,
       DatasheetVersion,
@@ -48,14 +47,13 @@ import { AccountingModule } from '../accounting/accounting.module';
       Employee,
       Budget,
       Account,
-      Organization,
       OrganizationSettings,
     ]),
-    forwardRef(() => FinancialReportingModule),
-    forwardRef(() => TreasuryModule),
-    forwardRef(() => CurrenciesModule),
+    FinancialReportingModule,
+    TreasuryModule,
+    CurrenciesModule,
     SharedModule,
-    forwardRef(() => AccountingModule),
+    AccountingModule,
     CacheModule.register(),
   ],
   controllers: [DatasheetsController],

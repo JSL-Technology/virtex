@@ -3,6 +3,7 @@ import { FlowDocumentType } from './contracts/document-flow.contracts';
 import { CompiledEdge, CompiledNode, DocumentFlowCatalog } from './document-flow.catalog';
 import { EdgeSpec, NODE_SPECS } from './document-flow.specs';
 import { DocumentFlowService, FLOW_LIMITS, FlowPrincipal } from './document-flow.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The traversal engine, against an in-memory database.
@@ -136,7 +137,7 @@ const dataSource = {
   transaction: jest.fn(async (_level: string, work: (m: typeof manager) => Promise<unknown>) => work(manager)),
 } as unknown as DataSource;
 
-const service = new DocumentFlowService(dataSource, catalog);
+const service = new DocumentFlowService(new TenantUnitOfWork(dataSource), catalog);
 const ALL: FlowPrincipal = { organizationId: ORG, userId: id(999), permissions: ['*'] };
 
 function doc(n: number, extra: Row = {}): Row {

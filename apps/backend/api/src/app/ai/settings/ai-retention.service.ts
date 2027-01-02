@@ -1,11 +1,11 @@
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { SchedulerLockService } from '../../shared/scheduler/scheduler-lock.service';
 import { AiSettingsService } from './ai-settings.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Keeps assistant conversations only as long as each company decided.
@@ -26,7 +26,7 @@ export class AiRetentionService {
   private readonly logger = new Logger(AiRetentionService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly settings: AiSettingsService,
     private readonly lock: SchedulerLockService,
   ) {}
@@ -37,13 +37,13 @@ export class AiRetentionService {
     // server-calendar-allow: a once-a-day key for the cross-tenant job's lock, not a date of any company.
     const day = new Date().toISOString().slice(0, 10);
     await this.lock.runOnce('ai-retention', day, async () => {
-      await forEachTenant(this.dataSource, (organizationId) => this.purge(organizationId).then(() => undefined));
+      await this.db.forEachTenant((organizationId) => this.purge(organizationId).then(() => undefined));
     });
   }
 
   /** One company's purge, in its tenant context. Returns how many conversations were deleted. */
   async purge(organizationId: string): Promise<number> {
-    const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+    const manager = currentTenantStore()?.manager ?? this.db.manager;
     const { conversationRetentionDays } = await this.settings.get(organizationId);
     await manager.query(
       `UPDATE "ai_pending_actions" SET "status" = 'EXPIRED', "decided_at" = now()

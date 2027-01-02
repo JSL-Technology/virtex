@@ -8,10 +8,10 @@ import type {
   ReturnPurchaseRecord,
   ReturnSalesRecord,
 } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
+
 import { rstModalityOf, type RstModality } from '../taxes/simplified-regime';
 import { declaredSales } from './declared-sales';
-import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { digitsOnly, filerIdentifierOf, LINE_BREAK, money, round2 } from './formats';
 import { corporateIncomeTaxRate } from './income-tax-advances';
 import { ir1LiquidatedTax } from './income-tax-ir1';
 import { booksOf } from './income-tax-ir2';
@@ -76,9 +76,12 @@ function formOf(modality: RstModality, person: boolean): RstForm {
   return person ? 'RS1' : 'RS2';
 }
 
-/** A person's RNC is its cédula, of eleven digits; a company's has nine. */
+/**
+ * Whether the company files as a natural person (RS1) or a juridical one (RS2): what it declared
+ * itself to be with its number (`organizations.taxpayer_kind`), never its number's length (L-8c).
+ */
 function isPerson(filer: ReturnFiler): boolean {
-  return digitsOnly(filer.taxId).length === 11;
+  return filer.taxpayerKind === 'individual';
 }
 
 interface RstOption {
@@ -158,8 +161,8 @@ export const simplifiedRegimeReturn: MarketReturnFiling = {
   async build(dataset: ReturnDataset, options: Readonly<Record<string, string>> = {}): Promise<MarketReturnResult> {
     const form = simplifiedRegimeForm(dataset.filer);
     if (!form) return { refusal: { messageKey: 'returns.do.rst_not_under_regime' } };
-    const id = digitsOnly(dataset.filer.taxId);
-    if (!isValidDominicanTaxId(id)) {
+    const filer = filerIdentifierOf(dataset.filer);
+    if (!filer) {
       return { refusal: { messageKey: 'returns.do.rst_tax_id_invalid', params: { taxId: dataset.filer.taxId || '—' } } };
     }
     const year = dataset.period.year;
@@ -181,7 +184,7 @@ export const simplifiedRegimeReturn: MarketReturnFiling = {
     const draft = DRAFTS[form]({ stated, facts, person, year });
 
     const lines = [
-      `BORRADOR RST-${form} ${year} — ${person ? 'Cédula' : 'RNC'} ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
+      `BORRADOR RST-${form} ${year} — ${person ? 'Cédula' : 'RNC'} ${filer.number} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
       draft.title,
       'No es un archivo de la DGII: las cifras se digitan en la Oficina Virtual (Declaraciones Juradas > Declaración RST), a más tardar el último día laborable de febrero del año siguiente.',
       'Casilla|Concepto|Valor|Origen',

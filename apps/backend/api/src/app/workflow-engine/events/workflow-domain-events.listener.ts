@@ -1,10 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { WorkflowTriggerService } from '../workflow-trigger.service';
 import { WORKFLOW_EVENT_CATALOGUE } from './workflow-event.catalogue';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Bridges the business events the domain modules emit to the processes subscribed to them.
@@ -21,7 +19,7 @@ export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestr
 
   constructor(
     private readonly events: EventEmitter2,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly triggers: WorkflowTriggerService,
   ) {}
 
@@ -45,7 +43,7 @@ export class WorkflowDomainEventsListener implements OnModuleInit, OnModuleDestr
     const organizationId = typeof raw['organizationId'] === 'string' ? (raw['organizationId'] as string) : null;
     if (!organizationId) return;
     try {
-      const started = await runAsTenantJob(this.dataSource, organizationId, () =>
+      const started = await this.db.run(organizationId, () =>
         this.triggers.fromDomainEvent(organizationId, eventName, raw),
       );
       if (started > 0) this.logger.log(`${eventName}: ${started} flujo(s) iniciado(s) (empresa ${organizationId}).`);

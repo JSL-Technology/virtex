@@ -7,6 +7,11 @@ import { IdentityDocumentsService } from '../../../core/api/identity-documents.s
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { TRANSLATE_STORE_PROVIDERS, apiError, useCatalogue } from '../../../../testing/api-errors';
 import { provideTranslateService } from '@ngx-translate/core';
+import {
+  AR_RECEIVER_VAT_CONDITION,
+  provideMutableTestCountryPack,
+  testCountryPack,
+} from '../../../core/api/country-pack.service.testing';
 
 /**
  * The short form that lets an invoice be finished.
@@ -29,6 +34,7 @@ describe('CustomerQuickCreateComponent', () => {
 
   let fixture: ComponentFixture<CustomerQuickCreateComponent>;
   let customers: { createCustomer: jest.Mock };
+  let pack: ReturnType<typeof provideMutableTestCountryPack>;
 
   beforeEach(async () => {
     customers = {
@@ -37,6 +43,7 @@ describe('CustomerQuickCreateComponent', () => {
       ),
     };
 
+    pack = provideMutableTestCountryPack();
     //  Sin `resetTestingModule`: el arnés global (`test-setup.ts`) ya instala las animaciones
     //  «noop» que el modal compartido necesita, y reiniciarlo las tiraría.
     await TestBed.configureTestingModule({
@@ -44,6 +51,7 @@ describe('CustomerQuickCreateComponent', () => {
         providers: [
           provideTranslateService(),
           ...TRANSLATE_STORE_PROVIDERS,
+          pack.provider,
           { provide: CustomersService, useValue: customers },
           {
             provide: IdentityDocumentsService,
@@ -60,6 +68,17 @@ describe('CustomerQuickCreateComponent', () => {
                     requirement: 'optional',
                     appliesTo: 'company',
                     isDefault: true,
+                  },
+                  {
+                    code: 'PASSPORT',
+                    countryCode: 'XX',
+                    labelKey: 'identity_document.passport',
+                    labelVerbatim: 'Pasaporte',
+                    example: null,
+                    pattern: '.*',
+                    requirement: 'optional',
+                    appliesTo: 'both',
+                    isDefault: false,
                   },
                 ]),
               label: (type: { labelVerbatim: string | null }) => type.labelVerbatim ?? '',
@@ -137,6 +156,49 @@ describe('CustomerQuickCreateComponent', () => {
     expect(answered).toBe(false);
     flush();
   }));
+
+  //  Lo que el servidor exige y el diálogo no preguntaba: solo podía mostrar el rechazo (L-8b2, L-8b3b).
+  it('pregunta si es empresa o persona solo para un documento que se expide a ambas', () => {
+    const form = fixture.componentInstance['form'];
+    form.patchValue({ identityDocumentTypeCode: 'PASSPORT', taxId: 'X1234567' });
+    fixture.detectChanges();
+    expect(inDialog('#quickTaxpayerKind')).not.toBeNull();
+
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer).not.toHaveBeenCalled();
+
+    form.patchValue({ taxpayerKind: 'individual' });
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ taxpayerKind: 'individual' }));
+
+    //  Un RNC dice por sí mismo que es de una empresa: no se pregunta ni se manda.
+    form.patchValue({ identityDocumentTypeCode: 'RNC', taxId: '131000001' });
+    fixture.detectChanges();
+    expect(inDialog('#quickTaxpayerKind')).toBeNull();
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer.mock.calls.at(-1)[0].taxpayerKind).toBeUndefined();
+  });
+
+  it('pide lo que la autoridad de la empresa exige del comprador, y no se envía sin ello', () => {
+    pack.set(testCountryPack({ countryCode: 'AR', customers: { fiscalAttributes: [AR_RECEIVER_VAT_CONDITION] } }));
+    fixture.detectChanges();
+    const condition = inDialog('#quick-fiscal-condicionIva') as HTMLSelectElement;
+    expect([...condition.options].map((option) => option.value)).toEqual(['', '1', '5', '6']);
+
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer).not.toHaveBeenCalled();
+
+    condition.value = '5';
+    condition.dispatchEvent(new Event('change'));
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ fiscalProfile: { condicionIva: '5' } }));
+  });
+
+  it('no pregunta nada más donde la autoridad no pide nada del comprador', () => {
+    expect(document.querySelector('vx-fiscal-fields')).toBeNull();
+    (inDialog('.quick-create__save') as HTMLButtonElement).click();
+    expect(customers.createCustomer.mock.calls[0][0].fiscalProfile).toEqual({});
+  });
 
   it('responde con null cuando se cancela, en vez de callar', () => {
     let answer: unknown = 'nada';

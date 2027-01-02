@@ -1,13 +1,6 @@
 
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
-import { languageOfCountry } from '../markets';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Repository,
-  EntityManager,
-  In,
-  DataSource,
-} from 'typeorm';
+import { Repository, EntityManager, In } from 'typeorm';
 import {
   paginate,
   Pagination,
@@ -28,7 +21,8 @@ import { AccountSegmentDefinition } from './entities/account-segment-definition.
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { FiscalYear, FiscalYearStatus } from '../accounting/entities/fiscal-year.entity';
 import { toIsoDate } from '../common/dates';
-import { fiscalDate, organizationTimeZone } from '../shared/fiscal-clock';
+import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationBooksLanguage } from '../organizations/contracts/books-language.contract';
 import { JournalEntryLineValuation } from '../journal-entries/entities/journal-entry-line-valuation.entity';
 import { MergeAccountsDto } from './dto/merge-accounts.dto';
 import { AccountHierarchyVersion } from './entities/account-hierarchy-version.entity';
@@ -44,10 +38,13 @@ import {
   mergeTranslations,
   summaryAccountFxSettingsFit,
   type FxTreatment,
+  type LanguageCode,
   type RestatableAccountFacts,
 } from '@virtex/shared/types';
 import { findCurrency } from '../currencies/currency-catalogue';
 import { defaultFxTreatment } from '../contracts/accounting/fx-treatment.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
+import { namedCompanyPeople, NamedPerson } from '../shared/tenancy/company-people';
 
 export interface MergePreviewAccount {
   id: string;
@@ -78,16 +75,29 @@ export interface MergePreview {
   warnings: string[];
 }
 
+/** A change to an account as it is read: its author reduced to who they are called. */
+export type AccountHistoryView = Omit<AccountHistory, 'changedByUser'> & { changedByUser: NamedPerson | null };
+
+/**
+ * An account's validity does not end before it begins: said here, in the company's language, before
+ * `CHK_accounts_validity` refuses it in the database.
+ */
+function assertValidityOrder(effectiveFrom: string, effectiveTo: string | null | undefined): void {
+  if (effectiveTo && effectiveTo < effectiveFrom) {
+    throw new BadRequestError('chart_of_accounts.validity_ends_before_it_begins', { effectiveFrom, effectiveTo });
+  }
+}
+
 @Injectable()
 export class ChartOfAccountsService {
   private readonly logger = new Logger(ChartOfAccountsService.name);
 
   constructor(
-    @InjectRepository(Account)
+    @InjectTenantRepository(Account)
     private readonly accountRepository: Repository<Account>,
-    @InjectRepository(AccountHistory)
+    @InjectTenantRepository(AccountHistory)
     private readonly accountHistoryRepository: Repository<AccountHistory>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly auditTrailService: AuditTrailService,
     private readonly journalQuery: JournalQueryService,
 
@@ -272,7 +282,8 @@ export class ChartOfAccountsService {
    * tenant still has open — not today (FIN-COA-01).
    *
    * `effective_from` is what keeps a retired or reclassified account out of the periods it does not
-   * belong to, and the column defaults to `CURRENT_DATE`. That default made every account of the
+   * belong to, and the column defaulted to `CURRENT_DATE` (it has no default since
+   * `AccountsStateTheirFirstDay1790203740000`: whoever writes an account states it). That default made every account of the
    * opening chart valid from the day the company signed up, so a company that signed up in November
    * could not post its opening balances, nor anything else from the year already under way: the
    * temporal guard answered 403 on account 1110 for a journal entry dated the 2nd. It bit every
@@ -294,13 +305,7 @@ export class ChartOfAccountsService {
       .getRawOne<{ start: string | Date | null }>();
     if (oldestOpen?.start) return toIsoDate(oldestOpen.start);
 
-    // Read as columns, not as the entity: `markets/` and the ledger must not depend on the
-    // identity module (verify:boundaries), and the time zone is all that is needed here.
-    const [organization] = await manager.query<Array<{ country: string | null; timezone: string | null }>>(
-      `SELECT "country", "timezone" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    return `${fiscalDate(organizationTimeZone(organization)).slice(0, 4)}-01-01`;
+    return `${(await organizationToday(manager, organizationId)).slice(0, 4)}-01-01`;
   }
 
   /**
@@ -351,15 +356,10 @@ export class ChartOfAccountsService {
    * (audit 2026-11-07, I18N-05). Every name used to be stored as `{ es: … }`, so a Brazilian ledger
    * claimed its Portuguese names were Spanish and a reader in Spanish saw them as translations.
    */
-  private static async booksLanguage(manager: EntityManager, organizationId: string): Promise<string> {
-    const rows: Array<{ language: string | null; country: string | null }> = await manager.query(
-      `SELECT "books_language" AS language, "country" FROM "organizations" WHERE "id" = $1`,
-      [organizationId],
-    );
-    // The opening chart is written before provisioning fixes `books_language`, so the country's
-    // statutory language is the answer until then — the same rule the provisioner applies.
-    const language = (rows[0]?.language || languageOfCountry(rows[0]?.country) || '').slice(0, 2).toLowerCase();
-    return /^[a-z]{2}$/.test(language) ? language : 'es';
+  private static booksLanguage(manager: EntityManager, organizationId: string): Promise<LanguageCode> {
+    // Stated when the company was created, so the opening chart reads the same language as every
+    // later edit (L-9d).
+    return organizationBooksLanguage(manager, organizationId);
   }
 
   /** `1101 · Caja general`: the account as a person reads it, in the books' language. */
@@ -479,11 +479,11 @@ export class ChartOfAccountsService {
     if (description) {
       entityData.description = typeof description === 'string' ? { [language]: description } : description;
     }
-    entityData.effectiveFrom = effectiveFrom
-      ? (effectiveFrom as unknown as Date)
-      : ((await ChartOfAccountsService.defaultEffectiveFrom(manager, organizationId)) as unknown as Date);
+    const firstDay = effectiveFrom ?? (await ChartOfAccountsService.defaultEffectiveFrom(manager, organizationId));
+    assertValidityOrder(firstDay, effectiveTo);
+    entityData.effectiveFrom = firstDay;
     if (effectiveTo) {
-      entityData.effectiveTo = effectiveTo as unknown as Date;
+      entityData.effectiveTo = effectiveTo;
     }
 
     const account = manager.create(Account, entityData);
@@ -598,7 +598,7 @@ export class ChartOfAccountsService {
     organizationId: string,
     userId: string,
   ): Promise<Account> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const accountRepo = manager.getRepository(Account);
       const historyRepo = manager.getRepository(AccountHistory);
       const hierarchyRepo = manager.getRepository(AccountHierarchyVersion);
@@ -691,11 +691,13 @@ export class ChartOfAccountsService {
         updatePayload.description =
           typeof description === 'string' ? { ...(account.description ?? {}), [language]: description } : description;
       }
+      // The dates as the calendar days they are: `new Date('2026-01-01')` was an instant, written back
+      // as a day only because the database session ran in UTC.
       if (effectiveFrom) {
-        updatePayload.effectiveFrom = new Date(effectiveFrom);
+        updatePayload.effectiveFrom = effectiveFrom;
       }
       if (effectiveTo) {
-        updatePayload.effectiveTo = new Date(effectiveTo);
+        updatePayload.effectiveTo = effectiveTo;
       }
 
 
@@ -727,6 +729,7 @@ export class ChartOfAccountsService {
       // The history keeps the account's own fields; the loaded `children` relation is not part of it.
       const previousValue = ChartOfAccountsService.historySnapshot(account);
 
+      assertValidityOrder(updatePayload.effectiveFrom ?? account.effectiveFrom, updatePayload.effectiveTo ?? account.effectiveTo);
       const updatedAccountEntity = accountRepo.merge(account, updatePayload);
 
       if (parentId !== undefined) {
@@ -908,6 +911,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: true },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }
@@ -933,6 +938,8 @@ export class ChartOfAccountsService {
       ActionType.UPDATE,
       { isBlockedForPosting: false },
       previousValue,
+      undefined,
+      organizationId,
     );
     return updatedAccount;
   }
@@ -995,7 +1002,7 @@ export class ChartOfAccountsService {
     organizationId: string,
   ): Promise<{ success: boolean; deactivated: number; errors: string[] }> {
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const accounts = await manager.find(Account, {
         where: { id: In(accountIds), organizationId },
         relations: ['children', 'segments'],
@@ -1035,13 +1042,19 @@ export class ChartOfAccountsService {
   async getAccountHistory(
     accountId: string,
     organizationId: string,
-  ): Promise<AccountHistory[]> {
+  ): Promise<AccountHistoryView[]> {
     await this.findOne(accountId, organizationId);
-    return this.accountHistoryRepository.find({
+    const entries = await this.accountHistoryRepository.find({
       where: { accountId },
       order: { changedAt: 'DESC' },
-      relations: ['changedByUser'],
     });
+    // Who made each change, by name and nothing else of their account — also once they have left
+    // the company, whose chart the history stays (`organization_people_names`).
+    const authors = await namedCompanyPeople(this.accountHistoryRepository.manager, entries.map((entry) => entry.changedByUserId));
+    return entries.map((entry) => ({
+      ...entry,
+      changedByUser: entry.changedByUserId ? authors.get(entry.changedByUserId) ?? null : null,
+    }));
   }
 }
 

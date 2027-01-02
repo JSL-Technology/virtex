@@ -33,6 +33,27 @@ const ISSUER_CLASS: Readonly<Record<string, 'A_OR_B' | 'C'>> = {
   '16': 'C',
 };
 
+/**
+ * The class a responsable inscripto issues to each receiver VAT condition: the A or the B column of
+ * AFIP's table «Condición Frente al IVA del receptor» (`FEParamGetCondicionIvaReceptor`, manual FE
+ * v4.8). A monotributista receives an A like a responsable inscripto; an exempt subject, a final
+ * consumer, a foreign customer or a subject outside VAT's scope, a B. Every condition is admitted in
+ * a C, the only class an exempt or monotributo issuer has.
+ */
+const RECEIVER_CLASS: Readonly<Record<string, 'A' | 'B'>> = {
+  '1': 'A',
+  '6': 'A',
+  '13': 'A',
+  '16': 'A',
+  '4': 'B',
+  '5': 'B',
+  '7': 'B',
+  '8': 'B',
+  '9': 'B',
+  '10': 'B',
+  '15': 'B',
+};
+
 /** The comprobante codes of each class, by purpose (AFIP `CbteTipo`). */
 const CODES: Readonly<Record<'A' | 'B' | 'C', Readonly<Record<'INVOICE' | 'CREDIT_NOTE' | 'DEBIT_NOTE', string>>>> = {
   A: { INVOICE: '1', DEBIT_NOTE: '2', CREDIT_NOTE: '3' },
@@ -42,10 +63,13 @@ const CODES: Readonly<Record<'A' | 'B' | 'C', Readonly<Record<'INVOICE' | 'CREDI
 
 /**
  * AFIP: the number is AFIP's own (`FECompUltimoAutorizado` + 1), read at transmission, so nothing is
- * stored to drift from it. The class — A, B or C — follows from both parties' VAT condition: A only
- * between a responsable inscripto and a buyer registered as one; B from a responsable inscripto to
- * anybody else; C from an exempt or monotributo issuer. A note takes the class of the document it
- * modifies.
+ * stored to drift from it. The class — A, B or C — follows from both parties' VAT condition: from a
+ * responsable inscripto, the class AFIP's table gives the buyer's condition (`RECEIVER_CLASS`); from
+ * an exempt or monotributo issuer, C. A note takes the class of the document it modifies.
+ *
+ * A buyer whose condition is not stated decides nothing: the issue is refused before this is read,
+ * naming the field (`MarketIdentity.buyerFiscalFields`). It used to be read as «not registered», so
+ * every responsable inscripto's invoice to another was issued as a B.
  */
 const NUMBERING: MarketNumbering = {
   source: 'AUTHORITY_ON_TRANSMISSION',
@@ -58,9 +82,10 @@ const NUMBERING: MarketNumbering = {
       : undefined;
     const issuer = ISSUER_CLASS[document.issuerFiscalProfile['condicionIva'] ?? ''];
     if (!issuer) return null;
-    const buyerRegistered = document.buyer.fiscalAttributes?.['condicionIva'] === '1';
-    const cls = originalClass ?? (issuer === 'C' ? 'C' : buyerRegistered ? 'A' : 'B');
-    return CODES[cls][document.purpose];
+    if (originalClass) return CODES[originalClass][document.purpose];
+    if (issuer === 'C') return CODES.C[document.purpose];
+    const receiver = RECEIVER_CLASS[document.buyer.fiscalProfile['condicionIva'] ?? ''];
+    return receiver ? CODES[receiver][document.purpose] : null;
   },
 };
 
@@ -82,6 +107,6 @@ export const documents: MarketDocuments = {
   counterpartyVerdictCodes: null,
   // Notas de débito 2, 7 and 12, which the regime writes now, each naming what it adds to.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.final_consumer', fiscalProfile: { condicionIva: '5' } },
   numbering: NUMBERING,
 };

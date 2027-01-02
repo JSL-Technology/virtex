@@ -73,6 +73,18 @@ export enum FiscalRangeSecretKind {
   'CK_fiscal_document_ranges_cursor',
   `"current_sequence" >= "starts_at" - 1 AND "current_sequence" <= "ends_at"`,
 )
+// What the market's authority issues with a range — the SII's CAF in Chile, the DIAN's technical key
+// in Colombia, nothing elsewhere — and never a kind without its ciphertext (F-47,
+// RangeSecretIsItsMarkets1790204000000). A range without it draws numbers no document can be issued
+// with.
+@Check(
+  'CK_fiscal_document_ranges_secret_of_market',
+  `"secret_kind" IS NOT DISTINCT FROM CASE "country_code" WHEN 'CL' THEN 'AUTHORISED_FOLIOS' WHEN 'CO' THEN 'TECHNICAL_KEY' END`,
+)
+@Check(
+  'CK_fiscal_document_ranges_secret_sealed',
+  `("secret_kind" IS NULL) = ("encrypted_secret" IS NULL) AND ("encrypted_secret" IS NOT NULL OR "encryption_key_id" IS NULL)`,
+)
 export class FiscalDocumentRange {
   @PrimaryGeneratedColumn('uuid')
   id: string;

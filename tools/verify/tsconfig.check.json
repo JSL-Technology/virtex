@@ -1,0 +1,8 @@
+{
+  // The verifiers and the operator tools, type-checked (`npm run typecheck:tools`, CI). They run
+  // through ts-node with TS_NODE_TRANSPILE_ONLY (tsconfig.boot.json), which checks no type.
+  "extends": "./tsconfig.boot.json",
+  "compilerOptions": { "noEmit": true, "composite": false, "declaration": false, "declarationMap": false, "emitDeclarationOnly": false, "incremental": false },
+  "include": ["./**/*.ts", "../dgii/**/*.ts", "../ops/**/*.ts", "../db/**/*.ts", "../docs/**/*.ts", "../architecture/**/*.ts"],
+  "exclude": []
+}

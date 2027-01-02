@@ -58,6 +58,8 @@ describe('OrdersPage', () => {
     component = fixture.componentInstance;
     httpMock = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    // The row menu reads the declared lifecycles (what each row may do next).
+    httpMock.match((r) => r.url.endsWith('/lifecycles')).forEach((r) => r.flush([]));
   });
 
   it('lists the tenant’s own orders, from the server', () => {

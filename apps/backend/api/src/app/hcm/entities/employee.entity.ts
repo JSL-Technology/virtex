@@ -1,7 +1,8 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
-import { IdentityDocumentType } from '../../localization/entities/identity-document-type.entity';
-import { encryptedColumnTransformer } from '../../common/database/encrypted-column.transformer';
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
+import { encryptedColumnTransformer, sealedColumnCheck } from '../../common/database/encrypted-column.transformer';
 import { EmployeeCompensation } from './employee-compensation.entity';
 import { Department } from './department.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -58,6 +59,7 @@ export enum ContractType {
  * ({@link EmploymentStatus.TERMINATED} + `terminationDate`); removal is a soft delete
  * (`@DeleteDateColumn`). The register's default scope hides deleted rows; history still resolves them.
  */
+@Audited()
 @Entity('employees')
 // An employee's e-mail is unique WITHIN the tenant. The bare `unique: true` made it global, so two
 // companies could never employ the same person, and a consultant on two tenants' payrolls was
@@ -73,15 +75,18 @@ export enum ContractType {
     where: '"identity_document_hash" IS NOT NULL AND "deleted_at" IS NULL',
   },
 )
-// Both halves of the document reference travel together: a code with no country cannot be
-// resolved — a "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten
-// unchecked ones in Bogotá — and a country with no code records a document whose kind is
-// unknown.
+// A number and the document it is, or neither (L-8a): the pair alone let a number stand with no
+// document, and a document with no number. The document is one the catalogue declares, by its
+// natural key (`FK_employees_identity_document_type`): a code with no country cannot be resolved — a
+// "cédula" is eleven Luhn-checked digits in Santo Domingo and six to ten unchecked ones in Bogotá.
 @Check(
-  'CK_employees_identity_document_pair',
-  `("identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
-    OR ("identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
+  'CK_employees_identity_document',
+  `("identity_document" IS NULL AND "identity_document_type_code" IS NULL AND "identity_document_country" IS NULL)
+    OR ("identity_document" IS NOT NULL AND "identity_document_type_code" IS NOT NULL AND "identity_document_country" IS NOT NULL)`,
 )
+// Sealed by `encryptedColumnTransformer`: the columns admit nothing else.
+@Check('CHK_employees_identity_document_sealed', sealedColumnCheck('identity_document'))
+@Check('CHK_employees_bank_account_number_sealed', sealedColumnCheck('bank_account_number'))
 export class Employee extends BaseEntity {
   // Redeclared NOT NULL so the tenant is a real column and RLS can protect the table. Every write
   // path (HcmService) already stamps it.
@@ -147,8 +152,8 @@ export class Employee extends BaseEntity {
    *
    * Stored beside the code because the code alone does not identify a document: a "cédula" is
    * eleven digits with a Luhn check in Santo Domingo, six to ten digits with none in Bogotá, and a
-   * tax identifier in San José. `(country, code)` is the catalogue's natural key and the pair is
-   * what the foreign key points at.
+   * tax identifier in San José. `(country, code)` is the catalogue's natural key, and the pair is
+   * what `FK_employees_identity_document_type` points at (L-8a).
    */
   @Column({
     name: 'identity_document_country',
@@ -157,6 +162,14 @@ export class Employee extends BaseEntity {
     nullable: true,
   })
   identityDocumentCountry: string | null;
+
+  /** The catalogue's entry for the document, by its natural key (L-8a). Never loaded by default. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'identity_document_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_employees_identity_document_type' },
+    { name: 'identity_document_type_code', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_employees_identity_document_type' },
+  ])
+  identityDocumentEntry?: IdentityDocumentType | null;
 
   /** HMAC of the document, for uniqueness and lookup without decryption. Set by HcmService. */
   @Column({

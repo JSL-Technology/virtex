@@ -23,10 +23,11 @@ export class CreateIntercompanyTransactionDto {
   @Min(0.01)
   amount: number;
 
+  /** The source company's document currency, as the currency master names it (ISO 4217). */
   @IsString()
   @IsNotEmpty()
   @Length(3, 3, { message: 'validation.constraints.length|{"min":3,"max":3}' })
-  currency: string;
+  currencyCode: string;
 
   @IsString()
   @IsNotEmpty()

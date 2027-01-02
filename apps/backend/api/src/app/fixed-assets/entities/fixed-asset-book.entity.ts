@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import type { DepreciationConvention } from '@virtex/shared/types';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -24,6 +25,7 @@ export enum FixedAssetBookKind {
  * month by month (`FixedAssetBookCharge`). It is a memorandum: it posts nothing. What it holds is
  * the deduction a tax return claims and, against the accounting book, the temporary difference.
  */
+@Audited()
 @Entity({ name: 'fixed_asset_books' })
 @Index('UQ_fixed_asset_books_asset_kind', ['fixedAssetId', 'kind'], { unique: true })
 @Check('CHK_fixed_asset_books_kind', `"kind" IN ('TAX')`)

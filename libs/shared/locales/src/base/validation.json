@@ -1131,11 +1131,6 @@
     "en": "Payment method",
     "pt": "Forma de pagamento"
   },
-  "validation.fields.payment_term_days": {
-    "es": "Días de crédito",
-    "en": "Payment term (days)",
-    "pt": "Prazo de pagamento (dias)"
-  },
   "validation.fields.payment_terms": {
     "es": "Condiciones de pago",
     "en": "Payment terms",
@@ -1500,6 +1495,16 @@
     "es": "{{label}} no es una opción válida",
     "en": "{{label}} is not a valid option",
     "pt": "{{label}} não é uma opção válida"
+  },
+  "validation.fiscal.field_not_applicable": {
+    "es": "{{label}} no corresponde a lo que declaraste en otro campo",
+    "en": "{{label}} does not apply given what you stated in another field",
+    "pt": "{{label}} não se aplica ao que você declarou em outro campo"
+  },
+  "validation.fiscal.field_not_combinable": {
+    "es": "{{label}} combina una opción que va sola con otras",
+    "en": "{{label}} combines an option that stands alone with others",
+    "pt": "{{label}} combina uma opção que deve ir sozinha com outras"
   },
   "validation.fiscal.label_not_expected_format": {
     "es": "{{label}} no tiene el formato esperado",
@@ -1951,11 +1956,6 @@
     "en": "The city must be text.",
     "pt": "A cidade deve ser texto."
   },
-  "validation.register_user.city_required": {
-    "es": "La ciudad es obligatoria.",
-    "en": "The city is required.",
-    "pt": "A cidade é obrigatória."
-  },
   "validation.register_user.country_required": {
     "es": "El país es obligatorio.",
     "en": "The country is required.",
@@ -2036,6 +2036,11 @@
     "en": "State whether the taxpayer is a company or an individual.",
     "pt": "Informe se o contribuinte é uma empresa ou uma pessoa física."
   },
+  "validation.taxpayer_kind.state_company_or_individual": {
+    "es": "Indica si el contribuyente es una persona jurídica (empresa) o una persona física.",
+    "en": "State whether the taxpayer is a juridical person (a company) or a natural person.",
+    "pt": "Informe se o contribuinte é uma pessoa jurídica (empresa) ou uma pessoa física."
+  },
   "validation.register_user.tax_id_must_text": {
     "es": "El ID Fiscal debe ser un texto.",
     "en": "The Tax ID must be text.",
@@ -2045,11 +2050,6 @@
     "es": "El ID Fiscal es obligatorio.",
     "en": "The Tax ID is required.",
     "pt": "A identificação fiscal é obrigatória."
-  },
-  "validation.register_user.tax_region_id_not_valid": {
-    "es": "El ID de la región fiscal no es válido.",
-    "en": "The tax region ID is not valid.",
-    "pt": "O ID da região fiscal não é válido."
   },
   "validation.run_consolidation.consolidation_cut_off_date_required": {
     "es": "La fecha de corte para la consolidación es obligatoria.",
@@ -2140,5 +2140,10 @@
     "es": "El año está fuera del rango permitido.",
     "en": "The year is outside the allowed range.",
     "pt": "O ano está fora do intervalo permitido."
+  },
+  "validation.constraints.rate_range": {
+    "es": "{{property}} debe estar entre {{min}} % y {{max}} %.",
+    "en": "{{property}} must be between {{min}}% and {{max}}%.",
+    "pt": "{{property}} deve estar entre {{min}} % e {{max}} %."
   }
 }

@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import { Branch } from './branch.entity';
 import { TenantOwned, TenantRef } from '../contracts/tenant-owned.contract';
@@ -10,6 +11,7 @@ import { TenantOwned, TenantRef } from '../contracts/tenant-owned.contract';
  * nobody else's, the way NetSuite restricts an employee to their locations. The server applies it
  * on every list and every document it creates; the client only mirrors it.
  */
+@Audited()
 @Entity({ name: 'user_branch_access' })
 @Index('IDX_user_branch_access_org_user', ['organizationId', 'userId'])
 export class UserBranchAccess {

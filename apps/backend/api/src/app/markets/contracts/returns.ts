@@ -1,4 +1,5 @@
 import type { CapabilityCoverage } from './coverage';
+import type { TaxpayerKindValue } from './identity';
 import type { WithholdingPartyType } from './taxes';
 
 /**
@@ -53,6 +54,13 @@ export interface ReturnFiler {
   /** ISO 3166-1 alpha-2 of the market whose authority receives the filing. */
   country: string;
   /**
+   * A juridical or a natural person, as the company declared it with its number
+   * (`organizations.taxpayer_kind`, `CK_organizations_taxpayer_kind`). It says which document the
+   * number is, and which returns are the company's: a market never reads it from the number's
+   * length (L-8c).
+   */
+  taxpayerKind: TaxpayerKindValue | null;
+  /**
    * What this market asked the company to declare about itself (`organizations.fiscal_profile`):
    * the Dominican «tipo de ingreso», a Mexican régimen fiscal, an Argentine condición de IVA.
    */
@@ -94,7 +102,8 @@ export interface ReturnSalesRecord {
   /**
    * Which document `counterpartyTaxId` is, as the document froze it beside the number (QA-04): the
    * identity-document catalogue's code and the country that issued it (`XX` for a passport). Null
-   * where it was never recorded; a generator then reads the number by its shape.
+   * exactly when there is no number: every sales document stores the two together (L-8b), so no
+   * generator reads a number by its shape.
    */
   counterpartyDocumentType: string | null;
   counterpartyDocumentCountry: string | null;
@@ -189,8 +198,13 @@ export interface ReturnSalesLine {
  * by the receipt, because the withholding happens when the customer pays.
  */
 export interface ReturnWithholdingSuffered {
-  /** Who withheld: the customer, as its record names it. */
+  /**
+   * Who withheld: the customer, as the document paid names it (`invoices.customer_*`, frozen when
+   * it was issued), with the document their number is and the state that issued it.
+   */
   payerTaxId: string | null;
+  payerTaxIdType: string | null;
+  payerTaxIdCountry: string | null;
   payerName: string | null;
   /** What kind of taxpayer the customer is recorded as: the State withholds on rules of its own. */
   payerType: WithholdingPartyType | null;
@@ -219,6 +233,13 @@ export interface ReturnPurchaseRecord {
   reference: string;
   supplierName: string | null;
   supplierTaxId: string | null;
+  /**
+   * Which document `supplierTaxId` is (`RNC`, `CEDULA`, a foreign tax number), by the catalogue's
+   * code, and the state that issued it: present exactly when the number is. The kind of
+   * identifier is read here, never from the number's shape (L-8c).
+   */
+  supplierTaxIdType: string | null;
+  supplierTaxIdCountry: string | null;
   /** ISO 3166-1 alpha-2 where the supplier is established; null when not recorded. */
   supplierCountry: string | null;
   fiscalNumber: string | null;

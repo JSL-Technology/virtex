@@ -79,14 +79,16 @@ describe('EinvoicingRegimePage', () => {
       regime: 'NF-e',
       required: true,
       channel: 'ENDPOINT',
-      settingsFields: ['stateCode', 'municipalityCode', 'numericCode'],
+      // Each NF-e draws its own numeric code (B03-10): it is not asked (F-53a).
+      settingsFields: ['stateCode', 'municipalityCode'],
       rangeSecret: null,
     },
+    // The SII, like the DGII, is reached with the certificate of whoever sends (F-48).
     CL: {
       regime: 'SII DTE',
       required: true,
-      channel: 'ENDPOINT',
-      settingsFields: ['activityCode', 'originComuna', 'originCity'],
+      channel: 'CERTIFICATE',
+      settingsFields: ['originCity', 'issuerResolutionNumber', 'issuerResolutionDate'],
       rangeSecret: 'AUTHORISED_FOLIOS',
     },
     CO: { regime: 'DIAN Factura Electrónica', required: true, channel: 'ENDPOINT', settingsFields: ['resolutionNumber'], rangeSecret: 'TECHNICAL_KEY' },
@@ -186,6 +188,8 @@ describe('EinvoicingRegimePage', () => {
     expect(component.needs('stateCode')).toBe(true);
     expect(component.needs('municipalityCode')).toBe(true);
     expect(component.needs('emissionPoint')).toBe(false);
+    // Its NF-e draws its numeric code for each document: a setting for it was one code in every key.
+    expect(component.needs('numericCode')).toBe(false);
   });
 
   it('says plainly that a market with no regime has nothing to configure', () => {
@@ -200,8 +204,6 @@ describe('EinvoicingRegimePage', () => {
     flush('CL');
 
     component.settingsForm.patchValue({
-      activityCode: '620200',
-      originComuna: 'Providencia',
       originCity: 'Santiago',
       // Left over from a market this tenant is not in. Sending it would store a blank where the
       // server expects two digits or nothing at all.
@@ -212,21 +214,69 @@ describe('EinvoicingRegimePage', () => {
 
     const saved = httpMock.expectOne((r) => r.url === `${regime}/settings` && r.method === 'PUT');
     // Never the environment: it changes through its own, re-authenticated control (F-01).
+    // Only the city of origin: the giro, the activity code and the comuna are the company's own
+    // profile, stored once (L-8b3c).
     expect(saved.request.body).toEqual({
-      activityCode: '620200',
-      originComuna: 'Providencia',
       originCity: 'Santiago',
     });
     saved.flush({ environment: 'PRODUCTION' });
   });
 
-  it("hands the ranges card the material its market's ranges carry, and the market's types", () => {
-    flush('CL', null, [range()]);
+  it("sends a Chilean tenant's SII resolution as the schema has it: a number with its date", () => {
+    flush('CL', {
+      environment: 'CERTIFICATION',
+      issuerResolutionNumber: 80,
+      issuerResolutionDate: '2014-08-22',
+    } as FiscalRegimeSettings);
+    // What is stored comes back as the form holds it.
+    expect(component.settingsForm.controls.issuerResolutionNumber.value).toBe('80');
+    expect(component.settingsForm.controls.issuerResolutionDate.value).toBe('2014-08-22');
 
-    // A tenant should not have to know that their CAF is called `AUTHORISED_FOLIOS` in this product.
-    expect(card().secretKind()).toBe('AUTHORISED_FOLIOS');
+    component.settingsForm.patchValue({ issuerResolutionNumber: '0', issuerResolutionDate: '2026-01-15' });
+    component.saveSettings();
+
+    const saved = httpMock.expectOne((r) => r.url === `${regime}/settings` && r.method === 'PUT');
+    // Number 0 is a number, not a blank: it is sent.
+    expect(saved.request.body).toEqual({ issuerResolutionNumber: 0, issuerResolutionDate: '2026-01-15' });
+    saved.flush({ environment: 'CERTIFICATION' });
+  });
+
+  it('refuses a resolution number of more than six digits before asking the server', () => {
+    flush('CL');
+    component.settingsForm.patchValue({ issuerResolutionNumber: '1234567', issuerResolutionDate: '2014-08-22' });
+    component.saveSettings();
+    httpMock.expectNone((r) => r.url === `${regime}/settings` && r.method === 'PUT');
+    expect(component.settingsForm.controls.issuerResolutionNumber.invalid).toBe(true);
+  });
+
+  it("shows the ranges card the market's types, and the card asks for the material its market's ranges carry", () => {
+    flush('CO', null, [range({ secretKind: 'TECHNICAL_KEY' })]);
+
+    // The card reads it from the market itself, so the fiscal page's copy asks for it too (F-48).
+    expect(card().secretKind()).toBe('TECHNICAL_KEY');
     expect(card().documentTypes().map((type) => type.code)).toEqual(['33', '61']);
     expect(card().ranges()).toHaveLength(1);
+  });
+
+  it('tells a Chilean tenant where its certificate and folios live, and still asks for its SII resolution', () => {
+    flush('CL');
+
+    // Nothing to contract: no endpoint, no credential, and the certificate, the CAF and the
+    // emission mode are the fiscal section's.
+    expect(fixture.nativeElement.textContent).toContain('settings.pages.einvoicing.configured_elsewhere');
+    expect(fixture.nativeElement.querySelector('.e-transmission')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(FiscalRangesCardComponent))).toBeNull();
+    // What the envío's carátula declares is the company's to say, and this is where it says it.
+    const form = fixture.nativeElement.querySelector('.e-settings') as HTMLElement;
+    expect(form.querySelector('[formcontrolname="issuerResolutionNumber"]')).not.toBeNull();
+    expect(form.querySelector('[formcontrolname="issuerResolutionDate"]')).not.toBeNull();
+    expect(form.querySelector('[formcontrolname="originCity"]')).not.toBeNull();
+  });
+
+  it('shows a Dominican tenant nothing to fill in here: its regime asks for no field', () => {
+    flush('DO');
+    expect(fixture.nativeElement.textContent).toContain('settings.pages.einvoicing.configured_elsewhere');
+    expect(fixture.nativeElement.querySelector('.e-settings')).toBeNull();
   });
 
   it('asks for no authority material where the market issues none with its ranges', () => {
@@ -237,12 +287,10 @@ describe('EinvoicingRegimePage', () => {
   it('renders stored nulls as empty fields rather than the string "null"', () => {
     flush('CL', {
       environment: 'CERTIFICATION',
-      activityCode: '620200',
-      originComuna: null,
       originCity: null,
     } as FiscalRegimeSettings);
 
-    expect(component.settingsForm.controls.originComuna.value).toBe('');
+    expect(component.settingsForm.controls.originCity.value).toBe('');
   });
 
   describe('transmission (FAC-EINV-04)', () => {

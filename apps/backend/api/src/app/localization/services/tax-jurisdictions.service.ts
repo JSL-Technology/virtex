@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { TaxJurisdiction } from '../fiscal/entities/tax-jurisdiction.entity';
 import {
@@ -7,6 +6,7 @@ import {
   UpdateTaxJurisdictionDto,
 } from '../dto/tax-jurisdiction.dto';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The jurisdictions a tenant is registered to collect tax in.
@@ -19,7 +19,7 @@ import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
 @Injectable()
 export class TaxJurisdictionsService {
   constructor(
-    @InjectRepository(TaxJurisdiction)
+    @InjectTenantRepository(TaxJurisdiction)
     private readonly jurisdictions: Repository<TaxJurisdiction>,
   ) {}
 

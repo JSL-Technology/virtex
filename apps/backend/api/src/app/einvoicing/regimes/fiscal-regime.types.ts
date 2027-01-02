@@ -233,6 +233,14 @@ export interface FiscalRegimeContext {
    * an invoice reads its original from `invoice.originalInvoiceId` instead.
    */
   modifies?: { fiscalNumber: string; issuedOn: string; total: number; referenceCode: string; reason?: string };
+  /**
+   * The document as the outbox stored it when it was sealed: what the authority received. Given to
+   * `checkStatus`, for a regime whose status question names the document by its data and not by a
+   * handle alone — the SII's `QueryEstDte` asks by type, folio, date, total and buyer, and answers
+   * whether they match what it holds, so they are read from the DTE sent, never rebuilt from the
+   * invoice (F-48). Absent where the outbox holds no stored seal.
+   */
+  sealed?: SealedFiscalDocument;
 }
 
 /**

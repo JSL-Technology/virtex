@@ -1,5 +1,5 @@
 import type { PlatformModule, SaasFeatureKey } from '@virtex/shared/types';
-import { AUTHENTICATED_ONLY } from './module-manifest';
+import { AUTHENTICATED_ONLY, type RouteRequirement } from './module-manifest';
 
 /**
  * What opening a window takes:
@@ -8,7 +8,7 @@ import { AUTHENTICATED_ONLY } from './module-manifest';
  * - for a step-up capability, the plan's feature.
  */
 export interface AccessRequirement {
-  permission: string;
+  permission: RouteRequirement;
   module?: PlatformModule | null;
   feature?: SaasFeatureKey | null;
 }

@@ -20,10 +20,18 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
       code: option.code,
       label: option.label,
       labelKey: option.labelKey ?? null,
+      appliesTo: option.appliesTo ? [...option.appliesTo] : null,
+      exclusive: option.exclusive === true,
+      onlyWith: option.onlyWith ? { key: option.onlyWith.key, codes: [...option.onlyWith.codes] } : null,
     })),
     hideCodes: field.hideCodes ?? false,
     pattern: field.pattern ?? null,
     example: field.example ?? null,
+    appliesTo: field.appliesTo ? [...field.appliesTo] : null,
+    requiredOf: field.requiredOf ?? null,
+    dependsOn: field.dependsOn
+      ? { key: field.dependsOn.key, requiredFor: [...field.dependsOn.requiredFor], refusedFor: [...field.dependsOn.refusedFor] }
+      : null,
   };
 }
 
@@ -55,6 +63,7 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
         carriesConsumptionTax,
       })),
     },
+    customers: { fiscalAttributes: market.identity.buyerFiscalFields.map(publicFiscalField) },
     products: { fiscalAttributes: (market.taxes.excise?.productFields ?? []).map(publicFiscalField) },
     withholding: {
       applies: market.taxes.withholding.applies,

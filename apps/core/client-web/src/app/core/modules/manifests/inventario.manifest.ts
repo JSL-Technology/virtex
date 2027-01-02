@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -19,7 +20,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'products',
       kind: WindowKind.LIST,
-      permission: 'products:view',
+      permission: PERMISSIONS.PRODUCTS_VIEW,
       titleKey: 'page_titles.products',
       icon: 'Package',
       entityKeyFn: () => 'inventario:products',
@@ -29,7 +30,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'products/new',
       kind: WindowKind.DRAFT,
-      permission: 'products:create',
+      permission: PERMISSIONS.PRODUCTS_CREATE,
       titleKey: 'page_titles.product_new',
       icon: 'PackagePlus',
       entityKeyFn: () => 'inventario:product:new',
@@ -38,7 +39,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'products/:id/edit',
       kind: WindowKind.DRAFT,
-      permission: 'products:edit',
+      permission: PERMISSIONS.PRODUCTS_EDIT,
       titleKey: 'page_titles.product_edit',
       icon: 'PackageSearch',
       entityKeyFn: (p) => `inventario:product:${p['id']}`,
@@ -49,7 +50,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'predictions',
       kind: WindowKind.LIST,
-      permission: 'ai_forecasts:view',
+      permission: PERMISSIONS.AI_FORECASTS_VIEW,
       // On the plans that include demand forecasting (IA-02).
       feature: 'ai_forecasting',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -65,7 +66,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'stock',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.stock_on_hand',
       icon: 'Boxes',
       entityKeyFn: () => 'inventario:stock',
@@ -75,7 +76,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'movements',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.stock_movements',
       icon: 'History',
       entityKeyFn: () => 'inventario:movements',
@@ -86,7 +87,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'kardex',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.stock_movements',
       icon: 'History',
       entityKeyFn: () => 'inventario:movements',
@@ -95,7 +96,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'adjustments',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.inventory_adjustments',
       icon: 'ClipboardCheck',
       entityKeyFn: () => 'inventario:adjustments',
@@ -106,7 +107,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'adjustments/new',
       kind: WindowKind.DRAFT,
-      permission: 'inventory:adjust',
+      permission: PERMISSIONS.INVENTORY_ADJUST,
       titleKey: 'page_titles.inventory_adjustment_new',
       icon: 'ClipboardPlus',
       entityKeyFn: () => 'inventario:adjustment:new',
@@ -115,7 +116,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'adjustments/:id',
       kind: WindowKind.DRAFT,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.inventory_adjustment',
       icon: 'ClipboardCheck',
       entityKeyFn: (p) => `inventario:adjustment:${p['id']}`,
@@ -124,7 +125,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'transfers',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.stock_transfers',
       icon: 'ArrowLeftRight',
       entityKeyFn: () => 'inventario:transfers',
@@ -134,7 +135,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'transfers/new',
       kind: WindowKind.DRAFT,
-      permission: 'inventory:transfer',
+      permission: PERMISSIONS.INVENTORY_TRANSFER,
       titleKey: 'page_titles.stock_transfer_new',
       icon: 'ArrowLeftRight',
       entityKeyFn: () => 'inventario:transfer:new',
@@ -143,7 +144,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'transfers/:id',
       kind: WindowKind.DRAFT,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.stock_transfer',
       icon: 'ArrowLeftRight',
       entityKeyFn: (p) => `inventario:transfer:${p['id']}`,
@@ -152,7 +153,7 @@ export const INVENTARIO_MODULE: ModuleManifest = {
     {
       path: 'categories',
       kind: WindowKind.LIST,
-      permission: 'products:view',
+      permission: PERMISSIONS.PRODUCTS_VIEW,
       titleKey: 'page_titles.categories',
       icon: 'FolderTree',
       entityKeyFn: () => 'inventario:categories',
@@ -181,7 +182,7 @@ export const INVENTARIO_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'warehouses',
       kind: WindowKind.LIST,
-      permission: 'inventory:view_stock',
+      permission: PERMISSIONS.INVENTORY_VIEW_STOCK,
       titleKey: 'page_titles.warehouses',
       icon: 'Warehouse',
       entityKeyFn: () => 'inventario:warehouses',
@@ -191,7 +192,7 @@ export const INVENTARIO_MASTERS_MODULE: ModuleManifest = {
     {
       path: 'units-of-measure',
       kind: WindowKind.LIST,
-      permission: 'units_of_measure:view',
+      permission: PERMISSIONS.UNITS_OF_MEASURE_VIEW,
       titleKey: 'page_titles.units_of_measure',
       icon: 'Ruler',
       entityKeyFn: () => 'inventario:uom',

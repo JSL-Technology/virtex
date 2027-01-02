@@ -1,4 +1,7 @@
 import * as crypto from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import * as forge from 'node-forge';
 import { CertificateVaultService } from './certificate-vault.service';
 import { SigningDataKeys } from './signing-data-keys';
 import { signingKeyringFrom, SigningKeyringError } from './signing-keyring';
@@ -215,5 +218,37 @@ describe('signingKeyringFrom', () => {
       { SIGNING_CERT_ENCRYPTION_KEY: CONFIGURED, SIGNING_CERT_RETIRED_KEYS: JSON.stringify({ k1: 42 }) },
     ];
     for (const settings of refused) expect(() => ring(settings)).toThrow(SigningKeyringError);
+  });
+});
+
+/**
+ * An uploaded certificate file states how many times its MAC key is to be derived. node-forge up to
+ * 1.4.5 derived it as many times as the file said (GHSA-6pgf-8pq2-6hv6): one upload asking for two
+ * billion iterations held the API's event loop for as long as that took. From 1.5.0 the count has a
+ * ceiling (`pbe.maxIterations`), checked before the first derivation.
+ */
+describe('CertificateVaultService — an uploaded PKCS#12 that asks for unbounded work', () => {
+  const FIXTURES = join(__dirname, '../../../../../../../tools/fixtures/signing-certificates');
+  const genuine = readFileSync(join(FIXTURES, 'test-ecf-do-131190316.p12'));
+
+  /** The same file, with its MAC asking for `iterations` derivations. */
+  const askingFor = (iterations: number): Buffer => {
+    const pfx = forge.asn1.fromDer(forge.util.createBuffer(genuine.toString('binary')));
+    // PFX ::= SEQUENCE { version, authSafe, macData SEQUENCE { mac, macSalt, iterations } }
+    const macData = (pfx.value as forge.asn1.Asn1[])[2];
+    (macData.value as forge.asn1.Asn1[])[2].value = forge.asn1.integerToDer(iterations).getBytes();
+    return Buffer.from(forge.asn1.toDer(pfx).getBytes(), 'binary');
+  };
+
+  it('opens the genuine file', () => {
+    expect(vault().parsePkcs12(genuine, 'virtex-pruebas').certificatePem).toContain('BEGIN CERTIFICATE');
+  });
+
+  it('refuses one that asks for two billion iterations, as a bad file, without doing them', () => {
+    const started = Date.now();
+    expect(() => vault().parsePkcs12(askingFor(2 ** 31 - 1), 'virtex-pruebas')).toThrow(
+      expect.objectContaining({ messageKey: 'einvoicing.certificate_could_not_opened_invalid_file' }),
+    );
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

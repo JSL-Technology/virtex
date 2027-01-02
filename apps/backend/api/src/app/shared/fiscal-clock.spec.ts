@@ -1,12 +1,15 @@
+import { BadRequestError } from '../i18n/localized.exception';
 import {
-  DEFAULT_FISCAL_TIME_ZONE,
+  UnknownTimeZoneError,
   countryToday,
   dayFirstDate,
   dayFirstTimestamp,
   fiscalDate,
-  isValidTimeZone,
+  isIanaTimeZone,
+  isoLocalTimestamp,
+  isoOffsetTimestamp,
   isoToDayFirstDate,
-  organizationTimeZone,
+  marketTimeZone,
 } from './fiscal-clock';
 
 /**
@@ -35,6 +38,14 @@ describe('fiscal-clock', () => {
     expect(dayFirstTimestamp('America/Santo_Domingo', lateAugustEvening)).toBe('31-08-2026 20:30:00');
   });
 
+  it('states the SEFAZ’s dhEmi on the company’s clock with that clock’s own offset', () => {
+    // 01:10 UTC on 1 July is 30 June in São Paulo (−03:00) and in Manaus (−04:00): the month of the
+    // NF-e’s key is June in both.
+    const at = new Date('2027-07-01T01:10:00Z');
+    expect(isoOffsetTimestamp('America/Sao_Paulo', at)).toBe('2027-06-30T22:10:00-03:00');
+    expect(isoOffsetTimestamp('America/Manaus', at)).toBe('2027-06-30T21:10:00-04:00');
+  });
+
   it('renders midnight as 00, never 24', () => {
     const midnight = new Date('2026-08-31T04:00:00Z'); // 00:00 in Santo Domingo
     expect(dayFirstTimestamp('America/Santo_Domingo', midnight)).toBe('31-08-2026 00:00:00');
@@ -55,21 +66,31 @@ describe('fiscal-clock', () => {
     expect(isoToDayFirstDate('2026-08-31T23:00:00.000Z')).toBe('31-08-2026');
   });
 
-  describe('organizationTimeZone', () => {
-    it('falls back to the country’s zone, because the column default is never right', () => {
-      expect(organizationTimeZone({ country: 'DO', timezone: 'UTC' })).toBe('America/Santo_Domingo');
-      expect(organizationTimeZone({ country: 'MX', timezone: null })).toBe('America/Mexico_City');
+  describe('isIanaTimeZone', () => {
+    it('accepts UTC and the zones named by their area', () => {
+      for (const zone of ['UTC', 'America/Santo_Domingo', 'America/Argentina/Buenos_Aires', 'Asia/Tokyo', 'Etc/GMT+4']) {
+        expect(isIanaTimeZone(zone)).toBe(true);
+      }
     });
 
-    it('honours an explicit tenant zone over its country’s', () => {
-      expect(organizationTimeZone({ country: 'US', timezone: 'America/Los_Angeles' })).toBe(
-        'America/Los_Angeles',
-      );
+    // PostgreSQL lists every one of these in `pg_timezone_names`; `localtime` is the server's clock.
+    it('refuses the names that are no place, and the compatibility names', () => {
+      for (const zone of ['localtime', 'Factory', 'posixrules', 'EST5EDT', 'US/Eastern', 'GMT', 'America/Nowhere', '']) {
+        expect(isIanaTimeZone(zone)).toBe(false);
+      }
+    });
+  });
+
+  describe('marketTimeZone', () => {
+    it('is the zone of the market’s commercial life', () => {
+      expect(marketTimeZone('DO')).toBe('America/Santo_Domingo');
+      expect(marketTimeZone('mx')).toBe('America/Mexico_City');
     });
 
-    it('does not invent a zone for a country it does not know', () => {
-      expect(organizationTimeZone({ country: 'ZZ', timezone: 'UTC' })).toBe(DEFAULT_FISCAL_TIME_ZONE);
-      expect(organizationTimeZone(null)).toBe(DEFAULT_FISCAL_TIME_ZONE);
+    // L-9c: it answered `'UTC'` for a country it did not know, and a statutory date read on that
+    // clock is a day off every evening. A country this version does not describe is refused.
+    it('refuses a country it does not know instead of making up a zone for it', () => {
+      expect(() => marketTimeZone('ZZ')).toThrow(BadRequestError);
     });
   });
 
@@ -84,15 +105,27 @@ describe('fiscal-clock', () => {
       expect(countryToday('CO', lateEvening)).toBe('2026-12-18');
     });
 
-    it('falls back to the default zone for a country it does not know, instead of failing', () => {
-      expect(countryToday('ZZ', lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
-      expect(countryToday(null, lateEvening)).toBe(fiscalDate(DEFAULT_FISCAL_TIME_ZONE, lateEvening));
+    it('refuses a country it does not know instead of reading the UTC day for it', () => {
+      expect(() => countryToday('ZZ', lateEvening)).toThrow(BadRequestError);
     });
   });
 
-  it('survives a zone the runtime does not know instead of failing an invoice', () => {
-    expect(isValidTimeZone('Mars/Olympus_Mons')).toBe(false);
-    expect(() => fiscalDate('Mars/Olympus_Mons', lateAugustEvening)).not.toThrow();
+  it("refuses to state a date with no zone, rather than on the runtime's clock", () => {
+    // `Intl` reads a missing or empty zone as the server's own: a company whose zone was not loaded
+    // was dated on the server's calendar (F-45).
+    const at = new Date('2026-08-31T23:30:00Z');
+    expect(() => fiscalDate(undefined as unknown as string, at)).toThrow(UnknownTimeZoneError);
+    expect(() => fiscalDate('', at)).toThrow(UnknownTimeZoneError);
+    expect(() => fiscalDate(null as unknown as string, at)).toThrow(UnknownTimeZoneError);
+  });
+
+  // L-9c: an unknown zone was read as UTC without a word, which dates an e-CF signed at 20:30 in
+  // Santo Domingo the following day. A zone is checked when it is stored; one the clock cannot read
+  // is a fault, and it says which zone.
+  it('refuses to state a date in a zone the runtime does not know', () => {
+    expect(isIanaTimeZone('Mars/Olympus_Mons')).toBe(false);
+    expect(() => fiscalDate('Mars/Olympus_Mons', lateAugustEvening)).toThrow(UnknownTimeZoneError);
+    expect(() => dayFirstTimestamp('Mars/Olympus_Mons', lateAugustEvening)).toThrow('Mars/Olympus_Mons');
   });
 
   /** R-15: a sale dates a dozen things, and making a formatter costs ten times what using it does. */
@@ -108,5 +141,21 @@ describe('fiscal-clock', () => {
     } finally {
       made.mockRestore();
     }
+  });
+
+  describe('isoLocalTimestamp', () => {
+    it('is the wall-clock time where the company is, to the second, with no zone designator', () => {
+      // 00:30 UTC on 11 June is still 10 June, 20:30, in Santiago (UTC−4 in its winter).
+      expect(isoLocalTimestamp('America/Santiago', new Date('2026-06-11T00:30:05Z'))).toBe('2026-06-10T20:30:05');
+      expect(isoLocalTimestamp('Asia/Tokyo', new Date('2026-06-11T00:30:05Z'))).toBe('2026-06-11T09:30:05');
+    });
+
+    it('writes midnight as 00, not 24', () => {
+      expect(isoLocalTimestamp('UTC', new Date('2026-06-11T00:00:00Z'))).toBe('2026-06-11T00:00:00');
+    });
+
+    it('refuses a zone that is not one', () => {
+      expect(() => isoLocalTimestamp('Chile/Nowhere', new Date())).toThrow(UnknownTimeZoneError);
+    });
   });
 });

@@ -36,7 +36,7 @@ describe('ExtensionsService.execute — el consentimiento no se elude', () => {
       {
         findOne: jest.fn().mockResolvedValue(options.consent ?? null),
         find: jest.fn(),
-        // Pinning a legacy, unpinned consent row on first read (see `resolveVersion`) saves it.
+        // Running an extension writes nothing to the consent: `save` stays untouched.
         save,
       } as never,
       { validatePlugin: jest.fn() } as never,
@@ -49,11 +49,11 @@ describe('ExtensionsService.execute — el consentimiento no se elude', () => {
   }
 
   const version = (
-    over: Partial<{ id: string; version: string; capabilities: string[]; createdAt: Date }> = {},
+    over: Partial<{ id: string; version: string; code: string; capabilities: string[]; createdAt: Date }> = {},
   ) => ({
     id: over.id ?? 'v1',
     version: over.version ?? '1.0.0',
-    code: 'log("hi")',
+    code: over.code ?? 'log("hi")',
     capabilities: over.capabilities ?? [],
     createdAt: over.createdAt ?? new Date('2026-01-01'),
   });
@@ -97,7 +97,7 @@ describe('ExtensionsService.execute — el consentimiento no se elude', () => {
 
   it('refuses an extension whose consent row has been disabled', async () => {
     const { service, sandbox } = build({
-      consent: { enabled: false, grantedCapabilities: [] },
+      consent: { enabled: false, grantedCapabilities: [], consentedVersionId: 'v1' },
       versions: [version({ capabilities: [] })],
     });
 
@@ -109,25 +109,38 @@ describe('ExtensionsService.execute — el consentimiento no se elude', () => {
   });
 
   /**
-   * The migration that added per-version consent left every EXISTING consent row with
-   * `consentedVersionId = NULL` — a tenant that had already granted capabilities, just before the
-   * column that pins them existed. That NULL read exactly like "no consent row at all" and kept
-   * resolving to `newest` on every call, forever: the automatic-upgrade behaviour this whole
-   * change exists to remove, reopened for every tenant who was consenting before the migration
-   * ran. A consent row that exists has to be pinned the first time it is read, not left floating.
+   * A consent always names its version (ExtensionConsentsArePinned1790203500000). Before, a consent
+   * without a pin ran the newest version, and the first read wrote the pin from inside the execution.
    */
-  it('pins a legacy consent row (a row that exists but has never been pinned) on first read', async () => {
+  it('runs the consented version, not a newer one, and writes nothing while running', async () => {
     const { service, sandbox, save } = build({
-      consent: { enabled: true, grantedCapabilities: [], consentedVersionId: undefined },
-      versions: [version({ id: 'v1', version: '1.0.0' }), version({ id: 'v2', version: '2.0.0', createdAt: new Date('2026-02-01') })],
+      consent: { enabled: true, grantedCapabilities: [], consentedVersionId: 'v1' },
+      versions: [
+        version({ id: 'v1', version: '1.0.0', code: 'log("reviewed")' }),
+        version({ id: 'v2', version: '2.0.0', code: 'log("published later")', createdAt: new Date('2026-02-01') }),
+      ],
     });
 
     await service.execute(ORG, { pluginName: 'demo' } as never, []);
 
-    expect(sandbox.run).toHaveBeenCalled();
-    expect(save).toHaveBeenCalledWith(
-      expect.objectContaining({ consentedVersionId: 'v2' }),
-    );
+    expect(sandbox.run).toHaveBeenCalledWith('log("reviewed")', undefined, undefined, []);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  /**
+   * A pin that names no version of this extension (a version of another one, say) is refused. It
+   * used to fall back to the newest: the automatic upgrade the pin exists to prevent.
+   */
+  it('refuses a consent whose pin names no version of this extension', async () => {
+    const { service, sandbox } = build({
+      consent: { enabled: true, grantedCapabilities: [], consentedVersionId: 'version-of-another-extension' },
+      versions: [version({ id: 'v1' }), version({ id: 'v2', version: '2.0.0', createdAt: new Date('2026-02-01') })],
+    });
+
+    await expect(service.execute(ORG, { pluginName: 'demo' } as never, [])).rejects.toMatchObject({
+      messageKey: 'extensions.version_not_found',
+    });
+    expect(sandbox.run).not.toHaveBeenCalled();
   });
 
   it('does not write a pin when there was no consent row at all', async () => {

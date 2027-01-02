@@ -1,4 +1,3 @@
-import { DataSource } from 'typeorm';
 import { fiscalIdentifierFor, knownMarket } from '../../markets';
 
 /**
@@ -16,15 +15,8 @@ import { fiscalIdentifierFor, knownMarket } from '../../markets';
  * the column's `example`: those are not facts about a market, and inventing a local address for
  * nineteen of them would only move the problem.
  */
-export async function partyTemplateExample(
-  dataSource: DataSource,
-  organizationId: string,
-): Promise<Record<string, string>> {
-  const [organization] = await dataSource.query<Array<{ country: string | null }>>(
-    `SELECT "country" FROM "organizations" WHERE "id" = $1`,
-    [organizationId],
-  );
-  const country = (organization?.country ?? '').trim().toUpperCase();
+export function partyTemplateExample(country: string): Record<string, string> {
+  // A market the catalogue registers and this release describes no package for has no sample.
   const market = knownMarket(country);
   if (!market) return {};
 

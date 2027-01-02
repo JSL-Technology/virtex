@@ -12,14 +12,15 @@ import { NeutralChartOfAccounts1789470000000 } from './migrations/1789470000000-
  * the account (audit 2026-11-07, FIN-COA-03, LOC-02, I18N-05). Runs the migration's `up` against the
  * migrated schema with rows written the way the old template wrote them; `up` is idempotent.
  */
+// AUDIT-005: administrator by design — runs a migration's `up`, which only the schema owner runs in production.
 describeWithDb('NeutralChartOfAccounts migration', () => {
   let ds: DataSource;
   const orgs: Record<string, string> = {};
 
   const account = async (org: string, code: string, name: Record<string, string>, role: string | null, type = 'LIABILITY') => {
     const [row] = await ds.query(
-      `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, version)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 1) RETURNING id`,
+      `INSERT INTO accounts (organization_id, code, name, type, category, nature, system_role, version, effective_from)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, '2000-01-01') RETURNING id`,
       [org, code, JSON.stringify(name), type, type === 'EXPENSE' ? 'OPERATING_EXPENSE' : 'CURRENT_LIABILITY', type === 'EXPENSE' ? 'DEBIT' : 'CREDIT', role],
     );
     return row.id as string;
@@ -30,8 +31,7 @@ describeWithDb('NeutralChartOfAccounts migration', () => {
   beforeAll(async () => {
     ds = await openTestDataSource();
     for (const [country, language] of [['DO', 'es'], ['MX', 'es'], ['BR', 'pt'], ['US', 'en']] as const) {
-      orgs[country] = await createTestOrganization(ds, `QA-coa-${country}`);
-      await ds.query(`UPDATE organizations SET country = $2, books_language = $3 WHERE id = $1`, [orgs[country], country, language]);
+      orgs[country] = await createTestOrganization(ds, `QA-coa-${country}`, { country, booksLanguage: language });
     }
   });
 

@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs/operators';
 import { ArrowLeft, CreditCard, LayoutGrid, LucideAngularModule, Mail, ShieldAlert, Sparkles } from 'lucide-angular';
-import { isPlatformModule, isSaasFeatureKey, planFeatureLabelKey, type PlatformModule, type SaasFeatureKey } from '@virtex/shared/types';
+import { isPlatformModule, isSaasFeatureKey, planFeatureLabelKey, type PlatformModule, type SaasFeatureKey, PERMISSIONS } from '@virtex/shared/types';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { environment } from '../../../environments/environment';
 import { DialogService } from '../../core/services/dialog.service';
@@ -72,7 +72,7 @@ export class UnauthorizedPage {
   });
 
   /** Whoever may see the subscription is shown the plans; anyone else, who to ask. */
-  readonly canSeePlans = computed(() => this.auth.hasPermissions(['billing:view']));
+  readonly canSeePlans = computed(() => this.auth.hasPermissions([PERMISSIONS.BILLING_VIEW]));
 
   /** The company's home, with its prefix: the page sits outside the company's routes. */
   readonly home = computed(() => this.organization.urlFor('/overview'));

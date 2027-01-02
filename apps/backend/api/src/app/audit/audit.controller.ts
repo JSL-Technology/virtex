@@ -1,6 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt/jwt.guard';
 import { CurrentUser } from '../security/decorators/current-user.decorator';
 import { HasPermission } from '../security/decorators/permissions.decorator';
 import { PERMISSIONS } from '../shared/permissions';
@@ -20,7 +19,7 @@ import { InModule } from '../shared/product-scope/product-scope';
  */
 @ApiTags('Audit')
 @ApiBearerAuth()
-@InModule('configuracion')
+@InModule('plataforma')
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditTrailService: AuditTrailService) {}

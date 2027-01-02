@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Entity, Column, Index, ManyToOne, JoinColumn, OneToMany, Check } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
@@ -37,6 +38,7 @@ export interface PayslipContribution {
  * `workedDays`/`baseDays` capture the proration: an employee hired or terminated mid-period earns
  * and contributes on the days actually worked, not a whole month and not zero.
  */
+@NotAudited('a line of the payroll run, which is audited')
 @Check('CHK_payslips_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
 @Entity('payslips')
 @Index('IDX_payslip_run_employee', ['runId', 'employeeId'], { unique: true })

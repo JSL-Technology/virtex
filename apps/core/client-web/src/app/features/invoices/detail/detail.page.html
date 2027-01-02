@@ -433,6 +433,7 @@
               | translate
           }}
         </button>
+        <!-- A draft is there to be corrected before it is issued (QA-005); the edit route's own permission decides who sees it. -->
         <button type="button" class="secondary-button" [appCanOpen]="'/invoices/' + inv.id + '/edit'" (click)="editDraft()">
           {{ 'invoices.detail.edit_draft' | translate }}
         </button>

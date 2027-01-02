@@ -5,7 +5,7 @@
  *
  * `--restored-to` is the instant the database holds, `--lost-until` the last moment the old one took
  * documents. Every company's fiscal counters move past the numbers it could have issued in between
- * (apps/backend/api/src/app/database/recovery/lost-fiscal-numbers.ts), which would otherwise be
+ * (apps/backend/api/src/app/einvoicing/recovery/lost-fiscal-numbers.ts), which would otherwise be
  * issued twice. It connects as the migrations do, works on one company at a time, and may be run
  * again if it breaks off. It refuses to run while anything else is connected: stop the API first.
  *
@@ -16,7 +16,7 @@
 import 'reflect-metadata';
 import { parseArgs } from 'node:util';
 import { AppDataSource } from '../../apps/backend/api/src/app/database/data-source';
-import { setAsideLostNumbers } from '../../apps/backend/api/src/app/database/recovery/lost-fiscal-numbers';
+import { setAsideLostNumbers } from '../../apps/backend/api/src/app/einvoicing/recovery/lost-fiscal-numbers';
 
 function instant(name: string, value: string | undefined): Date {
   // With its offset: the same clock time in Santo Domingo and in UTC is four hours of documents.

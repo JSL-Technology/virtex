@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { toIsoDate } from '../../common/dates';
 import { BadRequestError, NotFoundError } from '../../i18n/localized.exception';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import {
   CompanyPayrollParameter,
   WithholdingBracket,
 } from '../entities/company-payroll-parameter.entity';
 import { RecordCompanyParameterDto } from '../dto/company-parameter.dto';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { organizationBaseCurrency } from '../../organizations/contracts/base-currency.contract';
 
 /**
@@ -23,7 +23,7 @@ import { organizationBaseCurrency } from '../../organizations/contracts/base-cur
 @Injectable()
 export class CompanyPayrollParametersService {
   constructor(
-    @InjectRepository(CompanyPayrollParameter)
+    @InjectTenantRepository(CompanyPayrollParameter)
     private readonly parameters: Repository<CompanyPayrollParameter>,
     private readonly tenantCountry: TenantCountryResolver,
   ) {}
@@ -103,7 +103,7 @@ export class CompanyPayrollParametersService {
   }
 
   private async countryOf(organizationId: string): Promise<string> {
-    return (await this.tenantCountry.resolveOrNull(organizationId)) ?? '';
+    return this.tenantCountry.resolve(organizationId);
   }
 
   private async currencyOf(organizationId: string): Promise<string> {

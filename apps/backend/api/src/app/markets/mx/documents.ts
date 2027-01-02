@@ -58,6 +58,6 @@ export const documents: MarketDocuments = {
   // A Mexican debit note is an ingreso that relates to the document it adds to, with
   // `TipoRelacion` `02` saying so. The regime writes that relation now.
   debitNotes: true,
-  defaultCustomer: { nameKey: 'ledger.provisioning.general_public' },
+  defaultCustomer: { nameKey: 'ledger.provisioning.general_public', fiscalProfile: {} },
   numbering: NUMBERING,
 };

@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Not, Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { type CursorQueryDto, cursorPage } from '../../../common/public-api/cursor-page';
 import { SigningCertificate } from '../../entities/signing-certificate.entity';
 import {
@@ -16,7 +15,7 @@ import { FiscalSubmission } from '../../entities/fiscal-submission.entity';
 import { certificatePolicyFor, certificateRegimeFor } from '../../contracts/certificate-policy';
 import { CertificateVaultService, LoadedCertificate } from '../../services/certificate-vault.service';
 import { withTenant } from '../../../shared/tenancy/tenant-job';
-import { dayFirstTimestamp, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { dayFirstTimestamp } from '../../../shared/fiscal-clock';
 import { BadRequestError, NotFoundError, TooManyRequestsError } from '../../../i18n/localized.exception';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiReceptorAuthService } from './dgii-receptor-auth.service';
@@ -27,8 +26,10 @@ import { isDevLikeEnvironment } from '../../../config/environment';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../../contracts/business-events/customer-answer.events';
-import { declaresDocumentType, elementTexts, readText } from './xml-scan';
+import { declaresDocumentType, elementTexts, readText } from '../xml-scan';
 import type * as forge from 'node-forge';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
+import { organizationFiscalIdentity } from '../../../organizations/contracts/fiscal-identity.contract';
 
 const COUNTRY = 'DO';
 const RNC = /^(\d{9}|\d{11})$/;
@@ -93,20 +94,20 @@ export class DgiiReceptorService {
   private readonly logger = new Logger(DgiiReceptorService.name);
 
   constructor(
-    @InjectRepository(ReceivedFiscalDocument)
+    @InjectTenantRepository(ReceivedFiscalDocument)
     private readonly received: Repository<ReceivedFiscalDocument>,
-    @InjectRepository(SigningCertificate)
+    @InjectTenantRepository(SigningCertificate)
     private readonly certificates: Repository<SigningCertificate>,
-    @InjectRepository(Invoice)
+    @InjectTenantRepository(Invoice)
     private readonly invoices: Repository<Invoice>,
-    @InjectRepository(FiscalRegimeSettings)
+    @InjectTenantRepository(FiscalRegimeSettings)
     private readonly settings: Repository<FiscalRegimeSettings>,
     private readonly authentication: DgiiReceptorAuthService,
     private readonly vault: CertificateVaultService,
     private readonly signer: EcfSignerService,
     private readonly builder: DgiiEventXmlBuilder,
     private readonly schema: DgiiSchemaValidatorService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly config: ConfigService,
     private readonly events: EventEmitter2,
   ) {}
@@ -123,7 +124,7 @@ export class DgiiReceptorService {
     // Without these an acuse de recibo cannot even say what it answers.
     if (!RNC.test(issuer) || !ENCF.test(eNcf)) throw new BadRequestError('einvoicing.do.received_document_unreadable');
 
-    return withTenant(this.dataSource, receptor.organizationId, async () => {
+    return this.db.within(receptor.organizationId, async () => {
       const tipo = tagOf(xml, 'TipoeCF') ?? '';
       const buyer = digitsOf(tagOf(xml, 'RNCComprador'));
       let motive: NotReceivedMotive | null = null;
@@ -203,7 +204,7 @@ export class DgiiReceptorService {
       this.logger.warn(`ACECF de ${eNcf} firmado por la persona ${signer.holderTaxId}, no por el RNC ${buyer}: se guarda sin verificar.`);
     }
 
-    const refused = await withTenant(this.dataSource, receptor.organizationId, async (): Promise<CustomerRefusedDocumentEvent | null> => {
+    const refused = await this.db.within(receptor.organizationId, async (): Promise<CustomerRefusedDocumentEvent | null> => {
       const issued = await this.issuedDocument(receptor.organizationId, eNcf);
       if (!issued) throw new BadRequestError('einvoicing.do.commercial_approval_unknown_document', { eNcf });
       // The buyer, the date and the total must be the ones of the e-CF filed (*Formato Aprobación
@@ -257,7 +258,7 @@ export class DgiiReceptorService {
    * here has no payload to compare with.
    */
   private async issuedDocument(organizationId: string, eNcf: string): Promise<{ invoiceId: string | null; payload: string | null } | null> {
-    const filed = await this.dataSource.getRepository(FiscalSubmission).findOne({
+    const filed = await this.db.getRepository(FiscalSubmission).findOne({
       where: { organizationId, fiscalNumber: eNcf },
       select: { id: true, invoiceId: true, payload: true },
       order: { createdAt: 'DESC' },
@@ -273,12 +274,9 @@ export class DgiiReceptorService {
    * services answer today: they need the company's RNC and an active certificate to sign with.
    */
   async services(organizationId: string): Promise<ReceptorServices | null> {
-    const [organization]: Array<{ country: string | null; tax_id: string | null }> = await this.dataSource.query(
-      `SELECT country, tax_id FROM organizations WHERE id = $1`,
-      [organizationId],
-    );
-    if ((organization?.country ?? '').toUpperCase() !== COUNTRY) return null;
-    const rnc = digitsOf(organization?.tax_id ?? null);
+    const identity = await organizationFiscalIdentity(this.db.manager, organizationId);
+    if (identity.country !== COUNTRY) return null;
+    const rnc = digitsOf(identity.taxId);
     let ready = false;
     if (RNC.test(rnc)) {
       ready = await this.receptor(rnc).then(
@@ -356,7 +354,7 @@ export class DgiiReceptorService {
 
   /** The bearer token, when the company declared authentication; nothing otherwise. */
   private async assertAuthenticated(receptor: Receptor, authorization: string | undefined): Promise<void> {
-    const declared = await withTenant(this.dataSource, receptor.organizationId, () =>
+    const declared = await this.db.within(receptor.organizationId, () =>
       this.settings.findOne({
         where: { organizationId: receptor.organizationId, countryCode: COUNTRY },
         select: { id: true, inboundAuthentication: true },
@@ -373,13 +371,13 @@ export class DgiiReceptorService {
    */
   private async receptor(rnc: string): Promise<Receptor> {
     if (!RNC.test(rnc)) throw new NotFoundError('einvoicing.do.receptor_not_found');
-    const candidates: Array<{ id: string; timezone: string | null; country: string | null }> = await this.dataSource.query(
+    const candidates: Array<{ id: string; timezone: string; country: string }> = await this.db.query(
       `SELECT id, timezone, country FROM organizations
-        WHERE upper(country) = $1 AND regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g') = $2`,
+        WHERE country = $1 AND regexp_replace(coalesce(tax_id, ''), '\\D', '', 'g') = $2`,
       [COUNTRY, rnc],
     );
     for (const candidate of candidates) {
-      const stored = await withTenant(this.dataSource, candidate.id, () =>
+      const stored = await this.db.within(candidate.id, () =>
         this.certificates.findOne({
           where: { organizationId: candidate.id, regime: certificateRegimeFor(COUNTRY), isActive: true },
           order: { createdAt: 'DESC' },
@@ -389,7 +387,7 @@ export class DgiiReceptorService {
       return {
         organizationId: candidate.id,
         rnc,
-        timeZone: organizationTimeZone({ country: candidate.country ?? COUNTRY, timezone: candidate.timezone ?? undefined }),
+        timeZone: candidate.timezone,
         certificate: () => this.vault.load(stored),
       };
     }

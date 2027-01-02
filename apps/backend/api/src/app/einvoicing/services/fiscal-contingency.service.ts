@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { EntityManager, IsNull } from 'typeorm';
 import { FiscalContingency, FiscalContingencyScope } from '../entities/fiscal-contingency.entity';
 import { countPaperDocuments, NO_PAPER_DOCUMENTS } from './contingency-paper-documents';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
@@ -9,6 +9,7 @@ import { companyCountryOf } from '../../organizations/contracts/company.contract
 import { organizationTimeZoneOf } from '../../organizations/contracts/fiscal-today.contract';
 import { fiscalDate } from '../../shared/fiscal-clock';
 import { FiscalSubmission } from '../entities/fiscal-submission.entity';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A declaration's start may be stated a little ahead of the server's clock, never further. */
@@ -119,12 +120,12 @@ export interface ContingencyOverview {
 export class FiscalContingencyService {
   private readonly logger = new Logger(FiscalContingencyService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   // ── Declaration ───────────────────────────────────────────────────────────
 
   async declare(organizationId: string, actorUserId: string | null, input: DeclareContingencyInput): Promise<ContingencyView> {
-    const country = await companyCountryOf(this.dataSource.manager, organizationId);
+    const country = await companyCountryOf(this.db.manager, organizationId);
     const policy = this.requirePolicy(country);
     const reason = input.reason?.trim();
     if (!reason) throw new BadRequestError('einvoicing.contingency_reason_required');
@@ -146,7 +147,7 @@ export class FiscalContingencyService {
       throw new BadRequestError('einvoicing.contingency_start_beyond_term', { days: policy.declaredMaxDays });
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       if (branchIds.length > 0) {
         const [{ count }] = await manager.query(
           `SELECT count(*)::int AS count FROM branches WHERE organization_id = $1 AND id = ANY($2::uuid[])`,
@@ -167,7 +168,7 @@ export class FiscalContingencyService {
         const saved = await manager.save(
           manager.create(FiscalContingency, {
             organizationId,
-            countryCode: country as string,
+            countryCode: country,
             scope: input.scope,
             branchIds,
             reason,
@@ -177,7 +178,7 @@ export class FiscalContingencyService {
           }),
         );
         this.logger.warn(`Organization ${organizationId}: contingency ${saved.id} declared (${saved.scope})`);
-        return (await this.viewsOf(manager, organizationId, country as string, policy, [saved]))[0];
+        return (await this.viewsOf(manager, organizationId, country, policy, [saved]))[0];
       } catch (error) {
         // The partial unique index is the guard against two requests declaring at once.
         if ((error as { code?: string }).code === '23505') throw new ConflictError('einvoicing.contingency_already_open');
@@ -187,9 +188,9 @@ export class FiscalContingencyService {
   }
 
   async end(organizationId: string, contingencyId: string, actorUserId: string | null, input: EndContingencyInput): Promise<ContingencyView> {
-    const country = await companyCountryOf(this.dataSource.manager, organizationId);
+    const country = await companyCountryOf(this.db.manager, organizationId);
     const policy = this.requirePolicy(country);
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const contingency = await manager.findOne(FiscalContingency, {
         where: { id: contingencyId, organizationId },
         lock: { mode: 'pessimistic_write' },
@@ -209,16 +210,16 @@ export class FiscalContingencyService {
       contingency.endedBy = actorUserId;
       const saved = await manager.save(contingency);
       this.logger.log(`Organization ${organizationId}: contingency ${saved.id} ended`);
-      return (await this.viewsOf(manager, organizationId, country as string, policy, [saved]))[0];
+      return (await this.viewsOf(manager, organizationId, country, policy, [saved]))[0];
     });
   }
 
   /** The market's terms and the company's latest declarations. */
   async overview(organizationId: string): Promise<ContingencyOverview> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!country || !policy) return { regime: null, contingencies: [] };
+    if (!policy) return { regime: null, contingencies: [] };
     const contingencies = await manager.find(FiscalContingency, { where: { organizationId }, order: { startedAt: 'DESC' }, take: LISTED });
     return {
       regime: {
@@ -252,7 +253,7 @@ export class FiscalContingencyService {
     documentType: string | null | undefined,
     branchId: string | null | undefined,
     at: Date = new Date(),
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<void> {
     const verdict = await this.paperVerdict(organizationId, documentType, branchId, at, manager);
     if (verdict.allowed) return;
@@ -278,11 +279,11 @@ export class FiscalContingencyService {
     organizationId: string,
     branchId: string | null | undefined,
     at: Date = new Date(),
-    manager: EntityManager = this.dataSource.manager,
+    manager: EntityManager = this.db.manager,
   ): Promise<PaperIssuing> {
     const country = await companyCountryOf(manager, organizationId);
     const policy = knownMarket(country)?.documents.contingency ?? null;
-    if (!policy || !(await this.issuesElectronically(manager, organizationId, country as string))) {
+    if (!policy || !(await this.issuesElectronically(manager, organizationId, country))) {
       return { declarationRequired: false, covered: true, coveredUntil: null, termDays: null };
     }
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);
@@ -334,7 +335,7 @@ export class FiscalContingencyService {
     if (!policy || !electronic) return { allowed: true };
     // A company that has not started issuing electronically is not this rule's subject (its own
     // obligation is another matter, and the authority's calendar, not the product, decides it).
-    if (!(await this.issuesElectronically(manager, organizationId, country as string))) return { allowed: true };
+    if (!(await this.issuesElectronically(manager, organizationId, country))) return { allowed: true };
 
     const base = { allowed: false as const, type, electronic, days: policy.declaredMaxDays, authority: fiscalAuthorityOf(country) };
     const covering = await this.coveringContingency(manager, organizationId, branchId, at);

@@ -1,12 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Case } from './entities/case.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class CasesService {
   constructor(
-    @InjectRepository(Case)
+    @InjectTenantRepository(Case)
     private readonly caseRepository: Repository<Case>,
   ) {}
 

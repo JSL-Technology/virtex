@@ -7,7 +7,7 @@
   [empty]="empty()"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'inventory:transfer'" routerLink="/inventory/transfers/new" class="primary-button">
+  <a listActions routerLink="/inventory/transfers/new" class="primary-button">
     <lucide-icon [img]="PlusIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'inventory.transfers.new' | translate }}</span>
   </a>

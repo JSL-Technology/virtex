@@ -1,22 +1,21 @@
-import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsEnum,
-  IsInt,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  ValidateIf,
   Length,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
-import { TaxpayerType } from '../../markets';
+import { TaxpayerKind, TaxpayerType } from '../../markets';
 import { CustomerStatus } from '../entities/customer.entity';
 
 export class CreateCustomerDto {
@@ -98,6 +97,16 @@ export class CreateCustomerDto {
   taxpayerType?: TaxpayerType;
 
   /**
+   * Whether the customer is a company or a natural person (L-8b2). Asked when the document is one
+   * issued to both — a NIT, a RUC, a foreign tax number — and the classification does not say it;
+   * a document issued to one kind (an RNC, a passport) answers it, and a contradiction is refused.
+   */
+  @BlankToUndefined()
+  @IsEnum(TaxpayerKind)
+  @IsOptional()
+  taxpayerKind?: TaxpayerKind;
+
+  /**
    * The tax regime of its own the customer is under, by a code of the market's; absent or null under the
    * ordinary one. Checked against the market's list by the service.
    */
@@ -107,17 +116,56 @@ export class CreateCustomerDto {
   @MaxLength(24, { message: 'validation.constraints.max_length|{"max":24}' })
   taxRegime?: string | null;
 
+  /**
+   * What the customer answers of the fiscal data its company's authority has the company state about
+   * a buyer (`MarketIdentity.buyerFiscalFields`, L-8b3b): AFIP's receiver VAT condition. Keys and
+   * codes are checked by the service against the company's market, with the customer's kind of
+   * person; a required one is asked when the customer is created.
+   */
+  @IsOptional()
+  @IsObject()
+  fiscalProfile?: Record<string, unknown>;
+
   @BlankToUndefined()
   @IsString()
   @IsOptional()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   address?: string;
 
+  /**
+   * The parts of the street line the customer's country states apart from it, and its locality by
+   * the authority's code: Brazil's `nro`, `xCpl`, `xBairro` and IBGE município. Judged with the rest
+   * of the address by the model of the customer's country (`storedAddress`).
+   */
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressNumber?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressComplement?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressDistrict?: string;
+
   @BlankToUndefined()
   @IsString()
   @IsOptional()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   city?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(12, { message: 'validation.constraints.max_length|{"max":12}' })
+  localityCode?: string;
 
   @BlankToUndefined()
   @IsString()
@@ -131,8 +179,14 @@ export class CreateCustomerDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   postalCode?: string;
 
+  /**
+   * The customer's country, ISO 3166-1 alpha-2, stored in capitals: its address follows that
+   * country's model (`CHK_customers_country_iso`). It was any non-empty text, and the document a
+   * customer was issued kept a country only where the text happened to be a code.
+   */
   @IsString()
   @IsNotEmpty()
+  @IsISO31661Alpha2()
   country: string;
 
   @IsNumber()
@@ -140,27 +194,17 @@ export class CreateCustomerDto {
   @IsOptional()
   totalBilled?: number;
 
-  /** The terms as they are printed on the document: "Neto 30", "Contado". */
-  @BlankToUndefined()
-  @IsString()
-  @IsOptional()
-  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
-  paymentTerms?: string;
-
   /**
-   * How many days after issue this customer's invoices fall due.
-   *
-   * Null leaves the organization's own default in force; zero means due on receipt, which is a
-   * real answer and not the same as "not set".
+   * The payment term this customer's documents fall due under (ARQ-11): one of the company's terms,
+   * with its installments and early-payment discount. `null` leaves the company's default term in
+   * force. It replaces a free-text description and a number of days that nothing kept consistent:
+   * the text said "Neto 30" while the days said 15, and documents followed whichever field the
+   * screen that made them happened to read.
    */
-  // A cell of an imported file is text. A field that also takes null declares no type to convert it
-  // to, so the import refused every CSV that filled this column, its own template included.
-  @Transform(({ value }) => (typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value))
-  @IsInt()
-  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
-  @Max(365, { message: 'validation.constraints.max|{"max":365}' })
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
   @IsOptional()
-  paymentTermDays?: number | null;
+  paymentTermId?: string | null;
 
   /**
    * Active or inactive. A customer that documents still name cannot be deleted, and deactivating

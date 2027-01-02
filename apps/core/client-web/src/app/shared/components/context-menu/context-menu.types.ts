@@ -1,5 +1,6 @@
 import type { LucideIconData } from 'lucide-angular';
 import type { KeyChord } from '../../../core/keyboard/keyboard-shortcuts';
+import type { RequiredPermission } from '@virtex/shared/types';
 
 /**
  * Qué se hizo clic. El motor es genérico: una fila de tabla, el cromo/vacío de la tabla, una celda
@@ -41,7 +42,7 @@ export interface MenuItem<C extends MenuContext = MenuContext> {
   icon?: LucideIconData;
   chord?: KeyChord;
   /** Se oculta si el usuario no tiene el/los permiso(s) (mismo criterio que `*appHasPermission`). */
-  permission?: string | string[];
+  permission?: RequiredPermission | RequiredPermission[];
   /** Pinta la acción como destructiva (eliminar). */
   danger?: boolean;
   /** Un ítem con marca de verificación (p.ej. una vista o un filtro activo). */

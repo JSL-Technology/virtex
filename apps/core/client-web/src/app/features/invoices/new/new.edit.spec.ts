@@ -13,6 +13,7 @@ import { InventoryService } from '../../../core/api/inventory.service';
 import { CurrenciesService } from '../../../core/api/currencies.service';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { NotificationService } from '../../../core/services/notification';
+import { PaymentTermsService } from '../../../core/api/payment-terms.service';
 
 /**
  * Editing a draft (`/invoices/:id/edit`).
@@ -31,7 +32,6 @@ const context: InvoicingContext = {
   taxRequiresConfiguration: false,
   fiscalDocumentTypes: [{ code: 'E31', labelKey: 'fiscal.do.e31', requiresBuyerTaxId: true }],
   serviceChargeRate: 0.1,
-  defaultPaymentTermDays: 0,
   today: '2026-10-10',
 } as InvoicingContext;
 
@@ -97,7 +97,7 @@ describe('NewInvoicePage, editing a draft', () => {
             provide: CustomersService,
             useValue: {
               searchCustomers: () => of([]),
-              getCustomerById: () => of({ id: 'c-30', companyName: 'Constructora del Este', paymentTermDays: 30 }),
+              getCustomerById: () => of({ id: 'c-30', companyName: 'Constructora del Este', paymentTermId: 't-30' }),
               createCustomer: jest.fn(),
             },
           },
@@ -111,6 +111,11 @@ describe('NewInvoicePage, editing a draft', () => {
           { provide: CurrenciesService, useValue: { getCurrencies: () => of([]) } },
           { provide: PriceListsService, useValue: { resolvePrices: jest.fn(() => of([])) } },
           { provide: NotificationService, useValue: notifications },
+          // The customer's term would give another due date (ARQ-11): the draft's own date stays.
+          {
+            provide: PaymentTermsService,
+            useValue: { options: () => of([{ id: 't-30', code: 'NET30', name: 'Neto 30', isDefault: false, installments: [{ percentage: 100, dueDays: 30 }], earlyPaymentDiscount: null }]) },
+          },
         ],
       })
       .compileComponents();

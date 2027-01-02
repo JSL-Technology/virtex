@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Column,
   CreateDateColumn,
@@ -28,6 +29,7 @@ export enum PosShiftStatus {
  * counted and no one accountable for the drawer.
  */
 @Index('IDX_pos_shifts_org_branch', ['organizationId', 'branchId'])
+@Audited()
 @Entity({ name: 'pos_shifts' })
 @Index('IDX_pos_shifts_org_terminal_status', ['organizationId', 'terminalId', 'status'])
 // One open shift per terminal, enforced by the database (see PosServerAuthority1789007200000).

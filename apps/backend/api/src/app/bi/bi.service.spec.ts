@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { tenantRepositoryToken } from '../shared/tenancy/tenant-unit-of-work';
 import { Repository } from 'typeorm';
 import { BiService } from './bi.service';
 import { SalesCubeView } from './entities/sales-cube-view.entity';
@@ -26,13 +26,13 @@ describe('BiService', () => {
       providers: [
         BiService,
         {
-          provide: getRepositoryToken(SalesCubeView),
+          provide: tenantRepositoryToken(SalesCubeView),
           useValue: {
             createQueryBuilder: jest.fn(() => mockQueryBuilder),
           },
         },
         {
-          provide: getRepositoryToken(TimeDimension),
+          provide: tenantRepositoryToken(TimeDimension),
           useValue: {
 
             find: jest.fn(),
@@ -43,7 +43,7 @@ describe('BiService', () => {
     }).compile();
 
     service = module.get<BiService>(BiService);
-    repository = module.get<Repository<SalesCubeView>>(getRepositoryToken(SalesCubeView));
+    repository = module.get<Repository<SalesCubeView>>(tenantRepositoryToken(SalesCubeView));
   });
 
   it('should be defined', () => {

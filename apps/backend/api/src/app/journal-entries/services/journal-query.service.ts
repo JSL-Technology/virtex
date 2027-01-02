@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Between, DataSource, EntityManager, In, LessThan } from 'typeorm';
+import { Between, EntityManager, In, LessThan } from 'typeorm';
 import { JournalEntry, JournalEntryStatus, LEDGER_STATUSES } from '../entities/journal-entry.entity';
 import { JournalEntryLine } from '../entities/journal-entry-line.entity';
 import { JournalEntryLineValuation } from '../entities/journal-entry-line-valuation.entity';
 import { type IsoDate, toIsoDate } from '../../common/dates';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 import { toCents } from '../../common/money';
 
 // ── Row types returned to consumers — no JE entity classes cross the boundary ─────────────────
@@ -108,7 +109,7 @@ export interface ValuationRow {
  */
 @Injectable()
 export class JournalQueryService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   // ── General Ledger (used by LedgersService) ──────────────────────────────────────────────────
 
@@ -130,7 +131,7 @@ export class JournalQueryService {
   }): Promise<{ rows: GeneralLedgerLineRow[]; totalLines: number }> {
     const { organizationId, accountId, ledgerId, from, to, includeUnposted, page, pageSize } = params;
 
-    const base = this.dataSource.manager
+    const base = this.db.manager
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'entry')
@@ -221,7 +222,7 @@ export class JournalQueryService {
   }): Promise<number> {
     const { organizationId, accountId, ledgerId, from, to, includeUnposted, page, pageSize } = params;
 
-    const base = this.dataSource.manager
+    const base = this.db.manager
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'entry')
@@ -245,7 +246,7 @@ export class JournalQueryService {
       .limit((page - 1) * pageSize);
 
     const [sql, parameters] = inner.getQueryAndParameters();
-    const rows = await this.dataSource.manager.query<{ movement: string }[]>(
+    const rows = await this.db.manager.query<{ movement: string }[]>(
       `SELECT COALESCE(SUM(m.debit - m.credit), 0) AS movement FROM (${sql}) m`,
       parameters,
     );
@@ -274,7 +275,7 @@ export class JournalQueryService {
   }> {
     const { organizationId, ledgerId, from, to, includeUnposted, journalIds, page, pageSize } = params;
 
-    const entryQuery = this.dataSource.manager
+    const entryQuery = this.db.manager
       .getRepository(JournalEntry)
       .createQueryBuilder('entry')
       .innerJoinAndSelect('entry.journal', 'journal')
@@ -301,7 +302,7 @@ export class JournalQueryService {
       return { entries: [], lines: [], totalEntries };
     }
 
-    const rawLines = await this.dataSource.manager
+    const rawLines = await this.db.manager
       .getRepository(JournalEntryLine)
       // tenant-scope-guard-allow: líneas de asientos ya acotados por empresa arriba, por sus ids.
       // `journal_entry_lines` hereda la política de `journal_entries`.
@@ -365,7 +366,7 @@ export class JournalQueryService {
     accountId: string,
     manager?: EntityManager,
   ): Promise<boolean> {
-    const repo = (manager ?? this.dataSource.manager).getRepository(JournalEntryLine);
+    const repo = (manager ?? this.db.manager).getRepository(JournalEntryLine);
     const count = await repo.count({ where: { accountId } });
     return count > 0;
   }
@@ -377,7 +378,7 @@ export class JournalQueryService {
    * transactions (and therefore cannot be deactivated) vs. which can proceed.
    */
   /** `manager`: the caller's transaction, when it has one (never a second pooled connection, P-02). */
-  async countMovementsByAccountIds(accountIds: string[], manager: EntityManager = this.dataSource.manager): Promise<AccountMovementCount[]> {
+  async countMovementsByAccountIds(accountIds: string[], manager: EntityManager = this.db.manager): Promise<AccountMovementCount[]> {
     if (accountIds.length === 0) return [];
     const rows = await manager
       .getRepository(JournalEntryLine)
@@ -401,7 +402,7 @@ export class JournalQueryService {
    * destination account.
    */
   async summarizeAccountMovements(accountId: string, organizationId: string): Promise<AccountMovementSummary> {
-    const row = await this.dataSource.manager
+    const row = await this.db.manager
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'entry')
@@ -452,7 +453,7 @@ export class JournalQueryService {
     organizationId: string,
     manager?: EntityManager,
   ): Promise<AccountBalanceSlice[]> {
-    const rows = await (manager ?? this.dataSource.manager)
+    const rows = await (manager ?? this.db.manager)
       .getRepository(JournalEntryLine)
       .createQueryBuilder('line')
       .innerJoin('line.journalEntry', 'entry')
@@ -477,7 +478,7 @@ export class JournalQueryService {
     startDate: IsoDate,
     endDate: IsoDate,
   ): Promise<number> {
-    return this.dataSource.manager.getRepository(JournalEntry).count({
+    return this.db.manager.getRepository(JournalEntry).count({
       where: [
         {
           organizationId,
@@ -498,7 +499,7 @@ export class JournalQueryService {
     organizationId: string,
     beforeDate: IsoDate,
   ): Promise<number> {
-    return this.dataSource.manager.getRepository(JournalEntry).count({
+    return this.db.manager.getRepository(JournalEntry).count({
       where: {
         organizationId,
         reversesNextPeriod: true,
@@ -526,7 +527,7 @@ export class JournalQueryService {
     const { lineIds, organizationId, glAccountId, manager } = params;
     if (lineIds.length === 0) return [];
 
-    const repo = (manager ?? this.dataSource.manager).getRepository(JournalEntryLine);
+    const repo = (manager ?? this.db.manager).getRepository(JournalEntryLine);
     const rows = await repo
       .createQueryBuilder('line')
       .innerJoin(JournalEntry, 'entry', 'entry.id = line.journal_entry_id')
@@ -576,7 +577,7 @@ export class JournalQueryService {
     manager?: EntityManager,
   ): Promise<ValuationRow[]> {
     if (lineIds.length === 0) return [];
-    const repo = (manager ?? this.dataSource.manager).getRepository(JournalEntryLineValuation);
+    const repo = (manager ?? this.db.manager).getRepository(JournalEntryLineValuation);
     const rows = await repo
       // tenant-scope-guard-allow: valoraciones de líneas ya acotadas por empresa, por sus ids.
       // `journal_entry_line_valuations` hereda la política de su línea.
@@ -653,7 +654,7 @@ export class JournalQueryService {
   }): Promise<OutstandingLedgerLineRow[]> {
     const { organizationId, glAccountId, ledgerId, from, to, manager } = params;
 
-    const qb = (manager ?? this.dataSource.manager)
+    const qb = (manager ?? this.db.manager)
       .createQueryBuilder(JournalEntryLine, 'line')
       .innerJoin(JournalEntry, 'entry', 'entry.id = line.journal_entry_id')
       .innerJoin(

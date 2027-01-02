@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, LessThanOrEqual } from 'typeorm';
+import { EntityManager, In, IsNull, LessThanOrEqual } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import {
   BadRequestError,
@@ -27,6 +26,7 @@ import { WorkflowTransition, WorkflowTransitionKind } from './entities/workflow-
 import { WorkflowActionRegistry } from './workflow-action.registry';
 import { WorkflowNotifier } from './workflow-notifier.service';
 import { effectiveOutcomes } from './validation/workflow-graph.validator';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** The guard against a mis-authored loop: no instance advances more than this many steps in one run. */
 const MAX_STEPS_PER_RUN = 1000;
@@ -112,7 +112,7 @@ export class WorkflowEngineService {
   private readonly logger = new Logger(WorkflowEngineService.name);
 
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly actions: WorkflowActionRegistry,
     private readonly notifier: WorkflowNotifier,
   ) {}
@@ -367,7 +367,7 @@ export class WorkflowEngineService {
 
   /** Resume every running instance whose earliest parked timer is due. Returns how many advanced. */
   async resumeDueTimers(organizationId: string, now: Date = new Date()): Promise<number> {
-    const due = await this.dataSource.getRepository(WorkflowInstance).find({
+    const due = await this.db.getRepository(WorkflowInstance).find({
       select: { id: true },
       where: { organizationId, status: WorkflowInstanceStatus.RUNNING, nextWakeAt: LessThanOrEqual(now) },
       order: { nextWakeAt: 'ASC' },
@@ -420,7 +420,7 @@ export class WorkflowEngineService {
 
   /** Remind the assignee (and whoever the node names) once a task passes its due date. */
   async escalateOverdue(organizationId: string, now: Date = new Date()): Promise<number> {
-    const overdue = await this.dataSource.getRepository(WorkflowTask).find({
+    const overdue = await this.db.getRepository(WorkflowTask).find({
       where: { organizationId, status: WorkflowTaskStatus.OPEN, dueAt: LessThanOrEqual(now), escalatedAt: IsNull() },
       take: SWEEP_BATCH,
     });
@@ -644,7 +644,7 @@ export class WorkflowEngineService {
   /** One transaction, with the effects it queued run only after it commits. */
   private async transaction<T>(work: (scope: RunScope) => Promise<T>, actorUserId: string | null): Promise<T> {
     const effects: Effect[] = [];
-    const result = await this.dataSource.transaction((tx) => work({ tx, effects, actorUserId, endsReached: [] }));
+    const result = await this.db.transaction((tx) => work({ tx, effects, actorUserId, endsReached: [] }));
     for (const effect of effects) {
       await Promise.resolve()
         .then(effect)
@@ -721,7 +721,7 @@ export class WorkflowEngineService {
    * Tasks that are open for these instances, for callers that render them. An owner that has just
    * advanced a run inside its transaction passes it, to see the step that opened.
    */
-  async openTasksFor(instanceIds: string[], organizationId: string, tx: EntityManager = this.dataSource.manager): Promise<WorkflowTask[]> {
+  async openTasksFor(instanceIds: string[], organizationId: string, tx: EntityManager = this.db.manager): Promise<WorkflowTask[]> {
     if (instanceIds.length === 0) return [];
     return tx.getRepository(WorkflowTask).find({
       where: { organizationId, instanceId: In(instanceIds), status: WorkflowTaskStatus.OPEN },
@@ -730,7 +730,7 @@ export class WorkflowEngineService {
 
   /** The decisions taken in one run, oldest first. */
   async decisionsOf(instanceId: string, organizationId: string): Promise<WorkflowTask[]> {
-    return this.dataSource.getRepository(WorkflowTask).find({
+    return this.db.getRepository(WorkflowTask).find({
       where: { organizationId, instanceId, status: WorkflowTaskStatus.COMPLETED },
       order: { completedAt: 'ASC' },
     });

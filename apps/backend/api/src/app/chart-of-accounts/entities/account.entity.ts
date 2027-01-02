@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -27,6 +28,8 @@ import { AccountHierarchyVersion } from './account-hierarchy-version.entity';
 
 export * from '../enums/account-enums';
 
+@Audited()
+
 @Entity({ name: 'accounts' })
 @Index(['organizationId'])
 @Index('IDX_accounts_parent', ['parentId'], { where: '"parent_id" IS NOT NULL' })
@@ -34,6 +37,8 @@ export * from '../enums/account-enums';
 // Only money held or owed is restated (IAS 21.23): see `fx-treatment.contract.ts`.
 @Check('CHK_accounts_revalued_balance_sheet', `"fx_treatment" = 'HISTORICAL' OR "type" IN ('ASSET', 'LIABILITY')`)
 @Check('CHK_accounts_currency_code', `"currency" IS NULL OR "currency" ~ '^[A-Z]{3}$'`)
+// An account's last day is not before its first (`AccountsStateTheirFirstDay1790203740000`).
+@Check('CHK_accounts_validity', `"effective_to" IS NULL OR "effective_to" >= "effective_from"`)
 // A summary account takes no lines: it has no currency of its own and nothing to revalue.
 @Check('CHK_accounts_summary_has_no_currency', `"isPostable" OR ("fx_treatment" = 'HISTORICAL' AND "currency" IS NULL)`)
 // Only a postable non-monetary account is restated for inflation, and never the account of the gain
@@ -230,11 +235,18 @@ export class Account {
   inflationAdjustmentAccountId: string | null;
 
 
-  @Column({ name: 'effective_from', type: 'date', default: () => 'CURRENT_DATE' })
-  effectiveFrom: Date;
+  /**
+   * `YYYY-MM-DD`: the first day an entry may be posted to the account. Stated by whoever writes it,
+   * with no default (`AccountsStateTheirFirstDay1790203740000`): it was `CURRENT_DATE`, the day of
+   * whatever `TimeZone` the database session had. `ChartOfAccountsService.create` resolves it when
+   * the form leaves it out.
+   */
+  @Column({ name: 'effective_from', type: 'date' })
+  effectiveFrom: string;
 
+  /** `YYYY-MM-DD`: the last day an entry may be posted to it, or null while it is in use. */
   @Column({ name: 'effective_to', type: 'date', nullable: true })
-  effectiveTo?: Date;
+  effectiveTo?: string | null;
 
 
   @Column({ name: 'is_blocked_for_posting', default: false })

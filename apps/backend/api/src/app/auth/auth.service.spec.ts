@@ -1,9 +1,10 @@
 import { AccountUnlockService } from './services/account-unlock.service';
+import { CredentialStore } from '../users/persistence/credential-store';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { ActiveCompanyResolver } from '../shared/tenancy/active-company';
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity/user.entity';
 import { Organization } from '../organizations/entities/organization.entity';
 import { RefreshToken } from './entities/refresh-token.entity';
@@ -17,7 +18,6 @@ import { UserCacheService } from './modules/user-cache.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CryptoUtil } from '../shared/utils/crypto.util';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { RegistrationService } from './services/registration.service';
 import { EnterpriseSsoService } from './services/enterprise-sso.service';
 import { OidcProviderService } from './services/oidc-provider.service';
 import { GeoService } from '../geo/geo.service';
@@ -64,10 +64,6 @@ describe('AuthService', () => {
       invalidate: jest.fn(),
   };
 
-  const mockRegistrationService = {
-      register: jest.fn(),
-  }
-
   const mockGeoService = {
       getLocation: jest.fn(),
   }
@@ -75,7 +71,6 @@ describe('AuthService', () => {
   const mockUsersService = {
       findUserForAuth: jest.fn(),
       findUserByIdForAuth: jest.fn(),
-      findOneByEmail: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
   }
@@ -98,23 +93,22 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
-        { provide: getRepositoryToken(User), useValue: mockRepository },
-        { provide: getRepositoryToken(Organization), useValue: mockRepository },
-        { provide: getRepositoryToken(RefreshToken), useValue: mockRepository },
-        { provide: getRepositoryToken(VerificationCode), useValue: mockRepository },
+        { provide: tenantRepositoryToken(User), useValue: mockRepository },
+        { provide: tenantRepositoryToken(Organization), useValue: mockRepository },
+        { provide: tenantRepositoryToken(RefreshToken), useValue: mockRepository },
+        { provide: tenantRepositoryToken(VerificationCode), useValue: mockRepository },
         { provide: 'SmsProvider', useValue: { send: jest.fn() } },
         // AuthService caches the pending-2FA session in CACHE_MANAGER.
         { provide: CACHE_MANAGER, useValue: { get: jest.fn(), set: jest.fn(), del: jest.fn() } },
         { provide: JwtService, useValue: { sign: jest.fn(), verify: jest.fn() } },
         { provide: ConfigService, useValue: { get: jest.fn(), getOrThrow: jest.fn() } },
-        { provide: DataSource, useValue: mockDataSource },
+        { provide: TenantUnitOfWork, useValue: mockDataSource },
         { provide: MailService, useValue: { sendDuplicateRegistrationEmail: jest.fn() } },
         { provide: AuditTrailService, useValue: { record: jest.fn() } },
         { provide: UserCacheService, useValue: mockUserCacheService },
         { provide: EventEmitter2, useValue: { emitAsync: jest.fn() } },
         { provide: CryptoUtil, useValue: { decrypt: jest.fn(), encrypt: jest.fn() } },
         { provide: OrganizationsService, useValue: { create: jest.fn() } },
-        { provide: RegistrationService, useValue: mockRegistrationService },
         { provide: GeoService, useValue: mockGeoService },
         {
           provide: PasswordRecoveryService,
@@ -157,6 +151,7 @@ describe('AuthService', () => {
         { provide: MfaOrchestratorService, useValue: mockMfaOrchestratorService },
         { provide: PasswordService, useValue: { verify: jest.fn(), verifyDummy: jest.fn() } },
         { provide: AccountUnlockService, useValue: { notifyLocked: jest.fn() } },
+        { provide: CredentialStore, useValue: { upgradePasswordHash: jest.fn().mockResolvedValue(true) } },
         // The session describes the company of the asking window; these suites ask with none.
         { provide: ActiveCompanyResolver, useValue: { principalFor: jest.fn(async (user: unknown) => user) } },
         // Step-up now re-authenticates with the strongest factor the account has, so the

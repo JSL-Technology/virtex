@@ -3,11 +3,9 @@ import {
   CreateDateColumn,
   Entity,
   Index,
-  JoinColumn,
-  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Organization } from '../../organizations/entities/organization.entity';
+import { TenantOwned, TenantRef } from '../tenancy/tenant-owned';
 
 /**
  * One attempt at a business transition, remembered so a retry cannot repeat it.
@@ -30,12 +28,8 @@ export class IdempotencyRecord {
   @Column({ name: 'organization_id', type: 'uuid' })
   organizationId!: string;
 
-  @ManyToOne(() => Organization, { onDelete: 'CASCADE' })
-  @JoinColumn({
-    name: 'organization_id',
-    foreignKeyConstraintName: 'FK_idempotency_organization',
-  })
-  organization!: Organization;
+  @TenantOwned('FK_idempotency_organization')
+  organization?: TenantRef;
 
   /** The client's `Idempotency-Key` header. Opaque to the server. */
   @Column({ type: 'varchar', length: 255 })

@@ -1,10 +1,11 @@
 import type { EntityManager } from 'typeorm';
+import { fullNameOf, namesOfCompanyPeople } from '../shared/tenancy/company-people';
 
+/**
+ * Who created or revoked a key or an endpoint, by name: the people of the company the manager acts
+ * for, the ones who have left it included (`organization_people_names`).
+ */
 export async function namesOf(manager: EntityManager, ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length) return new Map();
-  const rows: Array<{ id: string; name: string }> = await manager.query(
-    `SELECT "id", btrim(concat_ws(' ', "firstName", "lastName")) AS name FROM "users" WHERE "id" = ANY($1::uuid[])`,
-    [[...new Set(ids)]],
-  );
-  return new Map(rows.map((row) => [row.id, row.name]));
+  const names = await namesOfCompanyPeople(manager, ids);
+  return new Map([...names].map(([id, name]) => [id, fullNameOf(name) ?? '']));
 }

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { EntityManager, IsNull } from 'typeorm';
 import { CustomerPortalAccount } from './entities/customer-portal-account.entity';
 import { assertTenantMember, assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.exception';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Which customer a portal user is (CS-01). The portal reads only what belongs to that customer,
@@ -10,10 +11,10 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../i18n/localized.
  */
 @Injectable()
 export class CustomerPortalAccountsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** The customer the user is bound to; refuses when there is none. */
-  async requireCustomer(organizationId: string, userId: string, manager: EntityManager = this.dataSource.manager): Promise<string> {
+  async requireCustomer(organizationId: string, userId: string, manager: EntityManager = this.db.manager): Promise<string> {
     const account = await manager.findOne(CustomerPortalAccount, {
       where: { organizationId, userId, revokedAt: IsNull() },
       select: ['id', 'customerId'],
@@ -23,7 +24,7 @@ export class CustomerPortalAccountsService {
   }
 
   list(organizationId: string, customerId?: string): Promise<CustomerPortalAccount[]> {
-    return this.dataSource.manager.find(CustomerPortalAccount, {
+    return this.db.manager.find(CustomerPortalAccount, {
       where: { organizationId, revokedAt: IsNull(), ...(customerId ? { customerId } : {}) },
       order: { grantedAt: 'DESC' },
     });
@@ -39,7 +40,7 @@ export class CustomerPortalAccountsService {
     input: { userId: string; customerId: string },
     actorUserId: string,
   ): Promise<CustomerPortalAccount> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await assertTenantMember(manager, input.userId, organizationId, { field: 'userId' });
       await assertTenantOwns(manager, 'customers', [input.customerId], organizationId, {
         errorKey: 'customer_service.portal_customer_not_found',
@@ -69,12 +70,12 @@ export class CustomerPortalAccountsService {
   }
 
   async revoke(organizationId: string, accountId: string, actorUserId: string): Promise<CustomerPortalAccount> {
-    const account = await this.dataSource.manager.findOne(CustomerPortalAccount, {
+    const account = await this.db.manager.findOne(CustomerPortalAccount, {
       where: { id: accountId, organizationId, revokedAt: IsNull() },
     });
     if (!account) throw new NotFoundError('customer_service.portal_account_not_found');
     account.revokedAt = new Date();
     account.revokedByUserId = actorUserId;
-    return this.dataSource.manager.save(account);
+    return this.db.manager.save(account);
   }
 }

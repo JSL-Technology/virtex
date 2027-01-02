@@ -1,6 +1,7 @@
 import { Expose, Transform } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrganizationResponseDto } from '../../auth/dto/user-response.dto';
+import { TaxpayerKind, type TaxpayerKindValue } from '../../markets';
 
 /**
  * The company profile, as Settings › Company profile edits it (QA A-02).
@@ -17,7 +18,13 @@ import { OrganizationResponseDto } from '../../auth/dto/user-response.dto';
  */
 export class OrganizationProfileResponseDto extends OrganizationResponseDto {
   @ApiPropertyOptional() @Expose() address: string | null;
+  /** The parts of the street line its market states apart (`storedAddress`). */
+  @ApiPropertyOptional() @Expose() addressNumber: string | null;
+  @ApiPropertyOptional() @Expose() addressComplement: string | null;
+  @ApiPropertyOptional() @Expose() addressDistrict: string | null;
   @ApiPropertyOptional() @Expose() city: string | null;
+  /** The authority's code of the locality, where the market codes them (Brazil's IBGE `cMun`). */
+  @ApiPropertyOptional() @Expose() localityCode: string | null;
   /** First-level division: a coded value (`TX`, `CMX`, `32`) where the country publishes one. */
   @ApiPropertyOptional() @Expose() state: string | null;
   @ApiPropertyOptional() @Expose() postalCode: string | null;
@@ -25,26 +32,16 @@ export class OrganizationProfileResponseDto extends OrganizationResponseDto {
   @ApiPropertyOptional() @Expose() companySize: string | null;
   @ApiPropertyOptional() @Expose() phone: string | null;
   @ApiPropertyOptional() @Expose() website: string | null;
-  @ApiPropertyOptional() @Expose() taxpayerKind: string | null;
+  @ApiPropertyOptional({ enum: TaxpayerKind, nullable: true }) @Expose() taxpayerKind: TaxpayerKindValue | null;
   /** The company's answers to what its authority requires (`MarketIdentity.fiscalFields`). */
   @ApiPropertyOptional() @Expose() @Transform(({ obj }) => obj.fiscalProfile ?? {}) fiscalProfile: Record<string, string>;
 
-  /** The stored ISO country, for the form's `country` control (the header calls it `countryCode`). */
-  @ApiPropertyOptional()
-  @Expose()
-  @Transform(({ obj }) => (typeof obj.country === 'string' && obj.country.trim() ? obj.country.trim().toUpperCase() : null))
-  country: string | null;
-
   /**
-   * Whether the country can still be changed.
-   *
-   * Once the tenant is provisioned its chart of accounts, taxes and document sequences belong to
-   * one jurisdiction, and `OrganizationsService.update` refuses a change. Sending the answer lets
-   * the form lock the field and say why, instead of letting the tenant pick another country and
-   * failing on save.
+   * The market the company is registered in, ISO 3166-1 alpha-2 (the header calls it
+   * `countryCode`). Fixed since the company was created: its books were provisioned for it, and the
+   * profile edit does not take it.
    */
-  @ApiPropertyOptional()
+  @ApiProperty()
   @Expose()
-  @Transform(({ obj }) => Boolean(obj.fiscalRegionId && typeof obj.country === 'string' && obj.country.trim()))
-  countryLocked: boolean;
+  country: string;
 }

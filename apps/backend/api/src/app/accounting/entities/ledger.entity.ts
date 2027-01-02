@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import { Organization } from '../../organizations/entities/organization.entity';
 import {
   Entity,
@@ -12,6 +13,8 @@ import {
 } from 'typeorm';
 import { NameTranslationsCheck, NameTranslationsColumn } from '../../common/database/name-translations.column';
 import type { LocalizedName } from '@virtex/shared/types';
+
+@Audited()
 
 @Entity({ name: 'ledgers' })
 @NameTranslationsCheck('ledgers')

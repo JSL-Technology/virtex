@@ -1,7 +1,9 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 
 /** One consolidation, as computed and stored (FINB-34). Append-only. */
+@NotAudited('a computed report run: changes nothing in the books')
 @Entity({ name: 'consolidation_runs' })
 @Index('IDX_consolidation_runs_org_date', ['organizationId', 'asOfDate', 'createdAt'])
 @Check('CHK_consolidation_runs_period', `"start_date" <= "as_of_date"`)

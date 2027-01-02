@@ -1,18 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  DataSource,
-  EntityManager,
-  FindOptionsOrder,
-  FindOptionsWhere,
-  ILike,
-  In,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  QueryRunner,
-  Repository,
-} from 'typeorm';
+import { Between, EntityManager, FindOptionsOrder, FindOptionsWhere, ILike, In, LessThanOrEqual, MoreThanOrEqual, QueryRunner, Repository } from 'typeorm';
 import {
   JournalEntry,
   JournalEntryStatus,
@@ -43,7 +30,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Readable } from 'stream';
 import { DimensionRule } from '../dimensions/entities/dimension-rule.entity';
 import { normaliseDimensionTags } from '../dimensions/dimension-tags';
-import { companySettingsOf } from '../organizations/contracts/company.contract';
+import { findOrganizationBaseCurrency, organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { updateInPlace } from '../shared/database/update-in-place';
 import { defaultLedgerOf, journalsOf, mappingRulesOf } from './books-of-company';
 import { JournalEntryLineValuation } from './entities/journal-entry-line-valuation.entity';
@@ -60,8 +49,7 @@ import {
   toCents,
 } from '../common/money';
 import { JournalEntryNumberingService } from './journal-entry-numbering.service';
-import { AuditTrailService } from '../audit/audit.service';
-import { ActionType } from '../audit/entities/audit-log.entity';
+import { ChangeAuditPort, TransactionalChange } from '../contracts/audit/access-audit.contract';
 import { ExchangeRates, type ResolvedRate } from '../contracts/exchange-rates/exchange-rates.contract';
 import { LedgerNarrativeService } from './ledger-narrative.service';
 import { I18nService } from '../i18n/i18n.service';
@@ -71,6 +59,7 @@ import { JOURNAL_ENTRY_LIST_SORT, JournalEntryListSort } from './dto/journal-ent
 import { describeEntryOrigin } from './entry-origin';
 import { BudgetControlRegistry, budgetLimitsPosting } from '../contracts/budget-control/budget-control.contract';
 import { LedgerText, narrated, NarrativeRef } from '../contracts/ledger-posting/ledger-text';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 export { PostingContext } from './accounting-posting.port';
 
 const SYSTEM: PostingContext = { actorUserId: null, systemReason: 'system' };
@@ -80,18 +69,18 @@ export class JournalEntriesService {
   private readonly logger = new Logger(JournalEntriesService.name);
 
   constructor(
-    @InjectRepository(JournalEntry)
+    @InjectTenantRepository(JournalEntry)
     private readonly journalEntryRepository: Repository<JournalEntry>,
-    @InjectRepository(JournalEntryAttachment)
+    @InjectTenantRepository(JournalEntryAttachment)
     private readonly attachmentRepository: Repository<JournalEntryAttachment>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly storageService: StorageService,
     private readonly reclaimer: StorageReclaimer,
     private readonly workflowsService: WorkflowsService,
     private readonly eventEmitter: EventEmitter2,
     private readonly saasService: SaasService,
     private readonly numbering: JournalEntryNumberingService,
-    private readonly auditTrail: AuditTrailService,
+    private readonly changeAudit: ChangeAuditPort,
     private readonly rates: ExchangeRates,
     /**
      * Optional so the cycle stays broken and so a caller constructing this service directly — the
@@ -139,7 +128,7 @@ export class JournalEntriesService {
   ): Promise<JournalEntry> {
     // Announced once the entry has committed: its approvers are told about a request that exists.
     let raisedRequestId: string | null = null;
-    const created = await this.dataSource.transaction(async (manager) => {
+    const created = await this.db.transaction(async (manager) => {
       const replayed = await this.findByIdempotencyKey(manager, organizationId, context);
       if (replayed) return replayed;
 
@@ -176,13 +165,13 @@ export class JournalEntriesService {
         prepared.entry,
         organizationId,
         context,
-        ActionType.CREATE,
+        'CREATE',
         'submitted-for-approval',
       );
       this.logger.log(`Asiento ${prepared.entry.id} enviado para aprobación.`);
       return prepared.entry;
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return created;
   }
 
@@ -294,8 +283,7 @@ export class JournalEntriesService {
         throw new BadRequestError('journal_entries.specified_ledger_does_not_exist_organization');
       }
       const baseForLedger =
-        (await companySettingsOf(manager, organizationId))?.baseCurrency ??
-        defaultLedger.currency;
+        (await findOrganizationBaseCurrency(manager, organizationId)) ?? defaultLedger.currency;
       if (requested.currency && baseForLedger && requested.currency !== baseForLedger) {
         throw new BadRequestError('journal_entries.secondary_ledger_currency_differs', {
           ledger: requested.name,
@@ -469,9 +457,7 @@ export class JournalEntriesService {
     // or loss at will — and in every jurisdiction that publishes an obligatory rate (DGII, DOF,
     // TRM, BNA) that is also a filing defect. A caller-supplied rate is now only accepted inside a
     // tolerance band around the resolved one, and what it was resolved from is recorded.
-    const settings = await companySettingsOf(manager, organizationId);
-    if (!settings) throw new BadRequestError('shared.organization_settings_not_found');
-    const baseCurrency = settings.baseCurrency;
+    const baseCurrency = await organizationBaseCurrency(manager, organizationId);
     const isForeignCurrency = Boolean(currencyCode && currencyCode !== baseCurrency);
     let rate = 1;
     let resolvedRate: ResolvedRate | null = null;
@@ -613,7 +599,10 @@ export class JournalEntriesService {
     // document currency balanced exactly. That difference is real and has to be booked, not
     // ignored: absorbing it silently is how a multicurrency ledger drifts.
     if (convertedDebitCents !== convertedCreditCents) {
-      const roundingAccountId = settings.defaultForexGainLossAccountId;
+      // By the one posting rule (ARQ-02): the column a person set, else the chart's role.
+      const roundingAccountId = (await determineAccounts(manager, organizationId, [AccountRole.FOREX_GAIN_LOSS]))[
+        AccountRole.FOREX_GAIN_LOSS
+      ];
       if (!roundingAccountId) {
         throw new BadRequestError(
           'journal_entries.currency_conversion_left_rounding_difference_no',
@@ -759,7 +748,7 @@ export class JournalEntriesService {
       posted,
       organizationId,
       context,
-      ActionType.CREATE,
+      'CREATE',
       'posted',
     );
 
@@ -772,26 +761,26 @@ export class JournalEntriesService {
   /**
    * Audit rows for accounting events are written *in the transaction*, not fired and forgotten.
    *
-   * `AuditTrailService.record` deliberately does not await its own save so an HTTP request is not
-   * held up by logging. For a ledger that trade is wrong: if the audit row is lost the posting it
-   * describes still exists, and the book has an entry nobody is accountable for. Here the row and
-   * the entry commit together or not at all.
+   * A trail row written outside the posting's transaction can be lost while the posting commits —
+   * the book then has an entry nobody is accountable for — or survive a posting that rolled back.
+   * Through `ChangeAuditPort.recordChangesWithin` the row and the entry commit together or not at
+   * all, and a row that cannot be written fails the posting.
    */
   private async recordAudit(
     manager: EntityManager,
     entry: JournalEntry,
     organizationId: string,
     context: PostingContext,
-    action: ActionType,
+    action: TransactionalChange['action'],
     event: string,
   ): Promise<void> {
-    await this.auditTrail.recordWithManager(manager, {
+    await this.changeAudit.recordChangesWithin(manager, [{
       userId: context.actorUserId ?? null,
       organizationId,
       entity: 'journal_entries',
       entityId: entry.id,
-      actionType: action,
-      newValue: {
+      action,
+      after: {
         event,
         entryNumber: entry.entryNumber,
         status: entry.status,
@@ -800,7 +789,8 @@ export class JournalEntriesService {
         description: entry.description,
         systemReason: context.systemReason ?? null,
       },
-    });
+      before: null,
+    }]);
   }
 
   /**
@@ -1124,7 +1114,7 @@ export class JournalEntriesService {
     context: PostingContext,
   ): Promise<JournalEntry> {
     let raisedRequestId: string | null = null;
-    const submitted = await this.dataSource.transaction(async (manager) => {
+    const submitted = await this.db.transaction(async (manager) => {
       const entry = await manager.findOne(JournalEntry, {
         where: { id: journalEntryId, organizationId },
         relations: ['lines'],
@@ -1156,7 +1146,7 @@ export class JournalEntriesService {
       entry.status = JournalEntryStatus.PENDING_APPROVAL;
       return manager.save(entry);
     });
-    if (raisedRequestId) await this.workflowsService.announcePending(raisedRequestId);
+    if (raisedRequestId) await this.workflowsService.announcePending(organizationId, raisedRequestId);
     return submitted;
   }
 
@@ -1204,7 +1194,7 @@ export class JournalEntriesService {
     reverseDto: ReverseJournalEntryDto,
     context: PostingContext,
   ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // A person reverses entries a person wrote. An entry a document posted — an invoice, a till
       // sale, a receipt — is reversed by voiding that document, which reverses it and puts the
       // document's own state right; reversed here, the ledger would say «void» while the invoice
@@ -1354,7 +1344,7 @@ export class JournalEntriesService {
       original,
       organizationId,
       context,
-      ActionType.UPDATE,
+      'UPDATE',
       `reversed-by:${reversal.entryNumber}`,
     );
     return reversal;
@@ -1429,7 +1419,7 @@ export class JournalEntriesService {
     updateDto: UpdateJournalEntryDto,
     context: PostingContext,
   ): Promise<JournalEntry> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const original = await manager.findOne(JournalEntry, {
         where: { id, organizationId },
         relations: ['lines'],
@@ -1646,7 +1636,7 @@ export class JournalEntriesService {
     // the tax code keeps supporting records for ten years, and "the invoice was attached, then
     // removed" is indistinguishable from "there never was one". While the entry is still a draft,
     // pending or rejected, a wrong file is simply replaced.
-    const [entry] = await this.dataSource.query(
+    const [entry] = await this.db.query(
       `SELECT status FROM journal_entries WHERE id = $1 AND organization_id = $2`,
       [attachment.journalEntryId, organizationId],
     );

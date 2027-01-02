@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 import type { LocalizedName } from '@virtex/shared/types';
 import { FixedAsset, DepreciationMethod } from './entities/fixed-asset.entity';
 import { FixedAssetBook, FixedAssetBookKind } from './entities/fixed-asset-book.entity';
@@ -19,6 +19,7 @@ import { roundAmount, toCents } from '../common/money';
 import { endOfMonthIso, previousDay, startOfMonthIso, toIsoDate, type IsoDate } from '../common/dates';
 import { Page, Paging, toPage } from '../common/pagination';
 import { BadRequestError, ConflictError } from '../i18n/localized.exception';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** What one asset's tax book is due, before it is recorded. */
 export interface PlannedBookCharges {
@@ -145,7 +146,7 @@ const TAX_TERM_LABELS: Record<(typeof FIXED_TAX_TERMS)[number], string> = {
 @Injectable()
 export class TaxBookService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly i18n: I18nService,
   ) {}
 
@@ -498,7 +499,7 @@ export class TaxBookService {
           LEFT JOIN accounting ON accounting."fixed_asset_id" = a."id"
       )`;
     const params = [organizationId, start, end, category];
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const sums = `
       COALESCE(SUM(basis), 0) AS basis, COALESCE(SUM(opening_accumulated), 0) AS opening_accumulated,
       COALESCE(SUM(deduction), 0) AS deduction, COALESCE(SUM(retired), 0) AS retired, COALESCE(SUM(closing_accumulated), 0) AS closing_accumulated,

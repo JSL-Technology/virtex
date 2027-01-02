@@ -213,18 +213,13 @@ describe('RegisterPage', () => {
       expect(component.configuration.get('state')?.value).toBe('');
     });
 
-    it('takes the fiscal region id from the country, never from user input', () => {
-      expect(component.configuration.get('fiscalRegionId')?.value).toBe(
-        '11111111-1111-4111-8111-111111111111',
-      );
+    it('holds no region of its own: the country is the market\'s only statement', () => {
+      expect(component.configuration.get('fiscalRegionId')).toBeNull();
     });
 
-    it('advances past the fiscal step with a supported country even when no fiscalRegionId is present', () => {
-      // The country is the authoritative fiscal field: the server derives the region, chart of
-      // accounts and taxes from `countryCode` and ignores any `fiscalRegionId` the client sends.
-      // Gating on `fiscalRegionId` blocked fully-valid, supported countries whenever the catalogue
-      // did not carry the id — so a null region must NOT stop the wizard.
-      component.configuration.get('fiscalRegionId')?.setValue(null);
+    it('advances past the fiscal step with a supported country', () => {
+      // The server reads the region, chart of accounts and taxes from `countryCode`; a gate on a
+      // region id used to block fully-valid, supported countries whenever the catalogue lacked one.
       fillConfiguration();
       component.currentStep.set(4);
       component.nextStep();

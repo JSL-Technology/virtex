@@ -1,8 +1,8 @@
 
 
-import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check } from 'typeorm';
+import { Audited } from '../../audit/audited.decorator';
+import { Entity, PrimaryColumn, ManyToOne, JoinColumn, Column, Check, Index } from 'typeorm';
 import type { Organization } from './organization.entity';
-import { Account } from '../../chart-of-accounts/entities/account.entity';
 import { numericTransformer, numericTransformerNotNull } from '../../common/database/numeric.transformer';
 
 /**
@@ -11,6 +11,12 @@ import { numericTransformer, numericTransformerNotNull } from '../../common/data
  * balance sheet. Nothing enforced the range.
  */
 @Check('CHK_organization_subsidiaries_ownership', '"ownership" >= 0 AND "ownership" <= 100')
+/**
+ * A company has one parent at a time: two links in force would put it inside two groups' rows at
+ * once (`organization_in_current_tenant`). Migration `OrganizationSubsidiariesRowSecurity1790200100000`.
+ */
+@Index('UQ_organization_subsidiaries_one_active_parent', ['subsidiaryOrganizationId'], { unique: true, where: '"control_ended_on" IS NULL' })
+@Audited()
 @Entity({ name: 'organization_subsidiaries' })
 export class OrganizationSubsidiary {
   @PrimaryColumn({ name: 'parent_organization_id' })
@@ -87,10 +93,12 @@ export class OrganizationSubsidiary {
   @Column({ name: 'investment_account_id', type: 'uuid', nullable: true })
   investmentAccountId: string | null;
 
-  @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
+  // By entity name: the account is the chart of accounts' (Accounting), which Identity may not
+  // import (ARQ-01). Nothing joins it here; the relation is what keeps the foreign key declared.
+  @ManyToOne('Account', { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({
     name: 'investment_account_id',
     foreignKeyConstraintName: 'FK_organization_subsidiaries_investment_account',
   })
-  investmentAccount: Account | null;
+  investmentAccount: { readonly id: string } | null;
 }

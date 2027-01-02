@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { AUTHENTICATED_ONLY, ModuleManifest, WindowKind } from '../module-manifest';
 
 /**
@@ -47,7 +48,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
       //  de las cifras que el sistema calculó; se imprime o se guarda como PDF desde el navegador.
       path: 'manager-report',
       kind: WindowKind.OVERVIEW,
-      permission: 'ai_reports:view',
+      permission: PERMISSIONS.AI_REPORTS_VIEW,
       // On the plans that include the manager's report (IA-02).
       feature: 'ai_manager_reports',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -62,7 +63,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
       // Lo que la auditoría automática encontró inusual en ventas, compras, existencias y caja.
       path: 'anomalies',
       kind: WindowKind.LIST,
-      permission: 'ai_anomalies:view',
+      permission: PERMISSIONS.AI_ANOMALIES_VIEW,
       // On the plans that include anomaly detection (IA-02).
       feature: 'ai_anomalies',
       // Its screen works on the AI API (`ai/`), which only the products that run on intelligence reach.
@@ -76,7 +77,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
     {
       path: 'profitability-by-product',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_sales',
+      permission: PERMISSIONS.REPORTS_VIEW_SALES,
       titleKey: 'page_titles.profitability_product',
       icon: 'PackageSearch',
       entityKeyFn: () => 'analisis:profit-product',
@@ -86,7 +87,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
     {
       path: 'profitability-by-customer',
       kind: WindowKind.OVERVIEW,
-      permission: 'reports:view_sales',
+      permission: PERMISSIONS.REPORTS_VIEW_SALES,
       titleKey: 'page_titles.profitability_customer',
       icon: 'Users',
       entityKeyFn: () => 'analisis:profit-customer',
@@ -98,7 +99,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
       // entry opens it empty, with guidance on where to open it from.
       path: 'relationship-map',
       kind: WindowKind.CANVAS,
-      permission: 'relationship_map:view',
+      permission: PERMISSIONS.RELATIONSHIP_MAP_VIEW,
       titleKey: 'relationship_map.title',
       icon: 'Share2',
       entityKeyFn: () => 'analisis:relationship-map',
@@ -111,7 +112,7 @@ export const ANALISIS_MODULE: ModuleManifest = {
       //  title becomes the root document's once the map loads (see the page).
       path: 'relationship-map/:type/:id',
       kind: WindowKind.CANVAS,
-      permission: 'relationship_map:view',
+      permission: PERMISSIONS.RELATIONSHIP_MAP_VIEW,
       titleKey: 'relationship_map.title',
       icon: 'Share2',
       entityKeyFn: (p) => `analisis:relationship-map:${p['type']}:${p['id']}`,
@@ -135,7 +136,7 @@ export const DATASHEETS_MODULE: ModuleManifest = {
     {
       path: '',
       kind: WindowKind.LIST,
-      permission: 'datasheets:view',
+      permission: PERMISSIONS.DATASHEETS_VIEW,
       titleKey: 'page_titles.datasheets',
       icon: 'Table2',
       entityKeyFn: () => 'analisis:datasheets',
@@ -148,7 +149,7 @@ export const DATASHEETS_MODULE: ModuleManifest = {
       //  fija, cuerpo, panel lateral— estorbaría en las tres.
       path: ':id',
       kind: WindowKind.CANVAS,
-      permission: 'datasheets:view',
+      permission: PERMISSIONS.DATASHEETS_VIEW,
       icon: 'Table2',
       //  El nombre de la hoja lo pone el editor al abrirla; ver la nota en `ventas.manifest.ts`.
       titleKey: 'page_titles.datasheet',

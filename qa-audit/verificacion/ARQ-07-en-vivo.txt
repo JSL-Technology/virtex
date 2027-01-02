@@ -1,0 +1,16 @@
+GET /auth/session → 200
+  organization.features   : ["group_consolidation","enterprise_sso","ai_vision","ai_forecasting","ai_anomalies","ai_assistant","ai_cashflow","ai_reconciliation","ai_collections","ai_manager_reports","ai_agents"]
+  organization.products   : [{"code":"erp","inService":true}]
+  organization.modules    : 11 módulos — ["plataforma","identidad","configuracion","contabilidad"] …
+  organization.availability: {"available":true}
+  avatarUrl               : null (sin foto)
+  logoUrl                 : null
+  ¿alguna clave de storage enviada? no
+POST /auth/register-checkout (cuerpo vacío) → 400 errors.validation_failed
+POST /auth/add-company-checkout (cuerpo vacío) → 400 errors.validation_failed
+POST /auth/register-confirm (cuerpo vacío) → 400 errors.validation_failed
+POST /auth/invitation/details (token falso) → 404 auth.token_invalid_has_expired
+
+# Contra la API en ejecución (base erp, usuario dev@virtex.local) tras ARQ-07.
+# El arranque registró: [DevTenantSeeder] Dev user already present (el semillero ya vive en control-plane/onboarding).
+# La empresa de desarrollo no tiene logo subido: el enlace firmado lo cubren storage/stored-picture-links.interceptor.spec.ts y auth/dto/user-response-pictures.spec.ts.

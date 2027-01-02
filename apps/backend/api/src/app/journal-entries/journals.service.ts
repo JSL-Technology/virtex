@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Journal } from './entities/journal.entity';
 import { CreateJournalDto, UpdateJournalDto } from './dto/journal.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { assertNotInUse } from '../common/database/dependents';
 import { translationsAfterEdit } from '../organizations/contracts/books-language.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The journals the product's own services look up by code (see `TenantBookkeepingProvisioner`).
@@ -27,9 +27,9 @@ export interface JournalView extends Journal {
 @Injectable()
 export class JournalsService {
   constructor(
-    @InjectRepository(Journal)
+    @InjectTenantRepository(Journal)
     private readonly journalRepository: Repository<Journal>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async create(dto: CreateJournalDto, organizationId: string): Promise<Journal> {
@@ -39,7 +39,7 @@ export class JournalsService {
       ...dto,
       code,
       name: dto.name.trim(),
-      nameTranslations: await translationsAfterEdit(this.dataSource.manager, organizationId, {}, dto.nameTranslations),
+      nameTranslations: await translationsAfterEdit(this.db.manager, organizationId, {}, dto.nameTranslations),
       organizationId,
     });
     return this.journalRepository.save(journal);
@@ -87,7 +87,7 @@ export class JournalsService {
         ...(dto.type !== undefined ? { type: dto.type } : {}),
         // A system journal's name is the company's to word, in the books and in any other language.
         ...(dto.nameTranslations !== undefined
-          ? { nameTranslations: await translationsAfterEdit(this.dataSource.manager, organizationId, journal.nameTranslations, dto.nameTranslations) }
+          ? { nameTranslations: await translationsAfterEdit(this.db.manager, organizationId, journal.nameTranslations, dto.nameTranslations) }
           : {}),
       },
     );
@@ -98,7 +98,7 @@ export class JournalsService {
   async remove(id: string, organizationId: string): Promise<void> {
     const journal = await this.findOne(id, organizationId);
     if (journal.isSystem) throw new BadRequestError('journal_entries.system_journal_cannot_be_deleted', { code: journal.code });
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       await assertNotInUse(manager, 'journals', id, 'journal_entries.journal_in_use');
       await manager.delete(Journal, { id, organizationId });
     });
@@ -109,7 +109,7 @@ export class JournalsService {
   }
 
   private async entryCounts(organizationId: string, journalId?: string): Promise<Map<string, number>> {
-    const rows: Array<{ journal_id: string; count: number }> = await this.dataSource.query(
+    const rows: Array<{ journal_id: string; count: number }> = await this.db.query(
       `SELECT journal_id, COUNT(*)::int AS count
          FROM journal_entries
         WHERE organization_id = $1 ${journalId ? 'AND journal_id = $2' : ''}

@@ -1,3 +1,4 @@
+import { Audited, NotAudited } from '../../audit/audited.decorator';
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -27,6 +28,7 @@ export enum InventoryAdjustmentStatus {
  * balance when posting, so a count taken this morning is not wrong by this afternoon's sales) or a
  * stated change, and may carry a new unit cost, which revalues the product's whole stock.
  */
+@Audited()
 @Entity({ name: 'inventory_adjustments' })
 @Index('UQ_inventory_adjustments_org_number', ['organizationId', 'number'], { unique: true })
 @Index('IDX_inventory_adjustments_org_date', ['organizationId', 'date'])
@@ -38,7 +40,7 @@ export class InventoryAdjustment extends BaseEntity {
   @Column({ type: 'date' })
   date: string;
 
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'warehouse_id', foreignKeyConstraintName: 'FK_inventory_adjustments_warehouse' })
   warehouse?: Warehouse;
 
@@ -104,6 +106,7 @@ export class InventoryAdjustment extends BaseEntity {
   organization?: TenantRef;
 }
 
+@NotAudited('a line of an audited document: audited through the document, as one business event')
 @Entity({ name: 'inventory_adjustment_lines' })
 export class InventoryAdjustmentLine {
   @PrimaryGeneratedColumn('uuid')
@@ -117,7 +120,7 @@ export class InventoryAdjustmentLine {
   adjustmentId: string;
 
   // A product with a posted adjustment keeps it: it is deactivated, never deleted.
-  @ManyToOne(() => Product, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Product, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_inventory_adjustment_lines_product' })
   product?: Product;
 

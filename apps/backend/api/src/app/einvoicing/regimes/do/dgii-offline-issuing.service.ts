@@ -21,7 +21,7 @@ import { EntityManager } from 'typeorm';
 import { BadRequestError, ConflictError } from '../../../i18n/localized.exception';
 import { statutoryTaxRatesOn } from '../../../localization/contracts/statutory-tax-rates.contract';
 import { issuedDocumentFiscalAttributes, organizationIssuerParticulars } from '../../../organizations/contracts/fiscal-identity.contract';
-import { fiscalDate, organizationTimeZone } from '../../../shared/fiscal-clock';
+import { fiscalDate } from '../../../shared/fiscal-clock';
 import type { SealedFiscalDocument } from '../fiscal-regime.types';
 import type { OfflineIssuingDescription, OfflineIssuingPort, TillSignedDocument } from '../offline-issuing.port';
 import { declaredIncomeType } from './dgii-catalogues';
@@ -59,8 +59,7 @@ export class DgiiOfflineIssuingService implements OfflineIssuingPort {
 
   async describe({ organizationId, manager }: { organizationId: string; manager: EntityManager }): Promise<OfflineIssuingDescription> {
     const organization = await organizationIssuerParticulars(manager, organizationId);
-    if (!organization) throw new BadRequestError('einvoicing.do.organization_not_found');
-    const timeZone = organizationTimeZone(organization);
+    const timeZone = organization.timezone;
     const today = fiscalDate(timeZone);
     const endpoints = await this.config.endpointsFor(organizationId);
     const fiscalAttributes = await issuedDocumentFiscalAttributes(manager, organizationId, {});

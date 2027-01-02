@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { PayrollConcept } from '../entities/payroll-concept.entity';
 import { CreateConceptDto } from '../dto/create-concept.dto';
 import { UpdateConceptDto } from '../dto/update-concept.dto';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The tenant's catalogue of payroll concepts — the configurable earnings, deductions and employer
@@ -18,7 +18,7 @@ import { UpdateConceptDto } from '../dto/update-concept.dto';
 @Injectable()
 export class PayrollConceptService {
   constructor(
-    @InjectRepository(PayrollConcept)
+    @InjectTenantRepository(PayrollConcept)
     private readonly concepts: Repository<PayrollConcept>,
   ) {}
 

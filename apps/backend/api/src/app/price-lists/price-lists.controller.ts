@@ -13,8 +13,8 @@ import { ResolvePricesDto } from './dto/resolve-prices.dto';
 import { PriceResolver } from './price-resolver.service';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { DataSource } from 'typeorm';
 import { InModule } from '../shared/product-scope/product-scope';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @InModule('ventas')
 @Controller('price-lists')
@@ -22,7 +22,7 @@ export class PriceListsController {
   constructor(
     private readonly priceListsService: PriceListsService,
     private readonly pricing: PriceResolver,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -34,7 +34,7 @@ export class PriceListsController {
   @Post('resolve')
   @HasPermission(PERMISSIONS.PRODUCTS_VIEW)
   async resolve(@Body() dto: ResolvePricesDto, @CurrentUser() user: AuthenticatedUser) {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const organizationId = user.organizationId;
     return this.pricing.priceLines(
       organizationId,

@@ -16,7 +16,7 @@ describe('SocialAuthService — linking a federated identity', () => {
   const makeService = (existing: Record<string, unknown> | null) => {
     const usersService = {
       findUserForAuth: jest.fn().mockResolvedValue(existing),
-      update: jest.fn().mockResolvedValue(undefined),
+      linkFederatedIdentity: jest.fn().mockResolvedValue(undefined),
     };
     const tokenService = { generateAuthResponse: jest.fn().mockResolvedValue({ accessToken: 'a' }) };
     const service = new SocialAuthService(
@@ -61,7 +61,7 @@ describe('SocialAuthService — linking a federated identity', () => {
     await expect(
       service.validateOAuthLogin(signIn({ providerId: 'someone-else' }) as never),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(usersService.update).not.toHaveBeenCalled();
+    expect(usersService.linkFederatedIdentity).not.toHaveBeenCalled();
   });
 
   it('refuses a first link when the provider has not verified the address', async () => {
@@ -69,12 +69,18 @@ describe('SocialAuthService — linking a federated identity', () => {
     await expect(
       service.validateOAuthLogin(signIn({ emailVerified: false }) as never),
     ).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(usersService.update).not.toHaveBeenCalled();
+    expect(usersService.linkFederatedIdentity).not.toHaveBeenCalled();
+  });
+
+  it('links nothing to an account that is not active', async () => {
+    const { service, usersService } = makeService(account({ authProviderId: null, security: {}, status: UserStatus.BLOCKED }));
+    await expect(service.validateOAuthLogin(signIn() as never)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(usersService.linkFederatedIdentity).not.toHaveBeenCalled();
   });
 
   it('links a first federated identity whose address the provider verified', async () => {
     const { service, usersService } = makeService(account({ authProvider: 'microsoft', authProviderId: null, security: {} }));
     await service.validateOAuthLogin(signIn() as never);
-    expect(usersService.update).toHaveBeenCalledWith('u1', expect.objectContaining({ authProviderId: 'subject-ana' }));
+    expect(usersService.linkFederatedIdentity).toHaveBeenCalledWith('u1', 'subject-ana', null);
   });
 });

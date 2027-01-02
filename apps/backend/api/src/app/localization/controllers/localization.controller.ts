@@ -7,8 +7,9 @@ import { FiscalRegion } from '../entities/fiscal-region.entity';
 import { Public } from '../../security/decorators/public.decorator';
 import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
-import { TenantCountryResolver } from '../../shared/tenancy/tenant-country.resolver';
+import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { publicCountryPack } from '../fiscal/public-country-pack';
+import { addressModelOrRefuse, publicLocalities } from '../fiscal/public-address-model';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { InModule } from '../../shared/product-scope/product-scope';
@@ -67,6 +68,36 @@ export class LocalizationController {
   }
 
   /**
+   * How a country's addresses are written: the lines, their names, which are coded and which the
+   * company's own address must state (F-53a).
+   *
+   * `@Public()` because the signup form draws the company's address before an account exists, and
+   * because it is what the country's own documents print. By the country in the URL, not the
+   * tenant's: a customer in São Paulo is written as Brazil writes addresses, whatever the company's
+   * market. A country the product is not sold in answers with free lines, as the server stores them.
+   */
+  @Get('countries/:countryCode/address-model')
+  @Public()
+  @SkipThrottle()
+  getAddressModel(@Param('countryCode') countryCode: string) {
+    return addressModelOrRefuse(countryCode);
+  }
+
+  /**
+   * The localities of one division, where the country's authority codes them: Brazil's municípios
+   * of a UF, from the IBGE's catalogue, which the address names by code (F-53a).
+   *
+   * Public for the same reason as the model. A country that codes none, or a division that is not
+   * one of it, is refused rather than answered with an empty list.
+   */
+  @Get('countries/:countryCode/divisions/:division/localities')
+  @Public()
+  @SkipThrottle()
+  getLocalities(@Param('countryCode') countryCode: string, @Param('division') division: string) {
+    return publicLocalities(countryCode, division);
+  }
+
+  /**
    * The identity documents the CALLER'S OWN tenant may use, without naming a country.
    *
    * Authenticated — no `@Public()` — so the country comes from the session rather than the URL.
@@ -108,8 +139,8 @@ export class LocalizationController {
    * Every screen that used to assume the Dominican Republic — the invoice's withholding and NCF, the
    * customer's taxpayer classification, the payment methods note, the fiscal returns page — asks
    * this instead. Authenticated, with the country from the session: a client naming its own market
-   * is a client that can be wrong about it. A tenant with no country gets the neutral pack, which
-   * claims nothing, rather than an error that would leave those screens unable to render.
+   * is a client that can be wrong about it. Every company has its market
+   * (`CompanyCountryIsOneFact1790203700000`); there is no «no country» to answer for.
    */
   @Get('country-pack')
   @AuthenticatedOnly(
@@ -117,7 +148,7 @@ export class LocalizationController {
       'numbering, the tax model, who owns the payment methods. Nothing tenant-specific or secret.',
   )
   async getTenantCountryPack(@CurrentUser() user: AuthenticatedUser) {
-    return publicCountryPack(await this.tenantCountry.resolveOrNull(user.organizationId));
+    return publicCountryPack(await this.tenantCountry.resolve(user.organizationId));
   }
 
   /**

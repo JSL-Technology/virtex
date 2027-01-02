@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 import { CreateConsolidationMapDto } from './dto/create-consolidation-map.dto';
@@ -9,6 +8,7 @@ import { NotFoundError } from '../i18n/localized.exception';
 import { GroupScope, type GroupMemberRef } from '../shared/tenancy/group-scope';
 import type { AuthenticatedUser } from '../security/principal';
 import { PERMISSIONS } from '../shared/permissions';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * El mapeo de cuentas entre una matriz y una de sus subsidiarias.
@@ -44,11 +44,11 @@ export class ConsolidationMappingService {
   private readonly logger = new Logger(ConsolidationMappingService.name);
 
   constructor(
-    @InjectRepository(ConsolidationMap)
+    @InjectTenantRepository(ConsolidationMap)
     private readonly mapRepository: Repository<ConsolidationMap>,
-    @InjectRepository(OrganizationSubsidiary)
+    @InjectTenantRepository(OrganizationSubsidiary)
     private readonly subsidiaryRepository: Repository<OrganizationSubsidiary>,
-    @InjectRepository(Account)
+    @InjectTenantRepository(Account)
     private readonly accountRepository: Repository<Account>,
     /**
      * The subsidiary's accounts are checked and described in the subsidiary's own row-level

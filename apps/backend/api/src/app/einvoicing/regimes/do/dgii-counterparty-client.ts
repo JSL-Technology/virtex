@@ -7,7 +7,7 @@ import { DgiiConfigService } from './dgii-config.service';
 import { EcfSignerService } from './ecf-signer.service';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { DOMParser } from '@xmldom/xmldom';
-import { declaresDocumentType } from './xml-scan';
+import { declaresDocumentType } from '../xml-scan';
 
 /** The standard resources every electronic receptor exposes under its host (*Descripción Técnica Emisores Electrónicos*). */
 export const RECEPTOR_PATHS = {

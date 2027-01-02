@@ -344,10 +344,20 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "purchasing.orders.form.approve_confirm_message": {
+    "es": "Vas a aprobar la orden {{number}} por {{amount}}. Una vez aprobada, ya se puede enviar al proveedor.",
+    "en": "You are approving order {{number}} for {{amount}}. Once approved, it can be sent to the supplier.",
+    "pt": "Vai aprovar a ordem {{number}} de {{amount}}. Depois de aprovada, já pode ser enviada ao fornecedor."
+  },
+  "purchasing.orders.form.approve_confirm_title": {
+    "es": "¿Aprobar la orden de compra?",
+    "en": "Approve the purchase order?",
+    "pt": "Aprovar a ordem de compra?"
+  },
   "purchasing.orders.form.cancel_order": {
-    "es": "Cancelar orden",
-    "en": "Cancel order",
-    "pt": "Cancelar ordem"
+    "es": "Anular orden",
+    "en": "Void order",
+    "pt": "Anular ordem"
   },
   "purchasing.orders.form.cancel_reason": {
     "es": "Motivo de la cancelación",
@@ -424,6 +434,11 @@
     "es": "Orden {{number}} devuelta a borrador.",
     "pt": "Pedido {{number}} devolvido a rascunho."
   },
+  "purchasing.orders.form.done.reloaded_changed": {
+    "es": "La orden {{number}} cambió mientras la revisabas. Ya tienes la versión actual en pantalla.",
+    "en": "Order {{number}} changed while you were reviewing it. The current version is now on screen.",
+    "pt": "A ordem {{number}} mudou enquanto você a revisava. A versão atual já está na tela."
+  },
   "purchasing.orders.form.done.sent": {
     "en": "Order {{number}} marked as sent to the supplier.",
     "es": "Orden {{number}} marcada como enviada al proveedor.",
@@ -433,6 +448,11 @@
     "en": "Order {{number}} submitted for approval.",
     "es": "Orden {{number}} enviada a aprobación.",
     "pt": "Pedido {{number}} enviado para aprovação."
+  },
+  "purchasing.orders.form.done.withdrawn": {
+    "es": "Orden retirada a borrador: ya puedes editarla.",
+    "en": "Order withdrawn to draft: you can edit it now.",
+    "pt": "Ordem retirada para rascunho: já pode editá-la."
   },
   "purchasing.orders.form.expected_date": {
     "es": "Fecha esperada",
@@ -551,6 +571,21 @@
     "es": "Precio acordado",
     "en": "Agreed price",
     "pt": "Preço acordado"
+  },
+  "purchasing.orders.form.withdraw": {
+    "es": "Retirar a borrador",
+    "en": "Withdraw to draft",
+    "pt": "Retirar para rascunho"
+  },
+  "purchasing.orders.form.withdraw_confirm_message": {
+    "es": "La orden {{number}} volverá a borrador y su solicitud de aprobación se retirará. Tendrás que enviarla de nuevo después de editarla.",
+    "en": "Order {{number}} will go back to draft and its approval request will be withdrawn. You will need to submit it again after editing it.",
+    "pt": "A ordem {{number}} voltará a rascunho e a solicitação de aprovação será retirada. Será preciso enviá-la novamente depois de editá-la."
+  },
+  "purchasing.orders.form.withdraw_confirm_title": {
+    "es": "¿Retirar la orden de la aprobación?",
+    "en": "Withdraw the order from approval?",
+    "pt": "Retirar a ordem da aprovação?"
   },
   "purchasing.orders.new_order": {
     "es": "Nueva orden",
@@ -985,6 +1020,16 @@
     "en": "Approve",
     "pt": "Aprovar"
   },
+  "purchasing.requisitions.form.approve_confirm_message": {
+    "es": "Vas a aprobar la requisición {{number}} por {{amount}}. Una vez aprobada, compras ya puede convertirla en una orden.",
+    "en": "You are approving requisition {{number}} for {{amount}}. Once approved, purchasing can turn it into an order.",
+    "pt": "Vai aprovar a requisição {{number}} de {{amount}}. Depois de aprovada, compras já pode convertê-la numa ordem."
+  },
+  "purchasing.requisitions.form.approve_confirm_title": {
+    "es": "¿Aprobar la requisición?",
+    "en": "Approve the requisition?",
+    "pt": "Aprovar a requisição?"
+  },
   "purchasing.requisitions.form.confirm_reject": {
     "es": "Confirmar rechazo",
     "en": "Confirm rejection",
@@ -1054,6 +1099,11 @@
     "es": "Motivo del rechazo",
     "en": "Why it is being rejected",
     "pt": "Motivo da rejeição"
+  },
+  "purchasing.requisitions.form.reloaded_changed": {
+    "es": "La requisición {{number}} cambió mientras la revisabas. Ya tienes la versión actual en pantalla.",
+    "en": "Requisition {{number}} changed while you were reviewing it. The current version is now on screen.",
+    "pt": "A requisição {{number}} mudou enquanto você a revisava. A versão atual já está na tela."
   },
   "purchasing.requisitions.form.reopen": {
     "es": "Devolver a borrador",
@@ -1467,5 +1517,20 @@
     "es": "Válida hasta",
     "en": "Valid until",
     "pt": "Válida até"
+  },
+  "purchasing.orders.form.totals_pending": {
+    "es": "Completa las líneas para ver los totales con impuestos.",
+    "en": "Complete the lines to see the totals with tax.",
+    "pt": "Complete as linhas para ver os totais com impostos."
+  },
+  "purchasing.orders.form.totals_wait_for_fields": {
+    "es": "Corrige los campos marcados para ver los totales.",
+    "en": "Fix the highlighted fields to see the totals.",
+    "pt": "Corrija os campos destacados para ver os totais."
+  },
+  "purchasing.orders.form.totals_failed": {
+    "es": "No se pudieron calcular los totales. Se volverán a calcular cuando cambies la orden.",
+    "en": "The totals could not be calculated. They will be recalculated when you change the order.",
+    "pt": "Não foi possível calcular os totais. Serão recalculados quando você alterar a ordem."
   }
 }

@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { generateSecret, generateSync, generateURI, verifySync } from 'otplib';
 import { User } from '../../users/entities/user.entity/user.entity';
@@ -13,14 +12,15 @@ import { AuthConfig } from '../auth.config';
 import { UserIdentity } from '../interfaces/authenticated-user.interface';
 import { BadRequestError, UnauthorizedError } from '../../i18n/localized.exception';
 import { returnedRows } from '../../shared/database/returned-rows';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class TwoFactorAuthService {
   private readonly logger = new Logger(TwoFactorAuthService.name);
 
   constructor(
-    @InjectRepository(User) private readonly userRepository: Repository<User>,
-    @InjectRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
+    @InjectTenantRepository(User) private readonly userRepository: Repository<User>,
+    @InjectTenantRepository(UserSecurity) private readonly userSecurityRepository: Repository<UserSecurity>,
     private readonly cryptoUtil: CryptoUtil,
     private readonly userCacheService: UserCacheService,
     private readonly configService: ConfigService,
@@ -383,41 +383,21 @@ export class TwoFactorAuthService {
       return { codes, hashedCodes };
   }
 
-  private async ensureSecurityEntity(user: UserIdentity): Promise<UserSecurity> {
-      const security = user.security;
-
-      if (!security) {
-          // tenant-scope-guard-allow: relectura fresca de la propia cuenta antes de tocar su 2FA.
-          const freshUser = await this.userRepository.findOne({ where: { id: user.id }, relations: ['security'] });
-          if (!freshUser) throw new UnauthorizedError('auth.user_not_found');
-          if (freshUser.security) return freshUser.security;
-      } else {
-          return security;
-      }
-
-      // Abstraction: Delegate creation to a safe method
-      return this.safeCreateSecurity(user.id);
-  }
-
   /**
-   * Safely creates the security entity, handling race conditions via DB constraints.
+   * The person's credentials row, read as them: every caller here acts for `user` (their own
+   * request, or the second factor of a sign-in whose first one proved them).
+   *
+   * Every person has one: the database creates it with the person (`users_open_credential`,
+   * `UserSecurityRowSecurity1790201800000`). This used to create it lazily, inside a `try` whose
+   * `catch` was empty — a failed insert, for any reason, went on to a read that then failed with a
+   * message about the read. A missing row is now what it is: a broken invariant, reported as one.
    */
-  private async safeCreateSecurity(userId: string): Promise<UserSecurity> {
-      try {
-           // tenant-scope-guard-allow: `user_security` de la propia cuenta; no lleva empresa.
-           await this.userSecurityRepository.createQueryBuilder()
-              .insert()
-              .into(UserSecurity)
-              .values({ userId, isTwoFactorEnabled: false })
-              .orIgnore() // Handle race condition: if exists, do nothing
-              .execute();
-      } catch (e) {
-          // Fallback if orIgnore fails for some provider-specific reason, though unlikely with Postgres
-      }
-
-      const security = await this.userSecurityRepository.findOne({ where: { userId } });
+  private async ensureSecurityEntity(user: UserIdentity): Promise<UserSecurity> {
+      if (user.security) return user.security;
+      // tenant-scope-guard-allow: `user_security` de la propia cuenta, leída como ella; no lleva empresa.
+      const security = await this.userSecurityRepository.findOne({ where: { userId: user.id } });
       if (!security) {
-          throw new Error('Failed to ensure security entity');
+          throw new Error(`The credentials of ${user.id} were not found: every person has a row (users_open_credential).`);
       }
       return security;
   }

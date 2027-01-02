@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Between, DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import { Between, EntityManager, IsNull, Not } from 'typeorm';
+import { localizedNameIn, type LanguageCode } from '@virtex/shared/types';
 import type {
   ReturnAccountRecord,
   ReturnAuthorityStanding,
@@ -14,7 +15,7 @@ import type {
   ReturnWithholdingSuffered,
   WithholdingPartyType,
 } from '../../markets/contracts';
-import { creditNoteRefundsTax, marketFor } from '../../markets';
+import { creditNoteRefundsTax } from '../../markets';
 import { CancellationMode, Invoice, InvoiceStatus, InvoiceType, neverFiled, PaymentMethod } from '../../invoices/entities/invoice.entity';
 import { InvoiceLineItem, TaxTreatment } from '../../invoices/entities/invoice-line-item.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
@@ -27,9 +28,9 @@ import { LEDGER_STATUS_VALUES } from '../../contracts/accounting/ledger-statuses
 import { PurchaseFiscalRecordsRegistry } from '../../contracts/fiscal-records/purchase-fiscal-records.registry';
 import { PayrollFiscalRecordsRegistry } from '../../contracts/fiscal-records/payroll-fiscal-records.registry';
 import type { PurchaseFiscalDocument } from '../../contracts/fiscal-records/purchase-fiscal-records.contract';
-import { organizationTimeZone } from '../../shared/fiscal-clock';
 import { convert, roundAmount } from '../../common/money';
 import { BadRequestError } from '../../i18n/localized.exception';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** What one period's dataset is built for. */
 export interface ReturnDatasetScope {
@@ -50,8 +51,9 @@ export interface ReturnDatasetScope {
 export function returnFilerOf(organization: Organization): ReturnFiler {
   return {
     taxId: organization.taxId ?? '',
-    legalName: organization.legalName ?? '',
-    country: (organization.country ?? '').toUpperCase(),
+    legalName: organization.legalName,
+    country: organization.country,
+    taxpayerKind: organization.taxpayerKind,
     fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
   };
 }
@@ -67,7 +69,7 @@ export function returnFilerOf(organization: Organization): ReturnFiler {
 @Injectable()
 export class ReturnDatasetFactory {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /** The ledger's own figures, so a bookkeeping filing and the statements cannot disagree. */
     private readonly balances: AccountBalancesService,
     /** Purchasing's answer for the purchases returns, without importing its tables. */
@@ -112,11 +114,10 @@ export class ReturnDatasetFactory {
    * twice. Only one voided any other way is annulled.
    */
   private async sales(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const organizationId = scope.organization.id;
 
     const documents = await manager.find(Invoice, {
-      relations: ['customer'],
       where: {
         organizationId,
         issueDate: Between(period.from, period.to),
@@ -145,7 +146,7 @@ export class ReturnDatasetFactory {
       this.collectedWithholdings(manager, organizationId, period),
     ]);
 
-    const country = scope.organization.country ?? null;
+    const { country } = scope.organization;
     const records = declared.map((document): ReturnSalesRecord => {
       const withheld = withholdings.get(document.id);
       const original = document.originalInvoiceId ? modified.get(document.originalInvoiceId) : undefined;
@@ -159,9 +160,11 @@ export class ReturnDatasetFactory {
         fiscalNumber: document.fiscalNumber ?? '',
         documentType: document.fiscalDocumentType ?? null,
         issueDate,
-        counterpartyTaxId: document.customerTaxId ?? document.customer?.taxId ?? null,
-        counterpartyName: document.customerName ?? document.customer?.companyName ?? null,
-        // The kind of document the number is, frozen with it (QA-04): a passport is not filed as digits.
+        // Whom the document names, as it recorded them (L-8b): a customer edited since is not who
+        // the sale was made to. The number goes with the document it is, frozen with it (QA-04): a
+        // passport is not filed as digits.
+        counterpartyTaxId: document.customerTaxId ?? null,
+        counterpartyName: document.customerName,
         counterpartyDocumentType: document.customerTaxIdType ?? null,
         counterpartyDocumentCountry: document.customerTaxIdCountry ?? null,
         modifiedFiscalNumber: original?.fiscalNumber ?? null,
@@ -224,12 +227,14 @@ export class ReturnDatasetFactory {
    * point-of-sale module's entities.
    */
   private async tillSales(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const timeZone = organizationTimeZone(scope.organization);
+    const timeZone = scope.organization.timezone;
     const rows: Array<{
       fiscal_number: string;
       fiscal_document_type: string | null;
       sale_date: string;
       customer_tax_id: string | null;
+      customer_tax_id_type: string | null;
+      customer_tax_id_country: string | null;
       customer_name: string | null;
       items: TillItem[];
       tax: string;
@@ -241,14 +246,14 @@ export class ReturnDatasetFactory {
       void_reason: string | null;
       fiscal_attributes: Record<string, string> | null;
       submission_status: string | null;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       // pos_sales mixes naming conventions: "createdAt" and "paymentMethod" are camelCase columns.
       // Written as snake_case they made this query fail, so the Dominican returns answered 500 for
       // every tenant (audit 2026-11-07, FAC-CMP-01). `compliance-till-sales.spec.ts` runs it
       // against the real schema so a rename cannot slip past again.
       `SELECT fiscal_number, fiscal_document_type,
               to_char("createdAt" AT TIME ZONE $2, 'YYYY-MM-DD') AS sale_date, items, tax, total,
-              customer_tax_id, "customerName" AS customer_name,
+              customer_tax_id, customer_tax_id_type, customer_tax_id_country, "customerName" AS customer_name,
               change_due, payments, "paymentMethod" AS payment_method, status, void_reason, fiscal_attributes,
               (SELECT fs.status FROM fiscal_submissions fs
                 WHERE fs.pos_sale_id = pos_sales.id AND fs.organization_id = pos_sales.organization_id
@@ -284,12 +289,12 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.sale_date,
-        // A buyer who gave their tax identifier at the till is named, as on the document.
+        // A buyer who gave their tax identifier at the till is named, as on the document, by the
+        // document the till resolved it as (L-8b).
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
-        // A till records the number alone; its kind is read from its shape.
-        counterpartyDocumentType: null,
-        counterpartyDocumentCountry: null,
+        counterpartyDocumentType: row.customer_tax_id_type,
+        counterpartyDocumentCountry: row.customer_tax_id_country,
         modifiedFiscalNumber: null,
         netAmount: round(net),
         taxAmount: round(Number(row.tax)),
@@ -319,7 +324,7 @@ export class ReturnDatasetFactory {
    * positive, as a note's are; a late return's carries no ITBIS (Reglamento 293-11, art. 8).
    */
   private async tillReturns(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnSalesRecord[]> {
-    const timeZone = organizationTimeZone(scope.organization);
+    const timeZone = scope.organization.timezone;
     const rows: Array<{
       fiscal_number: string;
       fiscal_document_type: string | null;
@@ -331,17 +336,20 @@ export class ReturnDatasetFactory {
       reason: string;
       modified_fiscal_number: string | null;
       customer_tax_id: string | null;
+      customer_tax_id_type: string | null;
+      customer_tax_id_country: string | null;
       customer_name: string | null;
       items: TillItem[];
       late: boolean;
       fiscal_attributes: Record<string, string> | null;
       submission_status: string | null;
       modifies_rejected: boolean;
-    }> = await this.dataSource.query(
+    }> = await this.db.query(
       `SELECT r.fiscal_number, r.fiscal_document_type,
               to_char(r.created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS return_date,
               r.subtotal, r.tax, r.total, r.refund_method, r.reason, r.items, r.late, r.fiscal_attributes,
-              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s."customerName" AS customer_name,
+              s.fiscal_number AS modified_fiscal_number, s.customer_tax_id, s.customer_tax_id_type, s.customer_tax_id_country,
+              s."customerName" AS customer_name,
               (SELECT fs.status FROM fiscal_submissions fs
                 WHERE fs.pos_sale_return_id = r.id AND fs.organization_id = r.organization_id
                   AND fs.replaces_fiscal_number IS NULL) AS submission_status,
@@ -364,11 +372,11 @@ export class ReturnDatasetFactory {
         fiscalNumber: row.fiscal_number,
         documentType: row.fiscal_document_type,
         issueDate: row.return_date,
+        // The note names the sale's buyer, by the document the sale recorded (L-8b).
         counterpartyTaxId: row.customer_tax_id,
         counterpartyName: row.customer_tax_id ? row.customer_name : null,
-        // A till records the number alone; its kind is read from its shape.
-        counterpartyDocumentType: null,
-        counterpartyDocumentCountry: null,
+        counterpartyDocumentType: row.customer_tax_id_type,
+        counterpartyDocumentCountry: row.customer_tax_id_country,
         modifiedFiscalNumber: row.modified_fiscal_number,
         netAmount: round(Number(row.subtotal)),
         taxAmount: round(Number(row.tax)),
@@ -476,6 +484,8 @@ export class ReturnDatasetFactory {
   private async withholdingsSuffered(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnWithholdingSuffered[]> {
     const rows: Array<{
       payer_tax_id: string | null;
+      payer_tax_id_type: string | null;
+      payer_tax_id_country: string | null;
       payer_name: string | null;
       payer_type: string | null;
       fiscal_number: string | null;
@@ -486,9 +496,14 @@ export class ReturnDatasetFactory {
       method: string;
       reference: string | null;
       bank_name: string | null;
-    }> = await this.dataSource.manager.query(
-      `SELECT c."taxId" AS payer_tax_id,
-              c."companyName" AS payer_name,
+    }> = await this.db.manager.query(
+      // Who withheld, as the document paid names them: frozen when it was issued (L-8b), so a
+      // later edit of the customer does not change whom a past withholding is declared from. What
+      // kind of taxpayer they are is the customer's classification, not a fact of the document.
+      `SELECT i.customer_tax_id AS payer_tax_id,
+              i.customer_tax_id_type AS payer_tax_id_type,
+              i.customer_tax_id_country AS payer_tax_id_country,
+              i."customerName" AS payer_name,
               c.taxpayer_type AS payer_type,
               i.fiscal_number,
               to_char(i."issueDate", 'YYYY-MM-DD') AS issue_date,
@@ -513,6 +528,8 @@ export class ReturnDatasetFactory {
     );
     return rows.map((row) => ({
       payerTaxId: row.payer_tax_id,
+      payerTaxIdType: row.payer_tax_id_type,
+      payerTaxIdCountry: row.payer_tax_id_country,
       payerName: row.payer_name,
       payerType: (row.payer_type as WithholdingPartyType | null) ?? null,
       fiscalNumber: row.fiscal_number,
@@ -549,10 +566,13 @@ export class ReturnDatasetFactory {
   // ── What the books say ────────────────────────────────────────────────────
 
   private async accounts(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnAccountRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const organizationId = scope.organization.id;
     const ledgerId = await this.ledgerOf(scope);
-    const language = booksLanguageOf(scope.organization);
+    // The books' language, which the company stated when it was created, and never that of whoever
+    // asks for the filing (`LanguageAxis.Books`): a Dominican company's accounts go to the DGII in
+    // Spanish when the person exporting reads English. It used to fall back to the market's (L-9d).
+    const language = scope.organization.booksLanguage;
 
     const [accounts, rows, results] = await Promise.all([
       manager.find(Account, { where: { organizationId }, order: { code: 'ASC' } }),
@@ -584,9 +604,9 @@ export class ReturnDatasetFactory {
   }
 
   private async journals(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnJournalRecord[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const ledgerId = await this.ledgerOf(scope);
-    const language = booksLanguageOf(scope.organization);
+    const language = scope.organization.booksLanguage;
 
     const entries = await manager
       .createQueryBuilder(JournalEntry, 'entry')
@@ -643,7 +663,7 @@ export class ReturnDatasetFactory {
 
   private async ledgerOf(scope: ReturnDatasetScope): Promise<string> {
     if (scope.ledgerId) return scope.ledgerId;
-    const ledger = await this.dataSource.manager.findOneBy(Ledger, {
+    const ledger = await this.db.manager.findOneBy(Ledger, {
       organizationId: scope.organization.id,
       isDefault: true,
     });
@@ -706,6 +726,8 @@ function purchaseRecord(document: PurchaseFiscalDocument): ReturnPurchaseRecord 
     reference: document.reference,
     supplierName: document.supplierName,
     supplierTaxId: document.supplierTaxId,
+    supplierTaxIdType: document.supplierTaxIdType,
+    supplierTaxIdCountry: document.supplierTaxIdCountry,
     supplierCountry: document.supplierCountry,
     fiscalNumber: document.fiscalNumber,
     withoutValidDocument: document.withoutValidDocument,
@@ -765,30 +787,14 @@ function inBooks(value: number | string | null | undefined, rate: number): numbe
 }
 
 /**
- * The language the company keeps its books in: the one fixed for it at provisioning, else the one
- * its market declares — never the language of whoever asks for the filing. A filing reads the
- * books as they are kept (`LanguageAxis.Books`): a Dominican company's accounts go to the DGII in
- * Spanish when the person exporting reads English.
- *
- * Null for a company with neither: an account name then falls back the same way any other missing
- * translation does.
- */
-function booksLanguageOf(organization: Organization): string | null {
-  return organization.booksLanguage ?? marketFor(organization.country).profile?.booksLanguage ?? null;
-}
-
-/**
  * The account's name in the books' own language.
  *
- * `name` is a translated map in this product and a filing wants one string: the market's books
- * language first, then Spanish, then whatever translation exists, then the code itself.
+ * `name` is a translated map in this product and a filing wants one string: the company's books
+ * language first, then whatever translation exists (`localizedNameIn`), then the code itself. It
+ * used to try Spanish second, whatever the books' language (L-9d).
  */
-function accountName(account: Account, language: string | null): string {
-  const name = account.name as unknown;
-  if (typeof name === 'string') return name;
-  const translations = (name ?? {}) as Record<string, string>;
-  const preferred = (language ?? '').slice(0, 2).toLowerCase();
-  return translations[preferred] ?? translations['es'] ?? Object.values(translations)[0] ?? account.code;
+function accountName(account: Account, language: LanguageCode): string {
+  return localizedNameIn(account.name as unknown as Record<string, string>, language) || account.code;
 }
 
 /**

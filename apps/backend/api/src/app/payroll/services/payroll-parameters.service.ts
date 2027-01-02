@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { LessThanOrEqual, Repository } from 'typeorm';
 import { toIsoDate } from '../../common/dates';
 import { BadRequestError } from '../../i18n/localized.exception';
@@ -12,6 +11,7 @@ import {
   StatutoryReferenceKey,
 } from '../entities/statutory-reference.entity';
 import { ResolvedParameters } from '../../markets/contracts';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Resolves the statutory parameters in force for a country on a date.
@@ -25,11 +25,11 @@ import { ResolvedParameters } from '../../markets/contracts';
 @Injectable()
 export class PayrollParametersService {
   constructor(
-    @InjectRepository(StatutoryContribution)
+    @InjectTenantRepository(StatutoryContribution)
     private readonly contributions: Repository<StatutoryContribution>,
-    @InjectRepository(IncomeTaxBracket)
+    @InjectTenantRepository(IncomeTaxBracket)
     private readonly brackets: Repository<IncomeTaxBracket>,
-    @InjectRepository(StatutoryReference)
+    @InjectTenantRepository(StatutoryReference)
     private readonly references: Repository<StatutoryReference>,
   ) {}
 

@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { numericTransformerNotNull } from '../../common/database/numeric.transformer';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
@@ -12,6 +13,7 @@ import type { FixedAssetDepreciationRun } from './fixed-asset-depreciation-run.e
  * month cannot be charged twice whichever run reaches it — gives the depreciation board its past,
  * and the schedule projects its future from the last of them.
  */
+@NotAudited('written only by a depreciation run, whose record is the trail')
 @Entity({ name: 'fixed_asset_depreciations' })
 @Index('UQ_fixed_asset_depreciations_asset_period', ['fixedAssetId', 'periodEnd'], { unique: true })
 @Index('IDX_fixed_asset_depreciations_org_period', ['organizationId', 'periodEnd'])
@@ -31,7 +33,7 @@ export class FixedAssetDepreciation {
   @Column({ name: 'fixed_asset_id', type: 'uuid' })
   fixedAssetId: string;
 
-  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAsset', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'fixed_asset_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_asset' })
   fixedAsset?: FixedAsset;
 
@@ -70,11 +72,11 @@ export class FixedAssetDepreciation {
   @Column({ name: 'run_id', type: 'uuid', nullable: true })
   runId: string | null;
 
-  @ManyToOne('FixedAssetDepreciationRun', { onDelete: 'NO ACTION' })
+  @ManyToOne('FixedAssetDepreciationRun', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'run_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_run' })
   run?: FixedAssetDepreciationRun;
 
-  @ManyToOne('JournalEntry', { onDelete: 'NO ACTION' })
+  @ManyToOne('JournalEntry', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'journal_entry_id', foreignKeyConstraintName: 'FK_fixed_asset_depreciations_entry' })
   journalEntry?: { readonly id: string };
 

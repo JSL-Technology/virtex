@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Dimension } from './entities/dimension.entity';
 import { DimensionValue } from './entities/dimension-value.entity';
 import { DimensionRule } from './entities/dimension-rule.entity';
@@ -10,6 +9,7 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { mergeTranslations, type LanguageCode, type LocalizedName } from '@virtex/shared/types';
 import { organizationBooksLanguage } from '../organizations/contracts/books-language.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** A value as the screens read it: its parent by code, and whether lines carry it. */
 export interface DimensionValueView {
@@ -56,11 +56,11 @@ export interface DimensionRuleView {
 @Injectable()
 export class DimensionsService {
   constructor(
-    @InjectRepository(Dimension)
+    @InjectTenantRepository(Dimension)
     private readonly dimensionRepository: Repository<Dimension>,
-    @InjectRepository(DimensionRule)
+    @InjectTenantRepository(DimensionRule)
     private readonly dimensionRuleRepository: Repository<DimensionRule>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async findAll(organizationId: string): Promise<DimensionView[]> {
@@ -69,18 +69,18 @@ export class DimensionsService {
       relations: ['values'],
       order: { name: 'ASC' },
     });
-    const usage = await this.usage(this.dataSource.manager, organizationId);
+    const usage = await this.usage(this.db.manager, organizationId);
     return dimensions.map((dimension) => toView(dimension, usage));
   }
 
   async findOne(id: string, organizationId: string): Promise<DimensionView> {
-    const dimension = await this.load(this.dataSource.manager, id, organizationId);
-    return toView(dimension, await this.usage(this.dataSource.manager, organizationId, dimension.name));
+    const dimension = await this.load(this.db.manager, id, organizationId);
+    return toView(dimension, await this.usage(this.db.manager, organizationId, dimension.name));
   }
 
   async create(dto: CreateDimensionDto, organizationId: string): Promise<DimensionView> {
     assertValueTree(dto.values);
-    const id = await this.dataSource.transaction(async (manager) => {
+    const id = await this.db.transaction(async (manager) => {
       const taken = await manager.findOne(Dimension, { where: { organizationId, name: dto.name.trim() } });
       if (taken) throw new ConflictError('dimensions.dimension_name_taken', { name: dto.name.trim() });
       const books = await organizationBooksLanguage(manager, organizationId);
@@ -101,7 +101,7 @@ export class DimensionsService {
 
   async update(id: string, dto: UpdateDimensionDto, organizationId: string): Promise<DimensionView> {
     if (dto.values) assertValueTree(dto.values);
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const dimension = await this.load(manager, id, organizationId, true);
       const name = dto.name?.trim();
       if (name && name !== dimension.name) {
@@ -133,7 +133,7 @@ export class DimensionsService {
   }
 
   async remove(id: string, organizationId: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const dimension = await manager.findOne(Dimension, { where: { id, organizationId } });
       if (!dimension) throw new NotFoundError('dimensions.dimension_id_not_found', { id });
       await this.assertDimensionUnused(manager, organizationId, dimension.name);
@@ -165,7 +165,7 @@ export class DimensionsService {
   }
 
   async getRulesForAccount(accountId: string, organizationId: string): Promise<DimensionRule[]> {
-    const account = await this.dataSource.getRepository(Account).findOneBy({ id: accountId, organizationId });
+    const account = await this.db.getRepository(Account).findOneBy({ id: accountId, organizationId });
     if (!account) throw new NotFoundError('dimensions.account_account_id_not_found', { accountId });
     return this.dimensionRuleRepository.find({ where: { accountId }, relations: ['dimension'] });
   }
@@ -173,7 +173,7 @@ export class DimensionsService {
   async createRule(dto: CreateDimensionRuleDto, organizationId: string): Promise<DimensionRule> {
     const { accountId, dimensionId } = dto;
     const [account, dimension] = await Promise.all([
-      this.dataSource.getRepository(Account).findOneBy({ id: accountId, organizationId }),
+      this.db.getRepository(Account).findOneBy({ id: accountId, organizationId }),
       this.dimensionRepository.findOneBy({ id: dimensionId, organizationId }),
     ]);
     if (!account) throw new NotFoundError('dimensions.account_account_id_not_found_your', { accountId });

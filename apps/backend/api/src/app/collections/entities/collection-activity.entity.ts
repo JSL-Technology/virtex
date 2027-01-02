@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { TenantOwned, TenantRef } from '../../organizations/contracts/tenant-owned.contract';
 import { numericTransformer } from '../../common/database/numeric.transformer';
@@ -21,6 +22,7 @@ export type CallOutcome = (typeof CALL_OUTCOMES)[number];
  * One thing done to get an invoice (or a customer's balance) paid. A DRAFT is a reminder written
  * and not yet sent; nothing else is ever a draft.
  */
+@NotAudited('the collections activity log itself: append-only, each row names its author')
 @Entity({ name: 'collection_activities' })
 @Index('IDX_collection_activities_org_invoice', ['organizationId', 'invoiceId'])
 @Index('IDX_collection_activities_org_customer_occurred', ['organizationId', 'customerId', 'occurredAt'])

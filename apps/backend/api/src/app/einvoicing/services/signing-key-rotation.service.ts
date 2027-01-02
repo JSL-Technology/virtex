@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../shared/tenancy/tenant-job';
 import { CertificateVaultService } from './certificate-vault.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How many rows of one table are read per round; the next round starts after the last id. */
 const BATCH = 100;
@@ -53,7 +53,7 @@ export class SigningKeyRotationService {
 
   constructor(
     private readonly vault: CertificateVaultService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   @Cron('23 4 * * *')
@@ -62,9 +62,7 @@ export class SigningKeyRotationService {
     // No key at all: a deployment that seals nothing has nothing to rotate.
     if (!this.vault.hasKeyring()) return null;
     const totals = { resealed: 0, failed: 0 };
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => {
+    await this.db.forEachTenant(async (organizationId) => {
         const report = await this.rotate(organizationId);
         for (const outcome of [report.certificates, report.ranges]) {
           totals.resealed += outcome.resealed;
@@ -97,7 +95,7 @@ export class SigningKeyRotationService {
   async pending(organizationId: string): Promise<{ certificates: number; ranges: number }> {
     const activeKeyId = this.vault.activeKeyId();
     const count = async ({ table, columns }: SealedTable) => {
-      const [{ n }] = await this.dataSource.query(
+      const [{ n }] = await this.db.query(
         `SELECT count(*)::int AS n FROM "${table}"
           WHERE organization_id = $1 AND "${columns[0]}" IS NOT NULL AND encryption_key_id IS DISTINCT FROM $2`,
         [organizationId, activeKeyId],
@@ -111,7 +109,7 @@ export class SigningKeyRotationService {
     const outcome: RotationOutcome = { resealed: 0, failed: 0 };
     let after = '00000000-0000-0000-0000-000000000000';
     for (;;) {
-      const rows: Array<Record<string, string>> = await this.dataSource.query(
+      const rows: Array<Record<string, string>> = await this.db.query(
         `SELECT id, ${columns.map((column) => `"${column}"`).join(', ')} FROM "${table}"
           WHERE organization_id = $1 AND "${columns[0]}" IS NOT NULL
             AND encryption_key_id IS DISTINCT FROM $2 AND id > $3
@@ -136,7 +134,7 @@ export class SigningKeyRotationService {
         const keyId = CertificateVaultService.keyIdOf(sealed[0]);
         const assignments = columns.map((column, index) => `"${column}" = $${index + 3}`).join(', ');
         const unchanged = columns.map((column, index) => `"${column}" = $${columns.length + index + 4}`).join(' AND ');
-        const [, updated] = await this.dataSource.query(
+        const [, updated] = await this.db.query(
           `UPDATE "${table}" SET ${assignments}, encryption_key_id = $${columns.length + 3}
             WHERE id = $1 AND organization_id = $2 AND ${unchanged}`,
           [row.id, organizationId, ...sealed, keyId, ...columns.map((column) => row[column])],

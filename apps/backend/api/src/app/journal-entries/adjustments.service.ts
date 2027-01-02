@@ -1,6 +1,6 @@
 
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { JournalEntriesService } from './journal-entries.service';
 import { CreateReclassificationEntryDto } from './dto/reclassification-entry.dto';
 import { JournalEntry, JournalEntryType } from './entities/journal-entry.entity';
@@ -11,7 +11,8 @@ import { CreateJournalEntryDto } from './dto/create-journal-entry.dto';
 import { BadRequestError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
 import { CreateJournalEntryLineDto } from './dto/create-journal-entry.dto';
 import { Account, AccountType } from '../chart-of-accounts/entities/account.entity';
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { determineAccounts } from '../chart-of-accounts/services/account-determination.service';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 import { Journal } from './entities/journal.entity';
 import { Ledger } from '../accounting/entities/ledger.entity';
 import { closingSideFor } from '../chart-of-accounts/account-balances.service';
@@ -22,6 +23,7 @@ import { I18nService } from '../i18n/i18n.service';
 import { SYSTEM_JOURNALS } from '../contracts/ledger-posting/system-journals';
 import { described, LedgerText } from '../contracts/ledger-posting/ledger-text';
 import { composeKey } from '@virtex/shared/types';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class AdjustmentsService {
@@ -29,7 +31,7 @@ export class AdjustmentsService {
 
   constructor(
     private readonly journalEntriesService: JournalEntriesService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     /**
      * The narrative on every entry this service posts, in the tenant's books language.
      *
@@ -79,7 +81,7 @@ export class AdjustmentsService {
 
 
 
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     const [fromLabel, toLabel] = await Promise.all([
       this.accountLabel(manager, organizationId, dto.fromAccountId),
       this.accountLabel(manager, organizationId, dto.toAccountId),
@@ -116,7 +118,7 @@ export class AdjustmentsService {
   }
 
   async createPeriodEndAdjustment(dto: CreatePeriodEndAdjustmentDto, organizationId: string): Promise<{ adjustment: JournalEntry }> {
-    return this.dataSource.transaction(async manager => {
+    return this.db.transaction(async manager => {
         if (!manager.queryRunner) {
             throw new InternalServerError('journal_entries.transaction_query_runner_could_not_obtained');
         }
@@ -242,7 +244,7 @@ export class AdjustmentsService {
       return entry;
     };
 
-    return outerManager ? run(outerManager) : this.dataSource.transaction(run);
+    return outerManager ? run(outerManager) : this.db.transaction(run);
   }
 
   /**
@@ -283,8 +285,11 @@ export class AdjustmentsService {
     }
     if (resultCents === 0) return;
 
-    const settings = await manager.findOneBy(OrganizationSettings, { organizationId });
-    if (!settings?.defaultRetainedEarningsAccountId) {
+    // Retained earnings by the one posting rule (ARQ-02): the column a person set, else the chart's role.
+    const retainedEarningsId = (await determineAccounts(manager, organizationId, [AccountRole.RETAINED_EARNINGS]))[
+      AccountRole.RETAINED_EARNINGS
+    ];
+    if (!retainedEarningsId) {
       throw new BadRequestError(
         'accounting.retained_earnings_account_not_configured_organization',
       );
@@ -331,7 +336,7 @@ export class AdjustmentsService {
 
     const retained = closingSideFor(-roundAmount(resultCents / 100));
     lines.push({
-      accountId: settings.defaultRetainedEarningsAccountId,
+      accountId: retainedEarningsId,
       debit: retained.debit,
       credit: retained.credit,
       ...described(words.resultTransfer),

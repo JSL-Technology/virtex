@@ -1,3 +1,4 @@
+import { NotAudited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -69,6 +70,7 @@ export const TAKEN_BY_THE_AUTHORITY: readonly FiscalSubmissionStatus[] = [
   FiscalSubmissionStatus.ACCEPTED_WITH_OBSERVATIONS,
 ];
 
+@NotAudited("the fiscal document's event log: append-only")
 @Entity({ name: 'fiscal_document_events' })
 @Index('IDX_fiscal_document_events_org_kind', ['organizationId', 'kind'])
 // A tenant answers a given counterparty document once. Partial, because a void carries no document
@@ -129,7 +131,7 @@ export class FiscalDocumentEvent {
   })
   receivedDocumentId?: string | null;
 
-  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => ReceivedFiscalDocument, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'received_document_id', foreignKeyConstraintName: 'FK_fiscal_document_events_received_document' })
   receivedDocument?: ReceivedFiscalDocument | null;
 

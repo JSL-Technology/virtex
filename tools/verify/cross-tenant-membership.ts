@@ -21,6 +21,7 @@ import { UserIdentityService } from '../../apps/backend/api/src/app/auth/service
 import { CachedUser } from '../../apps/backend/api/src/app/auth/interfaces/cached-user.interface';
 import { UserStatus } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { bootApplication } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -28,7 +29,7 @@ const check = (label: string, ok: boolean, detail = '') => {
   if (!ok) failures.push(label);
 };
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   // The service as the application builds it, from its own container. Constructed here by hand it
   // fell behind its constructor the day `grant` began clearing the identity cache after commit
   // (PLAT-03): the two collaborators this passed still compiled, and `grant` failed on the third.
@@ -37,10 +38,15 @@ async function main() {
   const membership = app.get(MembershipService);
 
   const stamp = Date.now();
-  const email = `shared-${stamp}@example.com`;
+  // A probe's mailbox (`.test`, RFC 6761): the person goes with the two companies when the run ends.
+  const email = `shared-${stamp}@example.test`;
 
-  const orgA = await ds.getRepository(Organization).save({ legalName: `Cliente A ${stamp}` } as Organization);
-  const orgB = await ds.getRepository(Organization).save({ legalName: `Cliente B ${stamp}` } as Organization);
+  // Each in a market, on its clock and keeping its books in a language (L-9, L-9c, L-9d), as every company is.
+  const company = { country: 'DO', timezone: 'America/Santo_Domingo', booksLanguage: 'es' as const };
+  const orgA = await ds.getRepository(Organization).save({ ...company, legalName: `Cliente A ${stamp}` } as Organization);
+  run.adopt(orgA.id);
+  const orgB = await ds.getRepository(Organization).save({ ...company, legalName: `Cliente B ${stamp}` } as Organization);
+  run.adopt(orgB.id);
 
   const adminRole = await ds.getRepository(Role).save({
     name: 'Administrator', permissions: ['users:delete', 'billing:manage'], organizationId: orgA.id,
@@ -90,27 +96,32 @@ async function main() {
   check('and NOT in the other tenant', !inB.includes('users:delete'), `in B: [${inB.join(', ')}]`);
   check('the viewer right applies only in its own tenant', inB.includes('invoices:read') && !inA.includes('invoices:read'));
 
-  // The foreign key is real now.
-  let fkHeld = false;
-  try {
-    await ds.query(
-      `UPDATE users SET organization_id = '00000000-0000-4000-8000-000000000000' WHERE id = $1`,
-      [user.id],
+  // The foreign key is real now. Asked with a new row: a change of an existing person's home is
+  // refused before the key is consulted (below), and would prove the wrong thing.
+  const refusal = async (sql: string, parameters: unknown[]) =>
+    ds.query(sql, parameters).then(
+      () => null,
+      (error: { code?: string; message?: string }) => error,
     );
-  } catch {
-    fkHeld = true;
-  }
-  check('users.organization_id cannot reference a non-existent tenant', fkHeld);
+  const fk = await refusal(
+    `INSERT INTO users ("firstName", "lastName", email, organization_id) VALUES ('Sin', 'Empresa', $1, '00000000-0000-4000-8000-000000000000')`,
+    [`no-tenant-${stamp}@example.test`],
+  );
+  check('users.organization_id cannot reference a non-existent tenant', fk?.code === '23503', fk?.code ?? 'accepted');
 
-  await ds.getRepository(User).delete({ id: user.id });
-  await ds.getRepository(Role).delete({ id: adminRole.id });
-  await ds.getRepository(Role).delete({ id: viewerRole.id });
-  // The two tenants too, and with them the customers the database placed them in.
-  await ds.getRepository(Organization).delete([orgA.id, orgB.id]);
+  // A home moves only when the person leaves it (`membership_leave`, UserRowSecurity1790201900000):
+  // writing the column, even to a company they belong to, is refused in this version's sessions.
+  const moved = await refusal(`UPDATE users SET organization_id = $2 WHERE id = $1`, [user.id, orgB.id]);
+  check(
+    'a home company is not moved by writing the row',
+    moved?.code === '42501' && /moves only when they leave it/.test(moved.message ?? ''),
+    moved ? `${moved.code}: ${moved.message}` : 'accepted',
+  );
+  check('and the membership of the home company is the database\'s', await membership.isMember(user.id, orgA.id));
 
   console.log(failures.length ? `\nFAILURES:\n${failures.join('\n')}` : '\nCROSS-TENANT MEMBERSHIP WORKS END TO END');
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+void runProbe('verify:tenancy', main);

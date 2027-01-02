@@ -14,13 +14,26 @@
  * signs documents while it cannot reach the server.
  */
 
-import { FALLBACK_TIME_ZONE, isValidTimeZone, zonedDate, zonedDateTime, zonedDayFirstTimestamp } from '@virtex/shared/types';
+import { isIanaTimeZone, UnknownTimeZoneError, zonedDate, zonedDateTime, zonedDayFirstTimestamp, zonedOffsetTimestamp } from '@virtex/shared/types';
+import { BadRequestError } from '../i18n/localized.exception';
 import { knownMarket } from '../markets';
 
-/** Fallback when a tenant has no zone recorded. */
-export const DEFAULT_FISCAL_TIME_ZONE = FALLBACK_TIME_ZONE;
+export { isIanaTimeZone, UnknownTimeZoneError };
 
-export { isValidTimeZone };
+/**
+ * The zone a market's commercial life runs on: its profile's `timeZone`.
+ *
+ * What a company of that market is given when it is created without one (`OrganizationsService.create`),
+ * and what «today» means for a rule of the market when no company asks (`countryToday`).
+ *
+ * @throws BadRequestError when the country is not a market this version describes. No zone is made
+ *   up for it: a statutory date read on the wrong clock is wrong by a day every evening.
+ */
+export function marketTimeZone(country: string): string {
+  const market = knownMarket(country);
+  if (!market) throw new BadRequestError('organizations.country_country_not_available_yet', { country });
+  return market.profile.timeZone;
+}
 
 /** `YYYY-MM-DD` in the taxpayer's zone — the calendar day the operation belongs to. */
 export function fiscalDate(timeZone: string, at: Date = new Date()): string {
@@ -31,8 +44,8 @@ export function fiscalDate(timeZone: string, at: Date = new Date()): string {
  * `YYYY-MM-DD` today in a country's own zone: what «today» means for a rule of that market — a
  * statutory parameter, a tax rate, a document type in force — when no particular company asks.
  */
-export function countryToday(country: string | null | undefined, at: Date = new Date()): string {
-  return fiscalDate(knownMarket(country)?.profile.timeZone ?? DEFAULT_FISCAL_TIME_ZONE, at);
+export function countryToday(country: string, at: Date = new Date()): string {
+  return fiscalDate(marketTimeZone(country), at);
 }
 
 /** The hour of the day (0–23) on the company's clock: what «nine in the morning» means for it. */
@@ -51,28 +64,30 @@ export function dayFirstTimestamp(timeZone: string, at: Date = new Date()): stri
   return zonedDayFirstTimestamp(timeZone, at);
 }
 
+/**
+ * `YYYY-MM-DDTHH:mm:ss` on the company's clock, with no offset: the local date and time an
+ * authority asks for when it dates a signature in the taxpayer's own time (the SII's `TSTED` and
+ * `TmstFirma`).
+ */
+export function isoLocalTimestamp(timeZone: string, at: Date = new Date()): string {
+  const p = zonedDateTime(timeZone, at);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+
+/**
+ * `YYYY-MM-DDTHH:mm:ss±HH:MM`: the moment `at` on the company's clock, with the offset that clock had
+ * from UTC then. The SEFAZ's `dhEmi` (`TDateTimeUTC`), which states an instant: the wall clock alone
+ * would not, and a fixed `-03:00` is wrong in Manaus, in Rio Branco and in Fernando de Noronha.
+ *
+ * `at` is required: the moment is the document's, never the time the builder happens to run.
+ */
+export function isoOffsetTimestamp(timeZone: string, at: Date): string {
+  return zonedOffsetTimestamp(timeZone, at);
+}
+
 /** Re-render an ISO or `YYYY-MM-DD` date as `DD-MM-YYYY` without moving it across a zone. */
 export function isoToDayFirstDate(iso: string): string {
   const [date] = iso.split('T');
   const [year, month, day] = date.split('-');
   return `${day}-${month}-${year}`;
-}
-
-/** The identifying fields of a tenant, without dragging the entity into a pure module. */
-export interface TimeZoneBearingOrganization {
-  country?: string | null;
-  timezone?: string | null;
-}
-
-/**
- * The zone a tenant's fiscal dates are read in.
- *
- * `organizations.timezone` defaults to `'UTC'` and nothing ever set it, so the column was of no use
- * on its own: every tenant, in every market, looked like it kept books in UTC. The country's zone
- * is therefore the effective default, and an explicit tenant value — set by an operator whose
- * office is in a different zone from its country's commercial centre — overrides it.
- */
-export function organizationTimeZone(org: TimeZoneBearingOrganization | null | undefined): string {
-  if (org?.timezone && org.timezone !== 'UTC') return org.timezone;
-  return knownMarket(org?.country)?.profile.timeZone ?? DEFAULT_FISCAL_TIME_ZONE;
 }

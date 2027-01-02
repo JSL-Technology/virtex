@@ -2,7 +2,6 @@ import { ProductsDuplicatesSource } from './products-duplicates.source';
 import { InventoryCopilotTools } from './inventory.copilot-tools';
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { InventoryService } from './inventory.service';
 import { ProductsDataTransferProvider } from './products-data-transfer.provider';
 import { InventoryController } from './inventory.controller';
@@ -24,7 +23,6 @@ import { ProductCategoriesService } from './product-categories.service';
 import { AuthModule } from '../auth/auth.module';
 import { InventoryPostingService } from './inventory-posting.service';
 import { StockLedgerService } from './stock-ledger.service';
-import { JournalEntriesModule } from '../journal-entries/journal-entries.module';
 import { GoodsReceiptPort } from './contracts/goods-receipt.contract';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductPriceHistory } from './entities/product-price-history.entity';
@@ -32,10 +30,11 @@ import { ProductImagesService } from './product-images.service';
 import { ProductPicturesPort } from './contracts/product-pictures.contract';
 import { ProductCatalogPort } from './contracts/product-catalog.contract';
 import { ProductsSearchSource } from './products-search.source';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Product,
       ProductCategory,
       ProductImage,
@@ -50,7 +49,8 @@ import { ProductsSearchSource } from './products-search.source';
       StockTransferLine,
     ]),
     AuthModule,
-    JournalEntriesModule,
+    // No accounting module: the stock entries post through contracts/ledger-posting and take their
+    // accounts from contracts/accounting/account-determination, both global (ARQ-02).
   ],
   // The stock controller first: its literal paths must win over the catalogue's `inventory/:id`.
   controllers: [StockController, InventoryController, ProductsPublicController, ProductCategoriesController],

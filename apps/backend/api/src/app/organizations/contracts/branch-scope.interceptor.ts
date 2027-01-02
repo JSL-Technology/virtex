@@ -8,12 +8,12 @@ import {
   applyDecorators,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityTarget, ObjectLiteral } from 'typeorm';
+import { EntityTarget, ObjectLiteral } from 'typeorm';
 import { Observable, from, switchMap } from 'rxjs';
 import { currentTenantStore } from '../../shared/tenancy/tenant-context';
 import { AuthenticatedUser } from '../../security/principal';
 import { assertDocumentInScope, loadBranchScope } from './branch.contract';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const BRANCH_SCOPED = 'organizations:branch-scoped-document';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,7 +60,7 @@ export function BranchScoped(entity: EntityTarget<ObjectLiteral>, param = 'id'):
 export class BranchScopeInterceptor implements NestInterceptor {
   constructor(
     private readonly reflector: Reflector,
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -77,7 +77,7 @@ export class BranchScopeInterceptor implements NestInterceptor {
   }
 
   private async assertInScope(entity: EntityTarget<ObjectLiteral>, id: string, user: AuthenticatedUser): Promise<void> {
-    const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+    const manager = currentTenantStore()?.manager ?? this.db.manager;
     const scope = await loadBranchScope(manager, user.organizationId, user.id);
     if (!scope.allowed) return;
     const row = await manager

@@ -32,8 +32,9 @@ docker run -d --name virtex-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgr
 docker run -d --name virtex-redis -p 6379:6379 redis:7
 docker exec virtex-db psql -U postgres -c 'CREATE DATABASE erp'
 
-# 2. Esquema (obligatorio: la API aborta al arrancar si las tablas no existen)
-npm run migration:run
+# 2. Esquema y contraseña del rol de la API (obligatorio: la API aborta al arrancar si las tablas
+#    no existen). Pide APP_DB_PASSWORD en .env, igual a DB_PASSWORD.
+npm run db:deploy
 
 # 3. Arrancar API (:3000) y cliente (:4200) a la vez
 npm run dev

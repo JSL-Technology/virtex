@@ -2,6 +2,7 @@ import * as forge from 'node-forge';
 import { CertificatePolicy } from '../contracts/certificate-policy';
 import { assessCertificate, inspectCertificate } from './certificate-inspector';
 import { verifyCertificateChain } from './certificate-trust';
+import { marketTimeZone } from '../../shared/fiscal-clock';
 
 /**
  * Who signed a document received from a counterparty, and whether that someone may sign it
@@ -65,10 +66,12 @@ export function assessSigner(chain: readonly forge.pki.Certificate[] | null, exp
     return { accepted: false, reason: trust.reason };
   }
 
+  // The signer is a counterparty, not a company of this product: its dates are its market's.
+  const signerTimeZone = marketTimeZone(expected.country);
   try {
     const assessment = assessCertificate(
       inspectCertificate(leaf),
-      { country: expected.country, taxId: expected.taxId },
+      { country: expected.country, taxId: expected.taxId, timeZone: signerTimeZone },
       expected.policy,
       // A self-signed certificate only passes in a development process that allowed it, and only
       // when there is no trust store to chain to; with one, the chain check above already refused it.

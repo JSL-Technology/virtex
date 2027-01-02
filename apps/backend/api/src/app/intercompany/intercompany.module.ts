@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
 import { IntercompanyTransaction } from './entities/intercompany-transaction.entity';
 import { IntercompanyService, INTERCOMPANY_QUEUE } from './intercompany.service';
@@ -12,6 +11,7 @@ import { AuthModule } from '../auth/auth.module';
 import { AccountingModule } from '../accounting/accounting.module';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 // Organization, OrganizationSettings, OrganizationSubsidiary, Account, Journal, Ledger,
 // AccountingPeriod, AccountPeriodLock are all read via DataSource.manager within the service.
@@ -27,7 +27,7 @@ import { ChartOfAccountsModule } from '../chart-of-accounts/chart-of-accounts.mo
 @Module({
   imports: [
     // Only the entity this module owns.
-    TypeOrmModule.forFeature([IntercompanyTransaction]),
+    TenantDataModule.forFeature([IntercompanyTransaction]),
     BullModule.registerQueue({ name: INTERCOMPANY_QUEUE }),
     JournalEntriesModule,
     // PeriodLockModule (via AccountingModule re-export) provides the period-lock guard and

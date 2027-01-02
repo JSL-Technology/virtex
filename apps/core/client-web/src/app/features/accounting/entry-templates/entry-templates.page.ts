@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@virtex/shared/ui-i18n';
 import { LucideAngularModule, PlusCircle } from 'lucide-angular';
 import { ListShellComponent } from '../../../shared/components/gestures';
-import { HasPermissionDirective } from '../../../shared/directives/has-permission.directive';
 import { RowLinkDirective } from '../../../shared/directives/row-link.directive';
 import { NotificationService } from '../../../core/services/notification';
 import { EntryTemplate, RecurringEntriesService } from '../data/recurring-entries.service';
@@ -13,10 +12,11 @@ import { EntryTemplate, RecurringEntriesService } from '../data/recurring-entrie
  * accruals, monthly allocations — so that posting one is a date and an amount. The server kept
  * them; no screen did.
  */
+import { CanOpenDirective } from '../../../core/modules/can-open.directive';
 @Component({
   selector: 'app-entry-templates-page',
   standalone: true,
-  imports: [RouterLink, TranslateModule, LucideAngularModule, ListShellComponent, HasPermissionDirective, RowLinkDirective],
+  imports: [CanOpenDirective, RouterLink, TranslateModule, LucideAngularModule, ListShellComponent, RowLinkDirective],
   templateUrl: './entry-templates.page.html',
   styleUrls: ['../../../shared/styles/document-list.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

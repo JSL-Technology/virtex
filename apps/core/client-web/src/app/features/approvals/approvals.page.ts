@@ -7,6 +7,7 @@ import { NotificationService } from '../../core/services/notification';
 import { DialogService } from '../../core/services/dialog.service';
 import { ActiveOrganizationService } from '../../core/tenancy/active-organization.service';
 import { ApprovalsInboxService, PendingDecision } from './data/approvals-inbox.service';
+import { isDocumentChanged } from '../../core/http/document-changed';
 import { ModuleInboxService } from '../../core/inbox/module-inbox.service';
 import { MODULES } from '../../core/modules/module-registry';
 
@@ -114,10 +115,28 @@ export class ApprovalsPage implements OnInit {
     return this.byKey().get(itemId);
   }
 
-  approve(itemId: string): void {
+  /**
+   * Approving is confirmed, naming the document and its amount, with room for a comment (QA-019).
+   * It used to be one click, beside «Reject», with nothing between the click and the decision.
+   */
+  async approve(itemId: string): Promise<void> {
     const decision = this.decisionOf(itemId);
     if (!decision) return;
-    this.decide(this.inbox.approve(decision), itemId, 'approvals.request_approved');
+    const comment = await this.dialog.prompt({
+      title: 'approvals.approve_confirm_title',
+      message: 'approvals.approve_confirm_message',
+      messageParams: {
+        document: this.translate.instant(decision.documentTypeKey),
+        number: decision.number ?? '',
+        amount: decision.amount === null ? '—' : this.format.money(decision.amount, decision.currencyCode),
+      },
+      placeholder: 'approvals.approve_comment_placeholder',
+      confirmText: 'approvals.approve',
+      variant: 'primary',
+      minLength: 0,
+    });
+    if (comment === null) return;
+    this.decide(this.inbox.approve(decision, comment.trim() || undefined), itemId, 'approvals.request_approved');
   }
 
   async reject(itemId: string): Promise<void> {
@@ -145,8 +164,15 @@ export class ApprovalsPage implements OnInit {
         this.load();
       },
       error: (err: unknown) => {
-        this.notifications.showHttpError(err, 'approvals.decision_could_not_recorded');
         this.deciding.set(null);
+        // The document changed after the inbox was loaded (QA-003): nothing was decided. The list
+        // is refreshed so the next decision is taken on what the document says now.
+        if (isDocumentChanged(err)) {
+          this.notifications.showWarning('approvals.document_changed');
+          this.load();
+          return;
+        }
+        this.notifications.showHttpError(err, 'approvals.decision_could_not_recorded');
       },
     });
   }

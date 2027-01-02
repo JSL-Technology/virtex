@@ -1,8 +1,11 @@
 
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn, Index, Check } from 'typeorm';
+import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import { User } from '../../users/entities/user.entity/user.entity';
 
 @Entity({ name: 'refresh_tokens' })
+// The session's origin, sealed by `CryptoUtil`: the column admits nothing else.
+@Check('CHK_refresh_tokens_encrypted_ip_sealed', sealedValueCheck('encrypted_ip'))
 @Index('IDX_refresh_tokens_session', ['sessionId'])
 @Index('IDX_refresh_tokens_user_revoked', ['userId', 'isRevoked'])
 export class RefreshToken {

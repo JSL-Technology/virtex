@@ -8,7 +8,8 @@
 export { ListShellComponent } from './list-shell.component';
 export { DocumentShellComponent, type DocumentTone } from './document-shell.component';
 export { DraftShellComponent, type DraftProblem } from './draft-shell.component';
-export { draftProblems, lineMessage, problemForControl, applyServerFieldErrors } from './draft-validation';
+export { draftProblems, lineMessage, cellMessage, problemForControl, applyServerFieldErrors } from './draft-validation';
+export { localizeProblemParams } from './problem-params';
 export {
   InboxShellComponent,
   type InboxItem,

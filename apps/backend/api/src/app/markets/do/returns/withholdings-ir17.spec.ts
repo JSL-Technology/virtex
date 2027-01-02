@@ -13,6 +13,8 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
     supplierTaxId: '130862346',
+    supplierTaxIdType: 'RNC',
+    supplierTaxIdCountry: 'DO',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
     withoutValidDocument: false,
@@ -46,6 +48,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
       taxId: '131-24675-3',
       legalName: 'Empresa SRL',
       country: 'DO',
+      taxpayerKind: 'company',
       fiscalProfile: {},
     },
     period: {

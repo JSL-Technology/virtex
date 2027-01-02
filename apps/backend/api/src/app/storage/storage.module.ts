@@ -1,11 +1,13 @@
 import { Global, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { StorageService } from './storage.service';
 import { LocalStorageStrategy } from './strategies/local-storage.strategy';
 import { S3StorageStrategy } from './strategies/s3-storage.strategy';
 import { StorageLinks } from './storage-links';
 import { StorageObjectsController } from './storage-objects.controller';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { StoredPictureLinksInterceptor } from './stored-picture-links.interceptor';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
 import { StorageReclaimer } from './storage-reclaimer.service';
 
@@ -21,7 +23,7 @@ import { StorageReclaimer } from './storage-reclaimer.service';
  */
 @Global()
 @Module({
-  imports: [ConfigModule, TypeOrmModule.forFeature([StoragePendingDeletion])],
+  imports: [ConfigModule, TenantDataModule.forFeature([StoragePendingDeletion])],
   controllers: [StorageObjectsController],
   providers: [
     {
@@ -31,6 +33,8 @@ import { StorageReclaimer } from './storage-reclaimer.service';
         config.get<string>('STORAGE_DRIVER') === 's3' ? new S3StorageStrategy(config) : new LocalStorageStrategy(config),
     },
     StorageLinks,
+    // Every stored picture a response shows, linked when it is read (ARQ-07: storage's, not auth's).
+    { provide: APP_INTERCEPTOR, useClass: StoredPictureLinksInterceptor },
     StorageReclaimer,
   ],
   exports: [StorageService, StorageLinks, StorageReclaimer],

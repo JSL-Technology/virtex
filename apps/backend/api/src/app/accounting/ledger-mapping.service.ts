@@ -1,13 +1,13 @@
 
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Account } from '../chart-of-accounts/entities/account.entity';
 import { Ledger } from './entities/ledger.entity';
 import { LedgerMappingRule } from './entities/ledger-mapping-rule.entity';
 import { CreateOrUpdateLedgerMapDto } from './dto/ledger-mapping.dto';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { LocalizedResult } from '../i18n/localized-message';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 @Injectable()
 export class LedgerMappingService {
@@ -45,11 +45,11 @@ export class LedgerMappingService {
   }
 
   constructor(
-    @InjectRepository(LedgerMappingRule)
+    @InjectTenantRepository(LedgerMappingRule)
     private readonly ruleRepository: Repository<LedgerMappingRule>,
-    @InjectRepository(Ledger)
+    @InjectTenantRepository(Ledger)
     private readonly ledgerRepository: Repository<Ledger>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async getMapForLedgerPair(
@@ -69,7 +69,7 @@ export class LedgerMappingService {
   ): Promise<LocalizedResult<{ created: number }>> {
     const { sourceLedgerId, targetLedgerId, mappings } = dto;
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
 
       const [sourceLedger, targetLedger] = await Promise.all([
         manager.findOneBy(Ledger, { id: sourceLedgerId, organizationId }),

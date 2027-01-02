@@ -130,10 +130,15 @@ export class LocaleStore {
   /** The tenant's functional currency, used for amounts that carry no code of their own. */
   readonly currency = computed<string | null>(() => this._tenantContext()?.currency ?? null);
 
-  /** The statutory language of the ledger. Independent of who is reading it. */
-  readonly booksLanguage = computed<LanguageCode>(
-    () => this._tenantContext()?.booksLanguage ?? this._language(),
-  );
+  /**
+   * The statutory language of the ledger. Independent of who is reading it: the company's, which
+   * every company states (L-9d). With no company there are no books, and the reader's language is
+   * the only one there is, so the books view offers no choice.
+   */
+  readonly booksLanguage = computed<LanguageCode>(() => {
+    const tenant = this._tenantContext();
+    return tenant ? tenant.booksLanguage : this._language();
+  });
 
   private readonly _booksView = signal(false);
   /**

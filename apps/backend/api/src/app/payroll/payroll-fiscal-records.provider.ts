@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, Repository } from 'typeorm';
 import {
   PayrollFiscalEvent,
@@ -13,6 +12,7 @@ import { Employee } from '../hcm/entities/employee.entity';
 import { EmployeeCompensation } from '../hcm/entities/employee-compensation.entity';
 import { PayrollRun, PayrollRunStatus, PayrollRunType } from './entities/payroll-run.entity';
 import { Payslip } from './entities/payslip.entity';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 import { PayslipLineKind } from './entities/payslip-line.entity';
 import { PayrollConcept } from './entities/payroll-concept.entity';
 import { roundAmount } from '../common/money';
@@ -33,12 +33,12 @@ export class PayrollFiscalRecordsProvider implements PayrollFiscalRecordsSource,
   readonly sourceName = 'payroll';
 
   constructor(
-    @InjectRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
-    @InjectRepository(Payslip) private readonly payslipRepository: Repository<Payslip>,
-    @InjectRepository(Employee) private readonly employees: Repository<Employee>,
-    @InjectRepository(EmployeeCompensation)
+    @InjectTenantRepository(PayrollRun) private readonly runs: Repository<PayrollRun>,
+    @InjectTenantRepository(Payslip) private readonly payslipRepository: Repository<Payslip>,
+    @InjectTenantRepository(Employee) private readonly employees: Repository<Employee>,
+    @InjectTenantRepository(EmployeeCompensation)
     private readonly compensations: Repository<EmployeeCompensation>,
-    @InjectRepository(PayrollConcept) private readonly concepts: Repository<PayrollConcept>,
+    @InjectTenantRepository(PayrollConcept) private readonly concepts: Repository<PayrollConcept>,
     private readonly registry: PayrollFiscalRecordsRegistry,
   ) {}
 

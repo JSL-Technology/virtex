@@ -42,7 +42,7 @@ export class StockLevel {
   productId: string;
 
   // A warehouse that holds stock cannot be deleted; it is deactivated once emptied.
-  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => Warehouse, { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'warehouse_id', foreignKeyConstraintName: 'FK_stock_levels_warehouse' })
   warehouse?: Warehouse;
 

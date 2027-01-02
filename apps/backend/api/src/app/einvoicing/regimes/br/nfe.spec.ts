@@ -1,7 +1,7 @@
-import { NfeBuilder, NfeBuildInput } from './nfe.builder';
+import { NfeBuilder, NfeBuildInput, NfeIssuer } from './nfe.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { Customer } from '../../../customers/entities/customer.entity';
+import type { DocumentBuyer } from '../document-buyer';
 
 /**
  * Brazil — Nota Fiscal Eletrônica 4.00.
@@ -14,30 +14,43 @@ import { Customer } from '../../../customers/entities/customer.entity';
 describe('NFe 4.00', () => {
   const builder = new NfeBuilder();
 
+  // A Brazilian issuer: every company is in a market (`FK_organizations_country`).
   const organization = {
     id: 'org-1',
+    country: 'BR',
     legalName: 'INDUSTRIA PAULISTA LTDA',
     taxId: '12.345.678/0001-95',
     address: 'Av. Paulista 1000',
     city: 'São Paulo',
     state: 'SP',
     postalCode: '01310-100',
-    fiscalProfile: { inscricaoEstadual: '110042490114', crt: '3' },
+    fiscalProfile: { regimeTributario: '3', inscricaoEstadual: '110.042.490.114' },
+    timezone: 'America/Sao_Paulo',
   } as unknown as Organization;
 
-  const customer = {
-    id: 'cus-1',
-    companyName: 'DISTRIBUIDORA CARIOCA LTDA',
-    taxId: '98.765.432/0001-10',
-    // The catalogue code the customer was recorded with — the builder states the buyer's document
-    // type from this, not from the length of the number (A-02).
-    identityDocumentTypeCode: 'CNPJ',
-    identityDocumentCountry: 'BR',
+  /** The IE and CRT the adapter resolved from that profile, by the market's rule (L-8b3d). */
+  const issuer: NfeIssuer = { stateRegistration: '110042490114', taxRegime: '3' };
+
+  // The buyer as the invoice froze it (L-8b2): the number in the catalogue's canonical form, as the
+  // customer record stores it, with the document it is — the builder states the buyer's document
+  // type from this, not from the length of the number (A-02) — and the address of the sale.
+  const buyer: DocumentBuyer = {
+    name: 'DISTRIBUIDORA CARIOCA LTDA',
+    identity: { taxId: '98765432000110', document: { code: 'CNPJ', country: 'BR' } },
+    kind: 'company',
     address: 'Rua da Praia 50',
+    number: null,
+    complement: null,
+    district: null,
+    localityCode: null,
     city: 'Rio de Janeiro',
     stateOrProvince: 'RJ',
     postalCode: '20040-020',
-  } as unknown as Customer;
+    country: 'BR',
+    // What its market asks of a buyer beyond its document (L-8b3d): a contribuinte de ICMS, with the
+    // IE its state registered it under, written as the state prints it.
+    fiscalProfile: { indicadorIE: '1', inscricaoEstadual: '86.321.140' },
+  };
 
   const invoice = {
     id: 'inv-1',
@@ -49,6 +62,8 @@ describe('NFe 4.00', () => {
     fiscalNumber: '123',
     customerId: 'cus-1',
     issueDate: '2026-06-10',
+    // The moment it was issued: 15:45 in São Paulo.
+    issuedAt: new Date('2026-06-10T18:45:00Z'),
     currencyCode: 'BRL',
     subtotal: 1_000,
     taxedTotal: 1_000,
@@ -69,7 +84,7 @@ describe('NFe 4.00', () => {
         taxableBase: 1_000,
         taxRate: 0.18,
         taxAmount: 180,
-        fiscalCodes: { ncm: '84129090', cfop: '6102', uCom: 'PC', cProd: 'PI-001' },
+        fiscalCodes: { ncm: '84129090', cfop: '6102', uCom: 'PC', cProd: 'PI-001', origem: '0', cstIcms: '00' },
       },
     ],
   } as unknown as Invoice;
@@ -95,14 +110,24 @@ describe('NFe 4.00', () => {
   const input = (overrides: Partial<NfeBuildInput> = {}): NfeBuildInput => ({
     invoice,
     organization,
-    customer,
+    buyer,
     stateCode: '35',
     municipalityCode: '3550308',
     environment: '2',
     series: '1',
-    numericCode: '12345678',
+    // A code B03-10 accepts: the one this suite used, `12345678`, is one it refuses by name.
+    numericCode: '40716359',
+    issuingApplication: 'Virtex 1.4.0',
+    issuer,
     ...overrides,
   });
+
+  /** The invoice with its one line's ICMS codes replaced, the NCM and CFOP kept. */
+  const withLines = (codes: readonly Record<string, string>[]): Invoice =>
+    ({
+      ...invoice,
+      lineItems: codes.map((code) => ({ ...invoice.lineItems[0], fiscalCodes: { ncm: '84129090', cfop: '6102', ...code } })),
+    }) as unknown as Invoice;
 
   describe('the chave de acesso', () => {
     it('is forty-four digits in the order SEFAZ fixes', () => {
@@ -116,7 +141,7 @@ describe('NFe 4.00', () => {
       expect(key.slice(22, 25)).toBe('001'); // série
       expect(key.slice(25, 34)).toBe('000000123'); // nNF
       expect(key.slice(34, 35)).toBe('1'); // tpEmis
-      expect(key.slice(35, 43)).toBe('12345678'); // cNF
+      expect(key.slice(35, 43)).toBe('40716359'); // cNF
     });
 
     it('closes with a modulus-11 check digit over the other forty-three', () => {
@@ -163,7 +188,7 @@ describe('NFe 4.00', () => {
       expect(builder.build(input()).xml).toContain('<idDest>2</idDest>');
 
       const sameState = builder.build(
-        input({ customer: { ...customer, stateOrProvince: 'SP' } as unknown as Customer }),
+        input({ buyer: { ...buyer, stateOrProvince: 'SP' } }),
       );
       expect(sameState.xml).toContain('<idDest>1</idDest>');
     });
@@ -194,31 +219,38 @@ describe('NFe 4.00', () => {
 
       const individual = builder.build(
         input({
-          customer: {
-            ...customer,
-            taxId: '123.456.789-09',
-            identityDocumentTypeCode: 'CPF',
-          } as unknown as Customer,
+          buyer: {
+            ...buyer,
+            identity: { taxId: '12345678909', document: { code: 'CPF', country: 'BR' } },
+            kind: 'individual',
+            fiscalProfile: { indicadorIE: '9' },
+          },
         }),
       );
       expect(individual.xml).toContain('<CPF>12345678909</CPF>');
-      // A natural person is not an ICMS taxpayer.
+      // The standing the buyer declared, not one taken from the kind of its document.
       expect(individual.xml).toContain('<indIEDest>9</indIEDest>');
     });
 
-    it('falls back to the taxpayer kind when no document type was recorded', () => {
-      // A legacy customer with a company classification but no catalogue code still gets a CNPJ,
-      // from the country's default company invoicing document — not from counting digits.
-      const legacyCompany = builder.build(
-        input({
-          customer: {
-            ...customer,
-            identityDocumentTypeCode: null,
-            taxpayerType: 'COMPANY',
-          } as unknown as Customer,
-        }),
-      );
-      expect(legacyCompany.xml).toContain('<CNPJ>98765432000110</CNPJ>');
+    it('refuses a buyer document the NF-e has no element for, instead of writing it as a CPF', () => {
+      // A passport went in the CPF's place (`?? 'CPF'`): SEFAZ read a foreigner as a Brazilian
+      // natural person with a malformed number (L-8b2).
+      for (const document of [
+        { code: 'PASSPORT', country: 'XX' },
+        { code: 'RNC', country: 'DO' },
+      ]) {
+        expect(() =>
+          builder.build(input({ buyer: { ...buyer, identity: { taxId: 'X1234567', document } } })),
+        ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.buyer_document_not_declared_for_regime' }));
+      }
+    });
+
+    it('states the buyer\'s address as the document froze it', () => {
+      const { xml } = builder.build(input());
+
+      expect(xml).toContain('<xLgr>Rua da Praia 50</xLgr>');
+      expect(xml).toContain('<xMun>Rio de Janeiro</xMun>');
+      expect(xml).toContain('<CEP>20040020</CEP>');
     });
 
     it('states the totals SEFAZ reconciles the lines against', () => {
@@ -227,6 +259,133 @@ describe('NFe 4.00', () => {
       expect(xml).toContain('<vProd>1000.00</vProd>');
       expect(xml).toContain('<vICMS>180.00</vICMS>');
       expect(xml).toContain('<vNF>1180.00</vNF>');
+    });
+
+    /**
+     * The emitter and the recipient state what each declared (L-8b3d). The builder wrote an empty IE
+     * and a CRT of `3` for every company, took every CNPJ for a contribuinte de ICMS and every CPF
+     * for a não contribuinte, and never sent the recipient's IE.
+     */
+    describe('what the emitter and the recipient declared', () => {
+      const withBuyer = (fiscalProfile: Record<string, string>, change: Partial<DocumentBuyer> = {}) =>
+        input({ buyer: { ...buyer, ...change, fiscalProfile } });
+
+      it('states the IE and the CRT the adapter resolved', () => {
+        expect(builder.build(input()).xml).toMatch(/<IE>110042490114<\/IE>\s*<CRT>3<\/CRT>/);
+        const simples = builder.build(
+          input({
+            issuer: { stateRegistration: 'ISENTO', taxRegime: '1' },
+            invoice: withLines([{ origem: '0', csosn: '102' }]),
+          }),
+        );
+        expect(simples.xml).toMatch(/<IE>ISENTO<\/IE>\s*<CRT>1<\/CRT>/);
+      });
+
+      it('states a contribuinte with its IE in digits, right after indIEDest', () => {
+        expect(builder.build(input()).xml).toMatch(/<indIEDest>1<\/indIEDest>\s*<IE>86321140<\/IE>/);
+      });
+
+      it('states an isento without an IE, and a company that pays no ICMS as a não contribuinte', () => {
+        const isento = builder.build(withBuyer({ indicadorIE: '2' })).xml;
+        expect(isento).toContain('<indIEDest>2</indIEDest>');
+        expect(isento).not.toMatch(/<dest>[\s\S]*<IE>[\s\S]*<\/dest>/);
+
+        // A CNPJ does not make a contribuinte: a company that pays no ICMS says so.
+        const company = builder.build(withBuyer({ indicadorIE: '9' })).xml;
+        expect(company).toContain('<CNPJ>98765432000110</CNPJ>');
+        expect(company).toContain('<indIEDest>9</indIEDest>');
+        expect(company).not.toMatch(/<dest>[\s\S]*<IE>[\s\S]*<\/dest>/);
+
+        // A não contribuinte may hold an IE, and states it when it does (MOC E17).
+        expect(builder.build(withBuyer({ indicadorIE: '9', inscricaoEstadual: '86321140' })).xml).toMatch(
+          /<indIEDest>9<\/indIEDest>\s*<IE>86321140<\/IE>/,
+        );
+      });
+
+      it.each<[string, Record<string, string>, string]>([
+        ['no standing', {}, 'invoices.buyer_fiscal_field_missing'],
+        ['a contribuinte without its IE', { indicadorIE: '1' }, 'invoices.buyer_fiscal_field_missing'],
+        ['an isento that states an IE', { indicadorIE: '2', inscricaoEstadual: '86321140' }, 'invoices.buyer_fiscal_field_invalid'],
+        ['a standing the SEFAZ does not define', { indicadorIE: '3' }, 'invoices.buyer_fiscal_field_invalid'],
+        ['an IE of one digit', { indicadorIE: '1', inscricaoEstadual: '8' }, 'invoices.buyer_fiscal_field_invalid'],
+      ])('refuses a recipient with %s, naming the field', (_case, fiscalProfile, messageKey) => {
+        expect(() => builder.build(withBuyer(fiscalProfile))).toThrow(expect.objectContaining({ messageKey }));
+      });
+    });
+
+    /**
+     * The ICMS group follows the issuer's regime and the product's code (L-8b3d): every line went in
+     * `ICMS00` with `CST` `00` and origin `0` when the product stated none.
+     */
+    describe('the ICMS group', () => {
+      it('states a taxed line in ICMS00 with its base, rate and value', () => {
+        const { xml } = builder.build(input());
+        expect(xml).toMatch(
+          /<ICMS00>\s*<orig>0<\/orig>\s*<CST>00<\/CST>\s*<modBC>3<\/modBC>\s*<vBC>1000.00<\/vBC>\s*<pICMS>18.00<\/pICMS>\s*<vICMS>180.00<\/vICMS>\s*<\/ICMS00>/,
+        );
+      });
+
+      it('states an exempt, untaxed or suspended line in ICMS40, without a base, and leaves it out of the totals', () => {
+        for (const cst of ['40', '41', '50']) {
+          const { xml } = builder.build(input({ invoice: withLines([{ origem: '1', cstIcms: cst }]) }));
+          expect(xml).toMatch(new RegExp(`<ICMS40>\\s*<orig>1</orig>\\s*<CST>${cst}</CST>\\s*</ICMS40>`));
+          expect(xml).toMatch(/<ICMSTot>\s*<vBC>0.00<\/vBC>\s*<vICMS>0.00<\/vICMS>/);
+        }
+      });
+
+      it('states a line whose ICMS the substitution already collected in ICMS60', () => {
+        expect(builder.build(input({ invoice: withLines([{ origem: '0', cstIcms: '60' }]) })).xml).toMatch(
+          /<ICMS60>\s*<orig>0<\/orig>\s*<CST>60<\/CST>\s*<\/ICMS60>/,
+        );
+      });
+
+      it('states a Simples Nacional line by its CSOSN, never by a CST', () => {
+        const simples = { stateRegistration: '110042490114', taxRegime: '1' } as const;
+        for (const csosn of ['102', '103', '300', '400']) {
+          const { xml } = builder.build(input({ issuer: simples, invoice: withLines([{ origem: '0', csosn }]) }));
+          expect(xml).toMatch(new RegExp(`<ICMSSN102>\\s*<orig>0</orig>\\s*<CSOSN>${csosn}</CSOSN>\\s*</ICMSSN102>`));
+          expect(xml).not.toContain('<CST>');
+        }
+        expect(builder.build(input({ issuer: { ...simples, taxRegime: '4' }, invoice: withLines([{ origem: '0', csosn: '500' }]) })).xml).toMatch(
+          /<ICMSSN500>\s*<orig>0<\/orig>\s*<CSOSN>500<\/CSOSN>\s*<\/ICMSSN500>/,
+        );
+        // A regime normal company's CST is not read for a Simples Nacional one.
+        expect(() => builder.build(input({ issuer: simples }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.br.line_line_has_no_key_set', params: expect.objectContaining({ key: 'CSOSN' }) }),
+        );
+      });
+
+      it('totals the ICMS of the lines that state it, not the invoice tax', () => {
+        const twoLines = {
+          ...invoice,
+          lineItems: [
+            invoice.lineItems[0],
+            { ...invoice.lineItems[0], description: 'Peça isenta', fiscalCodes: { ...invoice.lineItems[0].fiscalCodes, cstIcms: '40' } },
+            { ...invoice.lineItems[0], description: 'Peça de reposição', lineSubtotal: 250.5, taxableBase: 250.5, taxAmount: 45.09 },
+          ],
+        } as unknown as Invoice;
+        expect(builder.build(input({ invoice: twoLines })).xml).toMatch(/<ICMSTot>\s*<vBC>1250.50<\/vBC>\s*<vICMS>225.09<\/vICMS>/);
+      });
+
+      it.each<[string, Record<string, string>, string, string]>([
+        ['no origin', { cstIcms: '00' }, 'einvoicing.br.line_line_has_no_key_set', 'orig'],
+        ['no CST', { origem: '0' }, 'einvoicing.br.line_line_has_no_key_set', 'CST'],
+      ])('refuses a line with %s rather than supplying one', (_case, codes, messageKey, key) => {
+        expect(() => builder.build(input({ invoice: withLines([codes]) }))).toThrow(
+          expect.objectContaining({ messageKey, params: expect.objectContaining({ key }) }),
+        );
+      });
+
+      it.each<[string, NfeIssuer['taxRegime'], Record<string, string>, string]>([
+        ['a CST with reduced base', '3', { origem: '0', cstIcms: '20' }, 'CST 20'],
+        ['a CST with substitution to collect', '3', { origem: '0', cstIcms: '10' }, 'CST 10'],
+        ['a CSOSN with credit', '1', { origem: '0', csosn: '101' }, 'CSOSN 101'],
+        ['a CSOSN of another regime', '1', { origem: '0', csosn: '900' }, 'CSOSN 900'],
+      ])('refuses %s, whose group it does not write, by the code the product declared', (_case, taxRegime, codes, code) => {
+        expect(() =>
+          builder.build(input({ issuer: { ...issuer, taxRegime }, invoice: withLines([codes]) })),
+        ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.br.icms_situation_not_supported', params: expect.objectContaining({ code }) }));
+      });
     });
 
     /**
@@ -248,9 +407,10 @@ describe('NFe 4.00', () => {
       );
       // The goods come back in: a return declared as a saída states the opposite of what happened.
       expect(xml).toContain('<tpNF>0</tpNF>');
-      // Where the sequence puts it: after the município and before the print mode.
-      expect(xml.indexOf('<NFref>')).toBeGreaterThan(xml.indexOf('<cMunFG>'));
-      expect(xml.indexOf('<NFref>')).toBeLessThan(xml.indexOf('<tpImp>'));
+      // Where the schema puts it (`TNFe/infNFe/ide`): after `verProc`, the last element of `ide`
+      // before it. It was written after `cMunFG`, where the schema refuses it (F-53a).
+      expect(xml).toMatch(/<verProc>[^<]*<\/verProc><NFref>/);
+      expect(xml).toMatch(/<\/NFref><\/ide>/);
     });
 
     it('issues a complement as finality 2, referring to the NF-e it completes', () => {
@@ -290,9 +450,65 @@ describe('NFe 4.00', () => {
       ).toThrow(/modified_document_has_no_authority_key/);
     });
 
+    /**
+     * `dhEmi` is the moment the NF-e was issued, on the company's clock, with that clock's offset
+     * (F-53a). It was the issue date at `12:00:00`, or the UTC time of day, labelled `-03:00`.
+     */
+    describe('the moment of emission', () => {
+      const issuedAt = (at: string, timezone = 'America/Sao_Paulo') =>
+        input({
+          invoice: { ...invoice, issuedAt: new Date(at) } as Invoice,
+          organization: { ...organization, timezone } as unknown as Organization,
+        });
+
+      it('states when it was issued, in the company’s zone, with its offset', () => {
+        expect(builder.build(input()).xml).toContain('<dhEmi>2026-06-10T15:45:00-03:00</dhEmi>');
+        // Manaus is an hour behind São Paulo, all year: a fixed `-03:00` stated another instant.
+        expect(builder.build(issuedAt('2026-06-10T18:45:00Z', 'America/Manaus')).xml).toContain('<dhEmi>2026-06-10T14:45:00-04:00</dhEmi>');
+      });
+
+      it('takes the key’s year and month from that moment, so an evening sale stays in its month', () => {
+        // 01:10 UTC on 1 July is 22:10 on 30 June in São Paulo: a June NF-e, whose key says June
+        // (rejeição 561 otherwise). Read from the UTC date, both said July.
+        const late = issuedAt('2026-07-01T01:10:00Z');
+        expect(builder.build(late).xml).toContain('<dhEmi>2026-06-30T22:10:00-03:00</dhEmi>');
+        expect(builder.accessKey(late).slice(2, 6)).toBe('2606');
+      });
+
+      it('refuses a document that has no moment of issue, rather than dating it at noon', () => {
+        expect(() => builder.build(input({ invoice: { ...invoice, issuedAt: null } as Invoice }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.document_has_no_issue_moment' }),
+        );
+      });
+    });
+
+    describe('the numeric code and the application', () => {
+      it.each([
+        ['12345678', 'consecutive-digits'],
+        ['90123456', 'consecutive-digits'],
+        ['00000000', 'repeated-digit'],
+        ['77777777', 'repeated-digit'],
+        // The document's own number, 123.
+        ['00000123', 'document-number'],
+      ])('refuses the code %s, which rule B03-10 forbids (%s)', (numericCode, rule) => {
+        expect(() => builder.build(input({ numericCode }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.br.numeric_code_refused', params: { code: numericCode, rule } }),
+        );
+      });
+
+      it('states the application that issued it in verProc, and refuses one verProc cannot hold', () => {
+        expect(builder.build(input()).xml).toContain('<verProc>Virtex 1.4.0</verProc>');
+        for (const issuingApplication of ['', ' Virtex', 'Virtex 1.4.0-release.12']) {
+          expect(() => builder.build(input({ issuingApplication }))).toThrow(
+            expect.objectContaining({ messageKey: 'einvoicing.br.issuing_application_not_stated' }),
+          );
+        }
+      });
+    });
+
     it.each([
       ['el emisor sin CNPJ', { organization: { ...organization, taxId: '123' } as unknown as Organization }, 'einvoicing.br.organization_has_no_valid_cnpj_nf'],
-      ['el receptor sin documento', { customer: { ...customer, taxId: null } as unknown as Customer }, 'einvoicing.br.customer_customer_has_neither_cnpj_nor'],
+      ['el receptor sin documento', { buyer: { ...buyer, identity: null, kind: null } }, 'einvoicing.br.customer_customer_has_neither_cnpj_nor'],
       ['sin códigos IBGE', { municipalityCode: '' }, 'einvoicing.br.ibge_codes_issuing_state_municipality_missing'],
     ])('refuses to build with %s', (_name, overrides, messageKey) => {
       expect(() => builder.build(input(overrides as Partial<NfeBuildInput>))).toThrow(

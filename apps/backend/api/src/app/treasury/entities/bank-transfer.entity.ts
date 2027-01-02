@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -27,6 +28,7 @@ import { numericTransformerNotNull } from '../../common/database/numeric.transfo
  * `journal_entry_id` ties the row to the entry that put it in the ledger, which nothing did before:
  * the transfer and its accounting were two unrelated records.
  */
+@Audited()
 @Entity({ name: 'bank_transfers' })
 @Index('IDX_bank_transfers_org_date', ['organizationId', 'date'])
 export class BankTransfer {

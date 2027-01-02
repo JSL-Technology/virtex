@@ -1,53 +1,66 @@
-import { Customer } from '../../customers/entities/customer.entity';
-import { TaxpayerKind, TaxpayerType, regimeDocumentCode } from '../../markets';
+import { BadRequestError } from '../../i18n/localized.exception';
+import { fiscalIdentifierFor, regimePartyDocument, type RegimePartyDocument } from '../../markets';
+import type { DocumentBuyer } from './document-buyer';
 
-/**
- * The buyer's document type as an e-invoicing regime names it, read from the catalogue.
- *
- * The NF-e, AFIP and SUNAT builders used to answer "is this buyer a CNPJ or a CPF, a CUIT or a DNI,
- * a RUC or a DNI?" by counting the digits of `taxId`. A mistyped number then collides with a real
- * one of another kind, and the document goes to the authority declared as the wrong type. The
- * customer now records WHICH document it holds — `identityDocumentTypeCode` against the same
- * catalogue every other module validates against — so the builder can state the type instead of
- * inferring it (A-02).
- *
- * Resolution order: the recorded document type's `regimeCodes` entry, then — for a legacy record
- * that has a taxpayer kind but no document type — that kind's default invoicing document for the
- * country. Null when neither is known, which the caller renders as its regime's "unidentified party"
- * (AFIP `99`, SUNAT `0`).
- */
-export function buyerRegimeDocumentCode(
-  regime: string,
-  customer: Pick<
-    Customer,
-    'identityDocumentTypeCode' | 'identityDocumentCountry' | 'taxpayerType'
-  >,
-  fallbackCountry: string,
-): string | null {
-  return regimeDocumentCode(regime, {
-    countryCode: customer.identityDocumentCountry ?? fallbackCountry,
-    code: customer.identityDocumentTypeCode,
-    kind: taxpayerKindOf(customer.taxpayerType),
-  });
+/** The buyer's number with the code the regime gives the document it is. */
+export interface RegimeBuyerDocument extends RegimePartyDocument {
+  taxId: string;
 }
 
 /**
- * The catalogue's person/company axis for a customer's fiscal classification.
+ * The buyer's document as `regime`, the e-invoicing of `market`, names it: the code the catalogue
+ * declares for the document the invoice froze (`regimePartyDocument`).
  *
- * `TaxpayerType` also carries designations that are not a kind of person — a withholding agent and a
- * government body are both juridical persons and file under a company identifier, so they map to
- * `COMPANY`. `FOREIGN` (and an unset value) map to null: a foreign buyer holds no domestic document
- * type, and the caller treats them as unidentified for its regime.
+ * Null for a buyer the document names by no number: what an unidentified buyer is, and whether
+ * the regime admits one, is each builder's to say. A document the regime gives no code is refused
+ * by name. The builders used to fall back to the buyer's kind and then to their «unidentified»
+ * code, so a passport went to the AFIP as `99` consumidor final with its digits as the number,
+ * and a Dominican RNC to the DIAN as a Colombian NIT, its last digit split off as a check digit
+ * (L-8b2).
  */
-function taxpayerKindOf(type: TaxpayerType | null | undefined): TaxpayerKind | null {
-  switch (type) {
-    case TaxpayerType.INDIVIDUAL:
-      return TaxpayerKind.INDIVIDUAL;
-    case TaxpayerType.COMPANY:
-    case TaxpayerType.WITHHOLDING_AGENT:
-    case TaxpayerType.GOVERNMENT:
-      return TaxpayerKind.COMPANY;
-    default:
-      return null;
+export function regimeBuyerDocument(regime: string, market: string, buyer: DocumentBuyer): RegimeBuyerDocument | null {
+  if (!buyer.identity) return null;
+  const { taxId, document } = buyer.identity;
+  const named = regimePartyDocument(regime, market, document);
+  if (!named) {
+    throw new BadRequestError('einvoicing.buyer_document_not_declared_for_regime', {
+      buyer: buyer.name,
+      document: `${document.code} (${document.country})`,
+      regime: regime.toUpperCase(),
+    });
   }
+  return { ...named, taxId };
+}
+
+/**
+ * The buyer's document, for a regime that identifies a buyer by one document only — the SII by the
+ * RUT, the SAT by the RFC: anything else is refused by name rather than written into the RUT's or
+ * the RFC's place.
+ */
+export function requireBuyerDocument(
+  regime: string,
+  buyer: DocumentBuyer,
+  accepted: { code: string; country: string },
+): string | null {
+  if (!buyer.identity) return null;
+  const { taxId, document } = buyer.identity;
+  if (document.code !== accepted.code || document.country !== accepted.country) {
+    throw new BadRequestError('einvoicing.buyer_document_not_declared_for_regime', {
+      buyer: buyer.name,
+      document: `${document.code} (${document.country})`,
+      regime: regime.toUpperCase(),
+    });
+  }
+  return taxId;
+}
+
+/**
+ * The issuer's document code under `regime`: the code of the market's fiscal identifier, which is
+ * what an issuer registered with the authority holds. A market whose fiscal identifier declares no
+ * code for its own regime is a defect of the catalogue, not of the document.
+ */
+export function issuerRegimeDocumentCode(regime: string, country: string): string {
+  const code = fiscalIdentifierFor(country)?.regimeCodes?.[regime];
+  if (!code) throw new Error(`The fiscal identifier of ${country} declares no code for the ${regime} regime`);
+  return code;
 }

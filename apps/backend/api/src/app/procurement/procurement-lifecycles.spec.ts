@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { canTransition, mainPath } from '@virtex/shared/types';
+import { canTransition, isEditable, mainPath } from '@virtex/shared/types';
 
 import { PURCHASE_ORDER_LIFECYCLE, REQUISITION_LIFECYCLE } from './procurement-lifecycles';
 import { PurchaseOrderStatus } from './entities/purchase-order.entity';
@@ -22,6 +22,15 @@ describe('ciclos de vida de compras', () => {
     ['purchase-requisition', REQUISITION_LIFECYCLE] as const,
     ['purchase-order', PURCHASE_ORDER_LIFECYCLE] as const,
   ];
+
+  it('solo el borrador es editable: nada cambia bajo el aprobador (QA-003)', () => {
+    for (const status of Object.values(PurchaseOrderStatus)) {
+      expect([status, isEditable(PURCHASE_ORDER_LIFECYCLE, status)]).toEqual([status, status === PurchaseOrderStatus.DRAFT]);
+    }
+    for (const status of Object.values(PurchaseRequisitionStatus)) {
+      expect([status, isEditable(REQUISITION_LIFECYCLE, status)]).toEqual([status, status === PurchaseRequisitionStatus.DRAFT]);
+    }
+  });
 
   it('la requisición no puede saltarse la aprobación', () => {
     expect(

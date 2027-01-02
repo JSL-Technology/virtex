@@ -20,6 +20,18 @@ export enum TaxpayerKind {
 /** {@link TaxpayerKind} as its string values, for data that travels through JSON. */
 export type TaxpayerKindValue = `${TaxpayerKind}`;
 
+/**
+ * A number with the document it is and the state that issued it, as a record states them
+ * (`CK_*_tax_id_document`, L-8): which document a number is comes from here, never from its shape.
+ */
+export interface StatedDocument {
+  readonly taxId: string | null;
+  /** The catalogue's code (`identity_document_types.code`): `RNC`, `CEDULA`, `CUIT`. */
+  readonly type: string | null;
+  /** ISO 3166-1 alpha-2 of the issuing state, `XX` for a passport. */
+  readonly country: string | null;
+}
+
 /** Who a document identifies. Ternary, not boolean: a Chilean RUT identifies both. */
 export type DocumentAppliesTo = 'individual' | 'company' | 'both';
 
@@ -103,6 +115,35 @@ export interface FiscalFieldOption {
   labelKey?: string;
   /** Restrict the option to one kind of taxpayer, where the catalogue does. */
   appliesTo?: readonly TaxpayerKindValue[];
+  /**
+   * The first-level division of the address the entry lies in (`MarketProfile.address.divisions`),
+   * for a catalogue of places: a Dominican municipality within its province. Such an entry is
+   * offered, and accepted, only to a company whose address is in that division; to one whose
+   * division is not known, none is.
+   */
+  division?: string;
+  /**
+   * An answer that stands alone in a multi-valued field: chosen, it is the only one. Colombia's
+   * `R-99-PN` («No aplica – Otros») is what a taxpayer states when it holds none of the other
+   * responsibilities (Anexo técnico 1.9, table 13.2.6.1), so a list that names it beside another
+   * one contradicts itself.
+   */
+  exclusive?: boolean;
+  /**
+   * Offered only beside these answers of another field of the same profile. Mexico's
+   * `c_UsoCFDI` lists, per use, the receiver regimes it admits (column «Régimen Fiscal Receptor»):
+   * `D01` honorarios médicos is a use of a natural person under 605, 606, 608…, never of a
+   * company under 601 (CFDI40161).
+   */
+  onlyWith?: FiscalOptionCondition;
+}
+
+/** The answers of another field an option is offered beside (`FiscalFieldOption.onlyWith`). */
+export interface FiscalOptionCondition {
+  /** The field it follows, answered before it. */
+  key: string;
+  /** The answers of that field it is offered beside. */
+  codes: readonly string[];
 }
 
 /**
@@ -144,6 +185,21 @@ export interface FiscalFieldSpec {
   /** Restrict the whole field to one kind of taxpayer. */
   appliesTo?: readonly TaxpayerKindValue[];
   /**
+   * Buyer fields only. `identified`: `required` binds a buyer that states a tax ID, and the field
+   * is optional to one that states none. Where every document of the market names its buyer's tax
+   * ID — every Chilean DTE names a RUT — a buyer without one is issued nothing that reads the
+   * answer, its «Consumidor final» included, and is not made to invent one (L-8b3c). A buyer with
+   * one answers it before it is saved, and a document is never numbered without it.
+   */
+  requiredOf?: 'identified';
+  /**
+   * Whether the field is answered follows another answer of the same profile, as the authority
+   * rules it: Brazil's buyer states its Inscrição Estadual as a contribuinte de ICMS (`indIEDest`
+   * 1), must not state one as a contribuinte isento (2), and may as a não contribuinte (9), in the
+   * same document (L-8b3d). With it, `required` says nothing: the other answer decides.
+   */
+  dependsOn?: FiscalFieldDependency;
+  /**
    * The authority asks it of every DOCUMENT, not once of the taxpayer: the Dominican
    * `TipoIngresos` is a field of each e-CF and of each line of the 607, and one company can issue
    * operations income and a lease in the same month (audit 2026-12-13, F-06). The taxpayer's answer
@@ -152,6 +208,16 @@ export interface FiscalFieldSpec {
    * returns that list it later read the same answer whatever the profile says by then.
    */
   documentLevel?: boolean;
+}
+
+/** How a fiscal field follows another answer of its profile (`FiscalFieldSpec.dependsOn`). */
+export interface FiscalFieldDependency {
+  /** The field whose answer decides: a `select` of the same profile. */
+  key: string;
+  /** The field is required when that answer is one of these codes. */
+  requiredFor: readonly string[];
+  /** The field must be left unanswered when that answer is one of these codes. */
+  refusedFor: readonly string[];
 }
 
 export interface MarketIdentity {
@@ -170,6 +236,17 @@ export interface MarketIdentity {
   structuralChecks: readonly string[];
   /** Registration data the authority requires. Empty where it requires none. */
   fiscalFields: readonly FiscalFieldSpec[];
+  /**
+   * What the authority has the issuer state about its BUYER on a document, beyond the buyer's name,
+   * document and address: AFIP's `CondicionIVAReceptorId` (RG 5616). A fact about the buyer, not
+   * about one sale, so it is answered once on the customer (`customers.fiscal_profile`), checked
+   * against these fields with the customer's kind of person, and frozen on each document with the
+   * rest of the buyer (`invoices.customer_fiscal_profile`), so a document re-sent later states what it
+   * was issued with. A required field the document's buyer does not answer stops the document
+   * before it is numbered, naming the field: a code is never supplied for the buyer. Empty where the
+   * authority asks nothing more of the buyer.
+   */
+  buyerFiscalFields: readonly FiscalFieldSpec[];
   /**
    * The code this market's e-invoicing regime gives a document no single state issues — a
    * passport — by document code, then by regime tag. A passport is `06` to one authority and `41`

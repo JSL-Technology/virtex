@@ -1,5 +1,4 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DataTransferContext, DataTransferDataset } from '../contracts/data-transfer/data-transfer.contract';
 import { DataTransferRegistry } from '../contracts/data-transfer/data-transfer.registry';
@@ -7,6 +6,7 @@ import { PERMISSIONS } from '../shared/permissions';
 import { CreateProductDto } from './dto/create-product.dto';
 import { Product } from './entities/product.entity';
 import { InventoryService } from './inventory.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Products, for export and import (QA A-10).
@@ -50,7 +50,7 @@ export class ProductsDataTransferProvider implements DataTransferDataset<CreateP
   constructor(
     private readonly registry: DataTransferRegistry,
     private readonly service: InventoryService,
-    @InjectRepository(Product) private readonly products: Repository<Product>,
+    @InjectTenantRepository(Product) private readonly products: Repository<Product>,
   ) {}
 
   onModuleInit(): void {

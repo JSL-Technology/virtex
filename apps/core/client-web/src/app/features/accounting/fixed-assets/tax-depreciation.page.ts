@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { Download, LucideAngularModule } from 'lucide-angular';
-import { TranslateModule, FORMAT_PIPES, LocaleStore } from '@virtex/shared/ui-i18n';
+import { TranslateModule, FORMAT_PIPES, LocaleStore, tenantToday } from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { ListShellComponent } from '../../../shared/components/gestures';
 import { VxAmountComponent } from '../../../shared/components/amount';
@@ -26,7 +26,7 @@ const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const EXPORT_PAGE = 500;
 
 /** The months a report opens on: from January of the last month that ended, through it. */
-export function defaultTaxPeriod(today = new Date()): { from: string; to: string } {
+export function defaultTaxPeriod(today: string = tenantToday()): { from: string; to: string } {
   const to = previousMonth(today);
   return { from: `${to.slice(0, 4)}-01`, to };
 }

@@ -9,9 +9,11 @@ import {
   TaxpayerKind,
   fiscalIdentifierFor,
   knownMarket,
+  storedDivision,
   taxpayerKindAffectsValidation,
   validateFiscalFields,
   validateTaxId,
+  type FiscalFieldError,
   type TaxpayerKindValue,
 } from '../../markets';
 
@@ -46,6 +48,11 @@ function message(key: string, params: Record<string, unknown> = {}): string {
 /** Reads the country code off the object being validated, whatever it is nested under. */
 function countryOf(args: ValidationArguments): string {
   return (args.object as { countryCode?: string }).countryCode ?? '';
+}
+
+/** Reads the declared first-level division of the address, for the answers that are places within it. */
+function divisionOf(args: ValidationArguments): string | null {
+  return storedDivision(countryOf(args), (args.object as { state?: unknown }).state);
 }
 
 /** Reads the declared taxpayer kind, when the payload carries one. */
@@ -141,11 +148,8 @@ export function IsTaxIdValidForCountry(validationOptions?: ValidationOptions) {
 @ValidatorConstraint({ name: 'isStateValidForCountry', async: false })
 export class StateForCountryConstraint implements ValidatorConstraintInterface {
   validate(value: unknown, args: ValidationArguments): boolean {
-    const address = knownMarket(countryOf(args))?.profile.address;
-    if (!address) return true;
-    if (typeof value !== 'string' || !value.trim()) return false;
-    if (!address.divisions) return true;
-    return address.divisions.some((d) => d.code === value.trim().toUpperCase());
+    if (!knownMarket(countryOf(args))) return true;
+    return storedDivision(countryOf(args), value) !== null;
   }
 
   defaultMessage(args: ValidationArguments): string {
@@ -233,7 +237,8 @@ export class FiscalProfileForCountryConstraint implements ValidatorConstraintInt
     // both shapes, so nothing is coerced here; coercing is how a list would silently become the
     // string "O-13,O-23" and then fail an option check.
     return (
-      validateFiscalFields(country, kind, (value ?? {}) as Record<string, unknown>).length === 0
+      validateFiscalFields(country, kind, (value ?? {}) as Record<string, unknown>, { division: divisionOf(args) })
+        .length === 0
     );
   }
 
@@ -243,20 +248,25 @@ export class FiscalProfileForCountryConstraint implements ValidatorConstraintInt
     const raw = args.value;
     const values =
       raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-    const errors = validateFiscalFields(country, kind, values);
+    const errors = validateFiscalFields(country, kind, values, { division: divisionOf(args) });
     if (errors.length === 0) return message('validation.fiscal.profile_invalid');
 
     // Each problem is its own key with its own field label; the factory translates them and joins
     // them with `Intl.ListFormat`, so the separator is the reader's, not a hardcoded semicolon.
-    const reasons: Record<string, string> = {
+    // One message per reason, and every reason has one: a new reason the market's rule learns is a
+    // compile error here, not the message of another (it fell to «not for this country»).
+    const reasons: Record<FiscalFieldError['reason'], string> = {
       required: 'validation.fiscal.field_required',
       unknown_option: 'validation.fiscal.field_unknown_option',
       bad_format: 'validation.fiscal.label_not_expected_format',
+      unexpected: 'validation.fiscal.field_not_for_country',
+      not_applicable: 'validation.fiscal.field_not_applicable',
+      not_combinable: 'validation.fiscal.field_not_combinable',
     };
 
     return message('validation.fiscal.profile_incomplete', {
       details: errors.map((error) => ({
-        key: reasons[error.reason] ?? 'validation.fiscal.field_not_for_country',
+        key: reasons[error.reason],
         params: { label: error.label },
       })),
     });

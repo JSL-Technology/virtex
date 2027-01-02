@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { ExclusiveJob } from '../../../shared/scheduling/exclusive-job';
 import { forEachTenant } from '../../../shared/tenancy/tenant-job';
 import { SchedulerLockService } from '../../../shared/scheduler/scheduler-lock.service';
 import { externalEffectAllowed, ExternalEffect } from '../../../config/external-effects';
 import { DgiiRangeVoidService } from './dgii-range-void.service';
 import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
+import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MINUTES = 15;
@@ -29,7 +29,7 @@ export class DgiiDeclarationsReconciler {
   constructor(
     private readonly rangeVoids: DgiiRangeVoidService,
     private readonly answers: DgiiReceivedAnswersService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly schedulerLock: SchedulerLockService,
   ) {}
 
@@ -39,11 +39,9 @@ export class DgiiDeclarationsReconciler {
     if (!externalEffectAllowed(ExternalEffect.FiscalAuthority)) return;
     await this.schedulerLock.pruneFinished('fiscal-declarations', ONE_DAY_MS);
     await this.schedulerLock.runOnce('fiscal-declarations', slot(EVERY_MINUTES), () =>
-      forEachTenant(
-        this.dataSource,
-        async (organizationId) => {
+      this.db.forEachTenant(async (organizationId) => {
           // Only the companies with something to declare: one indexed probe each.
-          const [owed]: Array<{ voids: number; answers: number }> = await this.dataSource.query(
+          const [owed]: Array<{ voids: number; answers: number }> = await this.db.query(
             `SELECT count(*) FILTER (WHERE "stretch_closed_at" IS NOT NULL)::int AS voids,
                     count(*) FILTER (WHERE "received_document_id" IS NOT NULL)::int AS answers
                FROM "fiscal_document_events"

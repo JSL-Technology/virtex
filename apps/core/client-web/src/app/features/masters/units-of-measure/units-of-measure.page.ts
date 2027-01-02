@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@virtex/shared/types';
 import { Component, ChangeDetectionStrategy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -49,7 +50,7 @@ export class UnitsOfMeasurePage implements OnInit {
   protected readonly CATEGORIES = UNIT_CATEGORIES;
 
   /** A company's own units are managed by whoever manages its master data. */
-  readonly canManage = computed(() => this.auth.hasPermissions(['units_of_measure:manage']));
+  readonly canManage = computed(() => this.auth.hasPermissions([PERMISSIONS.UNITS_OF_MEASURE_MANAGE]));
 
   readonly units = signal<UnitOfMeasure[]>([]);
   readonly loading = signal(true);

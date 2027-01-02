@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource } from 'typeorm';
 import { cursorPage } from '../../common/public-api/cursor-page';
 import { NotFoundError } from '../../i18n/localized.exception';
 import { AuthenticatedUser } from '../../security/principal';
@@ -12,6 +11,7 @@ import { WebhookEndpoint } from './webhook-endpoint.entity';
 import { messageOf } from './webhook-dispatcher.service';
 import { mayRead } from './webhook-endpoints.service';
 import { ListWebhookDeliveriesQuery } from './webhooks.dto';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** How long events and their deliveries are kept: they repeat the data of customers and invoices. */
 export const WEBHOOK_RETENTION_DAYS = 30;
@@ -38,11 +38,11 @@ export interface WebhookDeliveryDetail extends WebhookDeliveryView {
 export class WebhookDeliveriesService {
   private readonly logger = new Logger(WebhookDeliveriesService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   async list(endpointId: string, query: ListWebhookDeliveriesQuery, organizationId: string): Promise<{ data: WebhookDeliveryView[]; nextCursor: string | null }> {
     await this.assertEndpoint(endpointId, organizationId);
-    const found = this.dataSource.manager
+    const found = this.db.manager
       .createQueryBuilder(WebhookDelivery, 'delivery')
       .innerJoinAndSelect('delivery.event', 'event')
       .where('delivery.organizationId = :organizationId AND delivery.endpointId = :endpointId', { organizationId, endpointId });
@@ -52,7 +52,7 @@ export class WebhookDeliveriesService {
   }
 
   async detail(endpointId: string, id: string, user: AuthenticatedUser): Promise<WebhookDeliveryDetail> {
-    const delivery = await this.dataSource.manager.findOne(WebhookDelivery, {
+    const delivery = await this.db.manager.findOne(WebhookDelivery, {
       where: { id, endpointId, organizationId: user.organizationId },
       relations: ['event'],
     });
@@ -74,9 +74,7 @@ export class WebhookDeliveriesService {
   @Cron('23 5 * * *', { name: 'webhook-retention' })
   @ExclusiveJob()
   async nightly(only?: readonly string[]): Promise<void> {
-    await forEachTenant(
-      this.dataSource,
-      async (organizationId) => void (await this.purge(organizationId)),
+    await this.db.forEachTenant(async (organizationId) => void (await this.purge(organizationId)),
       only,
       (organizationId, error) => this.logger.error({ event: 'webhook_retention_failed', organizationId, error: (error as Error)?.message }, 'could not forget old events'),
     );
@@ -84,7 +82,7 @@ export class WebhookDeliveriesService {
 
   /** Forgets one company's old events, and with each its deliveries. Returns how many. */
   async purge(organizationId: string): Promise<number> {
-    const manager = currentTenantStore()?.manager ?? this.dataSource.manager;
+    const manager = currentTenantStore()?.manager ?? this.db.manager;
     let forgotten = 0;
     for (let last = BATCH; last === BATCH; forgotten += last) {
       const [{ n }]: Array<{ n: number }> = await manager.query(
@@ -107,7 +105,7 @@ export class WebhookDeliveriesService {
    * also what tells an attempt under way that it is no longer the last.
    */
   private async requeue(endpointId: string, organizationId: string, id: string | null): Promise<number> {
-    const [, queued]: [unknown, number] = await this.dataSource.query(
+    const [, queued]: [unknown, number] = await this.db.query(
       `UPDATE "webhook_deliveries"
           SET "status" = 'PENDING', "next_attempt_at" = now(), "attempts" = CASE WHEN "status" = 'PENDING' THEN "attempts" ELSE 0 END
         WHERE "endpoint_id" = $1 AND "organization_id" = $2 AND ("id" = $3 OR ($3::uuid IS NULL AND "status" = 'FAILED'))`,
@@ -117,7 +115,7 @@ export class WebhookDeliveriesService {
   }
 
   private async assertEndpoint(id: string, organizationId: string): Promise<void> {
-    if (!(await this.dataSource.manager.exists(WebhookEndpoint, { where: { id, organizationId } }))) throw new NotFoundError('integrations.webhook_not_found');
+    if (!(await this.db.manager.exists(WebhookEndpoint, { where: { id, organizationId } }))) throw new NotFoundError('integrations.webhook_not_found');
   }
 }
 

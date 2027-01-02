@@ -4,10 +4,15 @@ import { DataSource } from 'typeorm';
 import { PRODUCT_CODES, VERTICAL_PRODUCT_CODES, productDescriptionKey, productNameKey } from '@virtex/shared/types';
 import { I18nService } from '../../i18n/i18n.service';
 import { cellDeployments, parseProductUrls } from '../../config/product-deployments';
-import { describeWithDb, openTestDataSource } from '../../common/database/testing/integration-db';
+import {
+  AppRoleHarness,
+  describeWithDb,
+  openAppRoleHarness,
+} from '../../common/database/testing/integration-db';
 import { PRODUCT_CATALOGUE, PRODUCT_DEFINITIONS } from './product-definitions';
 import { ProductCatalogService } from './product-catalog.service';
 import { SHARED_CAPABILITIES, SHARED_CAPABILITY_CODES } from './shared-capabilities';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 const REPOSITORY = join(__dirname, '../../../../../../..');
 
@@ -100,22 +105,26 @@ describe('product catalogue', () => {
 
 describeWithDb('product catalogue in the control plane', () => {
   jest.setTimeout(60_000);
+  // AUDIT-005: `ds` is the application role (RLS on), `admin` writes the fixtures.
+  let db: AppRoleHarness;
   let ds: DataSource;
+  let admin: DataSource;
   const originalEnv = process.env['NODE_ENV'];
 
   const service = (cellCode = 'primary') =>
-    new ProductCatalogService(ds, {
+    new ProductCatalogService(new TenantUnitOfWork(ds), {
       get: (key: string) => (key === 'CELL_CODE' ? cellCode : undefined),
       getOrThrow: () => 'https://app.example.com',
     } as never);
 
   beforeAll(async () => {
-    ds = await openTestDataSource();
+    db = await openAppRoleHarness();
+    ({ app: ds, admin } = db);
   });
 
   afterAll(async () => {
     process.env['NODE_ENV'] = originalEnv;
-    await ds?.destroy();
+    await db?.close();
   });
 
   it('records every product, in catalogue order: the suite generally available, Retail in preview, the rest planned', async () => {
@@ -128,7 +137,7 @@ describeWithDb('product catalogue in the control plane', () => {
   });
 
   it('refuses a vertical generally available ahead of the shared capabilities it requires', async () => {
-    await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'ga' WHERE "code" = 'retail'`);
+    await admin.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'ga' WHERE "code" = 'retail'`);
     try {
       const unmet = PRODUCT_DEFINITIONS.retail.requires.filter((code) => SHARED_CAPABILITIES[code].status !== 'available');
       expect(unmet).toEqual(expect.arrayContaining(['offline-sales', 'promotions', 'inventory-traceability']));
@@ -139,12 +148,12 @@ describeWithDb('product catalogue in the control plane', () => {
       await expect(service().onApplicationBootstrap()).rejects.toThrow(/retail is generally available but requires/);
     } finally {
       process.env['NODE_ENV'] = originalEnv;
-      await ds.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'preview' WHERE "code" = 'retail'`);
+      await admin.query(`UPDATE "control_plane"."products" SET "lifecycle" = 'preview' WHERE "code" = 'retail'`);
     }
   });
 
   it('refuses to serve, outside development, when code, configuration and control plane disagree', async () => {
-    await ds.query(`INSERT INTO "control_plane"."products" ("code", "lifecycle") VALUES ('qa-unknown', 'planned')`);
+    await admin.query(`INSERT INTO "control_plane"."products" ("code", "lifecycle") VALUES ('qa-unknown', 'planned')`);
     try {
       const wrong = service('qa-nowhere');
       expect(await wrong.inconsistencies()).toEqual([
@@ -157,7 +166,7 @@ describeWithDb('product catalogue in the control plane', () => {
       await expect(wrong.onApplicationBootstrap()).resolves.toBeUndefined();
     } finally {
       process.env['NODE_ENV'] = originalEnv;
-      await ds.query(`DELETE FROM "control_plane"."products" WHERE "code" = 'qa-unknown'`);
+      await admin.query(`DELETE FROM "control_plane"."products" WHERE "code" = 'qa-unknown'`);
     }
   });
 });

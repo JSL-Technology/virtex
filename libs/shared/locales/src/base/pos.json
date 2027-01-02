@@ -44,6 +44,26 @@
     "en": "Enter the buyer's name or company name: the tax-credit document states it beside their identification.",
     "pt": "Informe o nome ou a razão social do comprador: o comprovante com crédito fiscal o traz junto à identificação."
   },
+  "pos.buyer_document_ambiguous": {
+    "es": "«{{value}}» es válido como más de un documento ({{documents}}). Indica cuál es el del comprador.",
+    "en": "“{{value}}” is valid as more than one document ({{documents}}). State which one the buyer holds.",
+    "pt": "“{{value}}” é válido como mais de um documento ({{documents}}). Indica qual é o do comprador."
+  },
+  "pos.buyer_document_invalid": {
+    "es": "La identificación del comprador no es un {{document}} válido. Revisa que esté completa y bien tecleada.",
+    "en": "The buyer's identification is not a valid {{document}}. Check that it is complete and correctly typed.",
+    "pt": "A identificação do comprador não é um {{document}} válido. Verifica se está completa e bem digitada."
+  },
+  "pos.buyer_document_not_issued": {
+    "es": "{{country}} no emite el documento «{{code}}». Elige uno de los documentos de su catálogo.",
+    "en": "{{country}} does not issue the document “{{code}}”. Choose one of the documents in its catalogue.",
+    "pt": "{{country}} não emite o documento “{{code}}”. Escolhe um dos documentos do seu catálogo."
+  },
+  "pos.buyer_document_type_required": {
+    "es": "Indica qué documento de {{country}} es la identificación del comprador.",
+    "en": "State which {{country}} document the buyer's identification is.",
+    "pt": "Indica qual documento de {{country}} é a identificação do comprador."
+  },
   "pos.buyer_tax_id_not_supported": {
     "es": "En este país la caja no emite el comprobante con crédito fiscal del comprador ({{authority}}). Emite una factura desde Ventas.",
     "en": "In this country the till does not issue the buyer's tax-credit document ({{authority}}). Issue an invoice from Sales.",

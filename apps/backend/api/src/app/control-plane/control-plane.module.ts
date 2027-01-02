@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { TenantDirectoryPort } from '../shared/tenancy/ports/tenant-directory.port';
 import { ControlPlaneService } from './control-plane.service';
 import { ProductCatalogService } from './catalog/product-catalog.service';
@@ -16,6 +15,8 @@ import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { ProductEntitlementsReader } from './subscriptions/product-entitlements.reader';
 import { CompanyPlacementReader } from './placement/company-placement.reader';
 import { CompanyPlacementGuard } from './placement/company-placement.guard';
+import { CompanyAccessSessionContributor } from './session/company-access.session-contributor';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 /**
  * The control plane (ADR-0005, ADR-0011, ADR-0014): customers, their tenants, the cells that host
@@ -27,7 +28,7 @@ import { CompanyPlacementGuard } from './placement/company-placement.guard';
   imports: [
     // The history of a company's subscription is written by `SubscriptionsService`, here, and
     // nowhere else (`verify:subscription-writes`): the module that writes it registers it.
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Cell,
       SubscriberOrganization,
       Tenant,
@@ -46,6 +47,8 @@ import { CompanyPlacementGuard } from './placement/company-placement.guard';
     ProductEntitlementsReader,
     CompanyPlacementReader,
     CompanyPlacementGuard,
+    // What each company works under and whether it can be served, told to the session (ARQ-07).
+    CompanyAccessSessionContributor,
     { provide: TenantDirectoryPort, useExisting: ControlPlaneService },
   ],
   exports: [

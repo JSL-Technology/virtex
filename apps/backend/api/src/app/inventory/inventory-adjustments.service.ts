@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import {
   InventoryAdjustment,
   InventoryAdjustmentLine,
@@ -15,14 +15,14 @@ import {
   ReverseInventoryAdjustmentDto,
   SaveInventoryAdjustmentDto,
 } from './dto/inventory-adjustment.dto';
-import { allocateDocumentNumber, DOCUMENT_SEQUENCE_SCOPE } from '../shared/numbering/document-numbers';
+import { DocumentNumbering } from '../contracts/document-numbering/document-numbering.contract';
 import { BadRequestError, ConflictError, NotFoundError } from '../i18n/localized.exception';
 import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { PeriodGateRegistry } from '../contracts/closing/period-gate.contract';
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
-import { organizationDefaultAccounts } from '../organizations/contracts/default-accounts.contract';
 import { personDisplayNames } from '../users/contracts/person-names.contract';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 const round6 = (value: number): number => roundAmount(value, 6);
 const EPSILON = 1e-9;
@@ -101,14 +101,16 @@ export class InventoryAdjustmentsService {
   private readonly logger = new Logger(InventoryAdjustmentsService.name);
 
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly ledger: StockLedgerService,
     private readonly posting: InventoryPostingService,
     private readonly periods: PeriodGateRegistry,
+    /** Every document number comes from its series (ARQ-04). */
+    private readonly numberSeries: DocumentNumbering,
   ) {}
 
   async findAll(organizationId: string, query: InventoryAdjustmentQueryDto = {}) {
-    const qb = this.dataSource
+    const qb = this.db
       .getRepository(InventoryAdjustment)
       .createQueryBuilder('adjustment')
       .leftJoin('adjustment.warehouse', 'warehouse')
@@ -124,7 +126,7 @@ export class InventoryAdjustmentsService {
     return rows.map(({ warehouse, ...row }) => ({ ...row, warehouseName: warehouse?.name ?? null }));
   }
 
-  async findOne(id: string, organizationId: string, manager: EntityManager = this.dataSource.manager): Promise<InventoryAdjustmentView> {
+  async findOne(id: string, organizationId: string, manager: EntityManager = this.db.manager): Promise<InventoryAdjustmentView> {
     const adjustment = await manager.findOne(InventoryAdjustment, {
       where: { id, organizationId },
       relations: { lines: { product: true }, warehouse: true },
@@ -172,11 +174,11 @@ export class InventoryAdjustmentsService {
    * soon as the date is chosen rather than after the person has typed every line.
    */
   async checkDate(organizationId: string, date: string): Promise<AdjustmentDateReadiness> {
-    return this.dateReadiness(this.dataSource.manager, organizationId, toIsoDate(date));
+    return this.dateReadiness(this.db.manager, organizationId, toIsoDate(date));
   }
 
   async create(dto: SaveInventoryAdjustmentDto, organizationId: string, actorUserId: string | null): Promise<InventoryAdjustmentView> {
-    const id = await this.dataSource.transaction(async (manager) => {
+    const id = await this.db.transaction(async (manager) => {
       await this.validate(manager, organizationId, dto);
       const date = toIsoDate(dto.date);
       await this.assertPostableDate(manager, organizationId, date);
@@ -199,7 +201,7 @@ export class InventoryAdjustmentsService {
   }
 
   async update(id: string, dto: SaveInventoryAdjustmentDto, organizationId: string): Promise<InventoryAdjustmentView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const adjustment = await this.lockDraft(manager, id, organizationId);
       await this.validate(manager, organizationId, dto);
       const date = toIsoDate(dto.date);
@@ -218,7 +220,7 @@ export class InventoryAdjustmentsService {
   }
 
   async cancel(id: string, organizationId: string, actorUserId: string | null = null): Promise<InventoryAdjustmentView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const adjustment = await this.lockDraft(manager, id, organizationId);
       adjustment.status = InventoryAdjustmentStatus.CANCELLED;
       adjustment.cancelledByUserId = actorUserId;
@@ -234,7 +236,7 @@ export class InventoryAdjustmentsService {
     actorUserId: string | null,
     onBalanceChange?: BalanceChangeDecision,
   ): Promise<InventoryAdjustmentView> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const adjustment = await this.lockDraft(manager, id, organizationId);
       await this.postLocked(manager, organizationId, adjustment, actorUserId, onBalanceChange);
     });
@@ -255,7 +257,7 @@ export class InventoryAdjustmentsService {
     actorUserId: string | null,
     dto: ReverseInventoryAdjustmentDto,
   ): Promise<InventoryAdjustmentView> {
-    const reversalId = await this.dataSource.transaction(async (manager) => {
+    const reversalId = await this.db.transaction(async (manager) => {
       const original = await this.lockAdjustment(manager, id, organizationId);
       if (original.status !== InventoryAdjustmentStatus.POSTED) {
         throw new ConflictError('inventory.adjustment_reverse_not_posted', { number: original.number });
@@ -533,17 +535,14 @@ export class InventoryAdjustmentsService {
   }
 
   private async accountsConfigured(manager: EntityManager, organizationId: string): Promise<boolean> {
-    const accounts = await organizationDefaultAccounts(manager, organizationId, [
-      'defaultInventoryId',
-      'defaultInventoryAdjustmentAccountId',
-    ]);
-    return Boolean(accounts.defaultInventoryId && accounts.defaultInventoryAdjustmentAccountId);
+    // Asked of the service that posts the adjustment, so "ready" and "posts" read the same rule.
+    return this.posting.adjustmentAccountsConfigured(manager, organizationId);
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   private allocateNumber(manager: EntityManager, organizationId: string, date: string): Promise<string> {
-    return allocateDocumentNumber(manager, organizationId, DOCUMENT_SEQUENCE_SCOPE.INVENTORY_ADJUSTMENT, 'AJ', Number(date.slice(0, 4)));
+    return this.numberSeries.allocate(manager, organizationId, 'INVENTORY_ADJUSTMENT', { year: Number(date.slice(0, 4)) });
   }
 
   private lineFrom(line: SaveInventoryAdjustmentDto['lines'][number], position: number): Partial<InventoryAdjustmentLine> {

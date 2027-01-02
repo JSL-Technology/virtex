@@ -1,4 +1,5 @@
-import { IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsObject, IsString, IsOptional, IsUrl, MaxLength } from 'class-validator';
+import { TaxpayerKind } from '../../markets';
 
 export class UpdateOrganizationDto {
   @IsOptional()
@@ -9,13 +10,48 @@ export class UpdateOrganizationDto {
   @IsString()
   taxId?: string;
 
+  /**
+   * A juridical or a natural person. Stated with the first identifier when the company had none,
+   * and correctable: the identifier is checked again under it, and the fiscal profile judged again
+   * (`OrganizationsService.update`).
+   */
+  @IsOptional()
+  @IsEnum(TaxpayerKind, { message: 'validation.taxpayer_kind.state_company_or_individual' })
+  taxpayerKind?: TaxpayerKind;
+
   @IsOptional()
   @IsString()
   address?: string;
 
+  /**
+   * The parts of the street line the company's market states apart from it, and its locality by
+   * the authority's code: Brazil's `nro`, `xCpl`, `xBairro` and IBGE município (`cMun`). Judged
+   * with the rest of the address by the market's model (`storedAddress`): a part the market does
+   * not declare, or a locality outside the division, is refused.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressComplement?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressDistrict?: string;
+
   @IsOptional()
   @IsString()
   city?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12)
+  localityCode?: string;
 
   /**
    * First-level division and postal code. Collected at signup and stored on the organization, but
@@ -31,10 +67,6 @@ export class UpdateOrganizationDto {
   @IsString()
   @MaxLength(20)
   postalCode?: string;
-
-  @IsOptional()
-  @IsString()
-  country?: string;
 
   @IsOptional()
   @IsString()

@@ -19,7 +19,8 @@
  *
  * A verification that substitutes the component containing the defect is not a verification. This
  * one boots the actual `AppModule` and goes through `OrganizationsService.create` and
- * `LocalizationService.applyFiscalPackage`, which is the exact pair the signup calls.
+ * `OrganizationsService.provisionFiscalPackage` — the registered provisioning steps of every owner
+ * (taxes, chart, books) — which is the exact pair the signup calls.
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -34,6 +35,7 @@ import { Organization } from '../../apps/backend/api/src/app/organizations/entit
 import { Tax } from '../../apps/backend/api/src/app/taxes/entities/tax.entity';
 import { Account } from '../../apps/backend/api/src/app/chart-of-accounts/entities/account.entity';
 import { AccountSegmentDefinition } from '../../apps/backend/api/src/app/chart-of-accounts/entities/account-segment-definition.entity';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import {
   COUNTRY_SPECIFIC_COA_TERMS,
   coaSegmentsFor,
@@ -43,7 +45,7 @@ import {
   taxSchemeFor,
 } from '../../apps/backend/api/src/app/markets';
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
     logger: ['error', 'warn'],
   });
@@ -72,17 +74,17 @@ async function main() {
       org = await organizations.create({
         legalName: `Probe ${code}`,
         country: code,
-        fiscalRegionId: region.id,
       });
+      run.adopt(org.id);
     } catch (e) {
       failures.push(`${code}: organization could not be created — ${(e as Error).message}`);
       continue;
     }
 
     try {
-      await localization.applyFiscalPackage(org);
+      await organizations.provisionFiscalPackage(org);
     } catch (e) {
-      failures.push(`${code}: applyFiscalPackage threw — ${(e as Error).message}`);
+      failures.push(`${code}: provisionFiscalPackage threw — ${(e as Error).message}`);
       continue;
     }
 
@@ -157,10 +159,7 @@ async function main() {
       : '\nALL MARKETS PROVISION CLEANLY (through the real services)',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:markets', main);

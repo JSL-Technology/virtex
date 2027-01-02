@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { tenantRepositoryToken, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { ChartOfAccountsService } from './chart-of-accounts.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { Account } from './entities/account.entity';
 import { JournalEntryLine } from '../journal-entries/entities/journal-entry-line.entity';
 import { AccountHistory } from './entities/account-history.entity';
@@ -33,10 +33,10 @@ describe('ChartOfAccountsService - Segment Mismatch', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ChartOfAccountsService,
-        { provide: getRepositoryToken(Account), useValue: {} },
-        { provide: getRepositoryToken(JournalEntryLine), useValue: {} },
-        { provide: getRepositoryToken(AccountHistory), useValue: {} },
-        { provide: DataSource, useValue: { manager } },
+        { provide: tenantRepositoryToken(Account), useValue: {} },
+        { provide: tenantRepositoryToken(JournalEntryLine), useValue: {} },
+        { provide: tenantRepositoryToken(AccountHistory), useValue: {} },
+        { provide: TenantUnitOfWork, useValue: { manager } },
         { provide: AuditTrailService, useValue: {} },
         // `JournalQueryService` entró en la firma cuando se creó la superficie de lectura de
         // asientos (B-03/B-04). Un doble vacío basta: esta prueba es sobre la validación de

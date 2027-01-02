@@ -6,6 +6,8 @@ import { PosSale, PosSaleStatus } from './entities/pos-sale.entity';
 import { PosSaleReturn } from './entities/pos-sale-return.entity';
 import { PosShiftStatus } from './entities/pos-shift.entity';
 import { LedgerPostingRegistry } from '../contracts/ledger-posting/ledger-posting.contract';
+import { ACCOUNT_ROLE_SETTING, AccountDeterminationRegistry } from '../contracts/accounting/account-determination.contract';
+import { AccountRole } from '../contracts/accounting/account-role.contract';
 
 /**
  * Returns of till sales and their credit notes (audit 2026-12-10, #18; Reglamento 293-11, arts. 8
@@ -84,7 +86,13 @@ describe('PosPostingService.postReturn', () => {
       describeAll: jest.fn(async (_m: unknown, _o: unknown, words: Record<string, unknown>) => Object.fromEntries(Object.keys(words).map((k) => [k, k]))),
       post: jest.fn(async (...args: unknown[]) => ({ id: `je-${(args[2] as { journalCode: string }).journalCode}` })),
     };
-    return { service: new PosPostingService(ledger as unknown as LedgerPostingRegistry), ledger, manager };
+    // The company's settings columns, read through the role → column table the product uses (ARQ-02).
+    const accounts = {
+      accountsFor: jest.fn(async (_m: unknown, _o: unknown, roles: AccountRole[]) =>
+        Object.fromEntries(roles.map((role) => [role, (settings as Record<string, string | undefined>)[(ACCOUNT_ROLE_SETTING as Partial<Record<AccountRole, string>>)[role] ?? ''] ?? null])),
+      ),
+    };
+    return { service: new PosPostingService(ledger as unknown as LedgerPostingRegistry, accounts as unknown as AccountDeterminationRegistry), ledger, manager };
   };
   const lines = (call: unknown[]) =>
     (call[2] as { lines: Array<{ accountId: string; debit: number; credit: number }> }).lines.map((l) => [l.accountId, l.debit, l.credit]);
@@ -181,8 +189,9 @@ describe('PosReturnsService.returnSale', () => {
     };
     const dataSource = {
       transaction: jest.fn(async (work: (m: unknown) => unknown) => work(manager)),
-      createQueryRunner: jest.fn(() => ({ connect: jest.fn(), query: jest.fn(), release: jest.fn() })),
-      createEntityManager: jest.fn(() => manager),
+      // The company's unit of work (ADR-0041): the sealing that follows the return runs in it.
+      within: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
+      run: jest.fn(async (_organizationId: string, work: () => Promise<unknown>) => work()),
       getRepository: jest.fn(() => ({ findOne: jest.fn(async () => sale), find: jest.fn(async () => []) })),
     };
     const inventory = { hold: jest.fn(async () => undefined), increaseStock: jest.fn(async () => ({ unitCost: 120 })) };

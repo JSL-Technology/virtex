@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, IsNull } from 'typeorm';
+import { IsNull } from 'typeorm';
 import {
   JurisdictionLevel,
   SourcingRule,
@@ -12,6 +12,7 @@ import {
   TaxDeterminationRequest,
   TaxRateComponent,
 } from './tax-determination.types';
+import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * Determination from the jurisdictions the tenant has registered in.
@@ -42,7 +43,7 @@ import {
 export class TenantJurisdictionProvider implements TaxDeterminationProvider {
   readonly source = 'tenant-jurisdictions';
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly db: TenantUnitOfWork) {}
 
   /** Every country: a tenant may register jurisdictions anywhere it has an obligation. */
   supports(): boolean {
@@ -55,7 +56,7 @@ export class TenantJurisdictionProvider implements TaxDeterminationProvider {
       return this.undeterminable('localization.tax_cannot_determined_destination_country_missing');
     }
 
-    const rows = await this.dataSource.getRepository(TaxJurisdiction).find({
+    const rows = await this.db.getRepository(TaxJurisdiction).find({
       where: [
         { organizationId: request.organizationId, countryCode: country, effectiveTo: IsNull() },
         { organizationId: request.organizationId, countryCode: country },

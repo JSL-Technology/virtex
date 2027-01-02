@@ -1,6 +1,6 @@
 import { countryToday } from '../../shared/fiscal-clock';
+import type { PartyDocumentResolver } from '../contracts/identity-document-catalogue.contract';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { IdentityDocumentType } from '../entities/identity-document-type.entity';
 import {
@@ -12,6 +12,7 @@ import {
   type DocumentContext,
   type IdentityDocumentTypeSpec,
 } from '../../markets';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The one place that answers "what identifies a person or a company in this country, and is this
@@ -54,10 +55,32 @@ export interface DocumentValidationResult {
 }
 
 
-/** What a party (employee, customer, supplier) ended up with, or why it could not be resolved. */
+/**
+ * What a party (employee, customer, supplier) ended up with, or why it could not be resolved.
+ *
+ * A number and the document it is, or neither: the same rule as `CK_<table>_identity_document`
+ * (L-8a), so a caller cannot store one half.
+ */
 export type ResolvedPartyDocument =
-  | { ok: true; value: string | null; typeCode: string | null; countryCode: string | null }
-  | { ok: false; reason: 'type_required' | 'type_not_issued' | 'invalid' | 'value_required'; code?: string; country: string; documentLabel?: string; detail?: DocumentValidationResult['reason'] };
+  | { ok: true; value: null; typeCode: null; countryCode: null; appliesTo: null }
+  | {
+      ok: true;
+      value: string;
+      typeCode: string;
+      countryCode: string;
+      /** Who the document is issued to: one kind of party says the kind of its holder (L-8b2). */
+      appliesTo: DocumentAppliesTo;
+    }
+  | {
+      ok: false;
+      reason: 'type_required' | 'type_not_issued' | 'type_ambiguous' | 'invalid' | 'value_required';
+      code?: string;
+      country: string;
+      documentLabel?: string;
+      /** For `type_ambiguous`: each document the value is valid as, by its own name. */
+      documentLabels?: string[];
+      detail?: DocumentValidationResult['reason'];
+    };
 
 /** The inputs every party form supplies, whatever the module. */
 export interface PartyDocumentInput {
@@ -83,14 +106,34 @@ export interface PartyDocumentInput {
   enforceRequirement?: boolean;
 }
 
+/** The catalogue row a declared document is stored as: what the boot seed writes for it. */
+export function identityDocumentRowOf(spec: IdentityDocumentTypeSpec): Partial<IdentityDocumentType> {
+  return {
+    countryCode: spec.countryCode,
+    code: spec.code,
+    labelKey: spec.labelKey,
+    labelVerbatim: spec.labelVerbatim ?? null,
+    example: spec.example ?? null,
+    pattern: spec.pattern,
+    checksum: spec.checksum,
+    canonicalForm: spec.canonicalForm,
+    appliesTo: spec.appliesTo,
+    requirement: spec.requirement,
+    usedFor: [...spec.usedFor],
+    isDefault: spec.isDefault ?? false,
+    issuingAuthority: spec.issuingAuthority ?? null,
+    sortOrder: spec.sortOrder,
+  };
+}
+
 @Injectable()
-export class IdentityDocumentService implements OnModuleInit {
+export class IdentityDocumentService implements OnModuleInit, PartyDocumentResolver {
   private readonly logger = new Logger(IdentityDocumentService.name);
   private cache: IdentityDocumentType[] | null = null;
   private cachedAt = 0;
 
   constructor(
-    @InjectRepository(IdentityDocumentType)
+    @InjectTenantRepository(IdentityDocumentType)
     private readonly repository: Repository<IdentityDocumentType>,
   ) {}
 
@@ -121,7 +164,7 @@ export class IdentityDocumentService implements OnModuleInit {
       const existing = await this.repository.findOne({
         where: { countryCode: spec.countryCode, code: spec.code },
       });
-      const row = this.rowFor(spec);
+      const row = identityDocumentRowOf(spec);
       if (existing) {
         await this.repository.save({ ...existing, ...row });
       } else {
@@ -130,25 +173,6 @@ export class IdentityDocumentService implements OnModuleInit {
       }
     }
     this.invalidate();
-  }
-
-  private rowFor(spec: IdentityDocumentTypeSpec): Partial<IdentityDocumentType> {
-    return {
-      countryCode: spec.countryCode,
-      code: spec.code,
-      labelKey: spec.labelKey,
-      labelVerbatim: spec.labelVerbatim ?? null,
-      example: spec.example ?? null,
-      pattern: spec.pattern,
-      checksum: spec.checksum,
-      canonicalForm: spec.canonicalForm,
-      appliesTo: spec.appliesTo,
-      requirement: spec.requirement,
-      usedFor: [...spec.usedFor],
-      isDefault: spec.isDefault ?? false,
-      issuingAuthority: spec.issuingAuthority ?? null,
-      sortOrder: spec.sortOrder,
-    };
   }
 
   /** Drop the cache. Called after seeding and available to an admin that edits the catalogue. */
@@ -257,14 +281,28 @@ export class IdentityDocumentService implements OnModuleInit {
       }
       // No document clears the type with it: a type with no value asserts that the party holds a
       // Colombian cédula whose number nobody recorded.
-      return { ok: true, value: null, typeCode: null, countryCode: null };
+      return { ok: true, value: null, typeCode: null, countryCode: null, appliesTo: null };
     }
 
     // Where the caller named no type, the document is recognised by its shape among the types the
-    // country issues for this context, and only an ambiguous or unrecognisable value falls back to
-    // the catalogue's default (audit 2026-11-07, CMP-16): a valid nine-digit Dominican RNC sent
-    // without a type was checked as an eleven-digit cédula and refused. Never a constant.
-    const code = input.typeCode?.trim().toUpperCase() || (await this.inferType(country, raw, input))?.code;
+    // country issues for this context (audit 2026-11-07, CMP-16): a valid nine-digit Dominican RNC
+    // sent without a type was checked as an eleven-digit cédula and refused. Recognised means ONE
+    // document accepts it. A value two documents accept is not typed by catalogue order: the
+    // Colombian NIT 900123456-8 keyed without its dash is also a valid cédula de ciudadanía, and
+    // was stored as one (L-8a). Its holder says which it is.
+    let code = input.typeCode?.trim().toUpperCase();
+    if (!code) {
+      const recognised = await this.recognise(country, raw, input);
+      if (recognised.kind === 'several') {
+        return {
+          ok: false,
+          reason: 'type_ambiguous',
+          country,
+          documentLabels: recognised.types.map((type) => type.labelVerbatim ?? type.code),
+        };
+      }
+      code = recognised.kind === 'one' ? recognised.type.code : recognised.expected?.code;
+    }
 
     if (!code) return { ok: false, reason: 'type_required', country };
 
@@ -291,33 +329,40 @@ export class IdentityDocumentService implements OnModuleInit {
       typeCode: entry.code,
       // The entry's OWN country, so a passport stores as `XX` rather than as the tenant's.
       countryCode: entry.countryCode,
+      appliesTo: entry.appliesTo,
     };
   }
 
   /**
-   * The document type a value with no declared type is, judged by the catalogue alone.
+   * Which document a value with no declared type is, judged by the catalogue alone.
    *
    * Among the types the country issues for the context, the ones whose pattern AND check digit
-   * accept the value are candidates. One candidate is the answer; several (a shape two documents
-   * share) are decided by the default when it is among them, else by catalogue order; none means
-   * the value is not a valid document of any type, and the default is returned so the rejection
-   * names the document a reader would expect.
+   * accept the value are candidates:
+   *
+   * - one is the answer;
+   * - several are not decided here: a shape two documents share is the holder's to name;
+   * - none means the value is no valid document of any type. The document a reader would expect
+   *   (the default) is given so the rejection can name it; the value still fails its check.
    */
-  private async inferType(
+  private async recognise(
     country: string,
     raw: string,
     input: Pick<PartyDocumentInput, 'appliesTo' | 'usedFor'>,
-  ): Promise<IdentityDocumentType | null> {
+  ): Promise<
+    | { kind: 'one'; type: IdentityDocumentType }
+    | { kind: 'several'; types: IdentityDocumentType[] }
+    | { kind: 'none'; expected: IdentityDocumentType | null }
+  > {
     const candidates = (await this.listForCountry(country, { appliesTo: input.appliesTo, usedFor: input.usedFor }))
-      // Supranational entries (passport) accept almost any shape; they are never inferred.
+      // Supranational entries (passport) accept almost any shape; they are never recognised.
       .filter((row) => row.countryCode === country);
-    const fallback = candidates.find((row) => row.isDefault) ?? candidates[0] ?? null;
     const accepted: IdentityDocumentType[] = [];
     for (const row of candidates) {
       if ((await this.validate(country, row.code, raw)).valid) accepted.push(row);
     }
-    if (accepted.length === 0) return fallback;
-    return accepted.find((row) => row.isDefault) ?? accepted[0];
+    if (accepted.length === 1) return { kind: 'one', type: accepted[0] };
+    if (accepted.length > 1) return { kind: 'several', types: accepted };
+    return { kind: 'none', expected: candidates.find((row) => row.isDefault) ?? candidates[0] ?? null };
   }
 
   /** The pre-selected option for a context, or null when the country names none. */

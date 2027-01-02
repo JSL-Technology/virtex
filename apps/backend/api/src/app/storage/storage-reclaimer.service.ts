@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { DataSource, LessThanOrEqual } from 'typeorm';
+import { LessThanOrEqual } from 'typeorm';
 import { ExclusiveJob } from '../shared/scheduling/exclusive-job';
 import { StoragePendingDeletion } from './entities/storage-pending-deletion.entity';
 import { StorageService } from './storage.service';
+import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 /** How many deferred deletions one sweep works through. */
 const SWEEP_BATCH = 200;
@@ -29,7 +30,7 @@ export class StorageReclaimer {
 
   constructor(
     private readonly storage: StorageService,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   /**
@@ -50,7 +51,7 @@ export class StorageReclaimer {
   @Cron('*/15 * * * *')
   @ExclusiveJob()
   async sweep(): Promise<{ deleted: number; failed: number }> {
-    const repository = this.dataSource.getRepository(StoragePendingDeletion);
+    const repository = this.db.getRepository(StoragePendingDeletion);
     const due = await repository.find({
       where: { nextAttemptAt: LessThanOrEqual(new Date()) },
       order: { nextAttemptAt: 'ASC' },
@@ -80,7 +81,7 @@ export class StorageReclaimer {
 
   private async defer(storageKey: string, reason: string, error: unknown): Promise<void> {
     // tenant-scope-guard-allow: `storage_pending_deletions` is platform data — a key, no tenant column.
-    await this.dataSource
+    await this.db.manager
       .createQueryBuilder()
       .insert()
       .into(StoragePendingDeletion)

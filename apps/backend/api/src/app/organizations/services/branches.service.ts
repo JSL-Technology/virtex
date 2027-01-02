@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { Branch } from '../entities/branch.entity';
 import { UserBranchAccess } from '../entities/user-branch-access.entity';
 import { UserOrganization } from '../entities/user-organization.entity';
 import { CreateBranchDto, SetUserBranchAccessDto, UpdateBranchDto } from '../dto/branch.dto';
 import { BadRequestError, ConflictError, NotFoundError } from '../../i18n/localized.exception';
 import { loadBranchScope } from '../contracts/branch.contract';
+import { InjectTenantRepository, TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** A branch with how many people are limited to it. */
 export interface BranchSummary extends Branch {
@@ -46,14 +46,14 @@ export interface UserBranchAccessView {
 @Injectable()
 export class BranchesService {
   constructor(
-    @InjectRepository(Branch) private readonly branches: Repository<Branch>,
-    private readonly dataSource: DataSource,
+    @InjectTenantRepository(Branch) private readonly branches: Repository<Branch>,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async findAll(organizationId: string): Promise<BranchSummary[]> {
     const [list, restricted] = await Promise.all([
       this.branches.find({ where: { organizationId }, order: { isHeadquarters: 'DESC', code: 'ASC' } }),
-      this.dataSource
+      this.db
         .getRepository(UserBranchAccess)
         .createQueryBuilder('access')
         .select('access.branchId', 'branchId')
@@ -74,7 +74,7 @@ export class BranchesService {
 
   /** The active branches the caller may issue documents from, and their default. */
   async mine(organizationId: string, userId: string): Promise<MyBranches> {
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, userId);
+    const scope = await loadBranchScope(this.db.manager, organizationId, userId);
     const where = scope.allowed ? { organizationId, id: In(scope.allowed) } : { organizationId };
     const rows = await this.branches.find({
       where,
@@ -91,7 +91,7 @@ export class BranchesService {
   }
 
   async create(dto: CreateBranchDto, organizationId: string): Promise<Branch> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const code = normalizeCode(dto.code);
       await this.assertCodeFree(manager, organizationId, code);
       const existing = await manager.count(Branch, { where: { organizationId } });
@@ -125,7 +125,7 @@ export class BranchesService {
   }
 
   async update(id: string, dto: UpdateBranchDto, organizationId: string): Promise<Branch> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const branch = await manager.findOne(Branch, { where: { id, organizationId } });
       if (!branch) throw new NotFoundError('organizations.branches.not_found');
 
@@ -181,13 +181,13 @@ export class BranchesService {
   }
 
   async getUserAccess(organizationId: string, userId: string): Promise<UserBranchAccessView> {
-    await this.assertMember(this.dataSource.manager, organizationId, userId);
-    const scope = await loadBranchScope(this.dataSource.manager, organizationId, userId);
+    await this.assertMember(this.db.manager, organizationId, userId);
+    const scope = await loadBranchScope(this.db.manager, organizationId, userId);
     return { userId, branchIds: scope.allowed ?? [], defaultBranchId: scope.defaultBranchId };
   }
 
   async setUserAccess(organizationId: string, userId: string, dto: SetUserBranchAccessDto): Promise<UserBranchAccessView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.assertMember(manager, organizationId, userId);
       const branchIds = [...new Set(dto.branchIds)];
       if (branchIds.length) {

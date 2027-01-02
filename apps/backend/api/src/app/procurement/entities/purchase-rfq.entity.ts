@@ -36,7 +36,7 @@ export class PurchaseRfq extends BaseEntity {
   @Column({ name: 'requisition_id', type: 'uuid', nullable: true })
   requisitionId: string | null;
 
-  @ManyToOne('PurchaseRequisition', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('PurchaseRequisition', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'requisition_id', foreignKeyConstraintName: 'FK_purchase_rfqs_requisition' })
   requisition?: unknown;
 
@@ -99,7 +99,7 @@ export class PurchaseRfqLine extends BaseEntity {
   @Column({ name: 'product_id', type: 'uuid', nullable: true })
   productId: string | null;
 
-  @ManyToOne('Product', { nullable: true, onDelete: 'RESTRICT' })
+  @ManyToOne('Product', { nullable: true, onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_purchase_rfq_lines_product' })
   product?: unknown;
 
@@ -133,7 +133,7 @@ export class PurchaseRfqSupplier extends BaseEntity {
   @Column({ name: 'supplier_id', type: 'uuid' })
   supplierId: string;
 
-  @ManyToOne('Supplier', { onDelete: 'RESTRICT' })
+  @ManyToOne('Supplier', { onDelete: 'NO ACTION', deferrable: 'INITIALLY DEFERRED' })
   @JoinColumn({ name: 'supplier_id', foreignKeyConstraintName: 'FK_purchase_rfq_suppliers_supplier' })
   supplier?: unknown;
 

@@ -8,7 +8,7 @@
   (reload)="load()"
 >
   <a listActions routerLink="/accounting/variance-analysis" class="secondary-button">{{ 'budgets.page.variance' | translate }}</a>
-  <a listActions *appHasPermission="'budgets:manage'" routerLink="/accounting/budgets/new" class="primary-button">
+  <a listActions routerLink="/accounting/budgets/new" class="primary-button">
     <lucide-icon [img]="AddIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'budgets.page.new' | translate }}</span>
   </a>

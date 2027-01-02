@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { PriceList } from './entities/price-list.entity';
 import { CreatePriceListDto } from './dto/create-price-list.dto';
 import { UpdatePriceListDto } from './dto/update-price-list.dto';
@@ -8,22 +7,23 @@ import { PriceListItem } from './entities/price-list-item.entity';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { assertTenantOwns } from '../shared/tenancy/tenant-ownership';
 import { roundAmount } from '../common/money';
+import { InjectTenantRepository, TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 
 type ItemInput = { productId: string; price: number; minQuantity?: number };
 
 @Injectable()
 export class PriceListsService {
   constructor(
-    @InjectRepository(PriceList)
+    @InjectTenantRepository(PriceList)
     private readonly priceListRepository: Repository<PriceList>,
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
   ) {}
 
   async create(createPriceListDto: CreatePriceListDto, organizationId: string): Promise<PriceList> {
     const { items, ...priceListData } = createPriceListDto;
     this.assertValidWindow(priceListData.validFrom, priceListData.validTo);
 
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       await this.assertItems(manager, items, organizationId);
       const currency = priceListData.currency.trim().toUpperCase();
       if (priceListData.isDefault) await this.clearDefault(manager, organizationId, currency);
@@ -56,7 +56,7 @@ export class PriceListsService {
   }
 
   async update(id: string, updatePriceListDto: UpdatePriceListDto, organizationId: string): Promise<PriceList> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const priceList = await manager.findOne(PriceList, { where: { id, organizationId } });
       if (!priceList) {
         throw new NotFoundError('price_lists.price_list_with_id_not_found', { id });

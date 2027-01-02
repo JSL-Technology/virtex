@@ -70,13 +70,34 @@ const DOCUMENTS: readonly MarketIdentityDocument[] = [
   },
 ];
 
-/** DIAN — responsabilidades fiscales, as printed on the RUT and carried in the invoice XML. */
+/**
+ * DIAN — responsabilidades fiscales, as the RUT records them and the document states them in
+ * `cac:PartyTaxScheme/cbc:TaxLevelCode` (Anexo técnico 1.9, table 13.2.6.1, in the DIAN's wording).
+ *
+ * `R-99-PN` is «No aplica – Otros»: what a taxpayer states when it holds none of the other four,
+ * and so never beside one of them. It was labelled «No responsable de IVA», which is a different
+ * fact — a company can be no IVA responsible and a gran contribuyente at once.
+ */
 const FISCAL_RESPONSIBILITIES: readonly FiscalFieldOption[] = [
   { code: 'O-13', label: 'Gran contribuyente' },
   { code: 'O-15', label: 'Autorretenedor' },
   { code: 'O-23', label: 'Agente de retención IVA' },
   { code: 'O-47', label: 'Régimen simple de tributación' },
-  { code: 'R-99-PN', label: 'No responsable de IVA' },
+  { code: 'R-99-PN', label: 'No aplica – Otros', exclusive: true },
+];
+
+/**
+ * DIAN — the tax a party is responsible for, in `cac:PartyTaxScheme/cac:TaxScheme` (`cbc:ID` and
+ * `cbc:Name`, Anexo técnico 1.9, table 13.2.6.2). Every party states one: the builder wrote `01 IVA`
+ * for both, so a company responsible for the INC, or for neither tax, was declared an IVA one.
+ * The label is the `cbc:Name` the document carries with the code. The codes are the UBL's, not the
+ * RUT's (which numbers the responsibilities, 48 and 49), so no screen shows them (`hideCodes`).
+ */
+const PARTY_TAX_SCHEMES: readonly FiscalFieldOption[] = [
+  { code: '01', label: 'IVA' },
+  { code: '04', label: 'INC' },
+  { code: 'ZA', label: 'IVA e INC' },
+  { code: 'ZZ', label: 'No aplica' },
 ];
 
 export const identity: MarketIdentity = {
@@ -96,6 +117,49 @@ export const identity: MarketIdentity = {
       options: FISCAL_RESPONSIBILITIES,
       help: 'Selecciona todas las que figuren en tu RUT. Viajan como lista en el XML de la factura electrónica.',
       helpKey: 'fiscal.help.co_responsibilities',
+    },
+    {
+      key: 'tributo',
+      label: 'Tributo del que es responsable',
+      labelKey: 'fiscal.labels.co_party_tax_scheme',
+      required: true,
+      type: 'select',
+      options: PARTY_TAX_SCHEMES,
+      hideCodes: true,
+      help: 'El que figura en tu RUT; «No aplica» si no eres responsable del IVA ni del INC.',
+      helpKey: 'fiscal.help.co_party_tax_scheme',
+    },
+  ],
+  /**
+   * What the DIAN's document states of its adquiriente beyond its document (L-8b3e): its
+   * responsibilities (`TaxLevelCode`, FAK26) and the tax it is responsible for (`TaxScheme`,
+   * FAK39–41), as its RUT records them. The builder wrote neither responsibility and `01 IVA` for
+   * every buyer. A buyer named by a document answers both; the consumidor final states `R-99-PN`.
+   */
+  buyerFiscalFields: [
+    {
+      key: 'responsabilidadesFiscales',
+      label: 'Responsabilidades fiscales',
+      labelKey: 'fiscal.labels.tax_responsibilities',
+      required: true,
+      requiredOf: 'identified',
+      type: 'select',
+      multiple: true,
+      options: FISCAL_RESPONSIBILITIES,
+      help: 'Las que figuran en el RUT del cliente; «No aplica – Otros» si no tiene ninguna de las demás.',
+      helpKey: 'fiscal.help.co_buyer_responsibilities',
+    },
+    {
+      key: 'tributo',
+      label: 'Tributo del que es responsable',
+      labelKey: 'fiscal.labels.co_party_tax_scheme',
+      required: true,
+      requiredOf: 'identified',
+      type: 'select',
+      options: PARTY_TAX_SCHEMES,
+      hideCodes: true,
+      help: 'El que figura en el RUT del cliente; «No aplica» si no es responsable del IVA ni del INC.',
+      helpKey: 'fiscal.help.co_buyer_party_tax_scheme',
     },
   ],
   supranationalRegimeCodes: { PASSPORT: { dian: '41' }, FOREIGN_TAX_ID: { dian: '50' } },

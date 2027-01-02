@@ -1,3 +1,4 @@
+import { Audited } from '../../audit/audited.decorator';
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -35,6 +36,7 @@ export { ContributionBase };
  * contributory wage (see {@link StatutoryReference} key `MIN_WAGE_COTIZABLE`), because that is how
  * the law states them and it keeps the cap correct when the minimum wage is updated.
  */
+@Audited()
 @Entity('payroll_statutory_contributions')
 @Index('IDX_statutory_contrib_lookup', ['countryCode', 'code', 'effectiveFrom'], { unique: true })
 export class StatutoryContribution {

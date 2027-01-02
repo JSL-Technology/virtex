@@ -4,8 +4,8 @@
  * `countryCode`, `taxId` and the fiscal address are required, and that is the point of the type:
  * they used to be optional, and the server treated a missing tax id or region as "skip fiscal
  * validation" — so a client could omit them and create a tenant with no fiscal identity at all.
- * `fiscalRegionId` is deliberately absent: the server derives it from `countryCode` and ignores
- * anything the client sends, so a payload cannot claim one country and be provisioned as another.
+ * There is no region field: the country is the market's only statement, and the server reads the
+ * catalogue's row for it, so a payload cannot claim one country and be provisioned as another.
  */
 export interface RegisterPayload {
     firstName: string;

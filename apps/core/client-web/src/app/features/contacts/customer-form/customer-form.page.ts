@@ -1,4 +1,6 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
+import { PERMISSIONS } from '@virtex/shared/types';
+import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, OnInit, signal, input, effect, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CustomersService, CreateCustomerDto, UpdateCustomerDto } from '../../../core/api/customers.service';
@@ -10,7 +12,8 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import { catchError, of, startWith } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import {
@@ -18,13 +21,31 @@ import {
   IdentityDocumentTypeOption,
 } from '../../../core/api/identity-documents.service';
 import { CountryPackService } from '../../../core/api/country-pack.service';
+import { AddressModelService } from '../../../core/api/address-model.service';
+import { type AddressLines, addressLineLabel, addressModelsOf, bindAddressLines, structuredAddressControls } from '../../../shared/components/address-lines';
 import { AuthService } from '../../../core/services/auth';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { PriceList } from '../../../core/models/price-list.model';
+import type { TaxpayerKind } from '../../../core/services/country.service';
+import {
+  VxFiscalFieldsComponent,
+  answeredFiscalFields,
+  buyerFieldsBinding,
+  fiscalFieldOfPack,
+  syncFiscalFieldControls,
+} from '../../../shared/components/fiscal-fields';
 
 @Component({
   selector: 'app-customer-form-page',
-  imports: [VxNumberInputDirective, ReactiveFormsModule, TranslateModule, DraftShellComponent, ...VX_FORM_A11Y],
+  imports: [
+    VxNumberInputDirective,
+    ReactiveFormsModule,
+    TranslateModule,
+    DraftShellComponent,
+    ...VX_FORM_A11Y,
+    VxPaymentTermSelectComponent,
+    VxFiscalFieldsComponent,
+  ],
   templateUrl: './customer-form.page.html',
   styleUrls: ['./customer-form.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +97,8 @@ export class CustomerFormPage implements OnInit {
   // ── The company's market (its country pack, QA C-06) ───────────────────────
 
   private readonly countryPack = inject(CountryPackService);
+  private readonly addressModels = inject(AddressModelService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly priceListsApi = inject(PriceListsService);
 
@@ -84,8 +107,8 @@ export class CustomerFormPage implements OnInit {
    * only by whoever may edit them: assigning the wholesale list is a discount decision, and the
    * server refuses it without `price_lists:edit` too.
    */
-  protected readonly canViewPriceLists = this.auth.hasPermissions(['price_lists:view']);
-  protected readonly canAssignPriceList = this.auth.hasPermissions(['price_lists:edit']);
+  protected readonly canViewPriceLists = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_VIEW]);
+  protected readonly canAssignPriceList = this.auth.hasPermissions([PERMISSIONS.PRICE_LISTS_EDIT]);
   protected readonly priceLists = signal<Pick<PriceList, 'id' | 'name' | 'currency' | 'status' | 'isDefault'>[]>([]);
 
   /**
@@ -98,18 +121,89 @@ export class CustomerFormPage implements OnInit {
   /** Asked only where the market has regimes of their own for a customer to be under. */
   protected readonly taxRegimes = this.countryPack.partyTaxRegimes;
 
+  /**
+   * What the company's authority has every document state about its buyer, beyond its name,
+   * document and address (L-8b3b): AFIP's receiver VAT condition, which decides whether a factura
+   * is an A or a B, asked of every customer — a buyer abroad answers «Cliente del Exterior» — and
+   * the SII's giro, required of a buyer that states a RUT (L-8b3c). Drawn by the one fiscal-fields
+   * component.
+   */
+  private readonly buyerFieldsOfMarket = computed(() => this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack));
+
+  /**
+   * The kind of person the customer is, for the fields and codes asked of one kind only: the one the
+   * form asks where the document is issued to both, else the one the document is issued to.
+   */
+  protected readonly buyerKind = signal<TaxpayerKind | null>(null);
+
+  /** Whether the customer states a tax ID: a field required only of an identified buyer binds it then. */
+  private readonly identified = signal(false);
+
+  /**
+   * The customer's answers as the form holds them, for a field that follows another (`dependsOn`):
+   * what it answered on record until the form is edited, then each change.
+   */
+  private readonly fiscalAnswers = signal<Readonly<Record<string, unknown>>>({});
+
+  protected readonly buyerFields = computed(() =>
+    buyerFieldsBinding(this.buyerFieldsOfMarket(), {
+      kind: this.buyerKind(),
+      identified: this.identified(),
+      answers: this.fiscalAnswers(),
+    }),
+  );
+
+  /** The customer's answers, one control per field of `buyerFields`, built by `syncFiscalFieldControls`. */
+  readonly fiscalProfileGroup: FormGroup = inject(FormBuilder).group({});
+
+  /** What an existing customer answered, kept until the fields it answers are known. */
+  private readonly answeredOnRecord = signal<Readonly<Record<string, string | string[]>>>({});
+
   /** The customer's country as the form holds it, to offer that country's states. */
   private readonly customerCountry = signal('');
 
   /**
-   * The first-level divisions to pick from, when the customer is in the company's own market and
-   * the pack lists them. US sales tax is determined from the buyer's state CODE, so a typed «Texas»
-   * would leave the invoice unable to find the rate; the list stores «TX».
+   * The address lines of the CUSTOMER's country (F-53a), not the company's: a Dominican company's
+   * customer in São Paulo states its UF, its município from the IBGE's catalogue and its bairro,
+   * because that is how the server stores a Brazilian address. They used to follow the company's
+   * own market alone, so a customer anywhere else was offered a free-text state and city the server
+   * then refused. Bound in `ngOnInit`, with the form.
    */
-  protected readonly divisions = computed(() => {
-    const pack = this.countryPack.pack();
-    return pack && pack.countryCode === this.customerCountry() ? pack.divisions : [];
+  protected readonly lines = signal<AddressLines | null>(null);
+  private readonly addressModel = computed(() => this.lines()?.model() ?? null);
+
+  /**
+   * The first-level divisions to pick from, where the customer's country codes them. US sales tax
+   * is determined from the buyer's state CODE, so a typed «Texas» would leave the invoice unable to
+   * find the rate; the list stores «TX».
+   */
+  protected readonly divisions = computed(() => this.addressModel()?.divisions ?? []);
+
+  /** The parts of the street line the customer's country states apart (Brazil's número, complemento, bairro). */
+  protected readonly parts = computed(() => this.addressModel()?.parts ?? []);
+
+  /** The locality is the authority's, chosen within the division (the IBGE's município). */
+  protected readonly localityCoded = computed(() => this.addressModel()?.locality.coded ?? false);
+
+  /**
+   * What the locality line is called in the customer's country: a Chilean buyer's comuna, which the
+   * SII requires on a factura (`CmnaRecep`); the city's own name until the model arrives.
+   */
+  protected readonly localityLabel = computed(() => {
+    const locality = this.addressModel()?.locality;
+    return locality ? this.lineLabel(locality) : this.translate.instant('contacts.customer_form.city');
   });
+
+  /** What the division is called in the customer's country: State, Provincia, UF. */
+  protected readonly divisionLabel = computed(() => {
+    const division = this.addressModel()?.division;
+    return division ? this.lineLabel(division) : this.translate.instant('contacts.customer_form.state_province');
+  });
+
+  /** A line's name in the reader's language, or the authority's own word (CEP, ZIP code). */
+  protected lineLabel(name: { label: string; labelKey: string | null }): string {
+    return addressLineLabel(name, (key) => this.translate.instant(key));
+  }
 
   /** Placeholders in the company's own market's shapes — never another country's examples. */
   protected readonly examples = computed(() => {
@@ -126,6 +220,24 @@ export class CustomerFormPage implements OnInit {
   isLoading = signal(true);
 
   constructor() {
+    this.fiscalProfileGroup.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((answers: Record<string, unknown>) => this.fiscalAnswers.set(answers));
+    // The controls follow the fields: a field the pack adds gets one, a field of the other kind of
+    // person loses it. An existing customer's answers land in them once both are known.
+    effect(() => {
+      const fields = this.buyerFields();
+      const kind = this.buyerKind();
+      const onRecord = this.answeredOnRecord();
+      syncFiscalFieldControls(this.fiscalProfileGroup, fields, this.fb, { kind });
+      for (const field of fields) {
+        const control = this.fiscalProfileGroup.get(field.key);
+        const answer = onRecord[field.key];
+        if (control && answer !== undefined && (control.value === '' || (Array.isArray(control.value) && !control.value.length))) {
+          control.setValue(field.multiple && typeof answer === 'string' ? answer.split(',') : answer, { emitEvent: false });
+        }
+      }
+    });
     effect(() => {
       const idValue = this.id();
       if (idValue) {
@@ -155,11 +267,16 @@ export class CustomerFormPage implements OnInit {
       // the server withholds nothing automatically, which is the safe default: the classification
       // is assigned by the tax authority and is not derivable from anything else on this form.
       taxpayerType: [''],
+      // A company or a natural person, asked when the document is issued to both (L-8b2): an RNC or
+      // a passport says it, a NIT or a RUC does not, and the e-invoice states it.
+      taxpayerKind: [''],
       taxRegime: [''],
       address: [''],
       city: [''],
       stateOrProvince: [''],
       postalCode: [''],
+      // The lines the customer's country adds, shaped by its model (`bindAddressLines`).
+      ...structuredAddressControls(),
       // The TENANT's country, not `'DO'`. A Chilean tenant's customers are Chilean by default, and
       // this field decides which registry a tax id is checked against — so a hardcoded default here
       // is a wrong validation, not a cosmetic one.
@@ -167,13 +284,13 @@ export class CustomerFormPage implements OnInit {
       //  Los términos de pago: uno para imprimir, otro para calcular. El campo de texto existía en
       //  la base de datos desde el principio y nadie lo leía —una cadena no se le suma a una
       //  fecha—, así que toda factura nacía venciendo el mismo día en que se emitía.
-      paymentTerms: [''],
-      paymentTermDays: [null as number | null],
+      paymentTermId: [null as string | null],
       priceListId: [{ value: '', disabled: !this.canAssignPriceList }],
       //  Si los recordatorios automáticos de la empresa le llegan. Un organismo público que paga en
       //  su calendario, o una cuenta que lleva una persona: se le saca del calendario y se le
       //  recuerda a mano.
       automaticReminders: [true],
+      fiscalProfile: this.fiscalProfileGroup,
     });
     if (this.canViewPriceLists) {
       this.priceListsApi.getPriceLists().pipe(catchError(() => of([] as PriceList[]))).subscribe((lists) =>
@@ -185,6 +302,19 @@ export class CustomerFormPage implements OnInit {
     this.customerForm
       .get('country')
       ?.valueChanges.subscribe((country: string) => this.customerCountry.set((country ?? '').toUpperCase()));
+    const countryControl = this.customerForm.get('country');
+    this.lines.set(bindAddressLines({
+      group: this.customerForm,
+      // A customer's address may leave any line out; the server judges what it states.
+      holder: 'party',
+      division: 'stateOrProvince',
+      models: addressModelsOf(
+        countryControl ? countryControl.valueChanges.pipe(startWith(countryControl.value as string)) : of(null),
+        this.addressModels,
+      ),
+      service: this.addressModels,
+      destroyRef: this.destroyRef,
+    }));
 
     this.identityDocuments
       .list({ appliesTo: 'both', usedFor: 'invoicing' })
@@ -195,7 +325,23 @@ export class CustomerFormPage implements OnInit {
     // same shape — so it is re-applied whenever the type changes.
     this.customerForm
       .get('identityDocumentTypeCode')
-      ?.valueChanges.subscribe(() => this.syncTaxIdValidators());
+      ?.valueChanges.subscribe(() => {
+        this.syncTaxIdValidators();
+        this.syncBuyerKind();
+      });
+    this.customerForm.get('taxpayerKind')?.valueChanges.subscribe(() => this.syncBuyerKind());
+    this.identified.set(!!(this.customerForm.get('taxId')?.value as string | null)?.trim());
+    this.customerForm
+      .get('taxId')
+      ?.valueChanges.subscribe((taxId: string | null) => this.identified.set(!!taxId?.trim()));
+  }
+
+  /** The kind the customer is, as `buyerKind` reads it from the document and the form. */
+  private syncBuyerKind(): void {
+    const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
+    const issuedTo = this.documentTypes().find((type) => type.code === selected)?.appliesTo;
+    const stated = this.customerForm?.get('taxpayerKind')?.value as TaxpayerKind | '' | undefined;
+    this.buyerKind.set(issuedTo === 'company' || issuedTo === 'individual' ? issuedTo : stated || null);
   }
 
   /**
@@ -212,8 +358,9 @@ export class CustomerFormPage implements OnInit {
       if (preset) control.setValue(preset.code, { emitEvent: false });
     }
     // Whether the type was just preset or arrived with an existing customer, the tax-id field's
-    // shape check follows it.
+    // shape check follows it, and so does the kind of person the fiscal fields are asked of.
     this.syncTaxIdValidators();
+    this.syncBuyerKind();
   }
 
   /**
@@ -243,6 +390,16 @@ export class CustomerFormPage implements OnInit {
     return this.identityDocuments.label(type, (key) => this.translate.instant(key));
   }
 
+  /**
+   * Whether to ask if the customer is a company or a natural person: only when the selected
+   * document is issued to both. One issued to one kind answers by itself, and the server refuses a
+   * two-kind document with no answer (L-8b2).
+   */
+  protected asksTaxpayerKind(): boolean {
+    const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
+    return this.documentTypes().find((type) => type.code === selected)?.appliesTo === 'both';
+  }
+
   /** The example for the selected document, so the placeholder shows that country's shape. */
   protected documentExample(): string {
     const selected = this.customerForm?.get('identityDocumentTypeCode')?.value as string | undefined;
@@ -253,7 +410,11 @@ export class CustomerFormPage implements OnInit {
     this.isLoading.set(true);
     this.customersService.getCustomerById(id).subscribe({
       next: (customer) => {
-        this.customerForm.patchValue({ ...customer, priceListId: customer.priceListId ?? '' });
+        const { fiscalProfile, ...fields } = customer;
+        this.customerForm.patchValue({ ...fields, priceListId: customer.priceListId ?? '' });
+        this.answeredOnRecord.set(fiscalProfile ?? {});
+        this.fiscalAnswers.set(fiscalProfile ?? {});
+        this.syncBuyerKind();
         this.isLoading.set(false);
       },
       error: () => {
@@ -283,9 +444,13 @@ export class CustomerFormPage implements OnInit {
           city: 'contacts.customer_form.city',
           stateOrProvince: 'contacts.customer_form.state_province',
           postalCode: 'contacts.customer_form.postal_code',
+          // The lines the customer's country adds, named as its model names them.
+          ...Object.fromEntries(this.parts().map((part) => [part.field, part.labelKey ?? part.label])),
+          localityCode: this.addressModel()?.locality.labelKey ?? 'addresses.lines.locality_code',
           country: 'contacts.customer_form.country',
-          paymentTerms: 'contacts.customer_form.payment_terms',
-          paymentTermDays: 'contacts.customer_form.credit_days',
+          paymentTermId: 'payment_terms.selector.label',
+          // A fiscal field the authority requires, named as the form draws it.
+          ...Object.fromEntries(this.buyerFields().map((field) => [field.key, field.labelKey ?? field.label])),
         }),
       );
       return;
@@ -294,7 +459,7 @@ export class CustomerFormPage implements OnInit {
     this.problems.set([]);
 
     this.isLoading.set(true);
-    const { taxpayerType, taxRegime, priceListId, ...rest } = this.customerForm.getRawValue();
+    const { taxpayerType, taxpayerKind, taxRegime, priceListId, fiscalProfile, ...rest } = this.customerForm.getRawValue();
 
     // "Sin clasificar" is the select's empty option, and the field help tells the user to leave it
     // there when they do not know the classification. It was sent as the empty string, which
@@ -302,25 +467,29 @@ export class CustomerFormPage implements OnInit {
     // DEFAULT state of the form could not be saved at all: every customer created without touching
     // this select came back `400 taxpayerType does not accept that value`. Null is the value that
     // means "unclassified" in the column, and the one the validator lets through.
-    const formValue = formPayload(
+    const formValue = {
+      ...formPayload(
       {
         ...rest,
         taxpayerType: taxpayerType || null,
+        // Only what the form asked: a kind left in the hidden select from a document issued to
+        // both would contradict the document now chosen, which says the kind by itself.
+        taxpayerKind: (this.asksTaxpayerKind() && taxpayerKind) || null,
         taxRegime: taxRegime || null,
         // Sent only by whoever may assign it; otherwise the field is not part of the request at all.
         ...(this.canAssignPriceList ? { priceListId: priceListId || null } : {}),
-        //  Vacío no es cero: cero significa «al contado» y vacío «usa el valor por defecto de la
-        //  organización». El `<input type="number">` entrega cadena vacía para ambos.
-        paymentTermDays:
-          rest.paymentTermDays === '' || rest.paymentTermDays === null
-            ? null
-            : Number(rest.paymentTermDays),
+        //  Vacío no es «al contado»: es «la condición predeterminada de la empresa» (ARQ-11).
+        paymentTermId: rest.paymentTermId || null,
       },
       //  Al crear, un campo en blanco no se envía; al editar se envía `null` para poder vaciarlo.
       //  Mandar `""` era lo que hacía imposible dar de alta un cliente (QA C-04): la API lo leía
       //  como un correo y un tipo de documento inválidos.
       this.id() ? 'update' : 'create',
-    );
+      ),
+      // The whole answer, as the server keeps it: never cleaned by `formPayload`, whose blanks mean
+      // «leave it» on create — an unanswered field here means «not answered», and is left out.
+      fiscalProfile: answeredFiscalFields(fiscalProfile),
+    };
 
     const customerId = this.id();
     const operation = customerId

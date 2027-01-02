@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
 import { ChangeAuditPort } from '../../contracts/audit/access-audit.contract';
@@ -14,6 +14,7 @@ import { WebhookDelivery } from './webhook-delivery.entity';
 import { WebhookDisabledReason, WebhookEndpoint, WebhookEndpointStatus } from './webhook-endpoint.entity';
 import { SaveWebhookEndpointDto } from './webhooks.dto';
 import { mintWebhookSecret } from './webhook-signature';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Every event is written once per endpoint that listens, so their number is part of what an invoice costs. */
 export const MAX_WEBHOOK_ENDPOINTS = 10;
@@ -55,19 +56,19 @@ export interface IssuedWebhookSecret {
 @Injectable()
 export class WebhookEndpointsService {
   constructor(
-    private readonly dataSource: DataSource,
+    private readonly db: TenantUnitOfWork,
     private readonly audit: ChangeAuditPort,
   ) {}
 
   async list(organizationId: string): Promise<WebhookEndpointView[]> {
-    const manager = this.dataSource.manager;
+    const manager = this.db.manager;
     return this.viewsOf(manager, await manager.find(WebhookEndpoint, { where: { organizationId }, order: { createdAt: 'DESC' } }));
   }
 
   async create(dto: SaveWebhookEndpointDto, actor: AuthenticatedUser, ipAddress?: string): Promise<IssuedWebhookSecret> {
     await this.assertMaySend(dto, actor);
     const { organizationId } = actor;
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       // The company's row, so that two requests at the limit do not both count themselves under it.
       await manager.query(`SELECT 1 FROM "organizations" WHERE "id" = $1 FOR UPDATE`, [organizationId]);
       if ((await manager.count(WebhookEndpoint, { where: { organizationId } })) >= MAX_WEBHOOK_ENDPOINTS) {
@@ -123,7 +124,7 @@ export class WebhookEndpointsService {
   }
 
   async remove(id: string, actor: AuthenticatedUser, ipAddress?: string): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await this.db.transaction(async (manager) => {
       const endpoint = await this.lock(manager, id, actor.organizationId);
       await this.record(manager, actor, ipAddress, endpoint, 'DELETE', summaryOf(endpoint));
       await manager.delete(WebhookEndpoint, { id, organizationId: actor.organizationId });
@@ -132,7 +133,7 @@ export class WebhookEndpointsService {
 
   /** A message that means nothing, to see that it arrives. Its delivery is in the log like any other. */
   async sendTest(id: string, organizationId: string): Promise<{ deliveryId: string }> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const endpoint = await this.lock(manager, id, organizationId);
       if (endpoint.status !== WebhookEndpointStatus.ACTIVE) throw new BadRequestError('integrations.webhook_not_active');
       const data: WebhookTestData = { endpointId: id };
@@ -155,7 +156,7 @@ export class WebhookEndpointsService {
     ipAddress: string | undefined,
     apply: (endpoint: WebhookEndpoint, manager: EntityManager) => void | Promise<void>,
   ): Promise<WebhookEndpointView> {
-    return this.dataSource.transaction(async (manager) => {
+    return this.db.transaction(async (manager) => {
       const endpoint = await this.lock(manager, id, actor.organizationId);
       const before = summaryOf(endpoint);
       await apply(endpoint, manager);

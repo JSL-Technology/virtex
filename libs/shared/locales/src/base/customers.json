@@ -148,5 +148,10 @@
     "es": "La cuenta bancaria indicada no existe en esta organización.",
     "en": "The specified bank account does not exist in this organization.",
     "pt": "A conta bancária indicada não existe nesta organização."
+  },
+  "customers.fiscal_profile_refused": {
+    "es": "{{authority}} no acepta estos datos fiscales del cliente: {{fields}}. Revísalos y vuelve a guardar.",
+    "en": "{{authority}} does not accept these tax details of the customer: {{fields}}. Check them and save again.",
+    "pt": "{{authority}} não aceita estes dados fiscais do cliente: {{fields}}. Revise-os e salve novamente."
   }
 }

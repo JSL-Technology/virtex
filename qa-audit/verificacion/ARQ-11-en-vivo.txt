@@ -1,0 +1,42 @@
+# ARQ-11 · Comprobación en vivo (API y cliente nuevos, erp migrada) — 2026-12-09
+# Guiones: scratchpad/qa/v_terms_ui.js, v_terms_invoice.js, v_terms_api.js, v_terms_ap.js
+
+## Pantalla del maestro (v_terms_ui.js)
+lista: NET00 Contado Predeterminada 100 % a 0 días · NET15 · NET30 · NET60 (los de la migración)
+nuevo término con una cuota de 50 %: «Los porcentajes de los vencimientos tienen que sumar 100 %.»
+«Añadir vencimiento» propone lo que falta: 50 % a 60 días
+con descuento 2 % a 10 días: sin aviso
+POST payment-terms -> 201 "MITAD"   (escrito «mitad», guardado en mayúsculas)
+Capturas: ARQ-11-maestro-lista, ARQ-11-maestro-suma-incompleta, ARQ-11-maestro-nuevo-5050, ARQ-11-maestro-tras-guardar
+
+## Formulario de factura (v_terms_invoice.js)
+total: ResumenSubtotal2,000.00Impuesto360.00TotalRD$2,360.00
+emisión 09/12/2026 · vencimiento con el término del cliente (NET30): 08/01/2027
+opción vacía del selector: La del cliente o proveedor (NET30 — Neto 30 días)
+vencimiento con MITAD: 07/02/2027
+calendario: Calendario de pagos 08/01/2027 · 50 % · RD$1,180.00 07/02/2027 · 50 % · RD$1,180.00 Descuento de 2 % si se paga hasta el 19/12/2026
+consola: sin errores
+Captura: ARQ-11-factura-calendario-5050
+
+## Contrato en el servidor (v_terms_api.js)
+# Sin término ni fecha: el del cliente ( QA Distribuidora Ficticia SRL → NET30 )
+201 term NET30 due 2027-01-08 [{"dueDate":"2027-01-08","percentage":100,"amount":2360}]
+# Con MITAD (50 % a 30, 50 % a 60, 2 % a 10 días)
+201 due 2027-02-07 [{"dueDate":"2027-01-08","percentage":50,"amount":1180},{"dueDate":"2027-02-07","percentage":50,"amount":1180}] {"percentage":2,"until":"2026-12-19"}
+# Término y una fecha que no es la suya → rechazo
+400 payment_terms.due_date_differs_from_term
+# Fecha a mano antes de la emisión → rechazo
+400 payment_terms.due_date_before_issue
+# Término de otra empresa / inexistente → rechazo
+404 payment_terms.not_found
+# Maestro: borrar el predeterminado / código repetido
+DELETE NET00 → 400 payment_terms.default_cannot_be_deleted
+POST MITAD otra vez → 409 payment_terms.code_taken
+POST 60 % → 400 payment_terms.percentages_must_total_100
+
+## Factura de proveedor (v_terms_ap.js) — antes enviaba siempre vencimiento = hoy
+al abrir (predeterminado NET00): vencimiento 09/12/2026
+con el proveedor (NET15): vencimiento 24/12/2026
+opción vacía del selector: La del cliente o proveedor (NET15 — Neto 15 días)
+consola: sin errores
+Captura: ARQ-11-factura-proveedor-termino-del-proveedor

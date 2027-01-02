@@ -11,11 +11,11 @@
   searchPlaceholderKey="inventory.stock.search"
   (reload)="load()"
 >
-  <a listActions *appHasPermission="'inventory:transfer'" routerLink="/inventory/transfers/new" class="secondary-button">
+  <a listActions routerLink="/inventory/transfers/new" class="secondary-button">
     <lucide-icon [img]="TransferIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'inventory.transfers.new' | translate }}</span>
   </a>
-  <a listActions *appHasPermission="'inventory:adjust'" routerLink="/inventory/adjustments/new" class="primary-button">
+  <a listActions routerLink="/inventory/adjustments/new" class="primary-button">
     <lucide-icon [img]="AdjustIcon" size="16" aria-hidden="true"></lucide-icon>
     <span>{{ 'inventory.adjustments.new' | translate }}</span>
   </a>

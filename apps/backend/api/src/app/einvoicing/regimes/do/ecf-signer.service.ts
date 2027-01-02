@@ -3,7 +3,7 @@ import { SignedXml } from 'xml-crypto';
 import { securityCodeOf, withDgiiCharacterReferences } from '@virtex/shared/ecf';
 import type { LoadedCertificate } from '../../services/certificate-vault.service';
 import { InternalServerError } from '../../../i18n/localized.exception';
-import { declaresDocumentType, elementTexts } from './xml-scan';
+import { declaresDocumentType, elementTexts } from '../xml-scan';
 import { compactXml } from './xml-whitespace';
 
 /**

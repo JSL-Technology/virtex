@@ -108,8 +108,8 @@ export class DocumentWorkflowActions implements OnModuleInit {
     const reason = interpolate(String(ctx.params['reason'] ?? ''), ctx.context).trim().slice(0, 1000);
     const viewer = { userId: actor.id, organizationId: ctx.organizationId, permissions: actor.permissions, roleIds: actor.roleIds };
     try {
-      if (decision === 'approve') await source.approve(subject.id, viewer, reason || undefined);
-      else await source.reject(subject.id, viewer, reason || 'workflow');
+      if (decision === 'approve') await source.approve(subject.id, viewer, { comment: reason || undefined });
+      else await source.reject(subject.id, viewer, { reason: reason || 'workflow' });
     } catch (error) {
       const key = isLocalizedError(error) ? error.messageKey : 'workflow_engine.document_result.failed';
       this.logger.warn(`[wf ${ctx.instanceId}] ${decision} ${subject.type}/${subject.id} refused: ${(error as Error)?.message ?? error}`);

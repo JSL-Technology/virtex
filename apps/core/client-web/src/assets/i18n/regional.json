@@ -20,7 +20,15 @@
     "hcm.employees.form.proportional_bonus": "Aguinaldo proporcional",
     "hcm.employees.form.social_security_number": "RUT (previsión social)",
     "payroll.runs.type_label.christmas_bonus": "Aguinaldo",
-    "settings.sections_meta.einvoicing_regime.keywords": "facturación electrónica sii dte caf folios certificado"
+    "settings.sections_meta.einvoicing_regime.keywords": "facturación electrónica sii dte caf folios certificado",
+    "settings.pages.einvoicing.issuer_resolution_number": "Número de resolución del SII",
+    "settings.pages.einvoicing.issuer_resolution_date": "Fecha de resolución del SII",
+    "settings.pages.einvoicing.issuer_resolution_hint": "La resolución con la que el SII te autorizó a emitir DTE, tal como aparece entre los datos de tu empresa en el ambiente en que trabajas. Va en la carátula de cada envío.",
+    "settings.fiscal.authority_file_load": "O carga el archivo del SII",
+    "settings.fiscal.authority_file_hint": "El archivo .xml de autorización de folios tal como lo descargaste del SII. Se lee en su propia codificación, sin perder acentos ni eñes.",
+    "settings.fiscal.authority_file_unreadable": "El archivo no se puede leer como {{encoding}}, la codificación que declara. Descárgalo de nuevo del SII.",
+    "einvoicing.issuer_resolution_incomplete": "Indica el número y la fecha de la resolución del SII, o ninguno de los dos.",
+    "einvoicing.issuer_resolution_in_future": "La resolución del SII no puede tener una fecha posterior a hoy ({{today}}); indicaste {{date}}."
   },
   "es-CO": {
     "hcm.employees.form.proportional_bonus": "Prima proporcional",
@@ -96,7 +104,7 @@
     "settings.sections_meta.fiscal.description": "Cómo emite la empresa ante la DGII: modalidad, rangos de NCF y certificado.",
     "settings.sections_meta.fiscal.keywords": "comprobantes fiscales ncf e-cf dgii numeración rangos certificado facturación electrónica",
     "settings.sections_meta.profile.keywords": "empresa rnc razón social dirección",
-    "settings.sections_meta.sequences.description": "Prefijo y próximo número de cada tipo de documento interno. Los NCF se configuran en Comprobantes fiscales.",
+    "settings.sections_meta.sequences.description": "Prefijo, formato y próximo número de cada serie de documentos internos, incluida una por diario. Los NCF se configuran en Comprobantes fiscales.",
     "settings.sections_meta.withholding_regimes.keywords": "retenciones isr itbis retención agente de retención",
     "settings.sequences.fiscal_note": "La numeración fiscal (NCF, e-CF) no se configura aquí: son los rangos que autoriza la DGII.",
     "validation.create_employee.social_security_number_format": "El NSS de la TSS debe tener entre 7 y 11 dígitos."

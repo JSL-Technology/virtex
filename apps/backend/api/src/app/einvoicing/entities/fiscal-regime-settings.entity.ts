@@ -1,5 +1,7 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { sealedValueCheck } from '../../shared/utils/crypto.util';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { marketFieldsCheck } from './fiscal-settings-by-market';
 
 /**
  * Which of the authority's two worlds the tenant is transmitting to.
@@ -64,7 +66,17 @@ export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
 )
 @Check('CHK_fiscal_regime_settings_credential_scheme', `"credential_scheme" IS NULL OR "credential_scheme" IN ('BEARER', 'BASIC')`)
 @Check('CHK_fiscal_regime_settings_endpoint_https', `"transmission_endpoint" IS NULL OR "transmission_endpoint" LIKE 'https://%'`)
+// The transmission credential, sealed by `CryptoUtil`: the column admits nothing else.
+@Check('CHK_fiscal_regime_settings_credential_ciphertext_sealed', sealedValueCheck('credential_ciphertext'))
 @Check('CHK_fiscal_regime_settings_status_endpoint_https', `"status_endpoint" IS NULL OR "status_endpoint" LIKE 'https://%'`)
+// The issuer resolution is one fact, of up to six digits (F-48); which market has one is below.
+@Check(
+  'CHK_fiscal_regime_settings_issuer_resolution',
+  `("issuer_resolution_number" IS NULL) = ("issuer_resolution_date" IS NULL) AND ` +
+    `("issuer_resolution_number" IS NULL OR "issuer_resolution_number" BETWEEN 0 AND 999999)`,
+)
+// Each setting only in the settings of a market that declares it (F-62).
+@Check('CHK_fiscal_regime_settings_market_fields', marketFieldsCheck())
 @Index('UQ_fiscal_regime_settings_org_country', ['organizationId', 'countryCode'], { unique: true })
 export class FiscalRegimeSettings {
   @PrimaryGeneratedColumn('uuid')
@@ -126,17 +138,24 @@ export class FiscalRegimeSettings {
   @Column({ name: 'resolution_number', type: 'varchar', length: 64, nullable: true })
   resolutionNumber?: string | null;
 
-  /** Chile: the tenant's economic activity code, which the SII requires on every DTE. */
-  @Column({ name: 'activity_code', type: 'varchar', length: 16, nullable: true })
-  activityCode?: string | null;
-
-  /** Chile: the comuna of the issuing address, which the SII requires and an address line is not. */
-  @Column({ name: 'origin_comuna', type: 'varchar', length: 64, nullable: true })
-  originComuna?: string | null;
-
-  /** Chile: the city of the issuing address. */
-  @Column({ name: 'origin_city', type: 'varchar', length: 64, nullable: true })
+  /**
+   * Chile: the city the DTE may state beside the comuna of origin (`CiudadOrigen`, optional), as long
+   * as the SII's schema takes it (`CiudadType`, 20). The giro and activity code are the company's
+   * fiscal profile, and the address and comuna of origin the company's own address (L-8b3c).
+   */
+  @Column({ name: 'origin_city', type: 'varchar', length: 20, nullable: true })
   originCity?: string | null;
+
+  /**
+   * Chile: the resolution by which the SII authorised the company to issue DTE — `NroResol` and
+   * `FchResol` of every envío's carátula (F-48). The SII publishes them among the company's data in
+   * the environment it works in; the certification environment has its own. Both or neither.
+   */
+  @Column({ name: 'issuer_resolution_number', type: 'integer', nullable: true })
+  issuerResolutionNumber?: number | null;
+
+  @Column({ name: 'issuer_resolution_date', type: 'date', nullable: true })
+  issuerResolutionDate?: string | null;
 
   // ── Transmission (FAC-EINV-04) ─────────────────────────────────────────────────────────────
   //

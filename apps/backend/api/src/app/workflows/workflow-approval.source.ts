@@ -1,9 +1,10 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   ApprovalSource,
   ApprovalViewer,
+  ApproveInput,
+  RejectInput,
   PendingDecision,
 } from '../contracts/approvals/approval-source.contract';
 import { ApprovalSourceRegistry } from '../contracts/approvals/approval-source.registry';
@@ -12,6 +13,7 @@ import { whyCannotAct } from '../workflow-engine/contracts/managed-process';
 import { stepOrderOf } from './approval-policy-graph';
 import { ApprovalRequest, ApprovalStatus } from './entities/approval-request.entity';
 import { WorkflowsService } from './workflows.service';
+import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
 
 /** Where each workflow document lives in the client, so it can be read before it is decided. */
 const ROUTES: Record<string, (documentId: string) => string> = {
@@ -36,7 +38,7 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
   constructor(
     private readonly registry: ApprovalSourceRegistry,
     private readonly workflows: WorkflowsService,
-    @InjectRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
+    @InjectTenantRepository(ApprovalRequest) private readonly requests: Repository<ApprovalRequest>,
   ) {}
 
   onModuleInit(): void {
@@ -44,7 +46,6 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
   }
 
   async pendingFor(viewer: ApprovalViewer): Promise<PendingDecision[]> {
-    await this.workflows.adopt(viewer.organizationId);
     const pending = await this.requests.find({
       where: { organizationId: viewer.organizationId, status: ApprovalStatus.PENDING },
       order: { id: 'ASC' },
@@ -70,15 +71,18 @@ export class WorkflowApprovalSource implements ApprovalSource, OnModuleInit {
         canDecide: why === null,
         blockedReasonKey:
           why === null ? null : why === 'own_request' ? 'approvals.blocked.own_request' : 'approvals.blocked.not_your_step',
+        // A request is decided at its current step; the document it gates is versioned by its own
+        // domain, which checks its own rules when the decision reaches it.
+        version: null,
       };
     });
   }
 
-  async approve(id: string, viewer: ApprovalViewer, comment?: string): Promise<void> {
+  async approve(id: string, viewer: ApprovalViewer, { comment }: ApproveInput = {}): Promise<void> {
     await this.workflows.approve(id, this.actor(viewer), comment);
   }
 
-  async reject(id: string, viewer: ApprovalViewer, reason: string): Promise<void> {
+  async reject(id: string, viewer: ApprovalViewer, { reason }: RejectInput): Promise<void> {
     await this.workflows.reject(id, this.actor(viewer), reason);
   }
 

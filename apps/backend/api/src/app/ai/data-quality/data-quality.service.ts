@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { hasPermission } from '@virtex/shared/util-auth';
 import {
@@ -10,6 +9,7 @@ import {
 import { ForbiddenError, NotFoundError } from '../../i18n/localized.exception';
 import { AiDuplicateSuggestion, DuplicateStatus } from '../entities/ai-duplicate-suggestion.entity';
 import { findDuplicates } from './duplicate-matching';
+import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 
 /** Records read per type in one scan; a book larger than this is scanned in its first part. */
 const MAX_RECORDS = 50_000;
@@ -37,7 +37,7 @@ export class DataQualityService {
 
   constructor(
     private readonly sources: DuplicateSourceRegistry,
-    @InjectRepository(AiDuplicateSuggestion) private readonly suggestions: Repository<AiDuplicateSuggestion>,
+    @InjectTenantRepository(AiDuplicateSuggestion) private readonly suggestions: Repository<AiDuplicateSuggestion>,
   ) {}
 
   async scan(organizationId: string): Promise<Record<string, { found: number; added: number; stale: number }>> {

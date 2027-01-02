@@ -1,0 +1,17 @@
+check:schema-drift (CI) — entidades frente a migraciones
+Fecha: 2026-12-09T13:29:40Z
+
+== Antes: lo que las migraciones de ARQ-04 y ARQ-05 creaban y las entidades no declaraban ==
+    ALTER TABLE "number_series_counters" DROP CONSTRAINT "FK_number_series_counters_series"
+    DROP INDEX "public"."IDX_supplier_quote_lines_tax"
+    DROP INDEX "public"."IDX_purchase_order_lines_tax"
+    DROP INDEX "public"."IDX_purchase_agreement_lines_tax"
+    DROP INDEX "public"."IDX_vendor_bill_line_tax"
+    ALTER TABLE "number_series" DROP CONSTRAINT "CHK_number_series_reset"
+    ALTER TABLE "number_series" DROP CONSTRAINT "CHK_number_series_pattern"
+    ALTER TABLE "number_series_counters" DROP CONSTRAINT "CHK_number_series_counters_last"
+
+== Después: declarados en las entidades (@Check, @ManyToOne con nombre de FK, @Index parcial) ==
+check-schema-drift: diffing entities against the migrated schema…
+
+  ✓ No schema drift beyond the documented unmodellable objects.

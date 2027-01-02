@@ -1,6 +1,5 @@
 
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsolidationService } from './consolidation.service';
 import { ConsolidationController } from './consolidation.controller';
 import { Organization } from '../organizations/entities/organization.entity';
@@ -10,7 +9,7 @@ import { AuthModule } from '../auth/auth.module';
 import { ConsolidationMap } from './entities/consolidation-map.entity';
 
 
-import { OrganizationSettings } from '../organizations/entities/organization-settings.entity';
+import { AccountDefaults } from '../chart-of-accounts/entities/account-defaults.entity';
 import { CurrenciesModule } from '../currencies/currencies.module';
 import { IntercompanyTransaction } from '../intercompany/entities/intercompany-transaction.entity';
 import { ConsolidationMappingController } from './consolidation-mapping.controller';
@@ -19,11 +18,12 @@ import { Account } from '../chart-of-accounts/entities/account.entity';
 import { ConsolidationRun } from './entities/consolidation-run.entity';
 import { GroupScope } from '../shared/tenancy/group-scope';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
+import { TenantDataModule } from '../shared/tenancy/tenant-data.module';
 
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
+    TenantDataModule.forFeature([
       Organization,
       OrganizationSubsidiary,
       ConsolidationMap,
@@ -33,7 +33,7 @@ import { ControlPlaneModule } from '../control-plane/control-plane.module';
       // apuntar `parentAccountId` a una cuenta de una tercera empresa.
       Account,
 
-      OrganizationSettings,
+      AccountDefaults,
       IntercompanyTransaction,
       ConsolidationRun,
     ]),

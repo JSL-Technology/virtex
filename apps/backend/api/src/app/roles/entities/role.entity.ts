@@ -1,4 +1,5 @@
 
+import { Audited } from '../../audit/audited.decorator';
 import {
     Entity,
     PrimaryGeneratedColumn,
@@ -9,6 +10,9 @@ import {
     JoinColumn,
 } from 'typeorm';
 import { Organization } from '../../organizations/entities/organization.entity';
+import { STORED_PERMISSIONS } from '../contracts/stored-permissions';
+
+@Audited()
 
 @Entity({ name: 'roles' })
 export class Role {
@@ -21,7 +25,8 @@ export class Role {
     @Column({ type: 'text', nullable: true })
     description: string;
 
-    @Column('simple-array')
+    /** Each permission once, in the order granted (`STORED_PERMISSIONS`). */
+    @Column('simple-array', { transformer: STORED_PERMISSIONS })
     permissions: string[];
 
     @Column({ name: 'is_system_role', default: false })

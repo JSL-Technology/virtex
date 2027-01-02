@@ -5,9 +5,10 @@ import {
   FiscalFieldSpec,
   IdentityDocumentTypeSpec,
   TaxpayerKind,
+  StatedDocument,
   TaxpayerKindValue,
 } from '../contracts';
-import { SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
+import { FOREIGN_TAX_ID, SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
 import { allMarkets, knownMarket, normalizeMarketCode } from '../registry';
 
 /**
@@ -155,6 +156,22 @@ export function validateTaxId(countryCode: string, taxId: string, kind?: Taxpaye
   return pool.some((doc) => documentAccepts(doc, raw, kind));
 }
 
+/**
+ * Whether a stated document is one `countryCode` issues to register a taxpayer (of `kind`, when
+ * given), and its number passes that document's own rule. Which document the number is comes from
+ * the record (L-8): the number is never tried against each document until one accepts it, so a
+ * foreign number that happens to pass a home document's check digit is still not one.
+ */
+export function statedDocumentServes(countryCode: string, document: StatedDocument, kind?: TaxpayerKindValue): boolean {
+  const country = normalizeMarketCode(countryCode);
+  if ((document.country ?? '').trim().toUpperCase() !== country) return false;
+  const code = (document.type ?? '').trim().toUpperCase();
+  const spec = registrationDocsFor(country).find((doc) => doc.code === code);
+  const raw = document.taxId?.trim();
+  if (!spec || !raw || (kind && !documentServesKind(spec.appliesTo, kind))) return false;
+  return documentAccepts(spec, raw, kind);
+}
+
 /** One declared document by its natural key, considering the supranational ones (a passport). */
 export function findIdentityDocumentSpec(countryCode: string, code: string): IdentityDocumentTypeSpec | null {
   const country = normalizeMarketCode(countryCode);
@@ -176,27 +193,93 @@ function invoicingDocumentForKind(country: string, kind: TaxpayerKindValue): Ide
   return docs.find((doc) => doc.isDefault) ?? docs[0] ?? null;
 }
 
+/** A party's document by the catalogue's key: the code and the country that issued it. */
+export interface PartyDocumentKey {
+  code: string;
+  country: string;
+}
+
+/** A party's document as an e-invoicing regime names it. */
+export interface RegimePartyDocument {
+  /** The authority's code for it. */
+  code: string;
+  /** The catalogue's entry for the document the party holds. */
+  spec: IdentityDocumentTypeSpec;
+}
+
 /**
- * The buyer's document type as an e-invoicing `regime` names it — read from the catalogue, never
- * inferred from the number's length. Resolves the party's recorded `(country, code)`; when the party
- * carries no document type but a taxpayer kind, that kind's default invoicing document. Null when
- * neither is known: the caller decides what an unidentified party is in its own regime.
+ * A party's document as `regime`, the e-invoicing of `market`, names it — read from the catalogue
+ * entry of the very document recorded, never from the party's kind or the number's shape (L-8b2).
+ *
+ * - the document's own code for the regime, when it declares one;
+ * - otherwise, a document another served market issues as a tax identifier (a Dominican RNC on a
+ *   Colombian invoice) is, to this regime, a tax identifier issued abroad: the code the market
+ *   declares for {@link FOREIGN_TAX_ID}, which is what that entry means;
+ * - otherwise null: the regime names no such document, and the caller refuses it rather than send
+ *   it as something it is not.
+ *
+ * Until L-8b2 a party with no document fell back to its kind's default document, and a document
+ * with no code to the caller's «unidentified» code: a passport went to the AFIP as `99` consumidor
+ * final, to the SUNAT as `0` (a non-domiciled taxpayer's document), to the SRI and the DIAN a
+ * Dominican RNC as `07` consumidor final and `31` NIT.
  */
-export function regimeDocumentCode(
-  regime: string,
-  party: { countryCode?: string | null; code?: string | null; kind?: TaxpayerKindValue | null },
-): string | null {
-  const country = normalizeMarketCode(party.countryCode ?? '');
-  if (!country) return null;
-  if (party.code) {
-    const byCode = findIdentityDocumentSpec(country, party.code)?.regimeCodes?.[regime];
-    if (byCode) return byCode;
-  }
-  if (party.kind) {
-    const byKind = invoicingDocumentForKind(country, party.kind)?.regimeCodes?.[regime];
-    if (byKind) return byKind;
+export function regimePartyDocument(regime: string, market: string, document: PartyDocumentKey): RegimePartyDocument | null {
+  const spec = findIdentityDocumentSpec(document.country, document.code);
+  if (!spec || spec.countryCode !== normalizeMarketCode(document.country)) return null;
+  const own = spec.regimeCodes?.[regime];
+  if (own) return { code: own, spec };
+  const issuedAbroad = spec.countryCode !== SUPRANATIONAL_COUNTRY && spec.countryCode !== normalizeMarketCode(market);
+  if (issuedAbroad && spec.usedFor.includes('invoicing')) {
+    const foreign = findIdentityDocumentSpec(SUPRANATIONAL_COUNTRY, FOREIGN_TAX_ID.code)?.regimeCodes?.[regime];
+    if (foreign) return { code: foreign, spec };
   }
   return null;
+}
+
+/** What a party's kind is, or why it cannot be said. */
+export type PartyKindVerdict =
+  | { ok: true; kind: TaxpayerKindValue | null }
+  | { ok: false; reason: 'kind_required' | 'contradicts_document' | 'contradicts_classification'; serves?: DocumentAppliesTo };
+
+/**
+ * Whether a party is a company or a natural person, from what is recorded about it (L-8b2):
+ *
+ * - a document issued to one kind says it: an RNC is a company's, a passport a person's;
+ * - otherwise the kind the party stated;
+ * - otherwise the one its withholding classification implies (`taxpayerKindImpliedBy`);
+ * - otherwise, for a party named by a document issued to both kinds — a NIT, a RUC, a foreign tax
+ *   number — it is not known, and the party must say it.
+ *
+ * A stated kind, or a classification, against the document or against each other is refused.
+ * `serves` is null when the party has no document: then the kind is only what was stated or implied.
+ * `known` is a kind recorded for the same party before — the customer's, or a document's buyer
+ * whose number is being corrected — which answers for a document issued to both kinds when nothing
+ * is stated, and never against a document issued to one. A classification that implies another
+ * kind than the one recorded is refused rather than taken as a change of kind: changing the kind
+ * is stating it.
+ */
+export function partyKind(input: {
+  serves: DocumentAppliesTo | null;
+  stated?: TaxpayerKindValue | null;
+  implied?: TaxpayerKindValue | null;
+  known?: TaxpayerKindValue | null;
+}): PartyKindVerdict {
+  const { serves } = input;
+  const stated = input.stated ?? null;
+  const implied = input.implied ?? null;
+  if (stated && implied && stated !== implied) return { ok: false, reason: 'contradicts_classification' };
+  const declared = stated ?? implied;
+  if (serves && serves !== 'both') {
+    if (declared && declared !== serves) {
+      return { ok: false, reason: stated ? 'contradicts_document' : 'contradicts_classification', serves };
+    }
+    return { ok: true, kind: serves };
+  }
+  const known = input.known ?? null;
+  if (!stated && implied && known && implied !== known) return { ok: false, reason: 'contradicts_classification' };
+  const kind = declared ?? known;
+  if (serves === 'both' && !kind) return { ok: false, reason: 'kind_required', serves };
+  return { ok: true, kind };
 }
 
 /** The document that IS the tenant's fiscal identifier: the default company/both registration one. */
@@ -268,17 +351,42 @@ export function fiscalFieldsFor(countryCode: string, kind?: TaxpayerKindValue): 
   return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
 }
 
-/** The options of a select field that apply to one kind of taxpayer. */
-export function fiscalFieldOptionsFor(field: FiscalFieldSpec, kind?: TaxpayerKindValue): readonly FiscalFieldOption[] {
+/**
+ * The options of a select field that apply to one kind of taxpayer and, for a catalogue of places,
+ * to the division of the company's address (`FiscalFieldOption.division`).
+ */
+export function fiscalFieldOptionsFor(
+  field: FiscalFieldSpec,
+  kind?: TaxpayerKindValue,
+  place: FiscalPlace = {},
+): readonly FiscalFieldOption[] {
   if (!field.options) return [];
-  return field.options.filter((option) => !option.appliesTo || !kind || option.appliesTo.includes(kind));
+  const division = place.division?.trim().toUpperCase() || null;
+  return field.options.filter(
+    (option) =>
+      (!option.appliesTo || !kind || option.appliesTo.includes(kind)) &&
+      (option.division === undefined || option.division === division),
+  );
+}
+
+/** Where the company is, for the fields whose answers are places within it. */
+export interface FiscalPlace {
+  /** The first-level division of its address, as stored (`organizations.state`). */
+  division?: string | null;
 }
 
 /** One rejected fiscal field, in a shape the API can turn into a validation message. */
 export interface FiscalFieldError {
   key: string;
   label: string;
-  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected';
+  /**
+   * `not_applicable`: answered where another answer of the profile rules it out
+   * (`FiscalFieldSpec.dependsOn`), or an option that answer rules out
+   * (`FiscalFieldOption.onlyWith`) — an answer the authority refuses on the document.
+   * `not_combinable`: a multi-valued answer naming an option that stands alone
+   * (`FiscalFieldOption.exclusive`) beside another one.
+   */
+  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected' | 'not_applicable' | 'not_combinable';
 }
 
 /**
@@ -290,8 +398,9 @@ export function validateFiscalFields(
   countryCode: string,
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
+  place: FiscalPlace = {},
 ): FiscalFieldError[] {
-  return validateFiscalValues(fiscalFieldsFor(countryCode, kind), kind, values);
+  return validateFiscalValues(fiscalFieldsFor(countryCode, kind), kind, values, place);
 }
 
 /**
@@ -303,6 +412,7 @@ export function validateFiscalValues(
   expected: readonly FiscalFieldSpec[],
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
+  place: FiscalPlace = {},
 ): FiscalFieldError[] {
   const errors: FiscalFieldError[] = [];
   const known = new Set(expected.map((field) => field.key));
@@ -315,19 +425,29 @@ export function validateFiscalValues(
 
   for (const field of expected) {
     const raw = values[field.key];
+    const binding = bindingOf(field, values);
 
     // A multi-valued field accepts an array or a comma-separated string, and every entry has to be a
-    // published code — a list where one member is wrong produces a document the authority rejects.
+    // published code — a list where one member is wrong produces a document the authority rejects —
+    // and an answer that stands alone (`exclusive`) is the only one.
     if (field.multiple) {
       const selected = parseMultiValue(raw);
       if (selected.length === 0) {
-        if (field.required) errors.push({ key: field.key, label: field.label, reason: 'required' });
+        if (binding === 'required') errors.push({ key: field.key, label: field.label, reason: 'required' });
         continue;
       }
-      const allowed = fiscalFieldOptionsFor(field, kind);
-      const unknown = selected.some((code) => !allowed.some((option) => option.code === code));
-      if (unknown) {
+      if (binding === 'refused') {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
+        continue;
+      }
+      const allowed = fiscalFieldOptionsFor(field, kind, place);
+      const chosen = selected.map((code) => allowed.find((option) => option.code === code));
+      if (chosen.some((option) => !option)) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
+      } else if (selected.length > 1 && chosen.some((option) => option?.exclusive)) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_combinable' });
+      } else if (chosen.some((option) => option && ruledOut(option, values))) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       }
       continue;
     }
@@ -335,14 +455,20 @@ export function validateFiscalValues(
     const value = typeof raw === 'string' ? raw.trim() : '';
 
     if (!value) {
-      if (field.required) errors.push({ key: field.key, label: field.label, reason: 'required' });
+      if (binding === 'required') errors.push({ key: field.key, label: field.label, reason: 'required' });
+      continue;
+    }
+    if (binding === 'refused') {
+      errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       continue;
     }
 
     if (field.type === 'select') {
-      const allowed = fiscalFieldOptionsFor(field, kind);
-      if (!allowed.some((option) => option.code === value)) {
+      const option = fiscalFieldOptionsFor(field, kind, place).find((candidate) => candidate.code === value);
+      if (!option) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
+      } else if (ruledOut(option, values)) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       }
       continue;
     }
@@ -353,6 +479,33 @@ export function validateFiscalValues(
   }
 
   return errors;
+}
+
+/**
+ * Whether an option is ruled out by another answer of its profile (`FiscalFieldOption.onlyWith`):
+ * answered, and not one of the answers it is offered beside. An option whose deciding field is
+ * unanswered is not ruled out here: the deciding field reports its own absence.
+ */
+function ruledOut(option: FiscalFieldOption, values: Readonly<Record<string, unknown>>): boolean {
+  if (!option.onlyWith) return false;
+  const raw = values[option.onlyWith.key];
+  const decided = typeof raw === 'string' ? raw.trim() : '';
+  return decided !== '' && !option.onlyWith.codes.includes(decided);
+}
+
+/**
+ * Whether a field must be answered, may be, or must not be, given the other answers of its profile:
+ * its own `required`, or — for a field that follows another (`dependsOn`) — that other answer. A
+ * field whose deciding answer is missing or is neither listed is optional: the deciding field
+ * reports its own absence.
+ */
+function bindingOf(field: FiscalFieldSpec, values: Readonly<Record<string, unknown>>): 'required' | 'optional' | 'refused' {
+  if (!field.dependsOn) return field.required ? 'required' : 'optional';
+  const raw = values[field.dependsOn.key];
+  const decided = typeof raw === 'string' ? raw.trim() : '';
+  if (field.dependsOn.requiredFor.includes(decided)) return 'required';
+  if (field.dependsOn.refusedFor.includes(decided)) return 'refused';
+  return 'optional';
 }
 
 // ── What the authority asks of each issued document ───────────────────────────────────────────
@@ -413,8 +566,101 @@ export function normalizeFiscalFields(
   kind: TaxpayerKindValue | undefined,
   values: Readonly<Record<string, unknown>> = {},
 ): Record<string, string> {
+  return normalizeFiscalValues(fiscalFieldsFor(countryCode, kind), values);
+}
+
+// ── What the authority asks the issuer to state about its buyer ─────────────────────────────────
+
+/**
+ * The buyer fields of the issuer's market (`MarketIdentity.buyerFiscalFields`) that apply to a buyer
+ * of one kind. A buyer of no stated kind — a consumer with no number — is asked every field.
+ */
+export function buyerFiscalFieldsFor(countryCode: string | null | undefined, kind?: TaxpayerKindValue | null): readonly FiscalFieldSpec[] {
+  const fields = knownMarket(countryCode)?.identity.buyerFiscalFields ?? [];
+  return fields.filter((field) => !field.appliesTo || !kind || field.appliesTo.includes(kind));
+}
+
+/** A question some market asks of a buyer, with every market that asks it under that key. */
+export interface BuyerFiscalQuestion {
+  key: string;
+  askedBy: ReadonlyArray<{ market: string; authority: string; field: FiscalFieldSpec }>;
+}
+
+/**
+ * Every question any market asks of a buyer, by key, in a stable order: what a contract that serves
+ * every market describes (the public API's `BuyerFiscalProfile`). Read off the markets' own
+ * declarations, so a market that starts asking something changes the contract with it.
+ */
+export function buyerFiscalQuestions(): BuyerFiscalQuestion[] {
+  const byKey = new Map<string, Array<BuyerFiscalQuestion['askedBy'][number]>>();
+  for (const market of allMarkets()) {
+    for (const field of market.identity.buyerFiscalFields) {
+      const asked = byKey.get(field.key) ?? [];
+      asked.push({ market: market.code, authority: market.profile.fiscalAuthority, field });
+      byKey.set(field.key, asked);
+    }
+  }
+  return [...byKey]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, askedBy]) => ({ key, askedBy: askedBy.sort((a, b) => a.market.localeCompare(b.market)) }));
+}
+
+/**
+ * Who a buyer is to its market's questions: the kind of person it is, for the fields asked of one
+ * kind only, and the tax ID it states, for the fields required only of a buyer that states one
+ * (`FiscalFieldSpec.requiredOf`). Every caller says both: neither is ever assumed.
+ */
+export interface BuyerStanding {
+  kind: TaxpayerKindValue | null | undefined;
+  taxId: string | null | undefined;
+}
+
+/** The buyer fields as they bind one buyer: a field required only of an identified buyer is optional to one with no tax ID. */
+function buyerFieldsBinding(countryCode: string | null | undefined, buyer: BuyerStanding): FiscalFieldSpec[] {
+  const identified = !!buyer.taxId?.trim();
+  return buyerFiscalFieldsFor(countryCode, buyer.kind).map((field) =>
+    field.requiredOf === 'identified' && !identified ? { ...field, required: false } : field,
+  );
+}
+
+/**
+ * Check what a customer answers of its company's market's buyer fields: only those keys, only the
+ * authority's codes, every required one answered. The same validator as the company's own.
+ */
+export function validateBuyerFiscalFields(
+  countryCode: string | null | undefined,
+  buyer: BuyerStanding,
+  values: Readonly<Record<string, unknown>> = {},
+): FiscalFieldError[] {
+  return validateFiscalValues(buyerFieldsBinding(countryCode, buyer), buyer.kind ?? undefined, values);
+}
+
+/** The buyer's answers worth storing: the fields asked, trimmed. */
+export function normalizeBuyerFiscalFields(
+  countryCode: string | null | undefined,
+  kind: TaxpayerKindValue | null | undefined,
+  values: Readonly<Record<string, unknown>> = {},
+): Record<string, string> {
+  return normalizeFiscalValues(buyerFiscalFieldsFor(countryCode, kind), values);
+}
+
+/**
+ * What a document's frozen buyer lacks or states wrongly of the fields its market asks, at the
+ * moment it is issued. A key the market no longer asks is not an error here: the document states
+ * what it was drafted with, and the authority reads only what it asks.
+ */
+export function buyerFiscalFieldProblems(
+  countryCode: string | null | undefined,
+  buyer: BuyerStanding,
+  values: Readonly<Record<string, unknown>> = {},
+): FiscalFieldError[] {
+  return validateBuyerFiscalFields(countryCode, buyer, values).filter((error) => error.reason !== 'unexpected');
+}
+
+/** The answers to a set of fields worth storing: only those fields, trimmed, multi-valued ones sorted. */
+function normalizeFiscalValues(fields: readonly FiscalFieldSpec[], values: Readonly<Record<string, unknown>>): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const field of fiscalFieldsFor(countryCode, kind)) {
+  for (const field of fields) {
     const raw = values[field.key];
     if (field.multiple) {
       const selected = parseMultiValue(raw);

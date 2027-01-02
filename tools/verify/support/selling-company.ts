@@ -13,13 +13,13 @@ for (const key of ['BASE_URL', 'CONSUMO_BASE_URL', 'SEED_URL', 'VALIDATE_SEED_UR
 }
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { DataSource } from 'typeorm';
 import { FiscalRegimeSettingsService } from '../../../apps/backend/api/src/app/einvoicing/services/fiscal-regime-settings.service';
 import { SigningCertificateService } from '../../../apps/backend/api/src/app/einvoicing/services/signing-certificate.service';
 import { OrganizationsService } from '../../../apps/backend/api/src/app/organizations/organizations.service';
-import { runAsTenantJob } from '../../../apps/backend/api/src/app/shared/tenancy/tenant-job';
+import { asCompany } from './as-company';
 import { qaCompanySession, type QaCompanySession, type QaCompanySessionOptions } from './qa-company-session';
 import { makeTestCertificate } from './test-certificate';
+import type { ProbeRun } from './probe-run';
 
 /** A sale of one unit, for the till that rings it. */
 export interface SaleRequest {
@@ -37,8 +37,14 @@ export interface SellingCompany {
   saleAt(terminalId: string): SaleRequest;
 }
 
-export async function sellingCompany(app: NestFastifyApplication, label: string, stock: number, options: QaCompanySessionOptions = {}): Promise<SellingCompany> {
-  const company = await qaCompanySession(app, label, 'pro', 'DO', options);
+export async function sellingCompany(
+  app: NestFastifyApplication,
+  run: ProbeRun,
+  label: string,
+  stock: number,
+  options: QaCompanySessionOptions = {},
+): Promise<SellingCompany> {
+  const company = await qaCompanySession(app, run, label, 'pro', 'DO', options);
   const product = await company.call('POST', '/api/v1/inventory', { name: 'Producto de carga', sku: `LOAD-${Date.now()}`, price: 100, cost: 40, stock, taxTreatment: 'TAXED' });
   if (product.statusCode !== 201) throw new Error(`No product: ${product.statusCode} ${product.body.slice(0, 300)}`);
   const productId = product.json<{ id: string }>().id;
@@ -47,7 +53,7 @@ export async function sellingCompany(app: NestFastifyApplication, label: string,
   await app.get(OrganizationsService, { strict: false }).update(company.organizationId, { fiscalProfile: { tipoIngreso: '01' } } as never);
   // Without an authorised range the till hands plain tickets, and nothing fiscal is measured or proven.
   for (const documentType of ['E32', 'E34']) {
-    await runAsTenantJob(app.get(DataSource), company.organizationId, () =>
+    await asCompany(app, company.organizationId, () =>
       app
         .get(FiscalRegimeSettingsService, { strict: false })
         .registerRange(company.organizationId, { documentType, startsAt: 1, endsAt: stock + 100, validUntil: `${new Date().getFullYear() + 1}-12-31` }),
@@ -55,7 +61,7 @@ export async function sellingCompany(app: NestFastifyApplication, label: string,
   }
   const [{ tax_id: taxId }] = await company.query<{ tax_id: string }>(`SELECT tax_id FROM organizations WHERE id = $1`, [company.organizationId]);
   const certificate = makeTestCertificate('SONDA CARGA', 30, taxId);
-  await runAsTenantJob(app.get(DataSource), company.organizationId, () =>
+  await asCompany(app, company.organizationId, () =>
     app.get(SigningCertificateService, { strict: false }).upload(company.organizationId, { pfx: certificate.pfx, password: certificate.password, alias: 'Carga' }),
   );
 

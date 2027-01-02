@@ -1,5 +1,6 @@
 import { DgiiConfigService, dgiiEnvironmentOf } from './dgii-config.service';
 import { FiscalEnvironment } from '../../entities/fiscal-regime-settings.entity';
+import { ProcessFiscalBinding } from '../../services/process-fiscal-binding';
 import { resolveDgiiEndpoints } from './dgii-endpoints';
 
 /**
@@ -20,7 +21,9 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
         saved[where.organizationId] ? { id: 'x', environment: saved[where.organizationId] } : null,
       ),
     };
-    return new DgiiConfigService(config as never, settings as never);
+    // One company in the database, unless a test says otherwise (only the deprecated switch counts).
+    const directory = { query: jest.fn(async () => [{ n: Number(env['COMPANIES'] ?? 1) }]) };
+    return new DgiiConfigService(config as never, settings as never, new ProcessFiscalBinding(config as never, directory as never));
   }
   const saved = { prod: FiscalEnvironment.PRODUCTION, cert: FiscalEnvironment.CERTIFICATION };
 
@@ -33,13 +36,15 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
   });
 
   it('uses the process variable in production only where the deployment is allowed to, and only for tenants that never saved settings', async () => {
-    // A deployment that configures fiscal channels process-wide says so once, with the same switch
-    // every other regime reads (`EINVOICE_PROCESS_CREDENTIALS`).
+    // A deployment that configures a fiscal channel process-wide binds it to its company, with the
+    // same binding every other regime reads (`ProcessFiscalBinding`, AUDIT-012).
     const allowed = service(
-      { NODE_ENV: 'production', EINVOICE_DO_ENVIRONMENT: 'Produccion', EINVOICE_PROCESS_CREDENTIALS: 'allow' },
+      { NODE_ENV: 'production', EINVOICE_DO_ENVIRONMENT: 'Produccion', EINVOICE_PROCESS_TENANT: 'new' },
       saved,
     );
     expect(await allowed.environmentFor('new')).toBe('Produccion');
+    // Any other company without settings is certified first: the process environment is not its.
+    expect(await allowed.environmentFor('another')).toBe('CerteCF');
     // A tenant that saved its own settings is unaffected either way.
     expect(await allowed.environmentFor('cert')).toBe('CerteCF');
 
@@ -47,6 +52,12 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
     const notAllowed = service({ NODE_ENV: 'production', EINVOICE_DO_ENVIRONMENT: 'Produccion' }, saved);
     expect(await notAllowed.environmentFor('new')).toBe('CerteCF');
     expect(await notAllowed.environmentFor('prod')).toBe('Produccion');
+  });
+
+  it('the deprecated switch pins the environment only while the database holds one company', async () => {
+    const env = { NODE_ENV: 'production', EINVOICE_DO_ENVIRONMENT: 'Produccion', EINVOICE_PROCESS_CREDENTIALS: 'allow' };
+    expect(await service(env, saved).environmentFor('new')).toBe('Produccion');
+    expect(await service({ ...env, COMPANIES: '2' }, saved).environmentFor('new')).toBe('CerteCF');
   });
 
   /**
@@ -71,7 +82,7 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
 
     it('are used where the deployment said so, and where it is development', async () => {
       const allowed = service(
-        { NODE_ENV: 'production', ...urls, EINVOICE_PROCESS_CREDENTIALS: 'allow' },
+        { NODE_ENV: 'production', ...urls, EINVOICE_PROCESS_TENANT: 'prod' },
         saved,
       );
       const pinned = await allowed.endpointsFor('prod');
@@ -95,7 +106,7 @@ describe('DgiiConfigService — the environment is the tenant’s', () => {
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toContain('EINVOICE_DO_BASE_URL');
       expect(warn.mock.calls[0][0]).toContain('EINVOICE_DO_RECEPTION_URL');
-      expect(warn.mock.calls[0][0]).toContain('EINVOICE_PROCESS_CREDENTIALS=allow');
+      expect(warn.mock.calls[0][0]).toContain('EINVOICE_PROCESS_TENANT');
     });
   });
 

@@ -1,5 +1,6 @@
 import { fakeTenantDataSource } from '../../shared/tenancy/testing';
 import { AiGatewayService, numbersNotInFacts } from './ai-gateway.service';
+import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
 /**
  * The copilot's loop and the reminder writer's guard: tools run between model turns, every turn is
@@ -26,7 +27,7 @@ function build() {
   };
   const entitlements = { consume: jest.fn().mockResolvedValue(undefined), checkFeature: jest.fn() };
   const policy = { assertCallAllowed: jest.fn().mockResolvedValue(undefined), afterCall: jest.fn().mockResolvedValue(undefined) };
-  const service = new AiGatewayService({ get: (key: string) => settings[key] } as never, entitlements as never, requests as never, fakeTenantDataSource(), policy as never);
+  const service = new AiGatewayService({ get: (key: string) => settings[key] } as never, entitlements as never, requests as never, new TenantUnitOfWork(fakeTenantDataSource()), policy as never);
   const create = jest.fn();
   (service as unknown as { client: unknown }).client = { beta: { messages: { create } } };
   return { service, create, saved, entitlements };
