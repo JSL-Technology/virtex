@@ -13,6 +13,7 @@ import {
   UpdateDateColumn, Index, Check } from 'typeorm';
 import { VendorBillLine } from './vendor-bill-line.entity';
 import { Supplier } from '../../suppliers/entities/supplier.entity';
+import { IdentityDocumentType } from '../../localization/contracts/identity-document-catalogue.contract';
 import { Currency } from '../../currencies/entities/currency.entity';
 import { Organization } from '../../organizations/entities/organization.entity';
 import { JournalEntry } from '../../journal-entries/entities/journal-entry.entity';
@@ -84,6 +85,15 @@ export interface MatchException {
   `"self_issued_document_type" IS NULL OR "fiscal_sequence" IS NOT NULL OR "supplier_fiscal_number" IS NULL`,
 )
 @Check('CHK_vendor_bills_currency_code', `"currency_code" ~ '^[A-Z]{3}$'`)
+// Who the document was with, frozen with it (PurchaseBillsStateTheirSupplier1790204300000, L-8c): a
+// number with the document it is and the state that issued it, or none of them.
+@Check('CK_vendor_bills_supplier_name', `btrim("supplier_name") <> ''`)
+@Check(
+  'CK_vendor_bills_supplier_tax_id_document',
+  `("supplier_tax_id" IS NULL AND "supplier_tax_id_type" IS NULL AND "supplier_tax_id_country" IS NULL)
+    OR ("supplier_tax_id" IS NOT NULL AND btrim("supplier_tax_id") <> '' AND "supplier_tax_id_type" IS NOT NULL AND "supplier_tax_id_country" IS NOT NULL)`,
+)
+@Check('CK_vendor_bills_supplier_country', `"supplier_country" IS NULL OR "supplier_country" ~ '^[A-Z]{2}$'`)
 @Entity({ name: 'vendor_bills' })
 export class VendorBill {
   @PrimaryGeneratedColumn('uuid')
@@ -111,6 +121,44 @@ export class VendorBill {
 
   @Column({ name: 'vendor_id' })
   vendorId: string;
+
+  /**
+   * The supplier as the document names them, copied from the supplier each time the draft is
+   * written (`supplierSnapshotOf`) and kept by the database once it leaves the draft
+   * (`TR_vendor_bills_supplier_frozen`, L-8c). The purchases returns read these, never the live
+   * supplier: a supplier corrected later does not rewrite a month already filed.
+   */
+  @Column({ name: 'supplier_name', type: 'varchar' })
+  supplierName: string;
+
+  /** The supplier's identifier as the document carries it; null when the supplier has none. */
+  @Column({ name: 'supplier_tax_id', type: 'varchar', nullable: true })
+  supplierTaxId: string | null;
+
+  /**
+   * Which document that identifier is (`RNC`, `CEDULA`, a foreign tax number), by the catalogue's
+   * code: present exactly when the number is (`CK_vendor_bills_supplier_tax_id_document`), one the
+   * catalogue declares (`FK_vendor_bills_supplier_tax_id_document`). No reader judges a number by
+   * its shape.
+   */
+  @Column({ name: 'supplier_tax_id_type', type: 'varchar', length: 32, nullable: true })
+  supplierTaxIdType: string | null;
+
+  /** The state that issued that document, ISO 3166-1 alpha-2. */
+  @Column({ name: 'supplier_tax_id_country', type: 'char', length: 2, nullable: true })
+  supplierTaxIdCountry: string | null;
+
+  /** The catalogue entry the supplier's document is; declared for its foreign key. */
+  @ManyToOne(() => IdentityDocumentType, { nullable: true })
+  @JoinColumn([
+    { name: 'supplier_tax_id_country', referencedColumnName: 'countryCode', foreignKeyConstraintName: 'FK_vendor_bills_supplier_tax_id_document' },
+    { name: 'supplier_tax_id_type', referencedColumnName: 'code', foreignKeyConstraintName: 'FK_vendor_bills_supplier_tax_id_document' },
+  ])
+  supplierTaxIdDocument?: IdentityDocumentType | null;
+
+  /** Where the supplier is established, ISO 3166-1 alpha-2; null where the supplier never said. */
+  @Column({ name: 'supplier_country', type: 'char', length: 2, nullable: true })
+  supplierCountry: string | null;
 
   /** The purchase order this bill was raised against, if any (three-way match, QA C-07). */
   @Column({ name: 'purchase_order_id', type: 'uuid', nullable: true })

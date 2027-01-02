@@ -101,6 +101,14 @@ export interface SelfIssuedPurchaseSource {
    * not be declared line by line.
    */
   read(manager: EntityManager, organizationId: string, purchaseId: string, issuedAs?: string | null): Promise<SelfIssuedPurchase | null>;
+  /**
+   * The purchase's counterparty taken again from the record the company keeps of them, through the
+   * caller's manager, before a document the company issues for it is built again: the one that
+   * replaces a contingency's paper document, or one sent again after the authority rejected it.
+   * What was wrong is corrected where it is recorded. Refused by the database once a document the
+   * authority accepted backs the purchase.
+   */
+  restateCounterparty(manager: EntityManager, organizationId: string, purchaseId: string): Promise<void>;
 }
 
 /** The number a purchase's document was issued under. */

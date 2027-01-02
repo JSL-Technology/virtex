@@ -11,6 +11,7 @@ import {
   MaxLength,
   Length,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { BlankToUndefined, IsPhoneLike } from '../../common/transformers/blank-to-undefined.transformer';
 import { TaxpayerType } from '../../markets';
 import { SupplierStatus } from '../entities/supplier.entity';
@@ -77,9 +78,11 @@ export class CreateSupplierDto {
    * separately. The column existed and no DTO carried it, so the form could never set it.
    */
   @BlankToUndefined()
-  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
   @IsOptional()
-  @Length(2, 2, { message: 'validation.constraints.country_code' })
+  // Upper-cased, the form the column holds (`CK_suppliers_country`): `do` is the same country, and
+  // two letters that name none (`ZZ`) are refused, as the document's country is.
+  @IsISO31661Alpha2()
   country?: string;
 
   /**

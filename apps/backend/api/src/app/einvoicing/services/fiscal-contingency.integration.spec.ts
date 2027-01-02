@@ -142,13 +142,14 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(vault, issued);
+    const purchases = new SelfIssuedPurchaseRegistry();
     const submissions = new FiscalSubmissionService(
       db.uow,
       registry as never,
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(db.uow),
-      new SelfIssuedPurchaseRegistry(),
+      purchases,
     );
     contingencies = new FiscalContingencyService(db.uow);
     replacements = new ContingencyReplacementsService(
@@ -158,6 +159,7 @@ describeWithDb('declared contingency of electronic invoicing (DO)', () => {
       registry as never,
       new FiscalRejectionService(db.uow, ranges),
       { assertReadyToSign: () => ready() } as never,
+      purchases,
     );
     authority = new AuthorityStatusService(db.uow, submissions);
   });

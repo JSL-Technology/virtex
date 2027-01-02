@@ -654,8 +654,8 @@ describeWithDb('group consolidation', () => {
     await db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, balance, status, currency_code, exchange_rate, total_in_base_currency,
                                  version, services_amount, goods_amount, tax_amount, tax_withheld, income_tax_withheld, tax_to_cost, tax_proportional,
-                                 excise_amount, other_taxes, service_charge, fiscal_attributes, payment_method_code, withholding_regime_codes)
-       VALUES ($1, $2, '2026-12-31', '2027-01-30', 30000, 30000, 'OPEN', 'CLP', 1, 30000, 1, 30000, 0, 0, 0, 0, 0, 0, 0, 0, 0, '{}'::jsonb, 'TRANSFER', '{}')`,
+                                 excise_amount, other_taxes, service_charge, fiscal_attributes, payment_method_code, withholding_regime_codes, supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+       VALUES ($1, $2, '2026-12-31', '2027-01-30', 30000, 30000, 'OPEN', 'CLP', 1, 30000, 1, 30000, 0, 0, 0, 0, 0, 0, 0, 0, 0, '{}'::jsonb, 'TRANSFER', '{}', (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2))`,
       [subsidiaryId, supplierId],
     );
 

@@ -26,6 +26,13 @@ export interface PurchaseFiscalDocument {
   readonly reference: string;
   readonly supplierName: string | null;
   readonly supplierTaxId: string | null;
+  /**
+   * Which document `supplierTaxId` is, by its catalogue code (`RNC`, `CEDULA`), and the state that
+   * issued it: present exactly when the number is, as the bill froze them (L-8c). A return reads
+   * the kind of identifier here, never from the number's shape.
+   */
+  readonly supplierTaxIdType: string | null;
+  readonly supplierTaxIdCountry: string | null;
   /** ISO 3166-1 alpha-2 country where the supplier is established; null when not recorded. */
   readonly supplierCountry: string | null;
   readonly fiscalNumber: string | null;

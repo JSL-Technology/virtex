@@ -48,6 +48,8 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
     supplierTaxId: '130862346',
+    supplierTaxIdType: 'RNC',
+    supplierTaxIdCountry: 'DO',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000101',
     withoutValidDocument: false,

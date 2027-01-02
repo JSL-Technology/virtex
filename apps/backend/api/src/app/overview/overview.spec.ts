@@ -274,6 +274,8 @@ describeWithDb('overview', () => {
           db.uow.getRepository(VendorBill).create({
             organizationId,
             vendorId: supplier.id,
+            // The bill states who it is with (L-8c); this supplier holds no identifier.
+            supplierName: supplier.name,
             ncf: 'B0100000001',
             date: new Date() as never,
             dueDate: inDays(4) as never,

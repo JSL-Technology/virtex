@@ -116,8 +116,9 @@ export class VendorBillsDataTransferProvider implements DataTransferDataset<Vend
       const firstAccount = lines.find((line) => line.expenseAccountId)?.expenseAccountId;
       return {
         ...bill,
-        vendorName: bill.vendor?.name ?? null,
-        vendorTaxId: bill.vendor?.taxId ?? null,
+        // The supplier as the bill names them (L-8c).
+        vendorName: bill.supplierName,
+        vendorTaxId: bill.supplierTaxId,
         description: lines.map((line) => line.product).filter(Boolean).join('; ') || null,
         expenseAccountCode: firstAccount ? (codes.get(firstAccount) ?? null) : null,
         subtotal: roundAmount(lines.reduce((sum, line) => sum + Number(line.total ?? 0), 0)),

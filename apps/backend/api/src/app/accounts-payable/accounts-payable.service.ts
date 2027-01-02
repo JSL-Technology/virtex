@@ -7,6 +7,7 @@ import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-lin
 import { Injectable, Logger } from '@nestjs/common';
 import { Repository, In, IsNull, EntityManager, FindOperator } from 'typeorm';
 import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
+import { billSupplier, SUPPLIER_SNAPSHOT_COLUMNS, supplierSnapshotOf, type SnapshotSupplier } from './supplier-snapshot';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { QuoteVendorBillDto, type VendorBillQuote } from './dto/quote-vendor-bill.dto';
@@ -223,7 +224,7 @@ export class AccountsPayableService {
       const selfIssuedDocumentType = dto.selfIssuedDocumentType?.trim().toUpperCase() || null;
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'taxpayerType', 'taxRegime', 'country', 'taxId'],
+        select: ['id', 'taxpayerType', 'taxRegime', ...SUPPLIER_SNAPSHOT_COLUMNS],
       });
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
@@ -304,6 +305,8 @@ export class AccountsPayableService {
       const bill = manager.create(VendorBill, {
         branchId: await resolveDocumentBranch(manager, organizationId, actorUserId, dto.branchId),
         ...billFields,
+        // Who the document is with, as one snapshot of the supplier (L-8c).
+        ...supplierSnapshotOf(supplier),
         dueDate: due.dueDate,
         paymentTermId: due.paymentTermId,
         paymentSchedule: due.schedule,
@@ -389,15 +392,15 @@ export class AccountsPayableService {
   private async assertSupplierDocumentPresent(
     manager: EntityManager,
     organizationId: string,
-    bill: Pick<VendorBill, 'supplierFiscalNumber' | 'selfIssuedDocumentType'> & { vendor?: Pick<Supplier, 'name' | 'taxId'> | null },
+    bill: Pick<VendorBill, 'supplierFiscalNumber' | 'selfIssuedDocumentType' | 'supplierName' | 'supplierTaxId'>,
   ): Promise<void> {
     // Backed by a document of the company's own, whose number is drawn when the bill is posted.
     if (bill.supplierFiscalNumber?.trim() || bill.selfIssuedDocumentType) return;
     const country = await companyCountryOf(manager, organizationId);
     if (!marketFor(country).purchases.supplierFiscalNumber) return;
-    if (bill.vendor?.taxId && validateTaxId(country, bill.vendor.taxId)) {
+    if (bill.supplierTaxId && validateTaxId(country, bill.supplierTaxId)) {
       throw new BadRequestError('accounts_payable.supplier_document_required_for_registered_supplier', {
-        supplier: bill.vendor.name,
+        supplier: bill.supplierName,
         authority: fiscalAuthorityOf(country),
       });
     }
@@ -452,7 +455,7 @@ export class AccountsPayableService {
       }
       // A bill posted without a document cannot be given one of the company's own afterwards: what is
       // recorded here is a document already issued, by the supplier or with another system.
-      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, bill.vendor, { billId: bill.id, issuedElsewhere, date: bill.date });
+      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, billSupplier(bill), { billId: bill.id, issuedElsewhere, date: bill.date });
       bill.supplierFiscalNumber = normalized ?? raw.trim();
       bill.issuedElsewhere = issuedElsewhere;
       return manager.save(VendorBill, bill);
@@ -472,7 +475,8 @@ export class AccountsPayableService {
     manager: EntityManager,
     organizationId: string,
     raw: string | null | undefined,
-    supplier: Pick<Supplier, 'name' | 'taxId'> & { id?: string } | null | undefined,
+    // The supplier being recorded, or the one a recorded bill names (`billSupplier`).
+    supplier: { id?: string; name: string; taxId?: string | null } | null | undefined,
     { billId = null, issuedElsewhere = false, date }: { billId?: string | null; issuedElsewhere?: boolean; date?: Date | string } = {},
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
@@ -615,7 +619,7 @@ export class AccountsPayableService {
 
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId ?? bill.vendorId, organizationId },
-        select: ['id', 'name', 'status', 'blockedReason', 'taxId', 'country', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId'],
+        select: ['id', 'status', 'blockedReason', 'taxpayerType', 'taxRegime', 'defaultExpenseAccountId', ...SUPPLIER_SNAPSHOT_COLUMNS],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId ?? bill.vendorId });
       if (supplier.id !== bill.vendorId && supplier.status === SupplierStatus.BLOCKED) {
@@ -689,13 +693,16 @@ export class AccountsPayableService {
     manager: EntityManager,
     bill: VendorBill,
     dto: UpdateVendorBillDto,
-    supplier: Pick<Supplier, 'id' | 'name' | 'taxId'>,
+    supplier: Pick<Supplier, 'id'> & SnapshotSupplier,
     organizationId: string,
   ): Promise<void> {
     if (supplier.id !== bill.vendorId) {
       bill.vendorId = supplier.id;
       bill.vendor = supplier as Supplier;
     }
+    // A draft states its supplier as the supplier is when the draft is written: a correction of the
+    // supplier's record reaches the drafts that are edited after it, and never a posted bill.
+    Object.assign(bill, supplierSnapshotOf(supplier));
     if (dto.date) bill.date = dto.date;
     if (dto.dueDate) bill.dueDate = dto.dueDate;
     if (dto.currencyCode) bill.currencyCode = dto.currencyCode.toUpperCase();
@@ -884,13 +891,13 @@ export class AccountsPayableService {
         );
       }
       // Again here: a draft's supplier and NCF can both change after it was created.
-      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, bill.vendor, {
+      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, billSupplier(bill), {
         billId: bill.id,
         issuedElsewhere: bill.issuedElsewhere,
         date: bill.date,
       });
       await this.assertSupplierDocumentPresent(manager, organizationId, bill);
-      this.selfIssued.assertDocumentable(await companyCountryOf(manager, organizationId), bill, bill.vendor);
+      this.selfIssued.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill));
 
       // Three-way match (audit 2026-11-07, CMP-01): a bill that charges for goods not received, or
       // at a price outside the order's tolerance, is HELD — not posted, not payable — instead of

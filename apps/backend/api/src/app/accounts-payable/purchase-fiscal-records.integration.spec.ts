@@ -21,6 +21,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
   let db: AppRoleHarness;
   let organizationId: string;
   let provider: PurchaseFiscalRecordsProvider;
+  const suppliers: { local?: string; foreign?: string } = {};
   const period = { from: '2026-10-01', to: '2026-10-31' };
 
   beforeAll(async () => {
@@ -37,6 +38,7 @@ describeWithDb('purchases fiscal records against the real schema', () => {
       );
     const local = await supplier('QA Suplidor Local', '101010632', 'DO');
     const foreign = await supplier('QA Supplier Inc', null, 'US');
+    Object.assign(suppliers, { local, foreign });
     const unknownCountry = await supplier('QA Suplidor Sin País', '130862346', null);
     // How the purchase was paid is the company's own payment method; what the authority calls that
     // method is the method's own (`payment_methods.fiscal_code`), not a column of every purchase.
@@ -47,8 +49,8 @@ describeWithDb('purchases fiscal records against the real schema', () => {
     const bill = (vendor: string, document: string | null, status: string, date: string) =>
       one(
         `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
-                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code, currency_code)
-         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER', 'DOP') RETURNING id`,
+                                   version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, payment_method_code, currency_code, supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+         VALUES ($1, $2, $3, $4, $4, 1180, 1180, 1, $5, 0, 1000, 180, '{"purchaseCategory": "02"}'::jsonb, 'TRANSFER', 'DOP', (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2)) RETURNING id`,
         [org, vendor, document, date, status],
       );
     const localBill = await bill(local, 'B0100000501', 'OPEN', '2026-10-10');
@@ -123,5 +125,25 @@ describeWithDb('purchases fiscal records against the real schema', () => {
       const documents = await provider.foreignPurchases({ organizationId, ...period }, 'DO');
       expect(documents.map((d) => d.supplierName)).toEqual(['QA Supplier Inc']);
       expect(documents[0]).toMatchObject({ supplierCountry: 'US', total: 1180 });
+    }));
+
+  // Last: it rewrites the suppliers' records.
+  it('606 and 609: the supplier as each bill froze them, whatever their record says now (L-8c)', () =>
+    db.asTenant(organizationId, async () => {
+      await db.admin.query(`UPDATE suppliers SET name = 'QA Suplidor Renombrado', "taxId" = '131190316' WHERE id = $1`, [suppliers.local]);
+      await db.admin.query(`UPDATE suppliers SET name = 'QA Supplier Moved', country = 'DO' WHERE id = $1`, [suppliers.foreign]);
+
+      const filed = await provider.fiscalDocuments({ organizationId, ...period });
+      expect(filed[1]).toMatchObject({
+        supplierName: 'QA Suplidor Local',
+        supplierTaxId: '101010632',
+        supplierTaxIdType: 'RNC',
+        supplierTaxIdCountry: 'DO',
+        supplierCountry: 'DO',
+      });
+      expect(filed[3]).toMatchObject({ supplierName: 'QA Suplidor Local', supplierTaxId: '101010632', supplierTaxIdType: 'RNC' });
+      // Established abroad when the purchase was made: still a purchase from abroad.
+      const abroad = await provider.foreignPurchases({ organizationId, ...period }, 'DO');
+      expect(abroad.map((d) => [d.supplierName, d.supplierCountry])).toEqual([['QA Supplier Inc', 'US']]);
     }));
 });

@@ -4633,3 +4633,105 @@ completo.
   de ofrecerse.
 - `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
   sigue cumplido.
+
+## F-59 · La factura de compra no decía con quién era: los libros y el e-CF leían la ficha viva del proveedor (L-8c1)
+
+**Evidencia** (`a0f6c6dd`):
+
+- `accounts-payable/purchase-fiscal-records.provider.ts:138-140` y `:177-179`: el 606 tomaba el
+  nombre, el número y el país del proveedor de la ficha (`bill.vendor`), no de la factura.
+  - Si la ficha se corregía después de declarar el mes, el 606 reenviado nombraba a otro proveedor
+    con el mismo NCF.
+  - El número llegaba sin su tipo de documento ni el Estado que lo emitió, así que cada lector
+    tenía que deducirlo del largo del número (se corrige en L-8c2).
+- `purchase-fiscal-records.provider.ts:102`: el 609 decidía que una compra era del exterior con
+  `UPPER(COALESCE(vendor.country, :home)) <> :home`, leyendo el país que la ficha tiene hoy.
+  - Pasarlo a mayúsculas al leer tapaba que `create-supplier.dto.ts:79-83` aceptaba `do` (solo
+    `@Length(2, 2)`), y que la columna no tenía ninguna regla.
+- `accounts-payable.service.ts:398`, `:455`, `:887` y `:893`: al enviar el borrador, al registrar
+  el NCF de una factura contabilizada y al comprobar el documento propio, la factura se juzgaba
+  con la ficha (`bill.vendor`).
+- `accounts-payable/self-issued-bills.service.ts:164` y `:186`: el e-CF de compras (E41, E47)
+  nombraba a la contraparte según la ficha del momento de construirlo, no según la compra.
+- `accounts-payable/vendor-bills-data-transfer.provider.ts:119-120`: la exportación hacía lo mismo.
+- `database/migrations/1789510000000-SupplierTaxIdAndNcfUniqueness.ts:59`: `issuer_tax_key`, la
+  clave que impide registrar dos veces el mismo comprobante, se copiaba de la ficha al insertar.
+  - Si el RNC del proveedor cambiaba, la clave de sus facturas anteriores dejaba de ser la de su
+    comprobante, y la comprobación de duplicados dejaba de encontrarlas.
+
+**Corrección.**
+
+- **La factura congela a su proveedor** (`1790204300000-PurchaseBillsStateTheirSupplier`):
+  - columnas `supplier_name` (obligatoria, no vacía), `supplier_tax_id`, `supplier_tax_id_type`,
+    `supplier_tax_id_country` y `supplier_country`;
+  - `CK_vendor_bills_supplier_tax_id_document`: el número, su tipo y el Estado emisor van los tres
+    juntos o ninguno;
+  - `FK_vendor_bills_supplier_tax_id_document` → `identity_document_types (country_code, code)`;
+  - `CK_vendor_bills_supplier_country` y `CK_suppliers_country`: el país es un código ISO en
+    mayúsculas. El DTO lo normaliza y lo valida con `@IsISO31661Alpha2()`, como el país del
+    documento;
+  - las facturas existentes toman su proveedor. Si la clave de una factura ya no coincide con el
+    número de su proveedor, no se puede saber qué documento llevaba: la migración se detiene y
+    nombra esas facturas. Hace lo mismo con un país que no es un código.
+- **Un solo punto que toma la foto.** `supplierSnapshotOf` (`accounts-payable/supplier-snapshot.ts`)
+  copia los cinco datos tal como están en la ficha. Se aplica al crear la factura y en cada
+  corrección del borrador.
+- **Congelada al salir del borrador** (`TR_vendor_bills_supplier_frozen`):
+  - ni el proveedor (`vendor_id`) ni su foto cambian; un proveedor equivocado se corrige anulando
+    la factura y registrándola de nuevo;
+  - `virtex.fiscal_retention_override` es la excepción deliberada, como en todo registro fiscal;
+  - una segunda excepción, acotada: la compra que documenta la propia empresa puede retomar la
+    ficha del proveedor mientras ninguno de sus documentos esté aceptado. Es el caso de un e-CF
+    rechazado que se reemite corregido, o del que sustituye al papel de una contingencia. El
+    trigger comprueba que los valores nuevos sean exactamente los de la ficha, que exista un envío
+    fiscal de la factura y que ninguno esté aceptado.
+- **La clave de duplicados sale del número de la factura.** `virtex_vendor_bills_fiscal_keys`
+  calcula `issuer_tax_key` a partir de `supplier_tax_id`, con la misma normalización.
+- **Todos los lectores leen la factura.**
+  - Los registros fiscales de compras (606), incluidas las notas de crédito, y el 609, filtrado por
+    `supplier_country`. El proveedor no se carga.
+  - `PurchaseFiscalDocument` y `ReturnPurchaseRecord` llevan `supplierTaxIdType` y
+    `supplierTaxIdCountry`, que `return-dataset.ts` pasa a los formatos.
+  - El envío del borrador, el NCF registrado después, y `assertDocumentable`, a través de
+    `billSupplier`.
+  - El e-CF de compras toma la identidad de la factura. La dirección, el correo y el contacto
+    siguen viniendo de la ficha, porque no son datos del documento.
+  - La exportación de facturas.
+- **Corregir un documento propio rechazado.** `SelfIssuedPurchaseSource.restateCounterparty`
+  retoma la ficha antes de volver a construir el documento: en `SelfIssuedBillsService.reissue`,
+  y en la sustitución de contingencia y su reemisión (`ContingencyReplacementsService`). Una
+  venta se corrige en la propia venta (`InvoiceRejectionService`), así que allí no se retoma nada.
+
+**Lo que no cubre.**
+
+- **La recuperación pierde un dato.** `down` vuelve a calcular la clave desde la ficha solo para
+  las facturas nuevas, igual que la versión anterior. Si una factura declaró un número distinto
+  del que tiene su proveedor, volver a migrar se detiene y la nombra. La prueba de la migración
+  comprueba este límite.
+- **Los lectores de la República Dominicana siguen deduciendo el tipo por el largo** (606, IT-1,
+  IR-1, régimen simplificado, 623, E41). Los datos ya están en el registro; el cambio va en L-8c2.
+
+**Pruebas.**
+
+- `purchase-bills-state-their-supplier.migration.spec.ts`, en una base propia migrada hasta justo
+  antes, con pasos transaccionales:
+  - se detiene ante una factura con un número que su proveedor ya no tiene, y ante un país que no
+    es un código, nombrando la fila y sin cambiar nada;
+  - copia el proveedor a cada factura y pasa el país a mayúsculas;
+  - rechaza una factura sin nombre, un número sin su tipo, un tipo desconocido y un país en
+    minúsculas;
+  - calcula la clave a partir del número de la factura;
+  - una factura contabilizada no cambia de proveedor ni de foto, y la excepción deliberada sí
+    puede cambiarla;
+  - la compra documentada por la empresa retoma la ficha tal como está mientras su envío está
+    rechazado; no acepta un nombre cualquiera, y deja de poder retomarla cuando se acepta;
+  - vuelve atrás y adelante, con el límite de recuperación descrito.
+- `accounts-payable.spec.ts` («who the bill is with»): la foto se toma al crear y en cada
+  corrección del borrador. Una vez enviada, ni la ficha renombrada ni una escritura directa la
+  cambian.
+- `purchase-fiscal-records.integration.spec.ts`: el 606 y el 609 nombran al proveedor congelado
+  aunque la ficha cambie de nombre, de número y de país.
+- `purchase-fiscal-records.provider.spec.ts`: el registro lleva el tipo y el Estado del documento.
+- `self-issued-purchases.integration.spec.ts`: el e-CF rechazado se reemite con el nombre
+  corregido en la ficha, y una sustitución se rechaza, sin gastar número, por lo que la ficha
+  corregida ya no permite declarar.

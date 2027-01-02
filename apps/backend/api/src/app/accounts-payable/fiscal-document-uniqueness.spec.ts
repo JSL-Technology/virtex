@@ -26,8 +26,8 @@ describeWithDb('supplier and fiscal-document uniqueness', () => {
   const bill = (vendorId: string, document: string, status = 'DRAFT') =>
     asApplication(
       `INSERT INTO vendor_bills (organization_id, vendor_id, date, "dueDate", total, total_in_base_currency, version,
-                                 supplier_fiscal_number, status, currency_code)
-       VALUES ($1, $2, '2026-08-01', '2026-08-31', 100, 100, 1, $3, $4, 'DOP') RETURNING id`,
+                                 supplier_fiscal_number, status, currency_code, supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+       VALUES ($1, $2, '2026-08-01', '2026-08-31', 100, 100, 1, $3, $4, 'DOP', (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2)) RETURNING id`,
       [org, vendorId, document, status],
     );
 

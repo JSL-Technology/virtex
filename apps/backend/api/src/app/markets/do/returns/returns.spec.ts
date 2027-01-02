@@ -91,6 +91,8 @@ describe('DGII periodic returns', () => {
     reference: 'B0100000001',
     supplierName: 'Suplidor SRL',
     supplierTaxId: '130862346',
+    supplierTaxIdType: 'RNC',
+    supplierTaxIdCountry: 'DO',
     supplierCountry: 'DO',
     fiscalNumber: 'B0100000001',
     withoutValidDocument: false,

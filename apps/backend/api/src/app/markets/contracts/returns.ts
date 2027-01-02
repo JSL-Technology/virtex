@@ -220,6 +220,13 @@ export interface ReturnPurchaseRecord {
   reference: string;
   supplierName: string | null;
   supplierTaxId: string | null;
+  /**
+   * Which document `supplierTaxId` is (`RNC`, `CEDULA`, a foreign tax number), by the catalogue's
+   * code, and the state that issued it: present exactly when the number is. The kind of
+   * identifier is read here, never from the number's shape (L-8c).
+   */
+  supplierTaxIdType: string | null;
+  supplierTaxIdCountry: string | null;
   /** ISO 3166-1 alpha-2 where the supplier is established; null when not recorded. */
   supplierCountry: string | null;
   fiscalNumber: string | null;

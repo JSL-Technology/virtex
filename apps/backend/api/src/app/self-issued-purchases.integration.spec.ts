@@ -148,6 +148,7 @@ describeWithDb('the documents a company issues itself for a purchase (QA-01)', (
       regimes as never,
       new FiscalRejectionService(db.uow, ranges),
       { assertReadyToSign: async () => undefined } as never,
+      registry,
     );
 
     const afterCommit = new AfterCommitService(db.app);

@@ -390,6 +390,61 @@ describeWithDb('accounts payable', () => {
   });
 
   /**
+   * L-8c: a bill states who it was with — the supplier's name, their identifier with the document it
+   * is and the state that issued it, and where they are established — as the supplier's record said
+   * when the draft was last saved. Once it leaves its draft, the returns, the export and its own
+   * document read the bill, whatever the record says later.
+   */
+  describe('who the bill is with (L-8c)', () => {
+    const supplierNamed = async (name: string) =>
+      db.admin.getRepository(Supplier).save(
+        db.uow.getRepository(Supplier).create({
+          organizationId,
+          name,
+          taxId: '131190316',
+          identityDocumentTypeCode: 'RNC',
+          identityDocumentCountry: 'DO',
+          country: 'DO',
+          taxpayerType: TaxpayerType.COMPANY,
+        }),
+      );
+    const lines = () => [{ product: 'Mantenimiento', quantity: 1, unitPrice: 5_000, expenseAccountId: account['expense'] }];
+
+    it('takes the supplier as recorded when the draft is saved, and again at every correction of the draft', () =>
+      db.asTenant(organizationId, async () => {
+        const supplier = await supplierNamed('QA Mantenimientos SRL');
+        const draft = await payables.create(
+          { vendorId: supplier.id, supplierFiscalNumber: 'B0100000951', date: '2026-03-05', dueDate: '2026-04-04', lines: lines() } as CreateVendorBillDto,
+          organizationId,
+        );
+        expect(draft).toMatchObject({
+          supplierName: 'QA Mantenimientos SRL',
+          supplierTaxId: '131190316',
+          supplierTaxIdType: 'RNC',
+          supplierTaxIdCountry: 'DO',
+          supplierCountry: 'DO',
+        });
+
+        await db.admin.query(`UPDATE suppliers SET name = 'QA Mantenimientos del Norte SRL' WHERE id = $1`, [supplier.id]);
+        expect((await payables.findOne(draft.id, organizationId)).supplierName).toBe('QA Mantenimientos SRL');
+        await payables.update(draft.id, { dueDate: '2026-04-05' }, organizationId);
+        expect((await payables.findOne(draft.id, organizationId)).supplierName).toBe('QA Mantenimientos del Norte SRL');
+
+        // Posted, it is the bill's: the record renamed again does not rename it, and the database
+        // refuses to (`TR_vendor_bills_supplier_frozen`).
+        await payables.submitForApproval(draft.id, organizationId, ACTOR);
+        await db.admin.query(`UPDATE suppliers SET name = 'QA Otro Nombre SRL', country = 'US' WHERE id = $1`, [supplier.id]);
+        expect(await payables.findOne(draft.id, organizationId)).toMatchObject({
+          supplierName: 'QA Mantenimientos del Norte SRL',
+          supplierCountry: 'DO',
+        });
+        await expect(
+          db.uow.manager.query(`UPDATE vendor_bills SET supplier_name = 'QA Otro Nombre SRL' WHERE id = $1`, [draft.id]),
+        ).rejects.toMatchObject({ code: '23514' });
+      }));
+  });
+
+  /**
    * AP-02 (audit 2026-10-31): a bill that did not split its base sent the WHOLE subtotal to
    * services — and the bill form never split it — so every purchase of goods was reported in the
    * 606 as services and withheld ISR it did not owe.
@@ -540,8 +595,8 @@ describeWithDb('accounts payable', () => {
           db.admin.query(
             `INSERT INTO "vendor_bills"
                ("organization_id", "vendor_id", "date", "dueDate", "total", "balance", "status",
-                "currency_code", "exchange_rate", "total_in_base_currency", "version", "supplier_invoice_key")
-             VALUES ($1, $2, '2026-03-12', '2026-04-11', 1, 1, 'DRAFT', 'DOP', 1, 1, 1, 'FAC9')`,
+                "currency_code", "exchange_rate", "total_in_base_currency", "version", "supplier_invoice_key", supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+             VALUES ($1, $2, '2026-03-12', '2026-04-11', 1, 1, 'DRAFT', 'DOP', 1, 1, 1, 'FAC9', (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2))`,
             [organizationId, vendorId],
           ),
         ).rejects.toMatchObject({ code: '23505' });
@@ -1414,8 +1469,8 @@ describeWithDb('accounts payable', () => {
         await db.admin.query(
           `INSERT INTO "vendor_bills"
              ("organization_id", "vendor_id", "date", "dueDate", "total", "balance", "status",
-              "currency_code", "exchange_rate", "total_in_base_currency", "version")
-           VALUES ($1, $2, '2026-03-05', '2026-04-10', 1000, 1000, 'OPEN', $3, 58, 58000, 1)`,
+              "currency_code", "exchange_rate", "total_in_base_currency", "version", supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+           VALUES ($1, $2, '2026-03-05', '2026-04-10', 1000, 1000, 'OPEN', $3, 58, 58000, 1, (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2))`,
           [organizationId, vendorId, FOREIGN],
         );
 

@@ -94,6 +94,8 @@ describe('IT-1 — borrador de la declaración del ITBIS y su Anexo A', () => {
     reference: 'CXP-1',
     supplierName: 'Suplidor SRL',
     supplierTaxId: '130862346',
+    supplierTaxIdType: 'RNC',
+    supplierTaxIdCountry: 'DO',
     supplierCountry: 'DO',
     fiscalNumber: 'E310000000101',
     withoutValidDocument: false,

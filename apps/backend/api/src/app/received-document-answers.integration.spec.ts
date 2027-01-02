@@ -178,8 +178,8 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
   const recordBill = (number: string) =>
     db.admin.query(
       `INSERT INTO vendor_bills (organization_id, vendor_id, supplier_fiscal_number, date, "dueDate", total, total_in_base_currency,
-                                 version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, currency_code)
-       VALUES ($1, $2, $3, '2026-09-05', '2026-09-05', 1180.50, 1180.50, 1, 'OPEN', 0, 1000, 180.50, '{}'::jsonb, 'DOP')`,
+                                 version, status, services_amount, goods_amount, tax_amount, fiscal_attributes, currency_code, supplier_name, supplier_tax_id, supplier_tax_id_type, supplier_tax_id_country, supplier_country)
+       VALUES ($1, $2, $3, '2026-09-05', '2026-09-05', 1180.50, 1180.50, 1, 'OPEN', 0, 1000, 180.50, '{}'::jsonb, 'DOP', (SELECT name FROM suppliers WHERE id = $2), (SELECT "taxId" FROM suppliers WHERE id = $2), (SELECT identity_document_type_code FROM suppliers WHERE id = $2), (SELECT identity_document_country FROM suppliers WHERE id = $2), (SELECT country FROM suppliers WHERE id = $2))`,
       [organizationId, supplierId, number],
     );
   const eventOf = async (receivedId: string) => db.admin.getRepository(FiscalDocumentEvent).findOneByOrFail({ organizationId, receivedDocumentId: receivedId });

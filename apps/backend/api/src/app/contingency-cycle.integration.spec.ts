@@ -95,17 +95,18 @@ describeWithDb('a contingency, from the first paper sale to its last replacement
     new PosIssuedFiscalNumbers(issued).onModuleInit();
     ranges = new FiscalRangeService(new CertificateVaultService({ get: () => 'clave-de-pruebas-suficientemente-larga' } as unknown as ConfigService), issued);
     const signing = { assertReadyToSign: async () => undefined } as never;
+    const purchases = new SelfIssuedPurchaseRegistry();
     const submissions = new FiscalSubmissionService(
       db.uow,
       regimes as never,
       { t: (key: string) => key } as never,
       { isConfigured: async () => true } as never,
       new AuthorityConductService(db.uow),
-      new SelfIssuedPurchaseRegistry(),
+      purchases,
     );
     const rejections = new FiscalRejectionService(db.uow, ranges);
     contingencies = new FiscalContingencyService(db.uow);
-    replacements = new ContingencyReplacementsService(db.uow, ranges, submissions, regimes as never, rejections, signing);
+    replacements = new ContingencyReplacementsService(db.uow, ranges, submissions, regimes as never, rejections, signing, purchases);
 
     const numbering = new FiscalAdapterFactory(ranges, db.uow);
     const ledger = { post: async () => undefined, postReturn: async () => undefined, reverse: async () => undefined } as never;

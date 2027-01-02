@@ -17,9 +17,11 @@ import { roundAmount } from '../common/money';
 import { toIsoDate } from '../common/dates';
 import { BadRequestError, NotFoundError } from '../i18n/localized.exception';
 import { electronicEquivalentOf, fiscalAuthorityOf, selfIssuedDocumentFor, type PaymentSettlementKind } from '../markets';
+import { Supplier } from '../suppliers/entities/supplier.entity';
 import { VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
 import { VendorBillLineNature } from './entities/vendor-bill-line.entity';
 import { assertSelfIssuedBill, SelfIssuedBillFacts, SelfIssuedBillSupplier, withLineTax, withStatedTax } from './self-issued-bill.rules';
+import { billSupplier, SUPPLIER_SNAPSHOT_COLUMNS, supplierSnapshotOf, type SupplierSnapshot } from './supplier-snapshot';
 import { TenantUnitOfWork } from '../shared/tenancy/tenant-unit-of-work';
 import { companyCountryOf } from '../organizations/contracts/company.contract';
 
@@ -116,8 +118,9 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 
   /**
    * Send again, corrected, a document its authority rejected or never received. What is corrected is
-   * the supplier's record — its name, its identifier, its address: the document is built from it
-   * again. The amounts are the books': a bill with wrong amounts is voided and entered again.
+   * the supplier's record — its name, its identifier, its address: the bill takes it again
+   * (`restateCounterparty`) and the document is built from it. The amounts are the books': a bill
+   * with wrong amounts is voided and entered again.
    */
   async reissue(billId: string, organizationId: string, reason: string, actorUserId: string | null): Promise<SelfIssuedDocument | null> {
     await this.db.transaction(async (manager) => {
@@ -125,7 +128,8 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
       if (!bill.selfIssuedDocumentType || !bill.fiscalSequence || !POSTED.has(bill.status)) {
         throw new BadRequestError('accounts_payable.self_issued_document_none_to_reissue');
       }
-      this.assertDocumentable(await companyCountryOf(manager, organizationId), bill, bill.vendor);
+      Object.assign(bill, await this.restated(manager, organizationId, bill));
+      this.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill));
       await this.documents.requireIssuer().reissue(
         manager,
         { organizationId, purchaseId: bill.id, actorUserId, reason: reason.trim(), current: numberOf(bill) },
@@ -152,6 +156,27 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
 
   // ── What the platform asks ────────────────────────────────────────────────
 
+  async restateCounterparty(manager: EntityManager, organizationId: string, purchaseId: string): Promise<void> {
+    const bill = await manager.findOne(VendorBill, { where: { id: purchaseId, organizationId }, loadEagerRelations: false });
+    if (!bill) throw new NotFoundError('accounts_payable.vendor_bill_id_not_found', { id: purchaseId });
+    await this.restated(manager, organizationId, bill);
+  }
+
+  /**
+   * The bill's supplier taken again from the supplier's record, exactly as it stands, and written.
+   * `TR_vendor_bills_supplier_frozen` lets a posted bill take it only while no document the company
+   * issued for the purchase has been accepted.
+   */
+  private async restated(manager: EntityManager, organizationId: string, bill: Pick<VendorBill, 'id' | 'vendorId'>): Promise<SupplierSnapshot> {
+    const supplier = await manager.findOneOrFail(Supplier, {
+      where: { id: bill.vendorId, organizationId },
+      select: ['id', ...SUPPLIER_SNAPSHOT_COLUMNS],
+    });
+    const snapshot = supplierSnapshotOf(supplier);
+    await manager.update(VendorBill, { id: bill.id, organizationId }, snapshot);
+    return snapshot;
+  }
+
   async read(
     manager: EntityManager,
     organizationId: string,
@@ -161,7 +186,9 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     const bill = await manager.findOne(VendorBill, { where: { id: purchaseId, organizationId }, relations: ['lines', 'vendor'] });
     const documentType = issuedAs ?? bill?.selfIssuedDocumentType;
     if (!bill || !documentType) return null;
-    const supplier = bill.vendor;
+    // Named as the bill froze them (L-8c); how to reach them is the supplier record's.
+    const supplier = billSupplier(bill);
+    const contact = bill.vendor;
     // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
     const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);
     if (issuedAs) {
@@ -183,15 +210,15 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
       paymentKind: await paymentKindOf(manager, organizationId, bill.paymentMethodCode),
       counterparty: {
         name: supplier.name,
-        taxId: supplier.taxId ?? null,
-        documentType: supplier.identityDocumentTypeCode ?? null,
-        documentCountry: supplier.identityDocumentCountry ?? null,
-        country: supplier.country ?? null,
-        taxpayerType: supplier.taxpayerType ?? null,
-        address: supplier.address ?? null,
-        email: supplier.email ?? null,
-        contactPerson: supplier.contactPerson ?? null,
-        phone: supplier.phone ?? null,
+        taxId: supplier.taxId,
+        documentType: supplier.documentType,
+        documentCountry: supplier.documentCountry,
+        country: supplier.country,
+        taxpayerType: supplier.taxpayerType,
+        address: contact?.address ?? null,
+        email: contact?.email ?? null,
+        contactPerson: contact?.contactPerson ?? null,
+        phone: contact?.phone ?? null,
       },
       lines: lines.map((line) => ({
         description: line.product,

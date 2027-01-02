@@ -30,6 +30,7 @@ import { organizationToday } from '../../organizations/contracts/fiscal-today.co
 import { companyCountryOf } from '../../organizations/contracts/company.contract';
 import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
+import { SelfIssuedPurchaseRegistry, VENDOR_BILL_PURCHASES } from '../../contracts/fiscal-records/self-issued-purchase.contract';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Documents in a page of the list, and in a batch replaced, where the caller asks for no number. */
@@ -112,6 +113,7 @@ export class ContingencyReplacementsService {
     private readonly registry: FiscalRegimeRegistry,
     private readonly rejections: FiscalRejectionService,
     private readonly signing: SigningReadinessService,
+    private readonly purchases: SelfIssuedPurchaseRegistry,
   ) {}
 
   /** The pre-printed documents of the company's contingencies, a page at a time, oldest first. */
@@ -215,6 +217,7 @@ export class ContingencyReplacementsService {
         actorUserId,
         reason,
       });
+      await this.restated(manager, organizationId, 'vendorBillId' in ref ? ref.vendorBillId : null);
       await this.submissions.assertSubmissionIssuable(manager, organizationId, submissionId);
     });
     const sent = await this.submissions.processSubmission(submissionId, organizationId).catch((error: Error) => {
@@ -225,6 +228,17 @@ export class ContingencyReplacementsService {
   }
 
   // ── Internals ─────────────────────────────────────────────────────────────
+
+  /**
+   * A purchase's replacement is built from its supplier as corrected on their record, the way the
+   * purchase's own document is sent again after a rejection: Purchasing takes the supplier again
+   * (`SelfIssuedPurchaseSource.restateCounterparty`). A sale's replacement is corrected on the sale
+   * (`InvoiceRejectionService`), so nothing is taken again here.
+   */
+  private async restated(manager: EntityManager, organizationId: string, vendorBillId: string | null | undefined): Promise<void> {
+    if (!vendorBillId) return;
+    await this.purchases.requireSource(VENDOR_BILL_PURCHASES).restateCounterparty(manager, organizationId, vendorBillId);
+  }
 
   /** Number, record and check the replacement of one document, in a transaction of its own. */
   private async issue(
@@ -291,6 +305,7 @@ export class ContingencyReplacementsService {
         if ((error as { code?: string }).code === '23505') throw alreadyReplaced(paper.fiscal_number, null);
         throw error;
       }
+      await this.restated(manager, organizationId, document.kind === 'PURCHASE' ? document.id : null);
       await this.submissions.assertSubmissionIssuable(manager, organizationId, submissionId);
       this.logger.log(`Organization ${organizationId}: ${paper.fiscal_number} replaced by ${fiscalNumber}`);
       return { submissionId, fiscalNumber };
