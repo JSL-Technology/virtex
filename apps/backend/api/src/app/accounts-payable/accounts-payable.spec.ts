@@ -51,7 +51,9 @@ import {
   openAppRoleHarness,
 } from '../common/database/testing/integration-db';
 import { selfIssuedBills } from './testing/self-issued-bills';
-import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { organizationTimeZoneOf, organizationToday } from '../organizations/contracts/fiscal-today.contract';
+import { fiscalDate } from '../shared/fiscal-clock';
+import { nextDay } from '../common/dates';
 import { auditTrailFor } from '../audit/audit.testing';
 
 /**
@@ -1482,6 +1484,32 @@ describeWithDb('accounts payable', () => {
           expect(restored.status).toBe(VendorBillStatus.OPEN);
           expect(await signedBalance('payable', today)).toBe(-11_800);
         }));
+
+      it('dates the reversal of a void on the company calendar, not on the UTC day the server is already in (F-50)', async () => {
+        // Just after midnight in UTC the company is still in the evening of `today`: from 20:00 in
+        // Santo Domingo the server's calendar names tomorrow. The reversal was dated by it.
+        const instant = `${nextDay(today)}T00:30:00.000Z`;
+        expect(fiscalDate(await organizationTimeZoneOf(db.admin.manager, organizationId), new Date(instant))).toBe(today);
+        jest.useFakeTimers({
+          now: Date.parse(instant),
+          doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'hrtime', 'performance'],
+        });
+        try {
+          await db.asTenant(organizationId, async () => {
+            const bill = await openBill();
+            const note = await debitNotes.create(
+              { vendorBillId: bill.id, reason: 'Mercancía defectuosa', amount: 1_000, expenseAccountId: account['expense'] },
+              organizationId,
+            );
+            const voided = await debitNotes.voidNote(note.id, organizationId, { reason: 'Emitida por error' }, ACTOR);
+            const reversal = await db.uow.getRepository(JournalEntry).findOneByOrFail({ id: voided.reversalJournalEntryId as string });
+            expect(String(reversal.date).slice(0, 10)).toBe(today);
+            expect(await signedBalance('payable', today)).toBe(-11_800);
+          });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
 
       it('settles the bill when the note takes it to zero', () =>
         db.asTenant(organizationId, async () => {

@@ -40,6 +40,10 @@
  *   the rest of `common/dates` and the web's `date.util` — also as the fallback of a value that may
  *   be missing (`toIsoDate(dto.date ?? new Date())`), which dated every annulment with no stated
  *   date on the server's UTC day;
+ * - **behind a fallback** (F-50): the ISO string of the current instant inside parentheses, cut
+ *   after they close — `(dto.reversalDate ?? new Date().toISOString()).slice(0, 10)`. The cut is
+ *   the same, only one parenthesis further, and that is how the annulment of a debit note went on
+ *   dating its reversal on the server's UTC day after the rest had moved to the company's;
  * - **a test** (F-45): a spec that takes «today» from the server's clock tests the product on a day
  *   the company is not in. From 20:00 in Santo Domingo, and all of 1 January, the two differ, and
  *   the suite failed on the date, not on the code. A test states its dates, or reads the company's
@@ -62,7 +66,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const SCAN_DIRS = ['apps/backend/api/src', 'apps/core/client-web/src', 'apps/pos/src'].map((dir) => join(ROOT, dir));
@@ -78,7 +82,8 @@ const SQL_NOW = String.raw`(?:now\(\s*\)|current_timestamp)`;
 const CUTTING_HELPER = String.raw`\b(?:toIsoDate|toIsoMonth|toCompactDate|toUtcDate|yearOf|monthOf|startOfMonthIso|endOfMonthIso|previousDay|nextDay|addDaysIso|addMonthsIso|endOfLastEndedMonth|monthsBetween|daysBetween)`;
 const PATTERNS = [
   new RegExp(String.raw`${CUTTING_HELPER}\s*\(\s*(?:[^()]*?(?:\?\?|\|\|)\s*)?${NOW}`),
-  new RegExp(String.raw`${NOW}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`),
+  // Directly, or with the closing parentheses of the expression it is a fallback of in between.
+  new RegExp(String.raw`${NOW}\s*\.\s*toISOString\(\s*\)(?:\s*\))*\s*\.\s*(?:${CUT})`),
   new RegExp(String.raw`${NOW}\s*\.\s*${GETTER}`),
   new RegExp(String.raw`\bCURRENT_DATE\b|\bLOCALTIMESTAMP\b|'now'\s*::\s*date|${SQL_NOW}\s*\)?\s*::\s*date\b`, 'i'),
   new RegExp(String.raw`date_trunc\(\s*'[a-z]+'\s*,\s*${SQL_NOW}\s*(?:\)|AT\s+TIME\s+ZONE\s+'(?:Etc/)?UTC')`, 'i'),
@@ -133,26 +138,35 @@ function boundPatterns(code) {
     const bound = name.replace(/\$/g, '\\$');
     return [
       new RegExp(String.raw`(?<![\w$.])${bound}\s*\.\s*${GETTER}`),
-      new RegExp(String.raw`(?<![\w$.])${bound}\s*\.\s*toISOString\(\s*\)\s*\.\s*(?:${CUT})`),
+      new RegExp(String.raw`(?<![\w$.])${bound}\s*\.\s*toISOString\(\s*\)(?:\s*\))*\s*\.\s*(?:${CUT})`),
       new RegExp(String.raw`${CUTTING_HELPER}\s*\(\s*${bound}\s*[,)]`),
     ];
   });
 }
 
+/** The lines (1-based) of a source that take a day from the UTC calendar, allowed ones left out. */
+export function serverCalendarLines(source) {
+  const raw = source.split('\n');
+  const code = codeOf(raw);
+  const patterns = [...PATTERNS, ...boundPatterns(code)];
+  const found = [];
+  code.forEach((line, index) => {
+    if (!patterns.some((pattern) => pattern.test(line))) return;
+    const context = raw.slice(Math.max(0, index - 4), index + 1).join('\n');
+    if (!context.includes(ALLOW)) found.push(index + 1);
+  });
+  return found;
+}
+
+function main() {
 const violations = [];
 let scanned = 0;
 for (const dir of SCAN_DIRS) {
   for (const file of collect(dir)) {
     scanned++;
-    const raw = readFileSync(file, 'utf8').split('\n');
-    const code = codeOf(raw);
-    const patterns = [...PATTERNS, ...boundPatterns(code)];
-    code.forEach((code, index) => {
-      if (!patterns.some((pattern) => pattern.test(code))) return;
-      const context = raw.slice(Math.max(0, index - 4), index + 1).join('\n');
-      if (context.includes(ALLOW)) return;
-      violations.push(`${relative(ROOT, file)}:${index + 1}: ${raw[index].trim()}`);
-    });
+    const source = readFileSync(file, 'utf8');
+    const raw = source.split('\n');
+    for (const line of serverCalendarLines(source)) violations.push(`${relative(ROOT, file)}:${line}: ${raw[line - 1].trim()}`);
   }
 }
 
@@ -169,3 +183,6 @@ if (violations.length) {
   process.exit(1);
 }
 console.log(`✓ verify:server-calendar — ${scanned} files; no date a company sees is cut from the UTC calendar.`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

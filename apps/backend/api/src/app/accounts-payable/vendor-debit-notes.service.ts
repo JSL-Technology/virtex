@@ -369,7 +369,9 @@ export class VendorDebitNotesService {
         organizationId,
         note.journalEntryId,
         {
-          date: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
+          // The day stated, or today on the company's calendar: the server's UTC day is already
+          // tomorrow for a company west of Greenwich in its evening (F-50).
+          date: dto.reversalDate?.slice(0, 10) ?? (await organizationToday(manager, organizationId)),
           reason: `Anulación de nota de débito: ${reason}`,
         },
         { actorUserId, module: 'accounts-payable', systemReason: 'vendor-debit-note-void' },

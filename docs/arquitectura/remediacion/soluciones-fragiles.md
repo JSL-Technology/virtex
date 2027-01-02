@@ -3572,3 +3572,55 @@ datos del emisor ni del comprador, y se registran por separado:
   `public-api-document.spec`). La descripción dice la regla tal como es: «required, when `taxId` is
   stated», y el patrón `^.{3,40}$`. Decir «required of every buyer» habría sido falso.
   `public-api-compat` confirma que el contrato respeta todo lo que prometía en HEAD.
+
+## F-50 · La anulación de una nota de débito se fechaba en el día UTC del servidor
+
+**Evidencia.** La suite completa falló a las 00:46 UTC del 2 de enero de 2027, con la empresa de
+prueba todavía en el 1 de enero en Santo Domingo (UTC−4):
+
+```
+● accounts payable › annulment › debit notes › reduces what is owed, and a void gives it back and reverses the entry
+    Expected: -11800
+    Received: -10800
+      > 1483 |           expect(await signedBalance('payable', today)).toBe(-11_800);
+```
+
+La causa está en `apps/backend/api/src/app/accounts-payable/vendor-debit-notes.service.ts:372`
+(en `38501a40`):
+
+```ts
+date: (dto.reversalDate ?? new Date().toISOString()).slice(0, 10),
+```
+
+Una anulación sin fecha indicada fechaba su reversión en el día UTC del servidor. De 20:00 a
+medianoche en Santo Domingo ese día ya es mañana. La reversión caía fuera del saldo «a hoy», fuera
+del período si era el último día de un mes o de un año, y en un mes que la empresa aún no había
+vivido. El pago del proveedor (`vendor-payments.service.ts:180`) y la factura
+(`accounts-payable.service.ts:1985`) ya tomaban el día de `organizationToday`. La nota de débito
+era la única que no.
+
+`verify:server-calendar` no la detectaba. Su patrón exigía el corte inmediatamente después de
+`toISOString()`, y aquí hay un paréntesis en medio, el del `??`.
+
+**Corrección.**
+
+- La reversión usa el día indicado o, si no hay, el día de hoy en el calendario de la empresa
+  (`organizationToday(manager, organizationId)`), como los otros dos documentos.
+- `verify:server-calendar` reconoce el instante actual cortado tras los paréntesis que lo rodean,
+  tanto escrito directamente como a través de un nombre. La lógica del verificador se extrajo a
+  `serverCalendarLines(source)`, que ahora tiene su propio test (`server-calendar.test.mjs`, con
+  `node --test` dentro de `npm run verify:server-calendar`). El test cubre:
+  - el corte directo;
+  - el día como respaldo tras `??` y `||`;
+  - el respaldo a través de un nombre;
+  - lo que no es un día (un instante, el calendario de la empresa, un corte por hora);
+  - la marca `server-calendar-allow` y los comentarios.
+
+  Ampliado así, el verificador encuentra exactamente esa línea en los 3755 archivos, y ninguna más.
+
+**Prueba de la corrección.** `accounts-payable.spec.ts` añade «dates the reversal of a void on the
+company calendar, not on the UTC day the server is already in (F-50)». Fija el reloj (solo `Date`)
+en las 00:30 UTC del día siguiente a `today` y comprueba antes que en el huso de la empresa siga
+siendo `today`. Después anula una nota y espera que la reversión quede fechada en `today` y que el
+saldo a `today` la incluya. La prueba no depende de la hora a la que se ejecute la suite, como sí
+dependía la que falló.
