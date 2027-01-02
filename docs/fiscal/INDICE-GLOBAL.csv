@@ -36,8 +36,8 @@ Brasil (SEFAZ),br-brasil,02-xsd/PL_010i_v1.03/NFe/xmldsig-core-schema_v1.01.xsd,
 Brasil (SEFAZ),br-brasil,04-tabelas/Tabela-CFOP-2026-09-04.xlsx,65625,577e05eec452294945d0e9df1f9bb9b21a4af115938e75ec74cf6a541ae4dacf
 Brasil (SEFAZ),br-brasil,04-tabelas/Tabela-Meios-de-Pagamento-2026-03-06.xlsx,20825,f85d4a6d50390f824921703d166d3f2f4ec637b7244fa922248ef14e782d8a2d
 Brasil (SEFAZ),br-brasil,INDICE-CONTROL-DOCUMENTAL.csv,1943,8b5f12e1f2559c996130f8e3fefc166cdf41a36a8717121dd715d3fa36c3ac6c
-Brasil (SEFAZ),br-brasil,README.md,4297,55e12ddd960b4f5e48552b37df7a03d2159da4a4a05982c42d009aa8cc9a36a1
-Brasil (SEFAZ),br-brasil,SHA256SUMS.txt,3641,216b8a7715670124df3f2e8cae1875433c9de9516c13400ef4f3a32ab4eaf0bd
+Brasil (SEFAZ),br-brasil,README.md,4297,ab70075b3ba3fd4f74e60d2f7a4882d565a5a790f2c7a3fc0ce5c4bb9e68ce67
+Brasil (SEFAZ),br-brasil,SHA256SUMS.txt,3641,264abf35e66fe257c78b1556ce2c2eabcfdf2e6b1cc5fbd193ec665712b9f468
 Chile (SII),cl-chile,02-xsd/schema_dte.zip,27411,59429e27879824e9eecb0942cee733f7cf93cb61f8b80d5f5a34bcd22b6c5bee
 Chile (SII),cl-chile,02-xsd/schema_dte_extraido/DTE_v10.xsd,236960,85518401b7dddac1bc0b7b99646a1ce353a4afa645344ea5f10af3a2e6676b37
 Chile (SII),cl-chile,02-xsd/schema_dte_extraido/EnvioDTE_v10.xsd,4738,33ea8dd38c895c359dddbcd21feb5acf8a4717f7f67524a6b0dd9a83d76920eb
