@@ -29,6 +29,7 @@ import { WebhookTransport } from '../../apps/backend/api/src/app/integrations/we
 import { makeTestCertificate } from './support/test-certificate';
 import { ReceivedMessage, WebhookReceiver } from './support/webhook-receiver';
 import { QA_OWNER_PASSWORD, bootApplication, qaCompanySession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -103,14 +104,14 @@ function brokenMessage(message: ReceivedMessage): string | null {
   return validate(message) ? null : ajv.errorsText(validate.errors);
 }
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const receiver = new WebhookReceiver();
   await receiver.listen();
   const app = await bootApplication([{ provide: WebhookTransport, useValue: receiver.transport }]);
   app.get(PublicApiContract, { strict: false }).serve(app);
   const ds = app.get(DataSource);
   const server = app.getHttpAdapter().getInstance();
-  const company = await qaCompanySession(app, 'PublicApi');
+  const company = await qaCompanySession(app, run, 'PublicApi');
   check('una empresa recién creada entra en la aplicación', company.signedIn);
   const { organizationId } = company;
 
@@ -395,13 +396,10 @@ async function main(): Promise<void> {
   if (failures.length > 0) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nLA API PÚBLICA CUMPLE SU CONTRATO');
-  process.exit(0);
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:public-api', main);

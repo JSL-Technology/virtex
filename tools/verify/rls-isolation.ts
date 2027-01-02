@@ -13,6 +13,8 @@ import {
   classifiedName,
   coverageGaps,
 } from '../../apps/backend/api/src/app/shared/tenancy/tenant-table-classification';
+import { runProbe, type ProbeRun } from './support/probe-run';
+import { arrangeRlsPair } from './support/rls-pair';
 
 /**
  * Proves, against a live database, that the row-level policies isolate tenants.
@@ -40,14 +42,6 @@ const OWNER = {
 
 const APP = { ...OWNER, user: 'virtex_app', password: process.env['APP_DB_PASSWORD'] || undefined };
 
-const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-/** Two people, for the tables whose rows are a person's (AUDIT-008); `verify:rls-runtime` uses them. */
-const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
-const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
-const ROLE_OF_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
-
 let failures = 0;
 
 function check(name: string, actual: unknown, expected: unknown) {
@@ -56,53 +50,14 @@ function check(name: string, actual: unknown, expected: unknown) {
   console.log(`  ${ok ? '✓' : '✗'} ${name}${ok ? '' : `\n      esperado ${JSON.stringify(expected)}, obtenido ${JSON.stringify(actual)}`}`);
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const owner = new Client(OWNER);
   await owner.connect();
 
-  // Arrange. The script owns its fixtures and clears them first, so running it twice says the same
-  // thing as running it once — a verification that only passes on a pristine database verifies
-  // nothing anybody can re-check.
-  await owner.query(`DELETE FROM customers WHERE organization_id IN ($1, $2)`, [ORG_A, ORG_B]);
-  await owner.query(`
-    INSERT INTO organizations (id, legal_name, slug, country, timezone, books_language)
-    VALUES ($1,'Empresa A','empresa-a-rls','DO','America/Santo_Domingo','es'), ($2,'Empresa B','empresa-b-rls','DO','America/Santo_Domingo','es')
-    ON CONFLICT (id) DO NOTHING`, [ORG_A, ORG_B]);
-  // The application can delete no notice (no DELETE policy), so the previous run's go here.
-  await owner.query(`DELETE FROM notification WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
-  await owner.query(`
-    INSERT INTO users (id, email, "firstName", "lastName")
-    VALUES ($1, 'persona-a-rls@example.com', 'Persona', 'A'), ($2, 'persona-b-rls@example.com', 'Persona', 'B')
-    ON CONFLICT (id) DO NOTHING`, [PERSON_A, PERSON_B]);
-  // Each a member of one company, and of no other: what a company's reach over its members' rows is
-  // measured by. A run against a database without the policies may have left one more behind.
-  await owner.query(
-    `DELETE FROM user_organizations
-      WHERE (user_id = $1 AND organization_id <> $2) OR (user_id = $3 AND organization_id <> $4)`,
-    [PERSON_A, ORG_A, PERSON_B, ORG_B],
-  );
-  await owner.query(`
-    INSERT INTO user_organizations (user_id, organization_id) VALUES ($1, $2), ($3, $4)
-    ON CONFLICT (user_id, organization_id) DO NOTHING`, [PERSON_A, ORG_A, PERSON_B, ORG_B]);
-  await owner.query(`DELETE FROM push_subscription WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
-  // The passkey `verify:rls-runtime` signs in with and manages: `PERSON_A`'s, and nobody else's.
-  await owner.query(`DELETE FROM passkeys WHERE "userId" IN ($1, $2)`, [PERSON_A, PERSON_B]);
-  await owner.query(
-    `INSERT INTO passkeys ("credentialID", "publicKey", counter, transports, "userId", name) VALUES ('cred-rls-a', 'a2V5', 0, 'internal', $1, 'Llave de A')`,
-    [PERSON_A],
-  );
-  // A role of B for the invitations `verify:rls-runtime` sends, and none of theirs left from before.
-  await owner.query(`DELETE FROM organization_invitations WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
-  // The acceptances `verify:rls-runtime` records: the application may not delete them.
-  await owner.query(`DELETE FROM legal_acceptances WHERE user_id IN ($1, $2)`, [PERSON_A, PERSON_B]);
-  await owner.query(`
-    INSERT INTO roles (id, name, permissions, organization_id) VALUES ($1, 'Lector RLS', 'invoices:read', $2), ($3, 'Contador RLS', 'invoices:read', $4)
-    ON CONFLICT (id) DO NOTHING`, [ROLE_OF_B, ORG_B, ROLE_OF_A, ORG_A]);
-  // `PERSON_A` holds a role in each company, for the principal `verify:rls-runtime` builds.
-  await owner.query(`
-    INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2), ($1, $3)
-    ON CONFLICT (user_id, role_id) DO NOTHING`, [PERSON_A, ROLE_OF_A, ROLE_OF_B]);
-
+  // Arrange. Two companies of this run's own, with ids nobody else has (`arrangeRlsPair`), erased
+  // with everything the checks wrote for them when the run ends: running it twice says the same
+  // thing as running it once, with nothing of an earlier run to clear first.
+  const { orgA: ORG_A, orgB: ORG_B } = await arrangeRlsPair(run);
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await owner.query(
       `INSERT INTO customers (id, organization_id, email, "companyName")
@@ -362,18 +317,13 @@ async function main() {
     `${MATERIALIZED_VIEWS.length} vista(s) materializada(s) declarada(s).`,
   );
 
-  await owner.query(`DELETE FROM customers WHERE organization_id IN ($1, $2)`, [ORG_A, ORG_B]);
-
   await app.end();
   await owner.end();
 
   console.log(failures === 0
     ? '\n✓ Aislamiento por empresa verificado contra la base de datos.\n'
     : `\n✗ ${failures} comprobaciones fallaron.\n`);
-  process.exit(failures === 0 ? 0 : 1);
+  return failures;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:rls', main);

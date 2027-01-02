@@ -2991,7 +2991,8 @@ y la migración se ejecutó de nuevo. `virtex_test` no tenía ninguna fila así.
 
 **Límite documentado.** Las sondas de verificación crean empresas y no las borran; `probe-cleanup`
 solo libera el identificador. En `virtex_appv` había 284 empresas y 192 cuentas `@example.test`
-después de varias ejecuciones. Se corrige aparte, en F-43.
+después de varias ejecuciones. Se corrige aparte, en F-43 (al final de este documento): cada sonda
+borra lo que crea, y `probe-cleanup` ya no existe.
 
 Esa limpieza, además, libera el identificador de **toda** empresa de sonda, también de una que sigue
 en marcha. Durante la verificación de este cambio, `verify:load` (QA-CARGA, creada a las
@@ -4859,3 +4860,172 @@ y una empresa con once dígitos se declaraba como persona física.
   válidos; en el TPV, un RNC declarado como pasaporte o una cédula declarada como RNC se rechazan
   sin gastar número.
 - `fiscal-rejection.service.spec.ts`: la corrección de un rechazo lee el documento, no el número.
+
+## F-43 · Las sondas de verificación dejaban todo lo que creaban, y la única limpieza deshacía la empresa de otra sonda en marcha
+
+**Problema.** Cada verificador que prueba el producto sobre una base real (`verify:invoicing`,
+`verify:load`, `verify:auth-contract` y otros diecinueve) crea empresas de verdad: por el alta, con su
+plan de cuentas, sus impuestos, sus documentos y sus personas. Ninguno las borraba.
+
+- **Lo que quedaba.** Medido en `virtex_appv` antes de este cambio: 640 empresas, 618 inquilinos del
+  plano de control, 433 personas (431 con buzón `@example.test`) y 212 altas abiertas, todas
+  `@example.test`.
+- **La única limpieza no limpiaba.** `purgeProbeAccounts`, del archivo que este cambio retira
+  (`git show fa5b4d8d:tools/verify/probe-cleanup.ts`, línea 32), corría *antes* de una sonda:
+  - tomaba toda empresa con identificador (`:36`) que tuviera un miembro de sonda (`:44`);
+  - les vaciaba el identificador (`:54-56`, `UPDATE "organizations" SET "tax_id" = NULL`);
+  - su propio comentario lo admite: «What it does NOT do is delete the tenants» (`:15`).
+- **Deshacía la empresa de otra sonda en marcha.** La limpieza alcanzaba también a las empresas de
+  una sonda que seguía corriendo. La sección F-42 (L-8b3a) lo registró: `verify:load` perdió su RNC a
+  mitad de la carga y numeró 57 de 300 ventas. La llamaban:
+  - `support/qa-company-session.ts:153`, salvo con `besideOthers` (`:114`);
+  - `auth-http-contract.ts:131`;
+  - `collections-plan.ts:94`;
+  - `registration-provisioning.ts:64` y `:249`;
+  - `fiscal-identity-roundtrip.ts:79`.
+- **Identificadores del reloj o fijos.** Eran válidos, pero ninguno era único. La limpieza existía
+  para que la segunda ejecución pudiera volver a usarlos.
+  - Sacados del reloj:
+    - `qa-company-session.ts:57`: `dominicanRnc(String(13400000 + (stamp % 500000)))`;
+    - `collections-plan.ts:109`;
+    - `invoicing-lifecycle.ts:104`, el NIT de `:1145` y el EIN `12-${stamp % 1e7}` de `:1192`.
+  - Fijos:
+    - `registration-provisioning.ts:39` (`'131190316'` y uno por mercado);
+    - `auth-http-contract.ts:149` y `:276` (`'130862346'`).
+- **Fijos y compartidos entre dos verificadores.**
+  - `rls-isolation.ts:43` fijaba dos empresas, `aaaaaaaa-…` y `bbbbbbbb-…`, y dos personas.
+  - Las escribía con `ON CONFLICT DO NOTHING` (`:70`, `:76`) y no las borraba nunca.
+  - `rls-runtime.ts:59-61` usaba las mismas («Sembradas por `verify:rls`, que corre antes»). Solo
+    pasaba si `verify:rls` había corrido antes sobre la misma base.
+  - Cada comprobación nueva añadía a `rls-isolation.ts` un `DELETE` más de lo que la ejecución
+    anterior había dejado, tabla por tabla.
+- **El borrado al final se saltaba si algo fallaba.** `cross-tenant-membership.ts:122` borraba sus
+  dos empresas en la última línea. Un fallo antes de llegar ahí las dejaba, y su persona
+  (`shared-${stamp}@example.com`, `:40`) no tenía buzón de sonda.
+- **Un `process.exit` se saltaba cualquier borrado.** `support/pos-capacity-instance.ts:97` terminaba
+  el proceso en cuanto llegaba la orden de parar.
+
+**Corrección.** Cada sonda es una ejecución (`tools/verify/support/probe-run.ts`) que borra lo que
+creó y nada más.
+
+- **Cómo corre.** `runProbe(nombre, cuerpo)` ejecuta el verificador. El cuerpo devuelve cuántas
+  comprobaciones fallaron y no termina el proceso. La ejecución termina con 1 si falló una
+  comprobación, si el cuerpo lanzó un error o si el borrado falló.
+- **Qué borra.** Lo que la sonda nombra al crearlo:
+  - `run.adopt(empresa)`;
+  - `run.adoptPerson(persona)`;
+  - `run.adoptSignup(alta)`.
+
+  Al terminar, pase o falle, lo borra en una sola transacción y comprueba que no queda nada. Si
+  queda algo, la ejecución falla. Las personas de sonda de sus empresas se borran con ellas, y solo
+  las que ya no pertenecen a ninguna otra.
+- **Quién borra.** El dueño del esquema (`DB_MIGRATION_USERNAME`, la conexión de `data-source.ts`),
+  con la excepción de conservación fiscal declarada y su motivo, como el `admin` de las suites de
+  integración.
+  - Si ese rol no puede borrar una empresa (`rolsuper OR rolbypassrls` y `DELETE` sobre
+    `organizations`), la sonda se rechaza antes de crear nada.
+  - Los inquilinos del plano de control se liberan con su última empresa
+    (`trg_organizations_release_tenant`).
+- **Identidades únicas.** `run.unusedTaxId(país)` sortea un identificador válido para su mercado.
+  Es el mismo sorteo de las suites (`uniqueTestTaxId`, ahora en
+  `common/database/testing/test-tax-identifier.ts`, con AR y US añadidos) y se repite mientras
+  alguna empresa lo tenga. Ya no hay nada que liberar, así que el archivo de `purgeProbeAccounts`
+  desaparece.
+- **Identificadores que son el punto de la prueba.** `verify:fiscal-identity` necesita identificadores
+  concretos, así que no los sortea. Con `run.holderOf(identificador, país)` pregunta antes si alguien
+  lo tiene. Si lo tiene una empresa ajena, la sonda la nombra como lo que es y no la toca.
+- **Un par por ejecución.**
+  - `support/rls-pair.ts` (`arrangeRlsPair`) arma para cada ejecución de `verify:rls` y de
+    `verify:rls-runtime` sus propias dos empresas, dos personas, dos roles y la llave de acceso, con
+    ids aleatorios.
+  - Las escribe el dueño con `run.arrange`: ninguna puerta de la aplicación crea en un paso a una
+    persona miembro de una empresa con un rol en otra.
+  - Se borran con la ejecución. `verify:rls-runtime` ya no depende de `verify:rls`, y ninguna de las
+    dos limpia lo de otra ejecución.
+- **`pos-capacity`.** La orden de parar termina el cuerpo, no el proceso, así que cada instancia borra
+  su empresa. El coordinador espera a que cada una salga y cuenta como fallo una que no sale o sale
+  con error.
+- **Inspeccionar un fallo.** Con `VERIFY_KEEP_FAILED_PROBES=true`, una ejecución que falla conserva
+  sus empresas para poder inspeccionarlas, imprime sus ids y sigue fallando. Se borran con
+  `npm run verify:probe-residue -- erase <id…>`.
+
+**El residuo se mide.** `tools/verify/probe-residue.ts` (`verify:probe-residue`) tiene tres modos:
+
+- `record` guarda qué empresas, personas, altas e inquilinos hay;
+- `check` falla si hay alguno nuevo desde ese censo, lo lista agrupado y da la orden que lo borra;
+- `erase` borra empresas, personas de sonda y altas por id, con el mismo borrado de las sondas.
+
+En CI, `ci.yml` toma el censo antes de `verify:rls`, la primera sonda. Lo comprueba después de la
+última (`verify:control-plane-access` como `virtex_app`), también cuando una sonda falló. El entorno
+del flujo declara `DB_MIGRATION_USERNAME`/`DB_MIGRATION_PASSWORD`, porque los pasos como
+`virtex_app` solo cambian `DB_USERNAME`.
+
+**Hallado al verificar: las pruebas del motor de IA no creaban su empresa desde L-9.**
+
+- En `fa5b4d8d`, `apps/ai-engine/tests/test_integration_db.py:38` insertaba una empresa sin país, sin
+  huso y sin lengua de los libros. Los tres son `NOT NULL` sin valor por defecto desde L-9
+  (`fadb7d01`), L-9c y L-9d.
+- El paso «AI engine — tests» de CI falla en su primera línea: `NotNullViolation: null value in
+  column "country" of relation "organizations"`. Reproducido contra `virtex_test`.
+- El ensayo local no lo veía porque no ejecuta las pruebas de Python.
+- Corrección: el dato de prueba declara los tres, como un alta. Las pruebas del motor pasan contra
+  la base real.
+
+**Lo que no cubre.**
+
+- **`demo:tenant`** (`tools/verify/demo-tenant.ts`) siembra una empresa de demostración para el
+  desarrollo local, y esa empresa debe quedarse. No es una sonda.
+- **`tools/dgii/protocolo-certificacion.ts`** lo ejecuta el titular del certificado contra su propio
+  entorno. La empresa que crea guarda los e-CF enviados a la DGII y los rangos consumidos, que son
+  la evidencia de la certificación. No se borra.
+- **`verify:upgrade-path` y `verify:tenancy-migration`** trabajan en una base propia que crean y
+  eliminan.
+- **Las suites de jest** borran las empresas que crean (F-31), pero no todas las personas. En
+  `virtex_test` quedan 947 cuentas. Se corrige aparte, en F-43b.
+- **Lo que quedó antes de este cambio** en las bases de desarrollo no lo borra ninguna sonda. En
+  `virtex_appv` se borró con `verify:probe-residue -- erase`; el resultado está en «Pruebas».
+
+**Pruebas.**
+
+- **`verify:probe-run`** (`tools/verify/probe-run-check.ts`, nuevo, en CI después del censo). Cada
+  escenario es una ejecución real en su propio proceso (`support/probe-run-fixture.ts`), y después
+  se busca en la base. Sus 22 comprobaciones pasan contra `virtex_test`:
+  - una ejecución que pasa termina en 0 y borra su empresa y la persona de sonda de su empresa;
+  - una que falla una comprobación termina en 1 y borra igual;
+  - una cuyo cuerpo lanza un error termina en 1 y borra lo que adoptó antes;
+  - adoptar una cuenta que no es de sonda (`@example.com`) hace fallar la ejecución, dice por qué y
+    no borra nada, ni la cuenta ni la empresa;
+  - con `VERIFY_KEEP_FAILED_PROBES=true`, la ejecución que falla conserva su empresa y da la orden
+    que la borra;
+  - con `virtex_app` como dueño, la ejecución se rechaza sin crear nada y dice qué definir;
+  - una empresa creada fuera de toda ejecución hace fallar `verify:probe-residue -- check`, que la
+    nombra. `erase` la borra, y un id que no existe no borra nada y falla.
+- **Las sondas convertidas, contra `virtex_test`, entre dos censos.**
+  - Todas pasan:
+    - como dueño: `rls`, `fiscal-identity`, `tenancy`, `markets`, `provisioning`, `auth-contract`,
+      `invoicing`, `public-api`, `ledger`, `purchasing`, `collections`, `journal-api`,
+      `chart-import`, `inflation-adjustment`, `exchange-rates`, `books-language`, `fixed-assets`,
+      `stored-pictures`, `group-operations` y `control-plane-access`;
+    - como `virtex_app`: `rls-runtime`, `public-api`, `load`, `journal-api`, `chart-import`,
+      `inflation-adjustment`, `exchange-rates`, `books-language`, `fixed-assets`, `stored-pictures`,
+      `group-operations` y `control-plane-access`;
+    - además, `measure:pos-capacity` con una instancia.
+  - Cada una informa lo que borró: `verify:markets` 19 empresas, `verify:provisioning` 6 empresas y
+    6 personas, `verify:fiscal-identity` las 4 del par que no colisiona, y así las demás.
+  - El censo final dice «ninguna sonda dejó nada»: 0 empresas, como antes.
+- **`verify:rls` y `verify:rls-runtime` ya no dependen una de otra.** Cada una crea y borra su par,
+  2 empresas y 2 personas. `verify:rls-runtime` como `virtex_app` pasa sin haber corrido antes
+  `verify:rls`.
+- **El residuo anterior en `virtex_appv`.** Había crecido a 703 empresas, porque la verificación
+  completa de L-8c corrió con el código anterior. Se borró con `verify:probe-residue -- erase`: 703
+  empresas, 471 personas de sonda y las altas. Las 245 altas completadas se fueron con su empresa (clave foránea en cascada).
+  - Quedan 0 empresas, 0 inquilinos y 0 altas.
+  - Las dos cuentas fijas de la versión anterior de `verify:rls` (`persona-a-rls@example.com`,
+    `persona-b-rls@example.com`) no tenían buzón de sonda. Se borraron a mano.
+  - El cierre de cada empresa con registros fiscales en período de conservación quedó en
+    `fiscal_retention_closures`, con su motivo: 85 filas con «Verification probe
+    verify:probe-residue (F-43)».
+- **Las pruebas del motor de IA pasan contra `virtex_test`.** La suite completa, incluida
+  `test_integration_db.py`. Antes fallaba en la primera inserción.
+- **El sorteo de identificadores.** `test-taxpayer.spec.ts` añade AR y US. Comprueba además que el
+  módulo sin jest que cargan las sondas da el mismo sorteo.

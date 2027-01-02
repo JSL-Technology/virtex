@@ -27,6 +27,11 @@ env:
   DB_PASSWORD: postgres
   DB_NAME: virtex_ci
   DB_SSL: 'false'
+  # The schema's owner, apart from the role the application connects as. The steps that run as
+  # `virtex_app` override DB_USERNAME only, so a probe still erases the companies it creates as the
+  # owner (`tools/verify/support/probe-run.ts`, F-43), and refuses to create any if it could not.
+  DB_MIGRATION_USERNAME: postgres
+  DB_MIGRATION_PASSWORD: postgres
 
   # `virtex_app` (the role `verify:rls` connects as to prove the policies) is created with
   # LOGIN and no password. `pg_hba.conf` requires one for every TCP connection here, including
@@ -406,6 +411,18 @@ jobs:
       # barrido, y 14 porque se llamaba `"organizationId"` y el propio verificador no podía verlas—.
       #
       # Que el verificador exista y no se ejecute es indistinguible de que no exista.
+      # What is in the database before the first probe: every company, person, signup and tenant.
+      # The probes below erase what they create (F-43); the census after the last one proves it.
+      - name: probe residue — census before the probes
+        run: npm run verify:probe-residue -- record "$RUNNER_TEMP/probe-census.json"
+
+      # A probe run erases what it created whether it passes, fails or throws; it erases nothing
+      # that is not its own; it creates nothing if its owner could not erase; and the census sees a
+      # company no run adopted. Each scenario a real run, in its own process.
+      - name: npm run verify:probe-run
+        if: ${{ !cancelled() }}
+        run: npm run verify:probe-run
+
       - name: tenant isolation policies cover every tenant table
         if: ${{ !cancelled() }}
         run: npm run verify:rls
@@ -821,6 +838,13 @@ jobs:
           DB_PASSWORD: ${{ env.APP_DB_PASSWORD }}
           CONTROL_PLANE_OPERATOR_USERNAME: ${{ env.DB_USERNAME }}
           CONTROL_PLANE_OPERATOR_PASSWORD: ${{ env.DB_PASSWORD }}
+
+      # Nothing the probes created is left: a company, person, signup or tenant that is new since the
+      # census fails here, named, with the command that erases it. Also after a failed probe, whose
+      # erasure runs all the same.
+      - name: probe residue — nothing left after the probes
+        if: ${{ !cancelled() }}
+        run: npm run verify:probe-residue -- check "$RUNNER_TEMP/probe-census.json"
 
       # Nx Cloud's self-healing. It needs an Nx Cloud workspace, and without one it can only fail —
       # which turned every run red after every other step had passed. The token is scoped to this

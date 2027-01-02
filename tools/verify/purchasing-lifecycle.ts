@@ -37,6 +37,7 @@ import { PurchaseOrderStatus } from '../../apps/backend/api/src/app/procurement/
 import { RfqsService } from '../../apps/backend/api/src/app/procurement/rfqs.service';
 import { PurchaseAgreementsService } from '../../apps/backend/api/src/app/procurement/purchase-agreements.service';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -45,7 +46,7 @@ function check(label: string, ok: boolean, detail = ''): void {
 }
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: ['error'] });
   await app.init();
 
@@ -73,6 +74,7 @@ async function main(): Promise<void> {
     phone: '8095550102',
     email: `compras${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await organizations.provisionFiscalPackage(org, ds.manager);
@@ -369,12 +371,10 @@ async function main(): Promise<void> {
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nCOMPRAR MANTIENE EL MAYOR Y EL KÁRDEX DE ACUERDO');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:purchasing', main);

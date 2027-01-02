@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory, Reflector } from '@nestjs/core';
-import { DataSource, Like, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { AppModule } from '../../apps/backend/api/src/app/app.module';
 import { Customer } from '../../apps/backend/api/src/app/customers/entities/customer.entity';
 import { OrganizationDomain } from '../../apps/backend/api/src/app/organizations/entities/organization-domain.entity';
@@ -37,6 +37,8 @@ import { PendingRegistrationCleanupService } from '../../apps/backend/api/src/ap
 import { createHash } from 'node:crypto';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, from, switchMap } from 'rxjs';
+import { runProbe, type ProbeRun } from './support/probe-run';
+import { arrangeRlsPair } from './support/rls-pair';
 
 /**
  * Proves that tenant isolation holds THROUGH the application, not just in the database.
@@ -49,20 +51,15 @@ import { firstValueFrom, from, switchMap } from 'rxjs';
  * nothing patches any more, sees nothing inside a request: there is no implicit routing left to
  * rely on, and none to leak through.
  *
- * Run it against a disposable database, with DB_USERNAME pointing at `virtex_app`:
+ * Run it against a disposable database, with DB_USERNAME pointing at `virtex_app`, and
+ * DB_MIGRATION_USERNAME at the schema's owner, who arranges the run's two companies and erases them
+ * when it ends (`support/probe-run.ts`):
  *
- *   DB_USERNAME=virtex_app npm run verify:rls-runtime
+ *   DB_USERNAME=virtex_app DB_MIGRATION_USERNAME=<owner> npm run verify:rls-runtime
  *
  * Connecting as the table owner makes every check pass for the wrong reason — the owner bypasses
  * the policies — so the script refuses to run as owner rather than report a false success.
  */
-const ORG_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const ORG_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-/** Sembradas por `verify:rls`, que corre antes como administrador. */
-const PERSON_A = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';
-const PERSON_B = 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1';
-const ROLE_OF_B = 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2';
-const ROLE_OF_A = 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -74,7 +71,7 @@ function check(name: string, actual: unknown, expected: unknown) {
   );
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   const dataSource = app.get(DataSource);
   const repo = app.get<Repository<Customer>>(tenantRepositoryToken(Customer));
@@ -88,8 +85,23 @@ async function main() {
         'aplican y todas las comprobaciones pasarían por el motivo equivocado.\n',
     );
     await app.close();
-    process.exit(1);
+    return 1;
   }
+
+  // Dos empresas y dos personas de esta ejecución (`arrangeRlsPair`), con ids que nadie más tiene.
+  // Las escribe el dueño del esquema, porque ninguna puerta de la aplicación crea en un paso a una
+  // persona miembro de una empresa con un rol en otra, y se borran con la ejecución. Antes esta
+  // verificación usaba las de `verify:rls`, fijas y nunca borradas: solo pasaba si aquella había
+  // corrido antes sobre la misma base.
+  const {
+    orgA: ORG_A,
+    orgB: ORG_B,
+    personA: PERSON_A,
+    personB: PERSON_B,
+    roleOfA: ROLE_OF_A,
+    roleOfB: ROLE_OF_B,
+    passkeyOfA,
+  } = await arrangeRlsPair(run);
 
   /**
    * What the interceptor does, without an HTTP request to hang it on.
@@ -117,7 +129,6 @@ async function main() {
   // Arrange as each tenant, which also proves writes land under the right policy.
   for (const [org, tag] of [[ORG_A, 'A'], [ORG_B, 'B']] as const) {
     await asTenant(org, async () => {
-      await repo.delete({ organizationId: org });
       await repo.save(
         repo.create({
           organizationId: org,
@@ -253,15 +264,6 @@ async function main() {
   const idps = app.get<Repository<IdentityProvider>>(tenantRepositoryToken(IdentityProvider));
   const sso = app.get(EnterpriseSsoService);
   const ssoDomain = `rls-runtime-${Date.now()}.example`;
-  // What an earlier run left if it stopped before its clean-up (a check that threw): a second IdP
-  // of A would make the discovery below answer with that one instead.
-  for (const org of [ORG_A, ORG_B]) {
-    await asTenant(org, async () => {
-      await idps.delete({ organizationId: org, name: 'IdP de A' });
-      await domains.delete({ organizationId: org, domain: Like('rls-runtime-%.example') });
-    });
-  }
-
   const idpOfA = await asTenant(ORG_A, async () => {
     await domains.save(
       domains.create({
@@ -587,7 +589,7 @@ async function main() {
     await asRequest(ORG_B, PERSON_B, () => webauthn.deleteCredential(PERSON_B, keyOfA).then(() => 'retirada', notFound)),
     'auth.passkey_not_found',
   );
-  const signIn = (await uow.query(`SELECT user_id, counter FROM passkey_for_sign_in($1)`, ['cred-rls-a'])) as Array<{
+  const signIn = (await uow.query(`SELECT user_id, counter FROM passkey_for_sign_in($1)`, [passkeyOfA])) as Array<{
     user_id: string;
     counter: number;
   }>;
@@ -880,6 +882,7 @@ async function main() {
     },
     3_600_000,
   );
+  run.adoptSignup(opened.id);
   check('altas: el almacén real abre un alta sin nadie autenticado', typeof opened.id, 'string');
   check(
     'altas: anota el checkout del alta que espera su pago',
@@ -924,25 +927,13 @@ async function main() {
     'barrido',
   );
 
-    // Clean up under each tenant's own policy.
-  for (const org of [ORG_A, ORG_B]) {
-    await asTenant(org, async () => {
-      await repo.delete({ organizationId: org });
-      await domains.delete({ organizationId: org, domain: ssoDomain });
-      await idps.delete({ organizationId: org, name: 'IdP de A' });
-    });
-  }
-
   await app.close();
   console.log(
     failures === 0
       ? '\n✓ Aislamiento verificado a través de la aplicación, no solo de la base.\n'
       : `\n✗ ${failures} comprobaciones fallaron.\n`,
   );
-  process.exit(failures === 0 ? 0 : 1);
+  return failures;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:rls-runtime', main);

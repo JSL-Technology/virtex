@@ -28,19 +28,22 @@ import { LocalizationService } from '../../apps/backend/api/src/app/localization
 import { SaasService } from '../../apps/backend/api/src/app/saas/saas.service';
 import { User } from '../../apps/backend/api/src/app/users/entities/user.entity/user.entity';
 import { taxSchemeFor, type TaxpayerKindValue } from '../../apps/backend/api/src/app/markets';
-import { purgeProbeAccounts } from './probe-cleanup';
 import { SYSTEM_JOURNALS } from '../../apps/backend/api/src/app/contracts/ledger-posting/system-journals';
 import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
-/** A tax id that passes each country's real check-digit algorithm. */
-const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; taxId: string; kind: TaxpayerKindValue; state: string }> = [
+/**
+ * The markets a signup is proven in. Each company's identifier is drawn by the run
+ * (`ProbeRun.unusedTaxId`), valid by the market's own check and held by nobody else.
+ */
+const FISCAL_IDENTITIES: ReadonlyArray<{ country: string; kind: TaxpayerKindValue; state: string }> = [
   // Each with a division its market publishes: the probe used to write `'32'` everywhere but the
   // United States, a value no door accepts for Brazil, Chile or Mexico (L-7).
-  { country: 'DO', taxId: '131190316', kind: 'company', state: '32' },
-  { country: 'US', taxId: '12-3456789', kind: 'company', state: 'TX' },
-  { country: 'MX', taxId: 'DEM010203AB5', kind: 'company', state: 'CMX' },
-  { country: 'CL', taxId: '76086428-5', kind: 'company', state: 'RM' },
-  { country: 'BR', taxId: '11222333000181', kind: 'company', state: 'SP' },
+  { country: 'DO', kind: 'company', state: '32' },
+  { country: 'US', kind: 'company', state: 'TX' },
+  { country: 'MX', kind: 'company', state: 'CMX' },
+  { country: 'CL', kind: 'company', state: 'RM' },
+  { country: 'BR', kind: 'company', state: 'SP' },
 ];
 
 const failures: string[] = [];
@@ -49,7 +52,7 @@ const check = (label: string, ok: boolean, detail = '') => {
   if (!ok) failures.push(label);
 };
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
     logger: ['error', 'warn'],
   });
@@ -59,18 +62,13 @@ async function main() {
   const registration = app.get(TenantOnboardingService);
   const localization = app.get(LocalizationService);
 
-  // These identities are fixed and well-formed, and `organizations` is uniquely indexed on
-  // (tax_id, country): without this the script passes once and fails on every run after.
-  const purged = await purgeProbeAccounts(ds);
-  if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
-
   const saas = app.get(SaasService);
 
   const plans = await saas.getPlans();
   const plan = plans[0];
   if (!plan) {
     console.error('No plans seeded; SaasService.seedPlans did not run.');
-    process.exit(1);
+    return 1;
   }
 
   // The provider's references are unique per run: a provider subscription bills one subscription
@@ -94,7 +92,7 @@ async function main() {
         passwordHash:
         '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
         organizationName: `Probe ${identity.country}`,
-        taxId: identity.taxId,
+        taxId: await run.unusedTaxId(identity.country),
         taxpayerKind: identity.kind,
         fiscalProfile: {},
         industry: 'technology',
@@ -106,6 +104,7 @@ async function main() {
         countryCode: identity.country,
         planSlug: plan.slug,
     });
+    run.adoptSignup(pending.id);
 
     let user: User;
     try {
@@ -120,7 +119,7 @@ async function main() {
       continue;
     }
 
-    const orgId = (user as unknown as { organizationId: string }).organizationId;
+    const orgId = run.adopt((user as unknown as { organizationId: string }).organizationId);
     const countOf = async (table: string): Promise<number> =>
       Number(
         (
@@ -246,9 +245,9 @@ async function main() {
   // after the other. Both must return the same person, and the signup must produce one company.
   // Before the registration was claimed with a lock, the loser failed on the fiscal identity, and
   // its failure cancelled and refunded the subscription the winner had just bound.
-  await purgeProbeAccounts(ds);
   {
     const [identity] = FISCAL_IDENTITIES;
+    const taxId = await run.unusedTaxId(identity.country);
     const pending = await openProbeSignup(app, {
       email: `provisioning-probe-race-${Date.now()}@example.test`,
       firstName: 'Provisioning',
@@ -256,7 +255,7 @@ async function main() {
       passwordHash:
         '$argon2id$v=19$m=65536,t=3,p=4$nQX58JdpAHj04FlImXHVGg$KqRBXlHTOlTtTorAd6friuDAvPPmpa+0E7cDUf/5p9I',
       organizationName: `Probe race ${identity.country}`,
-      taxId: identity.taxId,
+      taxId,
       taxpayerKind: identity.kind,
       fiscalProfile: {},
       address: 'Calle Probe 1',
@@ -266,6 +265,7 @@ async function main() {
       countryCode: identity.country,
       planSlug: plan.slug,
     });
+    run.adoptSignup(pending.id);
     const paid = {
       customerId: `cus_probe_race_${probeRun}`,
       subscriptionId: `sub_probe_race_${probeRun}`,
@@ -283,12 +283,14 @@ async function main() {
       webhook.status === 'fulfilled' && confirm.status === 'fulfilled' && webhook.value.id === confirm.value.id,
       `webhook ${outcome(webhook)}; confirm ${outcome(confirm)}`,
     );
-    // Counted across every company: this verifier runs as the schema's owner (ci.yml).
-    const [{ n: companies }] = await ds.query(
-      `SELECT count(*)::int AS n FROM organizations WHERE tax_id = $1 AND country = $2`,
-      [identity.taxId, identity.country],
-    );
-    check('concurrent completions of one signup produce one company', companies === 1, `${companies} companies`);
+    // Counted across every company: this verifier runs as the schema's owner (ci.yml). Every one
+    // of them is the run's, a second one included, if the race made one.
+    const companies: Array<{ id: string }> = await ds.query(`SELECT id FROM organizations WHERE tax_id = $1 AND country = $2`, [
+      taxId,
+      identity.country,
+    ]);
+    for (const company of companies) run.adopt(company.id);
+    check('concurrent completions of one signup produce one company', companies.length === 1, `${companies.length} companies`);
   }
 
   console.log(
@@ -297,10 +299,7 @@ async function main() {
       : '\nEVERY SIGNUP PRODUCES A TENANT THAT CAN KEEP BOOKS',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:provisioning', main);

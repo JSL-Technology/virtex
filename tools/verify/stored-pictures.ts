@@ -26,6 +26,7 @@ import { StorageLinks } from '../../apps/backend/api/src/app/storage/storage-lin
 import { StorageService } from '../../apps/backend/api/src/app/storage/storage.service';
 import { LocalStorageStrategy } from '../../apps/backend/api/src/app/storage/strategies/local-storage.strategy';
 import { asCompany } from './support/as-company';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -55,7 +56,7 @@ async function follow(app: NestFastifyApplication, link: string) {
 
 const SIGNED_LINK = /^https?:\/\/[^/]+\/api\/v1\/storage\/objects\?key=[A-Za-z0-9_-]+&expires=\d+&signature=[A-Za-z0-9_-]{43}$/;
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   // The local driver's folder, this run's own: nothing is written into the checkout. Set before the
   // application is loaded — its configuration is validated when the module is imported — and then
   // read back from the driver, so the checks below look where the objects really are. It is removed
@@ -63,16 +64,16 @@ async function main() {
   const storageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'virtex-verify-storage-'));
   process.env['STORAGE_LOCAL_DIR'] = storageDir;
   try {
-    await verify(storageDir);
+    await verify(run, storageDir);
   } finally {
     fs.rmSync(storageDir, { recursive: true, force: true });
   }
 
   console.log(failures.length ? `\n✗ ${failures.length} check(s) failed` : '\n✓ pictures are kept as keys and shown through signed links');
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-async function verify(storageDir: string): Promise<void> {
+async function verify(run: ProbeRun, storageDir: string): Promise<void> {
   // A `require`, not `import()`: under `nodenext` a dynamic import stays native and loads no `.ts`.
   const { bootApplication, qaCompanySession } = require('./support/qa-company-session') as typeof import('./support/qa-company-session');
   const stored = (key: string | null | undefined) => Boolean(key) && fs.existsSync(path.join(storageDir, key as string));
@@ -88,7 +89,7 @@ async function verify(storageDir: string): Promise<void> {
       driver instanceof LocalStorageStrategy && driver.root === path.resolve(storageDir),
       driver instanceof LocalStorageStrategy ? driver.root : driver.constructor.name,
     );
-    const company = await qaCompanySession(app, 'Imagenes');
+    const company = await qaCompanySession(app, run, 'Imagenes');
     check('a company is provisioned and its owner signs in', company.signedIn, company.organizationId);
     // Read as the company, whose members and own row these are: its memberships are under its
     // policies (`user_organizations`), as every company table is.
@@ -253,7 +254,4 @@ async function verify(storageDir: string): Promise<void> {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:stored-pictures', main);

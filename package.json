@@ -95,6 +95,8 @@
     "verify:provisioning": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/registration-provisioning.ts",
     "verify:purchasing": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/purchasing-lifecycle.ts",
     "verify:required-markers": "node tools/verify/required-markers.mjs",
+    "verify:probe-run": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/probe-run-check.ts",
+    "verify:probe-residue": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/probe-residue.ts",
     "verify:rls": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/rls-isolation.ts",
     "verify:app-role-suites": "node tools/verify/app-role-suites.mjs",
     "verify:data-access": "node tools/verify/data-access.mjs",

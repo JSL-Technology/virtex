@@ -52,6 +52,7 @@ import { ClosingChecklistService } from '../../apps/backend/api/src/app/accounti
 import { CurrencyRevaluationService } from '../../apps/backend/api/src/app/accounting/services/currency-revaluation.service';
 import { ExchangeRates } from '../../apps/backend/api/src/app/contracts/exchange-rates/exchange-rates.contract';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
@@ -68,7 +69,7 @@ const refusal = async (action: () => Promise<unknown>): Promise<string | null> =
   }
 };
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: ['error'] });
   await app.init();
 
@@ -94,6 +95,7 @@ async function main(): Promise<void> {
     phone: '8095550103',
     email: `qa-contabilidad${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await organizations.provisionFiscalPackage(org, ds.manager);
@@ -304,23 +306,23 @@ async function main(): Promise<void> {
     `A ${retainedA} · B ${retainedB} · total ${retainedTotal}`,
   );
 
-  await foreignCurrencyAndHierarchy(app);
+  await foreignCurrencyAndHierarchy(app, run);
 
   await app.close();
   if (failures.length > 0) {
     console.error(`\n${failures.length} comprobación(es) fallaron:`);
     for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nUNA EMPRESA NUEVA LLEVA, REORGANIZA Y CIERRA SUS LIBROS');
-  process.exit(0);
+  return 0;
 }
 
 /**
  * FIN-COA-04, FIN-COA-05 and FIN-AC-03, on a company of their own: its dollar position must not
  * reach the twelve closes above, which would then need a closing rate for every month.
  */
-async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFactory.create>>): Promise<void> {
+async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFactory.create>>, run: ProbeRun): Promise<void> {
   const ds = app.get(DataSource);
   const organizations = app.get(OrganizationsService, { strict: false });
   const localization = app.get(LocalizationService, { strict: false });
@@ -344,6 +346,7 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
     phone: '8095550104',
     email: `qa-divisas${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await organizations.provisionFiscalPackage(org, ds.manager);
@@ -486,7 +489,4 @@ async function foreignCurrencyAndHierarchy(app: Awaited<ReturnType<typeof NestFa
   if (insertedRateId) await ds.query(`DELETE FROM exchange_rate WHERE id = $1`, [insertedRateId]);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:ledger', main);

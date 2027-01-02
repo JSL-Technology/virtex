@@ -19,6 +19,7 @@ import { OrganizationsService } from '../../../apps/backend/api/src/app/organiza
 import { asCompany } from './as-company';
 import { qaCompanySession, type QaCompanySession, type QaCompanySessionOptions } from './qa-company-session';
 import { makeTestCertificate } from './test-certificate';
+import type { ProbeRun } from './probe-run';
 
 /** A sale of one unit, for the till that rings it. */
 export interface SaleRequest {
@@ -36,8 +37,14 @@ export interface SellingCompany {
   saleAt(terminalId: string): SaleRequest;
 }
 
-export async function sellingCompany(app: NestFastifyApplication, label: string, stock: number, options: QaCompanySessionOptions = {}): Promise<SellingCompany> {
-  const company = await qaCompanySession(app, label, 'pro', 'DO', options);
+export async function sellingCompany(
+  app: NestFastifyApplication,
+  run: ProbeRun,
+  label: string,
+  stock: number,
+  options: QaCompanySessionOptions = {},
+): Promise<SellingCompany> {
+  const company = await qaCompanySession(app, run, label, 'pro', 'DO', options);
   const product = await company.call('POST', '/api/v1/inventory', { name: 'Producto de carga', sku: `LOAD-${Date.now()}`, price: 100, cost: 40, stock, taxTreatment: 'TAXED' });
   if (product.statusCode !== 201) throw new Error(`No product: ${product.statusCode} ${product.body.slice(0, 300)}`);
   const productId = product.json<{ id: string }>().id;

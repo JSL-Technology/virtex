@@ -33,24 +33,14 @@ import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/
 import { AutomaticRemindersService } from '../../apps/backend/api/src/app/collections/automatic-reminders.service';
 import { asCompany } from './support/as-company';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
-import { purgeProbeAccounts } from './probe-cleanup';
 import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures.push(label);
 };
-
-/** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
 
 function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
   const jar: Record<string, string> = {};
@@ -69,7 +59,7 @@ function shift(today: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), { logger: ['error'] });
   app.useGlobalPipes(
     new ValidationPipe({
@@ -91,8 +81,6 @@ async function main() {
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${stamp & 0xff}`;
 
-  await purgeProbeAccounts(ds);
-
   // ── A Starter company, through the path a paid signup takes ──────────────────────────────
   const email = `qa-cobranza-${stamp}@example.test`;
   const password = 'QaCobranza!2026';
@@ -106,7 +94,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: `QA-COBRANZA ${stamp}`,
-      taxId: dominicanRnc(String(13200000 + (stamp % 700000))),
+      taxId: await run.unusedTaxId('DO'),
       taxpayerKind: 'company',
       fiscalProfile: {},
       industry: 'technology',
@@ -118,13 +106,14 @@ async function main() {
       countryCode: 'DO',
       planSlug: 'starter',
   });
+  run.adoptSignup(pending.id);
   const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
-  const organizationId = (owner as unknown as { organizationId: string }).organizationId;
+  const organizationId = run.adopt((owner as unknown as { organizationId: string }).organizationId);
   check('a Starter company is provisioned', Boolean(organizationId), organizationId);
 
   const login = await server.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password }, remoteAddress });
@@ -241,12 +230,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} check(s) failed.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nCollections, plan features and the reminder schedule: all checks passed.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:collections', main);

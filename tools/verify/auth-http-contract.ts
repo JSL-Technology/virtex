@@ -32,8 +32,8 @@ import { JwtService } from '@nestjs/jwt';
 import { AuthConfig } from '../../apps/backend/api/src/app/auth/auth.config';
 import { I18nService } from '../../apps/backend/api/src/app/i18n/i18n.service';
 import { localizedValidationExceptionFactory } from '../../apps/backend/api/src/app/i18n/validation-messages';
-import { purgeProbeAccounts } from './probe-cleanup';
 import { openProbeSignup } from './support/probe-signup';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 const failures: string[] = [];
 const check = (label: string, ok: boolean, detail = '') => {
@@ -81,7 +81,7 @@ const cookieHeader = (jar: Record<string, { value: string }>): string =>
     .map(([name, { value }]) => `${name}=${value}`)
     .join('; ');
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     logger: ['error'],
   });
@@ -126,10 +126,8 @@ async function main() {
   const saas = app.get(SaasService);
 
   // The probe registers a real Dominican RNC, and `organizations` is uniquely indexed on
-  // (tax_id, country). Without this the script passes once and then fails on every run
-  // after, on a machine where nothing has regressed.
-  const purged = await purgeProbeAccounts(ds);
-  if (purged > 0) console.log(`  · released ${purged} fiscal identity(ies) held by a previous run\n`);
+  // (tax_id, country): the run draws one nobody holds, and erases its company when it ends.
+  const contractTaxId = await run.unusedTaxId('DO');
 
   // ---------------------------------------------------------------------------------------
   // A real, paid tenant to sign in as.
@@ -146,7 +144,7 @@ async function main() {
       phoneVerified: false,
       passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       organizationName: 'Contract Probe SRL',
-      taxId: '130862346',
+      taxId: contractTaxId,
       taxpayerKind: 'company',
       fiscalProfile: {},
       industry: 'technology',
@@ -160,12 +158,14 @@ async function main() {
   });
   // Unique per run: a provider subscription bills one subscription of ours.
   const providerRun = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  await registration.completePendingRegistration(pending.id, {
+  run.adoptSignup(pending.id);
+  const owner = await registration.completePendingRegistration(pending.id, {
     customerId: `cus_contract_${providerRun}`,
     subscriptionId: `sub_contract_${providerRun}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
+  run.adopt((owner as unknown as { organizationId: string }).organizationId);
 
   // ---------------------------------------------------------------------------------------
   // The public fiscal configuration the signup form is built from.
@@ -273,7 +273,7 @@ async function main() {
     organizationName: 'Otra Empresa',
     countryCode: 'DO',
     taxpayerKind: 'company',
-    taxId: '130862346', // the identity registered above
+    taxId: contractTaxId, // the identity registered above
     firstName: 'A',
     lastName: 'B',
     password,
@@ -602,10 +602,7 @@ async function main() {
       : '\nTHE AUTHENTICATION SURFACE BEHAVES AS SPECIFIED',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:auth-contract', main);

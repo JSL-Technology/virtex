@@ -23,40 +23,21 @@ import { I18nService } from '../../../apps/backend/api/src/app/i18n/i18n.service
 import { localizedValidationExceptionFactory } from '../../../apps/backend/api/src/app/i18n/validation-messages';
 import { asCompany, asPerson } from './as-company';
 import { operatorConnection } from './operator-connection';
-import { purgeProbeAccounts } from '../probe-cleanup';
 import { Test } from '@nestjs/testing';
 import { openProbeSignup } from './probe-signup';
-
-/** A Dominican RNC with its DGII check digit (the probe needs a valid, unused one). */
-function dominicanRnc(prefix: string): string {
-  const weights = [7, 9, 8, 6, 5, 4, 3, 2];
-  const base = prefix.padStart(8, '0').slice(0, 8);
-  const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const digit = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder;
-  return `${base}${digit}`;
-}
-
-/** An Argentine company CUIT (prefix 30) with its AFIP check digit; the seed picks the eight digits. */
-function argentineCompanyCuit(seed: number): string {
-  const weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-  for (let offset = 0; ; offset++) {
-    const base = `30${String(10000000 + ((seed + offset) % 89999999)).slice(-8)}`;
-    const sum = base.split('').reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-    const digit = 11 - (sum % 11);
-    if (digit === 10) continue; // Never issued: AFIP changes the prefix instead.
-    return `${base}${digit === 11 ? 0 : digit}`;
-  }
-}
+import type { ProbeRun } from './probe-run';
 
 /** The QA owner's password: what a step-up asks the owner to type again. */
 export const QA_OWNER_PASSWORD = 'QaVerificador!2026';
 
-/** What the signup of a QA company in each market needs that differs between them. */
-export const MARKET_FIXTURES: Record<string, (stamp: number) => { taxId: string; city: string; state: string; postalCode: string }> = {
-  DO: (stamp) => ({ taxId: dominicanRnc(String(13400000 + (stamp % 500000))), city: 'Santo Domingo', state: '32', postalCode: '10101' }),
+/**
+ * Where a QA company of each market is: what its signup needs that differs between markets. Its
+ * identifier is the run's to draw (`ProbeRun.unusedTaxId`), so that it is nobody else's.
+ */
+export const MARKET_PLACES: Record<string, { city: string; state: string; postalCode: string }> = {
+  DO: { city: 'Santo Domingo', state: '32', postalCode: '10101' },
   // The Ciudad Autónoma de Buenos Aires as the market codes it (`00`); `C`, its ISO letter, is no division of it.
-  AR: (stamp) => ({ taxId: argentineCompanyCuit(stamp), city: 'Buenos Aires', state: '00', postalCode: 'C1001' }),
+  AR: { city: 'Buenos Aires', state: '00', postalCode: 'C1001' },
 };
 
 function cookiesOf(raw: string | string[] | undefined): Record<string, string> {
@@ -110,8 +91,6 @@ export async function bootApplication(overrides: ProviderOverride[] = []): Promi
 export interface QaCompanySessionOptions {
   /** Seeded platform roles (`organization_id IS NULL`) to hand the owner before they sign in. */
   platformRoles?: string[];
-  /** Leaves the companies of other probes as they are, instead of releasing their addresses and tax identifiers. */
-  besideOthers?: boolean;
 }
 
 /** A request sent as whoever signed in, and what came back. */
@@ -137,26 +116,27 @@ export interface QaCompanySession {
 
 /**
  * A company of `country` (DO unless said otherwise) on `planSlug`, provisioned through signup —
- * the market's chart, taxes and policies — with its owner signed in.
+ * the market's chart, taxes and policies — with its owner signed in. It is the run's: erased, with
+ * its owner, when the run ends.
  */
 export async function qaCompanySession(
   app: NestFastifyApplication,
+  run: ProbeRun,
   label: string,
   planSlug = 'pro',
-  country: keyof typeof MARKET_FIXTURES = 'DO',
+  country: keyof typeof MARKET_PLACES = 'DO',
   options: QaCompanySessionOptions = {},
 ): Promise<QaCompanySession> {
   const ds = app.get(DataSource);
   // One source address per run: the login throttler is real (see `auth-http-contract.ts`).
   const stamp = Date.now();
   const remoteAddress = `127.${(stamp >> 16) & 0xff}.${(stamp >> 8) & 0xff}.${stamp & 0xff}`;
-  if (!options.besideOthers) await purgeProbeAccounts(ds);
 
   const email = `qa-${label.toLowerCase()}-${stamp}@example.test`;
   const password = QA_OWNER_PASSWORD;
   const region = await app.get(LocalizationService).findRegionByCountryCode(country);
   if (!region) throw new Error(`No hay región fiscal ${country} sembrada.`);
-  const market = MARKET_FIXTURES[country](stamp);
+  const market = { ...MARKET_PLACES[country], taxId: await run.unusedTaxId(country) };
   const pending = await openProbeSignup(app, {
       email,
       firstName: 'QA',
@@ -177,13 +157,14 @@ export async function qaCompanySession(
       countryCode: country,
       planSlug,
   });
+  run.adoptSignup(pending.id);
   const owner = await app.get(TenantOnboardingService).completePendingRegistration(pending.id, {
     customerId: `cus_qa_${stamp}`,
     subscriptionId: `sub_qa_${stamp}`,
     status: 'active',
     currentPeriodEnd: new Date(Date.now() + 30 * 24 * 3_600_000),
   });
-  const organizationId = (owner as unknown as { organizationId: string }).organizationId;
+  const organizationId = run.adopt((owner as unknown as { organizationId: string }).organizationId);
 
   // A platform role is handed to a person in the database by the platform's operator — never
   // through the API, which refuses to put a platform permission in any tenant role, and never by the
@@ -284,7 +265,7 @@ export interface QaMemberSession {
  * belong to (`asCompany`), under the policies the API's writes meet: through the API all three take
  * a step-up the owner's session has not made, and none is what is being verified — what the member
  * may then do is. The person and their password are not a company's (`users`, `user_security`).
- * The address is a probe's, released with the others by `purgeProbeAccounts`.
+ * The address is a probe's: the member goes with the company when the run erases it (`ProbeRun`).
  */
 export async function qaMemberSession(
   app: NestFastifyApplication,

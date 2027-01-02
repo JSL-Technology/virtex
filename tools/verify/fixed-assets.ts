@@ -54,6 +54,7 @@
  *    figures — not converted a second time; the register and the ledger still agree.
  */
 import { bootApplication, qaCompanySession, qaMemberSession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { endOfLastEndedMonth } from '../../apps/backend/api/src/app/common/dates';
 import { asCompany } from './support/as-company';
@@ -109,9 +110,9 @@ const cents = (values: number[]) => values.reduce((sum, value) => sum + Math.rou
 let sequence = 0;
 const freshKey = () => ({ 'idempotency-key': `qa-activos-${Date.now()}-${sequence++}` });
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
-  const company = await qaCompanySession(app, 'Activos', 'pro', 'DO');
+  const company = await qaCompanySession(app, run, 'Activos', 'pro', 'DO');
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
 
   // Today in the company's own calendar, read in its tenant context as the API reads it.
@@ -1429,12 +1430,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\n${failures.length} comprobación(es) fallaron.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\nActivos fijos: todas las comprobaciones pasaron.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:fixed-assets', main);

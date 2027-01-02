@@ -35,6 +35,7 @@ import { Organization } from '../../apps/backend/api/src/app/organizations/entit
 import { Tax } from '../../apps/backend/api/src/app/taxes/entities/tax.entity';
 import { Account } from '../../apps/backend/api/src/app/chart-of-accounts/entities/account.entity';
 import { AccountSegmentDefinition } from '../../apps/backend/api/src/app/chart-of-accounts/entities/account-segment-definition.entity';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import {
   COUNTRY_SPECIFIC_COA_TERMS,
   coaSegmentsFor,
@@ -44,7 +45,7 @@ import {
   taxSchemeFor,
 } from '../../apps/backend/api/src/app/markets';
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), {
     logger: ['error', 'warn'],
   });
@@ -74,6 +75,7 @@ async function main() {
         legalName: `Probe ${code}`,
         country: code,
       });
+      run.adopt(org.id);
     } catch (e) {
       failures.push(`${code}: organization could not be created — ${(e as Error).message}`);
       continue;
@@ -157,10 +159,7 @@ async function main() {
       : '\nALL MARKETS PROVISION CLEANLY (through the real services)',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:markets', main);

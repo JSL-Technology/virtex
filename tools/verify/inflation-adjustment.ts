@@ -21,6 +21,7 @@
  *  - A monetary account cannot be marked as restated.
  */
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import { asCompany } from './support/as-company';
 import { organizationToday } from '../../apps/backend/api/src/app/organizations/contracts/fiscal-today.contract';
 import { ensureFiscalYearWithPeriods } from '../../apps/backend/api/src/app/accounting/provisioning/fiscal-calendar';
@@ -46,9 +47,9 @@ type RunResponse = { created: boolean; run: { id: string; status: string; journa
 /** The loss on holding `amount` of money from index `from` to index `to`, in cents. */
 const lossOn = (amount: number, from: number, to: number) => Math.round(amount * (to / from - 1) * 100);
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   const app = await bootApplication();
-  const company = await qaCompanySession(app, 'Ajuste', 'pro', 'AR');
+  const company = await qaCompanySession(app, run, 'Ajuste', 'pro', 'AR');
   check('an Argentine company is provisioned and its owner signs in', company.signedIn, company.organizationId);
 
   // ── The year the proof is about: the company's last, whatever month it runs in ────────────
@@ -224,7 +225,7 @@ async function main() {
   );
 
   // ── A market whose economy does not call for it ───────────────────────────────────────────
-  const dominican = await qaCompanySession(app, 'AjusteDo');
+  const dominican = await qaCompanySession(app, run, 'AjusteDo');
   const doOutlook = (await dominican.call('GET', `/api/v1/accounting/inflation-adjustment/outlook?period=${month(10)}`)).json<Outlook>();
   check(
     'a Dominican company does not restate: no policy, no series',
@@ -236,10 +237,7 @@ async function main() {
 
   await app.close();
   console.log(failures.length === 0 ? '\nAll inflation-adjustment checks passed.' : `\n${failures.length} check(s) failed.`);
-  process.exit(failures.length === 0 ? 0 : 1);
+  return failures.length === 0 ? 0 : 1;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:inflation-adjustment', main);

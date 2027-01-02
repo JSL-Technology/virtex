@@ -18,6 +18,7 @@
 import { DataSource } from 'typeorm';
 import { NOTICES_HEADER, parseRequestNotices } from '@virtex/shared/types';
 import { bootApplication, qaCompanySession } from './support/qa-company-session';
+import { runProbe, type ProbeRun } from './support/probe-run';
 import { asPerson } from './support/as-company';
 import { OfficialRatesTransport } from '../../apps/backend/api/src/app/currencies/official-rates.transport';
 
@@ -53,11 +54,11 @@ const check = (label: string, ok: boolean, detail = '') => {
 
 type TrailRow = { action: string; user_id: string | null; new_value: Record<string, unknown>; previous_value: Record<string, unknown> | null };
 
-async function main() {
+async function main(run: ProbeRun): Promise<number> {
   // Reading reference data is an external effect: allowed for this process, with the publisher recorded.
   process.env['EXTERNAL_EFFECTS'] = 'reference_data';
   const app = await bootApplication([{ provide: OfficialRatesTransport, useValue: publisher }]);
-  const company = await qaCompanySession(app, 'Tasas', 'pro', 'DO');
+  const company = await qaCompanySession(app, run, 'Tasas', 'pro', 'DO');
   check('a Dominican company is provisioned and its owner signs in', company.signedIn, company.organizationId);
   const ds = app.get(DataSource);
 
@@ -160,7 +161,7 @@ async function main() {
   const feeds = await company.call('GET', '/api/v1/exchange-rate-feeds');
   check('a tenant administrator cannot operate the feeds: they are a platform right', feeds.statusCode === 403, `${feeds.statusCode}`);
 
-  const operator = await qaCompanySession(app, 'Fuentes', 'pro', 'DO', { platformRoles: ['Platform Operations'] });
+  const operator = await qaCompanySession(app, run, 'Fuentes', 'pro', 'DO', { platformRoles: ['Platform Operations'] });
   const listed = await operator.call('GET', '/api/v1/exchange-rate-feeds');
   const trm = listed.json<Array<{ code: string; formatEstablishedFrom: string; publisher: string; quoteCurrency: string }>>().find((feed) => feed.code === 'CO-TRM');
   check(
@@ -256,12 +257,10 @@ async function main() {
   await app.close();
   if (failures.length) {
     console.error(`\n✗ ${failures.length} check(s) failed.`);
-    process.exit(1);
+    return 1;
   }
   console.log('\n✓ Exchange rates: the import says what it did, every change is in the trail, a fallback is said, and the official rate is read from its publisher.');
+  return 0;
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+void runProbe('verify:exchange-rates', main);

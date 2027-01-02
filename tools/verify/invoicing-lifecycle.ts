@@ -49,6 +49,7 @@ import { FiscalContingencyScope } from '../../apps/backend/api/src/app/einvoicin
 import { asCompany } from './support/as-company';
 import { makeTestCertificate } from './support/test-certificate';
 import { grantProbeSubscription } from './support/probe-subscription';
+import { runProbe, type ProbeRun } from './support/probe-run';
 
 /** Dominican RNC check digit: weights 7-9-8-6-5-4-3-2, modulo 11. */
 function dominicanRnc(prefix: string): string {
@@ -60,23 +61,13 @@ function dominicanRnc(prefix: string): string {
   return `${base}${digit}`;
 }
 
-/** A Colombian NIT with its DIAN check digit (módulo 11 with the DIAN's prime weights). */
-function colombianNit(base: string): string {
-  const weights = [3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71];
-  const digits = base.split('').reverse();
-  const sum = digits.reduce((acc, d, i) => acc + Number(d) * weights[i], 0);
-  const remainder = sum % 11;
-  const dv = remainder > 1 ? 11 - remainder : remainder;
-  return `${base}-${dv}`;
-}
-
 const failures: string[] = [];
 function check(label: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
   if (!ok) failures.push(`${label}${detail ? ` — ${detail}` : ''}`);
 }
 
-async function main(): Promise<void> {
+async function main(run: ProbeRun): Promise<number> {
   const app = await NestFactory.create(AppModule, new FastifyAdapter(), { logger: ['error'] });
   await app.init();
 
@@ -101,7 +92,7 @@ async function main(): Promise<void> {
   const [plan] = await ds.query(`SELECT id FROM "saas_plans" ORDER BY "monthly_price" DESC NULLS LAST LIMIT 1`);
   const org = await organizations.create({
     legalName: `Sonda Facturación ${stamp}`,
-    taxId: dominicanRnc(String(13100000 + (stamp % 800000))),
+    taxId: await run.unusedTaxId('DO'),
     taxpayerKind: 'company',
     country: 'DO',
     address: 'Av. Winston Churchill 1099',
@@ -110,6 +101,7 @@ async function main(): Promise<void> {
     phone: '8095550100',
     email: `sonda${stamp}@example.com`,
   });
+  run.adopt(org.id);
   // Subscribed where the product keeps it: the control plane (M4).
   await grantProbeSubscription(app, org.id, plan?.id);
   await organizations.provisionFiscalPackage(org, ds.manager);
@@ -1139,10 +1131,10 @@ async function main(): Promise<void> {
   // pick because every Colombian type is electronic.
   const coRegion = await localization.findRegionByCountryCode('CO');
   if (coRegion) {
-    const nitBase = String(900000000 + (stamp % 99_000_000));
+    const coTaxId = await run.unusedTaxId('CO');
     const coOrg = await organizations.create({
       legalName: `Sonda Facturación Colombia ${stamp}`,
-      taxId: colombianNit(nitBase),
+      taxId: coTaxId,
       taxpayerKind: 'company',
       country: 'CO',
       address: 'Carrera 7 # 71-21',
@@ -1150,6 +1142,7 @@ async function main(): Promise<void> {
       phone: '6015550100',
       email: `sonda-co${stamp}@example.com`,
     });
+    run.adopt(coOrg.id);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, coOrg.id, plan?.id);
     await organizations.provisionFiscalPackage(coOrg, ds.manager);
@@ -1172,7 +1165,8 @@ async function main(): Promise<void> {
     }
     check('un certificado de una empresa dominicana se rechaza para la colombiana', dominicanRefused);
 
-    const coCertificate = makeTestCertificate('SONDA COLOMBIA', 30, nitBase);
+    // The certificate names the NIT without its verification digit, the last one.
+    const coCertificate = makeTestCertificate('SONDA COLOMBIA', 30, coTaxId.slice(0, -1));
     const stored = await asCompany(app, coOrg.id, () =>
       certificates.upload(coOrg.id, { pfx: coCertificate.pfx, password: coCertificate.password, alias: 'Sonda CO' }),
     );
@@ -1187,9 +1181,7 @@ async function main(): Promise<void> {
   if (usRegion) {
     const usOrg = await organizations.create({
       legalName: `Probe Invoicing US ${stamp}`,
-      // An EIN carries no check digit: an IRS-assigned prefix (12) and seven digits unique to the run,
-      // so the probe can run again without colliding with the last one.
-      taxId: `12-${String(stamp % 10_000_000).padStart(7, '0')}`,
+      taxId: await run.unusedTaxId('US'),
       taxpayerKind: 'company',
       country: 'US',
       address: '100 Main St',
@@ -1197,6 +1189,7 @@ async function main(): Promise<void> {
       phone: '5125550100',
       email: `probe-us${stamp}@example.com`,
     });
+    run.adopt(usOrg.id);
     // Subscribed where the product keeps it: the control plane (M4).
     await grantProbeSubscription(app, usOrg.id, plan?.id);
     await organizations.provisionFiscalPackage(usOrg, ds.manager);
@@ -1238,7 +1231,7 @@ async function main(): Promise<void> {
       : '\nUN INQUILINO NUEVO EMITE, CONTABILIZA Y ACREDITA CORRECTAMENTE',
   );
   await app.close();
-  process.exit(failures.length ? 1 : 0);
+  return failures.length ? 1 : 0;
 }
 
 function round2(value: number): number {
@@ -1257,7 +1250,4 @@ function pdfTitle(pdf: Buffer): string | null {
   return bytes[0] === 0xfe && bytes[1] === 0xff ? bytes.subarray(2).swap16().toString('utf16le') : bytes.toString('latin1');
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+void runProbe('verify:invoicing', main);
