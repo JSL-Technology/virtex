@@ -48,6 +48,7 @@ describe('DGII IR-17 — borrador de otras retenciones', () => {
       taxId: '131-24675-3',
       legalName: 'Empresa SRL',
       country: 'DO',
+      taxpayerKind: 'company',
       fiscalProfile: {},
     },
     period: {

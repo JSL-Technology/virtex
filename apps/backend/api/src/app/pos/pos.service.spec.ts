@@ -324,7 +324,10 @@ describe('PosService', () => {
 
         const sale = await sellTo(service, { customerName: 'Comprador SRL', customerTaxId: '131-24679-6' });
 
-        expect(assignTillReceiptNumber).toHaveBeenCalledWith(expect.objectContaining({ buyerTaxId: '131246796' }));
+        // The number with the document it is, as the sale freezes it (L-8c).
+        expect(assignTillReceiptNumber).toHaveBeenCalledWith(
+          expect.objectContaining({ buyer: { taxId: '131246796', type: 'RNC', country: 'DO' } }),
+        );
         // With the document the catalogue recognised it as, stored beside it (L-8b).
         expect(sale).toMatchObject({ customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO', fiscalDocumentType: 'E31' });
       });

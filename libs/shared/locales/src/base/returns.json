@@ -70,9 +70,9 @@
     "pt": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-1."
   },
   "returns.do.ir1_filer_not_individual": {
-    "es": "El IR-1 es la declaración de una persona física: su RNC es su cédula de 11 dígitos, y {{taxId}} no lo es. Una sociedad presenta el IR-2.",
-    "en": "The IR-1 is an individual's return: their RNC is their 11-digit cédula, and {{taxId}} is not one. A company files the IR-2.",
-    "pt": "O IR-1 é a declaração de uma pessoa física: seu RNC é sua cédula de 11 dígitos, e {{taxId}} não é. Uma sociedade apresenta o IR-2."
+    "es": "El IR-1 es la declaración de una persona física, identificada por su cédula: la empresa no está declarada como persona física con una cédula válida ({{taxId}}). Una sociedad presenta el IR-2.",
+    "en": "The IR-1 is an individual's return, filed under their cédula: the company is not declared as a natural person with a valid cédula ({{taxId}}). A company files the IR-2.",
+    "pt": "O IR-1 é a declaração de uma pessoa física, identificada pela sua cédula: a empresa não está declarada como pessoa física com uma cédula válida ({{taxId}}). Uma sociedade apresenta o IR-2."
   },
   "returns.do.ir1_no_books": {
     "es": "No hay asientos contabilizados en el ejercicio: registra la contabilidad del año antes de preparar el IR-1.",
@@ -95,9 +95,9 @@
     "pt": "Seu plano de contas não indica o tipo de cada conta (ativo, passivo, patrimônio, receita ou despesa): sem isso não é possível preparar o IR-2."
   },
   "returns.do.ir2_filer_invalid": {
-    "es": "El RNC de la empresa ({{taxId}}) no es válido: corrígelo en los datos fiscales antes de preparar el IR-2.",
-    "en": "The company's RNC ({{taxId}}) is not valid: correct it in the tax details before preparing the IR-2.",
-    "pt": "O RNC da empresa ({{taxId}}) não é válido: corrija-o nos dados fiscais antes de preparar o IR-2."
+    "es": "El IR-2 es de una persona jurídica, identificada por su RNC, y la empresa no está declarada como tal con un RNC válido ({{taxId}}): corrige el número o la clase de contribuyente en los datos fiscales. Una persona física presenta el IR-1.",
+    "en": "The IR-2 is a legal person's, filed under its RNC, and the company is not declared as one with a valid RNC ({{taxId}}): correct the number or the taxpayer kind in the tax details. A natural person files the IR-1.",
+    "pt": "O IR-2 é de uma pessoa jurídica, identificada pelo seu RNC, e a empresa não está declarada como tal com um RNC válido ({{taxId}}): corrija o número ou o tipo de contribuinte nos dados fiscais. Uma pessoa física apresenta o IR-1."
   },
   "returns.do.ir2_no_books": {
     "es": "No hay asientos contabilizados en el ejercicio: registra la contabilidad del año antes de preparar el IR-2.",
@@ -510,9 +510,9 @@
     "pt": "Esta declaração é apenas para quem a DGII autorizou no Régimen Simplificado de Tributación. Se for o seu caso, indique-o nos dados fiscais da empresa, em «Regime de tributação»."
   },
   "returns.do.rst_tax_id_invalid": {
-    "es": "El RNC o la cédula de la empresa ({{taxId}}) no es válido. Corrígelo en los datos de la empresa: del número depende el formulario que te toca (persona física o jurídica).",
-    "en": "The company's RNC or cédula ({{taxId}}) is not valid. Correct it in the company's details: which form applies (natural or legal person) depends on the number.",
-    "pt": "O RNC ou a cédula da empresa ({{taxId}}) não é válido. Corrija-o nos dados da empresa: do número depende o formulário que lhe cabe (pessoa física ou jurídica)."
+    "es": "El número de la empresa ({{taxId}}) no es el documento válido de lo que declaró ser (RNC si es persona jurídica, cédula si es persona física). Corrige el número o la clase de contribuyente en los datos de la empresa: de la clase depende el formulario que te toca.",
+    "en": "The company's number ({{taxId}}) is not the valid document of what it declared itself to be (an RNC for a legal person, a cédula for a natural person). Correct the number or the taxpayer kind in the company's details: which form applies depends on the kind.",
+    "pt": "O número da empresa ({{taxId}}) não é o documento válido do que declarou ser (RNC se for pessoa jurídica, cédula se for pessoa física). Corrija o número ou o tipo de contribuinte nos dados da empresa: do tipo depende o formulário que lhe cabe."
   },
   "returns.do.rst_year_not_covered": {
     "es": "El borrador de la RST cubre los ejercicios de {{first}} a {{last}}; pediste {{year}}. Los siguientes necesitan los formularios y los límites que la DGII publique para ellos.",

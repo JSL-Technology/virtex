@@ -40,6 +40,7 @@ describe('SAT electronic accounting', () => {
       taxId: parts.taxId ?? 'AAA010101AAA',
       legalName: 'Mi Empresa SA de CV',
       country: 'MX',
+      taxpayerKind: 'company',
       fiscalProfile: { regimenFiscal: '601' },
     },
     period: { year: 2026, month: 6, from: '2026-06-01', to: '2026-06-30' },

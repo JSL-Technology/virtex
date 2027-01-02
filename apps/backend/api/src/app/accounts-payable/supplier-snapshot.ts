@@ -53,6 +53,19 @@ export function supplierSnapshotOf(
   };
 }
 
+/**
+ * A supplier's record, in the shape the checks on a purchase's document read: what a bill being
+ * written will freeze of it. A recorded bill is read with {@link billSupplier} instead.
+ */
+export function supplierParty(
+  supplier: Pick<Supplier, 'id' | 'taxpayerType'> & SnapshotSupplier,
+): BillSupplier {
+  return billSupplier(
+    { ...supplierSnapshotOf(supplier), vendorId: supplier.id },
+    supplier,
+  );
+}
+
 /** The supplier as a bill names them, in the shape the checks on a purchase's document read. */
 export interface BillSupplier {
   /** The supplier record the bill is with (`vendor_id`), which a duplicate check keys on without a number. */
@@ -69,13 +82,12 @@ export interface BillSupplier {
 /**
  * Who a recorded bill is with: the snapshot it froze, never the supplier's record as it is now.
  * A check made when a draft is submitted judges the document the company will report, and that
- * names the supplier as the draft last recorded them.
+ * names the supplier as the draft last recorded them. How the supplier is classified is the
+ * record's (`classification`), passed by the caller that loaded it, so no check runs without it.
  */
 export function billSupplier(
-  bill: SupplierSnapshot &
-    Pick<VendorBill, 'vendorId'> & {
-      vendor?: Pick<Supplier, 'taxpayerType'> | null;
-    },
+  bill: SupplierSnapshot & Pick<VendorBill, 'vendorId'>,
+  classification: Pick<Supplier, 'taxpayerType'>,
 ): BillSupplier {
   return {
     id: bill.vendorId,
@@ -84,6 +96,6 @@ export function billSupplier(
     documentType: bill.supplierTaxIdType,
     documentCountry: bill.supplierTaxIdCountry,
     country: bill.supplierCountry,
-    taxpayerType: bill.vendor?.taxpayerType ?? null,
+    taxpayerType: classification.taxpayerType ?? null,
   };
 }

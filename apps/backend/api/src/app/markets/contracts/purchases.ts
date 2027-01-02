@@ -1,4 +1,4 @@
-import type { FiscalFieldSpec } from './identity';
+import type { FiscalFieldSpec, StatedDocument } from './identity';
 
 /**
  * What a supplier's document is in a market, and how a purchase is recorded for its authority.
@@ -148,8 +148,11 @@ export interface MarketSelfIssuedPurchaseDocument {
    * - `FOREIGN`: a supplier established abroad (the 47), named by its own identifier.
    */
   counterparty: 'UNREGISTERED' | 'NONE' | 'FOREIGN';
-  /** The identifiers an `UNREGISTERED` supplier may have; any personal one of the market where absent. */
-  acceptsCounterpartyTaxId?: (taxId: string) => boolean;
+  /**
+   * The documents an `UNREGISTERED` supplier may be named by, as their record states the document
+   * (L-8c); where absent, any document the market issues to register a person.
+   */
+  acceptsCounterpartyDocument?: (document: StatedDocument) => boolean;
   /**
    * Whether the document may declare consumption tax. The 43 and the 47 are exempt by definition:
    * their schema forces every line exempt, so a purchase taxed otherwise cannot be backed by them.

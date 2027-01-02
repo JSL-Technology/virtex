@@ -7,7 +7,7 @@ import { VendorBillLine, VendorBillLineNature } from './entities/vendor-bill-lin
 import { Injectable, Logger } from '@nestjs/common';
 import { Repository, In, IsNull, EntityManager, FindOperator } from 'typeorm';
 import { MatchException, VendorBill, VendorBillStatus } from './entities/vendor-bill.entity';
-import { billSupplier, SUPPLIER_SNAPSHOT_COLUMNS, supplierSnapshotOf, type SnapshotSupplier } from './supplier-snapshot';
+import { billSupplier, SUPPLIER_SNAPSHOT_COLUMNS, supplierParty, supplierSnapshotOf, type BillSupplier, type SnapshotSupplier } from './supplier-snapshot';
 import { CreateVendorBillDto } from './dto/create-vendor-bill.dto';
 import { UpdateVendorBillDto } from './dto/update-vendor-bill.dto';
 import { QuoteVendorBillDto, type VendorBillQuote } from './dto/quote-vendor-bill.dto';
@@ -52,8 +52,8 @@ import {
   marketFor,
   purchaseAttributesOf,
   selfIssuedDocumentFor,
+  statedDocumentServes,
   validatePurchaseAttributes,
-  validateTaxId,
 } from '../markets';
 import { VendorBillAttachment } from './entities/vendor-bill-attachment.entity';
 import { SelfIssuedBillsService } from './self-issued-bills.service';
@@ -192,10 +192,13 @@ export class AccountsPayableService {
     await this.db.transaction(async (manager) => {
       const supplier = await manager.findOne(Supplier, {
         where: { id: dto.vendorId, organizationId },
-        select: ['id', 'name', 'taxId'],
+        select: ['id', 'taxpayerType', ...SUPPLIER_SNAPSHOT_COLUMNS],
       });
       if (!supplier) throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
-      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere: dto.issuedElsewhere, date: dto.date });
+      await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplierParty(supplier), {
+        issuedElsewhere: dto.issuedElsewhere,
+        date: dto.date,
+      });
     });
   }
 
@@ -229,7 +232,10 @@ export class AccountsPayableService {
       if (!supplier) {
         throw new NotFoundError('accounts_payable.supplier_id_not_found', { id: dto.vendorId });
       }
-      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplier, { issuedElsewhere, date: dto.date });
+      const supplierFiscalNumber = await this.assertFiscalIdentity(manager, organizationId, dto.supplierFiscalNumber, supplierParty(supplier), {
+        issuedElsewhere,
+        date: dto.date,
+      });
       // A draft may still be missing an answer the authority wants; a key it never asks for is not.
       const fiscalAttributes = await this.purchaseAttributes(manager, organizationId, dto.fiscalAttributes, { required: false });
       await this.assertPurchaseOrderLinks(manager, organizationId, dto, dto.lines);
@@ -327,7 +333,7 @@ export class AccountsPayableService {
       });
 
       // Backed by a document of the company's own: it has to be able to carry this bill (QA-01).
-      this.selfIssued.assertDocumentable(country, bill, supplier);
+      this.selfIssued.assertDocumentable(country, bill, billSupplier(bill, supplier));
 
       const saved = await manager.save(bill);
       await this.claimAttachments(manager, organizationId, saved.id, attachmentIds ?? []);
@@ -392,13 +398,15 @@ export class AccountsPayableService {
   private async assertSupplierDocumentPresent(
     manager: EntityManager,
     organizationId: string,
-    bill: Pick<VendorBill, 'supplierFiscalNumber' | 'selfIssuedDocumentType' | 'supplierName' | 'supplierTaxId'>,
+    bill: Pick<VendorBill, 'supplierFiscalNumber' | 'selfIssuedDocumentType' | 'supplierName' | 'supplierTaxId' | 'supplierTaxIdType' | 'supplierTaxIdCountry'>,
   ): Promise<void> {
     // Backed by a document of the company's own, whose number is drawn when the bill is posted.
     if (bill.supplierFiscalNumber?.trim() || bill.selfIssuedDocumentType) return;
     const country = await companyCountryOf(manager, organizationId);
     if (!marketFor(country).purchases.supplierFiscalNumber) return;
-    if (bill.supplierTaxId && validateTaxId(country, bill.supplierTaxId)) {
+    // A supplier the authority knows: named by one of the documents it registers taxpayers by, as the
+    // bill froze it (L-8c), not by a number that happens to pass a check digit.
+    if (statedDocumentServes(country, { taxId: bill.supplierTaxId, type: bill.supplierTaxIdType, country: bill.supplierTaxIdCountry })) {
       throw new BadRequestError('accounts_payable.supplier_document_required_for_registered_supplier', {
         supplier: bill.supplierName,
         authority: fiscalAuthorityOf(country),
@@ -455,7 +463,7 @@ export class AccountsPayableService {
       }
       // A bill posted without a document cannot be given one of the company's own afterwards: what is
       // recorded here is a document already issued, by the supplier or with another system.
-      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, billSupplier(bill), { billId: bill.id, issuedElsewhere, date: bill.date });
+      const normalized = await this.assertFiscalIdentity(manager, organizationId, raw, billSupplier(bill, bill.vendor), { billId: bill.id, issuedElsewhere, date: bill.date });
       bill.supplierFiscalNumber = normalized ?? raw.trim();
       bill.issuedElsewhere = issuedElsewhere;
       return manager.save(VendorBill, bill);
@@ -475,8 +483,8 @@ export class AccountsPayableService {
     manager: EntityManager,
     organizationId: string,
     raw: string | null | undefined,
-    // The supplier being recorded, or the one a recorded bill names (`billSupplier`).
-    supplier: { id?: string; name: string; taxId?: string | null } | null | undefined,
+    // The supplier being recorded (`supplierParty`), or the one a recorded bill names (`billSupplier`).
+    supplier: BillSupplier,
     { billId = null, issuedElsewhere = false, date }: { billId?: string | null; issuedElsewhere?: boolean; date?: Date | string } = {},
   ): Promise<string | null> {
     if (!raw?.trim()) return null;
@@ -509,9 +517,11 @@ export class AccountsPayableService {
     // A document the authority issues in the supplier's name cannot be filed for a supplier the
     // company has not identified — and some are self-issued precisely because the counterparty has
     // no local identifier (a Dominican B13 for a minor expense, a B17 for a payment abroad).
-    if (checked.requiresSupplierTaxId && !(supplier?.taxId && validateTaxId(country, supplier.taxId))) {
+    // Identified by a document the market registers taxpayers by, as the bill states it (L-8c).
+    const identified = statedDocumentServes(country, { taxId: supplier.taxId, type: supplier.documentType, country: supplier.documentCountry });
+    if (checked.requiresSupplierTaxId && !identified) {
       throw new BadRequestError('accounts_payable.supplier_document_requires_supplier_tax_id', {
-        supplier: supplier?.name ?? '',
+        supplier: supplier.name,
         document: checked.normalized ?? raw.trim(),
         authority,
       });
@@ -523,15 +533,15 @@ export class AccountsPayableService {
     // in twice, and the purchases return reported one purchase twice.
     // `UQ_vendor_bills_issuer_fiscal_number` enforces the same rule in the database; this check is
     // what turns it into a readable 409 before the insert.
-    const issuerKey = documentKey(supplier?.taxId);
+    const issuerKey = documentKey(supplier.taxId);
     // Upper-cased here as the database trigger upper-cases the stored key: a market that keeps the
     // number as printed can hand back mixed case, and a case-sensitive comparison would miss the
     // duplicate this check exists to find.
     const numberKey = documentKey(normalized);
-    if (supplier?.id || issuerKey) {
+    if (supplier.id || issuerKey) {
       // Two people saving the same bill at once must not both pass the check: the second waits for
       // the first's transaction, then sees its row. So does whoever refuses the document meanwhile.
-      await lockSupplierDocument(manager, organizationId, issuerKey || (supplier?.id as string), numberKey);
+      await lockSupplierDocument(manager, organizationId, issuerKey || supplier.id, numberKey);
       const [duplicate] = await manager.query(
         `SELECT b."id" FROM "vendor_bills" b
           WHERE b."organization_id" = $1
@@ -540,12 +550,12 @@ export class AccountsPayableService {
             AND b."status" NOT IN ('VOID', 'REJECTED')
             AND ($5::uuid IS NULL OR b."id" <> $5::uuid)
           LIMIT 1`,
-        [organizationId, issuerKey, supplier?.id ?? null, numberKey, billId],
+        [organizationId, issuerKey, supplier.id, numberKey, billId],
       );
       if (duplicate) {
         throw new ConflictError('accounts_payable.supplier_document_already_recorded', {
           document: normalized,
-          supplier: supplier?.name ?? '',
+          supplier: supplier.name,
         });
       }
       // A document the company told its supplier it does not accept is not its purchase: the supplier
@@ -683,7 +693,7 @@ export class AccountsPayableService {
         bill.totalInBaseCurrency = converted.amount;
       }
 
-      this.selfIssued.assertDocumentable(country, bill, supplier);
+      this.selfIssued.assertDocumentable(country, bill, billSupplier(bill, supplier));
       return manager.save(VendorBill, bill);
     });
   }
@@ -721,7 +731,7 @@ export class AccountsPayableService {
     if (dto.supplierFiscalNumber !== undefined || dto.vendorId !== undefined) {
       const stated = dto.supplierFiscalNumber !== undefined ? dto.supplierFiscalNumber : bill.supplierFiscalNumber;
       bill.supplierFiscalNumber =
-        (await this.assertFiscalIdentity(manager, organizationId, stated, supplier, {
+        (await this.assertFiscalIdentity(manager, organizationId, stated, supplierParty(supplier), {
           billId: bill.id,
           issuedElsewhere: bill.issuedElsewhere,
           date: bill.date,
@@ -891,13 +901,13 @@ export class AccountsPayableService {
         );
       }
       // Again here: a draft's supplier and NCF can both change after it was created.
-      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, billSupplier(bill), {
+      await this.assertFiscalIdentity(manager, organizationId, bill.supplierFiscalNumber, billSupplier(bill, bill.vendor), {
         billId: bill.id,
         issuedElsewhere: bill.issuedElsewhere,
         date: bill.date,
       });
       await this.assertSupplierDocumentPresent(manager, organizationId, bill);
-      this.selfIssued.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill));
+      this.selfIssued.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill, bill.vendor));
 
       // Three-way match (audit 2026-11-07, CMP-01): a bill that charges for goods not received, or
       // at a price outside the order's tolerance, is HELD — not posted, not payable — instead of

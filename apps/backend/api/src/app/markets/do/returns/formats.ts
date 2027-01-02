@@ -18,8 +18,9 @@
  *   with `Print #1, strDetalle;`, which ends it without one. The file is the same bytes the DGII's
  *   tool would produce. The 623 is positional and ends every line, see `state-withholdings-623.ts`.
  */
-import type { ReturnPeriod } from '../../contracts';
+import type { ReturnFiler, ReturnPeriod } from '../../contracts';
 import { roundAmount } from '../../kit/money';
+import { dominicanDocumentForKind, dominicanIdentifierOf, type DominicanDocument, type DominicanIdentifier } from '../identity';
 
 /** `AAAAMM` for the report period. */
 export function dgiiPeriod(period: ReturnPeriod): string {
@@ -61,11 +62,20 @@ export function digitsOnly(value: string | null | undefined): string {
   return (value ?? '').replace(/\D/g, '');
 }
 
-/** 1 = RNC (9 digits), 2 = Cédula (11 digits), 3 = anything else (passport, foreign id). */
-export function identificationType(taxId: string): string {
-  if (taxId.length === 9) return '1';
-  if (taxId.length === 11) return '2';
-  return taxId ? '3' : '';
+/**
+ * The DGII's «tipo de identificación» of each Dominican document, by the catalogue's code: `1` RNC,
+ * `2` cédula. The 606, 607 and 608 write it beside the number. It is read from which document the
+ * number is, never from the number's length (L-8c).
+ */
+export const DOMINICAN_IDENTIFICATION_TYPES: Readonly<Record<DominicanDocument, '1' | '2'>> = { RNC: '1', CEDULA: '2' };
+
+/**
+ * Who files, as the Dominican document their number is: the document of the company's kind
+ * (`dominicanDocumentForKind`), checked with that document's own digit. Null when the company has
+ * not said which kind it is, or its number is not valid as that document.
+ */
+export function filerIdentifierOf(filer: ReturnFiler): DominicanIdentifier | null {
+  return dominicanIdentifierOf(filer.taxId, dominicanDocumentForKind(filer.taxpayerKind), 'DO');
 }
 
 /**

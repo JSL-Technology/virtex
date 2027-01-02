@@ -53,6 +53,7 @@ export function returnFilerOf(organization: Organization): ReturnFiler {
     taxId: organization.taxId ?? '',
     legalName: organization.legalName,
     country: organization.country,
+    taxpayerKind: organization.taxpayerKind,
     fiscalProfile: (organization.fiscalProfile ?? {}) as Readonly<Record<string, string>>,
   };
 }
@@ -483,6 +484,8 @@ export class ReturnDatasetFactory {
   private async withholdingsSuffered(scope: ReturnDatasetScope, period: ReturnPeriod): Promise<ReturnWithholdingSuffered[]> {
     const rows: Array<{
       payer_tax_id: string | null;
+      payer_tax_id_type: string | null;
+      payer_tax_id_country: string | null;
       payer_name: string | null;
       payer_type: string | null;
       fiscal_number: string | null;
@@ -494,8 +497,13 @@ export class ReturnDatasetFactory {
       reference: string | null;
       bank_name: string | null;
     }> = await this.db.manager.query(
-      `SELECT c."taxId" AS payer_tax_id,
-              c."companyName" AS payer_name,
+      // Who withheld, as the document paid names them: frozen when it was issued (L-8b), so a
+      // later edit of the customer does not change whom a past withholding is declared from. What
+      // kind of taxpayer they are is the customer's classification, not a fact of the document.
+      `SELECT i.customer_tax_id AS payer_tax_id,
+              i.customer_tax_id_type AS payer_tax_id_type,
+              i.customer_tax_id_country AS payer_tax_id_country,
+              i."customerName" AS payer_name,
               c.taxpayer_type AS payer_type,
               i.fiscal_number,
               to_char(i."issueDate", 'YYYY-MM-DD') AS issue_date,
@@ -520,6 +528,8 @@ export class ReturnDatasetFactory {
     );
     return rows.map((row) => ({
       payerTaxId: row.payer_tax_id,
+      payerTaxIdType: row.payer_tax_id_type,
+      payerTaxIdCountry: row.payer_tax_id_country,
       payerName: row.payer_name,
       payerType: (row.payer_type as WithholdingPartyType | null) ?? null,
       fiscalNumber: row.fiscal_number,

@@ -1,4 +1,4 @@
-import type { ReturnAccountRecord, ReturnDataset, ReturnWithholdingSuffered } from '../../contracts';
+import type { ReturnAccountRecord, ReturnDataset, ReturnWithholdingSuffered, TaxpayerKindValue } from '../../contracts';
 import { incomeTaxIr1, ir1LiquidatedTax, IR1_EXEMPTION_2017_2026 } from './income-tax-ir1';
 
 /**
@@ -40,6 +40,8 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
 
   const withholding = (payerType: ReturnWithholdingSuffered['payerType'], incomeTaxWithheld: number): ReturnWithholdingSuffered => ({
     payerTaxId: '401007551',
+    payerTaxIdType: 'RNC',
+    payerTaxIdCountry: 'DO',
     payerName: 'Cliente',
     payerType,
     fiscalNumber: 'E310000000001',
@@ -52,8 +54,14 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
     bankName: null,
   });
 
-  const dataset = (accounts: readonly ReturnAccountRecord[], withholdings: readonly ReturnWithholdingSuffered[] = [], year = 2026, taxId = CEDULA): ReturnDataset => ({
-    filer: { taxId, legalName: 'Persona Física', country: 'DO', fiscalProfile: {} },
+  const dataset = (
+    accounts: readonly ReturnAccountRecord[],
+    withholdings: readonly ReturnWithholdingSuffered[] = [],
+    year = 2026,
+    taxId = CEDULA,
+    taxpayerKind: TaxpayerKindValue = 'individual',
+  ): ReturnDataset => ({
+    filer: { taxId, legalName: 'Persona Física', country: 'DO', taxpayerKind, fiscalProfile: {} },
     period: { year, month: 12, from: `${year}-01-01`, to: `${year}-12-31`, months: 12 },
     sales: async () => [],
     purchases: async () => [],
@@ -190,8 +198,17 @@ describe('DGII IR-1 — borrador de la declaración anual de personas físicas',
   });
 
   it('refuses a company: the IR-1 is a persona física’s, filed under its cédula', async () => {
-    const result = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, '131246753'), {});
+    const result = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, '131246753', 'company'), {});
     expect(result.refusal?.messageKey).toBe('returns.do.ir1_filer_not_individual');
+  });
+
+  it('knows a company by what it declared, not by how many digits its number has (L-8c)', async () => {
+    // Eleven digits that pass the cédula's check, declared by a company: not a persona física.
+    const company = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, CEDULA, 'company'), {});
+    expect(company.refusal?.messageKey).toBe('returns.do.ir1_filer_not_individual');
+    // A person whose number is not a valid cédula is refused too, naming the number.
+    const person = await incomeTaxIr1.build(dataset(FEES_ONLY, [], 2026, '131246753'), {});
+    expect(person.refusal).toEqual({ messageKey: 'returns.do.ir1_filer_not_individual', params: { taxId: '131246753' } });
   });
 
   it('refuses a fiscal year the IR-1 2018 template does not cover: from 2027 the scale is Ley 30-26’s', async () => {

@@ -1,4 +1,4 @@
-import type { ReturnAccountRecord, ReturnDataset, ReturnPurchaseRecord, ReturnSalesRecord, ReturnWithholdingSuffered } from '../../contracts';
+import type { ReturnAccountRecord, ReturnDataset, ReturnPurchaseRecord, ReturnSalesRecord, ReturnWithholdingSuffered, TaxpayerKindValue } from '../../contracts';
 import { DO_FILINGS, simplifiedRegimeReturn } from './index';
 import { personScale, simplifiedRegimeForm } from './simplified-regime-return';
 
@@ -11,6 +11,8 @@ import { personScale, simplifiedRegimeForm } from './simplified-regime-return';
 describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', () => {
   const COMPANY = '131246753';
   const PERSON = '00100000017';
+  /** What each of these filers declared itself to be with its number (`organizations.taxpayer_kind`). */
+  const kindOf = (taxId: string): TaxpayerKindValue => (taxId === PERSON ? 'individual' : 'company');
 
   const sale = (overrides: Partial<ReturnSalesRecord> = {}): ReturnSalesRecord => ({
     fiscalAttributes: { tipoIngreso: '01' },
@@ -76,6 +78,8 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
 
   const withholding = (overrides: Partial<ReturnWithholdingSuffered> = {}): ReturnWithholdingSuffered => ({
     payerTaxId: '401007378',
+    payerTaxIdType: 'RNC',
+    payerTaxIdCountry: 'DO',
     payerName: 'Ministerio',
     payerType: 'GOVERNMENT',
     fiscalNumber: 'B1500000001',
@@ -97,10 +101,10 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
     accounts?: ReturnAccountRecord[];
     year?: number;
   }
-  const dataset = (taxId: string, regimenTributario: string, facts: Year = {}): ReturnDataset => {
+  const dataset = (taxId: string, regimenTributario: string, facts: Year = {}, taxpayerKind = kindOf(taxId)): ReturnDataset => {
     const year = facts.year ?? 2026;
     return {
-      filer: { taxId, legalName: 'Contribuyente RST', country: 'DO', fiscalProfile: { regimenTributario } },
+      filer: { taxId, legalName: 'Contribuyente RST', country: 'DO', taxpayerKind, fiscalProfile: { regimenTributario } },
       period: { year, month: 12, from: `${year}-01-01`, to: `${year}-12-31` },
       sales: async () => facts.sales ?? [],
       purchases: async () => facts.purchases ?? [],
@@ -128,8 +132,8 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
   };
 
   describe('which form', () => {
-    const form = (taxId: string, regimenTributario: string) =>
-      simplifiedRegimeForm({ taxId, legalName: '', country: 'DO', fiscalProfile: { regimenTributario } });
+    const form = (taxId: string, regimenTributario: string, taxpayerKind = kindOf(taxId)) =>
+      simplifiedRegimeForm({ taxId, legalName: '', country: 'DO', taxpayerKind, fiscalProfile: { regimenTributario } });
 
     it('follows the modality and whether it is a person or a company', () => {
       expect(form(PERSON, 'RST_INGRESOS')).toBe('RS1');
@@ -138,6 +142,14 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
       expect(form(COMPANY, 'RST_COMPRAS')).toBe('RS3');
       expect(form(COMPANY, 'RST_AGROPECUARIO')).toBe('RS4');
       expect(form(COMPANY, 'ORDINARIO')).toBeNull();
+    });
+
+    it('reads whether it is a person from what the company declared, not from its number (L-8c)', () => {
+      // The same eleven digits, declared by a company and by a person: the form follows the
+      // declaration. It used to follow the number's length, so a company was never an RS2 by
+      // mistake only because no company happened to type eleven digits.
+      expect(form(PERSON, 'RST_INGRESOS', 'company')).toBe('RS2');
+      expect(form(COMPANY, 'RST_INGRESOS', 'individual')).toBe('RS1');
     });
 
     it('is one of the Dominican filings, offered only to who is under the regime, closing in December', () => {
@@ -173,6 +185,18 @@ describe('RST — borrador de la declaración anual (audit 2026-12-18, R-11)', (
 
     it('a tax id that is not a Dominican one', async () => {
       expect(await refusal(dataset('123', 'RST_INGRESOS'))).toEqual({ messageKey: 'returns.do.rst_tax_id_invalid', params: { taxId: '123' } });
+    });
+
+    it('a number that is not the document of what the company declared itself to be (L-8c)', async () => {
+      // A valid cédula, declared by a company: a company is identified by its RNC.
+      expect(await refusal(dataset(PERSON, 'RST_INGRESOS', {}, 'company'))).toEqual({
+        messageKey: 'returns.do.rst_tax_id_invalid',
+        params: { taxId: PERSON },
+      });
+      expect(await refusal(dataset(COMPANY, 'RST_INGRESOS', {}, 'individual'))).toEqual({
+        messageKey: 'returns.do.rst_tax_id_invalid',
+        params: { taxId: COMPANY },
+      });
     });
 
     it('a year before the regime existed, and 2027, whose scale Ley 30-26 replaced', async () => {

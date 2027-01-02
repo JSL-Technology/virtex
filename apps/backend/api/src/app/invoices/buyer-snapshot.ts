@@ -1,4 +1,5 @@
 import type { Customer } from '../customers/entities/customer.entity';
+import type { StatedDocument } from '../markets';
 import type { Invoice } from './entities/invoice.entity';
 
 /**
@@ -23,6 +24,20 @@ export type BuyerSnapshot = Pick<
   | 'customerFiscalProfile'
   | 'customerCountry'
 >;
+
+/** The buyer's identifier as the document states it: the number with the document it is (L-8b). */
+export function buyerDocumentOf(
+  invoice: Pick<
+    Invoice,
+    'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'
+  >,
+): StatedDocument {
+  return {
+    taxId: invoice.customerTaxId ?? null,
+    type: invoice.customerTaxIdType ?? null,
+    country: invoice.customerTaxIdCountry ?? null,
+  };
+}
 
 export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
   // A customer's number goes with the document it is, or neither is there

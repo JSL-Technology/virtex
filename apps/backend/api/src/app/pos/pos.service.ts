@@ -21,13 +21,13 @@ import {
 import { ProductPicturesPort } from '../inventory/contracts/product-pictures.contract';
 import { organizationBaseCurrency } from '../organizations/contracts/base-currency.contract';
 import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
-import { tillBuyerDocument } from './till-buyer';
+import { tillBuyerDocument, tillBuyerStated } from './till-buyer';
 import {
   issuedDocumentFiscalAttributes,
   organizationFiscalIdentity,
   organizationIssuerParticulars,
 } from '../organizations/contracts/fiscal-identity.contract';
-import { marketFor } from '../markets';
+import { marketFor, type StatedDocument } from '../markets';
 import { OpenShiftDto } from './dto/open-shift.dto';
 import { CloseShiftDto } from './dto/close-shift.dto';
 import { ProcessSaleDto, TillSignedDocumentDto } from './dto/process-sale.dto';
@@ -509,7 +509,7 @@ export class PosService {
             series: reserved.fiscalSeries ?? null,
             expiresAt: reserved.expiresOn ?? null,
           }
-        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, buyerTaxId);
+        : await this.drawTillReceipt(manager, organizationId, sale.branchId ?? null, tillBuyerStated(buyer));
       // A buyer who asked for their tax credit is never handed a plain ticket instead.
       if (buyerTaxId && !fiscal) throw new BadRequestError('pos.taxpayer_receipt_unavailable', { types: '—' });
       // The pre-printed receipt of an electronic issuer, only under a contingency it declared —
@@ -651,7 +651,7 @@ export class PosService {
     manager: EntityManager,
     organizationId: string,
     branchId: string | null,
-    buyerTaxId: string | null,
+    buyer: StatedDocument,
   ): Promise<FiscalNumberAssignment | null> {
     const organization = await organizationFiscalIdentity(manager, organizationId);
     const adapter = this.numbering.forCountry(organization.country);
@@ -664,7 +664,7 @@ export class PosService {
       today: await organizationToday(manager, organizationId),
       manager,
       preferTraditional: paper.declarationRequired && paper.covered,
-      buyerTaxId,
+      buyer,
     });
   }
 

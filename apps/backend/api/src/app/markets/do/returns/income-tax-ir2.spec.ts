@@ -45,6 +45,8 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
 
   const stateWithholding: ReturnWithholdingSuffered = {
     payerTaxId: '401007551',
+    payerTaxIdType: 'RNC',
+    payerTaxIdCountry: 'DO',
     payerName: 'Ministerio de Prueba',
     payerType: 'GOVERNMENT',
     fiscalNumber: 'E450000000001',
@@ -62,7 +64,7 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
     withholdings: readonly ReturnWithholdingSuffered[] = [],
     year = 2026,
   ): ReturnDataset => ({
-    filer: { taxId: FILER, legalName: 'Empresa SRL', country: 'DO', fiscalProfile: {} },
+    filer: { taxId: FILER, legalName: 'Empresa SRL', country: 'DO', taxpayerKind: 'company', fiscalProfile: {} },
     period: { year, month: 12, from: `${year}-01-01`, to: `${year}-12-31`, months: 12 },
     sales: async () => [],
     purchases: async () => [],
@@ -228,7 +230,19 @@ describe('DGII IR-2 — borrador de la declaración anual de sociedades', () => 
       incomeTaxIr2.build(dataset([account('1101', 'ASSET', 'CURRENT_ASSET', 0)]), {}),
     ).resolves.toEqual({ refusal: { messageKey: 'returns.do.ir2_no_books' } });
     await expect(
-      incomeTaxIr2.build({ ...dataset(CLOSED_YEAR), filer: { taxId: '123', legalName: 'X', country: 'DO', fiscalProfile: {} } }, {}),
+      incomeTaxIr2.build({ ...dataset(CLOSED_YEAR), filer: { taxId: '123', legalName: 'X', country: 'DO', taxpayerKind: 'company', fiscalProfile: {} } }, {}),
     ).resolves.toEqual({ refusal: { messageKey: 'returns.do.ir2_filer_invalid', params: { taxId: '123' } } });
+  });
+
+  it('is a company\'s, by what the company declared it is, not by how many digits its number has (L-8c)', async () => {
+    // A valid cédula, declared by a person: the IR-2 is not theirs.
+    const person = { taxId: '00100000017', legalName: 'Persona', country: 'DO', taxpayerKind: 'individual' as const, fiscalProfile: {} };
+    await expect(incomeTaxIr2.build({ ...dataset(CLOSED_YEAR), filer: person }, {})).resolves.toEqual({
+      refusal: { messageKey: 'returns.do.ir2_filer_invalid', params: { taxId: '00100000017' } },
+    });
+    // The same number declared by a company is no RNC either.
+    await expect(incomeTaxIr2.build({ ...dataset(CLOSED_YEAR), filer: { ...person, taxpayerKind: 'company' } }, {})).resolves.toEqual({
+      refusal: { messageKey: 'returns.do.ir2_filer_invalid', params: { taxId: '00100000017' } },
+    });
   });
 });

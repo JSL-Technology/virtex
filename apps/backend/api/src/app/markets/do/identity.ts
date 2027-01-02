@@ -1,5 +1,5 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
-import type { ChecksumAlgorithm, FiscalFieldOption, MarketIdentity, MarketIdentityDocument } from '../contracts';
+import type { ChecksumAlgorithm, FiscalFieldOption, MarketIdentity, MarketIdentityDocument, TaxpayerKindValue } from '../contracts';
 import { DGII_TERRITORIAL_CODES, isValidDominicanTaxId } from '@virtex/shared/ecf';
 import { numericOnly } from '../kit/check-digits';
 import { TAX_REGIME_FIELD } from './taxes/simplified-regime';
@@ -42,15 +42,55 @@ const MUNICIPALITIES: readonly FiscalFieldOption[] = (() => {
 // comprobante without the server.
 export { isValidDominicanTaxId };
 
+/** The two documents the Dominican authorities issue, by the catalogue's code. */
+export type DominicanDocument = 'RNC' | 'CEDULA';
+
+/** A number as the Dominican document it is: its digits, and which document they are. */
+export interface DominicanIdentifier {
+  readonly number: string;
+  readonly document: DominicanDocument;
+}
+
 /**
- * Whether a tax id is a PERSON's: a cédula, or the RNC the DGII gives a foreign person, which starts
- * with 5. It is what the DGII's own 606 tool asks of the supplier of a comprobante de compras
+ * A party's identifier as the Dominican document it is, read from what the record says it is: the
+ * catalogue's code and the state that issued it, frozen with the number (L-8b, L-8c). Null for
+ * another state's document, an unknown one, none, or a number that fails its own document's check
+ * digit. The number's length never decides which document it is: a cédula keyed where an RNC was
+ * is not an RNC, and a foreign number of nine digits is not one either.
+ */
+export function dominicanIdentifierOf(
+  taxId: string | null | undefined,
+  documentType: string | null | undefined,
+  documentCountry: string | null | undefined,
+): DominicanIdentifier | null {
+  if ((documentCountry ?? '').trim().toUpperCase() !== 'DO') return null;
+  const code = (documentType ?? '').trim().toUpperCase();
+  const spec = DOCUMENTS.find((entry) => entry.code === code);
+  const number = numericOnly(taxId ?? '');
+  if (!spec || !number) return null;
+  const checksum = spec.checksum ? identity.checksums?.[spec.checksum] : undefined;
+  return checksum?.(number) ? { number, document: spec.code as DominicanDocument } : null;
+}
+
+/**
+ * The document a Dominican taxpayer of this kind is identified by: an RNC for a company, a cédula
+ * for a person (`appliesTo` above). A company states its kind with its number
+ * (`CK_organizations_taxpayer_kind`), so this is which document the company's own number is.
+ */
+export function dominicanDocumentForKind(kind: TaxpayerKindValue | null | undefined): DominicanDocument | null {
+  const spec = kind ? DOCUMENTS.find((entry) => entry.appliesTo === kind && entry.usedFor.includes('registration')) : undefined;
+  return (spec?.code as DominicanDocument | undefined) ?? null;
+}
+
+/**
+ * Whether an identifier is a PERSON's: a cédula, or the RNC the DGII gives a foreign person, which
+ * starts with 5. It is what the DGII's own 606 tool asks of the supplier of a comprobante de compras
  * («Solo permite si es RNC persona física extranjera», «Debe ser Cédula para Tipo del NCF
  * Proveedores Informales»), so both the E41 and the 606 ask it.
  */
-export function isPersonalDominicanTaxId(value: string): boolean {
-  const digits = numericOnly(value);
-  return digits !== null && isValidDominicanTaxId(digits) && (digits.length === 11 || digits.startsWith('5'));
+export function isPersonalDominicanIdentifier(identifier: DominicanIdentifier | null): boolean {
+  if (!identifier) return false;
+  return identifier.document === 'CEDULA' || identifier.number.startsWith('5');
 }
 
 /**

@@ -274,7 +274,7 @@ describe('PosRejectionService — reissuing a rejected ticket', () => {
     const { service, rejections, submissions } = harness(false, { sale: paper, submission: replacing });
     const saved = (await service.reissueSale('org-1', 'sale-1', { reason: 'RNC corregido', customerTaxId: '131246796', customerName: 'Comprador SRL' }, 'sup-1')) as PosSale;
     expect(saved).toMatchObject({ ...paper, customerTaxId: '131246796', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO' });
-    expect(rejections.assertBuyerQualifies).toHaveBeenCalledWith('DO', 'E32', '131246796', 'DO');
+    expect(rejections.assertBuyerQualifies).toHaveBeenCalledWith('DO', 'E32', { taxId: '131246796', type: 'RNC', country: 'DO' });
     expect(rejections.reissueReplacement).toHaveBeenCalledWith(
       expect.anything(),
       'org-1',

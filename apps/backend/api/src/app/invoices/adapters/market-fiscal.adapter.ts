@@ -6,7 +6,7 @@ import { BadRequestError, InternalServerError } from '../../i18n/localized.excep
 import {
   buyerFiscalFieldProblems,
   fiscalAuthorityOf,
-  validateTaxId,
+  statedDocumentServes,
   type BuyerAddressPart,
   type DocumentPurpose,
   type DocumentToNumber,
@@ -90,12 +90,12 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     const electronicTaxpayerReceipt = documents.numbering.electronicTaxpayerTillReceiptType;
     if (receipt || electronicReceipt) {
       this.assignTillReceiptNumber = async (context) => {
-        const buyerTaxId = (context.buyerTaxId ?? '').replace(/[\s-]/g, '');
-        if (buyerTaxId) {
+        const buyer = context.buyer?.taxId?.trim() ? context.buyer : null;
+        if (buyer) {
           if (!taxpayerReceipt && !electronicTaxpayerReceipt) {
             throw new BadRequestError('pos.buyer_tax_id_not_supported', { authority: fiscalAuthorityOf(this.market.code) });
           }
-          if (!validateTaxId(this.market.code, buyerTaxId)) {
+          if (!statedDocumentServes(this.market.code, buyer)) {
             throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', {
               type: electronicTaxpayerReceipt ?? taxpayerReceipt ?? '',
             });
@@ -286,14 +286,16 @@ export class MarketFiscalAdapter implements FiscalAdapter {
     });
   }
 
-  /** A type that names the buyer for their tax credit needs a buyer the market's rule recognises. */
+  /**
+   * A type that names the buyer for their tax credit needs a buyer the market registers as a
+   * taxpayer: by one of its registration documents, as the invoice froze it, whose number passes that
+   * document's rule. A document of another state never qualifies, even when its number has the shape
+   * of a domestic one (QA-04), and neither does a number the invoice states no document for (L-8c).
+   */
   private assertBuyerQualifies(type: MarketFiscalDocumentType, document: DocumentToNumber): void {
     if (!type.requiresBuyerTaxId) return;
-    const taxId = (document.buyer.taxId ?? '').replace(/\s+/g, '');
-    // A document of another state never qualifies the buyer for this market's tax credit, even when
-    // its number has the shape of a domestic one (QA-04).
-    const foreign = !!document.buyer.documentCountry && document.buyer.documentCountry.toUpperCase() !== this.market.code;
-    if (foreign || !validateTaxId(this.market.code, taxId)) {
+    const { taxId, documentCode, documentCountry } = document.buyer;
+    if (!statedDocumentServes(this.market.code, { taxId, type: documentCode, country: documentCountry })) {
       throw new BadRequestError('invoices.document_type_requires_buyer_tax_id', { type: type.code });
     }
   }

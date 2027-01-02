@@ -44,6 +44,7 @@ describe('DGII periodic returns', () => {
       taxId: parts.filerTaxId ?? '131-19031-6',
       legalName: 'Mi Empresa SRL',
       country: 'DO',
+      taxpayerKind: 'company',
       fiscalProfile: parts.fiscalProfile ?? { tipoIngreso: '01' },
     },
     period: periodOf(parts.period ?? { year: 2026, month: 8 }),
@@ -393,7 +394,7 @@ describe('DGII periodic returns', () => {
     const facts = (emissionMode: 'BOTH' | 'ELECTRONIC' | 'TRADITIONAL' | null, sales?: ReturnSalesRecord[], fiscalProfile: Record<string, string> = {}) => ({
       emissionMode,
       sales,
-      filer: { taxId: '131190316', legalName: 'QA', country: 'DO', fiscalProfile },
+      filer: { taxId: '131190316', legalName: 'QA', country: 'DO', taxpayerKind: 'company' as const, fiscalProfile },
     });
 
     it('dispenses both when every comprobante of the period is an e-NCF, citing the rule', () => {
@@ -655,7 +656,7 @@ describe('DGII periodic returns', () => {
     });
 
     it('refuses to file while the DGII has rejected a comprobante the company issued itself, naming it (QA-01)', async () => {
-      const informal = purchase({ fiscalNumber: 'E410000000001', supplierTaxId: '00113918205', supplierName: 'José Ramírez' });
+      const informal = purchase({ fiscalNumber: 'E410000000001', supplierTaxId: '00113918205', supplierTaxIdType: 'CEDULA', supplierName: 'José Ramírez' });
       const accepted = await purchases606.build(dataset({ purchases: [informal] }), {});
       expect(accepted.refusal).toBeUndefined();
       expect(accepted.file).toContain('E410000000001');
@@ -675,6 +676,36 @@ describe('DGII periodic returns', () => {
       // A company's RNC is not one: a company issues its own comprobante.
       const company = await purchases606.build(dataset({ purchases: [foreigner('130862346')] }), {});
       expect(company.refusal?.messageKey).toBe('compliance.report_606_record_incomplete');
+    });
+
+    it('names the supplier by the document the bill froze, never by the number\'s length (L-8c)', async () => {
+      // A cédula is written as a cédula (type 2), an RNC as an RNC (type 1).
+      const person = purchase({ supplierTaxId: '00113918205', supplierTaxIdType: 'CEDULA' });
+      expect((await fileOf(purchases606, dataset({ purchases: [person] }))).split('\r\n')[1].split('|').slice(0, 2)).toEqual([
+        '00113918205',
+        '2',
+      ]);
+      // Nine digits another state issued are no RNC, and eleven digits frozen as an RNC are no
+      // cédula: the supplier is unidentified, and the file is refused naming the bill.
+      for (const unidentified of [
+        purchase({ reference: 'FAC-CO', supplierTaxIdType: 'NIT', supplierTaxIdCountry: 'CO' }),
+        purchase({ reference: 'FAC-RNC', supplierTaxId: '00113918205', supplierTaxIdType: 'RNC' }),
+      ]) {
+        const refused = await purchases606.build(dataset({ purchases: [unidentified] }), {});
+        expect(refused.file).toBeFalsy();
+        expect(refused.refusal?.messageKey).toBe('compliance.report_606_supplier_tax_id_missing');
+      }
+    });
+
+    it('refuses the comprobantes the company issues itself while its own number is not its document (L-8c)', async () => {
+      // The company declared itself a company: a cédula is not its RNC, so the B13 cannot name it.
+      const minor = purchase({ fiscalNumber: 'B1300000001', supplierTaxId: null, supplierTaxIdType: null, supplierTaxIdCountry: null });
+      const result = await purchases606.build(dataset({ purchases: [minor], filerTaxId: '00113918205' }), {});
+      expect(result.file).toBeFalsy();
+      expect(result.refusal).toEqual({
+        messageKey: 'compliance.report_606_filer_tax_id_invalid',
+        params: { taxId: '00113918205', count: 1, bills: 'B1300000001' },
+      });
     });
 
     describe('supplier credit notes', () => {
@@ -962,7 +993,7 @@ describe('DGII periodic returns', () => {
       const result = await suir.build(dataset({ payslips: [payslip()] }), { proceso: 'AR', claveNomina: '2' });
       expect(result.file?.startsWith('EAR  131190316082026\r\nD002C')).toBe(true);
       const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
-      const filer = { taxId: '131-19031-6', legalName: 'X', country: 'DO', fiscalProfile: {} };
+      const filer = { taxId: '131-19031-6', legalName: 'X', country: 'DO', taxpayerKind: 'company' as const, fiscalProfile: {} };
       expect(suir.fileName(period, { filer, options: { proceso: 'AR' } })).toBe('AR_131190316_082026.txt');
       expect(suir.fileName(period, { filer, options: {} })).toBe('AM_131190316_082026.txt');
       expect(novedades.fileName(period, { filer, options: {} })).toBe('NV_131190316_082026.txt');
@@ -1081,7 +1112,7 @@ describe('DGII periodic returns', () => {
       expect(filing.mediaType).toContain('text/plain');
       // The name the DGII's tool gives the file: `DGII_F_<formato>_<RNC>_<AAAAMM>` (R-10).
       const period = { year: 2026, month: 8, from: '2026-08-01', to: '2026-08-31' };
-      const filer = { taxId: '131-19031-6', legalName: 'QA', country: 'DO', fiscalProfile: {} };
+      const filer = { taxId: '131-19031-6', legalName: 'QA', country: 'DO', taxpayerKind: 'company' as const, fiscalProfile: {} };
       expect(filing.fileName(period, { filer, options: {} })).toBe(`DGII_F_${filing.code}_131190316_202608.txt`);
     }
   });

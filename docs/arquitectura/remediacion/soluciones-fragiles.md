@@ -4709,7 +4709,8 @@ completo.
   del que tiene su proveedor, volver a migrar se detiene y la nombra. La prueba de la migración
   comprueba este límite.
 - **Los lectores de la República Dominicana siguen deduciendo el tipo por el largo** (606, IT-1,
-  IR-1, régimen simplificado, 623, E41). Los datos ya están en el registro; el cambio va en L-8c2.
+  IR-1, régimen simplificado, 623, E41). Los datos ya están en el registro; el cambio va en L-8c2
+  (sección siguiente).
 
 **Pruebas.**
 
@@ -4735,3 +4736,126 @@ completo.
 - `self-issued-purchases.integration.spec.ts`: el e-CF rechazado se reemite con el nombre
   corregido en la ficha, y una sustitución se rechaza, sin gastar número, por lo que la ficha
   corregida ya no permite declarar.
+
+## F-60 · Los lectores adivinaban qué documento es un número por cuántos dígitos tiene (L-8c2)
+
+Después de L-8b y L-8c1, cada factura de venta, cada venta del TPV y cada factura de compra guardan
+el documento junto al número (tipo y Estado emisor). Pero los lectores seguían sin usarlo: miraban
+el largo del número o lo probaban contra cada documento del mercado hasta que uno lo aceptara.
+
+Así, un número extranjero de nueve dígitos que pasa el dígito verificador del RNC contaba como RNC,
+y una empresa con once dígitos se declaraba como persona física.
+
+**Evidencia** (`a0f6c6dd`, `apps/backend/api/src/app/`):
+
+- **606**:
+  - `markets/do/returns/formats.ts:65-67`: `identificationType` decide «1 RNC / 2 cédula» por
+    `taxId.length === 9` o `=== 11`;
+  - `purchases-606.ts:174` lo escribe en cada línea;
+  - `purchases-606.ts:121` toma solo los dígitos del proveedor;
+  - `purchases-606.ts:145` exige al proveedor informal un número «personal», también por su forma.
+- **IT-1**: `markets/do/returns/itbis-it1.ts:816`: `taxId.length === 11` decide que el servicio es
+  de una persona física (casilla 39).
+- **Régimen simplificado**: `markets/do/returns/simplified-regime-return.ts:81`:
+  `isPerson(filer)` es `digitsOnly(filer.taxId).length === 11`, y de ahí sale RS1 o RS2.
+- **IR-1 e IR-2**:
+  - `markets/do/returns/income-tax-ir1.ts:98`: la persona física se reconoce por `id.length !== 11`;
+  - `income-tax-ir2.ts:86` acepta cualquier número válido, sea RNC o cédula.
+- **623**:
+  - `markets/do/returns/state-withholdings-623.ts:128` reconoce al Estado que retuvo por
+    `payer.length !== 9`;
+  - `compliance/returns/return-dataset.ts:497` toma su número de la ficha viva del cliente
+    (`c."taxId"`), no de la factura pagada.
+- **Crédito fiscal**: `markets/do/documents.ts:55`: un comprador es contribuyente si
+  `digits.length === 9 || digits.length === 11`; si la factura no dice el Estado emisor, no se
+  comprueba nada más.
+- **E41 (compra a un informal)**:
+  - `markets/do/purchases.ts:285` usa `acceptsCounterpartyTaxId: isPersonalDominicanTaxId`, que
+    decide por el largo;
+  - `accounts-payable/self-issued-bill.rules.ts:134`: fuera de la República Dominicana prueba
+    `validateTaxId(home, taxId, 'individual')` contra cada documento.
+- **Número en el TPV y en la corrección de un rechazo**:
+  - `invoices/adapters/market-fiscal.adapter.ts:98` (TPV) y `:296` (tipo que pide comprador
+    contribuyente);
+  - `einvoicing/services/fiscal-rejection.service.ts:398`;
+  - los cuatro prueban el número contra cada documento del mercado con `validateTaxId`;
+  - `pos/pos.service.ts:512` solo pasaba el número.
+- **Proveedor conocido por la autoridad**: `accounts-payable/accounts-payable.service.ts:398` y
+  `:508` dicen que el proveedor está identificado si su número pasa «algún» documento.
+
+**Corrección.**
+
+- **Un solo lector tipado por mercado.**
+  - `markets/do/identity.ts`:
+    - `dominicanIdentifierOf(taxId, tipo, Estado)` devuelve `{ number, document: 'RNC' | 'CEDULA' }`
+      solo si el documento es dominicano, está en el catálogo y su número pasa el dígito
+      verificador de ese documento (no de «alguno»);
+    - `dominicanDocumentForKind(kind)` lee del catálogo (`appliesTo`) qué documento identifica a una
+      empresa y cuál a una persona;
+    - `isPersonalDominicanIdentifier` reemplaza a `isPersonalDominicanTaxId`.
+  - La regla genérica es `statedDocumentServes(país, documento, clase?)` en
+    `markets/queries/identity.ts`: el documento es uno de los que el país usa para registrar
+    contribuyentes (de esa clase, si se indica), y su número pasa la regla de ese documento.
+  - `StatedDocument` (`markets/contracts/identity.ts`) es la forma común: número, tipo y Estado
+    emisor.
+- **Quién declara** (`ReturnFiler.taxpayerKind`):
+  - se toma de `organizations.taxpayer_kind`, que `CK_organizations_taxpayer_kind` exige junto al
+    número;
+  - `filerIdentifierOf(filer)` (`formats.ts`) da el documento de esa clase, comprobado.
+- **Cada declaración**:
+  - el 606 escribe el tipo 1 o 2 según el documento (`DOMINICAN_IDENTIFICATION_TYPES`, ahora en
+    `formats.ts` y compartido con el 607). Un proveedor sin RNC ni cédula dominicana deja la línea
+    sin identificar y el archivo se rechaza nombrando la factura;
+  - las líneas que nombran a la propia empresa (B13, B17 y sus e-CF) se rechazan con
+    `compliance.report_606_filer_tax_id_invalid` si el número de la empresa no es su documento;
+  - el IT-1 clasifica como servicio de persona física si el documento congelado es cédula o RNC de
+    extranjero;
+  - RS1 o RS2 sale de la clase declarada; el IR-1 exige persona física con cédula válida y el IR-2
+    empresa con RNC válido;
+  - el 623 lee al Estado que retuvo de la factura pagada (`invoices.customer_tax_id`, su tipo, su
+    Estado y `customerName`) y exige que sea un RNC. La clasificación del pagador (`taxpayer_type`)
+    sigue viniendo del cliente, porque es un dato de la ficha y no del documento.
+- **Las demás comprobaciones**:
+  - el crédito fiscal y las comprobaciones que piden comprador contribuyente (factura, TPV y
+    corrección de rechazos) usan el documento congelado;
+  - el TPV pasa `{ taxId, type, country }` de la venta (`tillBuyerStated`), y la factura
+    `buyerDocumentOf(invoice)`;
+  - `acceptsCounterpartyDocument(documento)` reemplaza a `acceptsCounterpartyTaxId(número)`;
+  - `SelfIssuedBillSupplier` lleva `documentType` y `documentCountry`, y el alta y la corrección de
+    la factura pasan la foto (`billSupplier`, `supplierParty`);
+  - `billSupplier(bill, clasificación)` ya no lee `bill.vendor?.taxpayerType ?? null`: quien llama
+    pasa la clasificación del proveedor que cargó, así que ninguna comprobación se salta la regla
+    de «proveedor registrado» porque faltó cargar la relación.
+- **Proveedor conocido por la autoridad**: `assertSupplierDocumentPresent` y `assertFiscalIdentity`
+  usan `statedDocumentServes` sobre el documento de la factura.
+
+**Lo que no cubre.**
+
+- **Lo que no trae tipo.**
+  - El formato del e-CF (`ecf-validator.service.ts:458`) acepta RNC o cédula en `RNCComprador` por
+    definición del campo, así que valida la forma del XML.
+  - La lectura de un documento recibido por IA (`checkSupplierTaxId`) y la inspección de un
+    certificado trabajan con números sin tipo declarado; allí la forma es el único dato.
+  - Los tres son entradas externas, no registros propios.
+- **Validación al escribir.** `validateTaxId` sigue validando lo que alguien escribe (empresa,
+  filial, alta) con la clase que declara al mismo tiempo. No es un lector.
+
+**Pruebas.**
+
+- `simplified-regime-return.spec.ts`: el mismo número da RS1 o RS2 según la clase declarada. Se
+  rechaza una cédula declarada por una empresa y un RNC declarado por una persona.
+- `income-tax-ir1.spec.ts` e `income-tax-ir2.spec.ts`: la persona física y la empresa se reconocen
+  por la clase declarada, no por el largo.
+- `state-withholdings-623.spec.ts`: se rechazan un NIT colombiano con los mismos nueve dígitos, una
+  cédula y un pagador sin documento (columna 1).
+- `returns.spec.ts` (606):
+  - una cédula se escribe como tipo 2;
+  - un número extranjero de nueve dígitos y una cédula congelada como RNC dejan la línea sin
+    identificar;
+  - una empresa cuyo número es una cédula no puede nombrarse en su B13.
+- `self-issued-bill.rules.spec.ts`: el E41 no acepta un número congelado como documento de otro
+  Estado, ni uno sin documento, ni una cédula que no es válida.
+- `market-numbering.spec.ts`: hay crédito fiscal solo si la factura congeló un RNC o una cédula
+  válidos; en el TPV, un RNC declarado como pasaporte o una cédula declarada como RNC se rechazan
+  sin gastar número.
+- `fiscal-rejection.service.spec.ts`: la corrección de un rechazo lee el documento, no el número.

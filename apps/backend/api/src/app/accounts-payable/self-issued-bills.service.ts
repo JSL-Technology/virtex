@@ -129,7 +129,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
         throw new BadRequestError('accounts_payable.self_issued_document_none_to_reissue');
       }
       Object.assign(bill, await this.restated(manager, organizationId, bill));
-      this.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill));
+      this.assertDocumentable(await companyCountryOf(manager, organizationId), bill, billSupplier(bill, bill.vendor));
       await this.documents.requireIssuer().reissue(
         manager,
         { organizationId, purchaseId: bill.id, actorUserId, reason: reason.trim(), current: numberOf(bill) },
@@ -187,7 +187,7 @@ export class SelfIssuedBillsService implements SelfIssuedPurchaseSource, IssuedF
     const documentType = issuedAs ?? bill?.selfIssuedDocumentType;
     if (!bill || !documentType) return null;
     // Named as the bill froze them (L-8c); how to reach them is the supplier record's.
-    const supplier = billSupplier(bill);
+    const supplier = billSupplier(bill, bill.vendor);
     const contact = bill.vendor;
     // Documented on paper: nothing asked the bill, when it was entered, for what its e-CF declares.
     const lines = issuedAs ? withStatedTax(bill.lines, Number(bill.taxAmount ?? 0), bill.currencyCode) : withLineTax(bill.lines);

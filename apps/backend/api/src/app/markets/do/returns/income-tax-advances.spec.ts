@@ -117,6 +117,7 @@ describe('DGII — ISR de sociedades: tasa y anticipos (Ley 30-26)', () => {
         taxId: '131246753',
         legalName: 'Empresa SRL',
         country: 'DO',
+        taxpayerKind: 'company',
         fiscalProfile: {},
       },
       period: {

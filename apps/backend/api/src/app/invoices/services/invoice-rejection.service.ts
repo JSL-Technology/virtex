@@ -15,6 +15,7 @@ import { runAsTenantJob } from '../../shared/tenancy/tenant-job';
 import { roundAmount, roundToCurrency } from '../../common/money';
 import { AnnulRejectedDto, ReissueRejectedDto } from '../dto/fiscal-rejection.dto';
 import { CustomersService } from '../../customers/customers.service';
+import { buyerDocumentOf } from '../buyer-snapshot';
 import { AuthorityMessageView, authorityMessagesOf, fiscalAuthorityOf, normalizeBuyerFiscalFields, validateBuyerFiscalFields } from '../../markets';
 import { TenantUnitOfWork } from '../../shared/tenancy/tenant-unit-of-work';
 
@@ -118,7 +119,7 @@ export class InvoiceRejectionService {
           throw new BadRequestError('invoices.rejection.replacement_type_fixed', { type: submission.documentType ?? '—' });
         }
         await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
-        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
+        this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyerDocumentOf(invoice));
         const kept = await manager.save(invoice);
         await this.rejections.reissueReplacement(manager, organizationId, locked, { today, actorUserId, reason: dto.reason });
         await this.fiscalSubmissions.assertIssuable(kept, manager);
@@ -136,7 +137,7 @@ export class InvoiceRejectionService {
       const buyerFactsChange = await this.applyBuyerCorrections(invoice, dto, organizationId, submission.countryCode);
 
       if (reusable && !typeChanges && !buyerFactsChange) {
-        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, invoice.customerTaxId ?? null, invoice.customerTaxIdCountry ?? null);
+        this.rejections.assertBuyerQualifies(submission.countryCode, invoice.fiscalDocumentType ?? null, buyerDocumentOf(invoice));
       } else {
         const previous = this.releasableNumber(invoice, locked, today);
         // A corrected answer the type follows from (AFIP's receiver condition: A or B) is decided

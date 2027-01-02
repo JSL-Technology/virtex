@@ -1,5 +1,6 @@
 import { BadRequestError } from '../i18n/localized.exception';
 import type { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
+import type { StatedDocument } from '../markets';
 import type { PosSale } from './entities/pos-sale.entity';
 
 /** The buyer a till document names by their tax identifier: the number and the document it is. */
@@ -7,6 +8,15 @@ export type TillBuyerDocument = Pick<
   PosSale,
   'customerTaxId' | 'customerTaxIdType' | 'customerTaxIdCountry'
 >;
+
+/** The buyer's identifier as the till document states it: the number with the document it is. */
+export function tillBuyerStated(buyer: TillBuyerDocument): StatedDocument {
+  return {
+    taxId: buyer.customerTaxId,
+    type: buyer.customerTaxIdType,
+    country: buyer.customerTaxIdCountry,
+  };
+}
 
 /** A till document that names no buyer by a number: the anonymous consumer, or a name keyed in. */
 export const NO_TILL_BUYER: TillBuyerDocument = {

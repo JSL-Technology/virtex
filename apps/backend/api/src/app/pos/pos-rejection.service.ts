@@ -8,7 +8,7 @@ import { FiscalSubmissionService } from '../einvoicing/services/fiscal-submissio
 import { organizationToday } from '../organizations/contracts/fiscal-today.contract';
 import { organizationFiscalIdentity } from '../organizations/contracts/fiscal-identity.contract';
 import { PartyDocumentResolver } from '../localization/contracts/identity-document-catalogue.contract';
-import { NO_TILL_BUYER, TillBuyerDocument, tillBuyerDocument } from './till-buyer';
+import { NO_TILL_BUYER, TillBuyerDocument, tillBuyerDocument, tillBuyerStated } from './till-buyer';
 import { NotFoundError } from '../i18n/localized.exception';
 import { runAsTenantJob } from '../shared/tenancy/tenant-job';
 import { ReissueRejectedPosDto } from './dto/pos-rejection.dto';
@@ -129,12 +129,12 @@ export class PosRejectionService {
     const { submission, cause } = await this.rejections.lockUnreceived(manager, organizationId, ref);
     const today = await organizationToday(manager, organizationId);
     if (submission.replacesFiscalNumber) {
-      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, buyer.customerTaxId, buyer.customerTaxIdCountry);
+      this.rejections.assertBuyerQualifies(submission.countryCode, submission.documentType ?? null, tillBuyerStated(buyer));
       return this.rejections.reissueReplacement(manager, organizationId, { submission, cause }, { today, actorUserId, reason });
     }
     const rejection = await this.rejections.archive(manager, submission, cause);
     const expiry = await this.expiryOf(manager, organizationId, submission.countryCode, document);
-    this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, buyer.customerTaxId, buyer.customerTaxIdCountry);
+    this.rejections.assertBuyerQualifies(submission.countryCode, document.fiscalDocumentType, tillBuyerStated(buyer));
     if (!this.rejections.mayReuseNumber(submission, cause, expiry, today)) {
       const next = await this.rejections.redraw(
         manager,

@@ -1,6 +1,6 @@
 import { allocate, roundAmount, sumAmounts, toCents } from '../common/money';
 import { BadRequestError } from '../i18n/localized.exception';
-import { fiscalAuthorityOf, selfIssuedDocumentFor, TaxpayerType, validateTaxId, type MarketSelfIssuedPurchaseDocument } from '../markets';
+import { fiscalAuthorityOf, selfIssuedDocumentFor, statedDocumentServes, TaxpayerType, type MarketSelfIssuedPurchaseDocument, type StatedDocument } from '../markets';
 
 /** The classifications of a supplier its authority knows as a taxpayer, and so who issues its own document. */
 const REGISTERED_SUPPLIERS: ReadonlySet<string> = new Set([
@@ -34,6 +34,9 @@ export interface SelfIssuedBillFacts {
 export interface SelfIssuedBillSupplier {
   name: string;
   taxId?: string | null;
+  /** The document the number is and who issued it, as the bill froze them (L-8c). */
+  documentType?: string | null;
+  documentCountry?: string | null;
   country?: string | null;
   taxpayerType?: string | null;
 }
@@ -131,7 +134,13 @@ function assertCounterparty(
   const params = { type: document.code, supplier: supplier.name, authority };
   const home = (countryCode ?? '').toUpperCase();
   const established = (supplier.country ?? '').trim().toUpperCase();
-  const accepts = document.acceptsCounterpartyTaxId ?? ((taxId: string) => validateTaxId(home, taxId, 'individual'));
+  const accepts =
+    document.acceptsCounterpartyDocument ?? ((stated: StatedDocument) => statedDocumentServes(home, stated, 'individual'));
+  const stated: StatedDocument = {
+    taxId: supplier.taxId ?? null,
+    type: supplier.documentType ?? null,
+    country: supplier.documentCountry ?? null,
+  };
   switch (document.counterparty) {
     case 'NONE':
       return;
@@ -143,7 +152,7 @@ function assertCounterparty(
       if (REGISTERED_SUPPLIERS.has(supplier.taxpayerType ?? '')) {
         throw new BadRequestError('accounts_payable.self_issued_document_supplier_registered', params);
       }
-      if (!supplier.taxId || !accepts(supplier.taxId)) {
+      if (!supplier.taxId || !accepts(stated)) {
         throw new BadRequestError('accounts_payable.self_issued_document_supplier_personal_id', params);
       }
       return;

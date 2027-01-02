@@ -7,8 +7,7 @@ import type {
   ReturnAccountRecord,
   ReturnDataset,
 } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
-import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { filerIdentifierOf, LINE_BREAK, money, round2 } from './formats';
 import { corporateIncomeTaxRate } from './income-tax-advances';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
@@ -82,8 +81,10 @@ export const incomeTaxIr2: MarketReturnFiling = {
     dataset: ReturnDataset,
     options: Readonly<Record<string, string>>,
   ): Promise<MarketReturnResult> {
-    const rnc = digitsOnly(dataset.filer.taxId);
-    if (!isValidDominicanTaxId(rnc)) {
+    // The IR-2 is a company's, filed under its RNC; a persona física files the IR-1. Which one the
+    // company is, it declared with its number (`organizations.taxpayer_kind`, L-8c).
+    const filer = filerIdentifierOf(dataset.filer);
+    if (filer?.document !== 'RNC') {
       return {
         refusal: {
           messageKey: 'returns.do.ir2_filer_invalid',
@@ -190,7 +191,7 @@ export const incomeTaxIr2: MarketReturnFiling = {
 
     const fiscalYearEnd = `${String(dataset.period.month).padStart(2, '0')}/${fiscalYear}`;
     const lines = [
-      `BORRADOR IR-2 ${fiscalYear} — RNC ${rnc} — ejercicio ${dataset.period.from} al ${dataset.period.to} (cierre ${fiscalYearEnd})`,
+      `BORRADOR IR-2 ${fiscalYear} — RNC ${filer.number} — ejercicio ${dataset.period.from} al ${dataset.period.to} (cierre ${fiscalYearEnd})`,
       'No es un archivo de la DGII: lleva estas cifras a la plantilla IR-2 Versión 2026 y presenta la declaración en la Oficina Virtual a más tardar 120 días después del cierre.',
       '',
       'II. DETERMINACIÓN DE LA RENTA NETA IMPONIBLE O PÉRDIDA FISCAL',

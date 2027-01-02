@@ -20,6 +20,18 @@ export enum TaxpayerKind {
 /** {@link TaxpayerKind} as its string values, for data that travels through JSON. */
 export type TaxpayerKindValue = `${TaxpayerKind}`;
 
+/**
+ * A number with the document it is and the state that issued it, as a record states them
+ * (`CK_*_tax_id_document`, L-8): which document a number is comes from here, never from its shape.
+ */
+export interface StatedDocument {
+  readonly taxId: string | null;
+  /** The catalogue's code (`identity_document_types.code`): `RNC`, `CEDULA`, `CUIT`. */
+  readonly type: string | null;
+  /** ISO 3166-1 alpha-2 of the issuing state, `XX` for a passport. */
+  readonly country: string | null;
+}
+
 /** Who a document identifies. Ternary, not boolean: a Chilean RUT identifies both. */
 export type DocumentAppliesTo = 'individual' | 'company' | 'both';
 

@@ -1,6 +1,7 @@
 import { ReceivedDocumentAnswerRegistry } from '../contracts/fiscal-records/received-document-answer.contract';
 import { exampleDocumentNumber } from '../markets';
 import { AccountsPayableService } from './accounts-payable.service';
+import type { BillSupplier } from './supplier-snapshot';
 
 /**
  * The number on a supplier's document, checked by the rule of the company's own market.
@@ -36,12 +37,23 @@ describe('the supplier’s document, by its market’s rule', () => {
       }
     ).assertFiscalIdentity(manager, 'org-1', raw, supplier);
 
+  /** The supplier as the bill names them: the number with the document it is, as the bill froze it (L-8c). */
+  const party = (supplier: Partial<BillSupplier> & Pick<BillSupplier, 'name'>): BillSupplier => ({
+    id: 'sup-0',
+    taxId: null,
+    documentType: null,
+    documentCountry: null,
+    country: null,
+    taxpayerType: null,
+    ...supplier,
+  });
+  const rnc = (taxId: string) => ({ taxId, documentType: 'RNC', documentCountry: 'DO' });
   const check = (
     country: string,
     raw: string | null,
-    supplier: { id?: string; name: string; taxId?: string | null },
+    supplier: Partial<BillSupplier> & Pick<BillSupplier, 'name'>,
     existing: Array<{ id: string }> = [],
-  ): Promise<string | null> => assertIdentity(managerFor(country, existing), raw, supplier);
+  ): Promise<string | null> => assertIdentity(managerFor(country, existing), raw, party(supplier));
 
   it('refuses a document the authority issues in the supplier’s name when the supplier is unidentified', async () => {
     await expect(check('DO', 'B0100000001', { name: 'Sin RNC SRL', taxId: null })).rejects.toMatchObject({
@@ -50,12 +62,19 @@ describe('the supplier’s document, by its market’s rule', () => {
     });
   });
 
+  it('knows the supplier is identified by the document the bill states, not by the number (L-8c)', async () => {
+    const unidentified = { messageKey: 'accounts_payable.supplier_document_requires_supplier_tax_id' };
+    // A valid RNC's digits, stated as another state's document or as none.
+    await expect(check('DO', 'B0100000001', { name: 'X', taxId: '130862346', documentType: 'NIT', documentCountry: 'CO' })).rejects.toMatchObject(unidentified);
+    await expect(check('DO', 'B0100000001', { name: 'X', taxId: '130862346' })).rejects.toMatchObject(unidentified);
+  });
+
   it('accepts a valid identifier and returns the number in the market’s canonical form', async () => {
-    await expect(check('DO', 'b01-0000-0001', { name: 'X', taxId: '130-86234-6' })).resolves.toBe('B0100000001');
+    await expect(check('DO', 'b01-0000-0001', { name: 'X', ...rnc('130-86234-6') })).resolves.toBe('B0100000001');
   });
 
   it('says what the authority refused and why, in that authority’s name', async () => {
-    await expect(check('DO', 'B01-123', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
+    await expect(check('DO', 'B01-123', { name: 'X', ...rnc('130862346') })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
       params: {
         document: 'B01-123',
@@ -63,7 +82,7 @@ describe('the supplier’s document, by its market’s rule', () => {
         reason: { messageKey: 'accounts_payable.supplier_document_reason.format', params: { example: exampleDocumentNumber('DO') } },
       },
     });
-    await expect(check('DO', 'B9900000001', { name: 'X', taxId: '130862346' })).rejects.toMatchObject({
+    await expect(check('DO', 'B9900000001', { name: 'X', ...rnc('130862346') })).rejects.toMatchObject({
       messageKey: 'accounts_payable.supplier_document_refused',
       params: { reason: { messageKey: 'accounts_payable.supplier_document_reason.unknown_type' } },
     });
@@ -101,7 +120,7 @@ describe('the supplier’s document, by its market’s rule', () => {
   it('refuses the same document from the same supplier on a second live bill, in any market', async () => {
     const duplicate = { messageKey: 'accounts_payable.supplier_document_already_recorded' };
     await expect(
-      check('DO', 'B0100000001', { id: 'sup-1', name: 'X', taxId: '130862346' }, [{ id: 'bill-1' }]),
+      check('DO', 'B0100000001', { id: 'sup-1', name: 'X', ...rnc('130862346') }, [{ id: 'bill-1' }]),
     ).rejects.toMatchObject(duplicate);
     // The rule ran in one market only: elsewhere the same invoice could be entered and paid twice.
     await expect(
@@ -117,7 +136,7 @@ describe('the supplier’s document, by its market’s rule', () => {
     // is upper-cased with the punctuation dropped, and comparing anything else misses the duplicate.
     const manager = managerFor('US', []);
 
-    await assertIdentity(manager, 'inv-7781/a', { id: 'sup-4', name: 'Supplier LLC', taxId: '12-3456789' });
+    await assertIdentity(manager, 'inv-7781/a', party({ id: 'sup-4', name: 'Supplier LLC', taxId: '12-3456789', documentType: 'EIN', documentCountry: 'US' }));
 
     const duplicateQuery = manager.query.mock.calls.find((call) => String(call[0]).includes('vendor_bills'));
     expect(duplicateQuery?.[1]).toContain('INV7781A');

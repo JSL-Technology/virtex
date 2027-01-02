@@ -1,7 +1,7 @@
-import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
-import { isPersonalDominicanTaxId, isValidDominicanTaxId } from '../identity';
+import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnFiler, ReturnPeriod, ReturnPurchaseRecord } from '../../contracts';
+import { dominicanIdentifierOf, isPersonalDominicanIdentifier, type DominicanIdentifier } from '../identity';
 import { checkReceivedNcf } from '../purchases';
-import { compactDate, digitsOnly, fileName, fileOf, dgiiAmount, identificationType, optionalAmount } from './formats';
+import { compactDate, DOMINICAN_IDENTIFICATION_TYPES, fileName, fileOf, filerIdentifierOf, dgiiAmount, optionalAmount } from './formats';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
 /**
@@ -56,13 +56,25 @@ export const purchases606: MarketReturnFiling = {
       return refuse('compliance.report_606_own_document_rejected', { count: rejected.length, bills: name(rejected, (d) => `${d.fiscalNumber ?? d.reference} (${d.supplierName ?? '—'})`) });
     }
 
-    const filerTaxId = digitsOnly(dataset.filer.taxId);
-    const lines = documents.map((document) => line606(document, filerTaxId, dataset.period));
+    const lines = documents.map((document) => line606(document, dataset.filer, dataset.period));
+
+    // A comprobante the company issues where no Dominican supplier is there to name (B13, B17 and
+    // their e-CF) names the company: without a valid number of its own, those lines cannot be filed.
+    const unnamedFiler = lines.filter((line) => line.ncfType && FILER_NAMED.has(line.ncfType) && !line.identifier);
+    if (unnamedFiler.length > 0) {
+      return refuse('compliance.report_606_filer_tax_id_invalid', {
+        taxId: dataset.filer.taxId || '—',
+        count: unnamedFiler.length,
+        bills: name(unnamedFiler.map((line) => line.document), (d) => d.fiscalNumber ?? d.reference),
+      });
+    }
 
     // Every line of the 606 identifies the supplier by RNC or cédula, and the DGII rejects the
     // whole file over one that does not (QA B-02: a bill without one was reported anyway). The file
-    // is not produced; the documents to correct are named instead.
-    const unidentified = lines.filter((line) => !isValidDominicanTaxId(line.taxId));
+    // is not produced; the documents to correct are named instead. Which document the number is
+    // comes from the bill, as it froze its supplier (L-8c): a foreign number is none, whatever its
+    // length.
+    const unidentified = lines.filter((line) => !line.identifier);
     if (unidentified.length > 0) {
       return refuse('compliance.report_606_supplier_tax_id_missing', { count: unidentified.length, bills: name(unidentified.map((line) => line.document), (d) => `${d.fiscalNumber} (${d.supplierName ?? '—'})`) });
     }
@@ -103,7 +115,8 @@ export const purchases606: MarketReturnFiling = {
 interface Line606 {
   readonly document: ReturnPurchaseRecord;
   readonly ncfType: string | null;
-  readonly taxId: string;
+  /** Who the line names: the supplier, or the filer on the documents it issues itself. */
+  readonly identifier: DominicanIdentifier | null;
   /** The payment date the line carries: none when it was paid after the period. */
   readonly paidOn: string | null;
   readonly taxWithheld: number;
@@ -115,15 +128,18 @@ const FILER_NAMED = new Set(['B13', 'E43', 'B17', 'E47']);
 /** NCF types issued to an informal supplier, who is a person: a cédula, or a foreign person's RNC. */
 const INFORMAL_SUPPLIER = new Set(['B11', 'E41']);
 
-function line606(document: ReturnPurchaseRecord, filerTaxId: string, period: ReturnPeriod): Line606 {
+function line606(document: ReturnPurchaseRecord, filer: ReturnFiler, period: ReturnPeriod): Line606 {
   const checked = document.fiscalNumber ? checkReceivedNcf(document.fiscalNumber) : null;
   const ncfType = checked?.ok ? checked.ncf.type : null;
-  const taxId = ncfType && FILER_NAMED.has(ncfType) ? filerTaxId : digitsOnly(document.supplierTaxId);
+  const identifier =
+    ncfType && FILER_NAMED.has(ncfType)
+      ? filerIdentifierOf(filer)
+      : dominicanIdentifierOf(document.supplierTaxId, document.supplierTaxIdType, document.supplierTaxIdCountry);
   const paidInTime = paidWithin(document, period);
   return {
     document,
     ncfType,
-    taxId,
+    identifier,
     paidOn: paidInTime ? document.paidOn : null,
     taxWithheld: paidInTime ? document.taxWithheld : 0,
     incomeTaxWithheld: paidInTime ? document.incomeTaxWithheld : 0,
@@ -142,7 +158,7 @@ export function paidWithin(document: ReturnPurchaseRecord, period: ReturnPeriod)
 /** The 606 field numbers a line cannot be filed without, as the DGII's tool validates them. */
 function missingFields(line: Line606): number[] {
   const fields: number[] = [];
-  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && !isPersonalDominicanTaxId(line.taxId)) fields.push(1);
+  if (line.ncfType && INFORMAL_SUPPLIER.has(line.ncfType) && !isPersonalDominicanIdentifier(line.identifier)) fields.push(1);
   // A withholding always travels with its payment date: `line606` holds a withholding back to the
   // month the bill is paid in, so field 7 is never missing on a line that carries one.
   if (line.document.servicesAmount + line.document.goodsAmount <= 0) fields.push(10);
@@ -168,10 +184,12 @@ function periodMonth(period: ReturnPeriod): string {
 }
 
 function record606(line: Line606): string {
-  const { document, taxId } = line;
+  const { document } = line;
+  // Refused above when there is none.
+  const identifier = line.identifier as DominicanIdentifier;
   return [
-    taxId,
-    identificationType(taxId),
+    identifier.number,
+    DOMINICAN_IDENTIFICATION_TYPES[identifier.document],
     // The 606's own columns, from what the market asked the purchase to state, by the keys
     // `markets/do/purchases.ts` declares. Checked above: nothing is filed unclassified.
     document.fiscalAttributes['purchaseCategory'],

@@ -5,6 +5,7 @@ import {
   FiscalFieldSpec,
   IdentityDocumentTypeSpec,
   TaxpayerKind,
+  StatedDocument,
   TaxpayerKindValue,
 } from '../contracts';
 import { FOREIGN_TAX_ID, SUPRANATIONAL_COUNTRY, SUPRANATIONAL_DOCUMENTS } from '../kit/identity';
@@ -153,6 +154,22 @@ export function validateTaxId(countryCode: string, taxId: string, kind?: Taxpaye
   const forKind = kind ? docs.filter((doc) => documentServesKind(doc.appliesTo, kind)) : docs;
   const pool = forKind.length > 0 ? forKind : docs;
   return pool.some((doc) => documentAccepts(doc, raw, kind));
+}
+
+/**
+ * Whether a stated document is one `countryCode` issues to register a taxpayer (of `kind`, when
+ * given), and its number passes that document's own rule. Which document the number is comes from
+ * the record (L-8): the number is never tried against each document until one accepts it, so a
+ * foreign number that happens to pass a home document's check digit is still not one.
+ */
+export function statedDocumentServes(countryCode: string, document: StatedDocument, kind?: TaxpayerKindValue): boolean {
+  const country = normalizeMarketCode(countryCode);
+  if ((document.country ?? '').trim().toUpperCase() !== country) return false;
+  const code = (document.type ?? '').trim().toUpperCase();
+  const spec = registrationDocsFor(country).find((doc) => doc.code === code);
+  const raw = document.taxId?.trim();
+  if (!spec || !raw || (kind && !documentServesKind(spec.appliesTo, kind))) return false;
+  return documentAccepts(spec, raw, kind);
 }
 
 /** One declared document by its natural key, considering the supranational ones (a passport). */

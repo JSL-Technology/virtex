@@ -161,15 +161,24 @@ describe('FiscalRejectionService (audit 2026-12-12, N-02)', () => {
     });
   });
 
+  const stated = (taxId: string | null, type: string | null = null, country: string | null = null) => ({ taxId, type, country });
+
   it('a type that names the buyer still needs a valid one', () => {
-    expect(() => service.assertBuyerQualifies('DO', 'E31', '123')).toThrow();
-    expect(() => service.assertBuyerQualifies('DO', 'E32', null)).not.toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('123', 'RNC', 'DO'))).toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E32', stated(null))).not.toThrow();
   });
 
   it('a foreign document never qualifies the buyer for a crédito fiscal, whatever its digits (QA-04)', () => {
-    expect(() => service.assertBuyerQualifies('DO', 'E31', '130456781', 'DO')).not.toThrow();
-    expect(() => service.assertBuyerQualifies('DO', 'E31', '130456781', 'XX')).toThrow();
-    expect(() => service.assertBuyerQualifies('DO', 'E46', 'X1234567', 'XX')).not.toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('130456781', 'RNC', 'DO'))).not.toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('130456781', 'PASSPORT', 'XX'))).toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E46', stated('X1234567', 'PASSPORT', 'XX'))).not.toThrow();
+  });
+
+  it('reads which document the buyer holds from the document, not from the number (L-8c)', () => {
+    // An RNC's digits with no document beside them, and a cédula's digits frozen as an RNC.
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('130456781'))).toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('00114272362', 'RNC', 'DO'))).toThrow();
+    expect(() => service.assertBuyerQualifies('DO', 'E31', stated('00114272362', 'CEDULA', 'DO'))).not.toThrow();
   });
 });
 

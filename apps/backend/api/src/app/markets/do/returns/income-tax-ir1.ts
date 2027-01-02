@@ -1,7 +1,6 @@
 import { parseReturnAmount } from '../../kit/returns';
 import type { MarketReturnFiling, MarketReturnOption, MarketReturnResult, ReturnDataset } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
-import { digitsOnly, LINE_BREAK, money, round2 } from './formats';
+import { filerIdentifierOf, LINE_BREAK, money, round2 } from './formats';
 import { booksOf, inventoryMethodWarning, misfiledIncomeTaxWarning } from './income-tax-ir2';
 import { simplifiedRegimeDispensation } from './simplified-regime-dispensation';
 
@@ -93,9 +92,10 @@ export const incomeTaxIr1: MarketReturnFiling = {
     (option): MarketReturnOption => ({ name: option.name, labelKey: option.labelKey, kind: 'AMOUNT' }),
   ),
   async build(dataset: ReturnDataset, options: Readonly<Record<string, string>>): Promise<MarketReturnResult> {
-    const id = digitsOnly(dataset.filer.taxId);
-    // The IR-1 is a persona física's: its RNC is its cédula. A company files the IR-2.
-    if (id.length !== 11 || !isValidDominicanTaxId(id)) {
+    // The IR-1 is a persona física's, identified by their cédula; a company files the IR-2. Which
+    // one the company is, it declared with its number (`organizations.taxpayer_kind`, L-8c).
+    const filer = filerIdentifierOf(dataset.filer);
+    if (dataset.filer.taxpayerKind !== 'individual' || filer?.document !== 'CEDULA') {
       return { refusal: { messageKey: 'returns.do.ir1_filer_not_individual', params: { taxId: dataset.filer.taxId || '—' } } };
     }
     const fiscalYear = dataset.period.year;
@@ -185,7 +185,7 @@ export const incomeTaxIr1: MarketReturnFiling = {
     if (inventoryMethod) warnings.push(inventoryMethod);
 
     const lines = [
-      `BORRADOR IR-1 ${fiscalYear} — Cédula ${id} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
+      `BORRADOR IR-1 ${fiscalYear} — Cédula ${filer.number} — ejercicio ${dataset.period.from} al ${dataset.period.to}`,
       'No es un archivo de la DGII: lleva estas cifras a la plantilla IR-1 Versión 2018 y presenta la declaración en la Oficina Virtual.',
       '',
       'II. RENTA NETA IMPONIBLE',

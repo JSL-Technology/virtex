@@ -117,6 +117,9 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       : input;
 
   /** An invoice good enough to be numbered. Nothing here is posted; numbering is upstream of that. */
+  /** A document that names no buyer by a number: no number, and no document beside it. */
+  const NO_BUYER_DOCUMENT = { customerTaxId: null, customerTaxIdType: null, customerTaxIdCountry: null } as const;
+
   const invoiceFor = (overrides: Partial<Invoice> = {}): Invoice =>
     ({
       id: '00000000-0000-0000-0000-000000000000',
@@ -126,6 +129,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       // company, with the giro it answered and the street and comuna the SII requires on a factura
       // (L-8b3c). Another market's test states its own buyer.
       customerTaxId: '76086428-5',
+      customerTaxIdType: 'RUT',
+      customerTaxIdCountry: 'CL',
       customerTaxpayerKind: 'company',
       customerFiscalProfile: { giro: 'Comercio al por mayor' },
       customerAddress: 'Av. Brasil 1234',
@@ -252,7 +257,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     it('writes the number as SUNAT reads it, and records the series it was drawn from', () =>
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'PE', documentType: '01', series: 'F001', startsAt: 123, endsAt: 999 });
-        const assignment = await issue('PE', { currencyCode: 'PEN', customerTaxId: '20123456786' });
+        const assignment = await issue('PE', { currencyCode: 'PEN', customerTaxId: '20123456786', customerTaxIdType: 'RUC', customerTaxIdCountry: 'PE' });
         expect(assignment).toMatchObject({ fiscalNumber: 'F001-00000123', documentType: '01', sequence: 123, series: 'F001' });
       }));
 
@@ -260,10 +265,10 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'PE', documentType: '03', series: 'B001', startsAt: 1, endsAt: 999 });
 
-        const inferred = await issue('PE', { currencyCode: 'PEN', customerTaxId: null });
+        const inferred = await issue('PE', { currencyCode: 'PEN', ...NO_BUYER_DOCUMENT });
         expect(inferred).toMatchObject({ documentType: '03', fiscalNumber: 'B001-00000001' });
         // SUNAT permits a boleta to a buyer with a RUC, so an explicit request is honoured.
-        const requested = await issue('PE', { currencyCode: 'PEN', customerTaxId: '20123456786' }, '03');
+        const requested = await issue('PE', { currencyCode: 'PEN', customerTaxId: '20123456786', customerTaxIdType: 'RUC', customerTaxIdCountry: 'PE' }, '03');
         expect(requested.documentType).toBe('03');
       }));
 
@@ -281,7 +286,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
         const note = await db.uow.transaction((manager) =>
           market('PE').assignCreditNoteNumber({
-            ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, currencyCode: 'PEN', customerTaxId: null }),
+            ...contextFor(manager, { type: InvoiceType.CREDIT_NOTE, currencyCode: 'PEN', ...NO_BUYER_DOCUMENT }),
             originalInvoice: { fiscalDocumentType: '03', fiscalNumber: 'B001-00000004' } as Invoice,
           }),
         );
@@ -360,6 +365,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         const assignment = await issue('BR', {
           currencyCode: 'BRL',
           customerTaxId: '11222333000181',
+          customerTaxIdType: 'CNPJ',
+          customerTaxIdCountry: 'BR',
           customerFiscalProfile: { indicadorIE: '1', inscricaoEstadual: '86.321.140' },
         });
         expect(assignment).toMatchObject({ fiscalNumber: '7', documentType: '55', sequence: 7, series: '1' });
@@ -369,7 +376,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'BR', documentType: '55', series: '1', startsAt: 7, endsAt: 999_999 });
         const sale = (customerFiscalProfile: Record<string, string>) =>
-          issue('BR', { currencyCode: 'BRL', customerTaxId: '11222333000181', customerFiscalProfile });
+          issue('BR', { currencyCode: 'BRL', customerTaxId: '11222333000181', customerTaxIdType: 'CNPJ', customerTaxIdCountry: 'BR', customerFiscalProfile });
 
         await expect(sale({})).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing' });
         await expect(sale({ indicadorIE: '1' })).rejects.toMatchObject({
@@ -449,7 +456,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         await register({ countryCode: 'DO', documentType: 'E32', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
         await register({ countryCode: 'DO', documentType: 'B02', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
 
-        const consumo = await issue('DO', { currencyCode: 'DOP', customerTaxId: null });
+        const consumo = await issue('DO', { currencyCode: 'DOP', ...NO_BUYER_DOCUMENT });
         expect(consumo).toMatchObject({ fiscalNumber: 'E320000000001', documentType: 'E32', expiresAt: '2027-12-31', sequence: 1, series: '' });
 
         const tillReceipt = market('DO').assignTillReceiptNumber;
@@ -495,7 +502,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     it('closes a declared stretch from the next unissued number, never one already issued, and skips none', () =>
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'DO', documentType: 'E31', startsAt: 1, endsAt: 100, validUntil: '2027-12-31' });
-        await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' }); // E310000000001 is issued.
+        await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO' }); // E310000000001 is issued.
 
         await db.uow.transaction(async (manager) => {
           const range = await lockedRange(manager, 'DO', 'E31');
@@ -507,7 +514,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         });
 
         // The numbers declared void are never drawn, and the first one after them is not skipped.
-        expect((await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781' })).fiscalNumber).toBe('E310000000011');
+        expect((await issue('DO', { currencyCode: 'DOP', customerTaxId: '130456781', customerTaxIdType: 'RNC', customerTaxIdCountry: 'DO' })).fiscalNumber).toBe('E310000000011');
 
         await db.uow.transaction(async (manager) => {
           const range = await lockedRange(manager, 'DO', 'E31');

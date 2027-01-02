@@ -1,6 +1,6 @@
 import type { MarketReturnFiling, MarketReturnResult, ReturnDataset, ReturnWithholdingSuffered } from '../../contracts';
-import { isValidDominicanTaxId } from '../identity';
-import { compactDate, digitsOnly, money, round2 } from './formats';
+import { dominicanIdentifierOf, type DominicanIdentifier } from '../identity';
+import { compactDate, digitsOnly, filerIdentifierOf, money, round2 } from './formats';
 
 /**
  * Formato de envío 623 — Retenciones del Estado.
@@ -60,8 +60,8 @@ export const stateWithholdings623: MarketReturnFiling = {
   extension: 'txt',
   tracked: false,
   async build(dataset: ReturnDataset): Promise<MarketReturnResult> {
-    const filer = digitsOnly(dataset.filer.taxId);
-    if (!isValidDominicanTaxId(filer)) {
+    const filer = filerIdentifierOf(dataset.filer);
+    if (!filer) {
       return { refusal: { messageKey: 'compliance.do.report_623_filer_invalid', params: { taxId: dataset.filer.taxId || '—' } } };
     }
 
@@ -72,8 +72,11 @@ export const stateWithholdings623: MarketReturnFiling = {
       return { refusal: { messageKey: 'compliance.report_623_nothing_withheld' } };
     }
 
-    const incomplete = withholdings
-      .map((row) => ({ row, missing: missingOf(row, filer) }))
+    // The State entity that withheld, by its RNC: the document the paid invoice froze for it, never a
+    // nine-digit number taken for one (L-8c).
+    const read = withholdings.map((row) => ({ row, payer: dominicanIdentifierOf(row.payerTaxId, row.payerTaxIdType, row.payerTaxIdCountry) }));
+    const incomplete = read
+      .map(({ row, payer }) => ({ row, missing: missingOf(row, payer, filer) }))
       .filter(({ missing }) => missing.length > 0);
     if (incomplete.length > 0) {
       return {
@@ -93,13 +96,13 @@ export const stateWithholdings623: MarketReturnFiling = {
     const total = round2(withholdings.reduce((sum, row) => sum + round2(row.incomeTaxWithheld), 0));
     const header = [
       '623',
-      filer.padEnd(11, ' '),
+      filer.number.padEnd(11, ' '),
       String(dataset.period.year),
       CLOSING[dataset.period.month],
       String(withholdings.length).padStart(12, '0'),
       money(total).padStart(16, '0'),
     ].join('');
-    const lines = [header, ...withholdings.map(record623)];
+    const lines = [header, ...read.map(({ row, payer }) => record623(row, payer as DominicanIdentifier))];
     return { file: lines.map((line) => `${line}${CRLF}`).join(''), records: withholdings.length };
   },
   // The DGII's tool names it `"DGII_623_" & <RNC>` (`ExportToTextFile`, cell C4 is the RNC): the
@@ -122,19 +125,19 @@ const REFERENCE_TYPE: Readonly<Partial<Record<ReturnWithholdingSuffered['method'
 };
 
 /** The tool's own column numbers of what it would reject on this withholding. */
-function missingOf(row: ReturnWithholdingSuffered, filer: string): string[] {
+function missingOf(row: ReturnWithholdingSuffered, payer: DominicanIdentifier | null, filer: DominicanIdentifier): string[] {
   const missing: string[] = [];
-  const payer = digitsOnly(row.payerTaxId);
-  if (payer.length !== 9 || !isValidDominicanTaxId(payer) || payer === filer) missing.push('1');
+  if (payer?.document !== 'RNC' || payer.number === filer.number) missing.push('1');
   if (!referenceOf(row)) missing.push('5');
   if (!REFERENCE_TYPE[row.method]) missing.push('6');
   if (!bankOf(row)) missing.push('7');
   return missing;
 }
 
-function record623(row: ReturnWithholdingSuffered): string {
+/** A withholding `missingOf` found complete: its payer is a Dominican RNC. */
+function record623(row: ReturnWithholdingSuffered, payer: DominicanIdentifier): string {
   return [
-    digitsOnly(row.payerTaxId).padEnd(9, ' '),
+    payer.number.padEnd(9, ' '),
     compactDate(row.withheldOn).slice(0, 6),
     compactDate(row.withheldOn),
     money(row.incomeTaxWithheld).padStart(19, '0'),
