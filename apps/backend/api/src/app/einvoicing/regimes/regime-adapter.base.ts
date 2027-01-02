@@ -32,6 +32,18 @@ export abstract class RegimeAdapterBase {
     regimeName: string,
     missing: string,
   ): Promise<LoadedCertificate & { serialNumber?: string }> {
+    return this.vault.load(await this.activeCertificate(context, regimeName, missing));
+  }
+
+  /**
+   * The tenant's active certificate for this regime as it was registered, sealed: who it was issued
+   * to (`holderTaxId`, checked at upload) without decrypting it. The SII authenticates that holder.
+   */
+  protected async activeCertificate(
+    context: Pick<FiscalRegimeContext, 'organizationId' | 'manager'>,
+    regimeName: string,
+    missing: string,
+  ): Promise<SigningCertificate> {
     const stored = await context.manager.findOne(SigningCertificate, {
       where: {
         organizationId: context.organizationId,
@@ -41,7 +53,7 @@ export abstract class RegimeAdapterBase {
       order: { createdAt: 'DESC' },
     });
     if (!stored) throw new RegimeNotConfigured(regimeName, missing);
-    return this.vault.load(stored);
+    return stored;
   }
 
   protected async organizationOf(context: FiscalRegimeContext): Promise<Organization> {

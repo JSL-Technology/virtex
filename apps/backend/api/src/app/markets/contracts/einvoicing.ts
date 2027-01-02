@@ -12,7 +12,7 @@ export interface MarketEInvoicing {
    * How the taxpayer authenticates to the regime.
    *
    * `CERTIFICATE`: the authority publishes its own endpoints and authenticates with the taxpayer's
-   * signing certificate, so there is no channel to configure (the DGII). `ENDPOINT`: the company
+   * signing certificate, so there is no channel to configure (the DGII, the SII). `ENDPOINT`: the company
    * contracts an endpoint and a credential — its authority's, or an authorised agent's — and
    * configures them (`fiscal_regime_settings`). Null where the market has no regime.
    */

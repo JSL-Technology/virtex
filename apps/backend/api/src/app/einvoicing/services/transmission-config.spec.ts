@@ -90,6 +90,18 @@ describe('TransmissionConfigService', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['DO', 'einvoicing.transmission.certificate_channel'],
+    ['CL', 'einvoicing.transmission.certificate_channel'],
+    ['US', 'einvoicing.transmission.no_regime'],
+  ])('keeps no channel where the market has none to contract (%s)', async (country, messageKey) => {
+    const { service, repository } = build(null);
+    await expect(
+      service.save('org-1', country, { transmissionEndpoint: 'https://8.8.8.8/recepcion', credentialScheme: 'BEARER', credential: 'token' }),
+    ).rejects.toMatchObject({ messageKey, params: { country } });
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
   describe('the process credential belongs to one company and one taxpayer (AUDIT-012)', () => {
     const env = { EINVOICE_MX_ENDPOINT: 'https://8.8.8.8/stamp', EINVOICE_MX_TOKEN: 'shared', EINVOICE_MX_TAXPAYER_ID: '130456781' };
 

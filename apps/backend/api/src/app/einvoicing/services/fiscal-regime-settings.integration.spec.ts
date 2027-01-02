@@ -1,7 +1,6 @@
 import { FiscalRegimeSettingsService } from './fiscal-regime-settings.service';
 import { FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
-import { Organization } from '../../organizations/entities/organization.entity';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -53,7 +52,7 @@ describeWithDb(
       service = new FiscalRegimeSettingsService(
         db.uow.getRepository(FiscalRegimeSettings),
         db.uow.getRepository(FiscalDocumentRange),
-        db.uow.getRepository(Organization),
+        db.uow.getRepository('Organization') as never,
         {} as never,
         db.uow,
       );

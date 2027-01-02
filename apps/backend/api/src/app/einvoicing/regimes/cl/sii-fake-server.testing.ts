@@ -43,6 +43,8 @@ export interface FakeSiiEnvio {
   fileName: string;
   xml: string;
   documents: FakeSiiDocument[];
+  /** What the SII decided of each document once it processed the envío; null while it is in process. */
+  outcomes: Array<'accepted' | 'rejected'> | null;
 }
 
 export interface FakeSiiUploadVerdict {
@@ -71,17 +73,20 @@ export class FakeSii {
   nextUploadStatus: number | null = null;
   /** The next upload is stored, and its connection dropped before any answer: a timeout, for the client. */
   dropNextUploadAfterStoring = false;
-  /** What QueryEstUp says of an envío; by default processed, its documents accepted. */
-  verdictOf: (envio: FakeSiiEnvio) => FakeSiiUploadVerdict = (envio) => ({
-    estado: 'EPR',
-    glosa: 'Envio Procesado',
-    counts: {
-      informados: envio.documents.length,
-      aceptados: envio.documents.length,
-      rechazados: 0,
-      reparos: 0,
-    },
-  });
+  /**
+   * Envíos wait in process (`PDR`) until `processPending`, instead of being processed as they arrive:
+   * the window in which the SII holds a file but not yet its DTE.
+   */
+  holdProcessing = false;
+  /** The documents of the next envío processed are rejected, as the SII rejects a DTE it finds at fault. */
+  rejectNext = false;
+  /**
+   * What QueryEstUp says of an envío. By default as the SII processes one: in process until it is,
+   * then each DTE accepted — or rejected when the SII already holds that folio from an earlier envío.
+   * A test sets it for an envío rejected before its DTE are reviewed (`RSC`, `RFR`, `RCT`).
+   */
+  verdictOf: (envio: FakeSiiEnvio) => FakeSiiUploadVerdict = (envio) =>
+    this.processedVerdict(envio);
 
   private readonly seeds = new Set<string>();
   private readonly tokens = new Set<string>();
@@ -111,6 +116,34 @@ export class FakeSii {
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
   }
 
+  /** Every decision back to the SII's own: what a test set for the one before it is forgotten. */
+  reset(): void {
+    this.tokenState = null;
+    this.nextUploadStatus = null;
+    this.dropNextUploadAfterStoring = false;
+    this.holdProcessing = false;
+    this.rejectNext = false;
+    this.verdictOf = (envio) => this.processedVerdict(envio);
+  }
+
+  /** In process until the SII processes it; then the count of its DTE accepted and rejected. */
+  private processedVerdict(envio: FakeSiiEnvio): FakeSiiUploadVerdict {
+    if (!envio.outcomes) return { estado: 'PDR', glosa: 'Envio en Proceso' };
+    const rejected = envio.outcomes.filter(
+      (outcome) => outcome === 'rejected',
+    ).length;
+    return {
+      estado: 'EPR',
+      glosa: 'Envio Procesado',
+      counts: {
+        informados: envio.outcomes.length,
+        aceptados: envio.outcomes.length - rejected,
+        rechazados: rejected,
+        reparos: 0,
+      },
+    };
+  }
+
   /** The tokens issued so far stop being honoured, as when the SII expires them. */
   expireTokens(): void {
     this.tokens.clear();
@@ -120,22 +153,32 @@ export class FakeSii {
     return this.issued;
   }
 
-  /** Whether the SII holds this DTE: it came in an envío whose documents it accepted. */
+  /** The SII processes the envíos it held in process, in the order they arrived. */
+  processPending(): void {
+    for (const envio of this.envios) if (!envio.outcomes) this.process(envio);
+  }
+
+  private process(envio: FakeSiiEnvio): void {
+    const reject = this.rejectNext;
+    this.rejectNext = false;
+    envio.outcomes = envio.documents.map((doc) =>
+      reject || this.held(doc.type, doc.folio, doc.companyRut)
+        ? 'rejected'
+        : 'accepted',
+    );
+  }
+
+  /** Whether the SII holds this DTE: it came in an envío the SII processed and accepted it in. */
   private held(
     type: string,
     folio: number,
     companyRut: string,
   ): FakeSiiDocument | undefined {
     for (const envio of this.envios) {
-      const verdict = this.verdictOf(envio);
-      if (
-        verdict.estado !== 'EPR' ||
-        !verdict.counts ||
-        verdict.counts.aceptados + verdict.counts.reparos === 0
-      )
-        continue;
+      if (!envio.outcomes || this.verdictOf(envio).estado !== 'EPR') continue;
       const found = envio.documents.find(
-        (doc) =>
+        (doc, index) =>
+          envio.outcomes?.[index] === 'accepted' &&
           doc.type === type &&
           doc.folio === folio &&
           doc.companyRut === companyRut,
@@ -335,14 +378,17 @@ export class FakeSii {
       }),
     );
     const trackId = String(this.nextTrackId++);
-    this.envios.push({
+    const envio: FakeSiiEnvio = {
       trackId,
       senderRut,
       companyRut,
       fileName: file.fileName,
       xml,
       documents,
-    });
+      outcomes: null,
+    };
+    this.envios.push(envio);
+    if (!this.holdProcessing) this.process(envio);
     if (this.dropNextUploadAfterStoring) {
       this.dropNextUploadAfterStoring = false;
       request.socket.destroy();

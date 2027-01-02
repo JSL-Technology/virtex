@@ -126,6 +126,9 @@ export async function createTestOrganization(
     /** Where it is registered and what it does, for a suite whose documents print them as the issuer. */
     address?: string;
     industry?: string;
+    /** Its city, and what its market's regime asks of it (the SII's `giro` and activity code), for a suite whose documents print them. */
+    city?: string;
+    fiscalProfile?: Record<string, string>;
   } = {},
 ): Promise<string> {
   const id = await newId(dataSource);
@@ -158,6 +161,9 @@ export async function createTestOrganization(
     books_language: options.booksLanguage ?? marketBooksLanguage(country),
     address: options.address ?? null,
     industry: options.industry ?? null,
+    // Only when the suite names them, for the same reason as the opening day.
+    ...(options.city === undefined ? {} : { city: options.city }),
+    ...(options.fiscalProfile === undefined ? {} : { fiscal_profile: JSON.stringify(options.fiscalProfile) }),
     ...(options.booksOpenedOn === undefined ? {} : { books_opened_on: options.booksOpenedOn }),
   };
   const names = Object.keys(columns);

@@ -1,8 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { DOMParser } from '@xmldom/xmldom';
-import { declaresDocumentType } from '../xml-scan';
 import { siiRutParts as rutParts } from './sii-rut';
-import { SiiAnswerUnreadable } from './sii-soap';
+import { SiiAnswerUnreadable, strictDocument } from './sii-soap';
 
 /**
  * `DTEUpload`: an `EnvioDTE` sent to the SII as a browser would send a file (SII, *Envío automático
@@ -71,6 +69,21 @@ function newBoundary(): string {
 }
 
 /**
+ * The bytes of an envío, ISO-8859-1 as it declares and as its signatures were computed over. Every
+ * character of the DTE was checked to exist there when it was built; a character that does not would
+ * be written as another by `Buffer.from(…, 'latin1')`, silently, so it is refused here instead.
+ */
+export function latin1Bytes(text: string): Buffer {
+  const outside = /[^\u0000-\u00ff]/u.exec(text);
+  if (outside) {
+    throw new Error(
+      `The envío holds a character ISO-8859-1 does not have (U+${outside[0].codePointAt(0)?.toString(16).toUpperCase().padStart(4, '0')}).`,
+    );
+  }
+  return Buffer.from(text, 'latin1');
+}
+
+/**
  * The SII's receipt of an upload (`RECEPCIONDTE`): its `STATUS`, the envío's `TRACKID` when it was
  * received, and the `DETAIL/ERROR` lines that say why when it was not (a schema error, STATUS 7).
  *
@@ -86,22 +99,10 @@ export interface SiiReception {
 }
 
 export function readReception(xml: string): SiiReception {
-  if (declaresDocumentType(xml))
+  const root = strictDocument(xml).documentElement;
+  if (root.localName !== 'RECEPCIONDTE') {
     throw new SiiAnswerUnreadable(
-      'The receipt declares a document type or an entity.',
-    );
-  let failure: string | null = null;
-  const doc = new DOMParser({
-    errorHandler: {
-      warning: (message: string) => (failure ??= message),
-      error: (message: string) => (failure ??= message),
-      fatalError: (message: string) => (failure ??= message),
-    },
-  }).parseFromString(xml.replace(/^\uFEFF/, '').trim(), 'text/xml');
-  const root = doc?.documentElement;
-  if (failure || !root || root.localName !== 'RECEPCIONDTE') {
-    throw new SiiAnswerUnreadable(
-      `The SII did not answer the upload with RECEPCIONDTE${failure ? `: ${failure}` : ''}.`,
+      `The SII did not answer the upload with RECEPCIONDTE, but ${root.localName}.`,
     );
   }
   const text = (name: string) => {

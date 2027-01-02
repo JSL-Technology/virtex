@@ -1444,6 +1444,16 @@
     "en": "Write the credential as user:password.",
     "pt": "Escreva a credencial como usuário:senha."
   },
+  "einvoicing.transmission.certificate_channel": {
+    "es": "En este mercado ({{country}}) la autoridad publica sus propios servicios y se contacta con el certificado de firma de la empresa: no hay endpoint ni credencial que configurar.",
+    "en": "In this market ({{country}}) the authority publishes its own services and is reached with the company's signing certificate: there is no endpoint or credential to configure.",
+    "pt": "Neste mercado ({{country}}) a autoridade publica os seus próprios serviços e é contatada com o certificado de assinatura da empresa: não há endpoint nem credencial a configurar."
+  },
+  "einvoicing.transmission.no_regime": {
+    "es": "Este mercado ({{country}}) no tiene un régimen de factura electrónica al que transmitir: no hay canal que configurar.",
+    "en": "This market ({{country}}) has no electronic invoicing regime to transmit to: there is no channel to configure.",
+    "pt": "Este mercado ({{country}}) não tem um regime de fatura eletrônica para o qual transmitir: não há canal a configurar."
+  },
   "einvoicing.transmission.credential_scheme_required": {
     "es": "Indica si la credencial es un token o usuario y contraseña.",
     "en": "Say whether the credential is a token or a user and password.",
@@ -1724,6 +1734,11 @@
     "en": "your SII digital certificate",
     "pt": "o seu certificado digital do SII"
   },
+  "einvoicing.missing.cl.issuer_resolution": {
+    "es": "el número y la fecha de la resolución con que el SII autorizó a la empresa a emitir DTE",
+    "en": "the number and date of the resolution by which the SII authorized the company to issue DTE",
+    "pt": "o número e a data da resolução com que o SII autorizou a empresa a emitir DTE"
+  },
   "einvoicing.missing.pe.document_type": {
     "es": "el tipo de comprobante del documento",
     "en": "the receipt type of the document",
@@ -1928,6 +1943,96 @@
     "es": "El SII no pudo leer la solicitud de autenticación firmada que envió esta aplicación. Es un defecto de la aplicación, no de tus datos: se reintentará. Si persiste, contacta a soporte.",
     "en": "The SII could not read the signed authentication request this application sent. It is a defect of the application, not of your data: it will be retried. If it persists, contact support.",
     "pt": "O SII não conseguiu ler o pedido de autenticação assinado que esta aplicação enviou. É um defeito da aplicação, não dos seus dados: será tentado novamente. Se persistir, contate o suporte."
+  },
+  "einvoicing.cl.adopted_existing_document": {
+    "es": "El SII ya tenía este DTE ({{state}}): se adoptó ese documento en lugar de enviarlo otra vez.",
+    "en": "The SII already held this DTE ({{state}}): that document was adopted instead of sending it again.",
+    "pt": "O SII já tinha este DTE ({{state}}): adotou-se esse documento em vez de o enviar outra vez."
+  },
+  "einvoicing.cl.lookup_failed": {
+    "es": "No se pudo consultar al SII si ya tiene este DTE. Como un envío anterior pudo haberle llegado, no se reenvía a ciegas: se volverá a consultar.",
+    "en": "The SII could not be asked whether it already holds this DTE. Since an earlier send may have reached it, it is not resent blind: it will be asked again.",
+    "pt": "Não foi possível consultar o SII se ele já tem este DTE. Como um envio anterior pode tê-lo alcançado, ele não é reenviado às cegas: será consultado novamente."
+  },
+  "einvoicing.cl.held_with_other_data": {
+    "es": "El SII tiene un DTE de este tipo y folio, pero con otros datos (fecha, monto o receptor). No se reenvía ni se da por aceptado: revísalo en el portal del SII.",
+    "en": "The SII holds a DTE of this type and folio, but with other data (date, amount or buyer). It is neither resent nor taken as accepted: review it on the SII's portal.",
+    "pt": "O SII tem um DTE deste tipo e fólio, mas com outros dados (data, valor ou receptor). Não é reenviado nem dado como aceito: revise-o no portal do SII."
+  },
+  "einvoicing.cl.document_annulled_at_sii": {
+    "es": "El SII registra este DTE como anulado. No se reenvía ni se da por aceptado: revísalo en el portal del SII.",
+    "en": "The SII records this DTE as annulled. It is neither resent nor taken as accepted: review it on the SII's portal.",
+    "pt": "O SII registra este DTE como anulado. Não é reenviado nem dado como aceito: revise-o no portal do SII."
+  },
+  "einvoicing.cl.company_not_authorized": {
+    "es": "El SII no tiene a la empresa autorizada para emitir documentos electrónicos en el ambiente en que trabaja. Revisa su inscripción como emisor electrónico en el SII; los documentos se enviarán cuando se corrija.",
+    "en": "The SII does not have the company authorized to issue electronic documents in the environment it works in. Check its registration as an electronic issuer with the SII; the documents will be sent once it is fixed.",
+    "pt": "O SII não tem a empresa autorizada a emitir documentos eletrônicos no ambiente em que trabalha. Verifique a sua inscrição como emissor eletrônico no SII; os documentos serão enviados quando for corrigido."
+  },
+  "einvoicing.cl.sender_not_authorized": {
+    "es": "El SII no autoriza al titular del certificado a enviar documentos de la empresa. Autorízalo en el SII como usuario de la empresa; los documentos se enviarán cuando se corrija.",
+    "en": "The SII does not authorize the certificate's holder to send the company's documents. Authorize them with the SII as a user of the company; the documents will be sent once it is fixed.",
+    "pt": "O SII não autoriza o titular do certificado a enviar documentos da empresa. Autorize-o no SII como usuário da empresa; os documentos serão enviados quando for corrigido."
+  },
+  "einvoicing.cl.envelope_signature_refused": {
+    "es": "El SII rechazó la firma del envío. Revisa que el certificado esté vigente y no revocado; los documentos se enviarán cuando se corrija.",
+    "en": "The SII refused the envío's signature. Check that the certificate is valid and not revoked; the documents will be sent once it is fixed.",
+    "pt": "O SII recusou a assinatura do envio. Verifique se o certificado está válido e não revogado; os documentos serão enviados quando for corrigido."
+  },
+  "einvoicing.cl.envio_signature_rejected": {
+    "es": "El SII rechazó el envío por su firma, antes de revisar el DTE. Revisa que el certificado esté vigente y no revocado, y vuelve a enviarlo.",
+    "en": "The SII rejected the envío for its signature, before reviewing the DTE. Check that the certificate is valid and not revoked, and send it again.",
+    "pt": "O SII rejeitou o envio pela sua assinatura, antes de revisar o DTE. Verifique se o certificado está válido e não revogado, e envie-o novamente."
+  },
+  "einvoicing.cl.caratula_rejected": {
+    "es": "El SII rechazó el envío por su carátula, antes de revisar el DTE: revisa el número y la fecha de la resolución de la empresa, y que el titular del certificado esté autorizado a enviar sus documentos. Luego vuelve a enviarlo.",
+    "en": "The SII rejected the envío for its cover (carátula), before reviewing the DTE: check the number and date of the company's resolution, and that the certificate's holder is authorized to send its documents. Then send it again.",
+    "pt": "O SII rejeitou o envio pela sua capa (carátula), antes de revisar o DTE: verifique o número e a data da resolução da empresa, e se o titular do certificado está autorizado a enviar os seus documentos. Depois envie-o novamente."
+  },
+  "einvoicing.cl.upload_incomplete": {
+    "es": "El SII no recibió el envío completo (DTEUpload STATUS {{status}}). No llegó a registrarse: se reintenta automáticamente.",
+    "en": "The SII did not receive the whole envío (DTEUpload STATUS {{status}}). It was not filed: it is retried automatically.",
+    "pt": "O SII não recebeu o envio completo (DTEUpload STATUS {{status}}). Não chegou a ser registrado: é tentado novamente de forma automática."
+  },
+  "einvoicing.cl.reception_blocked": {
+    "es": "El SII tiene bloqueada su recepción de envíos (DTEUpload STATUS 9). El documento queda pendiente y se reintenta automáticamente.",
+    "en": "The SII's reception of envíos is blocked (DTEUpload STATUS 9). The document is left pending and retried automatically.",
+    "pt": "A recepção de envios do SII está bloqueada (DTEUpload STATUS 9). O documento fica pendente e é tentado novamente de forma automática."
+  },
+  "einvoicing.cl.upload_outcome_unknown": {
+    "es": "El SII respondió al envío con un estado que no indica si lo recibió (DTEUpload STATUS {{status}}). No se da por rechazado ni se reenvía a ciegas: se le consultará si tiene el DTE.",
+    "en": "The SII answered the envío with a status that does not say whether it received it (DTEUpload STATUS {{status}}). It is neither taken as rejected nor resent blind: the SII will be asked whether it holds the DTE.",
+    "pt": "O SII respondeu ao envio com um estado que não indica se o recebeu (DTEUpload STATUS {{status}}). Não é dado como rejeitado nem reenviado às cegas: o SII será consultado se tem o DTE."
+  },
+  "einvoicing.cl.received_without_tracking_id": {
+    "es": "El SII recibió el envío pero no devolvió su Track ID. No se reenvía a ciegas: se le consultará si tiene el DTE.",
+    "en": "The SII received the envío but did not return its Track ID. It is not resent blind: the SII will be asked whether it holds the DTE.",
+    "pt": "O SII recebeu o envio mas não devolveu o seu Track ID. Não é reenviado às cegas: o SII será consultado se tem o DTE."
+  },
+  "einvoicing.cl.send_outcome_unknown": {
+    "es": "No llegó la respuesta del SII al envío, que pudo haberle llegado. No se reenvía a ciegas: se le consultará si tiene el DTE antes de cualquier reenvío.",
+    "en": "The SII's answer to the envío did not arrive, and the envío may have reached it. It is not resent blind: the SII will be asked whether it holds the DTE before any resend.",
+    "pt": "A resposta do SII ao envio não chegou, e o envio pode tê-lo alcançado. Não é reenviado às cegas: o SII será consultado se tem o DTE antes de qualquer reenvio."
+  },
+  "einvoicing.cl.tracking_id_not_found": {
+    "es": "El SII no reconoce el Track ID de este documento como un envío de la empresa. No se toma como rechazo: revísalo y registra el Track ID correcto, o autoriza el reenvío.",
+    "en": "The SII does not recognize this document's Track ID as an envío of the company. It is not taken as a rejection: review it and record the correct Track ID, or authorize resending it.",
+    "pt": "O SII não reconhece o Track ID deste documento como um envio da empresa. Não é tomado como rejeição: revise-o e registre o Track ID correto, ou autorize o reenvio."
+  },
+  "einvoicing.cl.envio_counts_unreadable": {
+    "es": "El SII procesó el envío, pero sus conteos no dicen qué pasó con este DTE. No se da por aceptado ni por rechazado: revísalo en el portal del SII.",
+    "en": "The SII processed the envío, but its counts do not say what became of this DTE. It is taken as neither accepted nor rejected: review it on the SII's portal.",
+    "pt": "O SII processou o envio, mas as suas contagens não dizem o que aconteceu com este DTE. Não é dado como aceito nem como rejeitado: revise-o no portal do SII."
+  },
+  "einvoicing.cl.document_rejected": {
+    "es": "El SII rechazó el DTE (Track ID {{trackingId}}). El SII informa el motivo por correo a la empresa y en su portal; corrígelo y vuelve a enviarlo.",
+    "en": "The SII rejected the DTE (Track ID {{trackingId}}). The SII reports why by email to the company and on its portal; correct it and send it again.",
+    "pt": "O SII rejeitou o DTE (Track ID {{trackingId}}). O SII informa o motivo por e-mail à empresa e no seu portal; corrija-o e envie-o novamente."
+  },
+  "einvoicing.cl.rejection_unconfirmed": {
+    "es": "El SII rechazó el envío de este DTE, pero no se pudo comprobar si ya lo tiene por otro envío: no se conserva el documento sellado con que preguntarle. Revísalo en el portal del SII.",
+    "en": "The SII rejected the envío of this DTE, but whether it already holds it from another envío could not be checked: the sealed document to ask it by is not kept. Review it on the SII's portal.",
+    "pt": "O SII rejeitou o envio deste DTE, mas não foi possível verificar se já o tem por outro envio: não se conserva o documento selado com que perguntar. Revise-o no portal do SII."
   },
   "einvoicing.modified_document_has_no_authority_type": {
     "es": "El documento que esta nota modifica no tiene registrado su tipo ante la autoridad, y la referencia lo exige.",

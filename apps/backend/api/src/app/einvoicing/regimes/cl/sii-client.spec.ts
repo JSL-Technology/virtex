@@ -4,7 +4,10 @@ import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity'
 import type { FiscalRegimeSettings } from '../../entities/fiscal-regime-settings.entity';
 import type { ProcessFiscalBinding } from '../../services/process-fiscal-binding';
 import type { AtomicCacheService } from '../../../cache/atomic-cache.service';
-import type { CryptoUtil } from '../../../shared/utils/crypto.util';
+import {
+  reversibleTestCipher,
+  sharedTokenStore,
+} from '../authority-token-store.testing';
 import { testSigningCertificate } from '../signing-certificate.testing';
 import { XmlSignatureService } from '../xml-signature.service';
 import { SiiAuthService } from './sii-auth.service';
@@ -40,32 +43,10 @@ describe('SII client (seed, token, DTEUpload, QueryEstUp, QueryEstDte)', () => {
   });
   beforeEach(() => {
     process.env['EXTERNAL_EFFECTS'] = 'fiscal_authority';
-    sii.tokenState = null;
-    sii.nextUploadStatus = null;
-    sii.dropNextUploadAfterStoring = false;
+    sii.reset();
   });
 
-  const sharedStore = () => {
-    const values = new Map<string, unknown>();
-    const locks = new Set<string>();
-    return {
-      cache: {
-        get: async (key: string) => values.get(key),
-        set: async (key: string, value: unknown) => void values.set(key, value),
-        del: async (key: string) => void values.delete(key),
-      },
-      atomic: {
-        claimOnce: async (key: string) =>
-          locks.has(key) ? false : (locks.add(key), true),
-        reset: async (key: string) => void locks.delete(key),
-      },
-    };
-  };
-  const crypto = {
-    encrypt: (text: string) => `enc:${Buffer.from(text).toString('base64')}`,
-    decrypt: (text: string) =>
-      Buffer.from(text.slice(4), 'base64').toString('utf8'),
-  } as unknown as CryptoUtil;
+  const crypto = reversibleTestCipher;
 
   /** The client as the module wires it, pointed at the fake through the process override a development process may use. */
   const client = (baseUrl = sii.baseUrl) => {
@@ -83,7 +64,7 @@ describe('SII client (seed, token, DTEUpload, QueryEstUp, QueryEstDte)', () => {
       } as unknown as ProcessFiscalBinding,
     );
     const transport = new SiiTransportService(config);
-    const store = sharedStore();
+    const store = sharedTokenStore();
     const auth = new SiiAuthService(
       config,
       transport,

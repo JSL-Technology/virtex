@@ -5,7 +5,10 @@ import {
   IssuedToken,
 } from './authority-token-broker';
 import type { AtomicCacheService } from '../../cache/atomic-cache.service';
-import type { CryptoUtil } from '../../shared/utils/crypto.util';
+import {
+  reversibleTestCipher,
+  sharedTokenStore,
+} from './authority-token-store.testing';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 
 class Refused extends Error {
@@ -20,31 +23,8 @@ class Refused extends Error {
  * never swallowed.
  */
 describe('AuthorityTokenBroker', () => {
-  const store = () => {
-    const values = new Map<string, unknown>();
-    const locks = new Set<string>();
-    return {
-      values,
-      cache: {
-        get: jest.fn(async (key: string) => values.get(key)),
-        set: jest.fn(
-          async (key: string, value: unknown) => void values.set(key, value),
-        ),
-        del: jest.fn(async (key: string) => void values.delete(key)),
-      },
-      atomic: {
-        claimOnce: jest.fn(async (key: string) =>
-          locks.has(key) ? false : (locks.add(key), true),
-        ),
-        reset: jest.fn(async (key: string) => void locks.delete(key)),
-      },
-    };
-  };
-  const crypto = {
-    encrypt: (text: string) => `enc:${Buffer.from(text).toString('base64')}`,
-    decrypt: (text: string) =>
-      Buffer.from(text.slice(4), 'base64').toString('utf8'),
-  } as unknown as CryptoUtil;
+  const store = sharedTokenStore;
+  const crypto = reversibleTestCipher;
   const policy: AuthorityTokenPolicy = {
     authority: 'sii',
     expirySkewMs: 60_000,

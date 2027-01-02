@@ -7,6 +7,7 @@ import { BadRequestError } from '../../i18n/localized.exception';
 import { checkPublicHttpsEndpoint } from '../../common/net/outbound-address';
 import { ProcessFiscalBinding } from './process-fiscal-binding';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
+import { knownMarket } from '../../markets';
 
 /** What a transport needs to talk to a tenant's authority or authorised agent. */
 export interface TransmissionTarget {
@@ -108,6 +109,16 @@ export class TransmissionConfigService {
    * replaced only when one is sent, and removed with `null`.
    */
   async save(organizationId: string, countryCode: string, input: TransmissionSettingsInput): Promise<TransmissionSettingsView> {
+    // Only a market whose company contracts its channel has one to save. Where the authority is
+    // reached with the company's certificate (the DGII, the SII), or there is no regime, an endpoint
+    // and a credential would be stored and never read: refused, rather than kept as a dead secret.
+    const channel = knownMarket(countryCode)?.einvoicing.channel ?? null;
+    if (channel !== 'ENDPOINT') {
+      throw new BadRequestError(
+        channel === 'CERTIFICATE' ? 'einvoicing.transmission.certificate_channel' : 'einvoicing.transmission.no_regime',
+        { country: countryCode.toUpperCase() },
+      );
+    }
     for (const field of ['transmissionEndpoint', 'statusEndpoint'] as const) {
       const value = input[field];
       if (value) {

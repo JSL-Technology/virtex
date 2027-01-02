@@ -88,3 +88,28 @@ const NEVER_CONNECTED = new Set([
   'EHOSTDOWN',
   'EPROTO',
 ]);
+
+/**
+ * A failure, as the evidence of an attempt: what kind, its delivery, the HTTP status and the
+ * authority's words — never a credential: no request, header or token is read here, and the detail
+ * is cut at 300 characters.
+ */
+export function failureEvidence(error: unknown): Record<string, unknown> {
+  if (error instanceof AuthorityTransportError) {
+    return {
+      kind: error.messageKey,
+      delivery: error.delivery,
+      httpStatus: error.httpStatus,
+      detail: error.detail.slice(0, 300),
+    };
+  }
+  const known = error as {
+    messageKey?: string;
+    message?: string;
+    code?: string;
+  };
+  return {
+    kind: known?.messageKey ?? known?.code ?? 'error',
+    detail: String(known?.message ?? error).slice(0, 300),
+  };
+}

@@ -1089,7 +1089,10 @@ export class FiscalSubmissionService {
       throw error;
     }
     try {
-      const result = await adapter.checkStatus(handle, await this.contextFor(counted));
+      // The document as it was sealed and sent, for a regime that asks about it by its data.
+      const sealed = await this.storedSeal(counted, adapter);
+      const context = await this.contextFor(counted);
+      const result = await adapter.checkStatus(handle, sealed ? { ...context, sealed } : context);
       await this.closeAttempt(opened, { ...result, delivery: result.delivery ?? FiscalDelivery.DELIVERED });
       return this.record(counted, result, claimed.documentKey ?? null);
     } catch (error) {

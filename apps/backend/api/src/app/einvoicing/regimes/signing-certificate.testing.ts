@@ -44,3 +44,18 @@ export function testSigningCertificate(): LoadedCertificate {
     certificatePem: selfSignedCertificate(publicKey, privateKey),
   };
 }
+
+/** The same material as a PKCS#12, the form the vault stores and parses (`CertificateVaultService.load`). */
+export function pkcs12Of(
+  certificate: LoadedCertificate,
+  password: string,
+): Buffer {
+  const forge = require('node-forge') as typeof import('node-forge');
+  const asn1 = forge.pkcs12.toPkcs12Asn1(
+    forge.pki.privateKeyFromPem(certificate.privateKeyPem),
+    forge.pki.certificateFromPem(certificate.certificatePem),
+    password,
+    { algorithm: '3des' },
+  );
+  return Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary');
+}

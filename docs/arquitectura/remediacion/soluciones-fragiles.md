@@ -4010,6 +4010,148 @@ columnas. Los valores son los que el SII publica y se vuelven a ingresar desde s
   issuerResolutionDate: '2026-01-15' }`, muestra lo guardado, y no llama al servidor con un número
   de siete dígitos.
 
-**Pendiente (F-48c).** El envío en sí: semilla y token, `DTEUpload` multipart con los bytes
-ISO-8859-1 del sobre, `QueryEstUp` y la conciliación antes de reenviar. El `RutEnvia` saldrá del
+**Lo que seguía (F-48c, abajo).** El envío en sí: semilla y token, `DTEUpload` multipart con los
+bytes ISO-8859-1 del sobre, `QueryEstUp` y la conciliación antes de reenviar. El `RutEnvia` sale del
 titular del certificado guardado (`signing_certificates.holder_tax_id`).
+
+### F-48c · El envío al SII era un POST inventado, su estado una consulta que el SII no define, y un reenvío no preguntaba antes
+
+**Evidencia.** En `2b4a3c1d` (F-48b):
+
+- `SiiRegimeAdapter.transmit` (`cl/sii.adapter.ts:228-240`) enviaba `document.payload` —el DTE
+  solo, no el `EnvioDTE` que F-48b ya sabía escribir— con `this.transport.send('CL', …, {
+  contentType: 'application/xml', trackingKeys: ['TRACKID', 'trackid', 'TrackId'] })`: un POST al
+  endpoint que la empresa configurara (`markets/cl/einvoicing.ts:9`, `channel: 'ENDPOINT'`),
+  buscando un `TRACKID` en cualquier respuesta. El SII no tiene tal endpoint. Recibe por `DTEUpload`
+  (`/cgi_dte/UPL/DTEUpload`), un formulario multipart con `rutSender`, `dvSender`, `rutCompany`,
+  `dvCompany` y el archivo, autenticado con la cookie `TOKEN` que da `GetTokenFromSeed` a cambio de
+  la semilla de `CrSeed` firmada con el certificado de quien envía.
+- `checkStatus` (`:242-250`) enviaba `<getEstUp><TRACKID>…</TRACKID></getEstUp>`, una petición que
+  ningún servicio del SII define. `QueryEstUp` es un servicio SOAP con `RutCompania`,
+  `DvCompania`, `TrackId` y `Token`, y su respuesta (`SII:RESPUESTA`) dice el estado del envío
+  (`EPR` con los conteos de aceptados, rechazados y reparos; `RSC`, `RFR`, `RCT` si se rechazó antes
+  de revisar los DTE; `-11` si el envío no es de la empresa).
+- El adaptador no declaraba `reconcilesBeforeResend`, así que la cola reenviaba a ciegas lo que
+  pudo haber llegado (`services/fiscal-submission.service.ts:777`). Eso solo es seguro donde la
+  autoridad deduplica, y el SII no lo hace: un segundo envío con el mismo folio se rechaza por folio
+  repetido, y el producto habría registrado como rechazo un DTE que el SII sí tiene.
+- La autenticación con semilla, la caché de la ficha, el bloqueo entre instancias y la memoria de
+  rechazos eran código de la DGII (`do/dgii-auth.service.ts`, `do/dgii-session.ts`,
+  `do/dgii-delivery.ts`). Dos de sus fallos eran silenciosos: `await this.atomic.reset(lock).catch(()
+  => undefined)` (`do/dgii-auth.service.ts:184`) y `catch { return null; }` al leer un rechazo
+  compartido (`:142`).
+
+**Corrección.** En tres partes, cada una con sus pruebas.
+
+- **F-48c1 (`a9b1e2c4`). Lo que toda autoridad con semilla comparte.**
+  - `regimes/authority-token-broker.ts`: `AuthorityTokenBroker`, con la política de cada autoridad.
+    La ficha se guarda cifrada en la caché compartida y pertenece al certificado que la obtuvo: la
+    de otro certificado no se presenta. Solo una instancia la pide a la vez. Un rechazo de
+    credenciales se recuerda por certificado.
+  - Los dos silencios de la DGII pasan a ser eventos en el registro
+    (`<autoridad>_token_lock_release_failed`, `<autoridad>_token_cache_error`), y se valida la forma
+    del valor guardado.
+  - `regimes/authority-session.ts`: la sesión que renueva la ficha una vez cuando la autoridad la
+    rechaza.
+  - `regimes/authority-delivery.ts`: `AuthorityTransportError` y `deliveryOf`, la lectura de un
+    fallo de HTTP o de socket como «no llegó» o «pudo llegar»; ahora también `failureEvidence`, la
+    evidencia que guardan el DGII y el SII.
+- **F-48c2 (`587c44c8`). El cliente del SII.**
+  - `cl/sii-endpoints.ts`: los hosts publicados por ambiente (Maullín para certificación, Palena
+    para producción).
+  - `cl/sii-config.service.ts`: el ambiente de cada empresa, y la URL de desarrollo solo en
+    desarrollo o con un canal de proceso vinculado.
+  - `cl/sii-soap.ts`: SOAP 1.1 y una lectura estricta (`strictDocument`: sin DOCTYPE ni entidades, y
+    cualquier aviso del parser es un error).
+  - `cl/sii-auth.service.ts`: `CrSeed` y `GetTokenFromSeed`, con la semilla firmada en el perfil del
+    SII (`signSeedForSii`).
+  - `cl/sii-upload.ts`: el multipart de `DTEUpload`, con el sobre como bytes ISO-8859-1.
+  - `cl/sii-transport.service.ts`: `DTEUpload`, `QueryEstUp` y `QueryEstDte`, con la fecha en
+    `DDMMAAAA`.
+  - `cl/sii-session.ts`: la sesión del SII sobre la común.
+  - Cada estado del SII se lee por lo que dice; lo que no se conoce es un error, no un éxito.
+- **F-48c3 (este commit). El adaptador y la cola.**
+  - `SiiRegimeAdapter.transmit` lee los hechos del DTE sellado (`cl/sii-dte-facts.ts`: tipo,
+    folio, fecha, RUT del emisor y del receptor, total). Toma `RutEnvia` del titular del
+    certificado guardado, y la resolución de la configuración; si falta, es `RegimeNotConfigured`
+    con `einvoicing.missing.cl.issuer_resolution`. Escribe y firma el `EnvioDTE`
+    (`TmstFirmaEnv` en el calendario de la empresa), lo valida contra `EnvioDTE_v10.xsd` y lo sube.
+  - **Conciliación antes de reenviar** (`reconcilesBeforeResend = true`). Con `priorDelivery`
+    `POSSIBLY_DELIVERED`, pregunta primero a `QueryEstDte` por los datos del DTE:
+    - `FAU` o `FNA` (no recibido) → envía;
+    - `DOK`, o modificado por una nota → adopta el documento como aceptado
+      (`einvoicing.cl.adopted_existing_document`) sin enviarlo otra vez;
+    - `DNK` (otros datos) o `FAN` (anulado) → lo deja a revisión;
+    - si la pregunta falla → `UNKNOWN`, y no se reenvía.
+  - **`DTEUpload`, estado por estado:**
+    - `0` con `TRACKID` → `PENDING`;
+    - `1`, `6` y `8` (remitente, empresa o firma no autorizados) → `NOT_CONFIGURED` con
+      `credentialsRefused`, que suspende el intercambio hasta que se corrija;
+    - `2`, `3` y `9` (envío incompleto, recepción bloqueada) → `CONTINGENCY`: no se registró;
+    - `7` (esquema) → `REJECTED` con los errores del SII y el folio sin gastar;
+    - cualquier otro, o `0` sin `TRACKID` → `UNKNOWN`.
+
+    Un envío cuya respuesta se pierde es `UNKNOWN` y se concilia. Uno que no llegó
+    (`deliveryOf`) no se registra como enviado.
+  - **El veredicto.** `checkStatus` pregunta a `QueryEstUp` por el `TRACKID`:
+    - `SOK`, `CRT`, `FOK` o `PDR` → pendiente;
+    - `RSC`, `RFR` o `RCT` → `REJECTED` con las palabras del SII y el folio sin gastar;
+    - `EPR` con un DTE aceptado → `ACCEPTED`, o `ACCEPTED_WITH_OBSERVATIONS` si hay reparos;
+    - `EPR` con el DTE rechazado → se confirma con `QueryEstDte`, porque ese rechazo puede ser el de
+      un folio que el SII ya tiene de un envío anterior cuya respuesta se perdió: `DOK` lo adopta y
+      `FAU` es el rechazo;
+    - conteos incoherentes, o un `TRACKID` desconocido (`-11`) → `UNKNOWN` para una persona.
+
+    La cola pasa a `checkStatus` el documento sellado guardado (`FiscalRegimeContext.sealed`) para
+    que pueda preguntar por sus datos.
+  - **El mercado.** Chile es `channel: 'CERTIFICATE'`, como la DGII: no hay credencial que
+    contratar. `TransmissionConfigService.save` no guardaba solo lo que se leía: aceptaba un endpoint
+    y una credencial para cualquier mercado (`services/transmission-config.service.ts:110`, en
+    `587c44c8`, sin mirar el canal del mercado), y en la República Dominicana, y ahora en Chile,
+    quedaban cifrados sin que nada los leyera. Ahora rechaza por nombre un canal donde el mercado no
+    lo tiene: `einvoicing.transmission.certificate_channel` (DGII, SII) y
+    `einvoicing.transmission.no_regime` (sin régimen).
+  - `.env.example` documenta `EINVOICE_CL_ENVIRONMENT` y `EINVOICE_CL_BASE_URL`.
+
+**Despliegue y recuperación.** No hay migración. El software no está en producción: ningún envío
+real quedó con un `trackingId` del POST anterior. En una base de desarrollo, un `trackingId` que no
+es un `TRACKID` (`isAuthorityHandle`: de 1 a 15 dígitos) se pregunta por los datos del DTE
+(`QueryEstDte`), y uno numérico que el SII no conoce (`-11`) queda a revisión: ninguno se toma por
+un veredicto. Un endpoint y una credencial guardados antes para Chile o la República Dominicana
+quedan en su fila sin leerse, y no se pueden volver a guardar. Volver atrás es revertir el commit.
+
+**Pruebas.**
+
+- `cl/sii-fake-server.testing.ts`: un SII de prueba que lee cada petición como el SII. Comprueba la
+  firma de la semilla, el formulario multipart y cada firma del envío (la de cada DTE y la del
+  `SetDTE`). Procesa los envíos como él: rechaza un folio que ya tiene de un envío aceptado, y puede
+  retener el proceso (`holdProcessing`) para reproducir la carrera entre una respuesta perdida y un
+  reenvío.
+- `cl/sii-client.spec.ts` (11): la ficha reutilizada; la semilla firmada en otro perfil y el envío
+  alterado después de firmar, rechazados; `-07` recordado; la `Ñ` como un byte; una renovación; un
+  segundo rechazo; los conteos de `EPR`; `DOK`, `DNK` y `FAU` con la fecha `DDMMAAAA`; un envío
+  cortado, que es `UNKNOWN` aunque el SII lo guardó; `EXTERNAL_EFFECTS=none`, que no llama; un 404.
+- `cl/sii.adapter.integration.spec.ts` (20; PostgreSQL con el rol de la aplicación, el CAF, la
+  resolución y el certificado de una empresa real de la suite):
+  - el envío verifica, contiene el DTE carácter a carácter y cumple `EnvioDTE_v10.xsd`, y su
+    veredicto es `ACCEPTED`;
+  - un reenvío de lo que pudo llegar adopta el DTE sin un segundo envío, y un `FAU` concluyente lo
+    envía;
+  - la carrera (el primer envío sin procesar cuando se pregunta, el segundo rechazado por folio
+    repetido) termina en `ACCEPTED` por confirmación;
+  - un rechazo confirmado no gasta el folio;
+  - `RSC`, `RFR` y `RCT` con las palabras del SII;
+  - pendiente mientras se revisa, y un `TRACKID` desconocido a revisión;
+  - `DTEUpload` `1`, `6`, `8`, `3`, `9`, `7` y otro estado, cada uno con su lectura;
+  - credenciales rechazadas sin enviar nada;
+  - sin efectos externos, nada se envía;
+  - sin resolución, nada se envía y no está configurado.
+- `transmission-config.spec.ts`: guardar un canal en `DO`, `CL` (certificado) o `US` (sin
+  régimen) se rechaza con su clave, y no se escribe nada.
+- `regime-adapters.spec.ts` construye el adaptador como el módulo. `authority-token-broker.spec.ts`,
+  `do/dgii-auth.service.spec.ts` y las dos suites del SII usan la misma caché en memoria
+  (`regimes/authority-token-store.testing.ts`).
+
+**Pendiente.** `signing_certificates.holder_tax_id` admite `NULL` («certificados cargados antes de
+que se comprobara»). Un certificado sin titular no puede enviar al SII, y se rechaza por nombre
+(`einvoicing.missing.cl.certificate`). La columna pasa a `NOT NULL` en L-16.

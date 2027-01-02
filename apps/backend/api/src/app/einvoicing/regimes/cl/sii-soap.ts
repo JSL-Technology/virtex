@@ -133,7 +133,12 @@ export function decodedBody(
   }
 }
 
-function strictDocument(xml: string): Document {
+/**
+ * An XML text read as written, or refused: no DOCTYPE or entity, and nothing xmldom had to repair
+ * (it reports a repair as a warning). What the SII answers, and what this product sent it, are read
+ * through this alone.
+ */
+export function strictDocument(xml: string): Document {
   if (declaresDocumentType(xml))
     throw new SiiAnswerUnreadable(
       'The answer declares a document type or an entity.',

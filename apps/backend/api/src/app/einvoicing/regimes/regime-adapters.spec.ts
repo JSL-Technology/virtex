@@ -28,7 +28,11 @@ import {
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
 import { assignTestTaxId, uniqueTestTaxId } from '../../common/database/testing/test-taxpayer';
-import { selfSignedCertificate } from './signing-certificate.testing';
+import { pkcs12Of, selfSignedCertificate } from './signing-certificate.testing';
+import { reversibleTestCipher, sharedTokenStore } from './authority-token-store.testing';
+import { SiiAuthService } from './cl/sii-auth.service';
+import { SiiConfigService } from './cl/sii-config.service';
+import { SiiTransportService } from './cl/sii-transport.service';
 import { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
 import { authorisationFile } from './cl/authorised-folios.testing';
 import { siiRut } from './cl/sii-rut';
@@ -213,9 +217,26 @@ describeWithDb('the six regime adapters', () => {
       }),
     );
 
+  /**
+   * The SII's adapter as the module wires it. Its exchange with the SII is `cl/sii.adapter.integration.spec.ts`'s,
+   * against a server that reads it as the SII does; here only the document is built, so nothing is
+   * sent (the process has no external effects, and no base URL of its own).
+   */
+  const siiAdapter = () => {
+    const siiConfig = new SiiConfigService(
+      new ConfigService({}),
+      db.uow.getRepository(FiscalRegimeSettings) as never,
+      { enabled: () => false, serves: async () => false } as never,
+    );
+    const siiTransport = new SiiTransportService(siiConfig);
+    const store = sharedTokenStore();
+    const auth = new SiiAuthService(siiConfig, siiTransport, signatures, store.cache as never, store.atomic as never, reversibleTestCipher);
+    return new SiiRegimeAdapter(vault, signatures, ranges, siiSchema, auth, siiTransport, siiConfig);
+  };
+
   /** Store the generated certificate for a regime, encrypted, exactly as the product stores one. */
   const storeCertificate = async (regime: string) => {
-    const pfx = pkcs12Of(certificate);
+    const pfx = pkcs12Of(certificate, 'clave');
     await db.admin.getRepository(SigningCertificate).save(
       db.uow.getRepository(SigningCertificate).create({
         organizationId,
@@ -414,7 +435,7 @@ describeWithDb('the six regime adapters', () => {
   });
 
   describe('Chile — SII', () => {
-    const adapter = () => new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema);
+    const adapter = siiAdapter;
 
     /** The SII's authorisation of folios 1–100 of facturas afectas, to the issuer with that RUT. */
     const caf = (rut = uniqueTestTaxId('CL')) => authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 100 });
@@ -693,6 +714,8 @@ describeWithDb('the six regime adapters', () => {
   });
 
   describe('every regime, on the one thing they must never do', () => {
+    // The SII, like the DGII, authenticates with the taxpayer's certificate and has no endpoint to
+    // configure: what it answers without one is `cl/sii.adapter.integration.spec.ts`'s.
     it('answers NOT_CONFIGURED with no endpoint, rather than fabricating an authority response', () =>
       db.asTenant(organizationId, async () => {
         const document = {
@@ -704,7 +727,6 @@ describeWithDb('the six regime adapters', () => {
           new DianRegimeAdapter(vault, signatures, transport, ranges),
           new SunatRegimeAdapter(vault, signatures, transport, ranges),
           new SriRegimeAdapter(vault, signatures, transport),
-          new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema),
           new NfeRegimeAdapter(vault, signatures, transport, ranges),
         ];
 
@@ -719,7 +741,7 @@ describeWithDb('the six regime adapters', () => {
 
     it('refuses to sign without a certificate, and calls it a settings problem', () =>
       db.asTenant(organizationId, async () => {
-        const adapter = new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema);
+        const adapter = siiAdapter();
         await expect(adapter.loadCertificate(contextFor())).rejects.toThrow(RegimeNotConfigured);
 
         await storeCertificate('SII');
@@ -728,15 +750,3 @@ describeWithDb('the six regime adapters', () => {
       }));
   });
 });
-
-/** The same material as a PKCS#12, which is the form the vault stores and parses. */
-function pkcs12Of(certificate: LoadedCertificate): Buffer {
-  const forge = require('node-forge') as typeof import('node-forge');
-  const asn1 = forge.pkcs12.toPkcs12Asn1(
-    forge.pki.privateKeyFromPem(certificate.privateKeyPem),
-    forge.pki.certificateFromPem(certificate.certificatePem),
-    'clave',
-    { algorithm: '3des' },
-  );
-  return Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary');
-}

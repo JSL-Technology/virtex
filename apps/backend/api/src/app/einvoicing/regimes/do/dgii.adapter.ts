@@ -17,7 +17,7 @@ import { DgiiReceivedAnswersService } from './dgii-received-answers.service';
 import { DgiiCredentialsRefusedError, dgiiMessageCodes, isDuplicateSubmission } from './dgii-error-message';
 import { CONSUMO_SUMMARY_NOT_FOUND, DgiiTransportService, ECF_VALIDITY_NOT_OFFERED } from './dgii-transport.service';
 import { DgiiTransportError } from './dgii-delivery';
-import { deliveryOf } from '../authority-delivery';
+import { deliveryOf, failureEvidence } from '../authority-delivery';
 import { DgiiSession, DgiiSessionRefusedError } from './dgii-session';
 import { FiscalDelivery } from '../../entities/fiscal-submission-attempt.entity';
 import { EcfSignerService } from './ecf-signer.service';
@@ -427,7 +427,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       if (error instanceof DgiiCredentialsRefusedError || error instanceof DgiiSessionRefusedError) {
         return { decided: this.notSent(error, eNcf, { step: 'consultarfce' }), evidence: {} };
       }
-      const evidence = { lookup: { service: 'consultarfce', answered: false, error: describeFailure(error) } };
+      const evidence = { lookup: { service: 'consultarfce', answered: false, error: failureEvidence(error) } };
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya tiene el resumen; no se retransmite a ciegas.`);
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
     }
@@ -601,7 +601,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         return { decided: this.notSent(error, eNcf, { step: 'consultatrackids' }), evidence: {} };
       }
       this.logger.warn(`e-CF ${eNcf}: no se pudo consultar si la DGII ya lo tiene; no se retransmite a ciegas.`);
-      const evidence = { lookup: { service: 'consultatrackids', answered: false, error: describeFailure(error) } };
+      const evidence = { lookup: { service: 'consultatrackids', answered: false, error: failureEvidence(error) } };
       return { decided: this.unknown(eNcf, 'einvoicing.do.lookup_failed', { evidence, delivery: FiscalDelivery.NOT_DELIVERED }), evidence };
     }
     if (entries === null) {
@@ -683,7 +683,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
     return this.unknown(eNcf, 'einvoicing.do.send_outcome_unknown', {
       delivery: FiscalDelivery.UNKNOWN,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
-      evidence: { ...evidence, send: { error: describeFailure(error) } },
+      evidence: { ...evidence, send: { error: failureEvidence(error) } },
     });
   }
 
@@ -743,7 +743,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
         raw: null,
         delivery: FiscalDelivery.NOT_DELIVERED,
         httpStatus: 401,
-        evidence: { ...evidence, error: describeFailure(error) },
+        evidence: { ...evidence, error: failureEvidence(error) },
       };
     }
     const message = error instanceof ServiceUnavailableException ? error.message : (error as Error)?.message ?? String(error);
@@ -756,7 +756,7 @@ export class DgiiRegimeAdapter implements FiscalRegimeAdapter {
       raw: null,
       delivery: FiscalDelivery.NOT_DELIVERED,
       httpStatus: error instanceof DgiiTransportError ? error.httpStatus : null,
-      evidence: { ...evidence, error: describeFailure(error) },
+      evidence: { ...evidence, error: failureEvidence(error) },
     };
   }
 
@@ -1098,15 +1098,6 @@ export function buyerContact(person: string | null | undefined, phone: string | 
 
 /** «Not found» in the words a DGII lookup answers it with. */
 const NOT_FOUND_TEXT = /no\s+(?:fue\s+)?encontrad/i;
-
-/** A failure, as evidence: what kind, the HTTP status and the DGII's words — never a credential. */
-function describeFailure(error: unknown): Record<string, unknown> {
-  if (error instanceof DgiiTransportError) {
-    return { kind: error.messageKey, delivery: error.delivery, httpStatus: error.httpStatus, detail: error.detail.slice(0, 300) };
-  }
-  const known = error as { messageKey?: string; message?: string; code?: string };
-  return { kind: known?.messageKey ?? known?.code ?? 'error', detail: String(known?.message ?? error).slice(0, 300) };
-}
 
 /**
  * A result with the code the DGII sent beside each of the messages it carries, read from its answer
