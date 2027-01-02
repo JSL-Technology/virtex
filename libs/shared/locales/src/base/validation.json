@@ -1956,11 +1956,6 @@
     "en": "The city must be text.",
     "pt": "A cidade deve ser texto."
   },
-  "validation.register_user.city_required": {
-    "es": "La ciudad es obligatoria.",
-    "en": "The city is required.",
-    "pt": "A cidade é obrigatória."
-  },
   "validation.register_user.country_required": {
     "es": "El país es obligatorio.",
     "en": "The country is required.",

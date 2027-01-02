@@ -23,9 +23,35 @@ export class UpdateOrganizationDto {
   @IsString()
   address?: string;
 
+  /**
+   * The parts of the street line the company's market states apart from it, and its locality by
+   * the authority's code: Brazil's `nro`, `xCpl`, `xBairro` and IBGE município (`cMun`). Judged
+   * with the rest of the address by the market's model (`storedAddress`): a part the market does
+   * not declare, or a locality outside the division, is refused.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressComplement?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  addressDistrict?: string;
+
   @IsOptional()
   @IsString()
   city?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12)
+  localityCode?: string;
 
   /**
    * First-level division and postal code. Collected at signup and stored on the organization, but

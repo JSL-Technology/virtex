@@ -120,7 +120,8 @@ export interface WithholdingPayer {
   readonly taxpayerType?: TaxpayerType | null;
   /** The payer's tax regime, where its market has one that changes what it withholds. */
   readonly taxRegime?: string | null;
-  readonly country: string;
+  /** The counterparty's country, where it states one: ISO 3166-1 alpha-2. */
+  readonly country: string | null;
 }
 
 /** The resolver: the company's regimes, the counterparty's classification, the document's date. */

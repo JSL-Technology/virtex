@@ -132,11 +132,40 @@ export class CreateCustomerDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   address?: string;
 
+  /**
+   * The parts of the street line the customer's country states apart from it, and its locality by
+   * the authority's code: Brazil's `nro`, `xCpl`, `xBairro` and IBGE município. Judged with the rest
+   * of the address by the model of the customer's country (`storedAddress`).
+   */
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressNumber?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressComplement?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressDistrict?: string;
+
   @BlankToUndefined()
   @IsString()
   @IsOptional()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   city?: string;
+
+  @BlankToUndefined()
+  @IsString()
+  @IsOptional()
+  @MaxLength(12, { message: 'validation.constraints.max_length|{"max":12}' })
+  localityCode?: string;
 
   @BlankToUndefined()
   @IsString()
@@ -150,8 +179,14 @@ export class CreateCustomerDto {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   postalCode?: string;
 
+  /**
+   * The customer's country, ISO 3166-1 alpha-2, stored in capitals: its address follows that
+   * country's model (`CHK_customers_country_iso`). It was any non-empty text, and the document a
+   * customer was issued kept a country only where the text happened to be a code.
+   */
   @IsString()
   @IsNotEmpty()
+  @IsISO31661Alpha2()
   country: string;
 
   @IsNumber()

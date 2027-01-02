@@ -5,6 +5,7 @@ import type { LanguageCode } from '@virtex/shared/types';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
 import { Tenant } from '../../control-plane/entities/tenant.entity';
 import type { TaxpayerKindValue } from '../../markets';
+import { addressDivisionCheck, addressMarketCheck, ORGANIZATION_ADDRESS } from '../../shared/database/address-checks';
 
 @Entity('organizations')
 // One fiscal identity per market (`CompanyCountryIsOneFact1790203700000`).
@@ -18,6 +19,10 @@ import type { TaxpayerKindValue } from '../../markets';
   'CK_organizations_taxpayer_kind',
   `(taxpayer_kind IS NULL OR taxpayer_kind IN ('company', 'individual')) AND (tax_id IS NULL OR taxpayer_kind IS NOT NULL)`,
 )
+// The address holds to its market's model (`AddressesStateTheirParts1790204500000`, `storedAddress`):
+// the parts its market declares, the locality by the authority's code within its division.
+@Check('CHK_organizations_address_market', addressMarketCheck(ORGANIZATION_ADDRESS))
+@Check('CHK_organizations_division_coded', addressDivisionCheck(ORGANIZATION_ADDRESS))
 export class Organization {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -81,11 +86,29 @@ export class Organization {
   @Column({ type: 'timestamptz', name: 'tax_id_verified_at', nullable: true })
   taxIdVerifiedAt: Date | null;
 
+  /** The street line (`xLgr`), without the parts its market states apart from it. */
   @Column({ type: 'varchar', nullable: true })
   address: string | null;
 
+  /** The number on the street, where the market's documents state it apart (`nro`). */
+  @Column({ type: 'varchar', name: 'address_number', length: 60, nullable: true })
+  addressNumber: string | null;
+
+  /** What the address adds to the number: floor, unit (`xCpl`). */
+  @Column({ type: 'varchar', name: 'address_complement', length: 60, nullable: true })
+  addressComplement: string | null;
+
+  /** The neighbourhood, where the market's documents state it (`xBairro`). */
+  @Column({ type: 'varchar', name: 'address_district', length: 60, nullable: true })
+  addressDistrict: string | null;
+
+  /** The locality's name: the catalogue's, where the market codes its localities (`xMun`). */
   @Column({ type: 'varchar', nullable: true })
   city: string | null;
+
+  /** The authority's code of the locality, where the market has a catalogue of them (`cMun`). */
+  @Column({ type: 'varchar', name: 'locality_code', length: 12, nullable: true })
+  localityCode: string | null;
 
   /**
    * First-level administrative division. A coded value (`CMX`, `TX`, `32`) where the country

@@ -13,6 +13,50 @@ export interface AdministrativeDivision {
   name: string;
 }
 
+/** The parts of a street line that some markets' documents state apart from the street itself. */
+export const ADDRESS_PARTS = ['number', 'complement', 'district'] as const;
+export type AddressPart = (typeof ADDRESS_PARTS)[number];
+
+/** How a market's documents read one part of the street line. */
+export interface AddressPartSpec {
+  /** The market's own word: «Número», «Complemento», «Bairro». */
+  label: string;
+  /** Catalogue key of the word, for a reader in another language. */
+  labelKey: string;
+  /** The longest value the market's documents admit; a longer one cannot be stated. */
+  maxLength: number;
+  /** The company's own address must state it: the NF-e has no issuer without `nro` or `xBairro`. */
+  required: boolean;
+}
+
+/** One locality of an authority's catalogue: a Brazilian município. */
+export interface MarketLocality {
+  /** The authority's code, as its documents state it (`3550308`). */
+  code: string;
+  /** The catalogue's name, as its documents state it (`São Paulo`). */
+  name: string;
+  /** The code of the first-level division it lies in (`MarketAddressModel.divisions`). */
+  division: string;
+}
+
+/** The localities of a market whose documents name one by the authority's code. */
+export interface MarketLocalityCatalogue {
+  /** Who publishes the codes: «IBGE». */
+  authority: string;
+  /** The shape of every code, anchored on both ends. The database checks it too. */
+  codePattern: string;
+  /**
+   * The division a code lies in, by its leading digits, every key of one length: the IBGE's `35…`
+   * is São Paulo. It is how the database checks a locality against its address's division
+   * without a copy of the catalogue.
+   */
+  divisionByPrefix: Readonly<Record<string, string>>;
+  /** The locality of a code, or null where the catalogue has none by it. */
+  byCode(code: string): MarketLocality | null;
+  /** A division's localities, by name as a reader looks for one; none for a division not there. */
+  of(division: string): readonly MarketLocality[];
+}
+
 /** How an address is written in the market. */
 export interface MarketAddressModel {
   /**
@@ -34,11 +78,26 @@ export interface MarketAddressModel {
    * the city.
    */
   locality?: {
-    /** The market's own word: «Comuna». */
+    /** The market's own word: «Comuna», «Município». */
     label: string;
     /** Catalogue key of the word, for a reader in another language. */
     labelKey: string;
+    /**
+     * The authority's catalogue of localities, where the market's documents name one by its code:
+     * the IBGE's municipalities, which the NF-e states as `cMun` beside `xMun`. Where it is
+     * declared, an address names its locality by the code, and its name is the catalogue's; a
+     * city typed as text names nothing the documents can state.
+     */
+    catalogue?: MarketLocalityCatalogue;
   };
+  /**
+   * The parts of the street line the market's documents state on their own, beside the street:
+   * the NF-e's `nro`, `xCpl` and `xBairro`. A part a market does not declare is not stored for an
+   * address of that market (`CHK_*_address_parts_market`).
+   */
+  parts?: Readonly<Partial<Record<AddressPart, AddressPartSpec>>>;
+  /** The longest street line the market's documents admit: the NF-e's `xLgr` holds 60. */
+  streetMaxLength?: number;
   postalCodeLabel: string;
   /** Catalogue key of `postalCodeLabel` where it is generic; a local name (CEP, ZIP code) has none. */
   postalCodeLabelKey?: string;

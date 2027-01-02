@@ -14,7 +14,11 @@ export type BuyerSnapshot = Pick<
   Invoice,
   | 'customerName'
   | 'customerAddress'
+  | 'customerAddressNumber'
+  | 'customerAddressComplement'
+  | 'customerAddressDistrict'
   | 'customerCity'
+  | 'customerLocalityCode'
   | 'customerStateOrProvince'
   | 'customerPostalCode'
   | 'customerTaxId'
@@ -46,7 +50,11 @@ export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
   return {
     customerName: customer.companyName,
     customerAddress: customer.address ?? null,
+    customerAddressNumber: customer.addressNumber ?? null,
+    customerAddressComplement: customer.addressComplement ?? null,
+    customerAddressDistrict: customer.addressDistrict ?? null,
     customerCity: customer.city ?? null,
+    customerLocalityCode: customer.localityCode ?? null,
     customerStateOrProvince: customer.stateOrProvince ?? null,
     customerPostalCode: customer.postalCode ?? null,
     customerTaxId: customer.taxId ?? null,
@@ -56,7 +64,7 @@ export function buyerSnapshotOf(customer: Customer): BuyerSnapshot {
     // What the buyer answered of the market's buyer fields (L-8b3b), copied so a later edit of the
     // customer does not change what an issued document states.
     customerFiscalProfile: { ...(customer.fiscalProfile ?? {}) },
-    customerCountry: isoCountry(customer.country),
+    customerCountry: customer.country ?? null,
   };
 }
 
@@ -65,7 +73,11 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
   return {
     customerName: document.customerName,
     customerAddress: document.customerAddress ?? null,
+    customerAddressNumber: document.customerAddressNumber ?? null,
+    customerAddressComplement: document.customerAddressComplement ?? null,
+    customerAddressDistrict: document.customerAddressDistrict ?? null,
     customerCity: document.customerCity ?? null,
+    customerLocalityCode: document.customerLocalityCode ?? null,
     customerStateOrProvince: document.customerStateOrProvince ?? null,
     customerPostalCode: document.customerPostalCode ?? null,
     customerTaxId: document.customerTaxId ?? null,
@@ -75,10 +87,4 @@ export function buyerSnapshotFrom(document: BuyerSnapshot): BuyerSnapshot {
     customerFiscalProfile: { ...(document.customerFiscalProfile ?? {}) },
     customerCountry: document.customerCountry ?? null,
   };
-}
-
-/** A two-letter ISO 3166-1 code, or null: the customer's `country` is free text. */
-export function isoCountry(value: string | null | undefined): string | null {
-  const code = (value ?? '').trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? code : null;
 }

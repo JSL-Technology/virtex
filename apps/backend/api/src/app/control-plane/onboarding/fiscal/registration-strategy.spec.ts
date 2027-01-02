@@ -89,6 +89,29 @@ describe('Registration strategy', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('asks of the company’s address what its market’s documents cannot go without (F-53a)', async () => {
+      // A Dominican company names its city as text; a Brazilian one its município by the IBGE's
+      // code, with the number and the bairro the NF-e states apart from the street.
+      await expect(strategy.validate(dto({ city: '' }))).rejects.toMatchObject({
+        messageKey: 'addresses.refused',
+        params: { problems: [{ line: 'city', reason: 'required' }] },
+      });
+      const brazilian = { countryCode: 'BR', taxId: '11.222.333/0001-81', address: 'Avenida Paulista', state: 'SP', postalCode: '01310-200' };
+      await expect(strategy.validate(dto({ ...brazilian, city: 'São Paulo' }))).rejects.toMatchObject({
+        params: {
+          lines: [{ messageKey: 'fiscal.labels.address_number' }, { messageKey: 'fiscal.labels.district' }, { messageKey: 'fiscal.labels.municipality' }],
+          problems: [
+            { line: 'number', reason: 'required' },
+            { line: 'district', reason: 'required' },
+            { line: 'city', reason: 'locality_not_coded' },
+          ],
+        },
+      });
+      await expect(
+        strategy.validate(dto({ ...brazilian, city: undefined, addressNumber: '1578', addressDistrict: 'Bela Vista', localityCode: '3550308' })),
+      ).resolves.toBeUndefined();
+    });
+
     it('does not require a postal code where the country does not', async () => {
       expect(knownMarket('DO')?.profile.address.postalCodeRequired).toBe(false);
       await expect(strategy.validate(dto({ postalCode: undefined }))).resolves.toBeUndefined();

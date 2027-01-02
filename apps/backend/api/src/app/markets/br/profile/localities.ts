@@ -1,3 +1,4 @@
+import type { MarketLocalityCatalogue } from '../../contracts';
 import catalogue from './ibge-localities.json';
 
 /**
@@ -101,3 +102,28 @@ export function municipalitiesOf(
 
 /** Where the catalogue comes from, as the generator recorded it. */
 export const IBGE_SOURCES = catalogue.sources;
+
+/**
+ * The municipalities as the market's address names them (`MarketAddressModel.locality.catalogue`):
+ * by the IBGE's code, with its name and its state's two letters.
+ */
+export const IBGE_MUNICIPALITIES: MarketLocalityCatalogue = {
+  authority: 'IBGE',
+  codePattern: '^[0-9]{7}$',
+  divisionByPrefix: Object.freeze(
+    Object.fromEntries(STATES.map((state) => [state.ibgeCode, state.abbreviation])),
+  ),
+  byCode(code) {
+    const found = brazilianMunicipality(code);
+    return found
+      ? { code: found.code, name: found.name, division: found.state.abbreviation }
+      : null;
+  },
+  of(division) {
+    return municipalitiesOf(division).map((found) => ({
+      code: found.code,
+      name: found.name,
+      division: found.state.abbreviation,
+    }));
+  },
+};

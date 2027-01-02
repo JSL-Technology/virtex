@@ -1,3 +1,4 @@
+import { assertStoredAddress } from '../shared/addresses/stored-address';
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BUSINESS_EVENTS } from '../contracts/business-events/business-events.contract';
@@ -88,6 +89,7 @@ export class CustomersService {
     const identity = await this.resolveIdentityDocument(dto, organizationId);
     await this.assertTaxRegime(dto.taxRegime, organizationId);
     await this.checkedFiscalProfile(dto.fiscalProfile ?? {}, { kind: identity.taxpayerKind, taxId: identity.taxId }, organizationId);
+    storedCustomerAddress(dto);
   }
 
   /**
@@ -244,6 +246,7 @@ export class CustomersService {
       { kind: identity.taxpayerKind, taxId: identity.taxId },
       organizationId,
     );
+    const address = storedCustomerAddress(createCustomerDto);
 
     const created = await this.db.transaction(async (manager) => {
       await this.saasService.enforceLimit(manager, organizationId, SaasResource.CUSTOMERS);
@@ -258,6 +261,7 @@ export class CustomersService {
       const customer = manager.create(Customer, {
         ...createCustomerDto,
         ...identity,
+        ...address,
         fiscalProfile,
         organizationId,
       });
@@ -426,6 +430,11 @@ export class CustomersService {
         organizationId,
       );
     }
+    // The address is judged whole, by the model of the customer's country, whenever a line of it or
+    // the country moves: a Brazilian município stays in the state the address names.
+    if (CUSTOMER_ADDRESS_LINES.some((line) => updateCustomerDto[line] !== undefined)) {
+      Object.assign(updatedCustomer, storedCustomerAddress(updatedCustomer));
+    }
     return this.db.transaction(async (manager) => {
       const saved = await manager.save(updatedCustomer);
       // Which prices they buy at, or whether they are reminded, is the company's own business.
@@ -500,4 +509,64 @@ export interface PriceListAccess {
 function assertMayAssignPriceList(access: PriceListAccess, requested: string | null, current: string | null): void {
   if (access.mayAssignPriceList || (requested ?? null) === (current ?? null)) return;
   throw new ForbiddenError('customers.price_list_assignment_forbidden');
+}
+
+/** The lines of a customer's address, with the country whose model it follows. */
+const CUSTOMER_ADDRESS_LINES = [
+  'country',
+  'address',
+  'addressNumber',
+  'addressComplement',
+  'addressDistrict',
+  'city',
+  'localityCode',
+  'stateOrProvince',
+  'postalCode',
+] as const satisfies readonly (keyof UpdateCustomerDto)[];
+
+type CustomerAddressLines = {
+  country?: string | null;
+  address?: string | null;
+  addressNumber?: string | null;
+  addressComplement?: string | null;
+  addressDistrict?: string | null;
+  city?: string | null;
+  localityCode?: string | null;
+  stateOrProvince?: string | null;
+  postalCode?: string | null;
+};
+
+/**
+ * A customer's address in its stored form, by the model of the customer's OWN country
+ * (`storedAddress`): a Brazilian customer of a Dominican company names its município by the IBGE's
+ * code. The country in capitals, as `CHK_customers_country_iso` holds it. A customer's address may
+ * be partial; a document that needs a line it lacks is refused before it is numbered.
+ */
+function storedCustomerAddress(lines: CustomerAddressLines): Required<CustomerAddressLines> {
+  const country = lines.country?.trim().toUpperCase() || null;
+  const stored = assertStoredAddress(
+    country,
+    {
+      address: lines.address,
+      number: lines.addressNumber,
+      complement: lines.addressComplement,
+      district: lines.addressDistrict,
+      city: lines.city,
+      localityCode: lines.localityCode,
+      state: lines.stateOrProvince,
+      postalCode: lines.postalCode,
+    },
+    'party',
+  );
+  return {
+    country,
+    address: stored.address,
+    addressNumber: stored.number,
+    addressComplement: stored.complement,
+    addressDistrict: stored.district,
+    city: stored.city,
+    localityCode: stored.localityCode,
+    stateOrProvince: stored.state,
+    postalCode: stored.postalCode,
+  };
 }

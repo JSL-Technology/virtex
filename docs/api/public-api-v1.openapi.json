@@ -1472,9 +1472,30 @@
             "type": "string",
             "maxLength": 255
           },
+          "addressNumber": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The number on the street, where the customer’s country states it apart (Brazil’s `nro`)."
+          },
+          "addressComplement": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "What the address adds to the number: floor, unit (Brazil’s `xCpl`)."
+          },
+          "addressDistrict": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The neighbourhood, where the customer’s country states it (Brazil’s `xBairro`)."
+          },
           "city": {
             "type": "string",
             "maxLength": 255
+          },
+          "localityCode": {
+            "type": "string",
+            "maxLength": 12,
+            "example": "3550308",
+            "description": "The authority’s code of the locality, where the customer’s country codes them (Brazil’s IBGE município). `city` is then its name."
           },
           "stateOrProvince": {
             "type": "string",
@@ -2263,7 +2284,32 @@
               "null"
             ]
           },
+          "addressNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addressComplement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addressDistrict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "localityCode": {
+            "example": "3550308",
             "type": [
               "string",
               "null"
@@ -2322,7 +2368,11 @@
           "email",
           "phone",
           "address",
+          "addressNumber",
+          "addressComplement",
+          "addressDistrict",
           "city",
+          "localityCode",
           "stateOrProvince",
           "postalCode",
           "country",
@@ -3218,9 +3268,30 @@
             "type": "string",
             "maxLength": 255
           },
+          "addressNumber": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The number on the street, where the customer’s country states it apart (Brazil’s `nro`)."
+          },
+          "addressComplement": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "What the address adds to the number: floor, unit (Brazil’s `xCpl`)."
+          },
+          "addressDistrict": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The neighbourhood, where the customer’s country states it (Brazil’s `xBairro`)."
+          },
           "city": {
             "type": "string",
             "maxLength": 255
+          },
+          "localityCode": {
+            "type": "string",
+            "maxLength": 12,
+            "example": "3550308",
+            "description": "The authority’s code of the locality, where the customer’s country codes them (Brazil’s IBGE município). `city` is then its name."
           },
           "stateOrProvince": {
             "type": "string",

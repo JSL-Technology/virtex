@@ -22,7 +22,6 @@ import {
   fiscalIdentifierLabel,
   knownMarket,
   normalizeFiscalFields,
-  storedDivision,
   validateFiscalFields,
   validateTaxId,
 } from '../markets';
@@ -33,10 +32,23 @@ import {
 import { isIanaTimeZone, marketTimeZone } from '../shared/fiscal-clock';
 import { marketBooksLanguage } from '../shared/market-defaults';
 import { BadRequestError, ConflictError, InternalServerError, NotFoundError } from '../i18n/localized.exception';
+import { assertStoredAddress } from '../shared/addresses/stored-address';
 import { PlanChangeReason } from '../saas/plan-change';
 import { ControlPlaneService } from '../control-plane/control-plane.service';
 import { SubscriptionsService } from '../control-plane/subscriptions/subscriptions.service';
 import { InjectTenantRepository } from '../shared/tenancy/tenant-unit-of-work';
+
+/** The lines of the company's address its profile edits. */
+const ADDRESS_LINES_OF_ORGANIZATION = [
+  'address',
+  'addressNumber',
+  'addressComplement',
+  'addressDistrict',
+  'city',
+  'localityCode',
+  'state',
+  'postalCode',
+] as const satisfies readonly (keyof UpdateOrganizationDto)[];
 
 @Injectable()
 export class OrganizationsService {
@@ -93,22 +105,36 @@ export class OrganizationsService {
     const { fiscalProfile, ...changes } = updateOrganizationDto;
     Object.assign(organization, changes);
 
-    // The division of the address in the one form signup stores (`storedDivision`): where the
-    // market codes its divisions, one of those codes and nothing else. A name used to get through
-    // here, and the e-CF read it back by comparing it without accents (L-7). The country decides
-    // which divisions exist.
-    if (updateOrganizationDto.state !== undefined) {
-      const market = knownMarket(country);
-      if (market) {
-        const state = storedDivision(country, organization.state);
-        if (state === null) {
-          throw new BadRequestError('organizations.state_not_division_of_country', {
-            value: organization.state ?? '',
-            name: market.profile.name,
-          });
-        }
-        organization.state = state;
-      }
+    // The address in the one form every door stores (`storedAddress`), judged whole whenever a line
+    // of it moves: its division one of the market's codes, the parts its market declares, the
+    // locality by the authority's code within the division, and what the company's documents
+    // cannot go without. A name used to get through as the division, and the e-CF read it back by
+    // comparing it without accents (L-7); the postal code went unchecked here.
+    if (ADDRESS_LINES_OF_ORGANIZATION.some((line) => updateOrganizationDto[line] !== undefined)) {
+      const stored = assertStoredAddress(
+        country,
+        {
+          address: organization.address,
+          number: organization.addressNumber,
+          complement: organization.addressComplement,
+          district: organization.addressDistrict,
+          city: organization.city,
+          localityCode: organization.localityCode,
+          state: organization.state,
+          postalCode: organization.postalCode,
+        },
+        'company',
+      );
+      Object.assign(organization, {
+        address: stored.address,
+        addressNumber: stored.number,
+        addressComplement: stored.complement,
+        addressDistrict: stored.district,
+        city: stored.city,
+        localityCode: stored.localityCode,
+        state: stored.state,
+        postalCode: stored.postalCode,
+      });
     }
 
     if (identityTouched) {

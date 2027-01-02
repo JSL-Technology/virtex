@@ -1,0 +1,52 @@
+{
+  "addresses.lines.address": {
+    "es": "Dirección",
+    "en": "Street address",
+    "pt": "Logradouro"
+  },
+  "addresses.lines.city": {
+    "es": "Ciudad",
+    "en": "City",
+    "pt": "Cidade"
+  },
+  "addresses.lines.complement": {
+    "es": "Complemento",
+    "en": "Address line 2",
+    "pt": "Complemento"
+  },
+  "addresses.lines.country": {
+    "es": "País",
+    "en": "Country",
+    "pt": "País"
+  },
+  "addresses.lines.district": {
+    "es": "Barrio",
+    "en": "District",
+    "pt": "Bairro"
+  },
+  "addresses.lines.locality_code": {
+    "es": "Código de la localidad",
+    "en": "Locality code",
+    "pt": "Código da localidade"
+  },
+  "addresses.lines.number": {
+    "es": "Número",
+    "en": "Number",
+    "pt": "Número"
+  },
+  "addresses.lines.postal_code": {
+    "es": "Código postal",
+    "en": "Postal code",
+    "pt": "Código postal"
+  },
+  "addresses.lines.state": {
+    "es": "División territorial",
+    "en": "State or province",
+    "pt": "Estado ou província"
+  },
+  "addresses.refused": {
+    "es": "La dirección no se puede guardar así. Revisa: {{lines}}.",
+    "en": "The address cannot be saved as it is. Check: {{lines}}.",
+    "pt": "O endereço não pode ser salvo assim. Revise: {{lines}}."
+  }
+}

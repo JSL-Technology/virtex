@@ -444,5 +444,20 @@
     "es": "Como lo declara la empresa",
     "en": "As the company declares it",
     "pt": "Como a empresa declara"
+  },
+  "fiscal.labels.address_number": {
+    "es": "Número",
+    "en": "Number",
+    "pt": "Número"
+  },
+  "fiscal.labels.address_complement": {
+    "es": "Complemento",
+    "en": "Address line 2",
+    "pt": "Complemento"
+  },
+  "fiscal.labels.district": {
+    "es": "Barrio",
+    "en": "District",
+    "pt": "Bairro"
   }
 }

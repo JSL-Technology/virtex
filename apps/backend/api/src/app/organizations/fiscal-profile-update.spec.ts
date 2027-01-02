@@ -17,7 +17,16 @@ describe('OrganizationsService.update — the fiscal profile', () => {
     const service = organizationsServiceWith({ organizationRepository: repository });
     return { service, repository };
   };
-  const DOMINICAN = { id: 'org-1', country: 'DO', taxId: '131246753', taxpayerKind: 'company', fiscalProfile: { tipoIngreso: '01' } } as Partial<Organization>;
+  const DOMINICAN = {
+    id: 'org-1',
+    country: 'DO',
+    taxId: '131246753',
+    taxpayerKind: 'company',
+    fiscalProfile: { tipoIngreso: '01' },
+    address: 'Av. Winston Churchill 1099',
+    city: 'Santo Domingo',
+    state: '01',
+  } as Partial<Organization>;
 
   it('stores a published answer, trimmed, and nothing the market does not ask for', async () => {
     const { service, repository } = serviceFor(DOMINICAN);
@@ -87,19 +96,30 @@ describe('OrganizationsService.update — the fiscal profile', () => {
   describe('the division of the address', () => {
     const IN_SANTO_DOMINGO = { ...DOMINICAN, state: '32', fiscalProfile: { tipoIngreso: '01', municipio: '320100' } } as Partial<Organization>;
 
-    it.each([['a name', 'Santo Domingo'], ['the schema\'s six-digit form', '320000'], ['nothing', '  ']])(
-      'refuses %s where the market codes its divisions',
-      async (_case, state) => {
-        const { service, repository } = serviceFor(IN_SANTO_DOMINGO);
-        await expect(service.update('org-1', { state })).rejects.toMatchObject({
-          messageKey: 'organizations.state_not_division_of_country',
-        });
-        expect(repository.save).not.toHaveBeenCalled();
-      },
-    );
+    it.each([
+      ['a name', 'Santo Domingo', 'unknown_division'],
+      ['the schema\'s six-digit form', '320000', 'unknown_division'],
+      ['nothing', '  ', 'required'],
+    ])('refuses %s where the market codes its divisions', async (_case, state, reason) => {
+      const { service, repository } = serviceFor(IN_SANTO_DOMINGO);
+      await expect(service.update('org-1', { state })).rejects.toMatchObject({
+        messageKey: 'addresses.refused',
+        params: { lines: [{ messageKey: 'fiscal.labels.province' }], problems: [{ line: 'state', reason }] },
+      });
+      expect(repository.save).not.toHaveBeenCalled();
+    });
 
     it('stores a division as its code', async () => {
-      const { service } = serviceFor({ id: 'org-1', country: 'MX', taxId: 'DEM010203AB5', taxpayerKind: 'company', fiscalProfile: null });
+      const { service } = serviceFor({
+        id: 'org-1',
+        country: 'MX',
+        taxId: 'DEM010203AB5',
+        taxpayerKind: 'company',
+        fiscalProfile: null,
+        address: 'Paseo de la Reforma 222',
+        city: 'Ciudad de México',
+        postalCode: '06600',
+      });
       const saved = await service.update('org-1', { state: ' cmx ' });
       expect(saved.state).toBe('CMX');
     });

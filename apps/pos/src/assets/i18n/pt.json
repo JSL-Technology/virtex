@@ -1206,7 +1206,6 @@
   "validation.register_user.address_must_text": "O endereço deve ser texto.",
   "validation.register_user.city_cannot_longer_than_120_characters": "A cidade não pode ter mais de 120 caracteres.",
   "validation.register_user.city_must_text": "A cidade deve ser texto.",
-  "validation.register_user.city_required": "A cidade é obrigatória.",
   "validation.register_user.country_required": "O país é obrigatório.",
   "validation.register_user.email_address_cannot_empty": "O e-mail não pode ficar vazio.",
   "validation.register_user.email_address_not_valid": "O formato do e-mail não é válido.",

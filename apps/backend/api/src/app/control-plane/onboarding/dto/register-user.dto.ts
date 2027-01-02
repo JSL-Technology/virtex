@@ -154,11 +154,46 @@ export class RegisterUserDto {
     @MaxLength(200, { message: 'validation.register_user.address_cannot_longer_than_200_characters' })
     address: string;
 
-    @ApiProperty({ example: 'Santo Domingo', description: 'City / municipality' })
-    @IsNotEmpty({ message: 'validation.register_user.city_required' })
+    /**
+     * The parts of the street line the company's market states apart from it, and its locality by
+     * the authority's code: Brazil's `nro`, `xCpl`, `xBairro` and IBGE município. What each market
+     * declares, and which the company must state, is its address model's (`storedAddress`), judged
+     * by the registration strategy.
+     */
+    @ApiProperty({ example: '1578', description: 'Number on the street, where the market states it apart', required: false })
+    @IsOptional()
+    @IsString()
+    @MaxLength(60)
+    addressNumber?: string;
+
+    @ApiProperty({ example: 'Andar 4', description: 'Complement of the number, where the market states it apart', required: false })
+    @IsOptional()
+    @IsString()
+    @MaxLength(60)
+    addressComplement?: string;
+
+    @ApiProperty({ example: 'Bela Vista', description: 'Neighbourhood, where the market states it', required: false })
+    @IsOptional()
+    @IsString()
+    @MaxLength(60)
+    addressDistrict?: string;
+
+    @ApiProperty({ example: '3550308', description: "The authority's code of the locality, where the market codes them", required: false })
+    @IsOptional()
+    @IsString()
+    @MaxLength(12)
+    localityCode?: string;
+
+    /**
+     * The locality as text, where the market names it so. Where the market names it by the
+     * authority's code (`localityCode`), this is the catalogue's name or nothing: the address model
+     * decides which the company must state (`storedAddress`).
+     */
+    @ApiProperty({ example: 'Santo Domingo', description: 'City / municipality', required: false })
+    @IsOptional()
     @IsString({ message: 'validation.register_user.city_must_text' })
     @MaxLength(120, { message: 'validation.register_user.city_cannot_longer_than_120_characters' })
-    city: string;
+    city?: string;
 
     @ApiProperty({ example: '32', description: 'First-level administrative division code or name' })
     @IsStateValidForCountry()

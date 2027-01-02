@@ -1,5 +1,5 @@
 import { Customer } from '../customers/entities/customer.entity';
-import { buyerSnapshotFrom, buyerSnapshotOf, isoCountry } from './buyer-snapshot';
+import { buyerSnapshotFrom, buyerSnapshotOf } from './buyer-snapshot';
 
 /**
  * The buyer a document records travels with the kind of document their identifier is (QA-04): an
@@ -18,7 +18,7 @@ describe('the buyer a document records', () => {
       city: 'Miami',
       stateOrProvince: 'FL',
       postalCode: '33101',
-      country: 'us',
+      country: 'US',
       ...overrides,
     });
 
@@ -28,7 +28,11 @@ describe('the buyer a document records', () => {
     expect(buyerSnapshotOf(customer())).toEqual({
       customerName: 'Acme Imports LLC',
       customerAddress: '100 Main St',
+      customerAddressNumber: null,
+      customerAddressComplement: null,
+      customerAddressDistrict: null,
       customerCity: 'Miami',
+      customerLocalityCode: null,
       customerStateOrProvince: 'FL',
       customerPostalCode: '33101',
       customerTaxId: 'X1234567',
@@ -49,7 +53,34 @@ describe('the buyer a document records', () => {
     expect(buyerSnapshotFrom(frozen).customerFiscalProfile).toEqual({ condicionIva: '1' });
   });
 
-  it('a customer without a number names no document, and a country that is not a code is none', () => {
+  it('freezes the parts of a Brazilian street line and the município by its IBGE code', () => {
+    const frozen = buyerSnapshotOf(
+      customer({
+        address: 'Avenida Paulista',
+        addressNumber: '1578',
+        addressComplement: 'Andar 4',
+        addressDistrict: 'Bela Vista',
+        city: 'São Paulo',
+        localityCode: '3550308',
+        stateOrProvince: 'SP',
+        postalCode: '01310-200',
+        country: 'BR',
+      }),
+    );
+    expect(frozen).toMatchObject({
+      customerAddress: 'Avenida Paulista',
+      customerAddressNumber: '1578',
+      customerAddressComplement: 'Andar 4',
+      customerAddressDistrict: 'Bela Vista',
+      customerCity: 'São Paulo',
+      customerLocalityCode: '3550308',
+      customerStateOrProvince: 'SP',
+      customerCountry: 'BR',
+    });
+    expect(buyerSnapshotFrom(frozen)).toEqual(frozen);
+  });
+
+  it('a customer without a number names no document, and a customer without a country none', () => {
     // A number and its document, or neither (`CK_customers_identity_document`, L-8a).
     const anonymous = buyerSnapshotOf(
       customer({
@@ -57,7 +88,7 @@ describe('the buyer a document records', () => {
         identityDocumentTypeCode: null,
         identityDocumentCountry: null,
         taxpayerKind: null,
-        country: 'Estados Unidos',
+        country: undefined,
       }),
     );
     expect(anonymous).toMatchObject({ customerTaxId: null, customerTaxIdType: null, customerTaxIdCountry: null, customerCountry: null });
@@ -66,11 +97,5 @@ describe('the buyer a document records', () => {
   it('a note copies the buyer of the document it modifies, kind and all', () => {
     const invoice = buyerSnapshotOf(customer());
     expect(buyerSnapshotFrom(invoice)).toEqual(invoice);
-  });
-
-  it('reads two-letter codes only', () => {
-    expect(isoCountry(' do ')).toBe('DO');
-    expect(isoCountry('DOM')).toBeNull();
-    expect(isoCountry(null)).toBeNull();
   });
 });

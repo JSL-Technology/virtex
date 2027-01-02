@@ -30,7 +30,9 @@ import type { RegisterCheckoutDto } from './dto/register-checkout.dto';
 import { Plan } from '../../saas/entities/plan.entity';
 import { MembershipService } from '../../organizations/services/membership.service';
 import { UserCacheService } from '../../auth/modules/user-cache.service';
-import { canonicalizeTaxId, normalizeFiscalFields, storedDivision, type TaxpayerKindValue } from '../../markets';
+import { canonicalizeTaxId, normalizeFiscalFields, type TaxpayerKindValue } from '../../markets';
+import { assertStoredAddress } from '../../shared/addresses/stored-address';
+import { registrationAddressOf, type RegistrationAddressLines } from './fiscal/registration-address';
 import { RegistrationPaymentPort } from './ports/registration-payment.port';
 import { BadRequestError, ConflictError, InternalServerError } from '../../i18n/localized.exception';
 import { PlanChangeReason } from '../../saas/plan-change';
@@ -83,7 +85,11 @@ interface MaterializeAccountData {
   industry: string | null;
   companySize: string | null;
   address: string | null;
+  addressNumber: string | null;
+  addressComplement: string | null;
+  addressDistrict: string | null;
   city: string | null;
+  localityCode: string | null;
   state: string | null;
   postalCode: string | null;
   /** The market it is registered in; the catalogue registers it (`assertMarketRegistered`). */
@@ -222,7 +228,11 @@ export class TenantOnboardingService {
         industry: data.industry,
         companySize: data.companySize,
         address: data.address,
+        addressNumber: data.addressNumber,
+        addressComplement: data.addressComplement,
+        addressDistrict: data.addressDistrict,
         city: data.city,
+        localityCode: data.localityCode,
         state: data.state,
         postalCode: data.postalCode,
         country: data.countryCode,
@@ -339,7 +349,11 @@ export class TenantOnboardingService {
           industry: null,
           companySize: null,
           address: null,
+          addressNumber: null,
+          addressComplement: null,
+          addressDistrict: null,
           city: null,
+          localityCode: null,
           state: null,
           postalCode: null,
           countryCode,
@@ -473,11 +487,9 @@ export class TenantOnboardingService {
       ),
       industry: dto.industry ?? null,
       companySize: dto.companySize ?? null,
-      address: dto.address ?? null,
-      city: dto.city ?? null,
-      // The division in the one form every door stores (`storedDivision`), as the DTO checked it.
-      state: storedDivision(dto.countryCode, dto.state),
-      postalCode: dto.postalCode ?? null,
+      // The address in the one form every door stores (`storedAddress`), as the registration
+      // strategy judged it a moment ago.
+      ...pendingAddressOf(dto),
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
       termsVersion: consent.termsVersion,
@@ -599,11 +611,9 @@ export class TenantOnboardingService {
       ),
       industry: dto.industry ?? null,
       companySize: dto.companySize ?? null,
-      address: dto.address ?? null,
-      city: dto.city ?? null,
-      // The division in the one form every door stores (`storedDivision`), as the DTO checked it.
-      state: storedDivision(dto.countryCode, dto.state),
-      postalCode: dto.postalCode ?? null,
+      // The address in the one form every door stores (`storedAddress`), as the registration
+      // strategy judged it a moment ago.
+      ...pendingAddressOf(dto),
       countryCode: dto.countryCode.toUpperCase(),
       planSlug,
       // Adding a company asks for no acceptance (`AddCompanyCheckoutDto`), so this signup records none.
@@ -755,7 +765,11 @@ export class TenantOnboardingService {
           industry: pending.industry,
           companySize: pending.companySize,
           address: pending.address,
+          addressNumber: pending.addressNumber,
+          addressComplement: pending.addressComplement,
+          addressDistrict: pending.addressDistrict,
           city: pending.city,
+          localityCode: pending.localityCode,
           state: pending.state,
           postalCode: pending.postalCode,
           countryCode: pending.countryCode,
@@ -837,4 +851,23 @@ export class TenantOnboardingService {
     founder.organizationId = organizationId;
     return founder;
   }
+}
+
+/**
+ * A signup's address as the pending row keeps it: in its stored form (`storedAddress`), so the
+ * company it becomes holds exactly what was judged. The strategy refused it already if it was not
+ * acceptable; asked again here, the rule refuses the same way rather than storing it otherwise.
+ */
+function pendingAddressOf(dto: { countryCode: string } & RegistrationAddressLines) {
+  const stored = assertStoredAddress(dto.countryCode, registrationAddressOf(dto), 'company');
+  return {
+    address: stored.address,
+    addressNumber: stored.number,
+    addressComplement: stored.complement,
+    addressDistrict: stored.district,
+    city: stored.city,
+    localityCode: stored.localityCode,
+    state: stored.state,
+    postalCode: stored.postalCode,
+  };
 }

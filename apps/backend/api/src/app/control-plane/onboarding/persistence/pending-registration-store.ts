@@ -20,7 +20,11 @@ export interface PendingApplicant {
   industry: string | null;
   companySize: string | null;
   address: string | null;
+  addressNumber: string | null;
+  addressComplement: string | null;
+  addressDistrict: string | null;
   city: string | null;
+  localityCode: string | null;
   state: string | null;
   postalCode: string | null;
   countryCode: string;
@@ -147,7 +151,11 @@ interface ClaimedRow {
   industry: string | null;
   company_size: string | null;
   address: string | null;
+  address_number: string | null;
+  address_complement: string | null;
+  address_district: string | null;
   city: string | null;
+  locality_code: string | null;
   state: string | null;
   postal_code: string | null;
   country_code: string;
@@ -178,7 +186,11 @@ function claimed(row: ClaimedRow): ClaimedRegistration {
     industry: row.industry,
     companySize: row.company_size,
     address: row.address,
+    addressNumber: row.address_number,
+    addressComplement: row.address_complement,
+    addressDistrict: row.address_district,
     city: row.city,
+    localityCode: row.locality_code,
     state: row.state,
     postalCode: row.postal_code,
     countryCode: row.country_code,

@@ -16,8 +16,18 @@ export interface DocumentBuyer {
   identity: { taxId: string; document: PartyDocumentKey } | null;
   /** A juridical or a natural person; stated whenever there is a number (`CK_invoices_customer_taxpayer_kind`). */
   kind: TaxpayerKindValue | null;
+  /** The street line, without the parts its country's model states apart (`xLgr`). */
   address: string | null;
+  /** The number on the street, where the buyer's country states it apart (`nro`). */
+  number: string | null;
+  /** What the address adds to the number (`xCpl`). */
+  complement: string | null;
+  /** The neighbourhood (`xBairro`). */
+  district: string | null;
+  /** The locality's name: the catalogue's, where the buyer's country codes its localities. */
   city: string | null;
+  /** The authority's code of the locality (`cMun`), where the buyer's country has a catalogue. */
+  localityCode: string | null;
   stateOrProvince: string | null;
   postalCode: string | null;
   /** ISO 3166-1 alpha-2, or null. */
@@ -38,7 +48,11 @@ type FrozenBuyer = Pick<
   | 'customerTaxpayerKind'
   | 'customerFiscalProfile'
   | 'customerAddress'
+  | 'customerAddressNumber'
+  | 'customerAddressComplement'
+  | 'customerAddressDistrict'
   | 'customerCity'
+  | 'customerLocalityCode'
   | 'customerStateOrProvince'
   | 'customerPostalCode'
   | 'customerCountry'
@@ -62,7 +76,11 @@ export function documentBuyerOf(invoice: FrozenBuyer): DocumentBuyer {
       taxId && code && country ? { taxId, document: { code, country } } : null,
     kind: invoice.customerTaxpayerKind ?? null,
     address: invoice.customerAddress?.trim() || null,
+    number: invoice.customerAddressNumber?.trim() || null,
+    complement: invoice.customerAddressComplement?.trim() || null,
+    district: invoice.customerAddressDistrict?.trim() || null,
     city: invoice.customerCity?.trim() || null,
+    localityCode: invoice.customerLocalityCode ?? null,
     stateOrProvince: invoice.customerStateOrProvince?.trim() || null,
     postalCode: invoice.customerPostalCode?.trim() || null,
     country: invoice.customerCountry ?? null,

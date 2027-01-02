@@ -104,7 +104,19 @@ export class PublicCustomer {
   address: string | null;
 
   @ApiProperty(nullableText)
+  addressNumber: string | null;
+
+  @ApiProperty(nullableText)
+  addressComplement: string | null;
+
+  @ApiProperty(nullableText)
+  addressDistrict: string | null;
+
+  @ApiProperty(nullableText)
   city: string | null;
+
+  @ApiProperty({ ...nullableText, example: '3550308' })
+  localityCode: string | null;
 
   @ApiProperty(nullableText)
   stateOrProvince: string | null;
@@ -233,12 +245,40 @@ class CustomerDetails {
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   address?: string;
 
+  @ApiPropertyOptional({ ...text(60), description: 'The number on the street, where the customer’s country states it apart (Brazil’s `nro`).' })
+  @BlankToUndefined()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressNumber?: string;
+
+  @ApiPropertyOptional({ ...text(60), description: 'What the address adds to the number: floor, unit (Brazil’s `xCpl`).' })
+  @BlankToUndefined()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressComplement?: string;
+
+  @ApiPropertyOptional({ ...text(60), description: 'The neighbourhood, where the customer’s country states it (Brazil’s `xBairro`).' })
+  @BlankToUndefined()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60, { message: 'validation.constraints.max_length|{"max":60}' })
+  addressDistrict?: string;
+
   @ApiPropertyOptional(text(255))
   @BlankToUndefined()
   @IsOptional()
   @IsString()
   @MaxLength(255, { message: 'validation.constraints.max_length|{"max":255}' })
   city?: string;
+
+  @ApiPropertyOptional({ ...text(12), example: '3550308', description: 'The authority’s code of the locality, where the customer’s country codes them (Brazil’s IBGE município). `city` is then its name.' })
+  @BlankToUndefined()
+  @IsOptional()
+  @IsString()
+  @MaxLength(12, { message: 'validation.constraints.max_length|{"max":12}' })
+  localityCode?: string;
 
   @ApiPropertyOptional(text(255))
   @BlankToUndefined()
@@ -290,7 +330,11 @@ export function toPublicCustomer(customer: Customer, paymentTermDays: number | n
     email: customer.email ?? null,
     phone: customer.phone ?? null,
     address: customer.address ?? null,
+    addressNumber: customer.addressNumber ?? null,
+    addressComplement: customer.addressComplement ?? null,
+    addressDistrict: customer.addressDistrict ?? null,
     city: customer.city ?? null,
+    localityCode: customer.localityCode ?? null,
     stateOrProvince: customer.stateOrProvince ?? null,
     postalCode: customer.postalCode ?? null,
     country: customer.country ?? null,

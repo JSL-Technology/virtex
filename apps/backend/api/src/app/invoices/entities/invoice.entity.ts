@@ -22,6 +22,7 @@ import { numericTransformer, numericTransformerNotNull, numericTransformerWithDe
 import { roundToCurrency } from '../../common/money';
 import { BranchRef, IssuedAtBranch } from '../../organizations/contracts/branch.contract';
 import { ADJUSTMENT_REASONS, type AdjustmentReason, type TaxpayerKindValue } from '../../markets';
+import { addressDivisionCheck, addressMarketCheck, INVOICE_BUYER_ADDRESS } from '../../shared/database/address-checks';
 
 export enum InvoiceStatus {
   /** Prepared but not issued. Carries NO fiscal number and is not posted to the ledger. */
@@ -169,6 +170,10 @@ export enum PaymentMethod {
 @Index('IDX_invoices_fiscal_sequence', ['organizationId', 'fiscalDocumentType', 'fiscalSeries', 'fiscalSequence'], {
   where: '"fiscal_sequence" IS NOT NULL',
 })
+// The buyer's address as frozen holds to the model of its country, as the customer's did
+// (`AddressesStateTheirParts1790204500000`).
+@Check('CHK_invoices_customer_address_market', addressMarketCheck(INVOICE_BUYER_ADDRESS))
+@Check('CHK_invoices_customer_division_coded', addressDivisionCheck(INVOICE_BUYER_ADDRESS))
 export class Invoice {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -325,6 +330,19 @@ export class Invoice {
    */
   @Column({ name: 'customer_city', type: 'varchar', nullable: true })
   customerCity?: string | null;
+
+  /** The parts of the buyer's street line and its locality's code, frozen with the rest (F-53a). */
+  @Column({ name: 'customer_address_number', type: 'varchar', length: 60, nullable: true })
+  customerAddressNumber?: string | null;
+
+  @Column({ name: 'customer_address_complement', type: 'varchar', length: 60, nullable: true })
+  customerAddressComplement?: string | null;
+
+  @Column({ name: 'customer_address_district', type: 'varchar', length: 60, nullable: true })
+  customerAddressDistrict?: string | null;
+
+  @Column({ name: 'customer_locality_code', type: 'varchar', length: 12, nullable: true })
+  customerLocalityCode?: string | null;
 
   @Column({ name: 'customer_state_or_province', type: 'varchar', nullable: true })
   customerStateOrProvince?: string | null;

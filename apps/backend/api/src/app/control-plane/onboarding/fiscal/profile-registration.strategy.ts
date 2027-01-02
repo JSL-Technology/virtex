@@ -7,6 +7,8 @@ import { User } from '../../../users/entities/user.entity/user.entity';
 import { OrganizationsService } from '../../../organizations/organizations.service';
 import { fiscalIdentifierLabel, knownMarket, validateTaxId } from '../../../markets';
 import { BadRequestError } from '../../../i18n/localized.exception';
+import { assertStoredAddress } from '../../../shared/addresses/stored-address';
+import { registrationAddressOf } from './registration-address';
 
 /**
  * The registration rules for every supported market, driven by the country profile.
@@ -47,9 +49,10 @@ export class ProfileRegistrationStrategy implements CountryRegistrationStrategy 
       throw new BadRequestError('auth.label_not_valid_name', { label: fiscalIdentifierLabel(market.code), name: market.profile.name });
     }
 
-    if (market.profile.address.postalCodeRequired && !dto.postalCode?.trim()) {
-      throw new BadRequestError('auth.postal_code_label_required_name', { postalCodeLabel: market.profile.address.postalCodeLabel, name: market.profile.name });
-    }
+    // The address by the market's model, as every door judges it (`storedAddress`): what the
+    // company's documents cannot go without — the postal code where the market requires one, the
+    // Brazilian number, bairro and município — and each line in the form the documents read.
+    assertStoredAddress(market.code, registrationAddressOf(dto), 'company');
   }
 
   async provision(

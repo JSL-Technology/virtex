@@ -490,6 +490,9 @@ describe('TenantOnboardingService', () => {
       firstName: 'Ana',
       lastName: 'Pérez',
       organizationName: 'Acme',
+      address: 'Av. Winston Churchill 1099',
+      city: 'Santo Domingo',
+      state: '01',
       acceptTerms: true,
       termsVersion: LEGAL_DOCUMENTS.terms.version,
       privacyVersion: LEGAL_DOCUMENTS.privacy.version,
@@ -613,7 +616,10 @@ describe('TenantOnboardingService', () => {
       taxId: '131000001',
       address: 'Av. 27 de Febrero 1',
       city: 'Santo Domingo',
-      state: 'DN',
+      // The Distrito Nacional, by the code the DGII publishes for it: its name or an abbreviation
+      // is no division of the Dominican Republic, and the signup is refused rather than stored
+      // without one.
+      state: '01',
     } as never;
 
     beforeEach(() => {

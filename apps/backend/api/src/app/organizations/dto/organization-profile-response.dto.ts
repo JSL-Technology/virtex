@@ -18,7 +18,13 @@ import { TaxpayerKind, type TaxpayerKindValue } from '../../markets';
  */
 export class OrganizationProfileResponseDto extends OrganizationResponseDto {
   @ApiPropertyOptional() @Expose() address: string | null;
+  /** The parts of the street line its market states apart (`storedAddress`). */
+  @ApiPropertyOptional() @Expose() addressNumber: string | null;
+  @ApiPropertyOptional() @Expose() addressComplement: string | null;
+  @ApiPropertyOptional() @Expose() addressDistrict: string | null;
   @ApiPropertyOptional() @Expose() city: string | null;
+  /** The authority's code of the locality, where the market codes them (Brazil's IBGE `cMun`). */
+  @ApiPropertyOptional() @Expose() localityCode: string | null;
   /** First-level division: a coded value (`TX`, `CMX`, `32`) where the country publishes one. */
   @ApiPropertyOptional() @Expose() state: string | null;
   @ApiPropertyOptional() @Expose() postalCode: string | null;

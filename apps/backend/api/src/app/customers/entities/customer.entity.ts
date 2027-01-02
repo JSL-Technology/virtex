@@ -24,6 +24,7 @@ import {
   numericTransformerNotNull,
 } from '../../common/database/numeric.transformer';
 import { blankToNullTransformer } from '../../common/database/blank-to-null.transformer';
+import { addressDivisionCheck, addressMarketCheck, CUSTOMER_ADDRESS } from '../../shared/database/address-checks';
 
 export enum CustomerStatus {
   LEAD = 'LEAD',
@@ -90,6 +91,12 @@ export enum CustomerStatus {
   `(COALESCE(taxpayer_type, '') <> 'INDIVIDUAL' OR COALESCE(taxpayer_kind, '') = 'individual')
     AND (COALESCE(taxpayer_type, '') NOT IN ('COMPANY', 'GOVERNMENT') OR COALESCE(taxpayer_kind, '') = 'company')`,
 )
+// The customer's address holds to the model of ITS country (`AddressesStateTheirParts1790204500000`,
+// `storedAddress`): a two-letter ISO code, the divisions its market codes, the parts it declares and
+// the locality by the authority's code within its division.
+@Check('CHK_customers_country_iso', `"country" IS NULL OR "country" ~ '^[A-Z]{2}$'`)
+@Check('CHK_customers_address_market', addressMarketCheck(CUSTOMER_ADDRESS))
+@Check('CHK_customers_division_coded', addressDivisionCheck(CUSTOMER_ADDRESS))
 export class Customer {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -225,20 +232,39 @@ export class Customer {
   @Column({ name: 'fiscal_profile', type: 'jsonb', default: () => `'{}'` })
   fiscalProfile: Record<string, string>;
 
+  /** The street line, without the parts its country's model states apart from it. */
   @Column({ nullable: true, type: 'text' })
-  address?: string;
+  address?: string | null;
 
-  @Column({ nullable: true })
-  city?: string;
+  /** The number on the street, where the customer's country states it apart (`nro`). */
+  @Column({ type: 'varchar', name: 'address_number', length: 60, nullable: true })
+  addressNumber?: string | null;
 
-  @Column({ nullable: true })
-  stateOrProvince?: string;
+  /** What the address adds to the number: floor, unit (`xCpl`). */
+  @Column({ type: 'varchar', name: 'address_complement', length: 60, nullable: true })
+  addressComplement?: string | null;
 
-  @Column({ nullable: true })
-  postalCode?: string;
+  /** The neighbourhood, where the customer's country states it (`xBairro`). */
+  @Column({ type: 'varchar', name: 'address_district', length: 60, nullable: true })
+  addressDistrict?: string | null;
 
-  @Column({ nullable: true })
-  country: string;
+  /** The locality's name: the catalogue's, where the customer's country codes its localities. */
+  @Column({ type: 'varchar', nullable: true })
+  city?: string | null;
+
+  /** The authority's code of the locality, where the customer's country has a catalogue of them (`cMun`). */
+  @Column({ type: 'varchar', name: 'locality_code', length: 12, nullable: true })
+  localityCode?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  stateOrProvince?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  postalCode?: string | null;
+
+  /** The customer's country: an ISO 3166-1 alpha-2 code, whose address model the address follows. */
+  @Column({ type: 'varchar', nullable: true })
+  country: string | null;
 
   /**
    * The language this customer's documents are written in.

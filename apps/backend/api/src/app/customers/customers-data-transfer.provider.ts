@@ -42,7 +42,13 @@ export class CustomersDataTransferProvider implements DataTransferDataset<Import
     { key: 'correo', property: 'email', example: 'compras@ejemplo.test' },
     { key: 'telefono', property: 'phone' },
     { key: 'direccion', property: 'address', example: 'Calle Principal 100' },
+    // The parts of the street line and the locality's code, where the customer's country states
+    // them (`storedAddress`): Brazil's número, complemento, bairro and IBGE município.
+    { key: 'numero', property: 'addressNumber' },
+    { key: 'complemento', property: 'addressComplement' },
+    { key: 'barrio', property: 'addressDistrict' },
     { key: 'ciudad', property: 'city' },
+    { key: 'codigo_localidad', property: 'localityCode' },
     { key: 'provincia', property: 'stateOrProvince' },
     { key: 'codigo_postal', property: 'postalCode' },
     { key: 'pais', property: 'country', required: true },

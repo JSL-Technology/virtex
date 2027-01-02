@@ -5424,6 +5424,137 @@ que el producto tuviera el catálogo:
   - São Paulo tiene 645 municipios ordenados por nombre, y el país 5.571;
   - las UF del perfil salen del catálogo.
 
+### Tercer bloque, segunda parte: una regla de dirección por país en cada entrada
+
+**Problema.** En `413dfd21`, una dirección eran cinco líneas de texto, y cada entrada las leía a su
+manera:
+
+- **La NF-e no tenía de dónde sacar las partes de la dirección.**
+  - `nfe.builder.ts:221` escribe el bairro del emisor con su ciudad.
+  - `:223` escribe `xMun` con la ciudad en texto libre.
+  - No escribe `nro` en ninguna de las dos direcciones.
+  - `:248` escribe la `UF` del destinatario tal como se tecleó.
+- **El país de un cliente era cualquier texto.** `create-customer.dto.ts:153-155` solo exigía
+  `IsString IsNotEmpty`. El documento adivinaba el país: `buyer-snapshot.ts:59` lo leía con
+  `isoCountry()` (`:81`), que devuelve `null` para todo lo que no parezca un código. Además, la
+  división de un cliente nunca se comprobaba contra las de su país.
+- **La edición del perfil de la empresa solo comprobaba la división.**
+  `organizations.service.ts:100-112` dejaba pasar el código postal, que el alta exige, y cualquier
+  otra línea.
+- **El alta descartaba una división ilegible.** `tenant-onboarding.service.ts:479` y `:605`
+  guardaban `storedDivision(...)`, que devuelve `null` si el valor no es un código. Una división mal
+  escrita se guardaba como «ninguna», sin avisar. Las pruebas lo ocultaban: el alta de prueba de
+  `tenant-onboarding.service.spec.ts:616` enviaba `state: 'DN'`, que no es una provincia dominicana,
+  y se aceptaba.
+
+**Corrección.**
+
+- **El modelo de dirección del mercado declara sus partes.** `MarketAddressModel` tiene ahora:
+  - `parts`: número, complemento y barrio, cada uno con su palabra, su longitud y si la empresa debe
+    darlo;
+  - `locality.catalogue`: el catálogo de localidades de la autoridad, con la forma del código y la
+    división de cada prefijo;
+  - `streetMaxLength`.
+
+  Brasil declara las tres partes con el límite de 60 caracteres de la NF-e, el municipio por el
+  catálogo del IBGE (`IBGE_MUNICIPALITIES`) y la calle de hasta 60 caracteres.
+- **Una sola regla.** `markets/queries/address.ts` (`storedAddress`) devuelve la dirección en la
+  forma en que se guarda, o todos sus problemas, cada uno con su línea y su motivo. Nada se traduce
+  ni se adivina:
+  - el país debe ser un código ISO 3166-1;
+  - una parte que el mercado no declara no se guarda;
+  - la división debe ser uno de los códigos del mercado;
+  - un municipio brasileño va por su código, dentro de la UF que indica la dirección; sin UF, se
+    toma la del municipio;
+  - el nombre del municipio es el del catálogo, y una ciudad en texto no se busca en el catálogo;
+  - el código postal debe tener la forma del mercado.
+
+  La dirección de la empresa emite sus documentos, así que en todo mercado debe dar la calle, la
+  localidad y la división, y además las partes y el código postal que su mercado exige. La de un
+  cliente puede quedar incompleta.
+- **Todas las entradas la usan** (`shared/addresses/stored-address.ts`, `assertStoredAddress`):
+  - el alta (`profile-registration.strategy.ts`), y la fila pendiente hasta el pago, que guarda la
+    forma ya revisada;
+  - la edición del perfil de la empresa, que revisa la dirección entera cuando cambia una línea;
+  - el alta, la edición y la importación de clientes;
+  - la API pública.
+
+  Cada entrada rechaza con el mismo error, `addresses.refused`. El error nombra cada línea con la
+  palabra de su mercado, traducida a la lengua del lector, y lleva cada problema para que el cliente
+  marque el campo.
+- **Columnas y restricciones en PostgreSQL** (`AddressesStateTheirParts1790204500000`):
+  - `organizations`, `customers`, `invoices` (el comprador congelado) y `pending_registrations`
+    ganan número, complemento, barrio y código de localidad.
+  - `CHK_*_address_market` guarda una parte solo en el mercado que la declara. Guarda un código de
+    localidad solo donde hay catálogo, con su forma y dentro de la división.
+  - `CHK_*_division_coded` guarda como división solo uno de los códigos del mercado.
+  - `CHK_customers_country_iso` exige que el país sea un código de dos letras.
+  - Las expresiones son los literales de ese día. `shared/database/address-checks.ts` las genera
+    desde el registro de mercados para las entidades.
+- **El comprador se congela entero.** `buyer-snapshot.ts` copia las partes y el código, y el país
+  del cliente pasa tal cual: la regla ya lo guarda como código. `isoCountry()` desaparece.
+  `DocumentBuyer` lleva las partes a los constructores de documentos.
+- **La migración.** Primero comprueba, sin tocar nada, los valores tal como se guardarán y los
+  nombra tal como se escribieron. Si hay un país que no es un código o una división que no es de su
+  mercado, se detiene nombrando cada fila. Si no hay ninguno, pasa a mayúsculas el país del cliente
+  y la división de un mercado que codifica las suyas, solo cuando es el mismo código escrito de otra
+  forma. La división de un país que no es mercado del producto se deja como está. El `down`
+  devuelve las funciones del alta pendiente a como las dejó `PendingRegistrationNamesItsMarket1790203710000`.
+
+**Pruebas.**
+
+- **`markets/queries/address.spec.ts`:**
+  - una dirección brasileña completa;
+  - la UF que se toma del municipio, y dos lugares que no encajan;
+  - un código que el IBGE no publica o que tiene otra forma;
+  - una ciudad escrita sin código, y un nombre distinto del catálogo;
+  - lo que se exige a la empresa y lo que no se exige a un cliente;
+  - partes y códigos fuera de su mercado;
+  - longitudes, la forma del CEP y un país que no es un código.
+- **`addresses-by-market.integration.spec.ts`, en PostgreSQL.** Prueba los 19 mercados en las tres
+  tablas:
+  - cada parte;
+  - cada una de las 428 divisiones, un nombre y un código en minúsculas;
+  - el primer municipio de cada una de las 27 UF, dentro y fuera de su UF;
+  - un código mal formado, sin división y con un prefijo inexistente;
+  - un país que no es mercado.
+
+  Cada prueba se deshace en un savepoint y comprueba que la rechaza la restricción esperada y no
+  otra cosa. Control negativo: si se declara un barrio en la República Dominicana sin migración, la
+  prueba falla en las tres tablas.
+- **`addresses-state-their-parts.migration.spec.ts`:**
+  - se detiene nombrando un país y una división tal como se escribieron, y no cambia nada;
+  - normaliza `' br '`/`'sp'` y deja `Madrid` en texto;
+  - instala las columnas, las restricciones y las funciones del alta pendiente;
+  - el `down` lo devuelve todo como estaba.
+
+  Esta prueba encontró un fallo real: el `UPDATE` que normaliza combinaba `AND … IS NULL OR (CASE …)`
+  sin paréntesis, y pasaba a mayúsculas la división en texto de un país que no es mercado.
+- **`customer-address.integration.spec.ts` (en la raíz de `app/`, como toda prueba que cruza módulos), como `virtex_app` con RLS:**
+  - un cliente brasileño completo;
+  - un municipio de otra UF, rechazado sin tocar la fila;
+  - el cambio de país, que revisa de nuevo la dirección;
+  - un país que no es un código, rechazado por el servicio y por la tabla.
+- **`address-update.spec.ts` y `fiscal-profile-update.spec.ts`:** la edición del perfil de la
+  empresa.
+- **`registration-strategy.spec.ts`:** el alta.
+- **`pending-registration-row-security.integration.spec.ts`:** la fila pendiente conserva las partes
+  hasta el pago.
+
+**Límites documentados.**
+
+- **`customers.country` sigue admitiendo nulo.** Unas 25 suites insertan clientes sin país. Hacerlo
+  obligatorio es L-17; mientras tanto, lo protegen la restricción ISO y la validación del DTO.
+- **Sucursales.** Una sucursal tiene dirección propia pero no identificador fiscal, y el emisor de
+  la NF-e es la empresa. La emisión por establecimiento queda fuera de este bloque.
+- **Filiales.** Una filial se crea sin dirección y la da después en su perfil, bajo la misma regla.
+  Un documento que necesita una línea de la dirección de su emisor se rechaza antes de numerarse
+  (3c).
+- **F-63.** `customer_addresses` no tiene servicio que la escriba ni la lea. Se retira o se
+  implementa aparte (la `entrega` de la NF-e).
+- **Los formularios del cliente** piden las partes y el municipio en 3b2. Hasta entonces, un alta
+  brasileña desde la interfaz se rechaza con `addresses.refused` en vez de guardarse incompleta.
+
 ## F-62 · Un dato de la configuración fiscal se guardaba en cualquier mercado, y sobrevivía al régimen que dejaba de leerlo
 
 **Problema.** Cada mercado declara lo que su régimen pide a la empresa (`settingsFields`), pero en

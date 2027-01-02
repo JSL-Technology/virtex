@@ -1,6 +1,6 @@
 // Market package — see docs/ARQUITECTURA_MERCADOS.md. Every market has these same files.
 import type { AdministrativeDivision, MarketProfile } from '../contracts';
-import { brazilianStates } from './profile/localities';
+import { brazilianStates, IBGE_MUNICIPALITIES } from './profile/localities';
 
 /**
  * IBGE unidades federativas. The UF is what an NF-e carries, and it decides the ICMS regime,
@@ -24,6 +24,15 @@ export const profile: MarketProfile = {
     divisionLabel: 'Estado',
     divisionLabelKey: 'fiscal.labels.state',
     divisions: DIVISIONS,
+    // The NF-e states the municipality by the IBGE's code (`cMun`), and the issuer's is required:
+    // so is the number and the bairro of its street (`enderEmit`, leiaute 4.00, C06-C10).
+    locality: { label: 'Município', labelKey: 'fiscal.labels.municipality', catalogue: IBGE_MUNICIPALITIES },
+    streetMaxLength: 60,
+    parts: {
+      number: { label: 'Número', labelKey: 'fiscal.labels.address_number', maxLength: 60, required: true },
+      complement: { label: 'Complemento', labelKey: 'fiscal.labels.address_complement', maxLength: 60, required: false },
+      district: { label: 'Bairro', labelKey: 'fiscal.labels.district', maxLength: 60, required: true },
+    },
     postalCodeLabel: 'CEP',
     postalCodePattern: '^\\d{5}-?\\d{3}$',
     postalCodeRequired: true,

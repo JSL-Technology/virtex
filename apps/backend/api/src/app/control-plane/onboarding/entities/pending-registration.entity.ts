@@ -96,8 +96,21 @@ export class PendingRegistration {
   @Column({ type: 'varchar', nullable: true })
   address: string | null;
 
+  /** The parts of the street line and the locality's code, as `storedAddress` judged them. */
+  @Column({ name: 'address_number', type: 'varchar', length: 60, nullable: true })
+  addressNumber: string | null;
+
+  @Column({ name: 'address_complement', type: 'varchar', length: 60, nullable: true })
+  addressComplement: string | null;
+
+  @Column({ name: 'address_district', type: 'varchar', length: 60, nullable: true })
+  addressDistrict: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   city: string | null;
+
+  @Column({ name: 'locality_code', type: 'varchar', length: 12, nullable: true })
+  localityCode: string | null;
 
   @Column({ type: 'varchar', nullable: true })
   state: string | null;

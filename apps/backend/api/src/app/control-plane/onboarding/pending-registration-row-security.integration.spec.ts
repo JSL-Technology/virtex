@@ -41,7 +41,11 @@ describeWithDb('pending_registrations row-level security', () => {
     industry: null,
     companySize: null,
     address: null,
+    addressNumber: null,
+    addressComplement: null,
+    addressDistrict: null,
     city: null,
+    localityCode: null,
     state: null,
     postalCode: null,
     countryCode: 'DO',
@@ -134,6 +138,32 @@ describeWithDb('pending_registrations row-level security', () => {
     expect(await opening(['no', 'es', 'un', 'objeto'], 3600)).toBe('22023: pending_registration_open needs the applicant');
     const { email: _missing, ...withoutAddress } = applicant('sin-correo');
     expect(await opening(withoutAddress, 3600)).toMatch(/^23502: null value in column "email"/);
+  });
+
+  it('keeps the parts of the street line and the locality’s code until the signup is claimed (F-53a)', async () => {
+    const id = await open('direccion', {
+      countryCode: 'BR',
+      address: 'Avenida Paulista',
+      addressNumber: '1578',
+      addressComplement: 'Andar 4',
+      addressDistrict: 'Bela Vista',
+      city: 'São Paulo',
+      localityCode: '3550308',
+      state: 'SP',
+      postalCode: '01310-200',
+    });
+    const [claimed] = await db.app.transaction((manager) => manager.query(`SELECT * FROM public.pending_registration_claim($1)`, [id]));
+    expect(claimed).toMatchObject({
+      address: 'Avenida Paulista',
+      address_number: '1578',
+      address_complement: 'Andar 4',
+      address_district: 'Bela Vista',
+      city: 'São Paulo',
+      locality_code: '3550308',
+      state: 'SP',
+      postal_code: '01310-200',
+      country_code: 'BR',
+    });
   });
 
   it('records the checkout of a signup awaiting payment, and of no other', async () => {

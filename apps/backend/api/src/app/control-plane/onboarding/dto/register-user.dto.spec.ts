@@ -107,8 +107,13 @@ describe('RegisterUserDto', () => {
       expect(await errorsFor({ address: '' })).toContain('address');
     });
 
-    it('requires a city', async () => {
-      expect(await errorsFor({ city: '' })).toContain('city');
+    it('leaves the locality to the market’s address model', async () => {
+      // A Brazilian company names its município by the IBGE's code, not as text: whether the city
+      // is required, and in which form, is the address model's (`storedAddress`), judged by the
+      // registration strategy for every market.
+      expect(await errorsFor({ city: undefined })).not.toContain('city');
+      expect(await errorsFor({ city: 'x'.repeat(121) })).toContain('city');
+      expect(await errorsFor({ city: 42 as never })).toContain('city');
     });
 
     it('requires a first-level division', async () => {
