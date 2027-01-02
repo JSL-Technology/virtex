@@ -272,6 +272,16 @@
     "en": "The SAT requires it on every CFDI 4.0. It appears on your Constancia de Situación Fiscal.",
     "pt": "O SAT o exige em cada CFDI 4.0. Ele aparece na sua Constancia de Situación Fiscal."
   },
+  "fiscal.help.mx_buyer_tax_regime": {
+    "es": "El que figura en la Constancia de Situación Fiscal del cliente.",
+    "en": "The one on the customer’s Constancia de Situación Fiscal.",
+    "pt": "O que consta na Constancia de Situación Fiscal do cliente."
+  },
+  "fiscal.help.mx_cfdi_use": {
+    "es": "El que el cliente te pide para sus comprobantes. Depende de su régimen fiscal.",
+    "en": "The one the customer asks its comprobantes to carry. It depends on its tax regime.",
+    "pt": "O que o cliente pede para os seus comprovantes. Depende do seu regime fiscal."
+  },
   "fiscal.help.pe_ubigeo": {
     "es": "Código de distrito del INEI. SUNAT lo exige en el comprobante electrónico.",
     "en": "INEI district code. SUNAT requires it on the electronic document.",
@@ -326,6 +336,11 @@
     "es": "Tributo del que es responsable",
     "en": "Tax it is responsible for",
     "pt": "Tributo pelo qual é responsável"
+  },
+  "fiscal.labels.mx_cfdi_use": {
+    "es": "Uso del CFDI",
+    "en": "Use of the CFDI",
+    "pt": "Uso do CFDI"
   },
   "fiscal.labels.commune": {
     "es": "Comuna",

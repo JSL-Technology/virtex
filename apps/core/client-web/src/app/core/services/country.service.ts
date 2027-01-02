@@ -34,6 +34,8 @@ export interface FiscalFieldOption {
   division?: string;
   /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
   exclusive?: boolean;
+  /** Offered only beside these answers of another field (Mexico's use of the CFDI, by regime). */
+  onlyWith?: { key: string; codes: string[] };
 }
 
 /**

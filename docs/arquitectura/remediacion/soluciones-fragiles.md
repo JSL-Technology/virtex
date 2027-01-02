@@ -4523,3 +4523,113 @@ completo.
 - Cliente, `fiscal-fields.spec.ts`: el control rechaza la combinación, y el componente dice por qué.
 - `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
   sigue cumplido.
+
+## F-57 · El CFDI declaraba a todo receptor «sin obligaciones fiscales» con «gastos en general», un par que el catálogo del SAT rechaza (L-8b3f)
+
+**Fuentes oficiales.**
+
+- `catCFDI_V_4_20261231.xls`, descargado de la página del Anexo 20 del SAT (publicado el 31/12/2026):
+  - hojas `c_RegimenFiscal` (con su tipo de persona) y `c_UsoCFDI` (con su tipo de persona y la
+    columna «Régimen Fiscal Receptor»).
+- `MatrizDeErrores_CFDI_v40_20260325.xls`: reglas CFDI40140, 40141 y 40157–40161.
+- `Anexo_20_Guia_de_llenado_CFDI.pdf`:
+  - `RegimenFiscalReceptor`: «la clave vigente del régimen fiscal del contribuyente receptor»;
+  - `UsoCFDI`: «la clave que solicite el receptor».
+
+**Evidencia** (`b13d7649`):
+
+- `einvoicing/regimes/mx/cfdi.builder.ts:125` y `:278-279`: `RegimenFiscalReceptor` era
+  `receiverRegime()`, que devolvía `'616'` para todo receptor, incluidas las empresas.
+  - `616` es un régimen solo de persona física, así que una persona moral se declaraba con un
+    régimen que no es de su tipo (CFDI40158).
+- `cfdi.builder.ts:128`: `.att('UsoCFDI', 'G03')` para todo receptor.
+  - La columna «Régimen Fiscal Receptor» del catálogo para `G03` no incluye `616`, así que el par
+    que el builder escribía siempre lo rechaza el propio catálogo (CFDI40161).
+- `markets/mx/identity.ts:116`: `buyerFiscalFields: []`. El mercado no le pedía nada al receptor.
+- `einvoicing/regimes/mx/cfdi.adapter.ts:68`: `issuerRegime: organization.fiscalProfile?.['regimenFiscal'] ?? ''`.
+  - El régimen del emisor se escribía tal como estaba guardado. Solo el vacío se rechazaba, en
+    el builder (`cfdi.builder.ts:238`), como una segunda regla.
+  - Un régimen fuera del catálogo (CFDI40140), o de otro tipo de persona (CFDI40141), se timbraba.
+  - El adaptador no leía el tipo de persona (`:54`).
+- `markets/mx/identity.ts:90`: `623` Opcional para Grupos de Sociedades seguía en el catálogo del
+  producto. El catálogo del SAT cierra su vigencia el 1/1/2027 (número de serie 46388).
+  - `:92` y `:93` no usaban la redacción del catálogo («Régimen de las Actividades Empresariales…»,
+    y «Régimen Simplificado de Confianza» sin «(RESICO)»).
+- `apps/core/client-web/.../fiscal-fields.spec.ts:120`, `:133` y `:190`: las pruebas del cliente
+  que añadió `b13d7649` (F-56) no compilaban.
+  - `fb.group({})` sin tipo hace que el control no acepte ningún valor. La comprobación de tipos
+    de los specs del cliente fallaba.
+  - Se dio por buena porque el comando leía el código de salida de `head`, no el de `tsc`.
+  - Jest las ejecutaba sin comprobar tipos.
+
+**Corrección.**
+
+- **Una opción que solo se ofrece junto a otra respuesta, genérica.**
+  - `FiscalFieldOption.onlyWith` (`markets/contracts/identity.ts`) contiene la clave del campo
+    del que depende y los códigos con los que se ofrece.
+  - `validateFiscalValues` rechaza con `not_applicable` una opción que la otra respuesta excluye
+    (`ruledOut`), tanto en campos de un valor como de varios.
+  - Si el campo del que depende no se ha contestado, la opción no se descarta: ese campo informa
+    su propia ausencia.
+  - Se publica en el país (`CountryPackFiscalOption.onlyWith`).
+  - La descripción del contrato público dice, por opción, con qué respuestas se admite y para qué
+    tipo de persona.
+  - En el cliente, `buyerFieldsBinding` solo ofrece las opciones que las respuestas dejan
+    (`offeredBeside`). La sincronización de controles borra un uso que el nuevo régimen ya no
+    admite.
+- **El mercado mexicano declara los dos catálogos oficiales.**
+  - `TAX_REGIMES` usa la redacción y el tipo de persona del catálogo, sin `623`.
+  - `CFDI_USES` son los 22 usos de un ingreso o un egreso, cada uno con su tipo de persona y su
+    lista de regímenes.
+  - `CP01` (recibo de pago) y `CN01` (nómina) no se incluyen: el producto no emite esos
+    comprobantes.
+  - El receptor contesta `regimenFiscal` y `usoCfdi`, obligatorios cuando se identifica con su RFC.
+    El régimen va primero porque el uso depende de él.
+- **El CFDI escribe lo que cada parte declaró.**
+  - `CfdiBuilder.receiverAnswers` lee el régimen y el uso congelados con el comprador y los
+    comprueba con `buyerFiscalFieldProblems`, la misma regla que la numeración. Rechaza nombrando
+    el campo.
+  - `CfdiRegimeAdapter.issuerRegimeOf` valida el régimen del emisor con la regla del mercado:
+    vigente y de su tipo de persona. Lo hace antes de abrir el certificado y nombra lo que falta
+    (`einvoicing.missing.mx.tax_regime`).
+  - El builder escribe el régimen tal como lo recibe. Su segunda regla y su mensaje
+    (`einvoicing.mx.issuer_tax_regime_missing_set_under`) se retiraron.
+- **Pruebas del cliente que compilan.** Los grupos de formulario de las pruebas se declaran
+  `FormGroup`, como el resto del archivo. La comprobación de tipos se lee ahora por el código de
+  salida del propio `tsc`.
+
+**Lo que no cubre.**
+
+- **El uso por comprobante.** El SAT dice que el uso lo pide el receptor para cada comprobante.
+  - Aquí el cliente declara el uso que pide, y la factura lo congela con el resto del comprador.
+  - Para emitir una factura con otro uso hay que cambiar el cliente primero.
+  - Que una factura declare su propio uso, con el del cliente como valor por defecto, requiere
+    atributos del comprador a nivel de documento. Pasa a F-58 (#102).
+- **El receptor sin RFC.** `XAXX010101000` (público en general, con `InformacionGlobal`) y
+  `XEXX010101000` (extranjero) se siguen rechazando por su nombre, como antes.
+  - Ambos exigen `616`, `S01` y `DomicilioFiscalReceptor` igual a `LugarExpedicion` (CFDI40149,
+    CFDI40159). Pasa a F-58 (#102).
+
+**Pruebas.**
+
+- `markets/fiscal-fields.spec.ts`:
+  - los campos del receptor, y los 22 usos con su columna de regímenes;
+  - `623` queda fuera;
+  - los rechazos por tipo de persona (`unknown_option`) y por régimen (`not_applicable`), y los
+    dos a la vez;
+  - una opción con `onlyWith` nombra un campo del mismo mercado que se contesta antes, con códigos
+    que ese campo ofrece.
+- `einvoicing/regimes/mx/cfdi.spec.ts`:
+  - el régimen y el uso declarados;
+  - una deducción personal de una persona física;
+  - `616` con `G02`;
+  - seis receptores rechazados, cada uno nombrando el campo.
+- `einvoicing/regimes/regime-adapters.spec.ts`, contra PostgreSQL:
+  - el emisor y el receptor escriben lo que declararon;
+  - tres emisores rechazados: sin régimen, `623` y `605` en una empresa.
+- `invoices/adapters/market-numbering.integration.spec.ts`: la numeración no registra ningún
+  comprobante para un receptor sin régimen, sin uso o con un uso de otro tipo de persona.
+- Cliente, `fiscal-fields.spec.ts`: se ofrecen solo los usos del régimen, y se borra el que deja
+  de ofrecerse.
+- `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
+  sigue cumplido.

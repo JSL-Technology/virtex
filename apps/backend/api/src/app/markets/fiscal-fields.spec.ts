@@ -337,6 +337,61 @@ describe('country fiscal fields', () => {
       });
     });
 
+    /**
+     * The CFDI states its receiver's régimen fiscal and the use it gives the comprobante (L-8b3f),
+     * as SAT's `c_UsoCFDI` (`catCFDI_V_4_20261231.xls`) binds them: a use applies to a kind of
+     * person (CFDI40161) and admits only some receiver regimes (column «Régimen Fiscal Receptor»).
+     */
+    it('asks the Mexican receiver its regime and its use, and refuses a use its kind or regime does not admit', () => {
+      const reasons = (kind: 'company' | 'individual', taxId: string | null, values: Record<string, string>) =>
+        validateBuyerFiscalFields('MX', { kind, taxId }, values).map((error) => `${error.key}:${error.reason}`);
+      expect(buyerFiscalFieldsFor('MX').map((field) => field.key)).toEqual(['regimenFiscal', 'usoCfdi']);
+      const uses = buyerFiscalFieldsFor('MX')[1].options ?? [];
+      // The 22 uses of an ingreso or an egreso: not CP01 (a recibo de pago) nor CN01 (a nómina).
+      expect(uses.map((option) => option.code)).toEqual([
+        'G01', 'G02', 'G03', 'I01', 'I02', 'I03', 'I04', 'I05', 'I06', 'I07', 'I08',
+        'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'S01',
+      ]);
+      // The catalogue's column, for three of them; a regime it ended (`623`) is in none.
+      const admits = (code: string) => uses.find((option) => option.code === code)?.onlyWith?.codes;
+      expect(admits('G03')).toEqual(['601', '603', '606', '612', '620', '621', '622', '624', '625', '626']);
+      expect(admits('D01')).toEqual(['605', '606', '607', '608', '611', '612', '614', '615', '625']);
+      expect(admits('G02')).toContain('616');
+      expect(uses.filter((option) => option.onlyWith?.codes.includes('623'))).toEqual([]);
+
+      expect(reasons('company', 'DEM010203AB5', {})).toEqual(['regimenFiscal:required', 'usoCfdi:required']);
+      expect(reasons('company', 'DEM010203AB5', { regimenFiscal: '601', usoCfdi: 'G03' })).toEqual([]);
+      // Both are wrong, and both are said, as the SAT says both (CFDI40158 and CFDI40161).
+      expect(reasons('company', 'DEM010203AB5', { regimenFiscal: '605', usoCfdi: 'G03' })).toEqual(['regimenFiscal:unknown_option', 'usoCfdi:not_applicable']);
+      expect(reasons('company', 'DEM010203AB5', { regimenFiscal: '601', usoCfdi: 'D01' })).toEqual(['usoCfdi:unknown_option']);
+      expect(reasons('individual', 'PELA800101AB1', { regimenFiscal: '605', usoCfdi: 'D01' })).toEqual([]);
+      expect(reasons('individual', 'PELA800101AB1', { regimenFiscal: '605', usoCfdi: 'G03' })).toEqual(['usoCfdi:not_applicable']);
+      expect(reasons('individual', 'PELA800101AB1', { regimenFiscal: '616', usoCfdi: 'G03' })).toEqual(['usoCfdi:not_applicable']);
+      expect(reasons('individual', 'PELA800101AB1', { regimenFiscal: '616', usoCfdi: 'S01' })).toEqual([]);
+      expect(reasons('company', 'DEM010203AB5', { regimenFiscal: '623', usoCfdi: 'G03' })).toEqual(['regimenFiscal:unknown_option', 'usoCfdi:not_applicable']);
+      // A receiver with no RFC is issued no CFDI here, and is asked nothing.
+      expect(reasons('company', null, {})).toEqual([]);
+      // The company answers the same catalogue of regimes.
+      expect(validateFiscalFields('MX', 'company', { regimenFiscal: '623' }).map((error) => error.reason)).toEqual(['unknown_option']);
+    });
+
+    it('an option that follows another answer names a field of the market, answered before it, and codes that field offers', () => {
+      for (const market of allMarkets()) {
+        for (const fields of [market.identity.fiscalFields, market.identity.buyerFiscalFields]) {
+          for (const field of fields) {
+            for (const option of (field.options ?? []).filter((candidate) => candidate.onlyWith)) {
+              const condition = option.onlyWith!;
+              const decider = fields.find((candidate) => candidate.key === condition.key);
+              expect({ market: market.code, field: field.key, option: option.code, decider: decider?.key }).toEqual({ market: market.code, field: field.key, option: option.code, decider: condition.key });
+              const codes = (decider?.options ?? []).map((candidate) => candidate.code);
+              expect({ option: option.code, unknown: condition.codes.filter((code) => !codes.includes(code)) }).toEqual({ option: option.code, unknown: [] });
+              expect(fields.indexOf(decider!)).toBeLessThan(fields.indexOf(field));
+            }
+          }
+        }
+      }
+    });
+
     it('an option that stands alone belongs to a field that admits several, and never is the only option', () => {
       for (const market of allMarkets()) {
         for (const field of [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields]) {

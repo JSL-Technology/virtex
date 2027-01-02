@@ -14,6 +14,9 @@ import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { XmlSignatureService } from './xml-signature.service';
 import { RegimeTransportService } from './regime-transport.service';
 import { DianRegimeAdapter } from './co/dian.adapter';
+import { CfdiRegimeAdapter } from './mx/cfdi.adapter';
+import { PacProvider } from './mx/pac.provider';
+import { certificateRegimeFor } from '../contracts/certificate-policy';
 import { SunatRegimeAdapter } from './pe/sunat.adapter';
 import { SriRegimeAdapter } from './ec/sri.adapter';
 import { SiiRegimeAdapter } from './cl/sii.adapter';
@@ -870,6 +873,69 @@ describeWithDb('the six regime adapters', () => {
         await storeCertificate('SII', await issuerIs('CL'));
         const loaded = await adapter.loadCertificate(contextFor());
         expect(loaded.privateKeyPem).toContain('PRIVATE KEY');
+      }));
+  });
+
+  describe('Mexico — CFDI 4.0', () => {
+    // A transmission target nobody configured: building a comprobante never reaches the PAC.
+    const adapter = () =>
+      new CfdiRegimeAdapter(
+        db.uow.getRepository(SigningCertificate),
+        vault,
+        signatures,
+        new PacProvider(new ConfigService({}), { isConfigured: async () => false, resolve: async () => null } as never),
+      );
+
+    // The company's and the receiver's answers to `c_RegimenFiscal` and `c_UsoCFDI` (L-8b3f).
+    const mexicanSale = async (issuer: Record<string, string>, receiver: Record<string, string>) => {
+      const rfc = await issuerIs('MX', { fiscalProfile: issuer, postalCode: '06600' } as Partial<Organization>);
+      await storeCertificate(certificateRegimeFor('MX'), rfc);
+      await buyerIs('CBA020202AB1', 'RFC', 'MX');
+      await db.admin.getRepository(Customer).update(customerId, { fiscalProfile: receiver, postalCode: '37000' });
+      buyer = buyerSnapshotOf(await db.admin.getRepository(Customer).findOneByOrFail({ id: customerId }));
+      return contextFor({
+        currencyCode: 'MXN',
+        fiscalDocumentType: 'I',
+        lineItems: [
+          {
+            description: 'Servicio de consultoría',
+            quantity: 1,
+            price: 100_000,
+            discountAmount: 0,
+            lineSubtotal: 100_000,
+            documentDiscountAmount: 0,
+            taxTreatment: TaxTreatment.TAXED,
+            taxRate: 0.16,
+            taxAmount: 16_000,
+            fiscalCodes: { claveProdServ: '80101500', claveUnidad: 'E48' },
+          },
+        ] as never,
+        tax: 16_000,
+        total: 116_000,
+      });
+    };
+
+    it('states the issuer’s regime and the receiver’s regime and use, each as declared', () =>
+      db.asTenant(organizationId, async () => {
+        const { payload } = await adapter().build(await mexicanSale({ regimenFiscal: '601' }, { regimenFiscal: '601', usoCfdi: 'G03' }));
+        const receptor = payload.slice(payload.indexOf('<cfdi:Receptor'), payload.indexOf('/>', payload.indexOf('<cfdi:Receptor')));
+
+        expect(payload).toMatch(/<cfdi:Emisor [^>]*RegimenFiscal="601"/);
+        expect(receptor).toContain('RegimenFiscalReceptor="601"');
+        expect(receptor).toContain('UsoCFDI="G03"');
+      }));
+
+    it.each([
+      ['no regime', {}],
+      // CFDI40140: ended by the catalogue on 1 January 2027.
+      ['a regime the catalogue ended', { regimenFiscal: '623' }],
+      // CFDI40141: a natural person's regime, stated by a company.
+      ['a regime of another kind of person', { regimenFiscal: '605' }],
+    ])('refuses an issuer with %s, naming it, and writes nothing in its place', (_case, issuer) =>
+      db.asTenant(organizationId, async () => {
+        await expect(adapter().build(await mexicanSale(issuer, { regimenFiscal: '601', usoCfdi: 'G03' }))).rejects.toMatchObject({
+          missing: 'einvoicing.missing.mx.tax_regime',
+        });
       }));
   });
 });

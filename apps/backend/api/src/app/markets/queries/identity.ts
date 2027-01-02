@@ -364,7 +364,8 @@ export interface FiscalFieldError {
   label: string;
   /**
    * `not_applicable`: answered where another answer of the profile rules it out
-   * (`FiscalFieldSpec.dependsOn`) — an answer the authority refuses on the document.
+   * (`FiscalFieldSpec.dependsOn`), or an option that answer rules out
+   * (`FiscalFieldOption.onlyWith`) — an answer the authority refuses on the document.
    * `not_combinable`: a multi-valued answer naming an option that stands alone
    * (`FiscalFieldOption.exclusive`) beside another one.
    */
@@ -428,6 +429,8 @@ export function validateFiscalValues(
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
       } else if (selected.length > 1 && chosen.some((option) => option?.exclusive)) {
         errors.push({ key: field.key, label: field.label, reason: 'not_combinable' });
+      } else if (chosen.some((option) => option && ruledOut(option, values))) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       }
       continue;
     }
@@ -444,9 +447,11 @@ export function validateFiscalValues(
     }
 
     if (field.type === 'select') {
-      const allowed = fiscalFieldOptionsFor(field, kind, place);
-      if (!allowed.some((option) => option.code === value)) {
+      const option = fiscalFieldOptionsFor(field, kind, place).find((candidate) => candidate.code === value);
+      if (!option) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
+      } else if (ruledOut(option, values)) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       }
       continue;
     }
@@ -457,6 +462,18 @@ export function validateFiscalValues(
   }
 
   return errors;
+}
+
+/**
+ * Whether an option is ruled out by another answer of its profile (`FiscalFieldOption.onlyWith`):
+ * answered, and not one of the answers it is offered beside. An option whose deciding field is
+ * unanswered is not ruled out here: the deciding field reports its own absence.
+ */
+function ruledOut(option: FiscalFieldOption, values: Readonly<Record<string, unknown>>): boolean {
+  if (!option.onlyWith) return false;
+  const raw = values[option.onlyWith.key];
+  const decided = typeof raw === 'string' ? raw.trim() : '';
+  return decided !== '' && !option.onlyWith.codes.includes(decided);
 }
 
 /**

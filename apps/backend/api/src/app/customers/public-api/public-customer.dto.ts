@@ -26,8 +26,17 @@ function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
   const listed = askedBy.every(({ field }) => field.type === 'select' && !field.multiple);
   const codes = [...new Set(askedBy.flatMap(({ field }) => field.options?.map(({ code }) => code) ?? []))];
   const asked = askedBy.map(({ market, authority, field }) => {
-    const whom = field.appliesTo ? `of a ${field.appliesTo.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ')}` : 'of every buyer';
-    const options = field.options?.map(({ code, label, exclusive }) => `\`${code}\` ${label}${exclusive ? ', alone' : ''}`).join('; ');
+    const kinds = (list: readonly string[]) => list.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ');
+    const whom = field.appliesTo ? `of a ${kinds(field.appliesTo)}` : 'of every buyer';
+    const options = field.options
+      ?.map(({ code, label, exclusive, appliesTo, onlyWith }) => {
+        // An option offered only to some kinds of buyer, or only beside some answers of another
+        // field, says which.
+        const only = appliesTo ? `, of a ${kinds(appliesTo)}` : '';
+        const beside = onlyWith ? `, with \`${onlyWith.key}\` ${onlyWith.codes.join(', ')}` : '';
+        return `\`${code}\` ${label}${exclusive ? ', alone' : ''}${only}${beside}`;
+      })
+      .join('; ');
     // A multi-valued answer travels as one comma-separated string of codes.
     const several = field.multiple ? ', one or more codes separated by commas' : '';
     // A field required only of a buyer that states a tax ID says so: one without it is not asked to answer.

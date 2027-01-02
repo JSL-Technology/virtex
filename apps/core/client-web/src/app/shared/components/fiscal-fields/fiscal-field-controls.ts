@@ -23,6 +23,7 @@ export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpe
       labelKey: option.labelKey ?? undefined,
       appliesTo: option.appliesTo ?? undefined,
       exclusive: option.exclusive || undefined,
+      onlyWith: option.onlyWith ? { key: option.onlyWith.key, codes: [...option.onlyWith.codes] } : undefined,
     })),
     hideCodes: field.hideCodes,
     pattern: field.pattern ?? undefined,
@@ -39,19 +40,38 @@ export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpe
  * The buyer fields of the company's market as they bind one buyer, as the server judges them
  * (`markets/queries/identity.ts`): those of its kind; a field required only of an identified buyer
  * optional while it states no tax ID; and a field that follows another answer (`dependsOn`)
- * required, optional or not asked at all by that answer as the buyer has given it — so the form
- * marks, requires and offers what the server will accept.
+ * required, optional or not asked at all by that answer as the buyer has given it; and only the
+ * options another answer leaves offered (`onlyWith`) — so the form marks, requires and offers what
+ * the server will accept.
  */
 export function buyerFieldsBinding(
   fields: readonly FiscalFieldSpec[],
   buyer: { kind: TaxpayerKind | null; identified: boolean; answers?: Readonly<Record<string, unknown>> },
 ): FiscalFieldSpec[] {
+  const answers = buyer.answers ?? {};
   return fiscalFieldsFor(fields, buyer.kind).flatMap((field) => {
-    const bound = field.requiredOf === 'identified' && !buyer.identified ? { ...field, required: false } : field;
+    const required = field.requiredOf === 'identified' && !buyer.identified ? { ...field, required: false } : field;
+    const bound = offeredBeside(required, answers);
     if (!bound.dependsOn) return [bound];
-    const binding = dependentBinding(bound.dependsOn, buyer.answers ?? {});
+    const binding = dependentBinding(bound.dependsOn, answers);
     return binding === 'refused' ? [] : [{ ...bound, required: binding === 'required' }];
   });
+}
+
+/**
+ * A field with only the options the other answers leave offered (`FiscalFieldOption.onlyWith`, the
+ * server's `ruledOut`): Mexico's uses of the CFDI follow the receiver's regime. An option whose
+ * deciding field is unanswered stays offered, as the server accepts it.
+ */
+export function offeredBeside(field: FiscalFieldSpec, answers: Readonly<Record<string, unknown>>): FiscalFieldSpec {
+  if (!field.options?.some((option) => option.onlyWith)) return field;
+  const options = field.options.filter((option) => {
+    if (!option.onlyWith) return true;
+    const raw = answers[option.onlyWith.key];
+    const decided = typeof raw === 'string' ? raw.trim() : '';
+    return decided === '' || option.onlyWith.codes.includes(decided);
+  });
+  return { ...field, options };
 }
 
 /** How a field that follows another answer binds, given the answers (the server's `bindingOf`). */

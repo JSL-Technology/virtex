@@ -7,6 +7,7 @@ import { roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredKey, requiredReasonCode } from '../modified-document';
+import { buyerFiscalFieldProblems, buyerFiscalFieldsFor } from '../../../markets';
 
 /**
  * CFDI 4.0 — the Mexican comprobante fiscal digital por internet.
@@ -45,7 +46,10 @@ export interface CfdiBuildInput {
   buyer: DocumentBuyer;
   /** Set on a note: the comprobante it relates to, which the SAT reads by UUID. */
   modifies?: ModifiedDocumentReference | null;
-  /** From `organizations.fiscal_profile.regimenFiscal` — a `c_RegimenFiscal` code. */
+  /**
+   * The issuer's `c_RegimenFiscal` code, resolved by the adapter from its fiscal profile with the
+   * market's rule (in force, of its kind of person): the builder writes it as given.
+   */
   issuerRegime: string;
   /** The taxpayer's postal code, which is `LugarExpedicion`. */
   issuingPostalCode: string;
@@ -117,15 +121,15 @@ export class CfdiBuilder {
       .att('Nombre', organization.legalName)
       .att('RegimenFiscal', input.issuerRegime);
 
+    // The receiver's régimen fiscal and the use it asked for, as it declared them (L-8b3f).
+    const receiver = this.receiverAnswers(buyer);
     root
       .ele('cfdi:Receptor')
       .att('Rfc', (this.receiverRfc(buyer) ?? '').toUpperCase())
       .att('Nombre', buyer.name)
       .att('DomicilioFiscalReceptor', buyer.postalCode ?? '')
-      .att('RegimenFiscalReceptor', this.receiverRegime())
-      // `G03` gastos en general: the use the buyer declares. It is the buyer's statement, so where
-      // they have not made one this is the neutral value the SAT accepts for an ordinary sale.
-      .att('UsoCFDI', 'G03');
+      .att('RegimenFiscalReceptor', receiver.regime)
+      .att('UsoCFDI', receiver.use);
 
     const conceptos = root.ele('cfdi:Conceptos');
     let transferredTax = 0;
@@ -235,9 +239,6 @@ export class CfdiBuilder {
         customer: input.buyer.name,
       });
     }
-    if (!input.issuerRegime) {
-      throw new BadRequestError('einvoicing.mx.issuer_tax_regime_missing_set_under');
-    }
     if (!input.issuingPostalCode) {
       throw new BadRequestError('einvoicing.mx.postal_code_place_issue_missing');
     }
@@ -268,15 +269,26 @@ export class CfdiBuilder {
   }
 
   /**
-   * The receiver's own régimen fiscal. Nothing records it yet: the builder read a `fiscalProfile`
-   * the customer does not have, through a cast to a type it is not, so every receiver — a company
-   * included — went as `616` sin obligaciones fiscales, and the comment here said a company without
-   * its regime was refused, which no code did. Recording the receiver's regime and refusing a
-   * receiver without one is L-8b3, with the rest of the buyer's fiscal data its market asks for;
-   * until it lands the value is the one every CFDI already carried, stated as what it is.
+   * The receiver's régimen fiscal (`RegimenFiscalReceptor`) and the use it will give the
+   * comprobante (`UsoCFDI`), as it answered its market's buyer fields and the document froze them
+   * (L-8b3f). They are checked by the same rule as the numbering: the regime is of the receiver's
+   * kind (CFDI40158), and the use is of its kind and admits its regime (CFDI40161). A receiver
+   * that has not answered, or answered what the catalogue refuses, is refused naming the field.
+   * Every receiver went as `616` and `G03`, a pair the catalogue itself refuses.
    */
-  private receiverRegime(): string {
-    return '616';
+  private receiverAnswers(buyer: DocumentBuyer): { regime: string; use: string } {
+    const standing = { kind: buyer.kind, taxId: buyer.identity?.taxId };
+    const [problem] = buyerFiscalFieldProblems('MX', standing, buyer.fiscalProfile);
+    const regime = buyer.fiscalProfile['regimenFiscal'];
+    const use = buyer.fiscalProfile['usoCfdi'];
+    if (problem || !regime || !use) {
+      const field = problem?.label ?? buyerFiscalFieldsFor('MX', buyer.kind).find((candidate) => !buyer.fiscalProfile[candidate.key])?.label ?? '';
+      throw new BadRequestError(problem && problem.reason !== 'required' ? 'invoices.buyer_fiscal_field_invalid' : 'invoices.buyer_fiscal_field_missing', {
+        field,
+        authority: 'SAT',
+      });
+    }
+    return { regime, use };
   }
 
   /**

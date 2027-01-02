@@ -117,6 +117,21 @@ export interface FiscalFieldOption {
    * one contradicts itself.
    */
   exclusive?: boolean;
+  /**
+   * Offered only beside these answers of another field of the same profile. Mexico's
+   * `c_UsoCFDI` lists, per use, the receiver regimes it admits (column «Régimen Fiscal Receptor»):
+   * `D01` honorarios médicos is a use of a natural person under 605, 606, 608…, never of a
+   * company under 601 (CFDI40161).
+   */
+  onlyWith?: FiscalOptionCondition;
+}
+
+/** The answers of another field an option is offered beside (`FiscalFieldOption.onlyWith`). */
+export interface FiscalOptionCondition {
+  /** The field it follows, answered before it. */
+  key: string;
+  /** The answers of that field it is offered beside. */
+  codes: readonly string[];
 }
 
 /**

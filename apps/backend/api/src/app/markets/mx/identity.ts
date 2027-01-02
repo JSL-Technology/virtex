@@ -70,7 +70,14 @@ const DOCUMENTS: readonly MarketIdentityDocument[] = [
   },
 ];
 
-/** SAT `c_RegimenFiscal`, CFDI 4.0. Required on every issued document. */
+/**
+ * SAT `c_RegimenFiscal`, CFDI 4.0, as the catalogue words it and with the kind of person each
+ * applies to (`catCFDI_V_4_20261231.xls`, columns «Física» and «Moral»): the issuer states its own
+ * on every comprobante, and the receiver's must match the receiver's kind (CFDI40158).
+ *
+ * `623` Opcional para Grupos de Sociedades is not here: the catalogue ends its validity on
+ * 1 January 2027, and a comprobante carries a regime in force («clave vigente», Anexo 20).
+ */
 const TAX_REGIMES: readonly FiscalFieldOption[] = [
   { code: '601', label: 'General de Ley Personas Morales', appliesTo: ['company'] },
   { code: '603', label: 'Personas Morales con Fines no Lucrativos', appliesTo: ['company'] },
@@ -87,10 +94,66 @@ const TAX_REGIMES: readonly FiscalFieldOption[] = [
   { code: '620', label: 'Sociedades Cooperativas de Producción que optan por diferir sus ingresos', appliesTo: ['company'] },
   { code: '621', label: 'Incorporación Fiscal', appliesTo: ['individual'] },
   { code: '622', label: 'Actividades Agrícolas, Ganaderas, Silvícolas y Pesqueras', appliesTo: ['company'] },
-  { code: '623', label: 'Opcional para Grupos de Sociedades', appliesTo: ['company'] },
   { code: '624', label: 'Coordinados', appliesTo: ['company'] },
-  { code: '625', label: 'Actividades Empresariales con ingresos a través de Plataformas Tecnológicas', appliesTo: ['individual'] },
-  { code: '626', label: 'Régimen Simplificado de Confianza (RESICO)' },
+  { code: '625', label: 'Régimen de las Actividades Empresariales con ingresos a través de Plataformas Tecnológicas', appliesTo: ['individual'] },
+  { code: '626', label: 'Régimen Simplificado de Confianza' },
+];
+
+/**
+ * The receiver regimes each use admits, as the catalogue lists them (`c_UsoCFDI`, column «Régimen
+ * Fiscal Receptor»). A use outside its list is rejected (CFDI40161).
+ */
+const BUSINESS_USE_REGIMES = ['601', '603', '606', '612', '620', '621', '622', '624', '625', '626'];
+const PERSONAL_DEDUCTION_REGIMES = ['605', '606', '607', '608', '611', '612', '614', '615', '625'];
+const WITHOUT_EFFECT_REGIMES = ['601', '603', '605', '606', '607', '608', '610', '611', '612', '614', '615', '616', '620', '621', '622', '624', '625', '626'];
+
+const business = (code: string, label: string, regimes: readonly string[] = BUSINESS_USE_REGIMES): FiscalFieldOption => ({
+  code,
+  label,
+  onlyWith: { key: 'regimenFiscal', codes: regimes },
+});
+// The personal deductions are a natural person's: the catalogue marks them «Física: Sí, Moral: No».
+const deduction = (code: string, label: string): FiscalFieldOption => ({
+  code,
+  label,
+  appliesTo: ['individual'],
+  onlyWith: { key: 'regimenFiscal', codes: PERSONAL_DEDUCTION_REGIMES },
+});
+
+/**
+ * SAT `c_UsoCFDI`, CFDI 4.0 (`catCFDI_V_4_20261231.xls`): the use the receiver will give the
+ * comprobante, which the receiver states (Anexo 20: «la clave que solicite el receptor»). Each
+ * use applies to a kind of person and admits only some receiver regimes (CFDI40161); the builder
+ * wrote `G03` for every receiver, a use the catalogue refuses to a receiver under `616`.
+ *
+ * The regimes ended by the catalogue (`623`) are left out of each list with the regime itself.
+ * `CP01` Pagos and `CN01` Nómina are the uses of a recibo de pago and of a nómina: the documents
+ * this product issues are ingresos and egresos, and never carry them.
+ */
+const CFDI_USES: readonly FiscalFieldOption[] = [
+  business('G01', 'Adquisición de mercancías'),
+  // The one business use the catalogue also admits for a receiver without obligations (`616`).
+  business('G02', 'Devoluciones, descuentos o bonificaciones', [...BUSINESS_USE_REGIMES, '616']),
+  business('G03', 'Gastos en general'),
+  business('I01', 'Construcciones'),
+  business('I02', 'Mobiliario y equipo de oficina por inversiones'),
+  business('I03', 'Equipo de transporte'),
+  business('I04', 'Equipo de computo y accesorios'),
+  business('I05', 'Dados, troqueles, moldes, matrices y herramental'),
+  business('I06', 'Comunicaciones telefónicas'),
+  business('I07', 'Comunicaciones satelitales'),
+  business('I08', 'Otra maquinaria y equipo'),
+  deduction('D01', 'Honorarios médicos, dentales y gastos hospitalarios'),
+  deduction('D02', 'Gastos médicos por incapacidad o discapacidad'),
+  deduction('D03', 'Gastos funerales'),
+  deduction('D04', 'Donativos'),
+  deduction('D05', 'Intereses reales efectivamente pagados por créditos hipotecarios (casa habitación)'),
+  deduction('D06', 'Aportaciones voluntarias al SAR'),
+  deduction('D07', 'Primas por seguros de gastos médicos'),
+  deduction('D08', 'Gastos de transportación escolar obligatoria'),
+  deduction('D09', 'Depósitos en cuentas para el ahorro, primas que tengan como base planes de pensiones'),
+  deduction('D10', 'Pagos por servicios educativos (colegiaturas)'),
+  business('S01', 'Sin efectos fiscales', WITHOUT_EFFECT_REGIMES),
 ];
 
 export const identity: MarketIdentity = {
@@ -113,6 +176,35 @@ export const identity: MarketIdentity = {
       helpKey: 'fiscal.help.mx_tax_regime',
     },
   ],
-  buyerFiscalFields: [],
+  /**
+   * What the CFDI states of its receiver beyond its RFC (L-8b3f): its régimen fiscal
+   * (`RegimenFiscalReceptor`) and the use it will give the comprobante (`UsoCFDI`), as its
+   * Constancia de Situación Fiscal and its request say. The builder wrote `616` and `G03` for every
+   * receiver, a company included. The use follows the regime (`onlyWith`), so the regime comes first.
+   */
+  buyerFiscalFields: [
+    {
+      key: 'regimenFiscal',
+      label: 'Régimen fiscal',
+      labelKey: 'fiscal.labels.tax_regime',
+      required: true,
+      requiredOf: 'identified',
+      type: 'select',
+      options: TAX_REGIMES,
+      help: 'El que figura en la Constancia de Situación Fiscal del cliente.',
+      helpKey: 'fiscal.help.mx_buyer_tax_regime',
+    },
+    {
+      key: 'usoCfdi',
+      label: 'Uso del CFDI',
+      labelKey: 'fiscal.labels.mx_cfdi_use',
+      required: true,
+      requiredOf: 'identified',
+      type: 'select',
+      options: CFDI_USES,
+      help: 'El que el cliente te pide para sus comprobantes. Depende de su régimen fiscal.',
+      helpKey: 'fiscal.help.mx_cfdi_use',
+    },
+  ],
   supranationalRegimeCodes: {},
 };

@@ -387,7 +387,23 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   describe('the markets whose authority assigns the identity', () => {
     it('Mexico records the comprobante type and no number, because the PAC assigns the UUID', () =>
       db.asTenant(organizationId, async () => {
-        expect(await issue('MX', { currencyCode: 'MXN' })).toEqual({ fiscalNumber: null, documentType: 'I', expiresAt: null, sequence: null, series: null });
+        // The receiver states its regime and the use it asks for (L-8b3f).
+        expect(await issue('MX', { currencyCode: 'MXN', customerFiscalProfile: { regimenFiscal: '601', usoCfdi: 'G03' } })).toEqual({
+          fiscalNumber: null,
+          documentType: 'I',
+          expiresAt: null,
+          sequence: null,
+          series: null,
+        });
+      }));
+
+    it('Mexico records no comprobante for a receiver without its regime, or with a use its regime does not admit', () =>
+      db.asTenant(organizationId, async () => {
+        const sale = (customerFiscalProfile: Record<string, string>) => issue('MX', { currencyCode: 'MXN', customerFiscalProfile });
+        await expect(sale({})).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Régimen fiscal', authority: 'SAT' } });
+        await expect(sale({ regimenFiscal: '601' })).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing', params: expect.objectContaining({ field: 'Uso del CFDI' }) });
+        // A personal deduction, stated for a company (CFDI40161).
+        await expect(sale({ regimenFiscal: '601', usoCfdi: 'D01' })).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_invalid' });
       }));
 
     /**

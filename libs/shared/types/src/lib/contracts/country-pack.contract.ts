@@ -74,6 +74,8 @@ export interface CountryPackFiscalOption {
   appliesTo: Array<'company' | 'individual'> | null;
   /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
   exclusive: boolean;
+  /** Offered only beside these answers of another field (`key`); null: beside any. */
+  onlyWith: { key: string; codes: string[] } | null;
 }
 
 /**

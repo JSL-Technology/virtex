@@ -1179,11 +1179,6 @@
     "en": "Customer “{{customer}}” has no RFC, which the CFDI requires.",
     "pt": "O cliente «{{customer}}» não tem RFC, exigido pelo CFDI."
   },
-  "einvoicing.mx.issuer_tax_regime_missing_set_under": {
-    "es": "Falta el régimen fiscal del emisor. Indícalo en Configuración › Perfil de la empresa.",
-    "en": "The issuer's tax regime is missing. Set it under Settings › Company profile.",
-    "pt": "Falta o regime fiscal do emissor. Informe-o em Configurações › Perfil da empresa."
-  },
   "einvoicing.mx.line_line_has_no_key_from": {
     "es": "La línea «{{line}}» no tiene «{{key}}» del catálogo del SAT. Asígnalo en el producto: inventarlo produciría un comprobante que timbra y describe mal lo vendido.",
     "en": "Line “{{line}}” has no “{{key}}” from the SAT catalogue. Set it on the product: inventing one would produce a document that stamps and misdescribes what was sold.",
@@ -1768,6 +1763,11 @@
     "es": "el Certificado de Sello Digital (CSD)",
     "en": "the Digital Seal Certificate (CSD)",
     "pt": "o Certificado de Selo Digital (CSD)"
+  },
+  "einvoicing.missing.mx.tax_regime": {
+    "es": "el régimen fiscal de la empresa, vigente en el catálogo del SAT y de su tipo de persona, en su perfil fiscal",
+    "en": "the company’s tax regime, in force in the SAT’s catalogue and of its kind of person, in its fiscal profile",
+    "pt": "o regime fiscal da empresa, vigente no catálogo do SAT e do seu tipo de pessoa, no seu perfil fiscal"
   },
   "einvoicing.missing.ec.establishment_and_point": {
     "es": "el establecimiento y el punto de emisión del SRI",

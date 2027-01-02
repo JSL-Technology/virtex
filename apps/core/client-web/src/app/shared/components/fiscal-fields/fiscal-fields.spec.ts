@@ -117,7 +117,7 @@ describe('fiscal field controls', () => {
   // form refuses it beside another one, as the server does (`not_combinable`), before it is sent.
   it('refuses an option that stands alone chosen beside another one', () => {
     const fb = new FormBuilder();
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     const alone: FiscalFieldSpec = { ...RESPONSIBILITIES, options: [...(RESPONSIBILITIES.options ?? []), { code: 'R-99-PN', label: 'No aplica – Otros', exclusive: true }] };
     syncFiscalFieldControls(group, [alone], fb);
     const control = group.get('responsabilidades')!;
@@ -130,10 +130,43 @@ describe('fiscal field controls', () => {
     expect(control.errors).toEqual({ not_combinable: true });
 
     // A field none of whose options stands alone carries no such rule.
-    const plain = fb.group({});
+    const plain: FormGroup = fb.group({});
     syncFiscalFieldControls(plain, [RESPONSIBILITIES], fb);
     plain.get('responsabilidades')!.setValue(['O-13', 'O-15']);
     expect(plain.get('responsabilidades')!.errors).toBeNull();
+  });
+
+  // Mexico's use of the CFDI follows the receiver's regime (c_UsoCFDI, CFDI40161): the form offers
+  // only the uses the regime admits, and clears one the new regime no longer does.
+  it('offers only the options another answer leaves, and clears one it no longer offers', () => {
+    const REGIME: FiscalFieldSpec = {
+      key: 'regimenFiscal',
+      label: 'Régimen',
+      required: true,
+      type: 'select',
+      options: [{ code: '601', label: 'General' }, { code: '616', label: 'Sin obligaciones' }],
+    };
+    const USE: FiscalFieldSpec = {
+      key: 'usoCfdi',
+      label: 'Uso',
+      required: true,
+      type: 'select',
+      options: [
+        { code: 'G03', label: 'Gastos en general', onlyWith: { key: 'regimenFiscal', codes: ['601'] } },
+        { code: 'S01', label: 'Sin efectos fiscales', onlyWith: { key: 'regimenFiscal', codes: ['601', '616'] } },
+      ],
+    };
+    const uses = (answers: Record<string, unknown>) =>
+      buyerFieldsBinding([REGIME, USE], { kind: 'company', identified: true, answers })[1].options?.map((option) => option.code);
+    expect(uses({})).toEqual(['G03', 'S01']);
+    expect(uses({ regimenFiscal: '601' })).toEqual(['G03', 'S01']);
+    expect(uses({ regimenFiscal: '616' })).toEqual(['S01']);
+
+    const group: FormGroup = fb.group({});
+    syncFiscalFieldControls(group, buyerFieldsBinding([REGIME, USE], { kind: 'company', identified: true, answers: { regimenFiscal: '601' } }), fb);
+    group.get('usoCfdi')!.setValue('G03');
+    syncFiscalFieldControls(group, buyerFieldsBinding([REGIME, USE], { kind: 'company', identified: true, answers: { regimenFiscal: '616' } }), fb);
+    expect(group.get('usoCfdi')!.value).toBe('');
   });
 
   it('sends only what was answered', () => {
@@ -187,7 +220,7 @@ describe('VxFiscalFieldsComponent', () => {
     TestBed.configureTestingModule({ imports: [VxFiscalFieldsComponent], providers: [provideTranslateService()] });
     const fixture = TestBed.createComponent(VxFiscalFieldsComponent);
     const fb = new FormBuilder();
-    const group = fb.group({});
+    const group: FormGroup = fb.group({});
     const alone: FiscalFieldSpec = { ...RESPONSIBILITIES, options: [...(RESPONSIBILITIES.options ?? []), { code: 'R-99-PN', label: 'No aplica – Otros', exclusive: true }] };
     syncFiscalFieldControls(group, [alone], fb);
     fixture.componentRef.setInput('group', group);

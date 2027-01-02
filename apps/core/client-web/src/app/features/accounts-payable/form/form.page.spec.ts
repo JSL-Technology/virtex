@@ -145,7 +145,7 @@ describe('VendorBillFormPage', () => {
     ...DOMINICAN_TEST_PACK.purchases.fiscalAttributes[0],
     key,
     required: false,
-    options: codes.map((code) => ({ code, label: code, labelKey: `accounts_payable.option.${code}`, appliesTo: null, exclusive: false })),
+    options: codes.map((code) => ({ code, label: code, labelKey: `accounts_payable.option.${code}`, appliesTo: null, exclusive: false, onlyWith: null })),
   });
 
   /** What the server answers while the bill is typed; each test states what it is about. */
