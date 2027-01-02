@@ -3672,6 +3672,8 @@
   "einvoicing.certificate_does_not_contain_valid_private": "El certificado no contiene una clave privada y un certificado X.509 válidos.",
   "einvoicing.certificate_encrypted_data_format_invalid": "Formato de dato cifrado de certificado inválido.",
   "einvoicing.cl.amount_not_whole_pesos": "El monto {{field}} ({{amount}}) no es una cantidad entera de pesos, y el SII no acepta decimales en pesos.",
+  "einvoicing.cl.authentication_request_refused": "El SII no pudo leer la solicitud de autenticación firmada que envió esta aplicación. Es un defecto de la aplicación, no de tus datos: se reintentará. Si persiste, contacta a soporte.",
+  "einvoicing.cl.authority_refused_credentials": "El SII rechazó las credenciales de la empresa: {{detail}}. Revisa que el certificado esté vigente, que su titular esté registrado en el SII para autenticarse con certificado digital y que esté autorizado a enviar los documentos de la empresa; se enviarán cuando se corrija.",
   "einvoicing.cl.caf_keys_do_not_match": "La clave privada de la autorización de folios (RSASK) no corresponde a la clave pública que el SII autorizó (RSAPK). El archivo fue alterado o mezcla dos autorizaciones.",
   "einvoicing.cl.caf_malformed": "El archivo de autorización de folios no es un XML válido. Sube el archivo tal como lo entregó el SII, sin editarlo.",
   "einvoicing.cl.caf_misread_encoding": "El archivo de autorización de folios se leyó con otra codificación: tiene caracteres irreconocibles. Cárgalo desde el archivo del SII en vez de pegarlo desde otro programa.",

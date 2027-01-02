@@ -15,6 +15,9 @@ import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from './regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from './regimes/do/dgii-schema-validator.service';
 import { SiiSchemaValidatorService } from './regimes/cl/sii-schema-validator.service';
+import { SiiConfigService } from './regimes/cl/sii-config.service';
+import { SiiTransportService } from './regimes/cl/sii-transport.service';
+import { SiiAuthService } from './regimes/cl/sii-auth.service';
 import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
@@ -138,6 +141,9 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     ProcessFiscalBinding,
     DgiiSchemaValidatorService,
     SiiSchemaValidatorService,
+    SiiConfigService,
+    SiiTransportService,
+    SiiAuthService,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,

@@ -1919,6 +1919,16 @@
     "en": "The document does not meet the SII's schema ({{schema}}): {{detail}}",
     "pt": "O documento não cumpre o esquema do SII ({{schema}}): {{detail}}"
   },
+  "einvoicing.cl.authority_refused_credentials": {
+    "es": "El SII rechazó las credenciales de la empresa: {{detail}}. Revisa que el certificado esté vigente, que su titular esté registrado en el SII para autenticarse con certificado digital y que esté autorizado a enviar los documentos de la empresa; se enviarán cuando se corrija.",
+    "en": "The SII refused the company's credentials: {{detail}}. Check that the certificate is valid, that its holder is registered with the SII to authenticate with a digital certificate, and that they are authorized to send the company's documents; they will be sent once it is fixed.",
+    "pt": "O SII recusou as credenciais da empresa: {{detail}}. Verifique se o certificado está válido, se o seu titular está registrado no SII para se autenticar com certificado digital e se está autorizado a enviar os documentos da empresa; serão enviados quando for corrigido."
+  },
+  "einvoicing.cl.authentication_request_refused": {
+    "es": "El SII no pudo leer la solicitud de autenticación firmada que envió esta aplicación. Es un defecto de la aplicación, no de tus datos: se reintentará. Si persiste, contacta a soporte.",
+    "en": "The SII could not read the signed authentication request this application sent. It is a defect of the application, not of your data: it will be retried. If it persists, contact support.",
+    "pt": "O SII não conseguiu ler o pedido de autenticação assinado que esta aplicação enviou. É um defeito da aplicação, não dos seus dados: será tentado novamente. Se persistir, contate o suporte."
+  },
   "einvoicing.modified_document_has_no_authority_type": {
     "es": "El documento que esta nota modifica no tiene registrado su tipo ante la autoridad, y la referencia lo exige.",
     "en": "The document this note modifies has no authority document type recorded, and the reference requires it.",

@@ -144,6 +144,24 @@ export class XmlSignatureService {
     });
   }
 
+  /**
+   * The SII's signature of a seed, for `GetTokenFromSeed` (F-48): the same profile as `signForSii`
+   * — RSA-SHA1, SHA-1, the key and then the certificate in `KeyInfo` — over the whole `getToken`
+   * document, as the SII's *Autenticación automática* shows it: `Reference URI=""` and the
+   * enveloped-signature transform alone, the signature the last child of `getToken`.
+   *
+   * Verified before it is returned, like every signature of the SII's profile.
+   */
+  signSeedForSii(xml: string, certificate: LoadedCertificate): string {
+    return this.siiSigned(xml, certificate, 'getToken', {
+      xpath: '/*',
+      transforms: [XmlSignatureService.ENVELOPED],
+      digestAlgorithm: XmlSignatureService.SHA1,
+      uri: '',
+      isEmptyUri: true,
+    });
+  }
+
   private siiSigned(
     xml: string,
     certificate: LoadedCertificate,

@@ -3672,6 +3672,8 @@
   "einvoicing.certificate_does_not_contain_valid_private": "The certificate does not contain a valid private key and X.509 certificate.",
   "einvoicing.certificate_encrypted_data_format_invalid": "The certificate's encrypted data format is invalid.",
   "einvoicing.cl.amount_not_whole_pesos": "The amount {{field}} ({{amount}}) is not a whole number of pesos, and the SII accepts no decimals in pesos.",
+  "einvoicing.cl.authentication_request_refused": "The SII could not read the signed authentication request this application sent. It is a defect of the application, not of your data: it will be retried. If it persists, contact support.",
+  "einvoicing.cl.authority_refused_credentials": "The SII refused the company's credentials: {{detail}}. Check that the certificate is valid, that its holder is registered with the SII to authenticate with a digital certificate, and that they are authorized to send the company's documents; they will be sent once it is fixed.",
   "einvoicing.cl.caf_keys_do_not_match": "The folio authorization's private key (RSASK) does not match the public key the SII authorized (RSAPK). The file was altered or mixes two authorizations.",
   "einvoicing.cl.caf_malformed": "The folio authorization file is not valid XML. Upload the file exactly as the SII delivered it, without editing it.",
   "einvoicing.cl.caf_misread_encoding": "The folio authorization file was read with another encoding: it has unreadable characters. Load it from the SII's file instead of pasting it from another program.",

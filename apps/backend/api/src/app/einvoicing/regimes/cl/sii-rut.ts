@@ -13,3 +13,17 @@ export function siiRut(value: string | null | undefined): string | null {
     ? `${characters.slice(0, -1)}-${characters.slice(-1)}`
     : null;
 }
+
+/**
+ * A RUT's body, as a number without leading zeros, and its check character: how the SII's web
+ * services and its upload form take a RUT, in two fields (`RutCompania` and `DvCompania`,
+ * `rutSender` and `dvSender`). Refused when the value holds no RUT.
+ */
+export function siiRutParts(
+  value: string | null | undefined,
+): [string, string] {
+  const rut = siiRut(value);
+  if (!rut) throw new Error('A RUT is needed here, and the value holds none.');
+  const [body, check] = rut.split('-');
+  return [String(Number(body)), check];
+}
