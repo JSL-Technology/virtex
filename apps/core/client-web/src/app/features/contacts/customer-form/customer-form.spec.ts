@@ -4,7 +4,14 @@ import { CustomersService } from '../../../core/api/customers.service';
 import { NotificationService } from '../../../core/services/notification';
 import { of } from 'rxjs';
 import { provideRouter } from '@angular/router';
-import { AR_RECEIVER_VAT_CONDITION, CL_BUYER_LINE_OF_BUSINESS, provideMutableTestCountryPack, testCountryPack } from '../../../core/api/country-pack.service.testing';
+import {
+  AR_RECEIVER_VAT_CONDITION,
+  BR_RECIPIENT_IE_INDICATOR,
+  BR_RECIPIENT_STATE_REGISTRATION,
+  CL_BUYER_LINE_OF_BUSINESS,
+  provideMutableTestCountryPack,
+  testCountryPack,
+} from '../../../core/api/country-pack.service.testing';
 import { IdentityDocumentsService, IdentityDocumentTypeOption } from '../../../core/api/identity-documents.service';
 
 const documentType = (code: string, appliesTo: IdentityDocumentTypeOption['appliesTo']): IdentityDocumentTypeOption => ({
@@ -164,6 +171,45 @@ describe('CustomerFormPage', () => {
     component.fiscalProfileGroup.patchValue({ giro: '' });
     fixture.detectChanges();
     expect(component.fiscalProfileGroup.get('giro')?.hasError('required')).toBe(false);
+  });
+
+  /**
+   * The NF-e's destinatário states its standing before the ICMS, and its IE as that standing
+   * requires (L-8b3d): the form asks the IE of a contribuinte, offers it to a não contribuinte and
+   * does not ask it of an isento — so it sends what the server accepts.
+   */
+  it('asks the Brazilian IE as the customer’s ICMS standing requires', () => {
+    pack.set(testCountryPack({ countryCode: 'BR', customers: { fiscalAttributes: [BR_RECIPIENT_IE_INDICATOR, BR_RECIPIENT_STATE_REGISTRATION] } }));
+    component.customerForm.patchValue({ companyName: 'Distribuidora Carioca', country: 'BR', taxId: '98765432000110' });
+    fixture.detectChanges();
+    const registration = () => component.fiscalProfileGroup.get('inscricaoEstadual');
+    const shown = () => fixture.nativeElement.querySelector('#buyer-fiscal-inscricaoEstadual') !== null;
+
+    component.fiscalProfileGroup.patchValue({ indicadorIE: '1' });
+    fixture.detectChanges();
+    expect(shown()).toBe(true);
+    expect(registration()?.hasError('required')).toBe(true);
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).not.toHaveBeenCalled();
+
+    registration()?.setValue('86.321.140');
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fiscalProfile: { indicadorIE: '1', inscricaoEstadual: '86.321.140' } }),
+    );
+
+    // An isento states no IE: the field goes, and its answer with it.
+    component.fiscalProfileGroup.patchValue({ indicadorIE: '2' });
+    fixture.detectChanges();
+    expect(shown()).toBe(false);
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(expect.objectContaining({ fiscalProfile: { indicadorIE: '2' } }));
+
+    // A não contribuinte may state one, and is not required to.
+    component.fiscalProfileGroup.patchValue({ indicadorIE: '9' });
+    fixture.detectChanges();
+    expect(shown()).toBe(true);
+    expect(registration()?.hasError('required')).toBe(false);
   });
 
   it('asks nothing about it where the market has no regime of the kind', () => {

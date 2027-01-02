@@ -1,12 +1,13 @@
 import * as xmlbuilder from 'xmlbuilder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
-import { roundToCurrency } from '../../../common/money';
+import { multiplyAmount, roundToCurrency, sumAmounts } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalConsecutive, issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredKey } from '../modified-document';
 import { regimeBuyerDocument } from '../buyer-document';
 import type { DocumentBuyer } from '../document-buyer';
+import { buyerFiscalFieldProblems } from '../../../markets';
 
 /**
  * Brazil — Nota Fiscal Eletrônica 4.00, SEFAZ.
@@ -53,7 +54,31 @@ export interface NfeBuildInput {
   series: string;
   /** Eight digits the issuer chooses, part of the key. */
   numericCode: string;
+  /** What the company declared to the Receita and to its state, as its fiscal profile holds it. */
+  issuer: NfeIssuer;
 }
+
+/**
+ * The issuer's `IE` and `CRT`, from the company's fiscal profile, checked by the market's own rule
+ * for those fields (`markets/br/identity.ts`) before the document is built (L-8b3d).
+ */
+export interface NfeIssuer {
+  /** `IE`: the state registration in digits, or `ISENTO` (`TIe`). */
+  stateRegistration: string;
+  /** `CRT`: `1` Simples Nacional, `2` excesso de sublimite, `3` regime normal, `4` MEI. */
+  taxRegime: NfeTaxRegime;
+}
+
+export type NfeTaxRegime = '1' | '2' | '3' | '4';
+
+/** A product's fiscal code by the element of the layout that states it, to name it when it is missing. */
+const LINE_CODE_ELEMENTS: Readonly<Record<string, string>> = {
+  ncm: 'NCM',
+  cfop: 'CFOP',
+  origem: 'orig',
+  cstIcms: 'CST',
+  csosn: 'CSOSN',
+};
 
 export class NfeBuilder {
   build(input: NfeBuildInput): { xml: string; accessKey: string } {
@@ -190,10 +215,12 @@ export class NfeBuilder {
     emitAddress.ele('xMun', {}, organization.city ?? '');
     emitAddress.ele('UF', {}, organization.state ?? '');
     emitAddress.ele('CEP', {}, (organization.postalCode ?? '').replace(/\D/g, ''));
-    // Inscrição estadual: the state registration, which a taxpayer selling goods must hold.
-    emit.ele('IE', {}, organization.fiscalProfile?.['inscricaoEstadual'] ?? '');
-    // `1` simples nacional, `3` regime normal.
-    emit.ele('CRT', {}, organization.fiscalProfile?.['crt'] ?? '3');
+    // Inscrição estadual and the Código de Regime Tributário, as the company declared them (L-8b3d).
+    // The IE was written empty when the profile had none, and the CRT read from a key the market
+    // never asks (`crt`) and defaulted to `3`: every company of the Simples Nacional was declared
+    // one of the regime normal.
+    emit.ele('IE', {}, input.issuer.stateRegistration);
+    emit.ele('CRT', {}, input.issuer.taxRegime);
 
     const dest = inf.ele('dest');
     // The element is the code the catalogue gives the document the invoice froze (`CPF`, `CNPJ`),
@@ -212,11 +239,15 @@ export class NfeBuilder {
     destAddress.ele('xMun', {}, buyer.city ?? '');
     destAddress.ele('UF', {}, buyer.stateOrProvince ?? '');
     destAddress.ele('CEP', {}, (buyer.postalCode ?? '').replace(/\D/g, ''));
-    // `1` contribuinte de ICMS, `9` não contribuinte. Whether a buyer is a contributor is the
-    // buyer's state registration, which nothing records yet, so a CNPJ is taken for one and its IE
-    // is not sent: the buyer's fiscal data of its market is L-8b3, which states both.
-    dest.ele('indIEDest', {}, buyerTag === 'CNPJ' ? '1' : '9');
+    // `indIEDest` and `IE`: the buyer's standing before the ICMS and its state registration, as it
+    // answered the market's buyer fields and the document froze them (L-8b3d). A CNPJ was taken for
+    // a contribuinte and a CPF for a não contribuinte, and no IE was ever sent.
+    const recipient = this.recipientStanding(buyer);
+    dest.ele('indIEDest', {}, recipient.indicator);
+    if (recipient.stateRegistration) dest.ele('IE', {}, recipient.stateRegistration);
 
+    const taxedBase: number[] = [];
+    const taxedAmount: number[] = [];
     for (const [index, line] of (invoice.lineItems ?? []).entries()) {
       const det = inf.ele('det').att('nItem', String(index + 1));
       const prod = det.ele('prod');
@@ -232,19 +263,27 @@ export class NfeBuilder {
       prod.ele('vProd', {}, amount(line.lineSubtotal ?? 0));
       prod.ele('indTot', {}, '1');
 
-      const imposto = det.ele('imposto');
-      const icms = imposto.ele('ICMS').ele('ICMS00');
-      icms.ele('orig', {}, line.fiscalCodes?.['origem'] ?? '0');
-      icms.ele('CST', {}, line.fiscalCodes?.['cstIcms'] ?? '00');
-      icms.ele('modBC', {}, '3');
-      icms.ele('vBC', {}, amount(line.taxableBase ?? line.lineSubtotal ?? 0));
-      icms.ele('pICMS', {}, (Number(line.taxRate ?? 0) * 100).toFixed(2));
-      icms.ele('vICMS', {}, amount(line.taxAmount ?? 0));
+      const icms = this.icmsOf(line, input.issuer.taxRegime);
+      const group = det.ele('imposto').ele('ICMS').ele(icms.group);
+      // The merchandise's origin (MOC N11, `0` nacional … `8` importação com conteúdo superior a 70%):
+      // the product's fact, required rather than supplied as `0`, which declared every import national.
+      group.ele('orig', {}, this.required(line, 'origem'));
+      group.ele(icms.codeElement, {}, icms.code);
+      if (icms.taxed) {
+        group.ele('modBC', {}, '3');
+        group.ele('vBC', {}, amount(icms.taxed.base));
+        group.ele('pICMS', {}, multiplyAmount(Number(line.taxRate ?? 0), 100, 2).toFixed(2));
+        group.ele('vICMS', {}, amount(icms.taxed.amount));
+        taxedBase.push(icms.taxed.base);
+        taxedAmount.push(icms.taxed.amount);
+      }
     }
 
+    // The ICMS totals are the sums of the groups that state ICMS, which the SEFAZ reconciles them
+    // against (rejeição 531/532), not the invoice's tax, which need not be ICMS at all.
     const total = inf.ele('total').ele('ICMSTot');
-    total.ele('vBC', {}, amount(invoice.taxedTotal ?? invoice.subtotal));
-    total.ele('vICMS', {}, amount(invoice.tax ?? 0));
+    total.ele('vBC', {}, amount(sumAmounts(taxedBase)));
+    total.ele('vICMS', {}, amount(sumAmounts(taxedAmount)));
     total.ele('vProd', {}, amount(invoice.subtotal));
     total.ele('vDesc', {}, amount(invoice.discountTotal ?? 0));
     total.ele('vNF', {}, amount(invoice.total));
@@ -276,9 +315,68 @@ export class NfeBuilder {
     const value = line.fiscalCodes?.[key];
     if (typeof value === 'string' && value.trim()) return value.trim();
     throw new BadRequestError('einvoicing.br.line_line_has_no_key_set', {
-      key: key.toUpperCase(),
+      key: LINE_CODE_ELEMENTS[key] ?? key,
       line: line.description ?? '',
     });
+  }
+
+  /**
+   * The ICMS group of a line, chosen by the issuer's regime and the line's code, and never supplied.
+   *
+   * A company of the Simples Nacional (`CRT` 1 or 4) states the situation as a `CSOSN`, in the
+   * `ICMSSN*` groups; one of the regime normal (2 or 3) as a `CST`, in the `ICMS*` groups (MOC N).
+   * Every line was written in `ICMS00` with `CST` `00` when the product stated none — so a line the
+   * product declared exempt (`CST` 40) travelled in the group of full taxation, which the schema
+   * refuses, and a Simples Nacional company stated a `CST` it cannot use (rejeição 590).
+   *
+   * The situations whose groups the product models are issued; any other is refused by name, with
+   * the code the product declared, rather than written in a group that misstates it:
+   * - regime normal: `00` tributada integralmente (`ICMS00`), `40`/`41`/`50` isenta, não tributada,
+   *   suspensão (`ICMS40`), `60` cobrado anteriormente por ST (`ICMS60`);
+   * - Simples Nacional: `102`/`103`/`300`/`400` (`ICMSSN102`), `500` cobrado anteriormente por ST
+   *   (`ICMSSN500`).
+   */
+  private icmsOf(
+    line: { fiscalCodes?: Record<string, string> | null; description?: string; taxableBase?: number | null; lineSubtotal?: number | null; taxAmount?: number | null },
+    regime: NfeTaxRegime,
+  ): { group: string; codeElement: 'CST' | 'CSOSN'; code: string; taxed?: { base: number; amount: number } } {
+    if (regime === '1' || regime === '4') {
+      const code = this.required(line, 'csosn');
+      if (['102', '103', '300', '400'].includes(code)) return { group: 'ICMSSN102', codeElement: 'CSOSN', code };
+      if (code === '500') return { group: 'ICMSSN500', codeElement: 'CSOSN', code };
+      throw new BadRequestError('einvoicing.br.icms_situation_not_supported', { line: line.description ?? '', code: `CSOSN ${code}` });
+    }
+    const code = this.required(line, 'cstIcms');
+    if (code === '00') {
+      return {
+        group: 'ICMS00',
+        codeElement: 'CST',
+        code,
+        taxed: { base: Number(line.taxableBase ?? line.lineSubtotal ?? 0), amount: Number(line.taxAmount ?? 0) },
+      };
+    }
+    if (['40', '41', '50'].includes(code)) return { group: 'ICMS40', codeElement: 'CST', code };
+    if (code === '60') return { group: 'ICMS60', codeElement: 'CST', code };
+    throw new BadRequestError('einvoicing.br.icms_situation_not_supported', { line: line.description ?? '', code: `CST ${code}` });
+  }
+
+  /**
+   * `indIEDest` and `IE` of the recipient, as its buyer fields hold them, checked by the rule the
+   * numbering applied: a buyer that has not answered, or answered what the market refuses, is
+   * refused here naming the field — never sent with a standing supplied for it. The IE is written in
+   * digits (`TIeDestNaoIsento`), and only where the standing admits one.
+   */
+  private recipientStanding(buyer: DocumentBuyer): { indicator: string; stateRegistration: string | null } {
+    const [problem] = buyerFiscalFieldProblems('BR', { kind: buyer.kind, taxId: buyer.identity?.taxId }, buyer.fiscalProfile);
+    if (problem) {
+      throw new BadRequestError(problem.reason === 'required' ? 'invoices.buyer_fiscal_field_missing' : 'invoices.buyer_fiscal_field_invalid', {
+        field: problem.label,
+        authority: 'SEFAZ',
+      });
+    }
+    const indicator = buyer.fiscalProfile['indicadorIE'];
+    const stateRegistration = (buyer.fiscalProfile['inscricaoEstadual'] ?? '').replace(/\D/g, '');
+    return { indicator, stateRegistration: stateRegistration || null };
   }
 
   private assertIssuable(input: NfeBuildInput): void {

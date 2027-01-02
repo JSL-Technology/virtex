@@ -197,6 +197,16 @@
     "en": "Enter ISENTO if you are not an ICMS taxpayer.",
     "pt": "Informe ISENTO se não for contribuinte de ICMS."
   },
+  "fiscal.help.br_recipient_ie_indicator": {
+    "es": "La SEFAZ exige en cada NF-e la situación del destinatario frente al ICMS.",
+    "en": "The SEFAZ requires the recipient's standing before the ICMS on every NF-e.",
+    "pt": "A SEFAZ exige em toda NF-e a situação do destinatário perante o ICMS."
+  },
+  "fiscal.help.br_recipient_state_registration": {
+    "es": "Obligatoria para el contribuyente de ICMS; no se informa para el contribuyente exento.",
+    "en": "Required of an ICMS taxpayer; not given for an exempt taxpayer.",
+    "pt": "Obrigatória para o contribuinte de ICMS; não se informa para o contribuinte isento."
+  },
   "fiscal.help.br_tax_regime": {
     "es": "Obligatorio en toda NF-e.",
     "en": "Required on every NF-e.",
@@ -286,6 +296,16 @@
     "es": "Giro comercial",
     "en": "Line of business",
     "pt": "Ramo de atividade"
+  },
+  "fiscal.labels.br_recipient_ie_indicator": {
+    "es": "Indicador de la IE del destinatario",
+    "en": "Recipient’s IE indicator",
+    "pt": "Indicador da IE do destinatário"
+  },
+  "fiscal.labels.br_state_registration": {
+    "es": "Inscrição Estadual (IE)",
+    "en": "State registration (IE)",
+    "pt": "Inscrição Estadual"
   },
   "fiscal.labels.commune": {
     "es": "Comuna",

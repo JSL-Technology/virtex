@@ -13,6 +13,7 @@ import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
 import {
@@ -134,8 +135,18 @@ export class CustomerFormPage implements OnInit {
   /** Whether the customer states a tax ID: a field required only of an identified buyer binds it then. */
   private readonly identified = signal(false);
 
+  /**
+   * The customer's answers as the form holds them, for a field that follows another (`dependsOn`):
+   * what it answered on record until the form is edited, then each change.
+   */
+  private readonly fiscalAnswers = signal<Readonly<Record<string, unknown>>>({});
+
   protected readonly buyerFields = computed(() =>
-    buyerFieldsBinding(this.buyerFieldsOfMarket(), { kind: this.buyerKind(), identified: this.identified() }),
+    buyerFieldsBinding(this.buyerFieldsOfMarket(), {
+      kind: this.buyerKind(),
+      identified: this.identified(),
+      answers: this.fiscalAnswers(),
+    }),
   );
 
   /** The customer's answers, one control per field of `buyerFields`, built by `syncFiscalFieldControls`. */
@@ -181,6 +192,9 @@ export class CustomerFormPage implements OnInit {
   isLoading = signal(true);
 
   constructor() {
+    this.fiscalProfileGroup.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((answers: Record<string, unknown>) => this.fiscalAnswers.set(answers));
     // The controls follow the fields: a field the pack adds gets one, a field of the other kind of
     // person loses it. An existing customer's answers land in them once both are known.
     effect(() => {
@@ -356,6 +370,7 @@ export class CustomerFormPage implements OnInit {
         const { fiscalProfile, ...fields } = customer;
         this.customerForm.patchValue({ ...fields, priceListId: customer.priceListId ?? '' });
         this.answeredOnRecord.set(fiscalProfile ?? {});
+        this.fiscalAnswers.set(fiscalProfile ?? {});
         this.syncBuyerKind();
         this.isLoading.set(false);
       },

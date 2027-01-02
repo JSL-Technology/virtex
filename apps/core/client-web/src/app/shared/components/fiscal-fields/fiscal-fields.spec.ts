@@ -3,7 +3,7 @@ import { FormBuilder, FormGroup } from '@angular/forms';
 import { provideTranslateService } from '@ngx-translate/core';
 import { FiscalFieldSpec } from '../../../core/services/country.service';
 import { VxFiscalFieldsComponent } from './fiscal-fields.component';
-import { answeredFiscalFields, fiscalFieldsFor, fiscalOptionsFor, syncFiscalFieldControls } from './fiscal-field-controls';
+import { answeredFiscalFields, buyerFieldsBinding, fiscalFieldsFor, fiscalOptionsFor, syncFiscalFieldControls } from './fiscal-field-controls';
 
 const INCOME: FiscalFieldSpec = {
   key: 'tipoIngreso',
@@ -78,6 +78,39 @@ describe('fiscal field controls', () => {
     syncFiscalFieldControls(group, fiscalFieldsFor([INCOME, PERSON_ONLY], 'company'), fb, { kind: 'company' });
     expect(Object.keys(group.controls)).toEqual(['tipoIngreso']);
     expect(group.get('tipoIngreso')?.value).toBe('');
+  });
+
+  /**
+   * A field that follows another answer is required, optional or not asked by that answer, as the
+   * server binds it (`markets/queries/identity.ts` `bindingOf`): Brazil's Inscrição Estadual is
+   * required of a contribuinte, not asked of an isento and free for a não contribuinte (L-8b3d).
+   */
+  it('binds a field that follows another answer as that answer requires', () => {
+    const STANDING: FiscalFieldSpec = {
+      key: 'indicadorIE',
+      label: 'Indicador da IE',
+      required: true,
+      requiredOf: 'identified',
+      type: 'select',
+      options: [{ code: '1', label: 'Contribuinte' }, { code: '2', label: 'Isento' }, { code: '9', label: 'Não contribuinte' }],
+    };
+    const REGISTRATION: FiscalFieldSpec = {
+      key: 'inscricaoEstadual',
+      label: 'Inscrição Estadual',
+      required: false,
+      type: 'text',
+      dependsOn: { key: 'indicadorIE', requiredFor: ['1'], refusedFor: ['2'] },
+    };
+    const bound = (answers: Record<string, unknown>) =>
+      buyerFieldsBinding([STANDING, REGISTRATION], { kind: 'company', identified: true, answers }).map((field) => `${field.key}:${field.required}`);
+
+    expect(bound({})).toEqual(['indicadorIE:true', 'inscricaoEstadual:false']);
+    expect(bound({ indicadorIE: '1' })).toEqual(['indicadorIE:true', 'inscricaoEstadual:true']);
+    expect(bound({ indicadorIE: ' 1 ' })).toEqual(['indicadorIE:true', 'inscricaoEstadual:true']);
+    expect(bound({ indicadorIE: '2' })).toEqual(['indicadorIE:true']);
+    expect(bound({ indicadorIE: '9' })).toEqual(['indicadorIE:true', 'inscricaoEstadual:false']);
+    // Without a tax ID the standing is not required, and the field that follows it is not either.
+    expect(buyerFieldsBinding([STANDING, REGISTRATION], { kind: null, identified: false }).map((field) => field.required)).toEqual([false, false]);
   });
 
   it('sends only what was answered', () => {

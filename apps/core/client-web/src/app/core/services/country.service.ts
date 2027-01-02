@@ -61,6 +61,12 @@ export interface FiscalFieldSpec {
   /** A buyer field required only of a buyer that states a tax ID: see `buyerFieldsBinding`. */
   requiredOf?: 'identified';
   /**
+   * Whether it is answered follows another answer of the same profile: required when `key` holds one
+   * of `requiredFor`, not asked when it holds one of `refusedFor`, optional otherwise (see
+   * `buyerFieldsBinding`). Brazil's buyer states its Inscrição Estadual as a contribuinte de ICMS.
+   */
+  dependsOn?: { key: string; requiredFor: readonly string[]; refusedFor: readonly string[] };
+  /**
    * The authority asks it of every document, not only of the company: the company's answer is the
    * default each document starts with, and a document may state its own (the Dominican
    * «Tipo de ingreso», declared in each e-CF and each 607 line).

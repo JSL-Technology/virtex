@@ -159,6 +159,13 @@ export interface FiscalFieldSpec {
    */
   requiredOf?: 'identified';
   /**
+   * Whether the field is answered follows another answer of the same profile, as the authority
+   * rules it: Brazil's buyer states its Inscrição Estadual as a contribuinte de ICMS (`indIEDest`
+   * 1), must not state one as a contribuinte isento (2), and may as a não contribuinte (9), in the
+   * same document (L-8b3d). With it, `required` says nothing: the other answer decides.
+   */
+  dependsOn?: FiscalFieldDependency;
+  /**
    * The authority asks it of every DOCUMENT, not once of the taxpayer: the Dominican
    * `TipoIngresos` is a field of each e-CF and of each line of the 607, and one company can issue
    * operations income and a lease in the same month (audit 2026-12-13, F-06). The taxpayer's answer
@@ -167,6 +174,16 @@ export interface FiscalFieldSpec {
    * returns that list it later read the same answer whatever the profile says by then.
    */
   documentLevel?: boolean;
+}
+
+/** How a fiscal field follows another answer of its profile (`FiscalFieldSpec.dependsOn`). */
+export interface FiscalFieldDependency {
+  /** The field whose answer decides: a `select` of the same profile. */
+  key: string;
+  /** The field is required when that answer is one of these codes. */
+  requiredFor: readonly string[];
+  /** The field must be left unanswered when that answer is one of these codes. */
+  refusedFor: readonly string[];
 }
 
 export interface MarketIdentity {

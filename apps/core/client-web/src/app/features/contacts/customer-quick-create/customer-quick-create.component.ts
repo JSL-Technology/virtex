@@ -12,6 +12,7 @@ import {
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslateService } from '@ngx-translate/core';
 import { catchError, of } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore } from '@virtex/shared/ui-i18n';
 import { CustomersService } from '../data/customers.service';
@@ -130,12 +131,22 @@ export class CustomerQuickCreateComponent implements AfterViewInit {
    * What the company's authority has every document state about its buyer (AFIP's receiver VAT
    * condition, the SII's giro), required as the server requires it of this buyer.
    */
+  /** The answers as the form holds them, for a field that follows another (`dependsOn`). */
+  private readonly fiscalAnswers = signal<Readonly<Record<string, unknown>>>({});
+
   protected readonly buyerFields = computed(() =>
-    buyerFieldsBinding(this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack), { kind: this.buyerKind(), identified: this.hasTaxId() }),
+    buyerFieldsBinding(this.countryPack.buyerFiscalFields().map(fiscalFieldOfPack), {
+      kind: this.buyerKind(),
+      identified: this.hasTaxId(),
+      answers: this.fiscalAnswers(),
+    }),
   );
   protected readonly kindOfBuyer = this.buyerKind;
 
   constructor() {
+    this.fiscalProfileGroup.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((answers: Record<string, unknown>) => this.fiscalAnswers.set(answers));
     effect(() => syncFiscalFieldControls(this.fiscalProfileGroup, this.buyerFields(), this.fb, { kind: this.buyerKind() }));
     // Required exactly while it is asked, as the server requires it.
     effect(() => {

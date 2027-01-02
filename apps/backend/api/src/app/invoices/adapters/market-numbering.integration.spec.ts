@@ -337,9 +337,31 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     it('numbers within the série and writes the nNF bare', () =>
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'BR', documentType: '55', series: '1', startsAt: 7, endsAt: 999_999 });
-        // An NF-e names its buyer by CPF or CNPJ.
-        const assignment = await issue('BR', { currencyCode: 'BRL', customerTaxId: '11222333000181' });
+        // An NF-e names its buyer by CPF or CNPJ, and states its standing before the ICMS (L-8b3d).
+        const assignment = await issue('BR', {
+          currencyCode: 'BRL',
+          customerTaxId: '11222333000181',
+          customerFiscalProfile: { indicadorIE: '1', inscricaoEstadual: '86.321.140' },
+        });
         expect(assignment).toMatchObject({ fiscalNumber: '7', documentType: '55', sequence: 7, series: '1' });
+      }));
+
+    it('numbers no NF-e for a buyer that has not stated its ICMS standing, or whose IE its standing requires', () =>
+      db.asTenant(organizationId, async () => {
+        await register({ countryCode: 'BR', documentType: '55', series: '1', startsAt: 7, endsAt: 999_999 });
+        const sale = (customerFiscalProfile: Record<string, string>) =>
+          issue('BR', { currencyCode: 'BRL', customerTaxId: '11222333000181', customerFiscalProfile });
+
+        await expect(sale({})).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing' });
+        await expect(sale({ indicadorIE: '1' })).rejects.toMatchObject({
+          messageKey: 'invoices.buyer_fiscal_field_missing',
+          params: expect.objectContaining({ field: 'Inscrição Estadual' }),
+        });
+        await expect(sale({ indicadorIE: '2', inscricaoEstadual: '86321140' })).rejects.toMatchObject({
+          messageKey: 'invoices.buyer_fiscal_field_invalid',
+        });
+        // Nothing was spent on the documents it refused.
+        expect(await sale({ indicadorIE: '2' })).toMatchObject({ fiscalNumber: '7', sequence: 7 });
       }));
   });
 

@@ -14,7 +14,12 @@ import {
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
-import { NfeBuilder } from './nfe.builder';
+import { NfeBuilder, NfeIssuer, NfeTaxRegime } from './nfe.builder';
+import type {
+  OrganizationFiscalIdentity,
+  OrganizationIssuerParticulars,
+} from '../../../organizations/contracts/fiscal-identity.contract';
+import { validateFiscalFields } from '../../../markets';
 import { modifiedDocumentOf } from '../modified-document';
 
 /**
@@ -71,6 +76,7 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     }
 
     const range = await this.seriesOf(context);
+    const issuer = this.issuerOf(organization);
 
     const { xml, accessKey } = this.builder.build({
       invoice: context.invoice,
@@ -88,9 +94,34 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
         | '2',
       series: range,
       numericCode: settings.numericCode,
+      issuer,
     });
 
     return { payload: xml, contentType: 'application/xml', documentKey: accessKey };
+  }
+
+  /**
+   * `IE` and `CRT`: what the company declared to its state and to the Receita, in its fiscal profile
+   * (`organizations.fiscal_profile`), checked by the market's own rule for those fields
+   * (`markets/br/identity.ts`). The builder wrote an empty IE when there was none and read the CRT
+   * from a key the market never asks, defaulting it to `3` (L-8b3d). The IE goes in digits, or as
+   * `ISENTO` (`TIe`).
+   */
+  private issuerOf(organization: Pick<OrganizationFiscalIdentity, 'taxpayerKind'> & Pick<OrganizationIssuerParticulars, 'fiscalProfile'>): NfeIssuer {
+    const profile = organization.fiscalProfile ?? {};
+    const problems = validateFiscalFields('BR', organization.taxpayerKind ?? undefined, profile);
+    const taxRegime = profile['regimeTributario']?.trim();
+    const stateRegistration = profile['inscricaoEstadual']?.trim();
+    if (!taxRegime || problems.some((problem) => problem.key === 'regimeTributario')) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.br.tax_regime');
+    }
+    if (!stateRegistration || problems.some((problem) => problem.key === 'inscricaoEstadual')) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.br.state_registration');
+    }
+    return {
+      taxRegime: taxRegime as NfeTaxRegime,
+      stateRegistration: stateRegistration === 'ISENTO' ? 'ISENTO' : stateRegistration.replace(/\D/g, ''),
+    };
   }
 
   /** The série the document's number was drawn from. */

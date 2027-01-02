@@ -1,4 +1,4 @@
-import { NfeBuilder, NfeBuildInput } from './nfe.builder';
+import { NfeBuilder, NfeBuildInput, NfeIssuer } from './nfe.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import type { DocumentBuyer } from '../document-buyer';
@@ -24,8 +24,11 @@ describe('NFe 4.00', () => {
     city: 'São Paulo',
     state: 'SP',
     postalCode: '01310-100',
-    fiscalProfile: { inscricaoEstadual: '110042490114', crt: '3' },
+    fiscalProfile: { regimeTributario: '3', inscricaoEstadual: '110.042.490.114' },
   } as unknown as Organization;
+
+  /** The IE and CRT the adapter resolved from that profile, by the market's rule (L-8b3d). */
+  const issuer: NfeIssuer = { stateRegistration: '110042490114', taxRegime: '3' };
 
   // The buyer as the invoice froze it (L-8b2): the number in the catalogue's canonical form, as the
   // customer record stores it, with the document it is — the builder states the buyer's document
@@ -39,8 +42,9 @@ describe('NFe 4.00', () => {
     stateOrProvince: 'RJ',
     postalCode: '20040-020',
     country: 'BR',
-    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
-    fiscalProfile: {},
+    // What its market asks of a buyer beyond its document (L-8b3d): a contribuinte de ICMS, with the
+    // IE its state registered it under, written as the state prints it.
+    fiscalProfile: { indicadorIE: '1', inscricaoEstadual: '86.321.140' },
   };
 
   const invoice = {
@@ -73,7 +77,7 @@ describe('NFe 4.00', () => {
         taxableBase: 1_000,
         taxRate: 0.18,
         taxAmount: 180,
-        fiscalCodes: { ncm: '84129090', cfop: '6102', uCom: 'PC', cProd: 'PI-001' },
+        fiscalCodes: { ncm: '84129090', cfop: '6102', uCom: 'PC', cProd: 'PI-001', origem: '0', cstIcms: '00' },
       },
     ],
   } as unknown as Invoice;
@@ -105,8 +109,16 @@ describe('NFe 4.00', () => {
     environment: '2',
     series: '1',
     numericCode: '12345678',
+    issuer,
     ...overrides,
   });
+
+  /** The invoice with its one line's ICMS codes replaced, the NCM and CFOP kept. */
+  const withLines = (codes: readonly Record<string, string>[]): Invoice =>
+    ({
+      ...invoice,
+      lineItems: codes.map((code) => ({ ...invoice.lineItems[0], fiscalCodes: { ncm: '84129090', cfop: '6102', ...code } })),
+    }) as unknown as Invoice;
 
   describe('the chave de acesso', () => {
     it('is forty-four digits in the order SEFAZ fixes', () => {
@@ -202,11 +214,12 @@ describe('NFe 4.00', () => {
             ...buyer,
             identity: { taxId: '12345678909', document: { code: 'CPF', country: 'BR' } },
             kind: 'individual',
+            fiscalProfile: { indicadorIE: '9' },
           },
         }),
       );
       expect(individual.xml).toContain('<CPF>12345678909</CPF>');
-      // A natural person is not an ICMS taxpayer.
+      // The standing the buyer declared, not one taken from the kind of its document.
       expect(individual.xml).toContain('<indIEDest>9</indIEDest>');
     });
 
@@ -237,6 +250,133 @@ describe('NFe 4.00', () => {
       expect(xml).toContain('<vProd>1000.00</vProd>');
       expect(xml).toContain('<vICMS>180.00</vICMS>');
       expect(xml).toContain('<vNF>1180.00</vNF>');
+    });
+
+    /**
+     * The emitter and the recipient state what each declared (L-8b3d). The builder wrote an empty IE
+     * and a CRT of `3` for every company, took every CNPJ for a contribuinte de ICMS and every CPF
+     * for a não contribuinte, and never sent the recipient's IE.
+     */
+    describe('what the emitter and the recipient declared', () => {
+      const withBuyer = (fiscalProfile: Record<string, string>, change: Partial<DocumentBuyer> = {}) =>
+        input({ buyer: { ...buyer, ...change, fiscalProfile } });
+
+      it('states the IE and the CRT the adapter resolved', () => {
+        expect(builder.build(input()).xml).toMatch(/<IE>110042490114<\/IE>\s*<CRT>3<\/CRT>/);
+        const simples = builder.build(
+          input({
+            issuer: { stateRegistration: 'ISENTO', taxRegime: '1' },
+            invoice: withLines([{ origem: '0', csosn: '102' }]),
+          }),
+        );
+        expect(simples.xml).toMatch(/<IE>ISENTO<\/IE>\s*<CRT>1<\/CRT>/);
+      });
+
+      it('states a contribuinte with its IE in digits, right after indIEDest', () => {
+        expect(builder.build(input()).xml).toMatch(/<indIEDest>1<\/indIEDest>\s*<IE>86321140<\/IE>/);
+      });
+
+      it('states an isento without an IE, and a company that pays no ICMS as a não contribuinte', () => {
+        const isento = builder.build(withBuyer({ indicadorIE: '2' })).xml;
+        expect(isento).toContain('<indIEDest>2</indIEDest>');
+        expect(isento).not.toMatch(/<dest>[\s\S]*<IE>[\s\S]*<\/dest>/);
+
+        // A CNPJ does not make a contribuinte: a company that pays no ICMS says so.
+        const company = builder.build(withBuyer({ indicadorIE: '9' })).xml;
+        expect(company).toContain('<CNPJ>98765432000110</CNPJ>');
+        expect(company).toContain('<indIEDest>9</indIEDest>');
+        expect(company).not.toMatch(/<dest>[\s\S]*<IE>[\s\S]*<\/dest>/);
+
+        // A não contribuinte may hold an IE, and states it when it does (MOC E17).
+        expect(builder.build(withBuyer({ indicadorIE: '9', inscricaoEstadual: '86321140' })).xml).toMatch(
+          /<indIEDest>9<\/indIEDest>\s*<IE>86321140<\/IE>/,
+        );
+      });
+
+      it.each<[string, Record<string, string>, string]>([
+        ['no standing', {}, 'invoices.buyer_fiscal_field_missing'],
+        ['a contribuinte without its IE', { indicadorIE: '1' }, 'invoices.buyer_fiscal_field_missing'],
+        ['an isento that states an IE', { indicadorIE: '2', inscricaoEstadual: '86321140' }, 'invoices.buyer_fiscal_field_invalid'],
+        ['a standing the SEFAZ does not define', { indicadorIE: '3' }, 'invoices.buyer_fiscal_field_invalid'],
+        ['an IE of one digit', { indicadorIE: '1', inscricaoEstadual: '8' }, 'invoices.buyer_fiscal_field_invalid'],
+      ])('refuses a recipient with %s, naming the field', (_case, fiscalProfile, messageKey) => {
+        expect(() => builder.build(withBuyer(fiscalProfile))).toThrow(expect.objectContaining({ messageKey }));
+      });
+    });
+
+    /**
+     * The ICMS group follows the issuer's regime and the product's code (L-8b3d): every line went in
+     * `ICMS00` with `CST` `00` and origin `0` when the product stated none.
+     */
+    describe('the ICMS group', () => {
+      it('states a taxed line in ICMS00 with its base, rate and value', () => {
+        const { xml } = builder.build(input());
+        expect(xml).toMatch(
+          /<ICMS00>\s*<orig>0<\/orig>\s*<CST>00<\/CST>\s*<modBC>3<\/modBC>\s*<vBC>1000.00<\/vBC>\s*<pICMS>18.00<\/pICMS>\s*<vICMS>180.00<\/vICMS>\s*<\/ICMS00>/,
+        );
+      });
+
+      it('states an exempt, untaxed or suspended line in ICMS40, without a base, and leaves it out of the totals', () => {
+        for (const cst of ['40', '41', '50']) {
+          const { xml } = builder.build(input({ invoice: withLines([{ origem: '1', cstIcms: cst }]) }));
+          expect(xml).toMatch(new RegExp(`<ICMS40>\\s*<orig>1</orig>\\s*<CST>${cst}</CST>\\s*</ICMS40>`));
+          expect(xml).toMatch(/<ICMSTot>\s*<vBC>0.00<\/vBC>\s*<vICMS>0.00<\/vICMS>/);
+        }
+      });
+
+      it('states a line whose ICMS the substitution already collected in ICMS60', () => {
+        expect(builder.build(input({ invoice: withLines([{ origem: '0', cstIcms: '60' }]) })).xml).toMatch(
+          /<ICMS60>\s*<orig>0<\/orig>\s*<CST>60<\/CST>\s*<\/ICMS60>/,
+        );
+      });
+
+      it('states a Simples Nacional line by its CSOSN, never by a CST', () => {
+        const simples = { stateRegistration: '110042490114', taxRegime: '1' } as const;
+        for (const csosn of ['102', '103', '300', '400']) {
+          const { xml } = builder.build(input({ issuer: simples, invoice: withLines([{ origem: '0', csosn }]) }));
+          expect(xml).toMatch(new RegExp(`<ICMSSN102>\\s*<orig>0</orig>\\s*<CSOSN>${csosn}</CSOSN>\\s*</ICMSSN102>`));
+          expect(xml).not.toContain('<CST>');
+        }
+        expect(builder.build(input({ issuer: { ...simples, taxRegime: '4' }, invoice: withLines([{ origem: '0', csosn: '500' }]) })).xml).toMatch(
+          /<ICMSSN500>\s*<orig>0<\/orig>\s*<CSOSN>500<\/CSOSN>\s*<\/ICMSSN500>/,
+        );
+        // A regime normal company's CST is not read for a Simples Nacional one.
+        expect(() => builder.build(input({ issuer: simples }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.br.line_line_has_no_key_set', params: expect.objectContaining({ key: 'CSOSN' }) }),
+        );
+      });
+
+      it('totals the ICMS of the lines that state it, not the invoice tax', () => {
+        const twoLines = {
+          ...invoice,
+          lineItems: [
+            invoice.lineItems[0],
+            { ...invoice.lineItems[0], description: 'Peça isenta', fiscalCodes: { ...invoice.lineItems[0].fiscalCodes, cstIcms: '40' } },
+            { ...invoice.lineItems[0], description: 'Peça de reposição', lineSubtotal: 250.5, taxableBase: 250.5, taxAmount: 45.09 },
+          ],
+        } as unknown as Invoice;
+        expect(builder.build(input({ invoice: twoLines })).xml).toMatch(/<ICMSTot>\s*<vBC>1250.50<\/vBC>\s*<vICMS>225.09<\/vICMS>/);
+      });
+
+      it.each<[string, Record<string, string>, string, string]>([
+        ['no origin', { cstIcms: '00' }, 'einvoicing.br.line_line_has_no_key_set', 'orig'],
+        ['no CST', { origem: '0' }, 'einvoicing.br.line_line_has_no_key_set', 'CST'],
+      ])('refuses a line with %s rather than supplying one', (_case, codes, messageKey, key) => {
+        expect(() => builder.build(input({ invoice: withLines([codes]) }))).toThrow(
+          expect.objectContaining({ messageKey, params: expect.objectContaining({ key }) }),
+        );
+      });
+
+      it.each<[string, NfeIssuer['taxRegime'], Record<string, string>, string]>([
+        ['a CST with reduced base', '3', { origem: '0', cstIcms: '20' }, 'CST 20'],
+        ['a CST with substitution to collect', '3', { origem: '0', cstIcms: '10' }, 'CST 10'],
+        ['a CSOSN with credit', '1', { origem: '0', csosn: '101' }, 'CSOSN 101'],
+        ['a CSOSN of another regime', '1', { origem: '0', csosn: '900' }, 'CSOSN 900'],
+      ])('refuses %s, whose group it does not write, by the code the product declared', (_case, taxRegime, codes, code) => {
+        expect(() =>
+          builder.build(input({ issuer: { ...issuer, taxRegime }, invoice: withLines([codes]) })),
+        ).toThrow(expect.objectContaining({ messageKey: 'einvoicing.br.icms_situation_not_supported', params: expect.objectContaining({ code }) }));
+      });
     });
 
     /**

@@ -277,6 +277,51 @@ describe('country fiscal fields', () => {
       expect(reasons(null, { giro: 'X' })).toEqual(['giro:bad_format']);
       expect(buyerFiscalFieldProblems('CL', { kind: 'company', taxId: '76086428-5' }, {}).map((error) => error.label)).toEqual(['Giro comercial']);
     });
+
+    /**
+     * The NF-e's destinatário states its standing before the ICMS (`indIEDest`) and, as a
+     * contribuinte, its Inscrição Estadual (L-8b3d). Whether the IE is asked follows the standing
+     * (`dependsOn`): required of a contribuinte, refused of an isento, free for a não contribuinte.
+     */
+    it('asks the Brazilian buyer its ICMS standing, and its IE as that standing requires', () => {
+      const reasons = (taxId: string | null, values: Record<string, string>) =>
+        validateBuyerFiscalFields('BR', { kind: 'company', taxId }, values).map((error) => `${error.key}:${error.reason}`);
+      expect(buyerFiscalFieldsFor('BR').map((field) => field.key)).toEqual(['indicadorIE', 'inscricaoEstadual']);
+      expect((buyerFiscalFieldsFor('BR')[0].options ?? []).map((option) => option.code)).toEqual(['1', '2', '9']);
+
+      expect(reasons('98765432000110', {})).toEqual(['indicadorIE:required']);
+      expect(reasons('98765432000110', { indicadorIE: '1' })).toEqual(['inscricaoEstadual:required']);
+      expect(reasons('98765432000110', { indicadorIE: '1', inscricaoEstadual: '86.321.140' })).toEqual([]);
+      expect(reasons('98765432000110', { indicadorIE: '2' })).toEqual([]);
+      expect(reasons('98765432000110', { indicadorIE: '2', inscricaoEstadual: '86321140' })).toEqual(['inscricaoEstadual:not_applicable']);
+      expect(reasons('98765432000110', { indicadorIE: '9' })).toEqual([]);
+      expect(reasons('98765432000110', { indicadorIE: '9', inscricaoEstadual: '86321140' })).toEqual([]);
+      expect(reasons('98765432000110', { indicadorIE: '1', inscricaoEstadual: '8' })).toEqual(['inscricaoEstadual:bad_format']);
+      expect(reasons('98765432000110', { indicadorIE: '1', inscricaoEstadual: '123456789012345' })).toEqual(['inscricaoEstadual:bad_format']);
+      // A buyer with no CPF or CNPJ is issued no NF-e, and is asked nothing.
+      expect(reasons(null, {})).toEqual([]);
+      // What it did not ask is not stored, and a refused answer is not stored either.
+      expect(normalizeBuyerFiscalFields('BR', 'company', { indicadorIE: ' 1 ', inscricaoEstadual: ' 86.321.140 ' })).toEqual({
+        indicadorIE: '1',
+        inscricaoEstadual: '86.321.140',
+      });
+    });
+
+    it('a field that follows another names one the market asks, and answers none of the same codes both ways', () => {
+      for (const market of allMarkets()) {
+        const fields = [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields];
+        for (const field of fields.filter((candidate) => candidate.dependsOn)) {
+          const dependency = field.dependsOn!;
+          const decider = fields.find((candidate) => candidate.key === dependency.key);
+          expect({ market: market.code, field: field.key, decider: decider?.key }).toEqual({ market: market.code, field: field.key, decider: dependency.key });
+          const codes = (decider?.options ?? []).map((option) => option.code);
+          expect([...dependency.requiredFor, ...dependency.refusedFor].filter((code) => !codes.includes(code))).toEqual([]);
+          expect(dependency.requiredFor.filter((code) => dependency.refusedFor.includes(code))).toEqual([]);
+          // The field it follows is answered first, so the form can ask it after.
+          expect(fields.indexOf(decider!)).toBeLessThan(fields.indexOf(field));
+        }
+      }
+    });
   });
 
   describe('fields asked of every document', () => {

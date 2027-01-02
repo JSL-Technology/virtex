@@ -108,6 +108,12 @@ export interface CountryPackFiscalField {
    * being optional to one that states none; null: `required` binds every buyer it is asked of.
    */
   requiredOf: 'identified' | null;
+  /**
+   * Whether the field is answered follows another answer of the same profile: required when `key`
+   * holds one of `requiredFor`, to be left empty when it holds one of `refusedFor`, optional
+   * otherwise; `required` then says nothing. Null: the field stands on its own.
+   */
+  dependsOn: { key: string; requiredFor: string[]; refusedFor: string[] } | null;
 }
 
 export interface PublicCountryPack {

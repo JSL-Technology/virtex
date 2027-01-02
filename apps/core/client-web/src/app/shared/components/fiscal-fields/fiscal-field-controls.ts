@@ -28,21 +28,41 @@ export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpe
     example: field.example ?? undefined,
     appliesTo: field.appliesTo ?? undefined,
     requiredOf: field.requiredOf ?? undefined,
+    dependsOn: field.dependsOn
+      ? { key: field.dependsOn.key, requiredFor: [...field.dependsOn.requiredFor], refusedFor: [...field.dependsOn.refusedFor] }
+      : undefined,
   };
 }
 
 /**
  * The buyer fields of the company's market as they bind one buyer, as the server judges them
- * (`markets/queries/identity.ts`): those of its kind, and a field required only of an identified
- * buyer optional while it states no tax ID — so the form marks and requires what the server will.
+ * (`markets/queries/identity.ts`): those of its kind; a field required only of an identified buyer
+ * optional while it states no tax ID; and a field that follows another answer (`dependsOn`)
+ * required, optional or not asked at all by that answer as the buyer has given it — so the form
+ * marks, requires and offers what the server will accept.
  */
 export function buyerFieldsBinding(
   fields: readonly FiscalFieldSpec[],
-  buyer: { kind: TaxpayerKind | null; identified: boolean },
+  buyer: { kind: TaxpayerKind | null; identified: boolean; answers?: Readonly<Record<string, unknown>> },
 ): FiscalFieldSpec[] {
-  return fiscalFieldsFor(fields, buyer.kind).map((field) =>
-    field.requiredOf === 'identified' && !buyer.identified ? { ...field, required: false } : field,
-  );
+  return fiscalFieldsFor(fields, buyer.kind).flatMap((field) => {
+    const bound = field.requiredOf === 'identified' && !buyer.identified ? { ...field, required: false } : field;
+    if (!bound.dependsOn) return [bound];
+    const binding = dependentBinding(bound.dependsOn, buyer.answers ?? {});
+    return binding === 'refused' ? [] : [{ ...bound, required: binding === 'required' }];
+  });
+}
+
+/** How a field that follows another answer binds, given the answers (the server's `bindingOf`). */
+export function dependentBinding(
+  dependency: NonNullable<FiscalFieldSpec['dependsOn']>,
+  answers: Readonly<Record<string, unknown>>,
+): 'required' | 'optional' | 'refused' {
+  const raw = answers[dependency.key];
+  const decided = typeof raw === 'string' ? raw.trim() : '';
+  if (dependency.requiredFor.includes(decided)) return 'required';
+  if (dependency.refusedFor.includes(decided)) return 'refused';
+  return 'optional';
 }
 
 /** The fields that apply to one kind of taxpayer. With no kind, every field. */

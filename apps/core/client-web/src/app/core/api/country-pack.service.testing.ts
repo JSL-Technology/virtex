@@ -39,6 +39,7 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
         example: null,
         appliesTo: null,
         requiredOf: null,
+        dependsOn: null,
       },
     ],
     selfIssuedDocuments: [
@@ -88,6 +89,7 @@ export const AR_RECEIVER_VAT_CONDITION: CountryPackFiscalField = {
   example: null,
   appliesTo: null,
   requiredOf: null,
+  dependsOn: null,
 };
 
 /**
@@ -109,6 +111,52 @@ export const CL_BUYER_LINE_OF_BUSINESS: CountryPackFiscalField = {
   example: 'Comercio mayorista',
   appliesTo: null,
   requiredOf: 'identified',
+  dependsOn: null,
+};
+
+/**
+ * What the NF-e states of its destinatário, as the Brazilian pack publishes it, abridged (L-8b3d):
+ * its standing before the ICMS, and its Inscrição Estadual as that standing requires.
+ */
+export const BR_RECIPIENT_IE_INDICATOR: CountryPackFiscalField = {
+  key: 'indicadorIE',
+  // The wording travels in `labelKey`, as for the fields above; the codes' labels are the SEFAZ's own.
+  label: 'Indicador da IE',
+  labelKey: 'fiscal.labels.br_recipient_ie_indicator',
+  help: null,
+  helpKey: 'fiscal.help.br_recipient_ie_indicator',
+  required: true,
+  type: 'select',
+  multiple: false,
+  options: [
+    { code: '1', label: 'Contribuinte ICMS', labelKey: null, appliesTo: null },
+    { code: '2', label: 'Contribuinte isento', labelKey: null, appliesTo: null },
+    { code: '9', label: 'Não Contribuinte', labelKey: null, appliesTo: null },
+  ],
+  hideCodes: false,
+  pattern: null,
+  example: null,
+  appliesTo: null,
+  requiredOf: 'identified',
+  dependsOn: null,
+};
+
+export const BR_RECIPIENT_STATE_REGISTRATION: CountryPackFiscalField = {
+  key: 'inscricaoEstadual',
+  label: 'Inscrição Estadual',
+  labelKey: 'fiscal.labels.br_state_registration',
+  help: null,
+  helpKey: 'fiscal.help.br_recipient_state_registration',
+  required: false,
+  type: 'text',
+  multiple: false,
+  options: [],
+  hideCodes: false,
+  pattern: '^(?:[.\\-/]*[0-9]){2,14}[.\\-/]*$',
+  example: '110.042.490.114',
+  appliesTo: null,
+  requiredOf: null,
+  dependsOn: { key: 'indicadorIE', requiredFor: ['1'], refusedFor: ['2'] },
 };
 
 export function testCountryPack(overrides: Partial<TenantCountryPackResponse>): TenantCountryPackResponse {

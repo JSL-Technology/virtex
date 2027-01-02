@@ -29,7 +29,16 @@ function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
     const whom = field.appliesTo ? `of a ${field.appliesTo.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ')}` : 'of every buyer';
     const options = field.options?.map(({ code, label }) => `\`${code}\` ${label}`).join('; ');
     // A field required only of a buyer that states a tax ID says so: one without it is not asked to answer.
-    const required = !field.required ? 'optional' : field.requiredOf === 'identified' ? 'required, when `taxId` is stated,' : 'required';
+    // A field that follows another answer says which answer binds it, and which rules it out.
+    const quoted = (list: readonly string[]) => list.map((code) => `\`${code}\``).join(' or ');
+    const required = field.dependsOn
+      ? `required when \`${field.dependsOn.key}\` is ${quoted(field.dependsOn.requiredFor)}` +
+        (field.dependsOn.refusedFor.length ? `, left out when it is ${quoted(field.dependsOn.refusedFor)},` : ',')
+      : !field.required
+        ? 'optional'
+        : field.requiredOf === 'identified'
+          ? 'required, when `taxId` is stated,'
+          : 'required';
     const shape = field.type === 'text' && field.pattern ? `, matching \`${field.pattern}\`` : '';
     return `${market}, ${authority}: ${field.label}, ${required} ${whom}${shape}${options ? ` (${options})` : ''}.`;
   });

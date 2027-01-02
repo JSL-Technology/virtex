@@ -4308,3 +4308,108 @@ subcommit que toca un régimen.
 **Nombres anteriores.** Las secciones F-47 y F-48 mencionan `signForSii` y `signSeedForSii` con
 los nombres que tenían en sus commits. Hoy son `signSha1ById` y `signSha1Document`.
 
+
+## F-54 · La NF-e declaraba a todo emisor del régimen normal y a todo CNPJ contribuyente de ICMS (L-8b3d)
+
+**Evidencia** (`cd5605ca`, `einvoicing/regimes/br/nfe.builder.ts`):
+
+- `:194` `emit.ele('IE', {}, organization.fiscalProfile?.['inscricaoEstadual'] ?? '')`. La
+  Inscrição Estadual del emisor se escribía como estaba guardada, con puntos y guiones, o vacía
+  cuando el perfil no la tenía. El esquema (`TIe`) solo admite dígitos o `ISENTO`.
+- `:196` `emit.ele('CRT', {}, organization.fiscalProfile?.['crt'] ?? '3')`. El mercado pide el
+  régimen con la clave `regimeTributario` (`markets/br/identity.ts`), y nada escribe `crt`. Por eso
+  el CRT era siempre `3`: toda empresa del Simples Nacional se declaraba del régimen normal.
+- `:218` `dest.ele('indIEDest', {}, buyerTag === 'CNPJ' ? '1' : '9')`. La situación del
+  destinatario ante el ICMS se deducía del tipo de su documento: todo CNPJ era contribuyente y todo
+  CPF no lo era. La IE del destinatario no se enviaba nunca, aunque la SEFAZ la exige a un
+  contribuyente. El mercado no le pedía nada al comprador (`markets/br/identity.ts:115`,
+  `buyerFiscalFields: []`).
+- `:236-238`. Toda línea iba en el grupo `ICMS00` con `cstIcms ?? '00'` y `origem ?? '0'`.
+  - Una línea que el producto declaraba exenta (CST 40) viajaba en el grupo de tributación
+    completa, que el esquema rechaza.
+  - Una empresa del Simples Nacional declaraba un CST que no puede usar (rechazo 590).
+  - Toda mercancía importada se declaraba nacional.
+- `:246-247`. `ICMSTot` tomaba `vBC` y `vICMS` del total de la factura (`taxedTotal ?? subtotal`,
+  `tax ?? 0`), no de los grupos que declaran ICMS. La SEFAZ concilia esos totales con las líneas
+  (rechazos 531 y 532).
+- La IE del emisor se validaba con `^(ISENTO|[0-9.\-/]{2,20})$` (`markets/br/identity.ts:101`).
+  Admitía veinte caracteres de solo separadores o más de catorce dígitos.
+
+**Corrección.**
+
+- **Una dependencia entre campos del mercado, genérica y con una sola regla.**
+  - `FiscalFieldSpec.dependsOn` (`markets/contracts/identity.ts`) hace que un campo sea
+    obligatorio o se rechace según la respuesta a otro campo (`requiredFor`, `refusedFor`).
+    Con otra respuesta, el campo es opcional.
+  - `validateFiscalValues` (`markets/queries/identity.ts`, `bindingOf`) aplica esa regla.
+    Añade el motivo `not_applicable` para un campo que la respuesta excluye y que vino contestado.
+  - El contrato público del paquete del país (`CountryPackFiscalField.dependsOn`) la publica.
+  - El cliente la aplica con la misma regla (`fiscal-field-controls.ts`, `dependentBinding`).
+    - La IE se pide a un contribuyente y se ofrece a un no contribuyente.
+    - A un exento no se le pide, y su respuesta se descarta.
+    - Los formularios de cliente y de alta rápida recalculan los campos con cada respuesta.
+  - La descripción del contrato público (`docs/api/public-api-v1.openapi.json`) dice cuándo se pide
+    y cuándo se omite la IE.
+- **El comprador declara lo que la NF-e dice de él.** `markets/br/identity.ts` pide dos campos:
+  - `indicadorIE`: los códigos 1, 2 y 9 del MOC, con la redacción del manual. Se exige al
+    comprador que tiene CPF o CNPJ.
+  - `inscricaoEstadual`: de 2 a 14 dígitos (`TIeDestNaoIsento`), obligatoria con el indicador 1 y
+    rechazada con el 2.
+
+  El constructor las lee del comprador que la factura congeló, con la misma regla
+  (`buyerFiscalFieldProblems`). Si falta una, rechaza el documento nombrándola; no la suple. Escribe
+  la IE en dígitos y solo donde la situación la admite.
+- **El emisor declara su CRT y su IE, y el adaptador los comprueba con la regla del mercado.**
+  `NfeRegimeAdapter.issuerOf` valida el perfil con `validateFiscalFields('BR', …)`. Si falta uno o la
+  regla lo rechaza, lanza `RegimeNotConfigured` con `einvoicing.missing.br.tax_regime` o
+  `einvoicing.missing.br.state_registration`. El constructor recibe los dos ya resueltos
+  (`NfeIssuer`). La regla de la IE del emisor es ahora la de `TIe`: `ISENTO` o de 2 a 14 dígitos.
+- **El grupo del ICMS sigue al régimen del emisor y al código del producto, sin valores por
+  defecto.**
+  - En el Simples Nacional (CRT 1 o 4) se usa el CSOSN:
+    - 102, 103, 300 y 400 van en `ICMSSN102`;
+    - 500 va en `ICMSSN500`.
+  - En el régimen normal (CRT 2 o 3) se usa el CST:
+    - 00 va en `ICMS00`, con base, alícuota y valor;
+    - 40, 41 y 50 van en `ICMS40`;
+    - 60 va en `ICMS60`.
+  - Cualquier otro código se rechaza por su nombre (`einvoicing.br.icms_situation_not_supported`),
+    con el código que declaró el producto. Nunca se escribe en un grupo que lo tergiverse.
+  - El origen y el CST o CSOSN son obligatorios en cada línea, y la que no los tiene se rechaza
+    nombrando el elemento del layout (`orig`, `CST`, `CSOSN`).
+  - `ICMSTot` suma los grupos que declaran ICMS, con aritmética decimal exacta (`sumAmounts`,
+    `multiplyAmount`).
+
+**Limitaciones documentadas.** Esta corrección no modela:
+
+- los grupos con base reducida, con sustitución por recaudar, o con crédito del Simples Nacional
+  (CST 10, 20, 30, 51, 70 y 90; CSOSN 101, 201, 202, 203 y 900). Se rechazan por su nombre;
+- PIS, COFINS, `pag`, el `endereço` completo, `dhEmi` y la validación contra el XSD oficial;
+- `indFinal`, que sigue siendo `1`.
+
+Todo esto es F-53 (#100), que lleva la NF-e al layout 4.00 completo.
+
+**Pruebas.**
+
+- `markets/fiscal-fields.spec.ts`:
+  - la situación y la IE del comprador en cada combinación (obligatoria, rechazada, libre, formato);
+  - nada se pide a un comprador sin documento;
+  - una dependencia solo nombra un campo del mismo mercado que se contesta antes, y con códigos que
+    ese campo ofrece.
+- `einvoicing/regimes/br/nfe.spec.ts`:
+  - el CRT y la IE que resolvió el adaptador;
+  - contribuyente con IE en dígitos, exento sin IE, empresa no contribuyente, no contribuyente con IE;
+  - cinco rechazos del destinatario;
+  - `ICMS00`, `ICMS40`, `ICMS60`, `ICMSSN102` y `ICMSSN500`;
+  - los totales de tres líneas mixtas;
+  - origen y CST faltantes, y cuatro códigos sin grupo.
+- `einvoicing/regimes/regime-adapters.spec.ts`, contra PostgreSQL:
+  - el emisor declara su IE en dígitos y su CRT, y el destinatario su situación y su IE;
+  - `ISENTO`;
+  - cinco perfiles del emisor rechazados, cada uno nombrando lo que falta.
+- `invoices/adapters/market-numbering.integration.spec.ts`: la numeración no gasta ningún número
+  en un comprador que no declaró su situación, en un contribuyente sin IE ni en un exento con IE.
+- Cliente: `fiscal-fields.spec.ts` (la regla de la dependencia) y `customer-form.spec.ts` (el
+  formulario pide, ofrece u oculta la IE según la situación, y envía lo que el servidor acepta).
+- `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
+  sigue cumplido.

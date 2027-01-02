@@ -362,7 +362,11 @@ export interface FiscalPlace {
 export interface FiscalFieldError {
   key: string;
   label: string;
-  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected';
+  /**
+   * `not_applicable`: answered where another answer of the profile rules it out
+   * (`FiscalFieldSpec.dependsOn`) — an answer the authority refuses on the document.
+   */
+  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected' | 'not_applicable';
 }
 
 /**
@@ -419,9 +423,14 @@ export function validateFiscalValues(
     }
 
     const value = typeof raw === 'string' ? raw.trim() : '';
+    const binding = bindingOf(field, values);
 
     if (!value) {
-      if (field.required) errors.push({ key: field.key, label: field.label, reason: 'required' });
+      if (binding === 'required') errors.push({ key: field.key, label: field.label, reason: 'required' });
+      continue;
+    }
+    if (binding === 'refused') {
+      errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
       continue;
     }
 
@@ -439,6 +448,21 @@ export function validateFiscalValues(
   }
 
   return errors;
+}
+
+/**
+ * Whether a field must be answered, may be, or must not be, given the other answers of its profile:
+ * its own `required`, or — for a field that follows another (`dependsOn`) — that other answer. A
+ * field whose deciding answer is missing or is neither listed is optional: the deciding field
+ * reports its own absence.
+ */
+function bindingOf(field: FiscalFieldSpec, values: Readonly<Record<string, unknown>>): 'required' | 'optional' | 'refused' {
+  if (!field.dependsOn) return field.required ? 'required' : 'optional';
+  const raw = values[field.dependsOn.key];
+  const decided = typeof raw === 'string' ? raw.trim() : '';
+  if (field.dependsOn.requiredFor.includes(decided)) return 'required';
+  if (field.dependsOn.refusedFor.includes(decided)) return 'refused';
+  return 'optional';
 }
 
 // ── What the authority asks of each issued document ───────────────────────────────────────────

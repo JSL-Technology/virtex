@@ -617,40 +617,56 @@ describeWithDb('the six regime adapters', () => {
         endsAt: 999_999,
       });
 
+    /** The company as the NF-e states it: its regime (`CRT`) and its state registration (`IE`). */
+    const BRAZILIAN_ISSUER: Partial<Organization> = {
+      fiscalProfile: { regimeTributario: '3', inscricaoEstadual: '110.042.490.114' },
+    };
+
+    /** A contribuinte de ICMS, with the IE its state registered it under. */
+    const brazilianBuyer = async (fiscalProfile: Record<string, string> = { indicadorIE: '1', inscricaoEstadual: '86.321.140' }) => {
+      await db.admin.getRepository(Customer).update(customerId, { fiscalProfile });
+      await buyerIs('98765432000110', 'CNPJ', 'BR');
+    };
+
+    const withSettings = () =>
+      settingsFor({
+        countryCode: 'BR',
+        stateCode: '35',
+        municipalityCode: '3550308',
+        numericCode: '12345678',
+      });
+
+    const brazilianSale = () =>
+      contextFor({
+        fiscalNumber: '7',
+        fiscalDocumentType: '55',
+        fiscalSequence: 7,
+        fiscalSeries: '1',
+        currencyCode: 'BRL',
+        // NCM classifies the good and CFOP the operation, the origin and the CST the ICMS: the
+        // builder refuses to guess any, as an NCM decides the rate and a wrong CST the tax due.
+        lineItems: [
+          {
+            description: 'Peça industrial',
+            quantity: 1,
+            price: 100_000,
+            lineSubtotal: 100_000,
+            taxableBase: 100_000,
+            taxRate: 0.18,
+            taxAmount: 18_000,
+            fiscalCodes: { ncm: '84129090', cfop: '5102', origem: '0', cstIcms: '00' },
+          },
+        ] as unknown as Invoice['lineItems'],
+      });
+
     it('signs infNFe by its Id and not the envelope', () =>
       db.asTenant(organizationId, async () => {
         await withSeries();
-        await settingsFor({
-          countryCode: 'BR',
-          stateCode: '35',
-          municipalityCode: '3550308',
-          numericCode: '12345678',
-        });
-        await issuerIs('BR');
-        await buyerIs('98765432000110', 'CNPJ', 'BR');
+        await withSettings();
+        await issuerIs('BR', BRAZILIAN_ISSUER);
+        await brazilianBuyer();
 
-        const built = await adapter().build(
-          contextFor({
-            fiscalNumber: '7',
-            fiscalDocumentType: '55',
-            fiscalSequence: 7,
-            fiscalSeries: '1',
-            currencyCode: 'BRL',
-            // NCM classifies the good and CFOP the operation. The builder refuses to guess either,
-            // which is right: an NCM decides the tax rate and a wrong one misstates the tax due.
-            lineItems: [
-              {
-                description: 'Serviço de consultoria',
-                quantity: 1,
-                price: 100_000,
-                lineSubtotal: 100_000,
-                taxRate: 0.19,
-                taxAmount: 19_000,
-                fiscalCodes: { ncm: '85234910', cfop: '5102', cst: '00' },
-              },
-            ] as unknown as Invoice['lineItems'],
-          }),
-        );
+        const built = await adapter().build(brazilianSale());
         expect(built.documentKey).toMatch(/^\d{44}$/);
 
         const sealed = adapter().seal(built, certificate);
@@ -659,6 +675,50 @@ describeWithDb('the six regime adapters', () => {
         // and its message says nothing about which element was wrong.
         expect(sealed.payload).toMatch(new RegExp(`<Reference[^>]*URI="#NFe${built.documentKey}"`));
         expect(verifies(sealed.payload)).toBe(true);
+      }));
+
+    /**
+     * The emitter states what the company declared (L-8b3d): the IE was written empty when the
+     * profile had none, and the CRT read from a key the market never asks and defaulted to `3`.
+     */
+    it('states the IE and the CRT the company declared, the IE in digits', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', BRAZILIAN_ISSUER);
+        await brazilianBuyer();
+
+        const { payload } = await adapter().build(brazilianSale());
+
+        expect(payload).toMatch(/<emit>[\s\S]*<IE>110042490114<\/IE>\s*<CRT>3<\/CRT>[\s\S]*<\/emit>/);
+        // The recipient's standing and IE are what the customer answered, frozen on the invoice.
+        expect(payload).toMatch(/<dest>[\s\S]*<indIEDest>1<\/indIEDest>\s*<IE>86321140<\/IE>[\s\S]*<\/dest>/);
+      }));
+
+    it('states ISENTO for a company its state exempts from registration', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', { fiscalProfile: { regimeTributario: '3', inscricaoEstadual: 'ISENTO' } });
+        await brazilianBuyer();
+
+        expect((await adapter().build(brazilianSale())).payload).toContain('<IE>ISENTO</IE>');
+      }));
+
+    it.each<[string, Record<string, string>, string]>([
+      ['no regime', { inscricaoEstadual: '110042490114' }, 'einvoicing.missing.br.tax_regime'],
+      ['a regime the market does not offer', { regimeTributario: '5', inscricaoEstadual: '110042490114' }, 'einvoicing.missing.br.tax_regime'],
+      ['no IE', { regimeTributario: '3' }, 'einvoicing.missing.br.state_registration'],
+      ['an IE of fifteen digits', { regimeTributario: '3', inscricaoEstadual: '123456789012345' }, 'einvoicing.missing.br.state_registration'],
+      ['an IE the market’s rule refuses', { regimeTributario: '3', inscricaoEstadual: 'isento' }, 'einvoicing.missing.br.state_registration'],
+    ])('refuses an emitter with %s, naming it', (_case, fiscalProfile, missing) =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', { fiscalProfile });
+        await brazilianBuyer();
+
+        await expect(adapter().build(brazilianSale())).rejects.toMatchObject({ missing });
       }));
 
     it('refuses without the IBGE codes, which are part of the chave de acesso', () =>

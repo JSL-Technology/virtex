@@ -1325,6 +1325,19 @@
           "giro": {
             "type": "string",
             "description": "CL, SII: Giro comercial, required, when `taxId` is stated, of every buyer, matching `^.{3,40}$`."
+          },
+          "indicadorIE": {
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "9"
+            ],
+            "description": "BR, Receita Federal: Indicador da IE do destinatário, required, when `taxId` is stated, of every buyer (`1` Contribuinte ICMS (informar a IE do destinatário); `2` Contribuinte isento de Inscrição no cadastro de Contribuintes; `9` Não Contribuinte, que pode ou não possuir Inscrição Estadual no Cadastro de Contribuintes do ICMS)."
+          },
+          "inscricaoEstadual": {
+            "type": "string",
+            "description": "BR, Receita Federal: Inscrição Estadual, required when `indicadorIE` is `1`, left out when it is `2`, of every buyer, matching `^(?:[.\\-/]*[0-9]){2,14}[.\\-/]*$`."
           }
         },
         "additionalProperties": false

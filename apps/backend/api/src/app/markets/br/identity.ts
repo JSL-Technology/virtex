@@ -76,6 +76,16 @@ const TAX_REGIMES: readonly FiscalFieldOption[] = [
   { code: '4', label: 'Simples Nacional — Microempreendedor Individual (MEI)' },
 ];
 
+/**
+ * `indIEDest`: the recipient's standing before the ICMS, in the wording of the Manual de Orientação
+ * do Contribuinte (NF-e 4.00, field E16a), which every NF-e states of its destinatário.
+ */
+const RECIPIENT_IE_STANDINGS: readonly FiscalFieldOption[] = [
+  { code: '1', label: 'Contribuinte ICMS (informar a IE do destinatário)' },
+  { code: '2', label: 'Contribuinte isento de Inscrição no cadastro de Contribuintes' },
+  { code: '9', label: 'Não Contribuinte, que pode ou não possuir Inscrição Estadual no Cadastro de Contribuintes do ICMS' },
+];
+
 export const identity: MarketIdentity = {
   documents: DOCUMENTS,
   checksums: {
@@ -96,9 +106,11 @@ export const identity: MarketIdentity = {
     {
       key: 'inscricaoEstadual',
       label: 'Inscrição Estadual',
+      labelKey: 'fiscal.labels.br_state_registration',
       required: true,
       type: 'text',
-      pattern: '^(ISENTO|[0-9.\\-/]{2,20})$',
+      // `TIe`: two to fourteen digits, written with the separators its state prints, or ISENTO.
+      pattern: '^(?:ISENTO|(?:[.\\-/]*[0-9]){2,14}[.\\-/]*)$',
       example: '123.456.789.110',
       help: 'Informe ISENTO se não for contribuinte de ICMS.',
       helpKey: 'fiscal.help.br_state_registration',
@@ -112,6 +124,41 @@ export const identity: MarketIdentity = {
       example: '6201501',
     },
   ],
-  buyerFiscalFields: [],
+  /**
+   * What the NF-e states of its destinatário beyond its CNPJ or CPF (L-8b3d): its standing before
+   * the ICMS (`indIEDest`) and, as a contribuinte, its Inscrição Estadual (`IE`). The builder took a
+   * CNPJ for a contribuinte and a CPF for a não contribuinte, and never sent an IE: a company that
+   * does not pay ICMS was declared one, and a contribuinte's NF-e went without the IE the SEFAZ
+   * requires of it. Both are the buyer's facts, answered on the customer and frozen on the document.
+   */
+  buyerFiscalFields: [
+    {
+      key: 'indicadorIE',
+      label: 'Indicador da IE do destinatário',
+      labelKey: 'fiscal.labels.br_recipient_ie_indicator',
+      required: true,
+      // Every NF-e names a CNPJ or a CPF: a buyer without one is issued none, and is asked nothing.
+      requiredOf: 'identified',
+      type: 'select',
+      options: RECIPIENT_IE_STANDINGS,
+      help: 'A SEFAZ exige em toda NF-e a situação do destinatário perante o ICMS.',
+      helpKey: 'fiscal.help.br_recipient_ie_indicator',
+    },
+    {
+      key: 'inscricaoEstadual',
+      label: 'Inscrição Estadual',
+      labelKey: 'fiscal.labels.br_state_registration',
+      required: false,
+      // MOC E17: informed by a contribuinte (1), never by an isento (2), as it holds one by a não
+      // contribuinte (9).
+      dependsOn: { key: 'indicadorIE', requiredFor: ['1'], refusedFor: ['2'] },
+      type: 'text',
+      // Two to fourteen digits (`TIeDestNaoIsento`), written with the separators its state prints.
+      pattern: '^(?:[.\\-/]*[0-9]){2,14}[.\\-/]*$',
+      example: '110.042.490.114',
+      help: 'Obrigatória para o contribuinte de ICMS; não se informa para o contribuinte isento.',
+      helpKey: 'fiscal.help.br_recipient_state_registration',
+    },
+  ],
   supranationalRegimeCodes: {},
 };

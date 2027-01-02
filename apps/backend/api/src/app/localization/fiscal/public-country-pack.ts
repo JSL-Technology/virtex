@@ -27,6 +27,9 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
     example: field.example ?? null,
     appliesTo: field.appliesTo ? [...field.appliesTo] : null,
     requiredOf: field.requiredOf ?? null,
+    dependsOn: field.dependsOn
+      ? { key: field.dependsOn.key, requiredFor: [...field.dependsOn.requiredFor], refusedFor: [...field.dependsOn.refusedFor] }
+      : null,
   };
 }
 

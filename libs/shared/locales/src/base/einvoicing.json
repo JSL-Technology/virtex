@@ -50,9 +50,14 @@
     "pt": "Faltam os códigos IBGE do estado e do município de emissão."
   },
   "einvoicing.br.line_line_has_no_key_set": {
-    "es": "La línea «{{line}}» no tiene {{key}}. Defínelo en el producto: la NCM clasifica la mercancía y el CFOP la operación.",
-    "en": "Line “{{line}}” has no {{key}}. Set it on the product: NCM classifies the goods and CFOP the operation.",
-    "pt": "A linha «{{line}}» não tem {{key}}. Defina-o no produto: NCM classifica a mercadoria e CFOP a operação."
+    "es": "La línea «{{line}}» no tiene {{key}}. Defínelo en el producto: la NF-e lo exige en cada línea y no se supone por ti.",
+    "en": "Line “{{line}}” has no {{key}}. Set it on the product: the NF-e requires it on every line, and it is not assumed for you.",
+    "pt": "A linha «{{line}}» não tem {{key}}. Defina-o no produto: a NF-e o exige em cada linha, e ele não é presumido por você."
+  },
+  "einvoicing.br.icms_situation_not_supported": {
+    "es": "La línea «{{line}}» declara la situación del ICMS {{code}}, cuyo grupo esta NF-e todavía no escribe. Revisa el código del producto o emite este documento con otro emisor autorizado.",
+    "en": "Line “{{line}}” declares the ICMS situation {{code}}, whose group this NF-e does not write yet. Check the product’s code or issue this document with another authorized issuer.",
+    "pt": "A linha «{{line}}» declara a situação do ICMS {{code}}, cujo grupo esta NF-e ainda não escreve. Revise o código do produto ou emita este documento com outro emissor autorizado."
   },
   "einvoicing.br.organization_has_no_valid_cnpj_nf": {
     "es": "La organización no tiene un CNPJ válido; la NF-e no puede emitirse.",
@@ -1818,6 +1823,16 @@
     "es": "los códigos IBGE del estado y del municipio del emisor",
     "en": "the IBGE codes of the issuer's state and municipality",
     "pt": "os códigos IBGE do estado e do município do emitente"
+  },
+  "einvoicing.missing.br.tax_regime": {
+    "es": "el régimen tributario (CRT), en el perfil fiscal de la empresa",
+    "en": "the tax regime (CRT), in the company’s fiscal profile",
+    "pt": "o regime tributário (CRT), no perfil fiscal da empresa"
+  },
+  "einvoicing.missing.br.state_registration": {
+    "es": "la Inscrição Estadual del emisor (o ISENTO), en el perfil fiscal de la empresa",
+    "en": "the issuer’s Inscrição Estadual (or ISENTO), in the company’s fiscal profile",
+    "pt": "a Inscrição Estadual do emitente (ou ISENTO), no perfil fiscal da empresa"
   },
   "einvoicing.missing.br.infnfe_id": {
     "es": "el atributo Id de infNFe",
