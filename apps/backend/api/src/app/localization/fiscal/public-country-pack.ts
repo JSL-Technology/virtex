@@ -87,8 +87,5 @@ export function publicCountryPack(countryCode: string | null | undefined): Tenan
     examples: profile ? { ...profile.examples } : { city: '', postalCode: null, phone: '' },
     divisionLabel: profile?.address.divisionLabel ?? null,
     divisions: (profile?.address.divisions ?? []).map(({ code, name }) => ({ code, name })),
-    // The line's name only, as the shared contract declares it: the market's catalogue of
-    // localities is the server's to judge addresses by, not a field of the pack.
-    locality: profile?.address.locality ? { label: profile.address.locality.label, labelKey: profile.address.locality.labelKey } : null,
   };
 }

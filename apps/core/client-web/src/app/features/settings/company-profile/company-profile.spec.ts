@@ -8,6 +8,7 @@ import { CompanyProfilePage } from './company-profile.page';
 import { OrganizationService } from '../../../shared/service/organization.service';
 import { CountryService } from '../../../core/services/country.service';
 import { NotificationService } from '../../../core/services/notification';
+import { BR_ADDRESS_MODEL, US_ADDRESS_MODEL, provideTestAddressModels } from '../../../core/api/address-model.service.testing';
 
 /**
  * QA A-02: what signup collected was saved but not shown, the country was free text, and the
@@ -47,7 +48,7 @@ describe('CompanyProfilePage', () => {
         countryCode: 'US',
         taxIdLabel: 'EIN',
         taxIdExample: '12-3456789',
-        address: { divisionLabel: 'State', divisions: [{ code: 'DC', name: 'District of Columbia' }], localityLabel: null, postalCodeLabel: 'ZIP code', postalCodeRequired: true },
+        address: { ...US_ADDRESS_MODEL, divisions: [{ code: 'DC', name: 'District of Columbia' }] },
       }),
     );
 
@@ -56,6 +57,7 @@ describe('CompanyProfilePage', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideTestAddressModels().provider,
         { provide: OrganizationService, useValue: organizations },
         { provide: CountryService, useValue: countries },
         { provide: NotificationService, useValue: { showSuccess: jest.fn(), showError: jest.fn() } },
@@ -122,5 +124,60 @@ describe('CompanyProfilePage', () => {
   it('offers this country\'s division catalogue and an example phone of this country', () => {
     expect(component.divisions()).toEqual([{ code: 'DC', name: 'District of Columbia' }]);
     expect(component.phoneExample()).toMatch(/\(\d{3}\) \d{3}-\d{4}/);
+  });
+  describe('a Brazilian company (F-53a)', () => {
+    beforeEach(() => {
+      organizations.getProfile.mockReturnValue(
+        of({
+          id: 'org-2',
+          legalName: 'QA Ltda',
+          taxId: '11222333000181',
+          address: 'Avenida Paulista',
+          addressNumber: '1000',
+          addressComplement: null,
+          addressDistrict: 'Bela Vista',
+          city: 'São Paulo',
+          localityCode: '3550308',
+          state: 'SP',
+          postalCode: '01310-100',
+          country: 'BR',
+          taxpayerKind: 'company',
+        }),
+      );
+      countries.getCountryConfig.mockReturnValue(of({ countryCode: 'BR', taxIdLabel: 'CNPJ', taxIdExample: '11.222.333/0001-81', address: BR_ADDRESS_MODEL }));
+      fixture = TestBed.createComponent(CompanyProfilePage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('shows the número, the bairro and the município it stated, unchanged', () => {
+      expect(component.profileForm.getRawValue()).toMatchObject({
+        addressNumber: '1000',
+        addressDistrict: 'Bela Vista',
+        localityCode: '3550308',
+        city: 'São Paulo',
+        state: 'SP',
+      });
+      expect(component.profileForm.dirty).toBe(false);
+      expect(component.localityCoded()).toBe(true);
+      const options = [...(fixture.nativeElement.querySelector('#localityCode') as HTMLSelectElement).options].map((option) => option.value);
+      expect(options).toEqual(['', '3509502', '3550308']);
+    });
+
+    it('sends the município with the catalogue’s name of it, which the server judges together', () => {
+      const select = fixture.nativeElement.querySelector('#localityCode') as HTMLSelectElement;
+      select.value = '3509502';
+      select.dispatchEvent(new Event('change'));
+      component.saveProfile();
+      expect(organizations.updateProfile).toHaveBeenCalledWith({ city: 'Campinas', localityCode: '3509502' });
+    });
+
+    it('does not save a company address without the bairro its NF-e states', () => {
+      component.profileForm.get('addressDistrict')?.setValue('');
+      component.profileForm.get('addressDistrict')?.markAsDirty();
+      component.saveProfile();
+      expect(organizations.updateProfile).not.toHaveBeenCalled();
+      expect(component.profileForm.get('addressDistrict')?.hasError('required')).toBe(true);
+    });
   });
 });

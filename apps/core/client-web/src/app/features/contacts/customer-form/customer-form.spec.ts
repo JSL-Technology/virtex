@@ -13,6 +13,7 @@ import {
   testCountryPack,
 } from '../../../core/api/country-pack.service.testing';
 import { IdentityDocumentsService, IdentityDocumentTypeOption } from '../../../core/api/identity-documents.service';
+import { provideTestAddressModels, type TestAddressModelService } from '../../../core/api/address-model.service.testing';
 
 const documentType = (code: string, appliesTo: IdentityDocumentTypeOption['appliesTo']): IdentityDocumentTypeOption => ({
   code,
@@ -32,6 +33,7 @@ describe('CustomerFormPage', () => {
   let mockCustomersService: any;
   let mockNotificationService: any;
   let pack: ReturnType<typeof provideMutableTestCountryPack>;
+  let addressModels: TestAddressModelService;
 
   beforeEach(async () => {
     mockCustomersService = {
@@ -50,10 +52,13 @@ describe('CustomerFormPage', () => {
     };
 
     pack = provideMutableTestCountryPack();
+    const models = provideTestAddressModels();
+    addressModels = models.service;
     await TestBed.configureTestingModule({
       imports: [CustomerFormPage],
       providers: [
         pack.provider,
+        models.provider,
         { provide: CustomersService, useValue: mockCustomersService },
         { provide: NotificationService, useValue: mockNotificationService },
         {
@@ -217,5 +222,49 @@ describe('CustomerFormPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#taxpayerType')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#taxRegime')).toBeNull();
+  });
+  // The customer's country decides its address, not the company's market (F-53a).
+  it('writes a Dominican company’s customer in São Paulo as Brazil writes addresses', () => {
+    const select = (id: string): HTMLSelectElement => fixture.nativeElement.querySelector(`#${id}`);
+    const choose = (id: string, value: string) => {
+      select(id).value = value;
+      select(id).dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    component.customerForm.patchValue({ companyName: 'Distribuidora Paulista', country: 'BR', address: 'Avenida Paulista' });
+    fixture.detectChanges();
+    expect(addressModels.modelRequests).toContain('BR');
+    // Its UF from Brazil's list, not a free-text state; no city box: the município is chosen.
+    expect([...select('stateOrProvince').options].map((option) => option.value)).toEqual(['', 'AC', 'RJ', 'SP']);
+    expect(fixture.nativeElement.querySelector('#city')).toBeNull();
+    for (const part of ['addressNumber', 'addressComplement', 'addressDistrict']) expect(select(part)).not.toBeNull();
+
+    choose('stateOrProvince', 'SP');
+    choose('localityCode', '3550308');
+    component.customerForm.patchValue({ addressNumber: '1000', addressDistrict: 'Bela Vista' });
+    component.saveCustomer();
+    expect(mockCustomersService.createCustomer).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        country: 'BR',
+        address: 'Avenida Paulista',
+        addressNumber: '1000',
+        addressDistrict: 'Bela Vista',
+        stateOrProvince: 'SP',
+        localityCode: '3550308',
+        city: 'São Paulo',
+      }),
+    );
+  });
+
+  it('empties the lines the customer’s new country does not have, so the server is not sent them', () => {
+    component.customerForm.patchValue({ country: 'BR' });
+    fixture.detectChanges();
+    component.customerForm.patchValue({ addressNumber: '1000', addressDistrict: 'Bela Vista', stateOrProvince: 'SP', localityCode: '3550308', city: 'São Paulo' });
+    component.customerForm.patchValue({ country: 'DO' });
+    fixture.detectChanges();
+    expect(component.customerForm.getRawValue()).toMatchObject({ addressNumber: '', addressDistrict: '', localityCode: '', stateOrProvince: '' });
+    // A Dominican city is typed, and its province is chosen from the DGII's.
+    expect(fixture.nativeElement.querySelector('#city')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#addressNumber')).toBeNull();
   });
 });

@@ -17,6 +17,7 @@ import { GeoLocationService } from '../../../core/services/geo-location.service'
 import { ConfigService } from '../../../shared/services/config.service';
 import { UsersService } from '../../../core/api/users.service';
 import { signal, computed } from '@angular/core';
+import { DO_ADDRESS_MODEL } from '../../../core/api/address-model.service.testing';
 
 // A DO config that mirrors PRODUCTION: the DGII income type is a required select.
 const DO_WITH_FISCAL: CountryConfig = {
@@ -31,14 +32,7 @@ const DO_WITH_FISCAL: CountryConfig = {
   taxIdPattern: '^\\d{3}-?\\d{5}-?\\d$|^\\d{11}$',
   taxIdHasCheckDigit: true,
   individualDocument: { code: 'CEDULA', label: 'Cédula', pattern: '^\\d{11}$' },
-  address: {
-    divisionLabel: 'Provincia',
-    divisions: [{ code: '01', name: 'Distrito Nacional' }],
-    localityLabel: null,
-    postalCodeLabel: 'Código postal',
-    postalCodePattern: '^\\d{5}$',
-    postalCodeRequired: false,
-  },
+  address: DO_ADDRESS_MODEL,
   electronicInvoicing: { required: true, regime: 'DGII e-CF' },
   marketStatus: 'available',
   taxpayerKindRequired: true,

@@ -99,7 +99,7 @@ describe('LocalizationService — public country configuration', () => {
 
     it('carries the coded divisions the country publishes', async () => {
       const config = await makeService().getPublicCountryConfig('DO');
-      expect(config.address.divisionLabel).toBe('Provincia');
+      expect(config.address.division).toEqual({ label: 'Provincia', labelKey: 'fiscal.labels.province', requiredOfCompany: true });
       expect(config.address.divisions).toEqual(
         expect.arrayContaining([{ code: '01', name: 'Distrito Nacional' }]),
       );

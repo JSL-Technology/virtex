@@ -3,12 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { PublicAddressModel } from '@virtex/shared/types';
 import { GeoLocationService } from './geo-location.service';
-
-export interface AdministrativeDivision {
-  code: string;
-  name: string;
-}
 
 /**
  * One country's fiscal configuration, exactly as the backend publishes it.
@@ -93,15 +89,11 @@ export interface CountryConfig {
 
   individualDocument: { code: string; label: string; pattern: string } | null;
 
-  address: {
-    divisionLabel: string;
-    divisions?: AdministrativeDivision[];
-    /** The market's name for the locality line where it is not the city (Chile's «Comuna»), translated; null otherwise. */
-    localityLabel: string | null;
-    postalCodeLabel: string;
-    postalCodePattern?: string;
-    postalCodeRequired: boolean;
-  };
+  /**
+   * How the country's addresses are written: the shared model the server judges them by, the same
+   * one `AddressModelService` serves for any country (F-53a).
+   */
+  address: PublicAddressModel;
 
   electronicInvoicing: { required: boolean; regime: string | null };
 

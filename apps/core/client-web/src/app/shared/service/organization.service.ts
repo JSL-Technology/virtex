@@ -10,7 +10,13 @@ export interface OrganizationProfile {
   legalName: string;
   taxId?: string | null;
   address?: string | null;
+  /** The parts of the street line the country's documents state apart (Brazil's número, complemento, bairro). */
+  addressNumber?: string | null;
+  addressComplement?: string | null;
+  addressDistrict?: string | null;
   city?: string | null;
+  /** The authority's code of the locality, where the country codes them (Brazil's IBGE município). */
+  localityCode?: string | null;
   /** First-level division: a code (`TX`, `CMX`) where the country publishes a catalogue. */
   state?: string | null;
   postalCode?: string | null;

@@ -64,7 +64,6 @@ export const DOMINICAN_TEST_PACK: TenantCountryPackResponse = {
   examples: { city: 'Santo Domingo', postalCode: '10101', phone: '809 555 0100' },
   divisionLabel: 'Provincia',
   divisions: [],
-  locality: null,
 };
 
 /** Another market's pack, for a test about a market that is not the Dominican Republic. */

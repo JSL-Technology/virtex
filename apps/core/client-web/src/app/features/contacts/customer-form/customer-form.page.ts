@@ -1,6 +1,6 @@
 import { PERMISSIONS } from '@virtex/shared/types';
 import { VxPaymentTermSelectComponent } from '../../../shared/components/payment-term-select';
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal, input, effect, computed } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, inject, OnInit, signal, input, effect, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CustomersService, CreateCustomerDto, UpdateCustomerDto } from '../../../core/api/customers.service';
@@ -12,7 +12,7 @@ import { TAB_CONTEXT } from '../../../core/tabs/tab-context';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { TranslateModule, LocaleStore, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
 import { TranslateService } from '@ngx-translate/core';
-import { catchError, of } from 'rxjs';
+import { catchError, of, startWith } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formPayload } from '../../../shared/utils/form-payload.util';
 import { phoneLikeValidator } from '../../../shared/validators/phone-like.validator';
@@ -21,6 +21,8 @@ import {
   IdentityDocumentTypeOption,
 } from '../../../core/api/identity-documents.service';
 import { CountryPackService } from '../../../core/api/country-pack.service';
+import { AddressModelService } from '../../../core/api/address-model.service';
+import { type AddressLines, addressLineLabel, addressModelsOf, bindAddressLines, structuredAddressControls } from '../../../shared/components/address-lines';
 import { AuthService } from '../../../core/services/auth';
 import { PriceListsService } from '../../masters/data/price-lists.service';
 import { PriceList } from '../../../core/models/price-list.model';
@@ -95,6 +97,8 @@ export class CustomerFormPage implements OnInit {
   // ── The company's market (its country pack, QA C-06) ───────────────────────
 
   private readonly countryPack = inject(CountryPackService);
+  private readonly addressModels = inject(AddressModelService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly priceListsApi = inject(PriceListsService);
 
@@ -159,23 +163,47 @@ export class CustomerFormPage implements OnInit {
   private readonly customerCountry = signal('');
 
   /**
-   * The first-level divisions to pick from, when the customer is in the company's own market and
-   * the pack lists them. US sales tax is determined from the buyer's state CODE, so a typed «Texas»
-   * would leave the invoice unable to find the rate; the list stores «TX».
+   * The address lines of the CUSTOMER's country (F-53a), not the company's: a Dominican company's
+   * customer in São Paulo states its UF, its município from the IBGE's catalogue and its bairro,
+   * because that is how the server stores a Brazilian address. They used to follow the company's
+   * own market alone, so a customer anywhere else was offered a free-text state and city the server
+   * then refused. Bound in `ngOnInit`, with the form.
    */
-  protected readonly divisions = computed(() => {
-    const pack = this.countryPack.pack();
-    return pack && pack.countryCode === this.customerCountry() ? pack.divisions : [];
-  });
+  protected readonly lines = signal<AddressLines | null>(null);
+  private readonly addressModel = computed(() => this.lines()?.model() ?? null);
 
   /**
-   * What the locality line is in the company's market, when the customer is there and it is not the
-   * city: a Chilean buyer's comuna, which the SII requires on a factura (`CmnaRecep`).
+   * The first-level divisions to pick from, where the customer's country codes them. US sales tax
+   * is determined from the buyer's state CODE, so a typed «Texas» would leave the invoice unable to
+   * find the rate; the list stores «TX».
    */
-  protected readonly locality = computed(() => {
-    const pack = this.countryPack.pack();
-    return pack && pack.countryCode === this.customerCountry() ? pack.locality : null;
+  protected readonly divisions = computed(() => this.addressModel()?.divisions ?? []);
+
+  /** The parts of the street line the customer's country states apart (Brazil's número, complemento, bairro). */
+  protected readonly parts = computed(() => this.addressModel()?.parts ?? []);
+
+  /** The locality is the authority's, chosen within the division (the IBGE's município). */
+  protected readonly localityCoded = computed(() => this.addressModel()?.locality.coded ?? false);
+
+  /**
+   * What the locality line is called in the customer's country: a Chilean buyer's comuna, which the
+   * SII requires on a factura (`CmnaRecep`); the city's own name until the model arrives.
+   */
+  protected readonly localityLabel = computed(() => {
+    const locality = this.addressModel()?.locality;
+    return locality ? this.lineLabel(locality) : this.translate.instant('contacts.customer_form.city');
   });
+
+  /** What the division is called in the customer's country: State, Provincia, UF. */
+  protected readonly divisionLabel = computed(() => {
+    const division = this.addressModel()?.division;
+    return division ? this.lineLabel(division) : this.translate.instant('contacts.customer_form.state_province');
+  });
+
+  /** A line's name in the reader's language, or the authority's own word (CEP, ZIP code). */
+  protected lineLabel(name: { label: string; labelKey: string | null }): string {
+    return addressLineLabel(name, (key) => this.translate.instant(key));
+  }
 
   /** Placeholders in the company's own market's shapes — never another country's examples. */
   protected readonly examples = computed(() => {
@@ -247,6 +275,8 @@ export class CustomerFormPage implements OnInit {
       city: [''],
       stateOrProvince: [''],
       postalCode: [''],
+      // The lines the customer's country adds, shaped by its model (`bindAddressLines`).
+      ...structuredAddressControls(),
       // The TENANT's country, not `'DO'`. A Chilean tenant's customers are Chilean by default, and
       // this field decides which registry a tax id is checked against — so a hardcoded default here
       // is a wrong validation, not a cosmetic one.
@@ -272,6 +302,19 @@ export class CustomerFormPage implements OnInit {
     this.customerForm
       .get('country')
       ?.valueChanges.subscribe((country: string) => this.customerCountry.set((country ?? '').toUpperCase()));
+    const countryControl = this.customerForm.get('country');
+    this.lines.set(bindAddressLines({
+      group: this.customerForm,
+      // A customer's address may leave any line out; the server judges what it states.
+      holder: 'party',
+      division: 'stateOrProvince',
+      models: addressModelsOf(
+        countryControl ? countryControl.valueChanges.pipe(startWith(countryControl.value as string)) : of(null),
+        this.addressModels,
+      ),
+      service: this.addressModels,
+      destroyRef: this.destroyRef,
+    }));
 
     this.identityDocuments
       .list({ appliesTo: 'both', usedFor: 'invoicing' })
@@ -401,6 +444,9 @@ export class CustomerFormPage implements OnInit {
           city: 'contacts.customer_form.city',
           stateOrProvince: 'contacts.customer_form.state_province',
           postalCode: 'contacts.customer_form.postal_code',
+          // The lines the customer's country adds, named as its model names them.
+          ...Object.fromEntries(this.parts().map((part) => [part.field, part.labelKey ?? part.label])),
+          localityCode: this.addressModel()?.locality.labelKey ?? 'addresses.lines.locality_code',
           country: 'contacts.customer_form.country',
           paymentTermId: 'payment_terms.selector.label',
           // A fiscal field the authority requires, named as the form draws it.

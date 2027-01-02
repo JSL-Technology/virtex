@@ -28,15 +28,6 @@ describe('public country pack', () => {
     expect(publicCountryPack('ES').withholding.partyTaxRegimes).toEqual([]);
   });
 
-  it('names the locality line, and keeps the authority’s catalogue of localities on the server (F-53a)', () => {
-    // Brazil's município is judged by the IBGE's catalogue: the pack states what the line is
-    // called, as the shared contract declares it, and nothing of the catalogue itself.
-    expect(publicCountryPack('BR').locality).toEqual({ label: 'Município', labelKey: 'fiscal.labels.municipality' });
-    expect(JSON.parse(JSON.stringify(publicCountryPack('BR'))).locality).toEqual({ label: 'Município', labelKey: 'fiscal.labels.municipality' });
-    expect(publicCountryPack('CL').locality).toEqual({ label: 'Comuna', labelKey: 'fiscal.labels.commune' });
-    expect(publicCountryPack('DO').locality).toBeNull();
-  });
-
   it('answers a country the product is not sold in with the neutral market', () => {
     const pack = publicCountryPack('ES');
     expect(pack.countryCode).toBe('ES');

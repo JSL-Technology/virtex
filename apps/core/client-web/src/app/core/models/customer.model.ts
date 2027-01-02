@@ -21,7 +21,13 @@ export interface Customer {
   /** The issuing country of that document: the CUSTOMER's, which for an exporter is not ours. */
   identityDocumentCountry?: string | null;
   address?: string;
+  /** The parts of the street line the customer's country states apart (Brazil's número, complemento, bairro). */
+  addressNumber?: string | null;
+  addressComplement?: string | null;
+  addressDistrict?: string | null;
   city?: string;
+  /** The authority's code of the locality, where the customer's country codes them (Brazil's IBGE município). */
+  localityCode?: string | null;
   stateOrProvince?: string;
   postalCode?: string;
   country: string;

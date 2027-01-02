@@ -18,7 +18,11 @@ const LEFT_OUT: Omit<PendingApplicant, keyof Pick<PendingApplicant, 'email' | 'f
   industry: null,
   companySize: null,
   address: null,
+  addressNumber: null,
+  addressComplement: null,
+  addressDistrict: null,
   city: null,
+  localityCode: null,
   state: null,
   postalCode: null,
   // A signup names its market (`PendingRegistrationNamesItsMarket1790203710000`).

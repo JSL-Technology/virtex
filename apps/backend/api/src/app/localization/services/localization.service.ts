@@ -27,6 +27,7 @@ import { I18nService } from '../../i18n/i18n.service';
 import { currentLanguage } from '../../i18n/request-locale';
 import { InjectTenantRepository } from '../../shared/tenancy/tenant-unit-of-work';
 import { localizedFiscalField } from '../contracts/localized-fiscal-field.contract';
+import { addressModelOrRefuse } from '../fiscal/public-address-model';
 
 
 @Injectable()
@@ -206,15 +207,6 @@ export class LocalizationService implements OnModuleInit {
       throw new NotFoundError('localization.tax_configuration_country_code_not_available', { countryCode: market.code });
     }
 
-    // Every human-readable label goes out in the language of the request. The signup form used to
-    // render these raw, so a Spanish-speaking founder registering in the United States met
-    // 'State' and 'ZIP code', and an English-speaking one registering in the Dominican Republic
-    // met 'Tipo de ingreso' and a paragraph about the authority. A label the market declares a key
-    // for is generic vocabulary and goes out translated; one it does not is the authority's own
-    // term (RNC, CUIT, Ubigeo) and goes out verbatim.
-    const t = (label: string, key: string | undefined): string =>
-      key ? this.i18n.translate(key, currentLanguage()) : label;
-
     const identityDocumentTypes: PublicIdentityDocumentType[] = (
       await this.identityDocuments.listForCountry(market.code)
     ).map((row) => ({
@@ -273,14 +265,9 @@ export class LocalizationService implements OnModuleInit {
             pattern: individualEntry.pattern,
           }
         : null,
-      address: {
-        divisions: profile.address.divisions ? [...profile.address.divisions] : undefined,
-        postalCodePattern: profile.address.postalCodePattern,
-        postalCodeRequired: profile.address.postalCodeRequired,
-        divisionLabel: t(profile.address.divisionLabel, profile.address.divisionLabelKey),
-        localityLabel: profile.address.locality ? t(profile.address.locality.label, profile.address.locality.labelKey) : null,
-        postalCodeLabel: t(profile.address.postalCodeLabel, profile.address.postalCodeLabelKey),
-      },
+      // The line names travel with their catalogue keys and the form words them in its reader's
+      // language, as it does every other label: the same model the customer form reads.
+      address: addressModelOrRefuse(market.code),
       electronicInvoicing: { required: market.einvoicing.required, regime: market.einvoicing.regime },
       marketStatus: profile.marketStatus,
       payrollAvailable: payrollImplemented(market.code),

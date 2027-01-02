@@ -5552,8 +5552,127 @@ manera:
   (3c).
 - **F-63.** `customer_addresses` no tiene servicio que la escriba ni la lea. Se retira o se
   implementa aparte (la `entrega` de la NF-e).
-- **Los formularios del cliente** piden las partes y el municipio en 3b2. Hasta entonces, un alta
-  brasileña desde la interfaz se rechaza con `addresses.refused` en vez de guardarse incompleta.
+- **Los formularios del cliente** no pedían las partes ni el municipio, así que un alta brasileña
+  desde la interfaz se rechazaba con `addresses.refused` en vez de guardarse incompleta. La tercera
+  parte, a continuación, lo resuelve.
+
+### Tercer bloque, tercera parte: un modelo de dirección por país, publicado y seguido por cada formulario
+
+**Problema.** En `f0a4aea6` el servidor ya tenía una sola regla de dirección (`storedAddress`), pero
+los formularios del cliente no la conocían:
+
+- **Ningún formulario pedía las partes de la dirección.** En
+  `step-configuration.html` (alta y «añadir empresa») y en `company-profile.page.html` solo hay
+  controles para `address`, `city`, `state` y `postalCode` (`:84-134` y `:123-151`). Una empresa
+  brasileña no podía dar el número, el bairro ni el municipio que la NF-e exige. El servidor la
+  rechazaba con `addresses.refused` y la persona no tenía dónde corregirlo.
+- **El formulario de clientes seguía el mercado de la empresa, no el país del cliente.**
+  `customer-form.page.ts:166-177` calcula `divisions` y `locality` con
+  `pack.countryCode === this.customerCountry() ? … : []`. Un cliente de una empresa dominicana con
+  domicilio en São Paulo recibía líneas en texto libre: la UF como texto y una ciudad sin código.
+  El servidor rechaza exactamente eso, porque Brasil nombra sus UF por código y sus municipios por
+  el código del IBGE.
+- **Dos formas de la misma información.** `localization.service.ts:280-282` traducía en el
+  servidor las palabras de las líneas (`divisionLabel`, `localityLabel` y `postalCodeLabel`, como
+  texto en la lengua de la petición). Para las mismas líneas, `public-country-pack.ts:88-92`
+  enviaba `label` y `labelKey`. Cada formulario leía una de las dos.
+- **El perfil de la empresa no validaba nada de su dirección.** `company-profile.page.ts:137-138`
+  crea `state` y `postalCode` sin validadores, así que la regla solo se veía al guardar.
+- **El alta comprobaba el código postal de otra forma que el servidor.** `company-form.ts:69-70`
+  aplica `Validators.pattern` sobre el valor tal como se escribió. El servidor lo recorta y lo
+  pasa a mayúsculas antes de compararlo (`address.ts:130`, `:222`). Un código canadiense en
+  minúsculas se rechazaba en el cliente y se aceptaba en el servidor.
+
+**Corrección.**
+
+- **Un contrato compartido, `PublicAddressModel`**
+  (`libs/shared/types/src/lib/contracts/address-model.contract.ts`), que compilan el servidor y el
+  cliente. Por cada línea dice su palabra (texto de la autoridad y clave de catálogo), su longitud
+  y si la empresa debe darla. Dice también si la localidad va por código, la lista de divisiones y
+  la forma del código postal. `ADDRESS_PARTS` y los nombres de sus campos son las mismas
+  constantes que declara el mercado (`markets/contracts/profile.ts` las reexporta).
+- **El servidor lo construye desde el mercado** (`localization/fiscal/public-address-model.ts`) y
+  lo publica en dos rutas públicas:
+  - `GET /localization/countries/:countryCode/address-model` da el modelo de cualquier país ISO.
+    Un país que no es mercado del producto recibe el modelo libre, sin nada obligatorio.
+  - `GET /localization/countries/:countryCode/divisions/:division/localities` da los municipios de
+    una división, ordenados en la lengua del mercado.
+
+  Un país que no es un código, un país sin catálogo o una división ajena se rechazan con su propio
+  error (`addresses.unknown_country`, `addresses.localities_not_coded`, `addresses.unknown_division`).
+  La configuración del país (`CountryConfig.address`) es ahora este mismo modelo. El pack de la
+  empresa ya no lleva `locality`: su único lector era el formulario de clientes, que ahora lee el
+  modelo del país del cliente.
+- **Una sola aplicación del modelo en el cliente** (`shared/components/address-lines`):
+  - `applyAddressModel` pone en el formulario lo que el servidor exige a esa clase de titular
+    (empresa o cliente): obligatoriedad, longitudes, y la forma del código postal comprobada como
+    la comprueba el servidor (`postalCodeShape`).
+  - Si el país no tiene una parte, la vacía y la marca como cambiada, para que no se envíe una línea
+    que el nuevo país no tiene. Lo mismo hace con una división que ya no es del país.
+  - `bindAddressLines` sigue el modelo y la división. Pide los municipios de la UF elegida, escribe
+    en la ciudad el nombre del catálogo y vacía un municipio que no es de la nueva UF.
+  - Si el modelo o la lista no se pueden leer, lo dice (`modelFailed`, `localitiesFailed`) en vez de
+    dejar el campo vacío sin explicación.
+  - `AddressModelService` guarda cada respuesta en caché y no guarda un error.
+- **Los tres formularios lo usan:** el paso de configuración del alta (también «añadir empresa»), el
+  perfil de la empresa y la ficha del cliente. La ficha del cliente sigue el país del cliente. Los
+  tres muestran las partes del mercado, el selector de municipio donde la localidad va por código, y
+  la ciudad en texto solo donde no lo va.
+
+**Pruebas.**
+
+- **`public-address-model.spec.ts`.** Para cada uno de los 19 mercados construye la dirección
+  completa de una empresa a partir del modelo publicado y comprueba que `storedAddress` la acepta.
+  Después quita cada línea que el modelo marca como obligatoria y comprueba que la regla la rechaza
+  exactamente por esa línea y con `required`. La excepción es la división donde la localidad va por
+  código, que la regla toma del municipio, y la prueba lo afirma. Quitar una línea que el modelo no
+  exige se acepta, y a un cliente nunca se le exige nada. Así el modelo publicado pide exactamente
+  lo que pide el servidor, ni más ni menos. También prueba:
+  - Brasil, la República Dominicana, Chile y un país que no es mercado;
+  - los 645 municipios de São Paulo, ordenados en pt-BR;
+  - los tres rechazos.
+- **`address-lines.spec.ts`:**
+  - lo que se exige a una empresa brasileña y a un cliente;
+  - el vaciado al cambiar de país;
+  - el modelo libre;
+  - el código postal en mayúsculas;
+  - los municipios de la UF, el nombre escrito en la ciudad y el vaciado al cambiar de UF;
+  - un municipio guardado que se conserva mientras carga su lista;
+  - los dos avisos de fallo.
+- **Los formularios:**
+  - `step-configuration.spec.ts`, con el catálogo real en español: las palabras de Brasil, el
+    selector de municipio, la petición por UF y el aviso de fallo;
+  - `company-profile.spec.ts`: muestra lo guardado sin marcarlo como cambiado, envía el municipio
+    con su nombre y no guarda sin el bairro;
+  - `customer-form.spec.ts`: el cliente brasileño de una empresa dominicana, y el vaciado al cambiar
+    de país.
+
+**Dos controles que esta parte corrigió.**
+
+- **El escáner de prosa contaba dobles de prueba.** `scan-typescript-prose.mjs` solo excluye los
+  `.spec.ts` (`:60` en `f0a4aea6`). Contaba `src/testing/country.service.mock.ts`, que
+  `tsconfig.app.json` excluye de la aplicación, y habría contado el doble nuevo del modelo, que
+  lleva las palabras de la autoridad tal como las envía el servidor («Município»). Nadie lee ese
+  texto. Ahora el escáner deja fuera los dobles de prueba: una carpeta `testing/`, un
+  `*.testing.ts` y `test-setup.ts`. Esa exclusión vale solo mientras nada que se publica importe un
+  doble, y el escáner lo comprueba: si un archivo de la aplicación importa uno, falla y nombra la
+  importación. Control negativo: un archivo de `core/api` que importa
+  `address-model.service.testing` hace fallar la verificación. La línea base baja de 30 a 27.
+- **Dos sondas no compilaban desde 3b1.** `PendingApplicant` ganó las cuatro partes en `f0a4aea6`,
+  pero `tools/verify/rls-runtime.ts:876` y `tools/verify/support/probe-signup.ts:12` seguían
+  construyendo la forma anterior. Los verificadores corrían igual porque se ejecutan sin comprobar
+  tipos. `typecheck:tools`, que forma parte de la puerta completa y no de la de un subcommit, lo
+  encontró. Ahora las dos sondas declaran las cuatro partes.
+
+**Límites documentados.**
+
+- **Guardar el perfil exige la dirección completa del emisor.** Como el servidor juzga la dirección
+  entera cuando cambia una línea, y el formulario exige lo mismo, una empresa no puede guardar un
+  cambio de su dirección sin completarla. Una filial creada sin dirección tiene que completarla la
+  primera vez que la edita. Así tiene que ser, porque el emisor de un documento necesita todas sus
+  líneas.
+- **La lista de municipios se pide por división.** En Brasil la mayor tiene 853 municipios. No se
+  busca por texto: el selector nativo ya permite escribir para saltar a un nombre.
 
 ## F-62 · Un dato de la configuración fiscal se guardaba en cualquier mercado, y sobrevivía al régimen que dejaba de leerlo
 

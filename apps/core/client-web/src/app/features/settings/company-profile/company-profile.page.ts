@@ -1,7 +1,8 @@
 import { SettingsChanges, SettingsSaveBarComponent, SettingsShellService } from '../shell';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
 import { CountryConfig, CountryService } from '../../../core/services/country.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -16,12 +17,16 @@ import { exampleNationalNumber } from '../../../shared/utils/phone.util';
 import { formatTaxId } from '../../../shared/utils/tax-id-format';
 import { TaxpayerKind } from '../../../core/services/country.service';
 import { VxFiscalFieldsComponent, answeredFiscalFields, fiscalFieldsFor, fiscalOptionsFor, syncFiscalFieldControls } from '../../../shared/components/fiscal-fields';
+import { AddressModelService } from '../../../core/api/address-model.service';
+import { type AddressLines, addressLineLabel, bindAddressLines, structuredAddressControls } from '../../../shared/components/address-lines';
 
 /** The industries signup offers, by stored code. The same list, so the profile can show the answer. */
 const INDUSTRIES = ['TECHNOLOGY', 'RETAIL', 'MANUFACTURING', 'SERVICES', 'HEALTHCARE', 'CONSTRUCTION', 'OTHER'] as const;
 
 /** Optional text fields: an emptied field is sent as `null`, which the API stores as "not set". */
-const OPTIONAL_FIELDS = ['industry', 'address', 'city', 'state', 'postalCode', 'phone', 'website'] as const;
+const OPTIONAL_FIELDS = [
+  'industry', 'address', 'addressNumber', 'addressComplement', 'addressDistrict', 'city', 'localityCode', 'state', 'postalCode', 'phone', 'website',
+] as const;
 
 /**
  * Settings › Company profile.
@@ -57,6 +62,8 @@ export class CompanyProfilePage implements OnInit {
   private notificationService = inject(NotificationService);
   private readonly countryService = inject(CountryService);
   private readonly countryNames = inject(CountryNamesService);
+  private readonly translate = inject(TranslateService);
+  private readonly addressModels = inject(AddressModelService);
 
   protected readonly LockIcon = Lock;
   protected readonly industries = INDUSTRIES;
@@ -97,10 +104,20 @@ export class CompanyProfilePage implements OnInit {
   readonly taxIdLabel = computed(() => this.config()?.taxIdLabel ?? '');
   readonly taxIdExample = computed(() => this.config()?.taxIdExample ?? '');
   readonly divisions = computed(() => this.config()?.address.divisions ?? null);
-  readonly divisionLabel = computed(() => this.config()?.address.divisionLabel ?? '');
-  /** The market's name for the locality line where it is not the city: a Chilean company's comuna, which its DTE states. */
-  readonly localityLabel = computed(() => this.config()?.address.localityLabel ?? null);
-  readonly postalCodeLabel = computed(() => this.config()?.address.postalCodeLabel ?? '');
+  private readonly addressModel = computed(() => this.config()?.address ?? null);
+  // The lines' names in the reader's language, or the authority's own word (CEP, ZIP code); the
+  // form's generic words until the country's model arrives.
+  readonly divisionLabel = computed(() => this.lineLabel(this.addressModel()?.division));
+  /** The market's name for the locality line: a Chilean company's comuna, a Brazilian one's município. */
+  readonly localityLabel = computed(() => this.lineLabel(this.addressModel()?.locality));
+  readonly postalCodeLabel = computed(() => this.lineLabel(this.addressModel()?.postalCode));
+  /** The parts of the street line the country's documents state apart (Brazil's número, complemento, bairro). */
+  readonly parts = computed(() => this.addressModel()?.parts ?? []);
+  /** The locality is the authority's, chosen within the division (the IBGE's município). */
+  readonly localityCoded = computed(() => this.addressModel()?.locality.coded ?? false);
+  /** The address lines bound to the country's model (F-53a): the controls follow it, the localities load by division. */
+  protected lines: AddressLines | null = null;
+  private readonly config$ = toObservable(this.config);
   readonly phoneExample = computed(() => exampleNationalNumber(this.selectedCountry()));
 
   /**
@@ -136,6 +153,9 @@ export class CompanyProfilePage implements OnInit {
       city: [''],
       state: [''],
       postalCode: [''],
+      // The lines the country's model adds, shaped by it: the company's own address states what
+      // its documents' issuer must (`bindAddressLines`, holder 'company').
+      ...structuredAddressControls(),
       // Shown, never edited: the company's books were provisioned for its market, and the profile
       // edit does not take a country. Disabled, so it never travels.
       country: [{ value: '', disabled: true }],
@@ -168,6 +188,14 @@ export class CompanyProfilePage implements OnInit {
         if (this.profileForm.get('state')?.dirty) this.fiscalProfileGroup.markAsDirty();
       });
     this.profileForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refreshState());
+    this.lines = bindAddressLines({
+      group: this.profileForm,
+      holder: 'company',
+      models: this.config$.pipe(map((config) => config?.address ?? null)),
+      service: this.addressModels,
+      destroyRef: this.destroyRef,
+      applied: () => this.refreshState(),
+    });
 
     if (this.shell) {
       this.shell.register(this.changes);
@@ -186,6 +214,11 @@ export class CompanyProfilePage implements OnInit {
       : undefined;
     const name = fiscal ? `fiscal-${fiscal}` : missing?.[0];
     this.blocked.set(name ? { key: 'settings.company_profile.blocked_by_field', params: { field: this.fieldLabel(name) } } : null);
+  }
+
+  /** A line's name in the reader's language, or the authority's own word; '' until the model arrives. */
+  protected lineLabel(name: { label: string; labelKey: string | null } | undefined): string {
+    return name ? addressLineLabel(name, (key) => this.translate.instant(key)) : '';
   }
 
   /** The label the form shows for a control, for the message that names it. */
@@ -243,7 +276,11 @@ export class CompanyProfilePage implements OnInit {
           taxId: data.taxId ?? '',
           taxpayerKind: data.taxpayerKind ?? '',
           address: data.address ?? '',
+          addressNumber: data.addressNumber ?? '',
+          addressComplement: data.addressComplement ?? '',
+          addressDistrict: data.addressDistrict ?? '',
           city: data.city ?? '',
+          localityCode: data.localityCode ?? '',
           state: data.state ?? '',
           postalCode: data.postalCode ?? '',
           country: (data.country ?? '').toUpperCase(),

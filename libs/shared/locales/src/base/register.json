@@ -149,6 +149,11 @@
     "en": "You must accept the terms and conditions.",
     "pt": "Você precisa aceitar os termos e condições."
   },
+  "register.errors.too_long": {
+    "es": "Es más largo de lo que admite",
+    "en": "It is longer than allowed",
+    "pt": "É mais longo do que o permitido"
+  },
   "register.errors.unknown": {
     "es": "No se pudo completar el registro. Inténtalo de nuevo.",
     "en": "We couldn't complete your registration. Please try again.",

@@ -9,6 +9,7 @@ import { CurrentUser } from '../../security/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../security/principal';
 import { TenantCountryResolver } from '../../organizations/contracts/tenant-country.resolver';
 import { publicCountryPack } from '../fiscal/public-country-pack';
+import { addressModelOrRefuse, publicLocalities } from '../fiscal/public-address-model';
 
 import { AuthenticatedOnly } from '../../security/decorators/authenticated-only.decorator';
 import { InModule } from '../../shared/product-scope/product-scope';
@@ -64,6 +65,36 @@ export class LocalizationController {
       appliesTo: row.appliesTo,
       isDefault: row.isDefault,
     }));
+  }
+
+  /**
+   * How a country's addresses are written: the lines, their names, which are coded and which the
+   * company's own address must state (F-53a).
+   *
+   * `@Public()` because the signup form draws the company's address before an account exists, and
+   * because it is what the country's own documents print. By the country in the URL, not the
+   * tenant's: a customer in São Paulo is written as Brazil writes addresses, whatever the company's
+   * market. A country the product is not sold in answers with free lines, as the server stores them.
+   */
+  @Get('countries/:countryCode/address-model')
+  @Public()
+  @SkipThrottle()
+  getAddressModel(@Param('countryCode') countryCode: string) {
+    return addressModelOrRefuse(countryCode);
+  }
+
+  /**
+   * The localities of one division, where the country's authority codes them: Brazil's municípios
+   * of a UF, from the IBGE's catalogue, which the address names by code (F-53a).
+   *
+   * Public for the same reason as the model. A country that codes none, or a division that is not
+   * one of it, is refused rather than answered with an empty list.
+   */
+  @Get('countries/:countryCode/divisions/:division/localities')
+  @Public()
+  @SkipThrottle()
+  getLocalities(@Param('countryCode') countryCode: string, @Param('division') division: string) {
+    return publicLocalities(countryCode, division);
   }
 
   /**

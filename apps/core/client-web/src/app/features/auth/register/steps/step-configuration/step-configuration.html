@@ -78,7 +78,9 @@
       </p>
     </div>
 
-    <!-- Fiscal address. Required because the country's invoicing regime requires it, not for form. -->
+    <!-- Fiscal address. Required because the country's invoicing regime requires it, not for form.
+         Its lines are the country's address model: the parts its documents state apart (Brazil's
+         número, complemento and bairro), the locality by the authority's code where it has one. -->
     <div class="full-width">
       <app-auth-input
         formControlName="address"
@@ -89,7 +91,16 @@
       </app-auth-input>
     </div>
 
-    <div class="form-field">
+    <div class="form-field" *ngFor="let part of parts()">
+      <app-auth-input
+        [formControlName]="part.field"
+        [label]="lineLabel(part)"
+        [required]="part.requiredOfCompany"
+        [errorMessage]="errorFor(part.field)">
+      </app-auth-input>
+    </div>
+
+    <div class="form-field" *ngIf="!localityCoded()">
       <app-auth-input
         formControlName="city"
         [label]="localityLabel()"
@@ -128,6 +139,26 @@
         </app-auth-input>
       </div>
     </ng-template>
+
+    <!-- The município of the UF chosen, from the IBGE's catalogue: the NF-e states its code, so it
+         is chosen, never typed. Its name is written into the city as the catalogue has it. -->
+    <div class="form-field" [class.error-state]="!!errorFor('localityCode')" *ngIf="localityCoded()">
+      <label class="input-label" for="localityCode">{{ localityLabel() }} *</label>
+      <div class="custom-select-wrapper">
+        <select id="localityCode" formControlName="localityCode" class="custom-select"
+                [class.error]="!!errorFor('localityCode')"
+                [attr.aria-invalid]="!!errorFor('localityCode')"
+                [attr.aria-describedby]="errorFor('localityCode') ? 'localityCode-error' : (lines?.localitiesFailed() ? 'localityCode-failed' : null)">
+          <option value="">{{ (lines?.localities() ? 'register.select' : 'addresses.choose_division_first') | translate }}</option>
+          <option *ngFor="let locality of lines?.localities() ?? []" [value]="locality.code">{{ locality.name }}</option>
+        </select>
+        <div class="select-chevron">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-9"/></svg>
+        </div>
+      </div>
+      <p id="localityCode-failed" class="field-error" role="alert" *ngIf="lines?.localitiesFailed()">{{ 'addresses.localities_unavailable' | translate }}</p>
+      <p id="localityCode-error" class="field-error" *ngIf="errorFor('localityCode')">{{ errorFor('localityCode') | translate }}</p>
+    </div>
 
     <div class="form-field">
       <app-auth-input

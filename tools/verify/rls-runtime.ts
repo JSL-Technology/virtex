@@ -876,8 +876,8 @@ async function main(run: ProbeRun): Promise<number> {
     {
       email: 'rls-runtime-signup@example.test', firstName: 'Alta', lastName: 'Runtime', phone: null, phoneVerified: false,
       passwordHash: 'rls-runtime', organizationName: 'Alta Runtime', taxId: null, taxpayerKind: null, fiscalProfile: null,
-      industry: null, companySize: null, address: null, city: null, state: null, postalCode: null,
-      countryCode: 'DO', planSlug: 'starter', termsVersion: null, privacyVersion: null, termsAcceptedAt: null,
+      industry: null, companySize: null, address: null, addressNumber: null, addressComplement: null, addressDistrict: null,
+      city: null, localityCode: null, state: null, postalCode: null, countryCode: 'DO', planSlug: 'starter', termsVersion: null, privacyVersion: null, termsAcceptedAt: null,
       termsAcceptedIp: null, termsAcceptedUserAgent: null,
     },
     3_600_000,

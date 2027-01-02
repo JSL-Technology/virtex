@@ -5,6 +5,7 @@
  * every field; nothing here may be left for a caller to default, because a default is always some
  * other country's answer.
  */
+import type { AddressPartName } from '@virtex/shared/types';
 
 /** A first-level division, coded as the market's e-invoicing schemas require. */
 export interface AdministrativeDivision {
@@ -13,9 +14,12 @@ export interface AdministrativeDivision {
   name: string;
 }
 
-/** The parts of a street line that some markets' documents state apart from the street itself. */
-export const ADDRESS_PARTS = ['number', 'complement', 'district'] as const;
-export type AddressPart = (typeof ADDRESS_PARTS)[number];
+/**
+ * The parts of a street line that some markets' documents state apart from the street itself. One
+ * list, the shared contract's, which the forms draw the same parts from.
+ */
+export { ADDRESS_PARTS } from '@virtex/shared/types';
+export type AddressPart = AddressPartName;
 
 /** How a market's documents read one part of the street line. */
 export interface AddressPartSpec {

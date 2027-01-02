@@ -278,9 +278,4 @@ export interface TenantCountryPackResponse extends PublicCountryPack {
   /** What the first-level division is called there (State, Provincia…), verbatim. */
   divisionLabel: string | null;
   divisions: CountryPackDivision[];
-  /**
-   * What the locality line of an address is there, where it is not the city: Chile's comuna, which
-   * its documents read as one. The market's word and its catalogue key; null where it is the city.
-   */
-  locality: { label: string; labelKey: string } | null;
 }
