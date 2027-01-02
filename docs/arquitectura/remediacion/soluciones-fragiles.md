@@ -3923,9 +3923,10 @@ no recibe un DTE suelto. Recibe un `EnvioDTE` (`EnvioDTE_v10.xsd`):
 Nada en el producto escribía ese sobre. La resolución del emisor no existía en ninguna tabla: la
 carátula no se podía llenar con datos de la empresa.
 
-Además, la validación contra el esquema oficial existía solo para las pruebas. En `7464dd53`,
-`cl/sii-schema.testing.ts` lanzaba un proceso aparte (`execFileSync(process.execPath,
-[CHECK, SCHEMA])`) que ejecutaba `cl/sii-schema-check.testing.mjs`. Ningún código de producción lo
+Además, la validación contra el esquema oficial existía solo para las pruebas. En `7464dd53`, el
+ayudante de pruebas `git show 7464dd53:apps/backend/api/src/app/einvoicing/regimes/cl/sii-schema.testing.ts`
+lanzaba un proceso aparte (`execFileSync(process.execPath, [CHECK, SCHEMA])`) que ejecutaba un
+script de comprobación de esquema, también de pruebas. Ningún código de producción lo
 llamaba: `SiiRegimeAdapter.seal` (`cl/sii.adapter.ts:164`) firmaba y devolvía sin validar. Un DTE
 que el esquema rechaza se habría descubierto cuando el SII lo devolviera con un folio ya gastado. El
 DGII, en cambio, valida en producción con su propio motor (`do/dgii-schema-engine.ts`, un worker
@@ -3949,8 +3950,8 @@ con libxml2-wasm), que solo sabía leer un esquema de un único archivo en texto
   exige la firma, así que no puede juzgar el documento antes. Un DTE que no cumple es
   `FiscalDocumentRefusedError`, con cada violación como `einvoicing.cl.document_fails_sii_schema`:
   una falla del dato que ningún reintento envía, y se detecta antes de guardarlo o enviarlo.
-  Se borraron `sii-schema.testing.ts` y `sii-schema-check.testing.mjs`: las pruebas usan el
-  validador de producción.
+  Se borraron los dos archivos de pruebas de `7464dd53` (el ayudante y su script): las pruebas
+  usan el validador de producción.
 - **El sobre.** `cl/sii-envelope.ts` escribe el `EnvioDTE` sin firmar:
   - las dos primeras líneas exactas del Instructivo (A.3.1) y una etiqueta por línea;
   - la carátula con los `SubTotDTE` contados a partir de los documentos, en el orden en que
@@ -4224,4 +4225,86 @@ otra vez el `NULL` y restaura la restricción anterior; los valores se conservan
   `received-document-answers.integration` y `regime-adapters.spec`.
 - `certificate-inspector.spec.ts` sigue rechazando el certificado de una empresa cuyo identificador
   cambió, ahora sin la excepción del titular ausente.
+
+## F-52 · F-47 y F-48 dejaron al SII dentro del núcleo compartido y cuatro controles en rojo
+
+**Evidencia.** La verificación completa de F-48 (todos los `verify:*` sobre `d718dcb3`) falló en
+cuatro controles que pasaban antes de F-47. Los introdujeron `e21f8a04`, `587c44c8` y `2b4a3c1d`:
+
+- `verify:country-neutrality`: 15 apariciones, con línea base 0.
+  - El perfil de firma del SII vivía en el servicio genérico: `signForSii`, `signSeedForSii` y
+    `siiSigned` (`einvoicing/regimes/xml-signature.service.ts:138`, `:155`, `:165`).
+  - El servicio compartido de rangos importaba al conductor chileno
+    (`einvoicing/services/range-secrets.ts:6`, `from '../regimes/cl/authorised-folios'`) y contenía
+    el formato del CAF.
+  - La configuración genérica del régimen decidía por país (`services/fiscal-regime-settings.service.ts:107`,
+    `countryCode !== 'CL'`).
+  - Siete claves que se leen en los 19 mercados nombraban al SII:
+    - `settings.pages.einvoicing.issuer_resolution_{number,date,hint}`;
+    - `settings.fiscal.authority_file_{load,hint,unreadable}`;
+    - `einvoicing.issuer_resolution_not_in_market`.
+
+    Un usuario de Colombia que abría la pantalla de rangos leía «O carga el archivo del SII».
+- `verify:money-rounding`: la tasa del IVA se calculaba con
+  `Math.round(Number(line.taxRate) * 10_000) / 100`, es decir, en coma flotante
+  (`regimes/cl/sii.builder.ts:308`).
+- `verify:date-validators`: la fecha de la resolución se validaba por su forma
+  (`dto/fiscal-regime-settings.dto.ts:102-103`, `@IsISO8601` + `@Matches`), no como un día que
+  existe.
+- `verify:cited-paths`: la sección F-48b citaba como rutas dos archivos de pruebas que ella misma
+  había borrado.
+
+**Por qué no se vio antes.** Cada subcommit de F-47 y F-48 corrió sus pruebas, los dos `tsc`,
+`verify:boundaries` y el drift, pero no los demás controles estáticos. La verificación completa se
+corre ahora sobre cada punto cerrado, y estos cuatro controles quedan en la lista fija de cada
+subcommit que toca un régimen.
+
+**Corrección.**
+
+- **La firma se nombra por su perfil, no por su autoridad.** `XmlSignatureService` ofrece
+  `signSha1ById` (un elemento por su atributo `ID`) y `signSha1Document` (el documento entero).
+  Los dos escriben el perfil SHA-1 en el lugar: RSA-SHA1, un solo `Transform` y `KeyInfo` con la
+  clave y luego el certificado, la firma insertada en el texto original y verificada antes de
+  devolverla.
+
+  El SHA-1 sigue en métodos propios que llevan su nombre, y no es un parámetro de `sign`: ningún
+  régimen llega a él pasando un argumento, y cada llamada dice que firma con SHA-1. Por qué el SII
+  lo exige lo explica su conductor (`cl/sii.adapter.ts`, `cl/sii-auth.service.ts`).
+- **Cada autoridad comprueba lo que emite.**
+  - `regimes/range-secret.ts` define el contrato (`RangeSecretSubject`, `RangeSecretCheck`).
+  - `regimes/cl/authorised-folios.ts` exporta `checkAuthorisedFolios` y
+    `regimes/co/technical-key.ts` exporta `checkTechnicalKey`.
+  - `regimes/range-secret-checks.ts` los registra por clase, en un tipo mapeado sobre
+    `FiscalRangeSecretKind`: una clase nueva sin su comprobación no compila.
+  - `services/range-secrets.ts` solo despacha y no conoce el formato de ninguna autoridad.
+
+  El registro es un archivo propio que importa solo las comprobaciones. No está dentro de
+  `fiscal-regime.registry.ts` porque los adaptadores dependen de `FiscalRangeService`, y a través
+  del registro se habría formado un ciclo de importación. Se añadió a `MARKET_ASSEMBLY`
+  (`tools/verify/country-neutrality.config.mjs`) y a `docs/ARQUITECTURA_MERCADOS.md`, con su razón.
+- **El mercado declara si su régimen usa una resolución del emisor.** La regla es
+  `knownMarket(cc).einvoicing.settingsFields` (que incluya `issuerResolutionNumber` e
+  `issuerResolutionDate`). Los mensajes tienen claves neutrales:
+  `einvoicing.issuer_resolution_incomplete` y `einvoicing.issuer_resolution_in_future` reemplazan
+  a sus versiones `einvoicing.cl.*`.
+- **Los textos genéricos son neutrales, y la redacción del SII va en su parche regional.** Las
+  siete claves dicen «la autoridad tributaria» y «la resolución del emisor».
+  `libs/shared/locales/src/regional/es-CL.json` conserva la redacción chilena («del SII», «folios»,
+  «carátula»), y la compilación la emite para el servidor y el cliente (`regional.json`).
+- La tasa se calcula con `multiplyAmount(Number(line.taxRate), 100, 2)`, exacta. La fecha usa
+  `@IsIsoDate`. Las dos rutas borradas se citan por su commit.
+
+**Pruebas.**
+
+- `verify:country-neutrality` da 0 (línea base 0). También pasan `verify:money-rounding`,
+  `verify:date-validators` (119 validadores) y `verify:cited-paths` (156 documentos).
+- `xml-signature.spec.ts`, `cl/` (cliente, adaptador contra el SII de prueba, DTE y sobre), `co/`,
+  `range-secrets.spec.ts` (el CAF y la clave técnica a través del despachador),
+  `fiscal-regime-settings.integration.spec.ts` (la resolución se rechaza en un mercado que no la
+  declara y se acepta en Chile) y `regime-adapters.spec.ts`: 176 pruebas. La carpeta completa de
+  facturación electrónica también se ejecutó.
+- `i18n:verify`; los catálogos se reconstruyeron (8 archivos, incluidos los dos `regional.json`).
+
+**Nombres anteriores.** Las secciones F-47 y F-48 mencionan `signForSii` y `signSeedForSii` con
+los nombres que tenían en sus commits. Hoy son `signSha1ById` y `signSha1Document`.
 

@@ -102,12 +102,12 @@ describeWithDb(
       await expect(
         upsert(chilean, { issuerResolutionDate: null }),
       ).rejects.toMatchObject({
-        messageKey: 'einvoicing.cl.issuer_resolution_incomplete',
+        messageKey: 'einvoicing.issuer_resolution_incomplete',
       });
       await expect(
         upsert(chilean, { issuerResolutionNumber: null }),
       ).rejects.toMatchObject({
-        messageKey: 'einvoicing.cl.issuer_resolution_incomplete',
+        messageKey: 'einvoicing.issuer_resolution_incomplete',
       });
       expect(await stored(chilean)).toEqual([
         { number: 80, date: '2014-08-22' },
@@ -124,7 +124,7 @@ describeWithDb(
           issuerResolutionDate: tomorrow.toISOString().slice(0, 10),
         }),
       ).rejects.toMatchObject({
-        messageKey: 'einvoicing.cl.issuer_resolution_in_future',
+        messageKey: 'einvoicing.issuer_resolution_in_future',
       });
       await expect(
         upsert(chilean, {

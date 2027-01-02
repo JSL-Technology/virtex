@@ -5,7 +5,7 @@ import { Organization } from '../../../organizations/entities/organization.entit
 import { TaxTreatment } from '../../../contracts/tax-calculation/tax-calculation.contract';
 import { requireBuyerDocument } from '../buyer-document';
 import type { DocumentBuyer } from '../document-buyer';
-import { roundToCurrency } from '../../../common/money';
+import { multiplyAmount, roundToCurrency } from '../../../common/money';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { buyerFiscalFieldProblems } from '../../../markets';
 import { issuedDocumentType } from '../fiscal-number';
@@ -303,9 +303,12 @@ export class SiiBuilder {
     }
   }
 
-  /** `TasaIVA`: the one rate the taxed lines bear, as a percentage with up to two decimals. */
+  /**
+   * `TasaIVA`: the one rate the taxed lines bear, as a percentage with up to two decimals — the
+   * stored fraction times one hundred, computed exactly (`multiplyAmount`), not through a double.
+   */
   private vatRate(invoice: Invoice): string {
-    const rates = [...new Set(this.lines(invoice).filter(isTaxed).map((line) => Math.round(Number(line.taxRate) * 10_000) / 100))];
+    const rates = [...new Set(this.lines(invoice).filter(isTaxed).map((line) => multiplyAmount(Number(line.taxRate), 100, 2)))];
     if (rates.length !== 1) throw new BadRequestError('einvoicing.cl.vat_rate_not_single', { rates: rates.join(', ') || '—' });
     return String(rates[0]);
   }

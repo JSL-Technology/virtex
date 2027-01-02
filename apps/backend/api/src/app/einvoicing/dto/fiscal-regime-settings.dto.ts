@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsIsoDate } from '../../common/validators/is-iso-date.validator';
 import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
 
 /**
@@ -98,9 +99,8 @@ export class UpsertFiscalRegimeSettingsDto {
   @IsOptional()
   issuerResolutionNumber?: number | null;
 
-  /** Chile: `FchResol` — the date of that resolution, `YYYY-MM-DD`. */
-  @IsISO8601({ strict: true }, { message: 'validation.constraints.is_iso_date' })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'validation.constraints.is_iso_date' })
+  /** Chile: `FchResol` — the date of that resolution: `YYYY-MM-DD`, and a day that exists. */
+  @IsIsoDate({ message: 'validation.constraints.is_iso_date' })
   @IsOptional()
   issuerResolutionDate?: string | null;
 

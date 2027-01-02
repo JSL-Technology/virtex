@@ -1525,9 +1525,19 @@
     "pt": "“{{text}}” (sem tradução)"
   },
   "einvoicing.issuer_resolution_not_in_market": {
-    "es": "La resolución del emisor es del SII de Chile; el mercado de tu empresa ({{country}}) no la usa.",
-    "en": "The issuer resolution belongs to Chile's SII; your company's market ({{country}}) does not use it.",
-    "pt": "A resolução do emissor é do SII do Chile; o mercado da sua empresa ({{country}}) não a usa."
+    "es": "El régimen fiscal del mercado de tu empresa ({{country}}) no usa una resolución del emisor.",
+    "en": "The fiscal regime of your company's market ({{country}}) does not use an issuer resolution.",
+    "pt": "O regime fiscal do mercado da sua empresa ({{country}}) não usa uma resolução do emissor."
+  },
+  "einvoicing.issuer_resolution_incomplete": {
+    "es": "Indica el número y la fecha de la resolución del emisor, o ninguno de los dos.",
+    "en": "Give both the number and the date of the issuer resolution, or neither.",
+    "pt": "Informe o número e a data da resolução do emissor, ou nenhum dos dois."
+  },
+  "einvoicing.issuer_resolution_in_future": {
+    "es": "La resolución del emisor no puede tener una fecha posterior a hoy ({{today}}); indicaste {{date}}.",
+    "en": "The issuer resolution cannot be dated after today ({{today}}); you gave {{date}}.",
+    "pt": "A resolução do emissor não pode ter data posterior a hoje ({{today}}); você informou {{date}}."
   },
   "einvoicing.submission_environment_changed": {
     "es": "Este documento se envió al ambiente {{sentTo}} y la empresa está ahora en {{current}}: no se reenvía a otro ambiente. Revísalo; si debía tener efecto fiscal, emite un documento nuevo en el ambiente actual.",
@@ -1918,16 +1928,6 @@
     "es": "{{field}} pasa de los {{maxLength}} caracteres que acepta el SII. Acórtalo; no se recorta sin avisar.",
     "en": "{{field}} is longer than the {{maxLength}} characters the SII accepts. Shorten it; it is not cut without notice.",
     "pt": "{{field}} passa dos {{maxLength}} caracteres que o SII aceita. Encurte-o; ele não é cortado sem aviso."
-  },
-  "einvoicing.cl.issuer_resolution_incomplete": {
-    "es": "Indica el número y la fecha de la resolución del SII, o ninguno de los dos.",
-    "en": "Give both the number and the date of the SII resolution, or neither.",
-    "pt": "Informe o número e a data da resolução do SII, ou nenhum dos dois."
-  },
-  "einvoicing.cl.issuer_resolution_in_future": {
-    "es": "La resolución del SII no puede tener una fecha posterior a hoy ({{today}}); indicaste {{date}}.",
-    "en": "The SII resolution cannot be dated after today ({{today}}); you gave {{date}}.",
-    "pt": "A resolução do SII não pode ter data posterior a hoje ({{today}}); você informou {{date}}."
   },
   "einvoicing.cl.document_fails_sii_schema": {
     "es": "El documento no cumple el esquema del SII ({{schema}}): {{detail}}",

@@ -42,7 +42,7 @@ export class XmlSignatureService {
   private static readonly SHA256 = 'http://www.w3.org/2001/04/xmlenc#sha256';
   private static readonly C14N = 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315';
   private static readonly ENVELOPED = 'http://www.w3.org/2000/09/xmldsig#enveloped-signature';
-  // The SII's profile alone (`signForSii`): its schema fixes SHA-1.
+  // The SHA-1 profile alone (`signSha1ById`, `signSha1Document`).
   private static readonly RSA_SHA1 = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1';
   private static readonly SHA1 = 'http://www.w3.org/2000/09/xmldsig#sha1';
 
@@ -102,41 +102,41 @@ export class XmlSignatureService {
   }
 
   /**
-   * The SII's signature of a DTE or an envío: XMLDSig over one element by its `ID`, in the profile
-   * the SII's own schema fixes (`xmldsignature_v10.xsd`, imported by `DTE_v10.xsd` and
-   * `EnvioDTE_v10.xsd`) — and which is not the profile `sign` writes (F-47):
+   * XMLDSig over one element by its `ID` attribute, in the SHA-1 profile, written in place (F-47).
    *
-   * - `SignatureMethod` is `rsa-sha1` (or `dsa-sha1`) and `DigestMethod` is `sha1`, both fixed by
-   *   enumeration: a SHA-256 signature is a document the schema refuses before anyone verifies it;
-   * - a `Reference` takes at most one `Transform`, and `sign` writes two (enveloped and C14N): the
-   *   signature is appended beside the element it covers, not inside it, so it needs no enveloped
-   *   transform, and the one it has is C14N, the canonicalisation the schema fixes;
+   * The profile is the one an authority's own schema fixes where it imports the W3C signature with
+   * its algorithms enumerated (Chile's `xmldsignature_v10.xsd`, imported by `DTE_v10.xsd` and
+   * `EnvioDTE_v10.xsd`), and it is not the profile `sign` writes:
+   *
+   * - `SignatureMethod` is `rsa-sha1` and `DigestMethod` is `sha1`: a SHA-256 signature is a document
+   *   such a schema refuses before anyone verifies it;
+   * - the `Reference` takes one `Transform`, C14N. The signature is appended beside the element it
+   *   covers, not inside it, so it needs no enveloped transform;
    * - `KeyInfo` carries the key itself (`KeyValue/RSAKeyValue`) and then the certificate
-   *   (`X509Data/X509Certificate`), both required, in that order.
+   *   (`X509Data/X509Certificate`), in that order;
+   * - the reference names the element by its `ID` attribute. An XPath over `Id`, which `sign` uses,
+   *   matches nothing in a document that spells it `ID`.
    *
-   * The reference names the element by its `ID` attribute, as the SII's documents spell it: an
-   * XPath over `Id`, which `sign` uses, matches nothing in them.
-   *
-   * SHA-1 is the SII's requirement here as it is for the timbre (`sealSha1Latin1`), and for no other
-   * regime: kept a method of its own for the same reason.
+   * SHA-1 is broken for collision resistance. It is kept in methods of their own, named for it, and
+   * not as an algorithm parameter of `sign`: no regime reaches it by passing an argument, and every
+   * call site says it signs with SHA-1. The driver that calls it says why its authority requires it.
    *
    * ## The document is returned as it was given, plus its signature (F-48)
    *
    * `getSignedXml()` is the signer's own serialisation of the document it parsed, and it is not the
    * document it was given: xmldom writes a `&quot;` or an `&apos;` of a text back as a bare quote.
-   * Inside the DTE that rewrites the timbre, whose `RSR` and `IT1` the Instructivo requires with the
-   * five predefined entities (A.2.4) and whose seal the SII verifies over the string as the document
-   * writes it — so a buyer named `SOCIEDAD "EL ROBLE"` carried a timbre that no longer verified. The
-   * signature element is therefore placed in the text it was computed for, as the last child of
-   * the root (where `computeSignature` appended it), and nothing else of the document changes. Its
-   * base64 values are written in lines of 76, as the SII asks (`base64Lines`), which changes neither
-   * what they say nor anything the signature covers.
+   * A document that carries a seal computed over its own text — a timbre whose fields the authority
+   * requires with the five predefined entities — would no longer verify. The signature element is
+   * therefore placed in the text it was computed for, as the last child of the root (where
+   * `computeSignature` appended it), and nothing else of the document changes. Its base64 values are
+   * written in lines of 76 (`base64Lines`), which changes neither what they say nor anything the
+   * signature covers.
    *
    * The result is verified before it is returned: a signature this process wrote and could not
    * verify itself is never handed on to be sent.
    */
-  signForSii(xml: string, certificate: LoadedCertificate, options: { appendTo: string; elementId: string }): string {
-    return this.siiSigned(xml, certificate, options.appendTo, {
+  signSha1ById(xml: string, certificate: LoadedCertificate, options: { appendTo: string; elementId: string }): string {
+    return this.sha1SignedInPlace(xml, certificate, options.appendTo, {
       xpath: `//*[@ID='${options.elementId}']`,
       transforms: [XmlSignatureService.C14N],
       digestAlgorithm: XmlSignatureService.SHA1,
@@ -145,15 +145,15 @@ export class XmlSignatureService {
   }
 
   /**
-   * The SII's signature of a seed, for `GetTokenFromSeed` (F-48): the same profile as `signForSii`
-   * — RSA-SHA1, SHA-1, the key and then the certificate in `KeyInfo` — over the whole `getToken`
-   * document, as the SII's *Autenticación automática* shows it: `Reference URI=""` and the
-   * enveloped-signature transform alone, the signature the last child of `getToken`.
+   * XMLDSig over the whole document, in the SHA-1 profile of `signSha1ById`, written in place:
+   * `Reference URI=""` and the enveloped-signature transform alone, the signature the last child of
+   * the root element `root` names. An authority's authentication service signs a seed this way
+   * (`regimes/cl/sii-auth.service.ts`).
    *
-   * Verified before it is returned, like every signature of the SII's profile.
+   * Verified before it is returned, like every signature of the profile.
    */
-  signSeedForSii(xml: string, certificate: LoadedCertificate): string {
-    return this.siiSigned(xml, certificate, 'getToken', {
+  signSha1Document(xml: string, certificate: LoadedCertificate, options: { root: string }): string {
+    return this.sha1SignedInPlace(xml, certificate, options.root, {
       xpath: '/*',
       transforms: [XmlSignatureService.ENVELOPED],
       digestAlgorithm: XmlSignatureService.SHA1,
@@ -162,7 +162,7 @@ export class XmlSignatureService {
     });
   }
 
-  private siiSigned(
+  private sha1SignedInPlace(
     xml: string,
     certificate: LoadedCertificate,
     root: string,

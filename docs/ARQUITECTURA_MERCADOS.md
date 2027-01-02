@@ -473,9 +473,12 @@ adaptadores de régimen.
 
 La puerta de neutralidad cuenta el vocabulario de una autoridad dondequiera que esté salvo en los
 tres sitios donde vive por diseño: `markets/<cc>/`, `einvoicing/regimes/<cc>/` y
-`localization/drivers/<cc>/`, más los cuatro archivos que **ensamblan** esos paquetes
-(`markets/catalogue.ts`, `einvoicing/einvoicing.module.ts`, `einvoicing/regimes/fiscal-regime.registry.ts`
-y `localization/localization-provisioning.module.ts`), que los nombran a todos por definición.
+`localization/drivers/<cc>/`, más los cinco archivos que **ensamblan** esos paquetes
+(`markets/catalogue.ts`, `einvoicing/einvoicing.module.ts`, `einvoicing/regimes/fiscal-regime.registry.ts`,
+`einvoicing/regimes/range-secret-checks.ts` y `localization/localization-provisioning.module.ts`),
+que los nombran a todos por definición. `range-secret-checks.ts` registra, por clase, la comprobación
+que cada driver hace de lo que su autoridad emite con un rango (el CAF del SII, la clave técnica de
+la DIAN): el servicio compartido de rangos la necesita sin los adaptadores, que dependen de él.
 Cerró la fase 9 en **1**: 639 → 176 → 78 → 1.
 
 Los adaptadores viven en `einvoicing/regimes/<cc>/` y no en `markets/<cc>/`: necesitan las entidades

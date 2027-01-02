@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import { DOMParser } from '@xmldom/xmldom';
 import { BadRequestError } from '../../../i18n/localized.exception';
 import { declaresDocumentType } from '../xml-scan';
+import type { RangeSecretCheck } from '../range-secret';
 import { siiRut } from './sii-rut';
 
 /**
@@ -161,6 +162,23 @@ export function assertAuthorises(
     });
   }
 }
+
+/**
+ * The SII's file as a range's secret (F-47): read whole and checked — well-formed, its key the one
+ * its CAF names, and the company's, for this type and exactly these folios. The file is kept as it
+ * was delivered: the timbre carries its CAF «tal como fue entregado».
+ */
+export const checkAuthorisedFolios: RangeSecretCheck = (secret, subject) => {
+  if (!subject.companyTaxId)
+    throw new BadRequestError('einvoicing.cl.organization_has_no_rut_sii_does');
+  assertAuthorises(readAuthorisedFolios(secret), {
+    issuerRut: subject.companyTaxId,
+    documentType: subject.documentType,
+    from: subject.from,
+    to: subject.to,
+  });
+  return secret;
+};
 
 /** The document, or a refusal: xmldom repairs what it cannot read, and a repaired CAF is not the SII's. */
 function strictDocument(xml: string): Document {

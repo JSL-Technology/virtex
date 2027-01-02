@@ -191,8 +191,8 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
 
     // By id, not the envelope: the SII recomputes the digest over `Documento` and a signature over
     // the whole DTE is a rejection naming a reference. In the SII's profile, which its schema fixes:
-    // SHA-1, one transform, the key and the certificate (`signForSii`).
-    const payload = this.signatures.signForSii(document.payload, certificate, { appendTo: 'DTE', elementId: documentId });
+    // SHA-1, one transform, the key and the certificate (`XmlSignatureService.signSha1ById`).
+    const payload = this.signatures.signSha1ById(document.payload, certificate, { appendTo: 'DTE', elementId: documentId });
     await this.schema.assertValid(payload, 'DTE_v10.xsd');
     return { ...document, payload };
   }
@@ -438,7 +438,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     } catch (error) {
       throw documentRefused('EnvioDTE_v10.xsd', error);
     }
-    const signed = this.signatures.signForSii(unsigned, certificate, { appendTo: 'EnvioDTE', elementId: SII_ENVELOPE_ID });
+    const signed = this.signatures.signSha1ById(unsigned, certificate, { appendTo: 'EnvioDTE', elementId: SII_ENVELOPE_ID });
     await this.schema.assertValid(signed, 'EnvioDTE_v10.xsd');
     return signed;
   }

@@ -92,7 +92,7 @@ describe('XML signature profiles', () => {
     const DTE = '<DTE version="1.0"><Documento ID="DTE-33-7"><Encabezado>PEÑALOLÉN</Encabezado></Documento></DTE>';
 
     it('signs the Documento by its ID in the one profile the SII’s schema admits', () => {
-      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+      const signed = service.signSha1ById(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
 
       expect(signed).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
       expect(signed).toContain('<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>');
@@ -105,7 +105,7 @@ describe('XML signature profiles', () => {
     });
 
     it('states the signer’s RSA key beside its certificate, as the SII’s KeyInfo requires', () => {
-      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+      const signed = service.signSha1ById(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
       const jwk = crypto.createPublicKey(certificate.certificatePem).export({ format: 'jwk' });
       const b64 = (value: string | undefined) => Buffer.from(value as string, 'base64url').toString('base64');
 
@@ -119,7 +119,7 @@ describe('XML signature profiles', () => {
       // The five entities the Instructivo asks for in the timbre's glosses (A.2.4), a raw `>` and a
       // line feed: the signer's own serialisation writes the first two back as bare quotes.
       const given = '<DTE version="1.0">\n<Documento ID="DTE-33-7">\n<RSR>SOCIEDAD &quot;EL ROBLE&quot; &amp; O&apos;HIGGINS &lt;&gt; ></RSR>\n</Documento>\n</DTE>';
-      const signed = service.signForSii(given, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+      const signed = service.signSha1ById(given, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
 
       const signature = /<Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#">[\s\S]*<\/Signature>/.exec(signed)?.[0] as string;
       expect(signed.replace(signature, '')).toBe(given);
@@ -139,7 +139,7 @@ describe('XML signature profiles', () => {
     });
 
     it('writes the signature’s value, the key’s modulus and the certificate in base64 lines of at most 76', () => {
-      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+      const signed = service.signSha1ById(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
 
       for (const element of ['SignatureValue', 'Modulus', 'X509Certificate']) {
         const value = new RegExp(`<${element}>([\\s\\S]*?)</${element}>`).exec(signed)?.[1] as string;
@@ -153,7 +153,7 @@ describe('XML signature profiles', () => {
     });
 
     it('refuses a document whose root is not the element the signature is appended to', () => {
-      expect(() => service.signForSii('<EnvioDTE><DTE><Documento ID="D"/></DTE></EnvioDTE>', certificate, { appendTo: 'DTE', elementId: 'D' })).toThrow(
+      expect(() => service.signSha1ById('<EnvioDTE><DTE><Documento ID="D"/></DTE></EnvioDTE>', certificate, { appendTo: 'DTE', elementId: 'D' })).toThrow(
         expect.objectContaining({ messageKey: 'einvoicing.electronic_document_could_not_signed_detail' }),
       );
     });

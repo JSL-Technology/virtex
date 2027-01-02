@@ -25,7 +25,7 @@ export interface SiiEnvelopeInput {
   resolution: SiiIssuerResolution;
   /** `TmstFirmaEnv`: when the envío is signed, on the company's clock, `YYYY-MM-DDTHH:MM:SS`. */
   signedAt: string;
-  /** Each DTE, signed, as its builder and `signForSii` wrote it. */
+  /** Each DTE, signed, as its builder and `XmlSignatureService.signSha1ById` wrote it. */
   documents: readonly { documentType: string; dte: string }[];
 }
 
@@ -37,7 +37,7 @@ const MAX_DOCUMENTS = 2000;
 
 /**
  * The `EnvioDTE` that carries DTE to the SII, unsigned (F-48): its signature covers `SetDTE` by its
- * `ID` and is added by `signForSii`, appended to the root.
+ * `ID` and is added by `XmlSignatureService.signSha1ById`, appended to the root.
  *
  * Its first two lines are the ones the SII checks before anything else (Instructivo, A.3.1): the
  * encoding, and the root with its `schemaLocation`. The rest is one tag per line, like the DTE.

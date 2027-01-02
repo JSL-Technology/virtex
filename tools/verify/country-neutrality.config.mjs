@@ -72,14 +72,18 @@ export const MARKET_PACKAGE = new RegExp(
  *
  * `markets/catalogue.ts` lists every market package; `einvoicing/einvoicing.module.ts` wires every
  * regime adapter into the application and `localization-provisioning.module.ts` every tax-id
- * registry driver, which is the same job for the other halves (§2.11). Every other file reaches a
- * market through the registry (`markets/index.ts`), a regime through `FiscalRegimeRegistry` and a
- * registry driver through `TaxIdRegistryRegistry`.
+ * registry driver, which is the same job for the other halves (§2.11).
+ * `einvoicing/regimes/range-secret-checks.ts` registers, by kind, each regime driver's check of the
+ * secret its authority issues with a range: the shared range service needs those checks without the
+ * adapters, which depend on it (F-52). Every other file reaches a market through the registry
+ * (`markets/index.ts`), a regime through `FiscalRegimeRegistry`, a range secret's check through
+ * `RANGE_SECRET_CHECKS` and a registry driver through `TaxIdRegistryRegistry`.
  */
 export const MARKET_ASSEMBLY = [
   '/markets/catalogue.ts',
   '/einvoicing/einvoicing.module.ts',
   '/einvoicing/regimes/fiscal-regime.registry.ts',
+  '/einvoicing/regimes/range-secret-checks.ts',
   '/localization/localization-provisioning.module.ts',
 ];
 

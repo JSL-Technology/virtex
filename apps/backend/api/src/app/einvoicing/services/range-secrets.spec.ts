@@ -1,7 +1,8 @@
 import * as crypto from 'node:crypto';
 import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
 import { authorisationFile } from '../regimes/cl/authorised-folios.testing';
-import { checkedRangeSecret, RangeSecretSubject } from './range-secrets';
+import type { RangeSecretSubject } from '../regimes/range-secret';
+import { checkedRangeSecret } from './range-secrets';
 
 /**
  * What an authority issues with a range is checked before the range is kept (F-47): a range whose

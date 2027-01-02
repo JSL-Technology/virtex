@@ -78,7 +78,7 @@ describe('SII client (seed, token, DTEUpload, QueryEstUp, QueryEstDte)', () => {
 
   /** A minimal envío signed as the SII's profile signs one: the DTE by its `Documento`, the set by `SetDoc`. */
   const envio = (folio: number, total = 1190) => {
-    const dte = signatures.signForSii(
+    const dte = signatures.signSha1ById(
       `<?xml version="1.0" encoding="ISO-8859-1"?>\n<DTE xmlns="http://www.sii.cl/SiiDte" version="1.0"><Documento ID="F${folio}T33">` +
         `<Encabezado><IdDoc><TipoDTE>33</TipoDTE><Folio>${folio}</Folio><FchEmis>2027-01-02</FchEmis></IdDoc>` +
         '<Emisor><RUTEmisor>76543210-3</RUTEmisor><RznSoc>COMERCIAL ÑUÑOA LTDA</RznSoc></Emisor><Receptor><RUTRecep>11111111-1</RUTRecep></Receptor>' +
@@ -90,7 +90,7 @@ describe('SII client (seed, token, DTEUpload, QueryEstUp, QueryEstDte)', () => {
       '<?xml version="1.0" encoding="ISO-8859-1"?>\n',
       '',
     );
-    const xml = signatures.signForSii(
+    const xml = signatures.signSha1ById(
       `<?xml version="1.0" encoding="ISO-8859-1"?>\n<EnvioDTE xmlns="http://www.sii.cl/SiiDte" version="1.0"><SetDTE ID="SetDoc">${body}</SetDTE></EnvioDTE>`,
       certificate,
       { appendTo: 'EnvioDTE', elementId: 'SetDoc' },
@@ -121,7 +121,7 @@ describe('SII client (seed, token, DTEUpload, QueryEstUp, QueryEstDte)', () => {
     const { auth, transport } = client();
     // The DTE's profile (a reference by id, the C14N transform) is not the one the SII verifies a seed with.
     const seed = await transport.seed('org-strict');
-    const wrongProfile = signatures.signForSii(
+    const wrongProfile = signatures.signSha1ById(
       `<?xml version="1.0"?>\n<getToken><item ID="S"><Semilla>${seed}</Semilla></item></getToken>`,
       certificate,
       { appendTo: 'getToken', elementId: 'S' },

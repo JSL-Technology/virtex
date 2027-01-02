@@ -138,7 +138,7 @@ describe('SII — Documento Tributario Electrónico', () => {
   );
 
   /** The document signed as the adapter signs it, which is the only form the schema accepts. */
-  const signed = (xml: string) => signatures.signForSii(xml, certificate, { appendTo: 'DTE', elementId: /<Documento ID="([^"]+)"/.exec(xml)?.[1] ?? '' });
+  const signed = (xml: string) => signatures.signSha1ById(xml, certificate, { appendTo: 'DTE', elementId: /<Documento ID="([^"]+)"/.exec(xml)?.[1] ?? '' });
 
   // ── The SII's own schema ───────────────────────────────────────────────────────────────────
 
@@ -230,7 +230,7 @@ describe('SII — Documento Tributario Electrónico', () => {
       { documentType: '33', dte: signed(build({ folio: 152 })) },
     ];
   };
-  const signedEnvelope = (xml: string) => signatures.signForSii(xml, certificate, { appendTo: 'EnvioDTE', elementId: SII_ENVELOPE_ID });
+  const signedEnvelope = (xml: string) => signatures.signSha1ById(xml, certificate, { appendTo: 'EnvioDTE', elementId: SII_ENVELOPE_ID });
 
   it('sends its DTE in an envío the SII’s own schema accepts, whose signature and each DTE’s verify', async () => {
     const documents = twoDocuments();

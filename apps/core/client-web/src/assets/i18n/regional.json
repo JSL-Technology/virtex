@@ -20,7 +20,15 @@
     "hcm.employees.form.proportional_bonus": "Aguinaldo proporcional",
     "hcm.employees.form.social_security_number": "RUT (previsión social)",
     "payroll.runs.type_label.christmas_bonus": "Aguinaldo",
-    "settings.sections_meta.einvoicing_regime.keywords": "facturación electrónica sii dte caf folios certificado"
+    "settings.sections_meta.einvoicing_regime.keywords": "facturación electrónica sii dte caf folios certificado",
+    "settings.pages.einvoicing.issuer_resolution_number": "Número de resolución del SII",
+    "settings.pages.einvoicing.issuer_resolution_date": "Fecha de resolución del SII",
+    "settings.pages.einvoicing.issuer_resolution_hint": "La resolución con la que el SII te autorizó a emitir DTE, tal como aparece entre los datos de tu empresa en el ambiente en que trabajas. Va en la carátula de cada envío.",
+    "settings.fiscal.authority_file_load": "O carga el archivo del SII",
+    "settings.fiscal.authority_file_hint": "El archivo .xml de autorización de folios tal como lo descargaste del SII. Se lee en su propia codificación, sin perder acentos ni eñes.",
+    "settings.fiscal.authority_file_unreadable": "El archivo no se puede leer como {{encoding}}, la codificación que declara. Descárgalo de nuevo del SII.",
+    "einvoicing.issuer_resolution_incomplete": "Indica el número y la fecha de la resolución del SII, o ninguno de los dos.",
+    "einvoicing.issuer_resolution_in_future": "La resolución del SII no puede tener una fecha posterior a hoy ({{today}}); indicaste {{date}}."
   },
   "es-CO": {
     "hcm.employees.form.proportional_bonus": "Prima proporcional",

@@ -15,7 +15,7 @@ import { SiiTransportService } from './sii-transport.service';
  *
  *   1. `CrSeed.getSeed` gives a seed, valid for two minutes;
  *   2. the seed is signed with the certificate — `<getToken><item><Semilla>…</Semilla></item>`, an
- *      enveloped signature over the whole document (`XmlSignatureService.signSeedForSii`);
+ *      enveloped signature over the whole document (`XmlSignatureService.signSha1Document`);
  *   3. `GetTokenFromSeed.getToken` exchanges it for a token, the cookie every upload and the
  *      parameter every query presents.
  *
@@ -95,9 +95,12 @@ export class SiiAuthService {
     certificate: LoadedCertificate,
   ): Promise<IssuedToken> {
     const seed = await this.transport.seed(organizationId);
-    const signed = this.signatures.signSeedForSii(
+    // The SII's profile of the seed (*Autenticación automática*): the certificate's RSA-SHA1 over
+    // the whole `getToken` document, as its schema fixes SHA-1 for every signature it receives.
+    const signed = this.signatures.signSha1Document(
       seedDocument(seed),
       certificate,
+      { root: 'getToken' },
     );
     return this.transport.token(organizationId, signed);
   }

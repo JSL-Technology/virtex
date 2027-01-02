@@ -3491,19 +3491,19 @@
     "pt": "Cidade de origem"
   },
   "settings.pages.einvoicing.issuer_resolution_number": {
-    "es": "Número de resolución del SII",
-    "en": "SII resolution number",
-    "pt": "Número da resolução do SII"
+    "es": "Número de la resolución del emisor",
+    "en": "Issuer resolution number",
+    "pt": "Número da resolução do emissor"
   },
   "settings.pages.einvoicing.issuer_resolution_date": {
-    "es": "Fecha de resolución del SII",
-    "en": "SII resolution date",
-    "pt": "Data da resolução do SII"
+    "es": "Fecha de la resolución del emisor",
+    "en": "Issuer resolution date",
+    "pt": "Data da resolução do emissor"
   },
   "settings.pages.einvoicing.issuer_resolution_hint": {
-    "es": "La resolución con la que el SII te autorizó a emitir DTE, tal como aparece entre los datos de tu empresa en el ambiente en que trabajas. Va en la carátula de cada envío.",
-    "en": "The resolution by which the SII authorized you to issue DTE, as it appears among your company's data in the environment you work in. It goes on the cover of every submission.",
-    "pt": "A resolução com que o SII autorizou você a emitir DTE, como aparece entre os dados da sua empresa no ambiente em que você trabalha. Vai na capa de cada envio."
+    "es": "La resolución con la que la autoridad tributaria te autorizó a emitir documentos electrónicos, tal como aparece entre los datos de tu empresa en el ambiente en que trabajas. Va en cada envío.",
+    "en": "The resolution by which the tax authority authorized you to issue electronic documents, as it appears among your company's data in the environment you work in. It goes on every submission.",
+    "pt": "A resolução com que a autoridade tributária autorizou você a emitir documentos eletrônicos, como aparece entre os dados da sua empresa no ambiente em que você trabalha. Vai em cada envio."
   },
   "settings.pages.einvoicing.range": {
     "es": "Rango",
@@ -7919,18 +7919,18 @@
     "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
   },
   "settings.fiscal.authority_file_load": {
-    "es": "O carga el archivo del SII",
-    "en": "Or load the SII's file",
-    "pt": "Ou carregue o arquivo do SII"
+    "es": "O carga el archivo de la autoridad",
+    "en": "Or load the authority's file",
+    "pt": "Ou carregue o arquivo da autoridade"
   },
   "settings.fiscal.authority_file_hint": {
-    "es": "El archivo .xml de autorización de folios tal como lo descargaste del SII. Se lee en su propia codificación, sin perder acentos ni eñes.",
-    "en": "The folio authorization .xml file as you downloaded it from the SII. It is read in its own encoding, keeping every accent and ñ.",
-    "pt": "O arquivo .xml de autorização de folios como você o baixou do SII. É lido em sua própria codificação, sem perder acentos nem eñes."
+    "es": "El archivo .xml de autorización de la numeración tal como lo descargaste de la autoridad tributaria. Se lee en su propia codificación, sin perder acentos ni eñes.",
+    "en": "The numbering authorization .xml file as you downloaded it from the tax authority. It is read in its own encoding, keeping every accent and ñ.",
+    "pt": "O arquivo .xml de autorização da numeração como você o baixou da autoridade tributária. É lido em sua própria codificação, sem perder acentos nem eñes."
   },
   "settings.fiscal.authority_file_unreadable": {
-    "es": "El archivo no se puede leer como {{encoding}}, la codificación que declara. Descárgalo de nuevo del SII.",
-    "en": "The file cannot be read as {{encoding}}, the encoding it declares. Download it again from the SII.",
-    "pt": "O arquivo não pode ser lido como {{encoding}}, a codificação que declara. Baixe-o novamente do SII."
+    "es": "El archivo no se puede leer como {{encoding}}, la codificación que declara. Descárgalo de nuevo de la autoridad tributaria.",
+    "en": "The file cannot be read as {{encoding}}, the encoding it declares. Download it again from the tax authority.",
+    "pt": "O arquivo não pode ser lido como {{encoding}}, a codificação que declara. Baixe-o novamente da autoridade tributária."
   }
 }
