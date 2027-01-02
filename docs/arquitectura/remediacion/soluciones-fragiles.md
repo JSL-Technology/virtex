@@ -3907,3 +3907,109 @@ texto continuo», A.3.1) y base64 en líneas de como máximo 76 caracteres (A.2.
   - se rechaza una raíz que no es la indicada.
 - Las 67 suites de `einvoicing` e `invoices/adapters` (973 pruebas) pasan. Entre ellas, el DTE
   completo contra PostgreSQL real de `regime-adapters.spec.ts`.
+
+### F-48b · El producto no sabía escribir el sobre que el SII recibe, y el esquema solo se comprobaba en las pruebas
+
+**Evidencia.** En `7464dd53` (F-48a), el adaptador del SII enviaba el DTE firmado, solo, como cuerpo
+de un POST (`cl/sii.adapter.ts:223-233`: `this.transport.send('CL', document.payload, …)`). El SII
+no recibe un DTE suelto. Recibe un `EnvioDTE` (`EnvioDTE_v10.xsd`):
+
+- una carátula con `RutEmisor`, `RutEnvia` (la persona cuyo certificado firma el envío),
+  `RutReceptor` (el SII, `60803000-K`), `FchResol` y `NroResol` (la resolución con la que el SII
+  autorizó a la empresa), `TmstFirmaEnv` y un `SubTotDTE` por tipo de documento;
+- de 1 a 2000 DTE;
+- la firma del envío sobre `SetDTE`, por su `ID`.
+
+Nada en el producto escribía ese sobre. La resolución del emisor no existía en ninguna tabla: la
+carátula no se podía llenar con datos de la empresa.
+
+Además, la validación contra el esquema oficial existía solo para las pruebas. En `7464dd53`,
+`cl/sii-schema.testing.ts` lanzaba un proceso aparte (`execFileSync(process.execPath,
+[CHECK, SCHEMA])`) que ejecutaba `cl/sii-schema-check.testing.mjs`. Ningún código de producción lo
+llamaba: `SiiRegimeAdapter.seal` (`cl/sii.adapter.ts:164`) firmaba y devolvía sin validar. Un DTE
+que el esquema rechaza se habría descubierto cuando el SII lo devolviera con un folio ya gastado. El
+DGII, en cambio, valida en producción con su propio motor (`do/dgii-schema-engine.ts`, un worker
+con libxml2-wasm), que solo sabía leer un esquema de un único archivo en texto.
+`EnvioDTE_v10.xsd` incluye `DTE_v10.xsd`, que incluye `SiiTypes_v10.xsd` e importa
+`xmldsignature_v10.xsd`, cada uno por su nombre de archivo.
+
+**Corrección.**
+
+- **Un motor de esquemas compartido.** `regimes/xsd-engine.ts` (antes `do/dgii-schema-engine.ts`)
+  es genérico en el nombre del esquema. Recibe el esquema como texto (DGII) o como ruta (SII). Con
+  una ruta, el worker (`regimes/xsd-engine.worker.mjs`) registra los proveedores de archivos de
+  libxml2 y compila el esquema con su URL, así que los `include` e `import` se resuelven junto a
+  él. La red queda prohibida (`XML_PARSE_NONET`). El documento se entrega como bytes cuando el
+  régimen lo exige: el DTE va en ISO-8859-1 (`latin1Bytes`, que rechaza un carácter que ese
+  juego no tiene y es ahora también el codificador de `sealSha1Latin1`). `DgiiSchemaEngine` queda
+  como una subclase de tres líneas; sus pruebas no cambian.
+- **La puerta del esquema en producción.** `SiiSchemaValidatorService` (registrado en
+  `EinvoicingModule`) valida contra los archivos oficiales, que webpack copia a `sii-xsd` junto al
+  bundle. `SiiRegimeAdapter.seal` firma y luego valida el DTE contra `DTE_v10.xsd`. El esquema
+  exige la firma, así que no puede juzgar el documento antes. Un DTE que no cumple es
+  `FiscalDocumentRefusedError`, con cada violación como `einvoicing.cl.document_fails_sii_schema`:
+  una falla del dato que ningún reintento envía, y se detecta antes de guardarlo o enviarlo.
+  Se borraron `sii-schema.testing.ts` y `sii-schema-check.testing.mjs`: las pruebas usan el
+  validador de producción.
+- **El sobre.** `cl/sii-envelope.ts` escribe el `EnvioDTE` sin firmar:
+  - las dos primeras líneas exactas del Instructivo (A.3.1) y una etiqueta por línea;
+  - la carátula con los `SubTotDTE` contados a partir de los documentos, en el orden en que
+    aparecen;
+  - cada DTE tal como se firmó, sin su declaración XML, carácter a carácter, porque su firma y su
+    timbre cubren esos caracteres.
+
+  Rechaza lo que el SII no puede recibir: un RUT que no lo es, un DTE de otra empresa o de otro
+  tipo que el declarado, algo que no es un DTE como lo escribe el constructor, un sobre dentro de
+  otro, una resolución de más de seis dígitos, un instante con zona horaria, 0 o más de 2000 DTE, o
+  más de 20 tipos. La firma se añade con `signForSii(…, { appendTo: 'EnvioDTE', elementId:
+  'SetDoc' })`, el mismo perfil del SII que el DTE.
+- **La resolución del emisor es un dato de la empresa.**
+  - Migración `1790204100000-SiiIssuerResolution` con `fiscal_regime_settings.issuer_resolution_number`
+    (`integer`) e `issuer_resolution_date` (`date`).
+  - `CHK_fiscal_regime_settings_issuer_resolution`: los dos o ninguno, el número entre 0 y 999999
+    (`NroResolType`), y solo en la configuración de Chile.
+  - La entidad declara el mismo `@Check` (sin deriva), y el DTO valida entero, rango y fecha
+    estricta `YYYY-MM-DD`.
+  - `FiscalRegimeSettingsService.upsert` rechaza por nombre, antes que la base, media resolución
+    (`einvoicing.cl.issuer_resolution_incomplete`), una resolución fuera de Chile
+    (`einvoicing.issuer_resolution_not_in_market`) y una fechada después de hoy en el calendario de
+    la empresa (`einvoicing.cl.issuer_resolution_in_future`).
+  - El mercado de Chile declara los dos campos (`markets/cl/einvoicing.ts`), y la página de
+    configuración los pide con su explicación. Envía el número como número: el 0 se envía, no se
+    descarta como vacío.
+
+**Despliegue y recuperación.** La migración es de un paso y no escribe filas: ninguna configuración
+existente tiene resolución, así que la restricción se cumple. `down` elimina la restricción y las dos
+columnas. Los valores son los que el SII publica y se vuelven a ingresar desde su sitio.
+
+**Pruebas.**
+
+- `cl/sii.spec.ts`:
+  - un `EnvioDTE` con una factura, una exenta y otra factura, firmado, no tiene violaciones de
+    `EnvioDTE_v10.xsd`, y las cuatro firmas verifican (las tres de los DTE y la del envío);
+  - cada DTE aparece en el sobre carácter a carácter;
+  - las dos primeras líneas son las del Instructivo, y la carátula es exacta, con `SubTotDTE` 33×2
+    y 34×1;
+  - el esquema rechaza un sobre sin DTE, y el constructor se niega a escribirlo;
+  - se rechazan los siete casos de sobre que el SII no puede recibir;
+  - las pruebas del DTE dentro de su sobre (F-48a) usan ahora el sobre real.
+- `regime-adapters.spec.ts`: el DTE sellado por el adaptador cumple `DTE_v10.xsd`, y un DTE con un
+  `Folio` que no es número se rechaza en `seal` como `FiscalDocumentRefusedError`, con el campo
+  `Folio` y la clave `einvoicing.cl.document_fails_sii_schema`.
+- `sii-issuer-resolution.migration.spec.ts` (PostgreSQL, base propia): sube sin tocar las filas;
+  acepta 0, 80 y 999999 con fecha, y la ausencia de ambos; rechaza medio dato, 1000000, −1 y una
+  resolución en Perú; baja eliminando las columnas y vuelve a subir.
+- `fiscal-regime-settings.integration.spec.ts` (PostgreSQL, rol de la aplicación, empresa en
+  `Pacific/Kiritimati`):
+  - guarda y devuelve la resolución, el 0 incluido, con la fecha como día;
+  - otro campo no la toca, y los dos `null` la borran;
+  - rechaza por nombre la mitad del dato, una fecha de mañana en el calendario de la empresa (y
+    acepta la de hoy) y una resolución en otro mercado;
+  - lo rechazado no queda guardado.
+- `einvoicing-regime.page.spec.ts`: la página envía `{ issuerResolutionNumber: 0,
+  issuerResolutionDate: '2026-01-15' }`, muestra lo guardado, y no llama al servidor con un número
+  de siete dígitos.
+
+**Pendiente (F-48c).** El envío en sí: semilla y token, `DTEUpload` multipart con los bytes
+ISO-8859-1 del sobre, `QueryEstUp` y la conciliación antes de reenviar. El `RutEnvia` saldrá del
+titular del certificado guardado (`signing_certificates.holder_tax_id`).

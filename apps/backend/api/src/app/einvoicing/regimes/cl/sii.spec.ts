@@ -8,7 +8,8 @@ import { TaxTreatment } from '../../../contracts/tax-calculation/tax-calculation
 import type { DocumentBuyer } from '../document-buyer';
 import { readAuthorisedFolios } from './authorised-folios';
 import { authorisationFile } from './authorised-folios.testing';
-import { siiSchemaViolations } from './sii-schema.testing';
+import { SiiSchemaValidatorService } from './sii-schema-validator.service';
+import { SII_ENVELOPE_ID, SII_RUT, siiEnvelope } from './sii-envelope';
 import { XmlSignatureService } from '../xml-signature.service';
 import { testSigningCertificate } from '../signing-certificate.testing';
 import { base64Lines } from '../base64-lines';
@@ -24,6 +25,9 @@ import { base64Lines } from '../base64-lines';
 describe('SII — Documento Tributario Electrónico', () => {
   const builder = new SiiBuilder();
   const signatures = new XmlSignatureService();
+  // The validator the adapter sends through: the SII's own schemas, in the product's engine.
+  const schema = new SiiSchemaValidatorService();
+  afterAll(() => schema.onModuleDestroy());
   const authorisation = authorisationFile({ rut: '76123456-7', documentType: '33', from: 100, to: 200, name: 'COMERCIAL SANTIAGO SPA' });
   const { privateKeyPem, ...folios } = readAuthorisedFolios(authorisation.xml);
   const certificate = testSigningCertificate();
@@ -138,7 +142,7 @@ describe('SII — Documento Tributario Electrónico', () => {
 
   // ── The SII's own schema ───────────────────────────────────────────────────────────────────
 
-  it('builds a factura, an exenta and a note the SII’s own schema accepts, signed in the SII’s profile', () => {
+  it('builds a factura, an exenta and a note the SII’s own schema accepts, signed in the SII’s profile', async () => {
     const note = { ...invoice, type: InvoiceType.CREDIT_NOTE, fiscalDocumentType: '61' } as Invoice;
 
     for (const [value, key] of [
@@ -148,25 +152,29 @@ describe('SII — Documento Tributario Electrónico', () => {
     ] as const) {
       const dd = builder.timbreData(value);
       const xml = builder.build(value, { dd, frmt: signatures.sealSha1Latin1(dd, key) });
-      expect(siiSchemaViolations(signed(xml))).toEqual([]);
+      expect(await schema.violations(signed(xml), 'DTE_v10.xsd')).toEqual([]);
     }
   });
 
   // ── In the envío that carries it (F-48) ───────────────────────────────────────────────────
 
-  /** The DTE inside an envío whose first two lines are the ones the SII requires (Instructivo, A.3.1). */
-  const inEnvio = (dte: string) =>
-    '<?xml version="1.0" encoding="ISO-8859-1"?>\n' +
-    '<EnvioDTE xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioDTE_v10.xsd" version="1.0">\n' +
-    `<SetDTE ID="SetDoc">\n${dte.replace('<?xml version="1.0" encoding="ISO-8859-1"?>\n', '')}\n</SetDTE>\n</EnvioDTE>`;
+  /** The company's resolution, as its settings hold it; the certificate's holder sends. */
+  const RESOLUTION = { number: 80, date: '2014-08-22' };
+  const SENDER = '11111111-1';
 
-  /** Whether the DTE's own signature verifies over `xml` as written. */
-  const dteSignatureVerifies = (xml: string): boolean => {
-    const signature = new DOMParser().parseFromString(xml, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[0];
+  /** The envío the adapter sends the DTE in, unsigned: its carátula, then each DTE as it was signed. */
+  const envelopeOf = (...documents: { documentType: string; dte: string }[]) =>
+    siiEnvelope({ issuerRut: '761234567', senderRut: SENDER, resolution: RESOLUTION, signedAt: '2026-06-10T21:48:00', documents });
+  const inEnvio = (dte: string) => envelopeOf({ documentType: '33', dte });
+
+  /** Whether the `index`-th signature in `xml`, in document order, verifies over `xml` as written. */
+  const signatureVerifies = (xml: string, index = 0): boolean => {
+    const signature = new DOMParser().parseFromString(xml, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[index];
     const verifier = new SignedXml({ publicCert: certificate.certificatePem });
     verifier.loadSignature(signature);
     return verifier.checkSignature(xml);
   };
+  const dteSignatureVerifies = (xml: string) => signatureVerifies(xml, 0);
 
   it('is signed so that its signature still verifies inside the envío that carries it to the SII', () => {
     const dte = signed(build());
@@ -182,7 +190,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     expect(dteSignatureVerifies(inEnvio(dte))).toBe(false);
   });
 
-  it('carries the timbre as it was sealed once signed, so its seal verifies over the document the buyer holds', () => {
+  it('carries the timbre as it was sealed once signed, so its seal verifies over the document the buyer holds', async () => {
     // The entities the Instructivo requires in the glosses (A.2.4): a signer that re-serialised the
     // document wrote `&quot;` back as a bare quote, and the SII computes the digest over the string.
     const value = input({
@@ -196,7 +204,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     expect(written).toBe(dd);
     expect(written).toContain('<RSR>SOCIEDAD &quot;EL ROBLE&quot; O&apos;HIGGINS LTDA</RSR>');
     expect(crypto.createVerify('RSA-SHA1').update(Buffer.from(written, 'latin1')).verify(authorisation.publicKey, frmt, 'base64')).toBe(true);
-    expect(siiSchemaViolations(dte)).toEqual([]);
+    expect(await schema.violations(dte, 'DTE_v10.xsd')).toEqual([]);
   });
 
   it('writes a line per tag and its base64 in lines of at most 76, before it is signed', () => {
@@ -210,11 +218,78 @@ describe('SII — Documento Tributario Electrónico', () => {
     }
   });
 
-  it('is refused by the SII’s schema when signed in the profile of the other regimes, which is why it is not', () => {
+  // ── The envío: EnvioDTE (F-48b) ───────────────────────────────────────────────────────────
+
+  /** A factura and an exenta, each sealed with its own range's key and signed as the adapter signs it. */
+  const twoDocuments = () => {
+    const exempt = input({ invoice: exemptInvoice, authorisation: exemptFolios, folio: 151 });
+    const dd = builder.timbreData(exempt);
+    return [
+      { documentType: '33', dte: signed(build()) },
+      { documentType: '34', dte: signed(builder.build(exempt, { dd, frmt: signatures.sealSha1Latin1(dd, exemptKey) })) },
+      { documentType: '33', dte: signed(build({ folio: 152 })) },
+    ];
+  };
+  const signedEnvelope = (xml: string) => signatures.signForSii(xml, certificate, { appendTo: 'EnvioDTE', elementId: SII_ENVELOPE_ID });
+
+  it('sends its DTE in an envío the SII’s own schema accepts, whose signature and each DTE’s verify', async () => {
+    const documents = twoDocuments();
+    const envio = signedEnvelope(envelopeOf(...documents));
+
+    expect(await schema.violations(envio, 'EnvioDTE_v10.xsd')).toEqual([]);
+    // Each DTE's signature, then the envío's, appended last to its root.
+    expect([0, 1, 2, 3].map((index) => signatureVerifies(envio, index))).toEqual([true, true, true, true]);
+    // The documents are carried character for character: the signature and the timbre cover them.
+    for (const { dte } of documents) expect(envio).toContain(dte.replace('<?xml version="1.0" encoding="ISO-8859-1"?>\n', ''));
+  });
+
+  it('writes the two first lines the SII checks, and a carátula counted from the documents it carries', () => {
+    const lines = envelopeOf(...twoDocuments()).split('\n');
+    expect(lines.slice(0, 2)).toEqual([
+      '<?xml version="1.0" encoding="ISO-8859-1"?>',
+      '<EnvioDTE xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioDTE_v10.xsd" version="1.0">',
+    ]);
+    const caratula = lines.slice(lines.indexOf('<Caratula version="1.0">'), lines.indexOf('</Caratula>') + 1).join('\n');
+    expect(caratula).toBe(
+      [
+        '<Caratula version="1.0">',
+        '<RutEmisor>76123456-7</RutEmisor>',
+        `<RutEnvia>${SENDER}</RutEnvia>`,
+        `<RutReceptor>${SII_RUT}</RutReceptor>`,
+        '<FchResol>2014-08-22</FchResol>',
+        '<NroResol>80</NroResol>',
+        '<TmstFirmaEnv>2026-06-10T21:48:00</TmstFirmaEnv>',
+        '<SubTotDTE>\n<TpoDTE>33</TpoDTE>\n<NroDTE>2</NroDTE>\n</SubTotDTE>',
+        '<SubTotDTE>\n<TpoDTE>34</TpoDTE>\n<NroDTE>1</NroDTE>\n</SubTotDTE>',
+        '</Caratula>',
+      ].join('\n'),
+    );
+  });
+
+  it('is refused by the schema without a DTE in it, which is why no envío is written empty', async () => {
+    const [{ dte }] = twoDocuments();
+    const empty = envelopeOf({ documentType: '33', dte }).replace(/\n<DTE [\s\S]*<\/DTE>/, '');
+    expect(await schema.violations(empty, 'EnvioDTE_v10.xsd')).not.toEqual([]);
+    expect(() => envelopeOf()).toThrow(/from 1 to 2000 DTE/);
+  });
+
+  it.each<[string, () => string]>([
+    ['a DTE of another company', () => siiEnvelope({ issuerRut: '77777777-7', senderRut: SENDER, resolution: RESOLUTION, signedAt: '2026-06-10T21:48:00', documents: [{ documentType: '33', dte: signed(build()) }] })],
+    ['a DTE counted as another type', () => envelopeOf({ documentType: '34', dte: signed(build()) })],
+    ['a document that is not a DTE as the builder writes one', () => envelopeOf({ documentType: '33', dte: signed(build()).replace('<?xml version="1.0" encoding="ISO-8859-1"?>\n', '') })],
+    ['an envío inside an envío', () => envelopeOf({ documentType: '33', dte: `${signed(build())}\n<?xml version="1.0"?>` })],
+    ['a resolution number of seven digits', () => siiEnvelope({ issuerRut: '761234567', senderRut: SENDER, resolution: { number: 1_000_000, date: '2014-08-22' }, signedAt: '2026-06-10T21:48:00', documents: [{ documentType: '33', dte: signed(build()) }] })],
+    ['a sender with no RUT', () => siiEnvelope({ issuerRut: '761234567', senderRut: '', resolution: RESOLUTION, signedAt: '2026-06-10T21:48:00', documents: [{ documentType: '33', dte: signed(build()) }] })],
+    ['a signing moment with a zone', () => siiEnvelope({ issuerRut: '761234567', senderRut: SENDER, resolution: RESOLUTION, signedAt: '2026-06-10T21:48:00Z', documents: [{ documentType: '33', dte: signed(build()) }] })],
+  ])('refuses %s rather than send an envío the SII cannot receive', (_case, write) => {
+    expect(write).toThrow();
+  });
+
+  it('is refused by the SII’s schema when signed in the profile of the other regimes, which is why it is not', async () => {
     // RSA-SHA256, a SHA-256 digest and two transforms: what the DTE was signed with (F-47).
     const xml = build();
     const other = signatures.sign(xml, certificate, { appendTo: 'DTE', referenceUri: `#${siiDocumentId('33-150')}` });
-    expect(siiSchemaViolations(other).join('\n')).toMatch(/SignatureMethod|DigestMethod|Transform|KeyInfo/);
+    expect((await schema.violations(other, 'DTE_v10.xsd')).join('\n')).toMatch(/SignatureMethod|DigestMethod|Transform|KeyInfo/);
   });
 
   // ── The timbre ─────────────────────────────────────────────────────────────────────────────

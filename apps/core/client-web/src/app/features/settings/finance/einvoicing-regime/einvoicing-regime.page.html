@@ -76,6 +76,28 @@
               <input formControlName="originCity" maxlength="20" />
             </label>
           }
+          @if (needs('issuerResolutionNumber')) {
+            <label class="form-field">
+              <span>{{ 'settings.pages.einvoicing.issuer_resolution_number' | translate }}</span>
+              <input
+                formControlName="issuerResolutionNumber"
+                maxlength="6"
+                inputmode="numeric"
+                aria-describedby="issuer-resolution-hint"
+              />
+            </label>
+          }
+          @if (needs('issuerResolutionDate')) {
+            <label class="form-field">
+              <span>{{ 'settings.pages.einvoicing.issuer_resolution_date' | translate }}</span>
+              <input formControlName="issuerResolutionDate" type="date" aria-describedby="issuer-resolution-hint" />
+            </label>
+          }
+          @if (needs('issuerResolutionNumber')) {
+            <small id="issuer-resolution-hint" class="field-hint">
+              {{ 'settings.pages.einvoicing.issuer_resolution_hint' | translate }}
+            </small>
+          }
         </div>
 
         <button class="primary-button" type="submit" [disabled]="savingSettings()">

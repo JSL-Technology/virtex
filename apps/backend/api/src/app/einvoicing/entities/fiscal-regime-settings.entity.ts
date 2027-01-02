@@ -68,6 +68,12 @@ export const FISCAL_ENVIRONMENTS: readonly FiscalEnvironment[] = [
 // The transmission credential, sealed by `CryptoUtil`: the column admits nothing else.
 @Check('CHK_fiscal_regime_settings_credential_ciphertext_sealed', sealedValueCheck('credential_ciphertext'))
 @Check('CHK_fiscal_regime_settings_status_endpoint_https', `"status_endpoint" IS NULL OR "status_endpoint" LIKE 'https://%'`)
+// Chile's issuer resolution is one fact, of up to six digits, and only the Chilean regime's (F-48).
+@Check(
+  'CHK_fiscal_regime_settings_issuer_resolution',
+  `("issuer_resolution_number" IS NULL) = ("issuer_resolution_date" IS NULL) AND ` +
+    `("issuer_resolution_number" IS NULL OR ("country_code" = 'CL' AND "issuer_resolution_number" BETWEEN 0 AND 999999))`,
+)
 @Index('UQ_fiscal_regime_settings_org_country', ['organizationId', 'countryCode'], { unique: true })
 export class FiscalRegimeSettings {
   @PrimaryGeneratedColumn('uuid')
@@ -136,6 +142,17 @@ export class FiscalRegimeSettings {
    */
   @Column({ name: 'origin_city', type: 'varchar', length: 20, nullable: true })
   originCity?: string | null;
+
+  /**
+   * Chile: the resolution by which the SII authorised the company to issue DTE — `NroResol` and
+   * `FchResol` of every envío's carátula (F-48). The SII publishes them among the company's data in
+   * the environment it works in; the certification environment has its own. Both or neither.
+   */
+  @Column({ name: 'issuer_resolution_number', type: 'integer', nullable: true })
+  issuerResolutionNumber?: number | null;
+
+  @Column({ name: 'issuer_resolution_date', type: 'date', nullable: true })
+  issuerResolutionDate?: string | null;
 
   // ── Transmission (FAC-EINV-04) ─────────────────────────────────────────────────────────────
   //

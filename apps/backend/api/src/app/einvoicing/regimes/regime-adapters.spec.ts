@@ -19,7 +19,7 @@ import { SriRegimeAdapter } from './ec/sri.adapter';
 import { SiiRegimeAdapter } from './cl/sii.adapter';
 import { NfeRegimeAdapter } from './br/nfe.adapter';
 import { AfipRegimeAdapter } from './ar/afip.adapter';
-import { FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
+import { FiscalDocumentRefusedError, FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
 import {
   AppRoleHarness,
   createTestOrganization,
@@ -32,7 +32,7 @@ import { selfSignedCertificate } from './signing-certificate.testing';
 import { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
 import { authorisationFile } from './cl/authorised-folios.testing';
 import { siiRut } from './cl/sii-rut';
-import { siiSchemaViolations } from './cl/sii-schema.testing';
+import { SiiSchemaValidatorService } from './cl/sii-schema-validator.service';
 import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 
 /**
@@ -54,6 +54,9 @@ import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
  */
 describeWithDb('the six regime adapters', () => {
   jest.setTimeout(120_000);
+  // The SII's own schemas, in the engine the adapter validates with.
+  const siiSchema = new SiiSchemaValidatorService();
+  afterAll(() => siiSchema.onModuleDestroy());
 
   let db: AppRoleHarness;
   let vault: CertificateVaultService;
@@ -411,7 +414,7 @@ describeWithDb('the six regime adapters', () => {
   });
 
   describe('Chile — SII', () => {
-    const adapter = () => new SiiRegimeAdapter(vault, signatures, transport, ranges);
+    const adapter = () => new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema);
 
     /** The SII's authorisation of folios 1–100 of facturas afectas, to the issuer with that RUT. */
     const caf = (rut = uniqueTestTaxId('CL')) => authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 100 });
@@ -454,7 +457,7 @@ describeWithDb('the six regime adapters', () => {
         await chileanBuyer();
 
         const built = await adapter().build(chileanFactura());
-        const sealed = adapter().seal(built, certificate);
+        const sealed = await adapter().seal(built, certificate);
 
         // The emisor and the receptor as each declared itself, read from where each is stored once.
         expect(sealed.payload).toContain('<GiroEmis>Servicios de software</GiroEmis>');
@@ -466,7 +469,7 @@ describeWithDb('the six regime adapters', () => {
         expect(sealed.payload).toContain('<CmnaRecep>Valparaíso</CmnaRecep>');
 
         // The SII's own schema accepts it, signature and all.
-        expect(siiSchemaViolations(sealed.payload)).toEqual([]);
+        expect(await siiSchema.violations(sealed.payload, 'DTE_v10.xsd')).toEqual([]);
 
         // The document's signature: the taxpayer's certificate, over `Documento` by id.
         expect(verifies(sealed.payload)).toBe(true);
@@ -487,13 +490,29 @@ describeWithDb('the six regime adapters', () => {
         expect(crypto.createVerify('RSA-SHA1').update(Buffer.from(dd, 'latin1')).verify(authorisation.publicKey, frmt, 'base64')).toBe(true);
       }));
 
+    it('refuses, as a fault of its data, a signed DTE the SII’s schema refuses — before it is stored or sent', () =>
+      db.asTenant(organizationId, async () => {
+        const rut = await issuerIs('CL', CHILEAN_ISSUER);
+        await chileanRange(rut);
+        await chileanBuyer();
+        const built = await adapter().build(chileanFactura());
+        // A folio that is not a number: nothing the builder writes, and exactly what the schema names.
+        const defective = { ...built, payload: built.payload.replace(/<Folio>\d+<\/Folio>/, '<Folio>siete</Folio>') };
+
+        const refusal = await adapter().seal(defective, certificate).catch((error: unknown) => error);
+        expect(refusal).toBeInstanceOf(FiscalDocumentRefusedError);
+        expect((refusal as FiscalDocumentRefusedError).issues).toEqual([
+          expect.objectContaining({ field: 'Folio', messageKey: 'einvoicing.cl.document_fails_sii_schema', params: expect.objectContaining({ schema: 'DTE_v10.xsd' }) }),
+        ]);
+      }));
+
     it('sends again the DTE sealed on the first attempt, rather than sealing a second one for the same folio', () =>
       db.asTenant(organizationId, async () => {
         const rut = await issuerIs('CL', CHILEAN_ISSUER);
         await chileanRange(rut);
         await chileanBuyer();
 
-        const sealed = adapter().seal(await adapter().build(chileanFactura()), certificate);
+        const sealed = await adapter().seal(await adapter().build(chileanFactura()), certificate);
         const restored = adapter().restoreSealed({ payload: sealed.payload, documentKey: sealed.documentKey, verificationUrl: null, signedAt: sealed.signedAt ?? null });
 
         expect(restored).toEqual({ payload: sealed.payload, contentType: 'application/xml', documentKey: '33-7', signedAt: sealed.signedAt });
@@ -685,7 +704,7 @@ describeWithDb('the six regime adapters', () => {
           new DianRegimeAdapter(vault, signatures, transport, ranges),
           new SunatRegimeAdapter(vault, signatures, transport, ranges),
           new SriRegimeAdapter(vault, signatures, transport),
-          new SiiRegimeAdapter(vault, signatures, transport, ranges),
+          new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema),
           new NfeRegimeAdapter(vault, signatures, transport, ranges),
         ];
 
@@ -700,7 +719,7 @@ describeWithDb('the six regime adapters', () => {
 
     it('refuses to sign without a certificate, and calls it a settings problem', () =>
       db.asTenant(organizationId, async () => {
-        const adapter = new SiiRegimeAdapter(vault, signatures, transport, ranges);
+        const adapter = new SiiRegimeAdapter(vault, signatures, transport, ranges, siiSchema);
         await expect(adapter.loadCertificate(contextFor())).rejects.toThrow(RegimeNotConfigured);
 
         await storeCertificate('SII');

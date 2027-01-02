@@ -226,6 +226,10 @@ export interface FiscalRegimeSettings {
   municipalityCode?: string | null;
   resolutionNumber?: string | null;
   originCity?: string | null;
+  /** Chile: the SII's resolution of the company — `NroResol`, up to six digits, with its date. */
+  issuerResolutionNumber?: number | null;
+  /** Chile: `FchResol`, `YYYY-MM-DD`. */
+  issuerResolutionDate?: string | null;
   /** The company's electronic receptor requires counterparties to authenticate first. */
   inboundAuthentication?: boolean;
 }

@@ -86,7 +86,7 @@ describe('EinvoicingRegimePage', () => {
       regime: 'SII DTE',
       required: true,
       channel: 'ENDPOINT',
-      settingsFields: ['originCity'],
+      settingsFields: ['originCity', 'issuerResolutionNumber', 'issuerResolutionDate'],
       rangeSecret: 'AUTHORISED_FOLIOS',
     },
     CO: { regime: 'DIAN Factura Electrónica', required: true, channel: 'ENDPOINT', settingsFields: ['resolutionNumber'], rangeSecret: 'TECHNICAL_KEY' },
@@ -216,6 +216,33 @@ describe('EinvoicingRegimePage', () => {
       originCity: 'Santiago',
     });
     saved.flush({ environment: 'PRODUCTION' });
+  });
+
+  it("sends a Chilean tenant's SII resolution as the schema has it: a number with its date", () => {
+    flush('CL', {
+      environment: 'CERTIFICATION',
+      issuerResolutionNumber: 80,
+      issuerResolutionDate: '2014-08-22',
+    } as FiscalRegimeSettings);
+    // What is stored comes back as the form holds it.
+    expect(component.settingsForm.controls.issuerResolutionNumber.value).toBe('80');
+    expect(component.settingsForm.controls.issuerResolutionDate.value).toBe('2014-08-22');
+
+    component.settingsForm.patchValue({ issuerResolutionNumber: '0', issuerResolutionDate: '2026-01-15' });
+    component.saveSettings();
+
+    const saved = httpMock.expectOne((r) => r.url === `${regime}/settings` && r.method === 'PUT');
+    // Number 0 is a number, not a blank: it is sent.
+    expect(saved.request.body).toEqual({ issuerResolutionNumber: 0, issuerResolutionDate: '2026-01-15' });
+    saved.flush({ environment: 'CERTIFICATION' });
+  });
+
+  it('refuses a resolution number of more than six digits before asking the server', () => {
+    flush('CL');
+    component.settingsForm.patchValue({ issuerResolutionNumber: '1234567', issuerResolutionDate: '2014-08-22' });
+    component.saveSettings();
+    httpMock.expectNone((r) => r.url === `${regime}/settings` && r.method === 'PUT');
+    expect(component.settingsForm.controls.issuerResolutionNumber.invalid).toBe(true);
   });
 
   it("hands the ranges card the material its market's ranges carry, and the market's types", () => {

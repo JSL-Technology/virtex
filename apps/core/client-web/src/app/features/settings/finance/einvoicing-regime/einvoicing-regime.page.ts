@@ -133,6 +133,9 @@ export class EinvoicingRegimePage implements OnInit {
     municipalityCode: [''],
     resolutionNumber: [''],
     originCity: [''],
+    // The SII's `NroResolType`: up to six digits. Its date comes with it; the server refuses one alone.
+    issuerResolutionNumber: ['', Validators.pattern(/^\d{1,6}$/)],
+    issuerResolutionDate: ['', Validators.pattern(/^\d{4}-\d{2}-\d{2}$/)],
   });
 
   /**
@@ -261,6 +264,8 @@ export class EinvoicingRegimePage implements OnInit {
       municipalityCode: settings.municipalityCode ?? '',
       resolutionNumber: settings.resolutionNumber ?? '',
       originCity: settings.originCity ?? '',
+      issuerResolutionNumber: settings.issuerResolutionNumber == null ? '' : String(settings.issuerResolutionNumber),
+      issuerResolutionDate: settings.issuerResolutionDate ?? '',
     };
   }
 
@@ -276,9 +281,13 @@ export class EinvoicingRegimePage implements OnInit {
     const raw = this.settingsForm.getRawValue() as Record<string, string>;
     // The environment is not among them: it changes through its own, re-authenticated control
     // (`AuthorityConductCardComponent`), because it decides whether documents have legal effect.
-    const payload: Record<string, string> = {};
+    const payload: Record<string, string | number> = {};
     for (const field of this.fields()) {
       if (raw[field]?.trim()) payload[field] = raw[field].trim();
+    }
+    // A number on the server, as the SII's schema has it; the control holds its text.
+    if (typeof payload['issuerResolutionNumber'] === 'string') {
+      payload['issuerResolutionNumber'] = Number(payload['issuerResolutionNumber']);
     }
 
     this.api

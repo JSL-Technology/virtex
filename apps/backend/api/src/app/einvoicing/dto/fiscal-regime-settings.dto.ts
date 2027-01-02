@@ -7,6 +7,7 @@ import {
   IsString,
   Length,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -85,6 +86,23 @@ export class UpsertFiscalRegimeSettingsDto {
   @MaxLength(20, { message: 'validation.constraints.max_length|{"max":20}' })
   @IsOptional()
   originCity?: string;
+
+  /**
+   * Chile: `NroResol` — the number of the resolution by which the SII authorised the company to
+   * issue DTE, as the SII publishes it among the company's data in its environment (F-48). Up to six
+   * digits (`NroResolType`). Given with its date, or cleared with it (`null`).
+   */
+  @IsInt({ message: 'validation.constraints.is_int' })
+  @Min(0, { message: 'validation.constraints.min|{"min":0}' })
+  @Max(999_999, { message: 'validation.constraints.max|{"max":999999}' })
+  @IsOptional()
+  issuerResolutionNumber?: number | null;
+
+  /** Chile: `FchResol` — the date of that resolution, `YYYY-MM-DD`. */
+  @IsISO8601({ strict: true }, { message: 'validation.constraints.is_iso_date' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'validation.constraints.is_iso_date' })
+  @IsOptional()
+  issuerResolutionDate?: string | null;
 
   /**
    * The company's electronic receptor requires its counterparties to authenticate first (a token

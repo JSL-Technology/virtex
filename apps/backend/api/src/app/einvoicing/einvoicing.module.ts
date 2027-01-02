@@ -14,6 +14,7 @@ import { EcfSignerService } from './regimes/do/ecf-signer.service';
 import { EcfXmlBuilderService } from './regimes/do/ecf-xml-builder.service';
 import { EcfValidatorService } from './regimes/do/ecf-validator.service';
 import { DgiiSchemaValidatorService } from './regimes/do/dgii-schema-validator.service';
+import { SiiSchemaValidatorService } from './regimes/cl/sii-schema-validator.service';
 import { DgiiConfigService } from './regimes/do/dgii-config.service';
 import { DgiiAuthService } from './regimes/do/dgii-auth.service';
 import { DgiiTransportService } from './regimes/do/dgii-transport.service';
@@ -136,6 +137,7 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     EcfValidatorService,
     ProcessFiscalBinding,
     DgiiSchemaValidatorService,
+    SiiSchemaValidatorService,
     DgiiConfigService,
     DgiiAuthService,
     DgiiTransportService,

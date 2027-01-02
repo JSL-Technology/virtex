@@ -17,6 +17,7 @@ import {
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
+import { SiiSchemaValidatorService } from './sii-schema-validator.service';
 import { SiiBuilder, SiiIssuer, SiiOrigin, siiDocumentId, siiDocumentKey } from './sii.builder';
 import { assertAuthorises, readAuthorisedFolios } from './authorised-folios';
 import { siiRut } from './sii-rut';
@@ -74,6 +75,7 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     private readonly signatures: XmlSignatureService,
     private readonly transport: RegimeTransportService,
     private readonly ranges: FiscalRangeService,
+    private readonly schema: SiiSchemaValidatorService,
   ) {
     super({ regime: certificateRegimeFor('CL') }, vault);
   }
@@ -160,21 +162,24 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
    *
    * The timbre was already sealed in `build` with the CAF's key — a different key, a different
    * algorithm, and a different verifier at the SII. This is the second of the two.
+   *
+   * Then the DTE is checked against the SII's own schema (`DTE_v10.xsd`), which requires the
+   * signature and so can only judge the document once it is signed: one it refuses is a fault of its
+   * data (`FiscalDocumentRefusedError`), named before it is stored and sent (F-48).
    */
-  seal(document: SealedFiscalDocument, certificate: LoadedCertificate): SealedFiscalDocument {
+  async seal(document: SealedFiscalDocument, certificate: LoadedCertificate): Promise<SealedFiscalDocument> {
     // The id `build` gave `Documento`, from the document's own key, rather than searched for in it.
     if (!document.documentKey) {
       throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.dte_document_id');
     }
     const documentId = siiDocumentId(document.documentKey);
 
-    return {
-      ...document,
-      // By id, not the envelope: the SII recomputes the digest over `Documento` and a signature
-      // over the whole DTE is a rejection naming a reference. In the SII's profile, which its schema
-      // fixes: SHA-1, one transform, the key and the certificate (`signForSii`).
-      payload: this.signatures.signForSii(document.payload, certificate, { appendTo: 'DTE', elementId: documentId }),
-    };
+    // By id, not the envelope: the SII recomputes the digest over `Documento` and a signature over
+    // the whole DTE is a rejection naming a reference. In the SII's profile, which its schema fixes:
+    // SHA-1, one transform, the key and the certificate (`signForSii`).
+    const payload = this.signatures.signForSii(document.payload, certificate, { appendTo: 'DTE', elementId: documentId });
+    await this.schema.assertValid(payload, 'DTE_v10.xsd');
+    return { ...document, payload };
   }
 
   /**

@@ -3490,6 +3490,21 @@
     "en": "Origin city",
     "pt": "Cidade de origem"
   },
+  "settings.pages.einvoicing.issuer_resolution_number": {
+    "es": "Número de resolución del SII",
+    "en": "SII resolution number",
+    "pt": "Número da resolução do SII"
+  },
+  "settings.pages.einvoicing.issuer_resolution_date": {
+    "es": "Fecha de resolución del SII",
+    "en": "SII resolution date",
+    "pt": "Data da resolução do SII"
+  },
+  "settings.pages.einvoicing.issuer_resolution_hint": {
+    "es": "La resolución con la que el SII te autorizó a emitir DTE, tal como aparece entre los datos de tu empresa en el ambiente en que trabajas. Va en la carátula de cada envío.",
+    "en": "The resolution by which the SII authorized you to issue DTE, as it appears among your company's data in the environment you work in. It goes on the cover of every submission.",
+    "pt": "A resolução com que o SII autorizou você a emitir DTE, como aparece entre os dados da sua empresa no ambiente em que você trabalha. Vai na capa de cada envio."
+  },
   "settings.pages.einvoicing.range": {
     "es": "Rango",
     "en": "Range",

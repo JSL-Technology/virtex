@@ -5,6 +5,7 @@ import { DOMParser } from '@xmldom/xmldom';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 import { InternalServerError } from '../../i18n/localized.exception';
 import { base64Lines } from './base64-lines';
+import { latin1Bytes } from './latin1-bytes';
 
 /**
  * The XML signature profiles the Latin American e-invoicing regimes use.
@@ -210,13 +211,8 @@ export class XmlSignatureService {
    * does not have is refused: there are no bytes of it to sign.
    */
   sealSha1Latin1(plaintext: string, privateKeyPem: string): string {
-    for (const character of plaintext) {
-      if ((character.codePointAt(0) as number) > 0xff) {
-        throw new Error(`The timbre has a character ISO-8859-1 does not have (U+${(character.codePointAt(0) as number).toString(16).toUpperCase()}).`);
-      }
-    }
     const signer = crypto.createSign('RSA-SHA1');
-    signer.update(Buffer.from(plaintext, 'latin1'));
+    signer.update(latin1Bytes(plaintext));
     signer.end();
     return signer.sign(privateKeyPem).toString('base64');
   }

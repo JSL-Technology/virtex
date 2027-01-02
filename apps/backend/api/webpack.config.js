@@ -48,9 +48,17 @@ module.exports = {
           glob: '*.xsd',
           output: 'dgii-xsd',
         },
+        // The SII's official DTE schemas: every Chilean DTE and the EnvioDTE that carries it are
+        // validated against them before they are sent (einvoicing/regimes/cl/sii-xsd.ts). Kept as
+        // files, in one folder, because each includes or imports the others by file name.
+        {
+          input: join(__dirname, '../../../docs/fiscal/cl-chile/02-xsd/schema_dte_extraido'),
+          glob: '*.xsd',
+          output: 'sii-xsd',
+        },
         // The thread that validates against them: Node loads it as it is, so it is not bundled.
         {
-          input: './src/app/einvoicing/regimes/do',
+          input: './src/app/einvoicing/regimes',
           glob: '*.worker.mjs',
           output: '.',
         },

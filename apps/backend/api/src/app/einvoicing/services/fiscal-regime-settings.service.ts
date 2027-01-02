@@ -90,7 +90,26 @@ export class FiscalRegimeSettingsService {
     }
     const row = existing ?? this.settings.create({ organizationId, countryCode });
     Object.assign(row, rest);
+    await this.assertIssuerResolution(organizationId, countryCode, row);
     return this.settings.save(row);
+  }
+
+  /**
+   * The SII's resolution of the company (F-48) is one fact: its number and its date, or neither. It
+   * is the Chilean regime's alone — no other authority issues one — and it was given on a day that
+   * has come, in the company's own calendar. The database holds the first two rules as well
+   * (`CHK_fiscal_regime_settings_issuer_resolution`); they are refused here first, by name.
+   */
+  private async assertIssuerResolution(organizationId: string, countryCode: string, row: FiscalRegimeSettings): Promise<void> {
+    const number = row.issuerResolutionNumber ?? null;
+    const date = row.issuerResolutionDate ?? null;
+    if (number === null && date === null) return;
+    if (countryCode !== 'CL') {
+      throw new BadRequestError('einvoicing.issuer_resolution_not_in_market', { country: countryCode });
+    }
+    if (number === null || date === null) throw new BadRequestError('einvoicing.cl.issuer_resolution_incomplete');
+    const today = await organizationToday(this.db.manager, organizationId);
+    if (date > today) throw new BadRequestError('einvoicing.cl.issuer_resolution_in_future', { date, today });
   }
 
   /** The environments the company's market offers, from the safest (audit 2026-12-13, F-01). */
