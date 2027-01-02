@@ -234,14 +234,19 @@ describeWithDb('the six regime adapters', () => {
     return new SiiRegimeAdapter(vault, signatures, ranges, siiSchema, auth, siiTransport, siiConfig);
   };
 
-  /** Store the generated certificate for a regime, encrypted, exactly as the product stores one. */
-  const storeCertificate = async (regime: string) => {
+  /**
+   * Store the generated certificate for a regime, encrypted, exactly as the product stores one:
+   * with who it was issued to, which its upload records (L-16).
+   */
+  const storeCertificate = async (regime: string, holderTaxId: string) => {
     const pfx = pkcs12Of(certificate, 'clave');
     await db.admin.getRepository(SigningCertificate).save(
       db.uow.getRepository(SigningCertificate).create({
         organizationId,
         regime,
         alias: `${regime} pruebas`,
+        holderTaxId,
+        holderKind: 'company',
         isActive: true,
         encryptedPfx: await vault.encrypt(pfx),
         encryptedPassword: await vault.encrypt('clave'),
@@ -744,7 +749,7 @@ describeWithDb('the six regime adapters', () => {
         const adapter = siiAdapter();
         await expect(adapter.loadCertificate(contextFor())).rejects.toThrow(RegimeNotConfigured);
 
-        await storeCertificate('SII');
+        await storeCertificate('SII', await issuerIs('CL'));
         const loaded = await adapter.loadCertificate(contextFor());
         expect(loaded.privateKeyPem).toContain('PRIVATE KEY');
       }));

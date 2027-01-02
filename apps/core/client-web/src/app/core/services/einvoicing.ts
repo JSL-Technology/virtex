@@ -95,10 +95,10 @@ export interface FiscalCertificateView {
   notAfter?: string;
   /** The regime it signs for (`DGII`, `CFDI`, `DIAN`…): one active certificate per regime. */
   regime?: string;
-  /** The identifier the certificate was issued to, without separators. */
-  holderTaxId?: string | null;
+  /** The identifier the certificate was issued to, without separators: always known (L-16). */
+  holderTaxId: string;
   /** `company`: issued to the company's identifier. `person`: to a natural person's. */
-  holderKind?: 'company' | 'person' | null;
+  holderKind: 'company' | 'person';
   /** The name of that identifier in the regime's market: `RNC`, `Cédula`, `RFC`, `NIT`… */
   holderIdLabel?: string | null;
   /** The tax authority the certificate signs for: `DGII`, `SAT`, `DIAN`… */

@@ -24,8 +24,8 @@ export interface SigningCertificateView {
   /** The regime it signs for (`DGII`, `CFDI`, `DIAN`…): one active certificate per regime. */
   regime: string;
   /** The identifier the certificate was issued to: the company's, or its representative's. */
-  holderTaxId?: string | null;
-  holderKind?: 'company' | 'person' | null;
+  holderTaxId: string;
+  holderKind: 'company' | 'person';
   /** The name of that identifier in the regime's market: `RNC`, `Cédula`, `RFC`, `NIT`… */
   holderIdLabel?: string | null;
   /** The tax authority the certificate signs for: `DGII`, `SAT`, `DIAN`… */
@@ -168,13 +168,12 @@ export class SigningCertificateService {
 
   private toView(c: SigningCertificate): SigningCertificateView {
     const policy = certificatePolicyForRegime(c.regime);
-    const holderIdLabel =
-      policy && c.holderKind
-        ? identityDocumentLabel(
-            policy.country,
-            c.holderKind === 'person' ? TaxpayerKind.INDIVIDUAL : TaxpayerKind.COMPANY,
-          )
-        : null;
+    const holderIdLabel = policy
+      ? identityDocumentLabel(
+          policy.country,
+          c.holderKind === 'person' ? TaxpayerKind.INDIVIDUAL : TaxpayerKind.COMPANY,
+        )
+      : null;
     return {
       id: c.id,
       alias: c.alias,
@@ -183,8 +182,8 @@ export class SigningCertificateService {
       serialNumber: c.serialNumber,
       notBefore: c.notBefore,
       notAfter: c.notAfter,
-      holderTaxId: c.holderTaxId ?? null,
-      holderKind: c.holderKind ?? null,
+      holderTaxId: c.holderTaxId,
+      holderKind: c.holderKind,
       holderIdLabel,
       authority: policy?.authority ?? null,
       issuerCommonName: c.issuerCommonName ?? null,

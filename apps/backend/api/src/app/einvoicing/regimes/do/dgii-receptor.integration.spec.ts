@@ -99,6 +99,9 @@ describeWithDb('the DGII receptor: Recepción and Aprobación comercial', () => 
       organizationId,
       regime: 'DGII',
       alias: 'Receptor de prueba',
+      // Issued to the receptor's RNC, as the upload reads it from the certificate (L-16).
+      holderTaxId: RECEPTOR,
+      holderKind: 'company',
       encryptedPfx: await vault.encrypt(receptorPfx),
       encryptedPassword: await vault.encrypt(PASSWORD),
       isActive: true,

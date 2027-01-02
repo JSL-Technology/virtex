@@ -6,6 +6,7 @@ import {
   describeWithDb,
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
+import { assignTestTaxId } from '../../common/database/testing/test-taxpayer';
 import { CertificateVaultService } from './certificate-vault.service';
 import { SigningKeyRotationService } from './signing-key-rotation.service';
 
@@ -20,6 +21,7 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   const NEW = 'la-clave-de-2027-suficientemente-larga';
   let db: AppRoleHarness;
   let organizationId: string;
+  let companyTaxId: string;
 
   const vaultWith = (settings: Record<string, string>) =>
     new CertificateVaultService({ get: (name: string) => settings[name] } as never);
@@ -40,10 +42,12 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   };
 
   const certificate = async (pfx: string, password: string, keyId: string | null) => {
+    // Issued to the company, as every stored certificate says it was (L-16).
     const [{ id }] = await db.admin.query(
-      `INSERT INTO signing_certificates (organization_id, regime, alias, encrypted_pfx, encrypted_password, encryption_key_id, is_active)
-       VALUES ($1, 'DGII', 'QA rotación', $2, $3, $4, false) RETURNING id`,
-      [organizationId, pfx, password, keyId],
+      `INSERT INTO signing_certificates (organization_id, regime, alias, encrypted_pfx, encrypted_password, encryption_key_id, is_active,
+                                         holder_tax_id, holder_kind)
+       VALUES ($1, 'DGII', 'QA rotación', $2, $3, $4, false, $5, 'company') RETURNING id`,
+      [organizationId, pfx, password, keyId, companyTaxId],
     );
     return id as string;
   };
@@ -61,6 +65,7 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   beforeAll(async () => {
     db = await openAppRoleHarness();
     organizationId = await createTestOrganization(db.admin, 'signing-key-rotation');
+    companyTaxId = await assignTestTaxId(db.admin, organizationId);
   });
 
   afterAll(async () => {

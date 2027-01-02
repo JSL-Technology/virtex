@@ -57,9 +57,7 @@
                   <td>{{ c.alias }}</td>
                   <td>
                     <span class="holder">{{ c.subjectCommonName || '—' }}</span>
-                    @if (c.holderTaxId) {
-                      <span class="holder__id">{{ c.holderIdLabel ?? taxIdLabel() }} {{ c.holderTaxId }}</span>
-                    }
+                    <span class="holder__id">{{ c.holderIdLabel ?? taxIdLabel() }} {{ c.holderTaxId }}</span>
                     @if (c.holderKind === 'person') {
                       <span class="holder__note">
                         {{ 'settings.fiscal.holder_person_note' | translate: { authority: c.authority ?? authority() } }}

@@ -82,6 +82,9 @@ describeWithDb('the answer to a supplier’s e-CF: to the supplier, with a copy 
       organizationId,
       regime: 'DGII',
       alias: 'Firma de prueba',
+      // Issued to the company's RNC, as the upload reads it from the certificate (L-16).
+      holderTaxId: COMPANY,
+      holderKind: 'company',
       encryptedPfx: await vault.encrypt(testSigningCertificate({ country: 'DO', taxId: COMPANY, name: 'Receptor de Prueba SRL', password: PASSWORD })),
       encryptedPassword: await vault.encrypt(PASSWORD),
       isActive: true,

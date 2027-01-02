@@ -156,7 +156,7 @@ describe('sameIdentifier', () => {
 });
 
 describe('assertStoredCertificateUsable', () => {
-  const stored = { holderKind: 'company', holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
+  const stored = { holderKind: 'company' as const, holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
 
   it('accepts a certificate still in force for the same company', () => {
     expect(() => assertStoredCertificateUsable(stored, colmado, DO, ALLOW_TEST)).not.toThrow();
@@ -184,7 +184,7 @@ describe('assertStoredCertificateUsable', () => {
  * expired at 21:00 in Santo Domingo on 18 December was announced as expired «el 19/12/2026».
  */
 describe('the dates a certificate refusal names', () => {
-  const stored = { holderKind: 'company', holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
+  const stored = { holderKind: 'company' as const, holderTaxId: '130456781', subjectCommonName: 'Colmado La Esquina SRL' };
   // 01:00 UTC on the 19th is 21:00 on the 18th in Santo Domingo (UTC−4, no daylight saving).
   const eveningOfThe18th = new Date('2026-12-19T01:00:00Z');
   const now = new Date('2026-12-19T03:00:00Z');

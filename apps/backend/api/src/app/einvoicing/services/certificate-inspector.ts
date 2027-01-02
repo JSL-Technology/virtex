@@ -253,8 +253,8 @@ export function assertStoredCertificateUsable(
   cert: {
     notAfter?: Date | null;
     isTest?: boolean | null;
-    holderKind?: string | null;
-    holderTaxId?: string | null;
+    holderKind: 'company' | 'person';
+    holderTaxId: string;
     subjectCommonName?: string | null;
   },
   owner: CertificateOwner,
@@ -270,7 +270,7 @@ export function assertStoredCertificateUsable(
   }
   // Issued to the company's identifier, and the company's identifier has since changed.
   const company = compact(owner.taxId ?? '');
-  if (cert.holderKind === 'company' && cert.holderTaxId && !sameIdentifier(compact(cert.holderTaxId), company)) {
+  if (cert.holderKind === 'company' && !sameIdentifier(compact(cert.holderTaxId), company)) {
     throw new BadRequestError('einvoicing.certificate.belongs_to_other_company', {
       holder: cert.subjectCommonName ?? '—',
       label: fiscalIdentifierLabel(owner.country),

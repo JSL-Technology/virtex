@@ -12,7 +12,8 @@ import { Organization } from '../../organizations/entities/organization.entity';
 // The lookup is always "the active certificate of this regime for this tenant".
 @Index('IDX_signing_certificates_org_regime_active', ['organizationId', 'regime', 'isActive'])
 // Declared here as well as in the migration, so the schema-drift check sees it.
-@Check('CK_signing_certificates_holder_kind', `"holder_kind" IS NULL OR "holder_kind" IN ('company', 'person')`)
+@Check('CK_signing_certificates_holder_kind', `"holder_kind" IN ('company', 'person')`)
+@Check('CK_signing_certificates_holder_tax_id', `btrim("holder_tax_id") <> ''`)
 @Entity({ name: 'signing_certificates' })
 @Index('IDX_signing_certificates_org_active', ['organizationId', 'isActive'])
 export class SigningCertificate {
@@ -82,15 +83,16 @@ export class SigningCertificate {
   notAfter?: Date;
 
   /**
-   * The identifier that ties the certificate to the company, digits only: its RNC, or the cédula
-   * of the person it authorised. Null for certificates loaded before this was checked.
+   * Who the certificate was issued to, as its upload read it (`assessCertificate`), compact: the
+   * company's identifier (RNC, RUT…), or the identity document of the person it authorised. Always
+   * known: the upload refuses a certificate whose holder it cannot read (L-16).
    */
-  @Column({ name: 'holder_tax_id', type: 'varchar', length: 20, nullable: true })
-  holderTaxId?: string | null;
+  @Column({ name: 'holder_tax_id', type: 'varchar', length: 20 })
+  holderTaxId: string;
 
-  /** `company` (issued to the RNC) or `person` (issued to a cédula). */
-  @Column({ name: 'holder_kind', type: 'varchar', length: 16, nullable: true })
-  holderKind?: 'company' | 'person' | null;
+  /** `company` (issued to the company's identifier) or `person` (issued to a person it authorised). */
+  @Column({ name: 'holder_kind', type: 'varchar', length: 16 })
+  holderKind: 'company' | 'person';
 
   @Column({ name: 'issuer_common_name', type: 'varchar', length: 255, nullable: true })
   issuerCommonName?: string | null;

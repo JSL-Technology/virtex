@@ -4168,4 +4168,60 @@ quedan en su fila sin leerse, y no se pueden volver a guardar. Volver atrás es 
 
 **Pendiente.** `signing_certificates.holder_tax_id` admite `NULL` («certificados cargados antes de
 que se comprobara»). Un certificado sin titular no puede enviar al SII, y se rechaza por nombre
-(`einvoicing.missing.cl.certificate`). La columna pasa a `NOT NULL` en L-16.
+(`einvoicing.missing.cl.certificate`). La columna pasa a `NOT NULL` en L-16 (F-51).
+
+## F-51 · Un certificado guardado podía no decir a quién se emitió, y entonces firmaba para cualquier identificador (L-16)
+
+**Evidencia.** En `3ada136e`:
+
+- `signing_certificates.holder_tax_id` y `holder_kind` admitían `NULL`
+  (`einvoicing/entities/signing-certificate.entity.ts:85-93`: «Null for certificates loaded before
+  this was checked»), y la restricción lo aceptaba (`:15`, `"holder_kind" IS NULL OR …`). Ningún
+  código escribe ese estado: la carga toma los dos datos de `assessCertificate`, cuya respuesta
+  siempre los tiene (`services/certificate-inspector.ts:40`, `:46`, `:200`, `:225`).
+- Cada lector decidía qué significaba el `NULL`:
+  - `assertStoredCertificateUsable` omitía la comprobación de que el certificado sigue siendo de la
+    empresa (`services/certificate-inspector.ts:273`, `cert.holderTaxId && …`). Un certificado sin
+    titular firmaba para cualquier identificador.
+  - La vista convertía la ausencia en `null` (`services/signing-certificate.service.ts:172`, `:186`),
+    y la tarjeta del cliente no mostraba ningún titular
+    (`signing-certificate-card.component.html:60`, `@if (c.holderTaxId)`).
+  - El adaptador del SII no podía escribir el `RutEnvia` (F-48c).
+
+**Corrección.**
+
+- Migración `1790204200000-CertificateHolderIsKnown`:
+  - las dos columnas son `NOT NULL`;
+  - `CK_signing_certificates_holder_kind` solo admite `company` o `person`;
+  - `CK_signing_certificates_holder_tax_id` no admite un identificador en blanco.
+
+  Una fila sin titular no se completa desde la migración: el titular está en el certificado, cifrado
+  con una clave que la migración no tiene, y una migración no ejecuta el analizador de la
+  aplicación. Así que la migración se DETIENE sin cambiar nada (corre en su propia transacción) y
+  nombra cada certificado (id, régimen, empresa).
+- La entidad declara los dos datos como obligatorios, con las mismas restricciones (sin deriva).
+- `assertStoredCertificateUsable` compara siempre el titular de una empresa con su identificador
+  actual.
+- La vista y el tipo del cliente (`FiscalCertificateView`) llevan el titular sin `null`, y la tarjeta
+  lo muestra siempre.
+
+**Despliegue y recuperación.** Antes de la migración: `SELECT id, organization_id, regime FROM
+signing_certificates WHERE holder_tax_id IS NULL OR btrim(holder_tax_id) = '' OR holder_kind IS
+NULL`. Las bases de prueba no tienen ninguna (`virtex_test`: 0 de 0; `virtex_appv`: 0 de 52). Si
+hay alguna, la empresa vuelve a cargar su certificado en Configuración › Fiscal (eso registra el
+titular y retira la fila anterior) o lo retira, y la migración se vuelve a ejecutar. `down` permite
+otra vez el `NULL` y restaura la restricción anterior; los valores se conservan.
+
+**Pruebas.**
+
+- `certificate-holder-is-known.migration.spec.ts` (PostgreSQL, base propia):
+  - se detiene ante un certificado sin titular y ante uno en blanco, nombra los dos y no cambia nada;
+  - con todos completos, los dos datos pasan a obligatorios y las filas se conservan;
+  - rechaza un certificado sin identificador, sin clase, en blanco o de otra clase;
+  - baja y vuelve a subir.
+- Las suites que guardan un certificado lo guardan con su titular, como la carga:
+  `signing-key-rotation.integration`, `dgii-receptor.integration`,
+  `received-document-answers.integration` y `regime-adapters.spec`.
+- `certificate-inspector.spec.ts` sigue rechazando el certificado de una empresa cuyo identificador
+  cambió, ahora sin la excepción del titular ausente.
+
