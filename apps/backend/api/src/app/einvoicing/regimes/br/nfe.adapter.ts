@@ -137,7 +137,10 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   }
 
   /**
-   * XMLDSig referencing `infNFe` by its `Id`, appended to the `NFe` element.
+   * XMLDSig referencing `infNFe` by its `Id`, appended to the `NFe` element, in the profile the
+   * NF-e's own signature schema fixes: RSA-SHA1, enveloped-signature and C14N, the certificate alone
+   * in `KeyInfo` (`XmlSignatureService.signSha1EnvelopedById`, F-53a). It was signed with SHA-256,
+   * which the schema refuses before the signature is checked.
    *
    * The reference is read out of the document rather than recomputed, so the signed element and
    * the reference cannot disagree.
@@ -150,10 +153,7 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
 
     return {
       ...document,
-      payload: this.signatures.sign(document.payload, certificate, {
-        appendTo: 'NFe',
-        referenceUri: `#${infId}`,
-      }),
+      payload: this.signatures.signSha1EnvelopedById(document.payload, certificate, { appendTo: 'NFe', elementId: infId }),
     };
   }
 

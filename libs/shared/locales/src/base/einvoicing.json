@@ -64,6 +64,11 @@
     "en": "The organization has no valid CNPJ, so the NF-e cannot be issued.",
     "pt": "A organização não tem CNPJ válido; a NF-e não pode ser emitida."
   },
+  "einvoicing.br.document_fails_nfe_schema": {
+    "es": "La NF-e no cumple el esquema oficial de la SEFAZ ({{schema}}): {{detail}}",
+    "en": "The NF-e does not meet the SEFAZ's official schema ({{schema}}): {{detail}}",
+    "pt": "A NF-e não cumpre o schema oficial da SEFAZ ({{schema}}): {{detail}}"
+  },
   "einvoicing.certificate.belongs_to_other_company": {
     "es": "Este certificado es de otra empresa: «{{holder}}», {{label}} {{id}}. El de tu empresa es {{company}}.",
     "en": "This certificate belongs to another company: «{{holder}}», {{label}} {{id}}. Yours is {{company}}.",

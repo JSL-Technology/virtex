@@ -5176,3 +5176,110 @@ listaba 515:
 - **Con los índices de `b7c95376`**, `verify:fiscal-sources` termina en 1, con las líneas que faltan y
   las obsoletas de cada índice. Con los regenerados termina en 0: 637 archivos en 9 países.
 - **`sha256sum -c --quiet SHA256SUMS.txt`** pasa en `docs/fiscal/` y en cada carpeta de país.
+
+## F-53a · La NF-e se firmaba con un algoritmo que su esquema rechaza, y nada la validaba contra el esquema oficial
+
+F-53 lleva la NF-e al leiaute 4.00 completo. F-53a es su primera parte: que cada NF-e se pueda
+validar contra el esquema oficial de la SEFAZ, y que la firma sea la que ese esquema fija. Los demás
+bloques del leiaute se corrigen en los commits siguientes de F-53a. Los tributos tipados son F-53b y el
+protocolo de la SEFAZ es F-53c.
+
+**Problema 1: la firma.** `nfe.adapter.ts:153` en `b7c95376`:
+
+```ts
+payload: this.signatures.sign(document.payload, certificate, {
+  appendTo: 'NFe',
+  referenceUri: `#${infId}`,
+}),
+```
+
+`sign()` firma con el perfil genérico del producto (`xml-signature.service.ts:41-42` y `:72`, `:86`):
+RSA-SHA256 (`http://www.w3.org/2001/04/xmldsig-more#rsa-sha256`) y digest SHA-256. Pero el esquema de
+firma de la NF-e (`docs/fiscal/br-brasil/02-xsd/PL_010i_v1.03/NFe/xmldsig-core-schema_v1.01.xsd`) fija
+cada uno de esos valores:
+
+- `SignatureMethod` es `http://www.w3.org/2000/09/xmldsig#rsa-sha1` y `DigestMethod` es
+  `http://www.w3.org/2000/09/xmldsig#sha1`;
+- hay exactamente dos transformaciones, enveloped-signature y C14N;
+- `KeyInfo` contiene solo `X509Data/X509Certificate`.
+
+Se firmó con `sign()` un documento que, por lo demás, cumple el esquema. `xmllint --schema nfe_v4.00.xsd`
+lo rechazó (exit 3):
+
+```
+Element '{http://www.w3.org/2000/09/xmldsig#}SignatureMethod', attribute 'Algorithm': The value
+'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256' does not match the fixed value constraint
+'http://www.w3.org/2000/09/xmldsig#rsa-sha1'.
+```
+
+El mismo error aparece para `DigestMethod` (`http://www.w3.org/2001/04/xmlenc#sha256`). Firmado con el
+perfil de la NF-e, el mismo documento pasa (exit 0). Así, la SEFAZ rechazaba por esquema toda NF-e que
+el producto firmaba, aunque el resto del documento fuera correcto.
+
+**Problema 2: nada validaba contra el esquema oficial.** En `b7c95376` el repositorio no tenía el
+esquema de la NF-e: `docs/fiscal/` no tenía carpeta de Brasil, y `git grep -l "nfe_v4.00\|leiauteNFe"`
+no devuelve nada. Las pruebas del constructor comparaban fragmentos de texto, así que un documento
+podía pasarlas sin cumplir el esquema. Se validó contra el esquema oficial la salida del constructor
+para una factura del fixture de pruebas. `xmllint` da seis errores, cada uno con su causa en el
+constructor:
+
+| Error de `xmllint` | Causa en `nfe.builder.ts` (`b7c95376`) |
+|---|---|
+| `xBairro`: se esperaba `nro` | `:211-213`: `enderEmit` no escribe `nro`, y `xBairro` lleva la ciudad |
+| `xMun`: se esperaba `nro` | `:237-241`: `enderDest` solo escribe `xLgr`, `xMun`, `UF` y `CEP` |
+| `xProd`: se esperaba `cEAN` | `:253-264`: `prod` no escribe `cEAN`, `cEANTrib`, `uTrib`, `qTrib` ni `vUnTrib`, y `uCom` vale `'UN'` si falta |
+| `vProd`: se esperaba `vICMSDeson` | `:284-289`: `ICMSTot` solo escribe `vBC`, `vICMS`, `vProd`, `vDesc` y `vNF` |
+| `infNFe`: falta `cobr` o `pag` | no se escribe `pag`, que el leiaute exige (1..1) |
+| `NFe`: falta `Signature` | el documento sin firmar; la firma es parte del esquema |
+
+El constructor tiene además problemas que el esquema no ve, porque se refieren a las reglas del MOC y
+no a la forma del XML:
+
+- `NFref` va antes de `cMunFG` (`:194`), y el leiaute lo pone después de `verProc`;
+- `dhEmi` lleva `12:00:00` o la hora UTC, etiquetadas `-03:00` (`:400-404`);
+- `cNF` sale de un dato de configuración (`:132`), cuando la regla B03-10 lo exige aleatorio y
+  distinto de `nNF`;
+- `indFinal`, `indPres` y `verProc` van fijos (`:203-206`);
+- si el comprador no tiene estado, `destination()` devuelve `'1'`, una operación interna (`:302`), y
+  nunca devuelve `'3'`, la operación con el exterior.
+
+Esos bloques se corrigen en los commits siguientes de F-53a.
+
+**Corrección de este commit.**
+
+- **Las fuentes oficiales, en el repositorio** (`docs/fiscal/br-brasil/`), con su URL, su fecha y su
+  SHA-256 en el registro de control y en los índices (F-61):
+  - el paquete de esquemas PL_010i v1.03, publicado el 21/12/2026, y su contenido sin cambios;
+  - el MOC 7.0 Anexo I;
+  - la NT 2025.002 v1.62;
+  - las tablas de CFOP y de medios de pago.
+- **El perfil de firma de la NF-e.** `XmlSignatureService.signSha1EnvelopedById` firma un elemento por
+  su `Id` con exactamente lo que fija el esquema: RSA-SHA1, digest SHA-1, C14N, las dos
+  transformaciones y solo el certificado en `KeyInfo`. La firma sobre el DTE del SII comparte con él el
+  núcleo (`sha1SignedInPlace`), y ahora ese núcleo escribe `KeyValue` solo para quien lo pide.
+  `NfeRegimeAdapter.seal` firma con ese perfil.
+- **Un validador contra el esquema oficial.** `NfeSchemaValidatorService` usa el mismo motor XSD que
+  el DTE del SII (`XsdEngine`, libxml2 en un worker), con los archivos del paquete oficial
+  (`nfe-xsd.ts`). El bundle lleva una copia de la carpeta `NFe/` (`webpack.config.js`).
+  - `violations()` devuelve los errores del esquema.
+  - `assertValid()` rechaza el documento con `FiscalDocumentRefusedError`, nombrando el esquema y el
+    error (`einvoicing.br.document_fails_nfe_schema`, en es/en/pt).
+
+  El adaptador lo llamará al firmar cuando el constructor cumpla el esquema: hoy rechazaría toda NF-e.
+
+**Pruebas.**
+
+- **`regimes/br/nfe-schema.spec.ts`**, contra el esquema oficial:
+  - una NF-e completa, firmada con el perfil de la NF-e, no tiene ningún error;
+  - la misma NF-e firmada con `sign()` da errores que nombran el algoritmo;
+  - sin firma, se rechaza nombrando `Signature`;
+  - sin `pag`, se rechaza nombrando `pag`;
+  - `assertValid` lanza `FiscalDocumentRefusedError` con la clave y el esquema.
+- **`regimes/xml-signature.spec.ts`, el perfil de la NF-e**:
+  - la firma es el último hijo de `NFe` y verifica;
+  - los algoritmos y las transformaciones son exactamente los del esquema;
+  - `KeyInfo` solo tiene `X509Data`;
+  - el documento no cambia, y uno alterado no verifica.
+- **`regimes/regime-adapters.spec.ts`**: `seal` escribe `SignatureMethod` RSA-SHA1.
+- **El DTE del SII**, que comparte el núcleo de firma, sigue pasando sus pruebas
+  (`cl/sii.spec.ts`, con `KeyValue`).

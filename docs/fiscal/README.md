@@ -18,14 +18,15 @@ Documentación técnica y legal **oficial** de facturación electrónica / fisca
 | 🇲🇽 México | `mx-mexico/` | **SAT** | **CFDI 4.0** (Anexo 20), timbrado por **PAC** | UUID (Timbre Fiscal) |
 | 🇨🇱 Chile | `cl-chile/` | **SII** | **DTE** XML propio, folios **CAF** | folio + TED |
 | 🇦🇷 Argentina | `ar-argentina/` | **ARCA** (ex-AFIP) | **Web service** (sin XML fiscal), CAE | CAE |
+| 🇧🇷 Brasil | `br-brasil/` | **SEFAZ** de cada estado (Portal Nacional da NF-e) | **NF-e 4.00**, XML propio, autorización síncrona o por lote | Chave de acesso (44) + protocolo |
 | 🇵🇦 Panamá | `pa-panama/` | **DGI** | **SFEP** XML, validación por **PAC** | CUFE |
 | 🇺🇸 Estados Unidos | `us-estados-unidos/` | **IRS** + estados | **Sin e-invoice obligatorio**; sales tax estatal | EIN/SSN |
 
 ## Patrones comunes a implementar en el SaaS
-- **Estándar del XML:** UBL 2.1 (CO, PE) vs formato propio nacional (DO, EC, CL, PA, MX-CFDI). AR es solo web service. US no tiene.
+- **Estándar del XML:** UBL 2.1 (CO, PE) vs formato propio nacional (DO, EC, CL, PA, MX-CFDI, BR-NF-e). AR es solo web service. US no tiene.
 - **Punto de validación:** previa síncrona (CO), offline/async (EC, DO), por intermediario obligatorio **PAC** (MX, PA), web service directo (AR), OSE opcional (PE), folios CAF (CL).
-- **Firma:** XAdES-EPES (CO), XAdES-BES (EC), XML-DSig enveloped (PE, CL, DO), CSD+PAC (MX).
-- **Identificador único:** hash (CO-CUFE, PA-CUFE), UUID del PAC (MX), clave de acceso (EC), CAE (AR), e-NCF (DO), folio+CAF (CL).
+- **Firma:** XAdES-EPES (CO), XAdES-BES (EC), XML-DSig enveloped (PE, CL, DO), XML-DSig enveloped RSA-SHA1 sobre `infNFe` con solo el certificado en `KeyInfo`, como lo fija el esquema (BR), CSD+PAC (MX).
+- **Identificador único:** hash (CO-CUFE, PA-CUFE), UUID del PAC (MX), clave de acceso (EC, BR), CAE (AR), e-NCF (DO), folio+CAF (CL).
 - **Representación impresa:** siempre con **QR** (menos AR que lo exige por RG 4892; CL usa PDF417).
 
 ## Estado de cada expediente
@@ -39,6 +40,7 @@ Documentación técnica y legal **oficial** de facturación electrónica / fisca
 | MX | CFDI 4.0 + Pagos 2.0 + Nómina 1.2 + **Carta Porte 3.1** | Anexo 20 (estándar) | guía de llenado, FAQ, matriz errores, instructivo CCP | catálogos .xls 04/12/2026 |
 | CL | 4 XSD DTE | instructivo técnico | — | boleta/consumo folios: descargar aparte si se usa |
 | AR | (web service, sin XSD) | — | 3 manuales del desarrollador | WSAA + WSFEv1 |
+| BR | **PL_010i v1.03** (leiaute NF-e 4.00 + eventos, 26 XSD) | — | MOC 7.0 Anexo I (reglas de validación), NT 2025.002 v1.62 (reforma) | Tablas de CFOP y de medios de pago. Faltan los esquemas de servicio del PL_009 (F-53c) y las tablas de la reforma (F-53b). Ver su `README.md` |
 | PA | **10 XSD reales** (FE + catálogos + eventos) | 2 Gacetas + Resolución 201-0295/2021 | Ficha Técnica PAC **Abril-2025** | XSD desde `Individual.rar`/`Eventos.rar` ✅ |
 | US | (no aplica) | — | 6 formularios IRS | no hay e-invoice nacional |
 

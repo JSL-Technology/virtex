@@ -3698,6 +3698,7 @@
   "einvoicing.authorized_range_type_type_exhausted_range": "El rango autorizado para el tipo {{type}} se agotó (rango {{from}}–{{to}}). Solicita uno nuevo a la autoridad y regístralo antes de continuar facturando.",
   "einvoicing.authorized_range_type_type_has_non": "El rango autorizado para el tipo {{type}} tiene límites que no son numéricos. Corrígelo antes de emitir.",
   "einvoicing.br.customer_customer_has_neither_cnpj_nor": "El cliente «{{customer}}» no tiene CNPJ ni CPF.",
+  "einvoicing.br.document_fails_nfe_schema": "La NF-e no cumple el esquema oficial de la SEFAZ ({{schema}}): {{detail}}",
   "einvoicing.br.ibge_codes_issuing_state_municipality_missing": "Faltam os códigos IBGE do estado e do município de emissão.",
   "einvoicing.br.icms_situation_not_supported": "La línea «{{line}}» declara la situación del ICMS {{code}}, cuyo grupo esta NF-e todavía no escribe. Revisa el código del producto o emite este documento con otro emisor autorizado.",
   "einvoicing.br.line_line_has_no_key_set": "La línea «{{line}}» no tiene {{key}}. Defínelo en el producto: la NF-e lo exige en cada línea y no se supone por ti.",

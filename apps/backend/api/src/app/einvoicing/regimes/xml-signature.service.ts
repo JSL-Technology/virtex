@@ -162,21 +162,58 @@ export class XmlSignatureService {
     });
   }
 
+  /**
+   * XMLDSig over one element by its `Id` attribute, in the NF-e's SHA-1 profile, written in place
+   * (F-53a).
+   *
+   * The profile is the one the NF-e's own signature schema fixes (`xmldsig-core-schema_v1.01.xsd`
+   * of the Pacote de Liberação 010i, `docs/fiscal/br-brasil/02-xsd`):
+   *
+   * - `SignatureMethod` is `rsa-sha1` and `DigestMethod` is `sha1`. Both attributes are `fixed` in
+   *   the schema, so a SHA-256 signature — the one `sign` writes, which the NF-e used to get — is a
+   *   document the schema refuses before anyone verifies it (rejeição 225);
+   * - the `Reference` takes exactly two `Transform`s, enveloped-signature and then C14N;
+   * - `KeyInfo` carries the certificate alone (`X509Data/X509Certificate`). The schema has no
+   *   `KeyValue`, which `signSha1ById` writes for the SII;
+   * - the reference names `infNFe` by its `Id`, `#NFe` and the chave de acesso, and the signature is
+   *   the last child of `NFe`.
+   *
+   * SHA-1 is kept here for the reason `signSha1ById` gives: the authority's schema allows nothing else.
+   */
+  signSha1EnvelopedById(xml: string, certificate: LoadedCertificate, options: { appendTo: string; elementId: string }): string {
+    return this.sha1SignedInPlace(
+      xml,
+      certificate,
+      options.appendTo,
+      {
+        xpath: `//*[@Id='${options.elementId}']`,
+        transforms: [XmlSignatureService.ENVELOPED, XmlSignatureService.C14N],
+        digestAlgorithm: XmlSignatureService.SHA1,
+        uri: `#${options.elementId}`,
+      },
+      'certificate',
+    );
+  }
+
   private sha1SignedInPlace(
     xml: string,
     certificate: LoadedCertificate,
     root: string,
     reference: Parameters<SignedXml['addReference']>[0],
+    keyInfo: 'key-and-certificate' | 'certificate' = 'key-and-certificate',
   ): string {
-    const { modulus, exponent } = rsaKeyValueOf(certificate.certificatePem);
+    const x509 = `<X509Data><X509Certificate>${base64Lines(this.certificateBase64(certificate))}</X509Certificate></X509Data>`;
+    const keyValue = () => {
+      const { modulus, exponent } = rsaKeyValueOf(certificate.certificatePem);
+      return `<KeyValue><RSAKeyValue><Modulus>${base64Lines(modulus)}</Modulus><Exponent>${exponent}</Exponent></RSAKeyValue></KeyValue>`;
+    };
+    const keyInfoContent = keyInfo === 'certificate' ? x509 : keyValue() + x509;
     const signer = new SignedXml({
       privateKey: certificate.privateKeyPem,
       publicCert: certificate.certificatePem,
       signatureAlgorithm: XmlSignatureService.RSA_SHA1,
       canonicalizationAlgorithm: XmlSignatureService.C14N,
-      getKeyInfoContent: () =>
-        `<KeyValue><RSAKeyValue><Modulus>${base64Lines(modulus)}</Modulus><Exponent>${exponent}</Exponent></RSAKeyValue></KeyValue>` +
-        `<X509Data><X509Certificate>${base64Lines(this.certificateBase64(certificate))}</X509Certificate></X509Data>`,
+      getKeyInfoContent: () => keyInfoContent,
     });
     signer.addReference(reference);
     let signed: string;

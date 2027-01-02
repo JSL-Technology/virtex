@@ -48,7 +48,7 @@ describe('XML signature profiles', () => {
     expect(verifies(signed)).toBe(true);
   });
 
-  it('signs one element by id, which is what Brazil and Chile require', () => {
+  it('signs one element by id', () => {
     // The authority recomputes the digest over what the reference names and over nothing else.
     // Signing the envelope when the schema says to sign the inner element is the single most
     // common cause of a rejected e-invoice, and it passes every structural assertion.
@@ -169,6 +169,40 @@ describe('XML signature profiles', () => {
 
     it('refuses to seal text ISO-8859-1 cannot carry, rather than sealing bytes that are not that text', () => {
       expect(() => service.sealSha1Latin1('<DD><IT1>Licencia 12 €</IT1></DD>', certificate.privateKeyPem)).toThrow(/ISO-8859-1/);
+    });
+  });
+
+  describe('the NF-e’s profile (F-53a)', () => {
+    const NFE = '<NFe xmlns="http://www.portalfiscal.inf.br/nfe"><infNFe Id="NFe35260612345678000195550010000001231482135967" versao="4.00"><ide><nNF>123</nNF></ide></infNFe></NFe>';
+    const signed = () => service.signSha1EnvelopedById(NFE, certificate, { appendTo: 'NFe', elementId: 'NFe35260612345678000195550010000001231482135967' });
+
+    it('signs infNFe by its Id, as the last child of NFe, and the signature verifies', () => {
+      const xml = signed();
+      expect(xml).toMatch(/<\/infNFe><Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#">[\s\S]*<\/Signature><\/NFe>$/);
+      expect(xml).toContain('URI="#NFe35260612345678000195550010000001231482135967"');
+      expect(verifies(xml)).toBe(true);
+    });
+
+    it('writes the algorithms the NF-e schema fixes: rsa-sha1, sha1, enveloped-signature then C14N', () => {
+      const xml = signed();
+      expect(xml).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
+      expect(xml).toContain('<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>');
+      expect(xml).toContain(
+        '<Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>' +
+          '<Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/></Transforms>',
+      );
+    });
+
+    it('carries the certificate alone in KeyInfo: the schema has no KeyValue', () => {
+      const xml = signed();
+      expect(xml).toMatch(/<KeyInfo><X509Data><X509Certificate>[A-Za-z0-9+/=\n]+<\/X509Certificate><\/X509Data><\/KeyInfo>/);
+      expect(xml).not.toContain('KeyValue');
+    });
+
+    it('leaves the document it was given as it was, and a change to infNFe afterwards does not verify', () => {
+      const xml = signed();
+      expect(xml.startsWith(NFE.replace('</NFe>', ''))).toBe(true);
+      expect(verifies(xml.replace('<nNF>123</nNF>', '<nNF>124</nNF>'))).toBe(false);
     });
   });
 

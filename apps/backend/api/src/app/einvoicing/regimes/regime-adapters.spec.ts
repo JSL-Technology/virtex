@@ -736,6 +736,8 @@ describeWithDb('the six regime adapters', () => {
         // and its message says nothing about which element was wrong.
         expect(sealed.payload).toMatch(new RegExp(`<Reference[^>]*URI="#NFe${built.documentKey}"`));
         expect(verifies(sealed.payload)).toBe(true);
+        // In the profile the NF-e's signature schema fixes (F-53a): SHA-256 is refused by the schema.
+        expect(sealed.payload).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
       }));
 
     /**

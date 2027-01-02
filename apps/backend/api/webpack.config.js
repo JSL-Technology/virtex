@@ -56,6 +56,14 @@ module.exports = {
           glob: '*.xsd',
           output: 'sii-xsd',
         },
+        // The SEFAZ's official NF-e schemas (Pacote de Liberação 010i v1.03): every NF-e is validated
+        // against them once it is signed (einvoicing/regimes/br/nfe-xsd.ts). Kept as files, in one
+        // folder, because each includes or imports the others by file name.
+        {
+          input: join(__dirname, '../../../docs/fiscal/br-brasil/02-xsd/PL_010i_v1.03/NFe'),
+          glob: '*.xsd',
+          output: 'nfe-xsd',
+        },
         // The thread that validates against them: Node loads it as it is, so it is not bundled.
         {
           input: './src/app/einvoicing/regimes',

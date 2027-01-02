@@ -3648,6 +3648,7 @@
   "einvoicing.authorized_range_type_type_exhausted_range": "The authorized range for type {{type}} is exhausted (range {{from}}–{{to}}). Request a new one from the authority and register it before invoicing again.",
   "einvoicing.authorized_range_type_type_has_non": "The authorized range for type {{type}} has non-numeric bounds. Correct it before issuing.",
   "einvoicing.br.customer_customer_has_neither_cnpj_nor": "The customer “{{customer}}” has neither a CNPJ nor a CPF.",
+  "einvoicing.br.document_fails_nfe_schema": "The NF-e does not meet the SEFAZ's official schema ({{schema}}): {{detail}}",
   "einvoicing.br.ibge_codes_issuing_state_municipality_missing": "The IBGE codes for the issuing state and municipality are missing.",
   "einvoicing.br.icms_situation_not_supported": "Line “{{line}}” declares the ICMS situation {{code}}, whose group this NF-e does not write yet. Check the product’s code or issue this document with another authorized issuer.",
   "einvoicing.br.line_line_has_no_key_set": "Line “{{line}}” has no {{key}}. Set it on the product: the NF-e requires it on every line, and it is not assumed for you.",
