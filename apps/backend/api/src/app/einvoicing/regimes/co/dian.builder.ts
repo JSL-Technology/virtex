@@ -7,7 +7,7 @@ import { BadRequestError } from '../../../i18n/localized.exception';
 import { fiscalNumber, issuedDocumentType } from '../fiscal-number';
 import { issuerRegimeDocumentCode, regimeBuyerDocument } from '../buyer-document';
 import type { DocumentBuyer } from '../document-buyer';
-import { TaxpayerKind } from '../../../markets';
+import { TaxpayerKind, buyerFiscalFieldProblems, buyerFiscalFieldsFor, type FiscalFieldSpec } from '../../../markets';
 import { ModifiedDocumentReference, requiredNumber, requiredReasonCode } from '../modified-document';
 
 /**
@@ -51,6 +51,40 @@ export interface DianBuildInput {
   environment: '1' | '2';
   /** The authorising resolution, which the document must carry. */
   resolution: { number: string; prefix: string; from: string; to: string; validUntil: string };
+  /** What the company's RUT records, resolved from its fiscal profile by the market's rule (L-8b3e). */
+  issuer: DianPartyTaxProfile;
+}
+
+/**
+ * What a party's `cac:PartyTaxScheme` states beyond its name and document (Anexo técnico 1.9):
+ * its responsibilities (`cbc:TaxLevelCode`, FAJ26 and FAK26, table 13.2.6.1) and the tax it is
+ * responsible for (`cac:TaxScheme`, FAJ39–41 and FAK39–41, table 13.2.6.2).
+ */
+export interface DianPartyTaxProfile {
+  /** The codes its RUT records; `R-99-PN` alone when it holds none of the others. */
+  responsibilities: readonly string[];
+  /** The code of table 13.2.6.2 and the `cbc:Name` the table gives it. */
+  taxScheme: { id: string; name: string };
+}
+
+/**
+ * A party's tax profile from its answers to the market's fields (`responsabilidadesFiscales`,
+ * `tributo`), once the market's rule has accepted them: the name of the tax scheme is the one the
+ * market's own option gives its code, so the code and the name can never disagree. Null when the
+ * answers do not name them.
+ */
+export function partyTaxProfileOf(
+  fields: readonly FiscalFieldSpec[],
+  answers: Readonly<Record<string, string>>,
+): DianPartyTaxProfile | null {
+  const responsibilities = (answers['responsabilidadesFiscales'] ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
+  const id = answers['tributo']?.trim();
+  const scheme = fields.find((field) => field.key === 'tributo')?.options?.find((option) => option.code === id);
+  if (!responsibilities.length || !scheme) return null;
+  return { responsibilities, taxScheme: { id: scheme.code, name: scheme.label } };
 }
 
 export class DianBuilder {
@@ -175,6 +209,7 @@ export class DianBuilder {
       organization.taxId,
       this.issuerAccountType(organization),
       issuerRegimeDocumentCode('dian', country),
+      input.issuer,
     );
 
     const buyerDocument = regimeBuyerDocument('dian', country, buyer);
@@ -187,6 +222,7 @@ export class DianBuilder {
       buyerDocument.taxId,
       this.buyerAccountType(buyer),
       buyerDocument.code,
+      this.buyerTaxProfile(buyer),
     );
 
     if (roundToCurrency(invoice.tax ?? 0, currency) > 0) {
@@ -258,6 +294,7 @@ export class DianBuilder {
     taxId: string | null | undefined,
     accountType: '1' | '2',
     documentType: string,
+    taxProfile: DianPartyTaxProfile,
   ): void {
     // `1` persona jurídica, `2` persona natural — the party's kind, not a constant.
     node.ele('cbc:AdditionalAccountID', {}, accountType);
@@ -277,7 +314,29 @@ export class DianBuilder {
       { schemeID: isNit ? this.checkDigit(taxId) : '0', schemeName: documentType },
       isNit ? raw.replace(/\D/g, '').slice(0, -1) || raw : raw,
     );
-    legal.ele('cac:TaxScheme').ele('cbc:ID', {}, '01').up().ele('cbc:Name', {}, 'IVA');
+    // The responsibilities its RUT records, separated by `;` (FAJ26, FAK26), and the tax it is
+    // responsible for (FAJ39–41, FAK39–41), as the party declared them (L-8b3e). Neither was ever
+    // written: no responsibility at all, and `01 IVA` for every party.
+    legal.ele('cbc:TaxLevelCode', {}, taxProfile.responsibilities.join(';'));
+    legal.ele('cac:TaxScheme').ele('cbc:ID', {}, taxProfile.taxScheme.id).up().ele('cbc:Name', {}, taxProfile.taxScheme.name);
+  }
+
+  /**
+   * The buyer's responsibilities and tax scheme, as it answered the market's buyer fields and the
+   * document froze them, checked by the rule the numbering applied: a buyer that has not answered,
+   * or answered what the market refuses, is refused here naming the field.
+   */
+  private buyerTaxProfile(buyer: DocumentBuyer): DianPartyTaxProfile {
+    const standing = { kind: buyer.kind, taxId: buyer.identity?.taxId };
+    const [problem] = buyerFiscalFieldProblems('CO', standing, buyer.fiscalProfile);
+    const profile = problem ? null : partyTaxProfileOf(buyerFiscalFieldsFor('CO', buyer.kind), buyer.fiscalProfile);
+    if (!profile) {
+      throw new BadRequestError(problem && problem.reason !== 'required' ? 'invoices.buyer_fiscal_field_invalid' : 'invoices.buyer_fiscal_field_missing', {
+        field: problem?.label ?? buyerFiscalFieldsFor('CO').map((field) => field.label).join(', '),
+        authority: 'DIAN',
+      });
+    }
+    return profile;
   }
 
   /**

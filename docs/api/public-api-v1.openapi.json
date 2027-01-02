@@ -1338,6 +1338,20 @@
           "inscricaoEstadual": {
             "type": "string",
             "description": "BR, Receita Federal: Inscrição Estadual, required when `indicadorIE` is `1`, left out when it is `2`, of every buyer, matching `^(?:[.\\-/]*[0-9]){2,14}[.\\-/]*$`."
+          },
+          "responsabilidadesFiscales": {
+            "type": "string",
+            "description": "CO, DIAN: Responsabilidades fiscales, required, when `taxId` is stated, of every buyer, one or more codes separated by commas (`O-13` Gran contribuyente; `O-15` Autorretenedor; `O-23` Agente de retención IVA; `O-47` Régimen simple de tributación; `R-99-PN` No aplica – Otros, alone)."
+          },
+          "tributo": {
+            "type": "string",
+            "enum": [
+              "01",
+              "04",
+              "ZA",
+              "ZZ"
+            ],
+            "description": "CO, DIAN: Tributo del que es responsable, required, when `taxId` is stated, of every buyer (`01` IVA; `04` INC; `ZA` IVA e INC; `ZZ` No aplica)."
           }
         },
         "additionalProperties": false

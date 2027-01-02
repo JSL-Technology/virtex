@@ -57,7 +57,7 @@ import { VxOptionCodePipe } from './option-code.pipe';
           </p>
           @if (invalid(field.key)) {
             <p class="field-error" role="alert">
-              {{ (group().get(field.key)?.errors?.['required'] ? 'fiscal.fields.required' : 'fiscal.fields.invalid') | translate }}
+              {{ errorKey(field.key) | translate }}
             </p>
           }
         </div>
@@ -73,6 +73,14 @@ import { VxOptionCodePipe } from './option-code.pipe';
 })
 export class VxFiscalFieldsComponent {
   private readonly translate = inject(TranslateService);
+
+  /** The message of a field's first problem: missing, an answer that must stand alone, or malformed. */
+  protected errorKey(key: string): string {
+    const errors = this.group().get(key)?.errors ?? {};
+    if (errors['required']) return 'fiscal.fields.required';
+    if (errors['not_combinable']) return 'fiscal.fields.not_combinable';
+    return 'fiscal.fields.invalid';
+  }
 
   /** The group whose controls `syncFiscalFieldControls` built for `fields`. */
   readonly group = input.required<FormGroup>();

@@ -16,7 +16,12 @@ import {
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
-import { DianBuilder } from './dian.builder';
+import { DianBuilder, DianPartyTaxProfile, partyTaxProfileOf } from './dian.builder';
+import type {
+  OrganizationFiscalIdentity,
+  OrganizationIssuerParticulars,
+} from '../../../organizations/contracts/fiscal-identity.contract';
+import { fiscalFieldsFor, validateFiscalFields } from '../../../markets';
 
 /**
  * Colombia — factura electrónica DIAN, UBL 2.1.
@@ -69,6 +74,7 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     const { xml, cufe } = this.builder.build({
       invoice: context.invoice,
       organization,
+      issuer: this.issuerOf(organization),
       buyer: documentBuyerOf(context.invoice),
       // On a nota crédito/débito: the document it corrects, with the DIAN's concepto for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CO'),
@@ -88,6 +94,26 @@ export class DianRegimeAdapter extends RegimeAdapterBase implements FiscalRegime
     });
 
     return { payload: xml, contentType: 'application/xml', documentKey: cufe };
+  }
+
+  /**
+   * The company's responsibilities and tax scheme, from its fiscal profile
+   * (`organizations.fiscal_profile`), checked by the market's own rule for those fields
+   * (`markets/co/identity.ts`). The document stated no responsibility and `01 IVA` for every
+   * company (L-8b3e); what the company has not declared is named, and nothing is written in its
+   * place.
+   */
+  private issuerOf(organization: Pick<OrganizationFiscalIdentity, 'taxpayerKind'> & Pick<OrganizationIssuerParticulars, 'fiscalProfile'>): DianPartyTaxProfile {
+    const answers = organization.fiscalProfile ?? {};
+    const kind = organization.taxpayerKind ?? undefined;
+    const problems = validateFiscalFields('CO', kind, answers);
+    const refused = (key: string) => problems.some((problem) => problem.key === key);
+    if (refused('responsabilidadesFiscales') || !answers['responsabilidadesFiscales']?.trim()) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.co.tax_responsibilities');
+    }
+    const profile = refused('tributo') ? null : partyTaxProfileOf(fiscalFieldsFor('CO', kind), answers);
+    if (!profile) throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.co.party_tax_scheme');
+    return profile;
   }
 
   /**

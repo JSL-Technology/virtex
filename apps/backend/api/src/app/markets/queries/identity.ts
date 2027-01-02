@@ -365,8 +365,10 @@ export interface FiscalFieldError {
   /**
    * `not_applicable`: answered where another answer of the profile rules it out
    * (`FiscalFieldSpec.dependsOn`) — an answer the authority refuses on the document.
+   * `not_combinable`: a multi-valued answer naming an option that stands alone
+   * (`FiscalFieldOption.exclusive`) beside another one.
    */
-  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected' | 'not_applicable';
+  reason: 'required' | 'unknown_option' | 'bad_format' | 'unexpected' | 'not_applicable' | 'not_combinable';
 }
 
 /**
@@ -405,25 +407,32 @@ export function validateFiscalValues(
 
   for (const field of expected) {
     const raw = values[field.key];
+    const binding = bindingOf(field, values);
 
     // A multi-valued field accepts an array or a comma-separated string, and every entry has to be a
-    // published code — a list where one member is wrong produces a document the authority rejects.
+    // published code — a list where one member is wrong produces a document the authority rejects —
+    // and an answer that stands alone (`exclusive`) is the only one.
     if (field.multiple) {
       const selected = parseMultiValue(raw);
       if (selected.length === 0) {
-        if (field.required) errors.push({ key: field.key, label: field.label, reason: 'required' });
+        if (binding === 'required') errors.push({ key: field.key, label: field.label, reason: 'required' });
+        continue;
+      }
+      if (binding === 'refused') {
+        errors.push({ key: field.key, label: field.label, reason: 'not_applicable' });
         continue;
       }
       const allowed = fiscalFieldOptionsFor(field, kind, place);
-      const unknown = selected.some((code) => !allowed.some((option) => option.code === code));
-      if (unknown) {
+      const chosen = selected.map((code) => allowed.find((option) => option.code === code));
+      if (chosen.some((option) => !option)) {
         errors.push({ key: field.key, label: field.label, reason: 'unknown_option' });
+      } else if (selected.length > 1 && chosen.some((option) => option?.exclusive)) {
+        errors.push({ key: field.key, label: field.label, reason: 'not_combinable' });
       }
       continue;
     }
 
     const value = typeof raw === 'string' ? raw.trim() : '';
-    const binding = bindingOf(field, values);
 
     if (!value) {
       if (binding === 'required') errors.push({ key: field.key, label: field.label, reason: 'required' });

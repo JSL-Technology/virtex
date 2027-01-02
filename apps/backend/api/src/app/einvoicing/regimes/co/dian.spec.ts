@@ -37,8 +37,9 @@ describe('DIAN — factura electrónica', () => {
     stateOrProvince: null,
     postalCode: null,
     country: 'CO',
-    // What its market asks of a buyer beyond its document: nothing yet for this regime (L-8b3b).
-    fiscalProfile: {},
+    // What its RUT records, as the customer answered the market's buyer fields (L-8b3e): its
+    // responsibilities, and the tax it is responsible for.
+    fiscalProfile: { responsabilidadesFiscales: 'O-13,O-23', tributo: '01' },
   };
 
   const invoice = {
@@ -81,6 +82,8 @@ describe('DIAN — factura electrónica', () => {
     buyer,
     technicalKey: 'fc8eac422eba16e22ffd8c6f94b3f40a6e38162c',
     environment: '2',
+    // What the company's RUT records, as the adapter resolves it from its fiscal profile.
+    issuer: { responsibilities: ['O-15'], taxScheme: { id: 'ZA', name: 'IVA e INC' } },
     resolution: {
       number: '18760000001',
       prefix: 'SETP',
@@ -186,6 +189,44 @@ describe('DIAN — factura electrónica', () => {
       // The NIT's digits and its check digit travel in separate places.
       expect(xml).toContain('schemeID="7"');
       expect(xml).toContain('>900123456<');
+    });
+
+    describe('what each party declares of itself (L-8b3e)', () => {
+      const partyOf = (xml: string, element: string) => xml.slice(xml.indexOf(`<cac:${element}>`), xml.indexOf(`</cac:${element}>`));
+
+      it('states the responsibilities each party’s RUT records, separated by `;`, after its document', () => {
+        const { xml } = builder.build(input());
+
+        const supplier = partyOf(xml, 'AccountingSupplierParty');
+        const customer = partyOf(xml, 'AccountingCustomerParty');
+        // FAJ26 (issuer, 1..1) and FAK26 (buyer): each its own, where none was written.
+        expect(supplier).toContain('<cbc:TaxLevelCode>O-15</cbc:TaxLevelCode>');
+        expect(customer).toContain('<cbc:TaxLevelCode>O-13;O-23</cbc:TaxLevelCode>');
+        // Inside cac:PartyTaxScheme, between cbc:CompanyID and cac:TaxScheme, as the annex orders it.
+        expect(customer.indexOf('<cbc:CompanyID')).toBeLessThan(customer.indexOf('<cbc:TaxLevelCode>'));
+        expect(customer.indexOf('<cbc:TaxLevelCode>')).toBeLessThan(customer.indexOf('<cac:TaxScheme>'));
+      });
+
+      it('states the tax each party is responsible for, with the name table 13.2.6.2 gives its code', () => {
+        const { xml } = builder.build(input({ buyer: { ...buyer, fiscalProfile: { responsabilidadesFiscales: 'R-99-PN', tributo: 'ZZ' } } }));
+
+        // The issuer's and the buyer's own, where both were written `01 IVA`.
+        expect(partyOf(xml, 'AccountingSupplierParty')).toMatch(/<cac:TaxScheme>\s*<cbc:ID>ZA<\/cbc:ID>\s*<cbc:Name>IVA e INC<\/cbc:Name>/);
+        const customer = partyOf(xml, 'AccountingCustomerParty');
+        expect(customer).toContain('<cbc:TaxLevelCode>R-99-PN</cbc:TaxLevelCode>');
+        expect(customer).toMatch(/<cac:TaxScheme>\s*<cbc:ID>ZZ<\/cbc:ID>\s*<cbc:Name>No aplica<\/cbc:Name>/);
+      });
+
+      it.each([
+        ['has not answered', {}, 'invoices.buyer_fiscal_field_missing', 'Responsabilidades fiscales'],
+        ['states no tax scheme', { responsabilidadesFiscales: 'O-13' }, 'invoices.buyer_fiscal_field_missing', 'Tributo del que es responsable'],
+        ['states «No aplica – Otros» beside another responsibility', { responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' }, 'invoices.buyer_fiscal_field_invalid', 'Responsabilidades fiscales'],
+        ['states a tax scheme outside the table', { responsabilidadesFiscales: 'O-13', tributo: '03' }, 'invoices.buyer_fiscal_field_invalid', 'Tributo del que es responsable'],
+      ])('refuses a buyer that %s, naming the field, and writes no default in its place', (_case, fiscalProfile, messageKey, field) => {
+        expect(() => builder.build(input({ buyer: { ...buyer, fiscalProfile } }))).toThrow(
+          expect.objectContaining({ messageKey, params: { field, authority: 'DIAN' } }),
+        );
+      });
     });
 
     it('states a natural-person buyer by their cédula, not as a NIT, keeping every digit', () => {

@@ -1496,6 +1496,16 @@
     "en": "{{label}} is not a valid option",
     "pt": "{{label}} não é uma opção válida"
   },
+  "validation.fiscal.field_not_applicable": {
+    "es": "{{label}} no corresponde a lo que declaraste en otro campo",
+    "en": "{{label}} does not apply given what you stated in another field",
+    "pt": "{{label}} não se aplica ao que você declarou em outro campo"
+  },
+  "validation.fiscal.field_not_combinable": {
+    "es": "{{label}} combina una opción que va sola con otras",
+    "en": "{{label}} combines an option that stands alone with others",
+    "pt": "{{label}} combina uma opção que deve ir sozinha com outras"
+  },
   "validation.fiscal.label_not_expected_format": {
     "es": "{{label}} no tiene el formato esperado",
     "en": "{{label}} is not in the expected format",

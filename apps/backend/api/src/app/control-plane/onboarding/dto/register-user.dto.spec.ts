@@ -41,7 +41,7 @@ describe('RegisterUserDto', () => {
     DO: { tipoIngreso: '01' },
     MX: { regimenFiscal: '601' },
     AR: { condicionIva: '1', puntoVenta: '0001' },
-    CO: { responsabilidadesFiscales: 'O-13' },
+    CO: { responsabilidadesFiscales: 'O-13', tributo: '01' },
     BR: { regimeTributario: '1', inscricaoEstadual: 'ISENTO' },
     CL: { giro: 'Servicios de software', codigoActividadEconomica: '620100' },
     PE: { ubigeo: '150101' },
@@ -246,6 +246,22 @@ describe('RegisterUserDto — fiscal identity', () => {
 
     it('rejects a non-object', async () => {
       expect(await errorsFor({ fiscalProfile: 'nope' })).toContain('fiscalProfile');
+    });
+
+    // Each problem says what it is. The rule learned two reasons — an answer another one rules out,
+    // and an option that stands alone chosen beside others — and both fell to «not for this country».
+    it('names each problem by its own message', async () => {
+      const keysFor = async (countryCode: string, fiscalProfile: Record<string, unknown>) => {
+        // Only the fiscal profile's message is read: the rest of the payload is the Dominican base.
+        const dto = plainToInstance(RegisterUserDto, { ...base, countryCode, fiscalProfile });
+        const [error] = (await validate(dto)).filter((candidate) => candidate.property === 'fiscalProfile');
+        const [, params] = Object.values(error?.constraints ?? {})[0]?.split(/\|(.*)/s) ?? [];
+        return (JSON.parse(params ?? '{"details":[]}') as { details: Array<{ key: string }> }).details.map((detail) => detail.key);
+      };
+
+      expect(await keysFor('CO', { responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' })).toEqual(['validation.fiscal.field_not_combinable']);
+      expect(await keysFor('CO', { responsabilidadesFiscales: 'O-13' })).toEqual(['validation.fiscal.field_required']);
+      expect(await keysFor('CO', { responsabilidadesFiscales: 'O-13', tributo: '03' })).toEqual(['validation.fiscal.field_unknown_option']);
     });
 
     it('accepts an empty object for a country that asks for nothing extra', async () => {

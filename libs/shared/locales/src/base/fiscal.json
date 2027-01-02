@@ -227,6 +227,21 @@
     "en": "Select every one listed on your RUT. They travel as a list in the electronic invoice's XML.",
     "pt": "Selecione todas as que constam no seu RUT. Elas seguem como lista no XML da nota eletrônica."
   },
+  "fiscal.help.co_party_tax_scheme": {
+    "es": "El que figura en tu RUT; «No aplica» si no eres responsable del IVA ni del INC.",
+    "en": "The one on your RUT; «No aplica» if you are responsible for neither IVA nor INC.",
+    "pt": "O que consta no seu RUT; «No aplica» se você não é responsável pelo IVA nem pelo INC."
+  },
+  "fiscal.help.co_buyer_responsibilities": {
+    "es": "Las que figuran en el RUT del cliente; «No aplica – Otros» si no tiene ninguna de las demás.",
+    "en": "The ones on the customer’s RUT; «No aplica – Otros» if it holds none of the others.",
+    "pt": "As que constam no RUT do cliente; «No aplica – Otros» se ele não tiver nenhuma das demais."
+  },
+  "fiscal.help.co_buyer_party_tax_scheme": {
+    "es": "El que figura en el RUT del cliente; «No aplica» si no es responsable del IVA ni del INC.",
+    "en": "The one on the customer’s RUT; «No aplica» if it is responsible for neither IVA nor INC.",
+    "pt": "O que consta no RUT do cliente; «No aplica» se ele não é responsável pelo IVA nem pelo INC."
+  },
   "fiscal.help.do_economic_activity": {
     "es": "La actividad registrada en el RNC. La DGII la recibe en cada e-CF.",
     "en": "The activity registered in the RNC. The DGII receives it on every e-CF.",
@@ -306,6 +321,11 @@
     "es": "Inscrição Estadual (IE)",
     "en": "State registration (IE)",
     "pt": "Inscrição Estadual"
+  },
+  "fiscal.labels.co_party_tax_scheme": {
+    "es": "Tributo del que es responsable",
+    "en": "Tax it is responsible for",
+    "pt": "Tributo pelo qual é responsável"
   },
   "fiscal.labels.commune": {
     "es": "Comuna",
@@ -399,6 +419,11 @@
     "es": "Este valor no tiene el formato que pide la autoridad.",
     "en": "This value does not have the format the authority requires.",
     "pt": "Este valor não tem o formato que a autoridade exige."
+  },
+  "fiscal.fields.not_combinable": {
+    "es": "Una de las opciones elegidas va sola: quita las demás o quítala a ella.",
+    "en": "One of the chosen options stands alone: remove the others, or remove it.",
+    "pt": "Uma das opções escolhidas deve ir sozinha: retire as demais ou retire-a."
   },
   "fiscal.fields.as_company": {
     "es": "Como lo declara la empresa",

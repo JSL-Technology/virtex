@@ -72,6 +72,8 @@ export interface CountryPackFiscalOption {
   labelKey: string | null;
   /** Offered only to these kinds of person, where the authority's catalogue says so; null: to every kind. */
   appliesTo: Array<'company' | 'individual'> | null;
+  /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
+  exclusive: boolean;
 }
 
 /**

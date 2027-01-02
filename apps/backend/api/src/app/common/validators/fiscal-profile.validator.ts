@@ -13,6 +13,7 @@ import {
   taxpayerKindAffectsValidation,
   validateFiscalFields,
   validateTaxId,
+  type FiscalFieldError,
   type TaxpayerKindValue,
 } from '../../markets';
 
@@ -252,15 +253,20 @@ export class FiscalProfileForCountryConstraint implements ValidatorConstraintInt
 
     // Each problem is its own key with its own field label; the factory translates them and joins
     // them with `Intl.ListFormat`, so the separator is the reader's, not a hardcoded semicolon.
-    const reasons: Record<string, string> = {
+    // One message per reason, and every reason has one: a new reason the market's rule learns is a
+    // compile error here, not the message of another (it fell to «not for this country»).
+    const reasons: Record<FiscalFieldError['reason'], string> = {
       required: 'validation.fiscal.field_required',
       unknown_option: 'validation.fiscal.field_unknown_option',
       bad_format: 'validation.fiscal.label_not_expected_format',
+      unexpected: 'validation.fiscal.field_not_for_country',
+      not_applicable: 'validation.fiscal.field_not_applicable',
+      not_combinable: 'validation.fiscal.field_not_combinable',
     };
 
     return message('validation.fiscal.profile_incomplete', {
       details: errors.map((error) => ({
-        key: reasons[error.reason] ?? 'validation.fiscal.field_not_for_country',
+        key: reasons[error.reason],
         params: { label: error.label },
       })),
     });

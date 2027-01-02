@@ -32,6 +32,8 @@ export interface FiscalFieldOption {
   appliesTo?: TaxpayerKind[];
   /** The first-level division of the address the entry lies in: offered only within it. */
   division?: string;
+  /** In a multi-valued field: an answer that stands alone, never chosen beside another. */
+  exclusive?: boolean;
 }
 
 /**

@@ -273,6 +273,19 @@ describeWithDb('the six regime adapters', () => {
   describe('Colombia — DIAN', () => {
     const adapter = () => new DianRegimeAdapter(vault, signatures, transport, ranges);
 
+    // What a Colombian company's RUT records, as its fiscal profile states it (L-8b3e): the document
+    // writes its responsibilities and the tax it is responsible for from here, never a default.
+    const COLOMBIAN_ISSUER = { responsabilidadesFiscales: 'O-13,O-15', tributo: '01' };
+    // And what the buyer's does, as the customer record answers the market's buyer fields.
+    const colombianBuyer = async (fiscalProfile: Record<string, string> = { responsabilidadesFiscales: 'O-23', tributo: 'ZA' }) => {
+      await db.admin.getRepository(Customer).update(customerId, { fiscalProfile });
+      buyer = buyerSnapshotOf(await db.admin.getRepository(Customer).findOneByOrFail({ id: customerId }));
+    };
+    beforeEach(async () => {
+      await db.admin.getRepository(Organization).update(organizationId, { fiscalProfile: COLOMBIAN_ISSUER });
+      await colombianBuyer();
+    });
+
     const withResolution = async () =>
       registerRange({
         organizationId,
@@ -297,6 +310,51 @@ describeWithDb('the six regime adapters', () => {
         // SHA-384, 96 hex characters. A CUFE of any other length is not a CUFE.
         expect(document.documentKey).toMatch(/^[0-9a-f]{96}$/);
         expect(document.payload).toContain('<cbc:InvoiceTypeCode>01</cbc:InvoiceTypeCode>');
+      }));
+
+    it('states each party’s responsibilities and the tax it is responsible for, as each declared them', () =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
+        await settingsFor({ countryCode: 'CO' });
+
+        const { payload } = await adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }));
+        const supplier = payload.slice(payload.indexOf('<cac:AccountingSupplierParty>'), payload.indexOf('</cac:AccountingSupplierParty>'));
+        const customer = payload.slice(payload.indexOf('<cac:AccountingCustomerParty>'), payload.indexOf('</cac:AccountingCustomerParty>'));
+
+        // FAJ26 and FAK26: the codes separated by `;`. FAJ39–41 and FAK39–41: the code and the name
+        // table 13.2.6.2 gives it.
+        expect(supplier).toContain('<cbc:TaxLevelCode>O-13;O-15</cbc:TaxLevelCode>');
+        expect(supplier).toMatch(/<cac:TaxScheme>\s*<cbc:ID>01<\/cbc:ID>\s*<cbc:Name>IVA<\/cbc:Name>/);
+        expect(customer).toContain('<cbc:TaxLevelCode>O-23</cbc:TaxLevelCode>');
+        expect(customer).toMatch(/<cac:TaxScheme>\s*<cbc:ID>ZA<\/cbc:ID>\s*<cbc:Name>IVA e INC<\/cbc:Name>/);
+      }));
+
+    it.each([
+      ['no responsibilities', { tributo: '01' }, 'einvoicing.missing.co.tax_responsibilities'],
+      ['a responsibility the DIAN does not publish', { responsabilidadesFiscales: 'O-99', tributo: '01' }, 'einvoicing.missing.co.tax_responsibilities'],
+      ['«No aplica – Otros» beside another responsibility', { responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' }, 'einvoicing.missing.co.tax_responsibilities'],
+      ['no tax scheme', { responsabilidadesFiscales: 'O-13' }, 'einvoicing.missing.co.party_tax_scheme'],
+      ['a tax scheme outside table 13.2.6.2', { responsabilidadesFiscales: 'O-13', tributo: '03' }, 'einvoicing.missing.co.party_tax_scheme'],
+    ])('refuses an issuer with %s, naming it, and writes no default in its place', (_case, fiscalProfile, missing) =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
+        await settingsFor({ countryCode: 'CO' });
+        await db.admin.getRepository(Organization).update(organizationId, { fiscalProfile });
+
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' })),
+        ).rejects.toMatchObject({ missing });
+      }));
+
+    it('refuses a buyer that has not answered what the DIAN asks of it, naming the field', () =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
+        await settingsFor({ countryCode: 'CO' });
+        await colombianBuyer({ responsabilidadesFiscales: 'O-13' });
+
+        await expect(
+          adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' })),
+        ).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Tributo del que es responsable', authority: 'DIAN' } });
       }));
 
     it('produces a signature that verifies against the certificate', () =>

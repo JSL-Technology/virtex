@@ -110,6 +110,13 @@ export interface FiscalFieldOption {
    * division is not known, none is.
    */
   division?: string;
+  /**
+   * An answer that stands alone in a multi-valued field: chosen, it is the only one. Colombia's
+   * `R-99-PN` («No aplica – Otros») is what a taxpayer states when it holds none of the other
+   * responsibilities (Anexo técnico 1.9, table 13.2.6.1), so a list that names it beside another
+   * one contradicts itself.
+   */
+  exclusive?: boolean;
 }
 
 /**

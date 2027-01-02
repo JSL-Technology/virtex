@@ -1,4 +1,4 @@
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import type { CountryPackFiscalField } from '@virtex/shared/types';
 import { FiscalFieldOption, FiscalFieldSpec, TaxpayerKind } from '../../../core/services/country.service';
 
@@ -22,6 +22,7 @@ export function fiscalFieldOfPack(field: CountryPackFiscalField): FiscalFieldSpe
       label: option.label,
       labelKey: option.labelKey ?? undefined,
       appliesTo: option.appliesTo ?? undefined,
+      exclusive: option.exclusive || undefined,
     })),
     hideCodes: field.hideCodes,
     pattern: field.pattern ?? undefined,
@@ -110,8 +111,9 @@ export function syncFiscalFieldControls(
   }
 
   for (const field of specs) {
-    const validators = field.required && options.required !== false ? [Validators.required] : [];
+    const validators: ValidatorFn[] = field.required && options.required !== false ? [Validators.required] : [];
     if (field.type === 'text' && field.pattern) validators.push(Validators.pattern(field.pattern));
+    if (field.multiple && field.options?.some((option) => option.exclusive)) validators.push(exclusiveOptions(field));
     const current = group.get(field.key);
     if (!current) {
       // A multi-valued field holds an array from the start: initialised with `''`, a control whose
@@ -132,6 +134,19 @@ export function syncFiscalFieldControls(
     current.setValidators(validators);
     current.updateValueAndValidity({ emitEvent: false });
   }
+}
+
+/**
+ * A multi-valued answer that names an option standing alone (`exclusive`) beside another one, as the
+ * server refuses it (`not_combinable`): Colombia's «No aplica – Otros» is stated when none of the
+ * other responsibilities applies.
+ */
+export function exclusiveOptions(field: FiscalFieldSpec): ValidatorFn {
+  const alone = new Set((field.options ?? []).filter((option) => option.exclusive).map((option) => option.code));
+  return (control: AbstractControl): ValidationErrors | null => {
+    const chosen = Array.isArray(control.value) ? (control.value as string[]).filter(Boolean) : [];
+    return chosen.length > 1 && chosen.some((code) => alone.has(code)) ? { not_combinable: true } : null;
+  };
 }
 
 /** The answers worth sending: trimmed, without the ones left empty. */

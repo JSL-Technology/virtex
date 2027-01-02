@@ -113,6 +113,29 @@ describe('fiscal field controls', () => {
     expect(buyerFieldsBinding([STANDING, REGISTRATION], { kind: null, identified: false }).map((field) => field.required)).toEqual([false, false]);
   });
 
+  // Colombia's «No aplica – Otros» is stated when none of the other responsibilities applies: the
+  // form refuses it beside another one, as the server does (`not_combinable`), before it is sent.
+  it('refuses an option that stands alone chosen beside another one', () => {
+    const fb = new FormBuilder();
+    const group = fb.group({});
+    const alone: FiscalFieldSpec = { ...RESPONSIBILITIES, options: [...(RESPONSIBILITIES.options ?? []), { code: 'R-99-PN', label: 'No aplica – Otros', exclusive: true }] };
+    syncFiscalFieldControls(group, [alone], fb);
+    const control = group.get('responsabilidades')!;
+
+    control.setValue(['O-13', 'O-15']);
+    expect(control.errors).toBeNull();
+    control.setValue(['R-99-PN']);
+    expect(control.errors).toBeNull();
+    control.setValue(['O-13', 'R-99-PN']);
+    expect(control.errors).toEqual({ not_combinable: true });
+
+    // A field none of whose options stands alone carries no such rule.
+    const plain = fb.group({});
+    syncFiscalFieldControls(plain, [RESPONSIBILITIES], fb);
+    plain.get('responsabilidades')!.setValue(['O-13', 'O-15']);
+    expect(plain.get('responsabilidades')!.errors).toBeNull();
+  });
+
   it('sends only what was answered', () => {
     expect(answeredFiscalFields({ tipoIngreso: ' 04 ', other: '', list: ['O-13', ''], none: [] })).toEqual({ tipoIngreso: '04', list: ['O-13'] });
   });
@@ -158,6 +181,23 @@ describe('VxFiscalFieldsComponent', () => {
     expect(options).toContain('04 — Ingresos por arrendamientos');
     // Optional: no required marker.
     expect(fixture.nativeElement.querySelector('label').textContent).not.toContain('*');
+  });
+
+  it('says why a choice that combines an option standing alone is refused', () => {
+    TestBed.configureTestingModule({ imports: [VxFiscalFieldsComponent], providers: [provideTranslateService()] });
+    const fixture = TestBed.createComponent(VxFiscalFieldsComponent);
+    const fb = new FormBuilder();
+    const group = fb.group({});
+    const alone: FiscalFieldSpec = { ...RESPONSIBILITIES, options: [...(RESPONSIBILITIES.options ?? []), { code: 'R-99-PN', label: 'No aplica – Otros', exclusive: true }] };
+    syncFiscalFieldControls(group, [alone], fb);
+    fixture.componentRef.setInput('group', group);
+    fixture.componentRef.setInput('fields', [alone]);
+    const control = group.get('responsabilidades')!;
+    control.setValue(['O-13', 'R-99-PN']);
+    control.markAsTouched();
+    fixture.detectChanges();
+    // The message key, untranslated under an empty catalogue: the reason, not «malformed».
+    expect(fixture.nativeElement.textContent).toContain('fiscal.fields.not_combinable');
   });
 
   it('a multi-valued field is a list, never a single code', () => {

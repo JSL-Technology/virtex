@@ -52,6 +52,9 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   let rut: string;
   let customerId: string;
   const TODAY = '2026-11-09';
+  // A Colombian adquiriente's answers to what the DIAN asks of it: its responsibilities, and the tax
+  // it is responsible for (Anexo técnico 1.9, tables 13.2.6.1 and 13.2.6.2).
+  const COLOMBIAN_BUYER = { responsabilidadesFiscales: 'O-13', tributo: '01' };
 
   beforeAll(async () => {
     db = await openAppRoleHarness();
@@ -329,9 +332,25 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
     it('prefixes the consecutive with the resolution prefix, and the expiry travels with the number', () =>
       db.asTenant(organizationId, async () => {
         await register({ countryCode: 'CO', documentType: '01', series: 'FE2', startsAt: 1_000, endsAt: 2_000, authorizationCode: '18760000001', validUntil: '2027-12-31', secret: 'clave-tecnica-de-la-resolucion' });
-        const assignment = await issue('CO', { currencyCode: 'COP' });
+        // The adquiriente states its responsibilities and the tax it is responsible for (L-8b3e).
+        const assignment = await issue('CO', { currencyCode: 'COP', customerFiscalProfile: COLOMBIAN_BUYER });
         // A prefix carrying a digit is exactly what reading the consecutive back out of the number got wrong.
         expect(assignment).toMatchObject({ fiscalNumber: 'FE21000', sequence: 1_000, series: 'FE2', expiresAt: '2027-12-31' });
+      }));
+
+    it('numbers no document for a buyer that has not stated what its RUT records, or stated it alongside «No aplica – Otros»', () =>
+      db.asTenant(organizationId, async () => {
+        await register({ countryCode: 'CO', documentType: '01', series: 'FE2', startsAt: 1_000, endsAt: 2_000, authorizationCode: '18760000001', validUntil: '2027-12-31', secret: 'clave-tecnica-de-la-resolucion' });
+        const sale = (customerFiscalProfile: Record<string, string>) => issue('CO', { currencyCode: 'COP', customerFiscalProfile });
+
+        await expect(sale({})).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_missing', params: { field: 'Responsabilidades fiscales', authority: 'DIAN' } });
+        await expect(sale({ responsabilidadesFiscales: 'O-13' })).rejects.toMatchObject({
+          messageKey: 'invoices.buyer_fiscal_field_missing',
+          params: expect.objectContaining({ field: 'Tributo del que es responsable' }),
+        });
+        await expect(sale({ responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' })).rejects.toMatchObject({ messageKey: 'invoices.buyer_fiscal_field_invalid' });
+        // Nothing was spent on the documents it refused.
+        expect(await sale(COLOMBIAN_BUYER)).toMatchObject({ fiscalNumber: 'FE21000', sequence: 1_000 });
       }));
 
     it('numbers within the série and writes the nNF bare', () =>
@@ -511,7 +530,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
           organizationId, countryCode: 'CO', documentType: '01', series: 'SETP', startsAt: 1, endsAt: 1_000_000, currentSequence: 0, isActive: true, validUntil: '2020-01-31',
           secretKind: FiscalRangeSecretKind.TECHNICAL_KEY, encryptedSecret, encryptionKeyId: CertificateVaultService.keyIdOf(encryptedSecret),
         });
-        await expect(issue('CO', { currencyCode: 'COP' })).rejects.toMatchObject({ messageKey: 'einvoicing.authorization_type_type_range_expired_date' });
+        await expect(issue('CO', { currencyCode: 'COP', customerFiscalProfile: COLOMBIAN_BUYER })).rejects.toMatchObject({ messageKey: 'einvoicing.authorization_type_type_range_expired_date' });
       }));
 
     it('refuses to issue at all when the tenant holds no range for the type', () =>

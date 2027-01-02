@@ -4413,3 +4413,113 @@ Todo esto es F-53 (#100), que lleva la NF-e al layout 4.00 completo.
   formulario pide, ofrece u oculta la IE según la situación, y envía lo que el servidor acepta).
 - `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
   sigue cumplido.
+
+## F-56 · La factura de la DIAN no declaraba ninguna responsabilidad fiscal y declaraba a toda parte responsable del IVA (L-8b3e)
+
+**Evidencia** (`a6c87b7b`):
+
+- `einvoicing/regimes/co/dian.builder.ts:280`:
+  `legal.ele('cac:TaxScheme').ele('cbc:ID', {}, '01').up().ele('cbc:Name', {}, 'IVA')`.
+  - `party()` escribía el mismo tributo, `01 IVA`, para el emisor y para el adquiriente. Una
+    empresa responsable del INC, o de ningún tributo, se declaraba responsable del IVA.
+  - El Anexo técnico 1.9 (Resolución 000165 de 2023) pide el tributo de cada parte, con su código
+    y su nombre de la tabla 13.2.6.2: reglas FAJ39–41 para el emisor y FAK39–41 para el adquiriente.
+- El mismo `party()` no escribía `cbc:TaxLevelCode`.
+  - La regla FAJ26 del anexo lo exige al emisor (1..1, rechazo): son las responsabilidades que
+    registra su RUT, separadas por `;`.
+  - La regla FAK26 lo pide al adquiriente.
+  - El perfil fiscal de la empresa ya pedía `responsabilidadesFiscales`, pero nada lo leía.
+- `markets/co/identity.ts:79`: `{ code: 'R-99-PN', label: 'No responsable de IVA' }`.
+  - La tabla 13.2.6.1 dice «No aplica – Otros»: es lo que declara quien no tiene ninguna de las
+    otras cuatro responsabilidades. Por eso va sola.
+  - «No responsable de IVA» es otro hecho: una empresa puede no ser responsable del IVA y ser a la
+    vez gran contribuyente.
+  - El validador aceptaba `O-13,R-99-PN`, una lista que se contradice.
+- `markets/co/identity.ts:101`: `buyerFiscalFields: []`. El mercado no le pedía nada al
+  adquiriente.
+- `markets/queries/identity.ts:414`: `if (field.required) errors.push(...)`. La rama de los
+  campos de varios valores solo miraba `field.required`: no aplicaba `dependsOn` (F-54) y no podía
+  rechazar una combinación.
+- `common/validators/fiscal-profile.validator.ts:255` y `:263`: los mensajes estaban en un
+  `Record<string, string>` con `?? 'validation.fiscal.field_not_for_country'`.
+  - Todo motivo que el mapa no conocía caía en «no corresponde a este país». El motivo
+    `not_applicable`, añadido en F-54, ya caía ahí.
+
+**Corrección.**
+
+- **Una opción que va sola, genérica.**
+  - `FiscalFieldOption.exclusive` (`markets/contracts/identity.ts`) marca una respuesta que no se
+    combina con otras en un campo de varios valores.
+  - `validateFiscalValues` añade el motivo `not_combinable` cuando esa opción se elige junto a
+    otra.
+  - La rama de varios valores ahora usa `bindingOf`, como la de un solo valor. Una dependencia la
+    obliga o la rechaza igual.
+  - El contrato del país (`CountryPackFiscalOption.exclusive`) la publica. La descripción del
+    contrato público lo dice (`, alone`) y dice que la respuesta va en códigos separados por comas.
+  - El cliente añade el validador `exclusiveOptions` al control (`fiscal-field-controls.ts`) y su
+    mensaje `fiscal.fields.not_combinable`. El componente elige el mensaje por el motivo
+    (`errorKey`), no «formato inválido» para todo lo que no es «obligatorio».
+- **Un mensaje por motivo, exhaustivo por tipo.** El mapa de `fiscal-profile.validator.ts` es un
+  `Record<FiscalFieldError['reason'], string>`, sin valor por defecto.
+  - Los motivos nuevos tienen su clave: `validation.fiscal.field_not_applicable` y
+    `validation.fiscal.field_not_combinable`.
+  - Un motivo futuro sin mensaje no compila.
+- **El mercado colombiano declara las dos tablas del anexo.**
+  - `FISCAL_RESPONSIBILITIES` usa la redacción de la tabla 13.2.6.1. `R-99-PN` se llama «No aplica
+    – Otros» y es `exclusive`.
+  - `PARTY_TAX_SCHEMES` es la tabla 13.2.6.2: `01 IVA`, `04 INC`, `ZA IVA e INC` y `ZZ No aplica`.
+    - La etiqueta es el `cbc:Name` que el documento escribe con el código. Así el código y el
+      nombre no pueden contradecirse.
+    - Los códigos son del UBL y no del RUT (el RUT numera 48 y 49), así que ninguna pantalla los
+      muestra (`hideCodes`).
+  - La empresa contesta también `tributo`.
+  - El adquiriente contesta `responsabilidadesFiscales` y `tributo`, obligatorios cuando se
+    identifica con un documento (`requiredOf: 'identified'`).
+- **El documento escribe lo que cada parte declaró, sin valor por defecto.**
+  - `DianRegimeAdapter.issuerOf` valida el perfil de la empresa con la regla del mercado y entrega
+    un `DianPartyTaxProfile` ya resuelto. Lo que falta lo nombra con `RegimeNotConfigured`:
+    `einvoicing.missing.co.tax_responsibilities` o `einvoicing.missing.co.party_tax_scheme`.
+  - El builder resuelve el perfil del adquiriente con `buyerFiscalFieldProblems`, la misma regla
+    que aplicó la numeración.
+  - `party()` escribe `cbc:TaxLevelCode` (los códigos unidos por `;`) entre `cbc:CompanyID` y
+    `cac:TaxScheme`, como ordena el anexo. Escribe `cac:TaxScheme` con el código y el nombre de la
+    parte.
+  - `partyTaxProfileOf` toma el nombre del tributo de la opción del mercado. No hay una segunda
+    tabla.
+- **La numeración rechaza primero.** `MarketFiscalAdapter.assertBuyerAnswered` ya aplica los campos
+  del comprador de cada mercado (L-8b3b). Un adquiriente que no contestó, o que combinó «No aplica
+  – Otros», no gasta ningún número.
+
+**Lo que no cubre.** Todo esto pasa a F-55 (#101), que lleva la factura de la DIAN al anexo 1.9
+completo.
+
+- El consumidor final. El comprador por defecto del mercado (`markets/co/documents.ts`) no tiene
+  documento, y el builder lo rechaza por su nombre, como antes. La DIAN pide el tipo 13 con el
+  número `222222222222`, `R-99-PN` y `ZZ`.
+- `cac:PartyLegalEntity` (FAJ42), `cac:RegistrationAddress` (FAJ28) y el correo del adquiriente
+  (FAK55).
+- La validación contra el XSD oficial.
+
+**Pruebas.**
+
+- `markets/fiscal-fields.spec.ts`:
+  - los campos del adquiriente y sus dos tablas;
+  - obligatorios solo con documento;
+  - `not_combinable`, `unknown_option` y el almacenamiento en orden;
+  - la empresa con la misma regla;
+  - una opción `exclusive` solo existe en un campo de varios valores, y nunca es la única opción.
+- `control-plane/onboarding/dto/register-user.dto.spec.ts`: el alta nombra cada problema con su
+  propio mensaje.
+- `einvoicing/regimes/co/dian.spec.ts`:
+  - el `TaxLevelCode` y el `TaxScheme` de cada parte, en el orden del anexo;
+  - `R-99-PN` con `ZZ`;
+  - cuatro adquirientes rechazados, cada uno nombrando el campo.
+- `einvoicing/regimes/regime-adapters.spec.ts`, contra PostgreSQL:
+  - el emisor y el adquiriente escriben lo que declararon;
+  - cinco perfiles del emisor rechazados, cada uno nombrando lo que falta;
+  - un adquiriente sin tributo, rechazado.
+- `invoices/adapters/market-numbering.integration.spec.ts`: la numeración no gasta ningún número en
+  un adquiriente sin respuestas, sin tributo o con «No aplica – Otros» combinado.
+- Cliente, `fiscal-fields.spec.ts`: el control rechaza la combinación, y el componente dice por qué.
+- `docs:public-api` regeneró el contrato; `public-api-compat` confirma que el contrato de HEAD
+  sigue cumplido.

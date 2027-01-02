@@ -1794,6 +1794,16 @@
     "en": "your digital signature certificate",
     "pt": "o seu certificado de assinatura digital"
   },
+  "einvoicing.missing.co.tax_responsibilities": {
+    "es": "las responsabilidades fiscales de la empresa, tal como figuran en su RUT, en su perfil fiscal",
+    "en": "the company’s tax responsibilities, as its RUT records them, in its fiscal profile",
+    "pt": "as responsabilidades fiscais da empresa, como constam no seu RUT, no seu perfil fiscal"
+  },
+  "einvoicing.missing.co.party_tax_scheme": {
+    "es": "el tributo del que la empresa es responsable (IVA, INC, ambos o ninguno), en su perfil fiscal",
+    "en": "the tax the company is responsible for (IVA, INC, both or neither), in its fiscal profile",
+    "pt": "o tributo pelo qual a empresa é responsável (IVA, INC, ambos ou nenhum), no seu perfil fiscal"
+  },
   "einvoicing.missing.do.certificate": {
     "es": "tu certificado digital de la DGII",
     "en": "your DGII digital certificate",

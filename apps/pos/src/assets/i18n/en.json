@@ -1111,6 +1111,8 @@
   "validation.fiscal.country_not_available": "That country is not available for registration yet.",
   "validation.fiscal.division_invalid": "Select a valid administrative division.",
   "validation.fiscal.division_invalid_for_country": "Select a valid value for {{label}}.",
+  "validation.fiscal.field_not_applicable": "{{label}} does not apply given what you stated in another field",
+  "validation.fiscal.field_not_combinable": "{{label}} combines an option that stands alone with others",
   "validation.fiscal.field_not_for_country": "{{label}} does not apply to this country",
   "validation.fiscal.field_required": "{{label}} is required",
   "validation.fiscal.field_unknown_option": "{{label}} is not a valid option",

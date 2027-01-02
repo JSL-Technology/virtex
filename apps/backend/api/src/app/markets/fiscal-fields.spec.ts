@@ -307,6 +307,47 @@ describe('country fiscal fields', () => {
       });
     });
 
+    /**
+     * The DIAN's document states each party's responsibilities (`TaxLevelCode`, table 13.2.6.1) and
+     * the tax it is responsible for (`TaxScheme`, table 13.2.6.2), the adquiriente's included
+     * (L-8b3e). `R-99-PN` («No aplica – Otros») is what a party states when it holds none of the
+     * others: it stands alone.
+     */
+    it('asks the Colombian buyer its responsibilities and its tax scheme, and «No aplica – Otros» alone', () => {
+      const reasons = (taxId: string | null, values: Record<string, unknown>) =>
+        validateBuyerFiscalFields('CO', { kind: 'company', taxId }, values).map((error) => `${error.key}:${error.reason}`);
+      expect(buyerFiscalFieldsFor('CO').map((field) => field.key)).toEqual(['responsabilidadesFiscales', 'tributo']);
+      expect((buyerFiscalFieldsFor('CO')[1].options ?? []).map((option) => `${option.code} ${option.label}`)).toEqual(['01 IVA', '04 INC', 'ZA IVA e INC', 'ZZ No aplica']);
+
+      expect(reasons('9016543213', {})).toEqual(['responsabilidadesFiscales:required', 'tributo:required']);
+      expect(reasons('9016543213', { responsabilidadesFiscales: 'O-13,O-23', tributo: '01' })).toEqual([]);
+      expect(reasons('9016543213', { responsabilidadesFiscales: ['O-15'], tributo: 'ZZ' })).toEqual([]);
+      expect(reasons('9016543213', { responsabilidadesFiscales: 'R-99-PN', tributo: 'ZZ' })).toEqual([]);
+      expect(reasons('9016543213', { responsabilidadesFiscales: 'O-13,R-99-PN', tributo: '01' })).toEqual(['responsabilidadesFiscales:not_combinable']);
+      expect(reasons('9016543213', { responsabilidadesFiscales: 'O-13,O-99', tributo: '01' })).toEqual(['responsabilidadesFiscales:unknown_option']);
+      expect(reasons('9016543213', { responsabilidadesFiscales: 'O-13', tributo: '03' })).toEqual(['tributo:unknown_option']);
+      // A buyer with no document — the consumidor final — is asked nothing.
+      expect(reasons(null, {})).toEqual([]);
+      // The company answers the same tables, with the same rule.
+      expect(validateFiscalFields('CO', 'company', { responsabilidadesFiscales: 'R-99-PN,O-47', tributo: '04' }).map((error) => error.reason)).toEqual(['not_combinable']);
+      // Stored comma-separated and in order, as any multi-valued answer.
+      expect(normalizeBuyerFiscalFields('CO', 'company', { responsabilidadesFiscales: ['O-23', 'O-13'], tributo: ' ZA ' })).toEqual({
+        responsabilidadesFiscales: 'O-13,O-23',
+        tributo: 'ZA',
+      });
+    });
+
+    it('an option that stands alone belongs to a field that admits several, and never is the only option', () => {
+      for (const market of allMarkets()) {
+        for (const field of [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields]) {
+          const alone = (field.options ?? []).filter((option) => option.exclusive);
+          if (!alone.length) continue;
+          expect({ market: market.code, field: field.key, multiple: field.multiple }).toEqual({ market: market.code, field: field.key, multiple: true });
+          expect((field.options ?? []).length).toBeGreaterThan(alone.length);
+        }
+      }
+    });
+
     it('a field that follows another names one the market asks, and answers none of the same codes both ways', () => {
       for (const market of allMarkets()) {
         const fields = [...market.identity.fiscalFields, ...market.identity.buyerFiscalFields];

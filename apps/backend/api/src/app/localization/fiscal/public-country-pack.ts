@@ -21,6 +21,7 @@ function publicFiscalField(field: FiscalFieldSpec): CountryPackFiscalField {
       label: option.label,
       labelKey: option.labelKey ?? null,
       appliesTo: option.appliesTo ? [...option.appliesTo] : null,
+      exclusive: option.exclusive === true,
     })),
     hideCodes: field.hideCodes ?? false,
     pattern: field.pattern ?? null,

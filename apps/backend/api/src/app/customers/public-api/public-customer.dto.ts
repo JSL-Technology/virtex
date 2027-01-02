@@ -27,7 +27,9 @@ function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
   const codes = [...new Set(askedBy.flatMap(({ field }) => field.options?.map(({ code }) => code) ?? []))];
   const asked = askedBy.map(({ market, authority, field }) => {
     const whom = field.appliesTo ? `of a ${field.appliesTo.map((kind) => (kind === 'individual' ? 'natural person' : kind)).join(' or ')}` : 'of every buyer';
-    const options = field.options?.map(({ code, label }) => `\`${code}\` ${label}`).join('; ');
+    const options = field.options?.map(({ code, label, exclusive }) => `\`${code}\` ${label}${exclusive ? ', alone' : ''}`).join('; ');
+    // A multi-valued answer travels as one comma-separated string of codes.
+    const several = field.multiple ? ', one or more codes separated by commas' : '';
     // A field required only of a buyer that states a tax ID says so: one without it is not asked to answer.
     // A field that follows another answer says which answer binds it, and which rules it out.
     const quoted = (list: readonly string[]) => list.map((code) => `\`${code}\``).join(' or ');
@@ -40,7 +42,7 @@ function buyerFiscalProperty({ askedBy }: BuyerFiscalQuestion) {
           ? 'required, when `taxId` is stated,'
           : 'required';
     const shape = field.type === 'text' && field.pattern ? `, matching \`${field.pattern}\`` : '';
-    return `${market}, ${authority}: ${field.label}, ${required} ${whom}${shape}${options ? ` (${options})` : ''}.`;
+    return `${market}, ${authority}: ${field.label}, ${required} ${whom}${shape}${several}${options ? ` (${options})` : ''}.`;
   });
   return { type: String, ...(listed ? { enum: codes } : {}), description: asked.join(' ') };
 }
