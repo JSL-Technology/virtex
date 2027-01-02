@@ -1,4 +1,6 @@
 import * as crypto from 'node:crypto';
+import { SignedXml } from 'xml-crypto';
+import { DOMParser } from '@xmldom/xmldom';
 import { SiiBuilder, SiiBuildInput, siiDocumentId } from './sii.builder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
@@ -9,6 +11,7 @@ import { authorisationFile } from './authorised-folios.testing';
 import { siiSchemaViolations } from './sii-schema.testing';
 import { XmlSignatureService } from '../xml-signature.service';
 import { testSigningCertificate } from '../signing-certificate.testing';
+import { base64Lines } from '../base64-lines';
 
 /**
  * Chile — Documento Tributario Electrónico, SII (Formato DTE v2.5; Instructivo Emisión DTE).
@@ -149,6 +152,64 @@ describe('SII — Documento Tributario Electrónico', () => {
     }
   });
 
+  // ── In the envío that carries it (F-48) ───────────────────────────────────────────────────
+
+  /** The DTE inside an envío whose first two lines are the ones the SII requires (Instructivo, A.3.1). */
+  const inEnvio = (dte: string) =>
+    '<?xml version="1.0" encoding="ISO-8859-1"?>\n' +
+    '<EnvioDTE xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioDTE_v10.xsd" version="1.0">\n' +
+    `<SetDTE ID="SetDoc">\n${dte.replace('<?xml version="1.0" encoding="ISO-8859-1"?>\n', '')}\n</SetDTE>\n</EnvioDTE>`;
+
+  /** Whether the DTE's own signature verifies over `xml` as written. */
+  const dteSignatureVerifies = (xml: string): boolean => {
+    const signature = new DOMParser().parseFromString(xml, 'text/xml').getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#', 'Signature')[0];
+    const verifier = new SignedXml({ publicCert: certificate.certificatePem });
+    verifier.loadSignature(signature);
+    return verifier.checkSignature(xml);
+  };
+
+  it('is signed so that its signature still verifies inside the envío that carries it to the SII', () => {
+    const dte = signed(build());
+    expect(dteSignatureVerifies(dte)).toBe(true);
+    expect(dteSignatureVerifies(inEnvio(dte))).toBe(true);
+  });
+
+  it('would not verify there without `xsi` in scope of its Documento, which is why the DTE declares it', () => {
+    // The DTE as it was written before (F-47): its root declared the SII's namespace alone. Inclusive
+    // C14N writes the namespaces in scope, and the envío's `xmlns:xsi` is one of them there.
+    const dte = signed(build().replace(' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"', ''));
+    expect(dteSignatureVerifies(dte)).toBe(true);
+    expect(dteSignatureVerifies(inEnvio(dte))).toBe(false);
+  });
+
+  it('carries the timbre as it was sealed once signed, so its seal verifies over the document the buyer holds', () => {
+    // The entities the Instructivo requires in the glosses (A.2.4): a signer that re-serialised the
+    // document wrote `&quot;` back as a bare quote, and the SII computes the digest over the string.
+    const value = input({
+      buyer: { ...buyer, name: 'SOCIEDAD "EL ROBLE" O\'HIGGINS LTDA' },
+      invoice: { ...invoice, lineItems: [{ ...taxedLine, description: 'Cajón "premium" de O\'Higgins' }] } as unknown as Invoice,
+    });
+    const { xml, dd, frmt } = issue(value);
+    const dte = signed(xml);
+
+    const written = /<DD>[\s\S]*?<\/DD>/.exec(dte)?.[0] as string;
+    expect(written).toBe(dd);
+    expect(written).toContain('<RSR>SOCIEDAD &quot;EL ROBLE&quot; O&apos;HIGGINS LTDA</RSR>');
+    expect(crypto.createVerify('RSA-SHA1').update(Buffer.from(written, 'latin1')).verify(authorisation.publicKey, frmt, 'base64')).toBe(true);
+    expect(siiSchemaViolations(dte)).toEqual([]);
+  });
+
+  it('writes a line per tag and its base64 in lines of at most 76, before it is signed', () => {
+    const dte = signed(build());
+    // Each element of the header on its own line, not one continuous text (Instructivo, A.3.1).
+    expect(dte).toContain('<IdDoc>\n<TipoDTE>33</TipoDTE>\n<Folio>150</Folio>\n<FchEmis>2026-06-10</FchEmis>\n</IdDoc>');
+    for (const element of ['FRMT algoritmo="SHA1withRSA"', 'SignatureValue', 'X509Certificate']) {
+      const name = element.split(' ')[0];
+      const value = new RegExp(`<${element}>([\\s\\S]*?)</${name}>`).exec(dte)?.[1] as string;
+      expect(value.split('\n').every((line) => line.length > 0 && line.length <= 76)).toBe(true);
+    }
+  });
+
   it('is refused by the SII’s schema when signed in the profile of the other regimes, which is why it is not', () => {
     // RSA-SHA256, a SHA-256 digest and two transforms: what the DTE was signed with (F-47).
     const xml = build();
@@ -182,7 +243,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     // «PEÑALOLÉN»: the Ñ and the É are one byte each in ISO-8859-1 and two in UTF-8.
     const { xml, dd, frmt } = issue(input({ buyer: { ...buyer, name: 'FERRETERÍA PEÑALOLÉN LTDA' } }));
 
-    expect(xml).toContain(`<TED version="1.0">${dd}<FRMT algoritmo="SHA1withRSA">${frmt}</FRMT></TED>`);
+    expect(xml).toContain(`<TED version="1.0">\n${dd}\n<FRMT algoritmo="SHA1withRSA">${base64Lines(frmt)}</FRMT>\n</TED>`);
     const verifies = (bytes: Buffer) => crypto.createVerify('RSA-SHA1').update(bytes).verify(authorisation.publicKey, frmt, 'base64');
     expect(verifies(Buffer.from(dd, 'latin1'))).toBe(true);
     // The bytes it sealed before, which the SII does not read: the timbre would not verify there.
@@ -242,16 +303,16 @@ describe('SII — Documento Tributario Electrónico', () => {
 
   it('states no net amount, rate or VAT on an exenta, and marks its lines exempt', () => {
     const exempt = exemptInvoice;
-    const xml = builder.build(input({ invoice: exempt, authorisation: exemptFolios }), { dd: '<DD/>', frmt: 'x' });
+    const xml = builder.build(input({ invoice: exempt, authorisation: exemptFolios }), { dd: '<DD/>', frmt: 'AAAA' });
 
     // Formato DTE v2.5, fields 107, 111 and 112: «no corresponde» on a 34. It wrote all three.
-    expect(xml).toContain('<Totales><MntExe>1000000</MntExe><MntTotal>1000000</MntTotal></Totales>');
+    expect(xml).toContain('<Totales>\n<MntExe>1000000</MntExe>\n<MntTotal>1000000</MntTotal>\n</Totales>');
     expect(xml).not.toContain('MntNeto');
     expect(xml).not.toContain('TasaIVA');
     expect(xml).not.toContain('<IVA>');
     expect(xml).toContain('<IndExe>1</IndExe>');
 
-    expect(() => builder.build(input({ invoice: { ...exempt, tax: 190_000 } as Invoice, authorisation: exemptFolios }), { dd: '<DD/>', frmt: 'x' })).toThrow(
+    expect(() => builder.build(input({ invoice: { ...exempt, tax: 190_000 } as Invoice, authorisation: exemptFolios }), { dd: '<DD/>', frmt: 'AAAA' })).toThrow(
       expect.objectContaining({ messageKey: 'einvoicing.cl.exempt_invoice_bears_vat' }),
     );
   });
@@ -267,9 +328,9 @@ describe('SII — Documento Tributario Electrónico', () => {
 
     const xml = build({ invoice: mixed });
 
-    expect(xml).toContain('<MntNeto>1000000</MntNeto><MntExe>100000</MntExe><TasaIVA>19</TasaIVA><IVA>190000</IVA><MntTotal>1290000</MntTotal>');
+    expect(xml).toContain('<MntNeto>1000000</MntNeto>\n<MntExe>100000</MntExe>\n<TasaIVA>19</TasaIVA>\n<IVA>190000</IVA>\n<MntTotal>1290000</MntTotal>');
     expect(xml.match(/<IndExe>1<\/IndExe>/g)).toHaveLength(1);
-    expect(xml).toMatch(/<IndExe>1<\/IndExe><NmbItem>Flete exento<\/NmbItem>/);
+    expect(xml).toMatch(/<IndExe>1<\/IndExe>\n<NmbItem>Flete exento<\/NmbItem>/);
   });
 
   it('states the rate the taxed lines bear, and refuses two rather than taking the first or assuming 19', () => {
@@ -290,8 +351,8 @@ describe('SII — Documento Tributario Electrónico', () => {
 
     const xml = build({ invoice: discounted });
 
-    expect(xml).toContain('<QtyItem>1</QtyItem><PrcItem>1000000</PrcItem><DescuentoMonto>50000</DescuentoMonto><MontoItem>950000</MontoItem>');
-    expect(xml).toContain('<DscRcgGlobal><NroLinDR>1</NroLinDR><TpoMov>D</TpoMov><TpoValor>$</TpoValor><ValorDR>50000</ValorDR></DscRcgGlobal>');
+    expect(xml).toContain('<QtyItem>1</QtyItem>\n<PrcItem>1000000</PrcItem>\n<DescuentoMonto>50000</DescuentoMonto>\n<MontoItem>950000</MontoItem>');
+    expect(xml).toContain('<DscRcgGlobal>\n<NroLinDR>1</NroLinDR>\n<TpoMov>D</TpoMov>\n<TpoValor>$</TpoValor>\n<ValorDR>50000</ValorDR>\n</DscRcgGlobal>');
     expect(xml).toContain('<MntNeto>900000</MntNeto>');
   });
 
@@ -307,7 +368,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     const description = 'Servicio de soporte técnico anual para la plataforma de facturación, con mantención preventiva y correctiva';
     const xml = build({ invoice: { ...invoice, lineItems: [{ ...taxedLine, description }] } as unknown as Invoice });
 
-    expect(xml).toContain(`<NmbItem>${description.slice(0, 80).trimEnd()}</NmbItem><DscItem>${description}</DscItem>`);
+    expect(xml).toContain(`<NmbItem>${description.slice(0, 80).trimEnd()}</NmbItem>\n<DscItem>${description}</DscItem>`);
   });
 
   it.each([
@@ -327,7 +388,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     expect(xml).toContain('<Documento ID="DTE-33-150">');
     expect(xml).toMatch(/<Reference URI="#DTE-33-150">/);
     expect(xml).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
-    expect(xml).toMatch(/<KeyInfo><KeyValue><RSAKeyValue><Modulus>[A-Za-z0-9+/=]+<\/Modulus><Exponent>AQAB<\/Exponent><\/RSAKeyValue><\/KeyValue><X509Data><X509Certificate>/);
+    expect(xml).toMatch(/<KeyInfo><KeyValue><RSAKeyValue><Modulus>[A-Za-z0-9+/=\n]+<\/Modulus><Exponent>AQAB<\/Exponent><\/RSAKeyValue><\/KeyValue><X509Data><X509Certificate>/);
   });
 
   it('writes the type the document was numbered as: afecta, nota de crédito, nota de débito', () => {
@@ -343,7 +404,7 @@ describe('SII — Documento Tributario Electrónico', () => {
     });
 
     expect(xml).toContain(
-      '<Referencia><NroLinRef>1</NroLinRef><TpoDocRef>33</TpoDocRef><FolioRef>77</FolioRef><FchRef>2026-06-10</FchRef><CodRef>1</CodRef><RazonRef>Operación anulada por acuerdo</RazonRef></Referencia>',
+      '<Referencia>\n<NroLinRef>1</NroLinRef>\n<TpoDocRef>33</TpoDocRef>\n<FolioRef>77</FolioRef>\n<FchRef>2026-06-10</FchRef>\n<CodRef>1</CodRef>\n<RazonRef>Operación anulada por acuerdo</RazonRef>\n</Referencia>',
     );
     // Before the timbre, where the schema puts it.
     expect(xml.indexOf('<Referencia>')).toBeLessThan(xml.indexOf('<TED'));
@@ -386,13 +447,13 @@ describe('SII — Documento Tributario Electrónico', () => {
     expect(xml).toContain('<GiroEmis>Venta al por menor de computadores</GiroEmis>');
     expect(xml).not.toContain('retail');
     expect(xml).toContain('<Acteco>474100</Acteco>');
-    expect(xml).toContain('<DirOrigen>Av. Providencia 1234</DirOrigen><CmnaOrigen>Providencia</CmnaOrigen><CiudadOrigen>Santiago</CiudadOrigen>');
+    expect(xml).toContain('<DirOrigen>Av. Providencia 1234</DirOrigen>\n<CmnaOrigen>Providencia</CmnaOrigen>\n<CiudadOrigen>Santiago</CiudadOrigen>');
     expect(build({ origin: { address: 'Av. Providencia 1234', comuna: 'Providencia', city: null } })).not.toContain('CiudadOrigen');
   });
 
   it('states the giro the buyer answered, after its name, and its address and comuna', () => {
     expect(build()).toContain(
-      '<RUTRecep>77987654-3</RUTRecep><RznSocRecep>CLIENTE VALPARAISO LTDA</RznSocRecep><GiroRecep>Comercio al por mayor de insumos</GiroRecep><DirRecep>Av. Brasil 1234</DirRecep><CmnaRecep>Valparaíso</CmnaRecep>',
+      '<RUTRecep>77987654-3</RUTRecep>\n<RznSocRecep>CLIENTE VALPARAISO LTDA</RznSocRecep>\n<GiroRecep>Comercio al por mayor de insumos</GiroRecep>\n<DirRecep>Av. Brasil 1234</DirRecep>\n<CmnaRecep>Valparaíso</CmnaRecep>',
     );
   });
 

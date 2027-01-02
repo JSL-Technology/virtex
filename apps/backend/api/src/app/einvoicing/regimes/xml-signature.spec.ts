@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import { SignedXml } from 'xml-crypto';
 import { XmlSignatureService } from './xml-signature.service';
 import { selfSignedCertificate } from './signing-certificate.testing';
+import { base64Lines } from './base64-lines';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 
 /**
@@ -109,8 +110,51 @@ describe('XML signature profiles', () => {
       const b64 = (value: string | undefined) => Buffer.from(value as string, 'base64url').toString('base64');
 
       expect(signed).toContain(
-        `<KeyInfo><KeyValue><RSAKeyValue><Modulus>${b64(jwk.n)}</Modulus><Exponent>${b64(jwk.e)}</Exponent></RSAKeyValue></KeyValue>` +
-          `<X509Data><X509Certificate>${service.certificateBase64(certificate)}</X509Certificate></X509Data></KeyInfo>`,
+        `<KeyInfo><KeyValue><RSAKeyValue><Modulus>${base64Lines(b64(jwk.n))}</Modulus><Exponent>${b64(jwk.e)}</Exponent></RSAKeyValue></KeyValue>` +
+          `<X509Data><X509Certificate>${base64Lines(service.certificateBase64(certificate))}</X509Certificate></X509Data></KeyInfo>`,
+      );
+    });
+
+    it('returns the document it was given, character for character, with its signature as the root’s last child', () => {
+      // The five entities the Instructivo asks for in the timbre's glosses (A.2.4), a raw `>` and a
+      // line feed: the signer's own serialisation writes the first two back as bare quotes.
+      const given = '<DTE version="1.0">\n<Documento ID="DTE-33-7">\n<RSR>SOCIEDAD &quot;EL ROBLE&quot; &amp; O&apos;HIGGINS &lt;&gt; ></RSR>\n</Documento>\n</DTE>';
+      const signed = service.signForSii(given, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+
+      const signature = /<Signature xmlns="http:\/\/www\.w3\.org\/2000\/09\/xmldsig#">[\s\S]*<\/Signature>/.exec(signed)?.[0] as string;
+      expect(signed.replace(signature, '')).toBe(given);
+      expect(signed.endsWith(`${signature}</DTE>`)).toBe(true);
+      expect(verifies(signed)).toBe(true);
+
+      // Why it is placed rather than re-serialised: what xml-crypto writes back for the same input.
+      const rewritten = new SignedXml({
+        privateKey: certificate.privateKeyPem,
+        publicCert: certificate.certificatePem,
+        signatureAlgorithm: 'http://www.w3.org/2000/09/xmldsig#rsa-sha1',
+        canonicalizationAlgorithm: 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315',
+      });
+      rewritten.addReference({ xpath: "//*[@ID='DTE-33-7']", transforms: ['http://www.w3.org/TR/2001/REC-xml-c14n-20010315'], digestAlgorithm: 'http://www.w3.org/2000/09/xmldsig#sha1', uri: '#DTE-33-7' });
+      rewritten.computeSignature(given, { location: { reference: "/*[local-name(.)='DTE']", action: 'append' } });
+      expect(rewritten.getSignedXml()).toContain('<RSR>SOCIEDAD "EL ROBLE" &amp; O\'HIGGINS');
+    });
+
+    it('writes the signature’s value, the key’s modulus and the certificate in base64 lines of at most 76', () => {
+      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+
+      for (const element of ['SignatureValue', 'Modulus', 'X509Certificate']) {
+        const value = new RegExp(`<${element}>([\\s\\S]*?)</${element}>`).exec(signed)?.[1] as string;
+        const lines = value.split('\n');
+        expect(lines.length).toBeGreaterThan(1);
+        expect(lines.every((line) => line.length > 0 && line.length <= 76 && /^[A-Za-z0-9+/=]+$/.test(line))).toBe(true);
+      }
+      // The certificate in lines is still the certificate.
+      const certificateLines = /<X509Certificate>([\s\S]*?)<\/X509Certificate>/.exec(signed)?.[1] as string;
+      expect(certificateLines.replace(/\n/g, '')).toBe(service.certificateBase64(certificate));
+    });
+
+    it('refuses a document whose root is not the element the signature is appended to', () => {
+      expect(() => service.signForSii('<EnvioDTE><DTE><Documento ID="D"/></DTE></EnvioDTE>', certificate, { appendTo: 'DTE', elementId: 'D' })).toThrow(
+        expect.objectContaining({ messageKey: 'einvoicing.electronic_document_could_not_signed_detail' }),
       );
     });
 

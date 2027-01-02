@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { SignedXml } from 'xml-crypto';
+import { DOMParser } from '@xmldom/xmldom';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 import { InternalServerError } from '../../i18n/localized.exception';
+import { base64Lines } from './base64-lines';
 
 /**
  * The XML signature profiles the Latin American e-invoicing regimes use.
@@ -116,8 +118,37 @@ export class XmlSignatureService {
    *
    * SHA-1 is the SII's requirement here as it is for the timbre (`sealSha1Latin1`), and for no other
    * regime: kept a method of its own for the same reason.
+   *
+   * ## The document is returned as it was given, plus its signature (F-48)
+   *
+   * `getSignedXml()` is the signer's own serialisation of the document it parsed, and it is not the
+   * document it was given: xmldom writes a `&quot;` or an `&apos;` of a text back as a bare quote.
+   * Inside the DTE that rewrites the timbre, whose `RSR` and `IT1` the Instructivo requires with the
+   * five predefined entities (A.2.4) and whose seal the SII verifies over the string as the document
+   * writes it — so a buyer named `SOCIEDAD "EL ROBLE"` carried a timbre that no longer verified. The
+   * signature element is therefore placed in the text it was computed for, as the last child of
+   * the root (where `computeSignature` appended it), and nothing else of the document changes. Its
+   * base64 values are written in lines of 76, as the SII asks (`base64Lines`), which changes neither
+   * what they say nor anything the signature covers.
+   *
+   * The result is verified before it is returned: a signature this process wrote and could not
+   * verify itself is never handed on to be sent.
    */
   signForSii(xml: string, certificate: LoadedCertificate, options: { appendTo: string; elementId: string }): string {
+    return this.siiSigned(xml, certificate, options.appendTo, {
+      xpath: `//*[@ID='${options.elementId}']`,
+      transforms: [XmlSignatureService.C14N],
+      digestAlgorithm: XmlSignatureService.SHA1,
+      uri: `#${options.elementId}`,
+    });
+  }
+
+  private siiSigned(
+    xml: string,
+    certificate: LoadedCertificate,
+    root: string,
+    reference: Parameters<SignedXml['addReference']>[0],
+  ): string {
     const { modulus, exponent } = rsaKeyValueOf(certificate.certificatePem);
     const signer = new SignedXml({
       privateKey: certificate.privateKeyPem,
@@ -125,25 +156,25 @@ export class XmlSignatureService {
       signatureAlgorithm: XmlSignatureService.RSA_SHA1,
       canonicalizationAlgorithm: XmlSignatureService.C14N,
       getKeyInfoContent: () =>
-        `<KeyValue><RSAKeyValue><Modulus>${modulus}</Modulus><Exponent>${exponent}</Exponent></RSAKeyValue></KeyValue>` +
-        `<X509Data><X509Certificate>${this.certificateBase64(certificate)}</X509Certificate></X509Data>`,
+        `<KeyValue><RSAKeyValue><Modulus>${base64Lines(modulus)}</Modulus><Exponent>${exponent}</Exponent></RSAKeyValue></KeyValue>` +
+        `<X509Data><X509Certificate>${base64Lines(this.certificateBase64(certificate))}</X509Certificate></X509Data>`,
     });
-    signer.addReference({
-      xpath: `//*[@ID='${options.elementId}']`,
-      transforms: [XmlSignatureService.C14N],
-      digestAlgorithm: XmlSignatureService.SHA1,
-      uri: `#${options.elementId}`,
-    });
+    signer.addReference(reference);
+    let signed: string;
     try {
-      signer.computeSignature(xml, {
-        location: { reference: `/*[local-name(.)='${options.appendTo}']`, action: 'append' },
-      });
+      signer.computeSignature(xml, { location: { reference: `/*[local-name(.)='${root}']`, action: 'append' } });
+      signed = appendedToRoot(xml, root, withValueInLines(signer.getSignatureXml()));
     } catch (error) {
       throw new InternalServerError('einvoicing.electronic_document_could_not_signed_detail', {
         detail: (error as Error).message,
       });
     }
-    return signer.getSignedXml();
+    if (!verifiesAsAppended(signed, certificate.certificatePem)) {
+      throw new InternalServerError('einvoicing.electronic_document_could_not_signed_detail', {
+        detail: 'The signature placed in the document does not verify.',
+      });
+    }
+    return signed;
   }
 
   /**
@@ -201,6 +232,59 @@ export class XmlSignatureService {
   sha256Hex(value: string): string {
     return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
   }
+}
+
+const XMLDSIG_NS = 'http://www.w3.org/2000/09/xmldsig#';
+
+/**
+ * The signature element, with its `SignatureValue` in lines of 76. The value is read from the
+ * element itself and replaced where it is written, once: a signature has one value, and any other
+ * count is refused rather than guessed at.
+ */
+function withValueInLines(signatureXml: string): string {
+  const signature = new DOMParser().parseFromString(signatureXml, 'text/xml').documentElement;
+  const values = signature ? childElements(signature).filter((child) => child.localName === 'SignatureValue') : [];
+  const value = values.length === 1 ? (values[0].textContent ?? '') : '';
+  const written = `<SignatureValue>${value}</SignatureValue>`;
+  if (!value || signatureXml.split(written).length !== 2) {
+    throw new Error('The signature does not carry exactly one SignatureValue.');
+  }
+  return signatureXml.replace(written, `<SignatureValue>${base64Lines(value)}</SignatureValue>`);
+}
+
+/**
+ * `fragment` as the last child of the document's root, in the document's own text: the characters
+ * before it and after it are the ones the document was given. The root is the element `root` names
+ * (the signer's location, `/*[local-name(.)=root]`, already refused any other), so its closing tag
+ * ends the document.
+ */
+function appendedToRoot(xml: string, root: string, fragment: string): string {
+  const close = `</${root}>`;
+  const body = xml.trimEnd();
+  if (!body.endsWith(close)) throw new Error(`The document does not end with its root element, ${root}.`);
+  return `${body.slice(0, -close.length)}${fragment}${close}${xml.slice(body.length)}`;
+}
+
+/** Whether the signature that is the root's last child verifies over the document as written. */
+function verifiesAsAppended(signed: string, certificatePem: string): boolean {
+  const root = new DOMParser().parseFromString(signed, 'text/xml').documentElement;
+  const signature = root
+    ? childElements(root).filter((child) => child.localName === 'Signature' && child.namespaceURI === XMLDSIG_NS).at(-1)
+    : undefined;
+  if (!signature) return false;
+  const verifier = new SignedXml({ publicCert: certificatePem });
+  verifier.loadSignature(signature);
+  try {
+    return verifier.checkSignature(signed);
+  } catch {
+    // xml-crypto throws on a reference it cannot resolve and answers false on a digest that does
+    // not match: both are the same verdict here, a signature that does not verify.
+    return false;
+  }
+}
+
+function childElements(node: Element): Element[] {
+  return Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1);
 }
 
 /** `RSAKeyValue`'s modulus and exponent of the certificate's key: big-endian, base64 (XMLDSig §4.4.2.2). */

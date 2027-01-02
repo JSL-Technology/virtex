@@ -3816,3 +3816,94 @@ Ningún DTE que produjera el producto era aceptable para el SII. Las causas, lí
   esquema en producción antes de enviar son de F-48.
 - La clave técnica de la DIAN solo se comprueba como un token sin espacios. Su relación con el
   CUFE o el CUDE de las notas es de #85.
+
+## F-48 · El envío al SII no seguía su protocolo, y el DTE no sobrevivía a su propio sobre
+
+El SII no recibe un DTE suelto. Recibe un `EnvioDTE` firmado, que se sube por `DTEUpload` con un
+token obtenido de una semilla firmada, y cuyo resultado se consulta con `QueryEstUp`. F-48 se hace
+en tres partes: el formato del DTE (F-48a), el sobre (F-48b) y el protocolo (F-48c).
+
+### F-48a · Un DTE firmado solo no verificaba dentro de su sobre, y firmarlo reescribía su timbre
+
+**Evidencia.** En `e21f8a04` (F-47), `SiiBuilder.build` declaraba en la raíz solo el espacio de
+nombres del SII (`cl/sii.builder.ts:137`, `.att('xmlns', SII_NS)`). El Instructivo (A.3.1) exige
+que la segunda línea del `EnvioDTE` declare `xmlns:xsi` y el `schemaLocation`. Se firmó un DTE
+solo, como lo firma el adaptador, se metió en un `EnvioDTE` con esas dos líneas y se verificó la
+firma del DTE con `xmlsec1` (libxml2, independiente del firmante):
+
+```
+== dte-plain.xml          (el DTE solo)
+OK
+== dte-plain-in-env.xml   (el mismo DTE dentro del EnvioDTE)
+func=xmlSecOpenSSLEvpDigestVerify:file=digests.c:line=355:obj=sha1:subj=unknown:error=12:invalid data:data and digest do not match
+FAIL
+== dte-xsi-in-env.xml     (el DTE con xmlns:xsi en su raíz, dentro del EnvioDTE)
+OK
+```
+
+xml-crypto da el mismo resultado. La causa está en el esquema de firma del SII,
+`xmldsignature_v10.xsd:42`: fija la canonicalización C14N inclusiva
+(`http://www.w3.org/TR/2001/REC-xml-c14n-20010315`). Esa canonicalización escribe todos los
+espacios de nombres en ámbito de `Documento`. Dentro del sobre, `xsi` es uno de ellos; en el DTE
+solo, no lo era. El digest del `Documento` y la forma canónica de `SignedInfo` cambiaban, así que
+cada DTE que el producto enviara habría llegado al SII con una firma inválida.
+
+Además, firmar reescribía el documento. `signForSii` devolvía `signer.getSignedXml()`
+(`xml-signature.service.ts:146`), que es la serialización que xmldom hace del documento que
+xml-crypto analizó, no el documento recibido. xmldom escribe un `&quot;` o un `&apos;` de un
+texto como comilla sin escapar:
+
+```
+entrada:  <RSR>A &quot;B&quot; &amp; C&apos;s &gt; &lt;</RSR>
+salida:   <RSR>A "B" &amp; C's &gt; &lt;</RSR>
+```
+
+El Instructivo (A.2.4) exige esas entidades en `RSR` e `IT1`, y el SII calcula el digest del timbre
+sobre el texto tal como lo escribe el documento. Para un comprador «SOCIEDAD "EL ROBLE"» o un
+ítem «Cajón de O'Higgins», el `FRMT` se había sellado sobre `&quot;` y el documento firmado
+llevaba `"`. El timbre dejaba de verificar. La prueba del adaptador de F-47 no lo veía porque su
+comprador no tenía comillas.
+
+Por último, el documento salía en una sola línea (`cl/sii.builder.ts:197`, `pretty: false`), y los
+valores base64 (`FRMT`, `SignatureValue`, `Modulus`, `X509Certificate`; `:194` y
+`xml-signature.service.ts:128-129`) salían sin cortes de línea. El Instructivo pide lo contrario:
+un salto de línea después de cada etiqueta («se debe evitar enviar el archivo XML como un único
+texto continuo», A.3.1) y base64 en líneas de como máximo 76 caracteres (A.2.4 y A.3.1).
+
+**Corrección.**
+
+- La raíz del DTE declara `xmlns:xsi` (`cl/sii.builder.ts`). `Documento` tiene así los mismos
+  espacios de nombres solo y dentro de cualquier `EnvioDTE`, y su firma verifica en los dos casos.
+- `signForSii` ya no devuelve la serialización del firmante. Calcula la firma con xml-crypto y la
+  coloca en el texto recibido como último hijo de la raíz, donde `computeSignature` la añadió; el
+  resto del documento queda carácter a carácter. Se rechaza un documento cuya raíz no sea el
+  elemento indicado. Antes de devolverlo, el servicio verifica la firma sobre el documento tal como
+  quedó escrito, y si no verifica, no lo entrega.
+- `SignatureValue`, `Modulus` y `X509Certificate` se escriben en líneas de 76 (`base64Lines`,
+  `regimes/base64-lines.ts`). El valor se lee del propio elemento de firma y se sustituye una sola
+  vez; si aparece más de una vez, se rechaza. Ninguno de esos valores está cubierto por el digest, y
+  un base64 dice lo mismo con sus saltos de línea (RFC 2045; `base64Binary`).
+- El DTE se escribe con un salto de línea después de cada etiqueta, y su `FRMT` en líneas de 76,
+  antes de firmarse: la firma cubre esos caracteres, y nada se añade después. El `DD` queda como se
+  selló.
+
+**Pruebas.**
+
+- `cl/sii.spec.ts`:
+  - el DTE firmado verifica solo y dentro de un `EnvioDTE` con las dos líneas del Instructivo;
+  - el mismo DTE sin `xmlns:xsi` en su raíz (la forma de F-47) verifica solo pero no dentro del
+    sobre;
+  - con comprador «SOCIEDAD "EL ROBLE" O'HIGGINS LTDA» e ítem «Cajón "premium" de O'Higgins», el
+    `DD` del documento firmado es idéntico al sellado y lleva `&quot;` y `&apos;`; el `FRMT`
+    verifica sobre sus bytes ISO-8859-1 y el esquema no tiene violaciones;
+  - el encabezado va con una etiqueta por línea, y `FRMT`, `SignatureValue` y `X509Certificate` en
+    líneas de 76 como máximo.
+- `xml-signature.spec.ts`:
+  - el documento firmado, sin su firma, es exactamente el recibido (entidades, `>` sin escapar,
+    saltos de línea), y la firma es el último hijo de la raíz y verifica;
+  - la misma entrada pasada por `getSignedXml()` de xml-crypto sale con la comilla sin escapar;
+  - los tres valores base64 van en líneas de 76 como máximo, y el certificado con sus saltos de
+    línea sigue siendo el certificado;
+  - se rechaza una raíz que no es la indicada.
+- Las 67 suites de `einvoicing` e `invoices/adapters` (973 pruebas) pasan. Entre ellas, el DTE
+  completo contra PostgreSQL real de `regime-adapters.spec.ts`.

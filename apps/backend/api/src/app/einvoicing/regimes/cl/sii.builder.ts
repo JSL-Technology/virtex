@@ -12,6 +12,7 @@ import { issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredReasonCode, requiredSequence } from '../modified-document';
 import type { AuthorisedFolios } from './authorised-folios';
 import { siiRut } from './sii-rut';
+import { base64Lines } from '../base64-lines';
 
 /**
  * Chile — Documento Tributario Electrónico, SII (Formato DTE v2.5; Instructivo Emisión DTE).
@@ -134,7 +135,17 @@ export class SiiBuilder {
     const { invoice, organization, buyer } = input;
     const documentType = this.documentType(invoice);
 
-    const root = xmlbuilder.create('DTE', { encoding: 'ISO-8859-1' }).att('xmlns', SII_NS).att('version', '1.0');
+    // `xmlns:xsi` on the DTE itself, not only on the envío that will carry it (F-48). The SII's
+    // canonicalisation is inclusive C14N (`xmldsignature_v10.xsd` fixes it), which writes every
+    // namespace in scope of `Documento` — and the `EnvioDTE` declares `xsi` on its second line, as
+    // the SII requires (Instructivo, A.3.1). A DTE signed without it in scope computes a digest the
+    // envío no longer has: xmlsec1 and xml-crypto both refuse it there. Declared here, `Documento`
+    // has the same namespaces alone and in any envío, and the signature verifies in both.
+    const root = xmlbuilder
+      .create('DTE', { encoding: 'ISO-8859-1' })
+      .att('xmlns', SII_NS)
+      .att('xmlns:xsi', XSI_NS)
+      .att('version', '1.0');
 
     // The signature references this element by id, not the envelope: signing the envelope is a
     // document the SII rejects.
@@ -191,10 +202,18 @@ export class SiiBuilder {
     }
 
     // The timbre as it was sealed: the same characters, so the seal verifies over what is written.
-    documento.ele('TED').att('version', '1.0').raw(`${timbre.dd}<FRMT algoritmo="SHA1withRSA">${timbre.frmt}</FRMT>`);
+    // Its `FRMT` in lines of 76, as the Instructivo asks of the timbre's base64 (A.2.4): the seal is
+    // computed over `DD` alone, and a base64 value means the same with its line feeds.
+    const ted = documento.ele('TED').att('version', '1.0');
+    ted.raw(timbre.dd);
+    ted.ele('FRMT', { algoritmo: 'SHA1withRSA' }, base64Lines(timbre.frmt));
     documento.ele('TmstFirma', {}, input.signedAt);
 
-    return root.end({ pretty: false });
+    // A line feed after every tag, as the SII asks of what it receives («se debe evitar enviar el
+    // archivo XML como un único texto continuo», Instructivo, A.3.1), and before the document is
+    // signed: the signature covers these characters, so they are never added afterwards. An element
+    // that holds text keeps it on its line; the timbre's `DD` stays as it was sealed.
+    return root.end({ pretty: true, indent: '', newline: '\n' });
   }
 
   /**
@@ -369,6 +388,7 @@ export class SiiBuilder {
 }
 
 const SII_NS = 'http://www.sii.cl/SiiDte';
+const XSI_NS = 'http://www.w3.org/2001/XMLSchema-instance';
 
 /** The document's key: its type and its folio, which is its identity before the SII (`33-150`). */
 export function siiDocumentKey(documentType: string, folio: number): string {
