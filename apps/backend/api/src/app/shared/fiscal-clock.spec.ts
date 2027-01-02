@@ -7,6 +7,7 @@ import {
   fiscalDate,
   isIanaTimeZone,
   isoLocalTimestamp,
+  isoOffsetTimestamp,
   isoToDayFirstDate,
   marketTimeZone,
 } from './fiscal-clock';
@@ -35,6 +36,14 @@ describe('fiscal-clock', () => {
 
   it('formats FechaHoraFirma as DD-MM-YYYY HH:mm:ss in local time', () => {
     expect(dayFirstTimestamp('America/Santo_Domingo', lateAugustEvening)).toBe('31-08-2026 20:30:00');
+  });
+
+  it('states the SEFAZ’s dhEmi on the company’s clock with that clock’s own offset', () => {
+    // 01:10 UTC on 1 July is 30 June in São Paulo (−03:00) and in Manaus (−04:00): the month of the
+    // NF-e’s key is June in both.
+    const at = new Date('2027-07-01T01:10:00Z');
+    expect(isoOffsetTimestamp('America/Sao_Paulo', at)).toBe('2027-06-30T22:10:00-03:00');
+    expect(isoOffsetTimestamp('America/Manaus', at)).toBe('2027-06-30T21:10:00-04:00');
   });
 
   it('renders midnight as 00, never 24', () => {

@@ -21,6 +21,8 @@ import { SunatRegimeAdapter } from './pe/sunat.adapter';
 import { SriRegimeAdapter } from './ec/sri.adapter';
 import { SiiRegimeAdapter } from './cl/sii.adapter';
 import { NfeRegimeAdapter } from './br/nfe.adapter';
+import { nfeNumericCodeProblem } from './br/nfe-numeric-code';
+import { IssuingApplication } from './issuing-application';
 import { AfipRegimeAdapter } from './ar/afip.adapter';
 import { FiscalDocumentRefusedError, FiscalRegimeContext, RegimeNotConfigured } from './fiscal-regime.types';
 import {
@@ -666,7 +668,9 @@ describeWithDb('the six regime adapters', () => {
   });
 
   describe('Brazil — SEFAZ', () => {
-    const adapter = () => new NfeRegimeAdapter(vault, signatures, transport, ranges);
+    /** The release this process was built from, as the image carries it (`APP_VERSION`). */
+    const releasedAs = (version: string | undefined) => new IssuingApplication(new ConfigService(version === undefined ? {} : { APP_VERSION: version }));
+    const adapter = (application = releasedAs('1.4.0')) => new NfeRegimeAdapter(vault, signatures, transport, ranges, application);
 
     const withSeries = () =>
       registerRange({
@@ -689,16 +693,19 @@ describeWithDb('the six regime adapters', () => {
       await buyerIs('98765432000110', 'CNPJ', 'BR');
     };
 
+    // No numeric code: each NF-e draws its own (B03-10). It was one setting for every NF-e, and the
+    // one this suite set, `12345678`, is a value the rule refuses by name.
     const withSettings = () =>
       settingsFor({
         countryCode: 'BR',
         stateCode: '35',
         municipalityCode: '3550308',
-        numericCode: '12345678',
       });
 
     const brazilianSale = () =>
       contextFor({
+        // The moment it was issued, which the NF-e is dated with (`dhEmi`).
+        issuedAt: new Date('2026-09-07T18:45:00Z'),
         fiscalNumber: '7',
         fiscalDocumentType: '55',
         fiscalSequence: 7,
@@ -784,6 +791,62 @@ describeWithDb('the six regime adapters', () => {
         await expect(adapter().build(brazilianSale())).rejects.toMatchObject({ missing });
       }));
 
+    /**
+     * The `cNF` is drawn for each NF-e by rule B03-10, and the document sealed with it is the one sent
+     * again (F-53a): built again, the same number would go out under another key (rejeição 539).
+     */
+    it('draws a cNF for each NF-e that the rule accepts, and sends the sealed one again as it was', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', { ...BRAZILIAN_ISSUER, timezone: 'America/Sao_Paulo' });
+        await brazilianBuyer();
+
+        const first = await adapter().build(brazilianSale());
+        const second = await adapter().build(brazilianSale());
+        for (const built of [first, second]) {
+          const cNF = built.documentKey!.slice(35, 43);
+          expect(nfeNumericCodeProblem(cNF, 7)).toBeNull();
+          expect(built.payload).toContain(`<cNF>${cNF}</cNF>`);
+        }
+        // Two draws of 10⁸ agree once in a hundred million builds.
+        expect(second.documentKey).not.toBe(first.documentKey);
+
+        const sealed = adapter().seal(first, certificate);
+        const restored = adapter().restoreSealed({ payload: sealed.payload, documentKey: first.documentKey, verificationUrl: null, signedAt: null });
+        expect(restored).toEqual({ payload: sealed.payload, contentType: 'application/xml', documentKey: first.documentKey });
+      }));
+
+    it('dates the NF-e at the moment it was issued, on the company’s clock, and states the release that issued it', () =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', { ...BRAZILIAN_ISSUER, timezone: 'America/Sao_Paulo' });
+        await brazilianBuyer();
+
+        const built = await adapter().build(brazilianSale());
+
+        // 18:45 UTC is 15:45 in São Paulo: not the issue date at noon, nor the UTC time labelled −03:00.
+        expect(built.payload).toContain('<dhEmi>2026-09-07T15:45:00-03:00</dhEmi>');
+        expect(built.documentKey!.slice(2, 6)).toBe('2609');
+        expect(built.payload).toContain('<verProc>Virtex 1.4.0</verProc>');
+      }));
+
+    it.each<[string, string | undefined]>([
+      ['was built without a version', undefined],
+      ['states one too long for verProc', '1.4.0-release.candidate.12'],
+    ])('issues nothing from a process that %s, and names what is missing', (_case, version) =>
+      db.asTenant(organizationId, async () => {
+        await withSeries();
+        await withSettings();
+        await issuerIs('BR', BRAZILIAN_ISSUER);
+        await brazilianBuyer();
+
+        await expect(adapter(releasedAs(version)).build(brazilianSale())).rejects.toMatchObject({
+          missing: 'einvoicing.missing.br.application_version',
+        });
+      }));
+
     it('refuses without the IBGE codes, which are part of the chave de acesso', () =>
       db.asTenant(organizationId, async () => {
         await withSeries();
@@ -855,7 +918,7 @@ describeWithDb('the six regime adapters', () => {
           new DianRegimeAdapter(vault, signatures, transport, ranges),
           new SunatRegimeAdapter(vault, signatures, transport, ranges),
           new SriRegimeAdapter(vault, signatures, transport),
-          new NfeRegimeAdapter(vault, signatures, transport, ranges),
+          new NfeRegimeAdapter(vault, signatures, transport, ranges, new IssuingApplication(new ConfigService({ APP_VERSION: '1.4.0' }))),
         ];
 
         for (const adapter of adapters) {

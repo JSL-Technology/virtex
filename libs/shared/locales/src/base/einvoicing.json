@@ -45,7 +45,7 @@
     "pt": "O cliente «{{customer}}» não tem CNPJ nem CPF."
   },
   "einvoicing.br.ibge_codes_issuing_state_municipality_missing": {
-    "es": "Faltam os códigos IBGE do estado e do município de emissão.",
+    "es": "Faltan los códigos IBGE del estado y del municipio de emisión.",
     "en": "The IBGE codes for the issuing state and municipality are missing.",
     "pt": "Faltam os códigos IBGE do estado e do município de emissão."
   },
@@ -68,6 +68,21 @@
     "es": "La NF-e no cumple el esquema oficial de la SEFAZ ({{schema}}): {{detail}}",
     "en": "The NF-e does not meet the SEFAZ's official schema ({{schema}}): {{detail}}",
     "pt": "A NF-e não cumpre o schema oficial da SEFAZ ({{schema}}): {{detail}}"
+  },
+  "einvoicing.br.numeric_code_refused": {
+    "es": "El código numérico {{code}} de la NF-e no cumple la regla B03-10 de la SEFAZ ({{rule}}), y la SEFAZ rechazaría la clave. El código lo genera el producto: contacta a soporte.",
+    "en": "The NF-e's numeric code {{code}} breaks the SEFAZ's rule B03-10 ({{rule}}), and the SEFAZ would refuse the key. The product draws that code: contact support.",
+    "pt": "O código numérico {{code}} da NF-e não cumpre a regra B03-10 da SEFAZ ({{rule}}), e a SEFAZ rejeitaria a chave. O código é gerado pelo produto: contate o suporte."
+  },
+  "einvoicing.br.numeric_code_not_drawn": {
+    "es": "No se pudo generar el código numérico de la NF-e: {{draws}} intentos seguidos dieron un valor que la regla B03-10 prohíbe. El generador aleatorio del servidor no funciona: contacta a soporte.",
+    "en": "The NF-e's numeric code could not be drawn: {{draws}} draws in a row gave a value rule B03-10 forbids. The server's random generator is not working: contact support.",
+    "pt": "Não foi possível gerar o código numérico da NF-e: {{draws}} tentativas seguidas deram um valor que a regra B03-10 proíbe. O gerador aleatório do servidor não funciona: contate o suporte."
+  },
+  "einvoicing.br.issuing_application_not_stated": {
+    "es": "La NF-e no puede declarar la aplicación emisora «{{application}}» en verProc: debe tener de 1 a 20 caracteres, sin espacios al principio ni al final. Contacta a soporte.",
+    "en": "The NF-e cannot state the issuing application «{{application}}» in verProc: it must be 1 to 20 characters, with no space at either end. Contact support.",
+    "pt": "A NF-e não pode declarar o aplicativo emissor «{{application}}» em verProc: deve ter de 1 a 20 caracteres, sem espaços no início nem no fim. Contate o suporte."
   },
   "einvoicing.certificate.belongs_to_other_company": {
     "es": "Este certificado es de otra empresa: «{{holder}}», {{label}} {{id}}. El de tu empresa es {{company}}.",
@@ -1664,6 +1679,11 @@
     "en": "Missing for {{regime}}: {{missing}}. The document is left unsent and is retried every hour; what is the company's to supply goes in Settings › Electronic invoicing.",
     "pt": "Falta para {{regime}}: {{missing}}. O documento fica sem envio e é reenviado a cada hora; o que cabe à empresa completa-se em Configurações › Faturamento eletrônico."
   },
+  "einvoicing.document_has_no_issue_moment": {
+    "es": "El documento {{document}} no tiene registrado el momento de su emisión, y su comprobante electrónico se fecha con él. Contacta a soporte.",
+    "en": "Document {{document}} has no recorded moment of issue, and its electronic document is dated with it. Contact support.",
+    "pt": "O documento {{document}} não tem registrado o momento da emissão, e o seu documento eletrônico é datado com ele. Contate o suporte."
+  },
   "einvoicing.received.addressed_to_another": {
     "es": "El comprobante {{document}} está emitido a otro comprador: tu empresa no puede responderlo.",
     "en": "Document {{document}} was issued to another buyer: your company cannot answer it.",
@@ -1838,6 +1858,11 @@
     "es": "los códigos IBGE del estado y del municipio del emisor",
     "en": "the IBGE codes of the issuer's state and municipality",
     "pt": "os códigos IBGE do estado e do município do emitente"
+  },
+  "einvoicing.missing.br.application_version": {
+    "es": "la versión de la aplicación con la que se construyó el servidor (APP_VERSION), que la NF-e declara en verProc y que la versión publicada trae incluida",
+    "en": "the version of the application the server was built from (APP_VERSION), which the NF-e states in verProc and a released build carries",
+    "pt": "a versão do aplicativo com que o servidor foi construído (APP_VERSION), que a NF-e declara em verProc e que a versão publicada já traz"
   },
   "einvoicing.missing.br.tax_regime": {
     "es": "el régimen tributario (CRT), en el perfil fiscal de la empresa",

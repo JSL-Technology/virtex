@@ -79,7 +79,8 @@ describe('EinvoicingRegimePage', () => {
       regime: 'NF-e',
       required: true,
       channel: 'ENDPOINT',
-      settingsFields: ['stateCode', 'municipalityCode', 'numericCode'],
+      // Each NF-e draws its own numeric code (B03-10): it is not asked (F-53a).
+      settingsFields: ['stateCode', 'municipalityCode'],
       rangeSecret: null,
     },
     // The SII, like the DGII, is reached with the certificate of whoever sends (F-48).
@@ -187,6 +188,8 @@ describe('EinvoicingRegimePage', () => {
     expect(component.needs('stateCode')).toBe(true);
     expect(component.needs('municipalityCode')).toBe(true);
     expect(component.needs('emissionPoint')).toBe(false);
+    // Its NF-e draws its numeric code for each document: a setting for it was one code in every key.
+    expect(component.needs('numericCode')).toBe(false);
   });
 
   it('says plainly that a market with no regime has nothing to configure', () => {

@@ -14,7 +14,7 @@
  * signs documents while it cannot reach the server.
  */
 
-import { isIanaTimeZone, UnknownTimeZoneError, zonedDate, zonedDateTime, zonedDayFirstTimestamp } from '@virtex/shared/types';
+import { isIanaTimeZone, UnknownTimeZoneError, zonedDate, zonedDateTime, zonedDayFirstTimestamp, zonedOffsetTimestamp } from '@virtex/shared/types';
 import { BadRequestError } from '../i18n/localized.exception';
 import { knownMarket } from '../markets';
 
@@ -72,6 +72,17 @@ export function dayFirstTimestamp(timeZone: string, at: Date = new Date()): stri
 export function isoLocalTimestamp(timeZone: string, at: Date = new Date()): string {
   const p = zonedDateTime(timeZone, at);
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+
+/**
+ * `YYYY-MM-DDTHH:mm:ss±HH:MM`: the moment `at` on the company's clock, with the offset that clock had
+ * from UTC then. The SEFAZ's `dhEmi` (`TDateTimeUTC`), which states an instant: the wall clock alone
+ * would not, and a fixed `-03:00` is wrong in Manaus, in Rio Branco and in Fernando de Noronha.
+ *
+ * `at` is required: the moment is the document's, never the time the builder happens to run.
+ */
+export function isoOffsetTimestamp(timeZone: string, at: Date): string {
+  return zonedOffsetTimestamp(timeZone, at);
 }
 
 /** Re-render an ISO or `YYYY-MM-DD` date as `DD-MM-YYYY` without moving it across a zone. */

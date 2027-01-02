@@ -390,6 +390,8 @@ export const envValidation = Joi.object({
   METRICS_TOKEN: Joi.string().min(24).optional(),
   // What this process is, published as `virtex_build_info`. The release bakes both into the image
   // (.github/workflows/release.yml, apps/backend/api/Dockerfile): a deployment does not set them.
+  // The NF-e states the version as the application that issued it (`verProc`, IssuingApplication):
+  // a process built without one issues no NF-e, and a development build that needs to sets it.
   APP_VERSION: Joi.string().max(64).allow('').default(''),
   GIT_COMMIT: Joi.string().max(64).allow('').default(''),
   // How long a decrypted signing certificate stays in memory (certificate-vault.service.ts). 0 turns

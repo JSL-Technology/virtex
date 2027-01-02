@@ -35,9 +35,10 @@ El `<id>` del Anexo I lleva espacios en la página del portal (`J I v4eN00E=`). 
 - **La firma.** El esquema fija la firma de la NF-e: RSA-SHA1, digest SHA-1, C14N, exactamente dos
   transformaciones y solo el certificado en `KeyInfo` (`xmldsig-core-schema_v1.01.xsd`). El producto
   firma con ese perfil (`XmlSignatureService.signSha1EnvelopedById`).
-- **Avance (F-53a).** Por ahora la NF-e que produce el constructor no pasa el esquema: le faltan `pag`,
-  campos de `enderEmit`, de `prod` y de `ICMSTot`, y `NFref` va en otro orden. Se corrige bloque por
-  bloque. Cuando el constructor cumpla, el adaptador validará cada NF-e al firmarla y rechazará la que
+- **Avance (F-53a).** El bloque `ide` ya cumple el esquema y las reglas B03-10 (`cNF`), B09 (`dhEmi`
+  con el desfase real de la empresa) y 561 (AAMM de la clave). Por ahora, la NF-e que produce el
+  constructor aún no pasa el esquema: le faltan `pag` y campos de `enderEmit`, de `enderDest`, de
+  `prod` y de `ICMSTot`. Se corrige bloque por bloque. Cuando el constructor cumpla, el adaptador validará cada NF-e al firmarla y rechazará la que
   no cumpla. Las reglas del MOC y de la NT se citarán en el código por su identificador (por ejemplo,
   `B03-10` o `W16-10`). Los CFOP y los medios de pago aceptados se generarán a partir de las tablas
   de `04-tabelas/`, y una prueba los comparará con la hoja de cálculo.

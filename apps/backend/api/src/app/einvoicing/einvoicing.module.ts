@@ -50,6 +50,7 @@ import { SunatRegimeAdapter } from './regimes/pe/sunat.adapter';
 import { SriRegimeAdapter } from './regimes/ec/sri.adapter';
 import { SiiRegimeAdapter } from './regimes/cl/sii.adapter';
 import { NfeRegimeAdapter } from './regimes/br/nfe.adapter';
+import { IssuingApplication } from './regimes/issuing-application';
 import { AfipRegimeAdapter } from './regimes/ar/afip.adapter';
 import { DgiiRegimeAdapter } from './regimes/do/dgii.adapter';
 import { FiscalSubmission } from './entities/fiscal-submission.entity';
@@ -166,6 +167,9 @@ import { DgiiCounterpartyDeliveryController } from './regimes/do/dgii-counterpar
     FiscalRegimeSettingsService,
     XmlSignatureService,
     RegimeTransportService,
+    // The release this process was built from, as a document names the application that issued it
+    // (the NF-e's `verProc`).
+    IssuingApplication,
     // The regimes themselves. Until they were registered here the container had never heard of
     // them: the builders were tested standalone and nothing could reach them at issuance, which is
     // exactly what H18 describes.

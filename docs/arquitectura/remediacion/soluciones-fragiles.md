@@ -5283,3 +5283,100 @@ Esos bloques se corrigen en los commits siguientes de F-53a.
 - **`regimes/regime-adapters.spec.ts`**: `seal` escribe `SignatureMethod` RSA-SHA1.
 - **El DTE del SII**, que comparte el núcleo de firma, sigue pasando sus pruebas
   (`cl/sii.spec.ts`, con `KeyValue`).
+
+### Segundo bloque: `ide`, la fecha, la clave y la aplicación emisora
+
+**Problema.** En `7e1215c8`, el bloque `ide` de `nfe.builder.ts` y el adaptador tenían cinco defectos:
+
+- **`NFref` fuera de su lugar.** Se escribía después de `cMunFG` (`nfe.builder.ts:194`), con un
+  comentario que daba ese orden como «fijo» (`:191`). El esquema oficial (`leiauteNFe_v4.00.xsd`,
+  `TNFe/infNFe/ide`) lo pone después de `verProc`, el último elemento de `ide` que lo precede. Así, el
+  esquema rechazaba toda devolución y toda complementar.
+- **`dhEmi` no era ningún momento real.** Se tomaba de la fecha de emisión (`:172`), con la hora
+  `12:00:00`, o la hora UTC, etiquetada siempre `-03:00` (`:400-404`). Una venta de las 20:00 en São
+  Paulo quedaba fechada tres horas después. En Manaus (−04:00), Rio Branco (−05:00) y Fernando de
+  Noronha (−02:00), el desfase era siempre falso.
+- **El mes de la clave salía de otro dato.** El AAMM salía de `issueDate` (`:124`), aparte del
+  momento que declara `dhEmi`. La SEFAZ rechaza una clave cuyo mes no es el de la emisión
+  (rejeição 561).
+- **`cNF` era un dato de configuración.**
+  - Un solo código, tecleado una vez, iba en cada NF-e (`nfe.adapter.ts:74`, `:96`;
+    `markets/br/einvoicing.ts:10`). La clave de la siguiente NF-e era la de la anterior con el número
+    avanzado.
+  - El código que usaban las pruebas, `12345678` (`br/nfe.spec.ts:111`, `regime-adapters.spec.ts:697`),
+    es uno de los que la regla B03-10 prohíbe por nombre (rejeição 897).
+  - El adaptador no tenía `restoreSealed`, así que cada reintento construía y firmaba de nuevo.
+- **`verProc` era un valor fijo.** Decía `virtex-1.0` (`:206`), una versión que el producto nunca
+  tuvo.
+
+**Corrección.**
+
+- **`NFref` después de `verProc`.** El comentario cita el esquema.
+- **`dhEmi` es `invoice.issuedAt` en el huso de la empresa, con el desfase que ese reloj tenía en
+  ese momento.**
+  - `zonedOffsetTimestamp` (`libs/shared/types`) calcula el desfase del propio reloj de pared, no de
+    una tabla, así que es exacto con cambio de horario y con desfases de media hora.
+  - `fiscal-clock.isoOffsetTimestamp` lo expone sin un «ahora» por defecto: el momento es siempre el
+    del documento.
+  - Un documento sin `issuedAt` se rechaza (`einvoicing.document_has_no_issue_moment`); no se fecha a
+    mediodía.
+- **El AAMM de la clave sale del mismo `dhEmi`.**
+- **`cNF` se genera para cada NF-e.** `drawNfeNumericCode` saca ocho dígitos del generador
+  criptográfico del sistema y vuelve a sacar si la regla B03-10 los rechaza: dígito repetido, una de
+  las diez secuencias, o el propio `nNF`.
+  - Tras 16 rechazos seguidos lo informa como fallo (`einvoicing.br.numeric_code_not_drawn`), en
+    lugar de repetir sin fin.
+  - El constructor vuelve a comprobar la regla (`einvoicing.br.numeric_code_refused`).
+  - Brasil ya no declara `numericCode` entre sus campos de configuración, así que la pantalla no lo
+    pide.
+  - `NfeRegimeAdapter.restoreSealed` reenvía el documento sellado tal como se selló: una NF-e cuya
+    respuesta se perdió puede estar ya autorizada, y la misma numeración con otra clave se rechaza
+    (rejeição 539).
+- **`verProc` es `Virtex <versión>`.** La versión es la que la publicación incluye en la imagen
+  (`APP_VERSION`), leída por `IssuingApplication`. Un proceso construido sin versión, o con una que no
+  cabe en los 20 caracteres de `verProc`, no emite: el adaptador nombra lo que falta
+  (`einvoicing.missing.br.application_version`).
+- **Traducción corregida.** La traducción al español de
+  `einvoicing.br.ibge_codes_issuing_state_municipality_missing` estaba en portugués.
+
+**Pruebas.**
+
+- **`libs/shared/types/src/lib/calendar/zoned-date.spec.ts`.** El desfase:
+  - nombra el mismo instante;
+  - mantiene una venta nocturna en su día y su mes;
+  - es el de cada huso de Brasil;
+  - sigue el cambio de horario de Santiago;
+  - admite `+05:30` y `-03:30`;
+  - no redondea el segundo;
+  - rechaza un huso desconocido en lugar de usar UTC.
+- **`shared/fiscal-clock.spec.ts`.** `dhEmi` en São Paulo y en Manaus cerca de la medianoche UTC de
+  fin de mes.
+- **`br/nfe-numeric-code.spec.ts`.** La generación:
+  - rechaza los veinte valores que la regla enumera y el propio número;
+  - vuelve a sacar cuando hace falta;
+  - rellena con ceros;
+  - informa un generador que no es aleatorio;
+  - con el generador real, mil códigos son válidos.
+- **`br/nfe.spec.ts`.**
+  - `NFref` va entre `verProc` y el cierre de `ide`.
+  - `dhEmi` usa el desfase de la empresa: −03:00 en São Paulo, −04:00 en Manaus.
+  - Una venta de las 22:10 del 30 de junio lleva `2606` en la clave.
+  - Un documento sin momento de emisión se rechaza.
+  - Se rechazan cinco `cNF` prohibidos, cada uno con su regla.
+  - `verProc` se declara, y se rechazan tres valores que no caben en él.
+- **`regime-adapters.spec.ts`.**
+  - Dos construcciones generan dos `cNF` válidos.
+  - `restoreSealed` devuelve el documento sellado.
+  - `dhEmi` es `2026-09-07T15:45:00-03:00`, y la clave lleva `2609` y `Virtex 1.4.0`.
+  - Sin versión, o con una demasiado larga, se rechaza nombrando lo que falta.
+
+**Limitaciones documentadas.**
+
+- **La fecha de la factura y el día de emisión pueden diferir.** La NF-e se fecha con el momento en
+  que se emitió, y la factura puede tener otra `issueDate`. Ninguna regla de emisión los alinea
+  todavía en los mercados cuyo documento declara el momento: queda pendiente en F-53a.
+- **La regla B09-20 no se comprueba.** La SEFAZ rechaza una NF-e normal cuyo `dhEmi` tiene más de
+  30 días. Emitir en contingencia es del protocolo (F-53c).
+- **Un `numeric_code` ya guardado en la configuración de una empresa brasileña queda sin lector.**
+  Lo resuelve el bloque siguiente: cada campo de la configuración fiscal solo se guarda en el mercado
+  que lo declara.

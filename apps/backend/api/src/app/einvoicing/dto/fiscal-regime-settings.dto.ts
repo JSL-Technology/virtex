@@ -53,11 +53,11 @@ export class UpsertFiscalRegimeSettingsDto {
   emissionPoint?: string;
 
   /**
-   * Ecuador and Brazil: eight digits the issuer chooses.
+   * Ecuador: eight digits the issuer chooses, part of the clave de acceso.
    *
-   * Part of the access key in both, which is why the length is enforced here rather than padded
-   * later: a seven-digit code padded to eight silently produces a different key than the one the
-   * taxpayer believes they issued under.
+   * Which is why the length is enforced here rather than padded later: a seven-digit code padded to
+   * eight silently produces a different key than the one the taxpayer believes they issued under.
+   * Brazil's NF-e draws its own for each document (rule B03-10, `drawNfeNumericCode`).
    */
   @IsString()
   @Matches(/^\d{8}$/, { message: 'einvoicing.numeric_code_must_exactly_eight_digits' })

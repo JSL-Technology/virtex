@@ -11,6 +11,7 @@ import {
   FiscalTransmissionResult,
   RegimeNotConfigured,
   SealedFiscalDocument,
+  StoredSeal,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
@@ -21,6 +22,9 @@ import type {
 } from '../../../organizations/contracts/fiscal-identity.contract';
 import { validateFiscalFields } from '../../../markets';
 import { modifiedDocumentOf } from '../modified-document';
+import { fiscalConsecutive } from '../fiscal-number';
+import { IssuingApplication } from '../issuing-application';
+import { drawNfeNumericCode } from './nfe-numeric-code';
 
 /**
  * Brazil — NF-e 4.00, SEFAZ.
@@ -57,6 +61,7 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     private readonly signatures: XmlSignatureService,
     private readonly transport: RegimeTransportService,
     private readonly ranges: FiscalRangeService,
+    private readonly application: IssuingApplication,
   ) {
     super({ regime: certificateRegimeFor('BR') }, vault);
   }
@@ -71,12 +76,9 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
         'einvoicing.missing.br.ibge_codes',
       );
     }
-    if (!settings.numericCode) {
-      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.numeric_code');
-    }
-
     const range = await this.seriesOf(context);
     const issuer = this.issuerOf(organization);
+    const issuingApplication = this.issuingApplication();
 
     const { xml, accessKey } = this.builder.build({
       invoice: context.invoice,
@@ -93,11 +95,40 @@ export class NfeRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
         | '1'
         | '2',
       series: range,
-      numericCode: settings.numericCode,
+      // Drawn for this document by rule B03-10, once: the document sealed with it is the one stored
+      // and sent again on every retry (`restoreSealed`).
+      numericCode: drawNfeNumericCode(Number(fiscalConsecutive(context.invoice))),
+      issuingApplication,
       issuer,
     });
 
     return { payload: xml, contentType: 'application/xml', documentKey: accessKey };
+  }
+
+  /**
+   * The NF-e sealed on the first attempt, sent again as it was (audit 2026-12-13, F-10).
+   *
+   * Its chave de acesso carries a `cNF` drawn for it, and the SEFAZ may already hold it: an attempt
+   * whose answer was lost can have been authorised. Built again, the same number would go out
+   * under another key, and the SEFAZ refuses a second key for one number (rejeição 539). A rejection
+   * that is corrected clears the stored document, so the corrected NF-e is built afresh.
+   */
+  restoreSealed(stored: StoredSeal): SealedFiscalDocument {
+    return { payload: stored.payload, contentType: 'application/xml', documentKey: stored.documentKey };
+  }
+
+  /**
+   * `verProc`: this product and the release it was built from, as the NF-e states the application
+   * that issued it. A process built without a version cannot state one, and issues nothing: the
+   * setting is the release's (`APP_VERSION`), not the company's.
+   */
+  private issuingApplication(): string {
+    const version = this.application.version();
+    const stated = version ? `Virtex ${version}` : null;
+    if (!stated || stated.length > 20) {
+      throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.br.application_version', { version: version ?? '' });
+    }
+    return stated;
   }
 
   /**

@@ -109,3 +109,25 @@ export function zonedDayFirstTimestamp(timeZone: string, at: Date): string {
   const p = zonedDateTime(timeZone, at);
   return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}:${p.second}`;
 }
+
+/**
+ * `YYYY-MM-DDTHH:mm:ss±HH:MM`: the moment `at` on the wall clock of `timeZone`, with the offset that
+ * clock had from UTC at that moment (ISO 8601 / RFC 3339).
+ *
+ * The offset is read from the same wall clock, not from a table: the UTC instant the wall clock's
+ * parts name, minus the instant itself, to the second. So it is right across a daylight-saving
+ * change, and for a zone whose offset is not a whole number of hours. An authority that wants the
+ * issue time stated with its offset reads exactly this (the SEFAZ's `dhEmi`, `TDateTimeUTC`).
+ *
+ * @throws UnknownTimeZoneError when the runtime does not recognise the zone.
+ */
+export function zonedOffsetTimestamp(timeZone: string, at: Date): string {
+  const whole = new Date(Math.floor(at.getTime() / 1000) * 1000);
+  const p = zonedDateTime(timeZone, whole);
+  const wall = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  const minutes = Math.round((wall - whole.getTime()) / 60_000);
+  const sign = minutes < 0 ? '-' : '+';
+  const magnitude = Math.abs(minutes);
+  const offset = `${sign}${String(Math.floor(magnitude / 60)).padStart(2, '0')}:${String(magnitude % 60).padStart(2, '0')}`;
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${offset}`;
+}

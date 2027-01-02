@@ -25,6 +25,7 @@ describe('NFe 4.00', () => {
     state: 'SP',
     postalCode: '01310-100',
     fiscalProfile: { regimeTributario: '3', inscricaoEstadual: '110.042.490.114' },
+    timezone: 'America/Sao_Paulo',
   } as unknown as Organization;
 
   /** The IE and CRT the adapter resolved from that profile, by the market's rule (L-8b3d). */
@@ -57,6 +58,8 @@ describe('NFe 4.00', () => {
     fiscalNumber: '123',
     customerId: 'cus-1',
     issueDate: '2026-06-10',
+    // The moment it was issued: 15:45 in São Paulo.
+    issuedAt: new Date('2026-06-10T18:45:00Z'),
     currencyCode: 'BRL',
     subtotal: 1_000,
     taxedTotal: 1_000,
@@ -108,7 +111,9 @@ describe('NFe 4.00', () => {
     municipalityCode: '3550308',
     environment: '2',
     series: '1',
-    numericCode: '12345678',
+    // A code B03-10 accepts: the one this suite used, `12345678`, is one it refuses by name.
+    numericCode: '40716359',
+    issuingApplication: 'Virtex 1.4.0',
     issuer,
     ...overrides,
   });
@@ -132,7 +137,7 @@ describe('NFe 4.00', () => {
       expect(key.slice(22, 25)).toBe('001'); // série
       expect(key.slice(25, 34)).toBe('000000123'); // nNF
       expect(key.slice(34, 35)).toBe('1'); // tpEmis
-      expect(key.slice(35, 43)).toBe('12345678'); // cNF
+      expect(key.slice(35, 43)).toBe('40716359'); // cNF
     });
 
     it('closes with a modulus-11 check digit over the other forty-three', () => {
@@ -398,9 +403,10 @@ describe('NFe 4.00', () => {
       );
       // The goods come back in: a return declared as a saída states the opposite of what happened.
       expect(xml).toContain('<tpNF>0</tpNF>');
-      // Where the sequence puts it: after the município and before the print mode.
-      expect(xml.indexOf('<NFref>')).toBeGreaterThan(xml.indexOf('<cMunFG>'));
-      expect(xml.indexOf('<NFref>')).toBeLessThan(xml.indexOf('<tpImp>'));
+      // Where the schema puts it (`TNFe/infNFe/ide`): after `verProc`, the last element of `ide`
+      // before it. It was written after `cMunFG`, where the schema refuses it (F-53a).
+      expect(xml).toMatch(/<verProc>[^<]*<\/verProc><NFref>/);
+      expect(xml).toMatch(/<\/NFref><\/ide>/);
     });
 
     it('issues a complement as finality 2, referring to the NF-e it completes', () => {
@@ -438,6 +444,62 @@ describe('NFe 4.00', () => {
           }),
         ),
       ).toThrow(/modified_document_has_no_authority_key/);
+    });
+
+    /**
+     * `dhEmi` is the moment the NF-e was issued, on the company's clock, with that clock's offset
+     * (F-53a). It was the issue date at `12:00:00`, or the UTC time of day, labelled `-03:00`.
+     */
+    describe('the moment of emission', () => {
+      const issuedAt = (at: string, timezone = 'America/Sao_Paulo') =>
+        input({
+          invoice: { ...invoice, issuedAt: new Date(at) } as Invoice,
+          organization: { ...organization, timezone } as unknown as Organization,
+        });
+
+      it('states when it was issued, in the company’s zone, with its offset', () => {
+        expect(builder.build(input()).xml).toContain('<dhEmi>2026-06-10T15:45:00-03:00</dhEmi>');
+        // Manaus is an hour behind São Paulo, all year: a fixed `-03:00` stated another instant.
+        expect(builder.build(issuedAt('2026-06-10T18:45:00Z', 'America/Manaus')).xml).toContain('<dhEmi>2026-06-10T14:45:00-04:00</dhEmi>');
+      });
+
+      it('takes the key’s year and month from that moment, so an evening sale stays in its month', () => {
+        // 01:10 UTC on 1 July is 22:10 on 30 June in São Paulo: a June NF-e, whose key says June
+        // (rejeição 561 otherwise). Read from the UTC date, both said July.
+        const late = issuedAt('2026-07-01T01:10:00Z');
+        expect(builder.build(late).xml).toContain('<dhEmi>2026-06-30T22:10:00-03:00</dhEmi>');
+        expect(builder.accessKey(late).slice(2, 6)).toBe('2606');
+      });
+
+      it('refuses a document that has no moment of issue, rather than dating it at noon', () => {
+        expect(() => builder.build(input({ invoice: { ...invoice, issuedAt: null } as Invoice }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.document_has_no_issue_moment' }),
+        );
+      });
+    });
+
+    describe('the numeric code and the application', () => {
+      it.each([
+        ['12345678', 'consecutive-digits'],
+        ['90123456', 'consecutive-digits'],
+        ['00000000', 'repeated-digit'],
+        ['77777777', 'repeated-digit'],
+        // The document's own number, 123.
+        ['00000123', 'document-number'],
+      ])('refuses the code %s, which rule B03-10 forbids (%s)', (numericCode, rule) => {
+        expect(() => builder.build(input({ numericCode }))).toThrow(
+          expect.objectContaining({ messageKey: 'einvoicing.br.numeric_code_refused', params: { code: numericCode, rule } }),
+        );
+      });
+
+      it('states the application that issued it in verProc, and refuses one verProc cannot hold', () => {
+        expect(builder.build(input()).xml).toContain('<verProc>Virtex 1.4.0</verProc>');
+        for (const issuingApplication of ['', ' Virtex', 'Virtex 1.4.0-release.12']) {
+          expect(() => builder.build(input({ issuingApplication }))).toThrow(
+            expect.objectContaining({ messageKey: 'einvoicing.br.issuing_application_not_stated' }),
+          );
+        }
+      });
     });
 
     it.each([

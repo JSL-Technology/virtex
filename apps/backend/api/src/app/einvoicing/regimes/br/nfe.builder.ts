@@ -2,7 +2,9 @@ import * as xmlbuilder from 'xmlbuilder';
 import { Invoice, InvoiceType } from '../../../invoices/entities/invoice.entity';
 import { Organization } from '../../../organizations/entities/organization.entity';
 import { multiplyAmount, roundToCurrency, sumAmounts } from '../../../common/money';
-import { BadRequestError } from '../../../i18n/localized.exception';
+import { BadRequestError, InternalServerError } from '../../../i18n/localized.exception';
+import { isoOffsetTimestamp } from '../../../shared/fiscal-clock';
+import { nfeNumericCodeProblem } from './nfe-numeric-code';
 import { fiscalConsecutive, issuedDocumentType } from '../fiscal-number';
 import { ModifiedDocumentReference, requiredKey } from '../modified-document';
 import { regimeBuyerDocument } from '../buyer-document';
@@ -52,8 +54,13 @@ export interface NfeBuildInput {
   environment: '1' | '2';
   /** The série, which the taxpayer runs per establishment. */
   series: string;
-  /** Eight digits the issuer chooses, part of the key. */
+  /**
+   * `cNF`: eight digits drawn for this document (`drawNfeNumericCode`), part of the key, by rule
+   * B03-10. It was one code from the settings in every NF-e the company issued.
+   */
   numericCode: string;
+  /** `verProc`: the application that issues and its version, 1 to 20 characters (`IssuingApplication`). */
+  issuingApplication: string;
   /** What the company declared to the Receita and to its state, as its fiscal profile holds it. */
   issuer: NfeIssuer;
 }
@@ -88,9 +95,6 @@ export class NfeBuilder {
   }
 
   /**
-   * `cUF(2) AAMM(4) CNPJ(14) mod(2) serie(3) nNF(9) tpEmis(1) cNF(8) cDV(1)`.
-   */
-  /**
    * The NF-e model code.
    *
    * `55` is the NF-e proper. `65` is the NFC-e — the consumer note — which is a different document
@@ -115,13 +119,17 @@ export class NfeBuilder {
     return input.modifies;
   }
 
+  /** `cUF(2) AAMM(4) CNPJ(14) mod(2) serie(3) nNF(9) tpEmis(1) cNF(8) cDV(1)`. */
   accessKey(input: NfeBuildInput): string {
     const { invoice, organization } = input;
-    const issueDate = this.iso(invoice.issueDate);
+    // The year and month of `dhEmi`, as `dhEmi` states them on the company's clock: the SEFAZ refuses
+    // a key whose month is not the emission's (rejeição 561). It was the invoice's `issueDate`, read
+    // apart from the moment the NF-e declares.
+    const emitted = this.emission(input);
 
     const body = [
       input.stateCode.padStart(2, '0'),
-      `${issueDate.slice(2, 4)}${issueDate.slice(5, 7)}`,
+      `${emitted.slice(2, 4)}${emitted.slice(5, 7)}`,
       (organization.taxId ?? '').replace(/\D/g, '').padStart(14, '0').slice(0, 14),
       // `55` NF-e. `65` is the consumer NFC-e, which is a different document with its own rules.
       '55',
@@ -129,7 +137,7 @@ export class NfeBuilder {
       this.documentNumber(fiscalConsecutive(invoice)),
       // `1` emissão normal.
       '1',
-      input.numericCode.replace(/\D/g, '').padStart(8, '0').slice(0, 8),
+      input.numericCode,
     ].join('');
 
     return `${body}${this.modulus11(body)}`;
@@ -169,7 +177,7 @@ export class NfeBuilder {
     ide.ele('mod', {}, '55');
     ide.ele('serie', {}, String(Number(input.series.replace(/\D/g, '') || 1)));
     ide.ele('nNF', {}, String(Number(this.documentNumber(fiscalConsecutive(invoice)))));
-    ide.ele('dhEmi', {}, this.timestamp(invoice.issueDate));
+    ide.ele('dhEmi', {}, this.emission(input));
     // `1` saída, `0` entrada. A sale and a complemento accompany goods leaving the establishment;
     // a devolução is the goods coming back in, and declaring that as a saída states the opposite of
     // what happened.
@@ -181,19 +189,6 @@ export class NfeBuilder {
     ide.ele('idDest', {}, this.destination(input));
     ide.ele('cMunFG', {}, input.municipalityCode);
 
-    // ── The NF-e this one refers to ────────────────────────────────────────────────────────
-    //
-    // A devolução and a complementar are only intelligible beside the NF-e they correct, and the
-    // SEFAZ reads that from `NFref/refNFe`: the 44-digit chave de acesso of the referenced
-    // document. The builder wrote none (FAC-INV-05 / MP-10), so a return was authorised as an
-    // operation of its own, referring to nothing.
-    //
-    // Its place in the sequence is fixed: after `cMunFG` and before `tpImp`. The signature covers
-    // `infNFe`, so an element out of order is a rejection on receipt.
-    if (purposeOf(invoice) !== 'INVOICE') {
-      ide.ele('NFref').ele('refNFe', {}, requiredKey(this.requireModified(input)));
-    }
-
     ide.ele('tpImp', {}, '1');
     ide.ele('tpEmis', {}, '1');
     ide.ele('cDV', {}, accessKey.slice(-1));
@@ -203,7 +198,20 @@ export class NfeBuilder {
     ide.ele('indFinal', {}, '1');
     ide.ele('indPres', {}, '1');
     ide.ele('procEmi', {}, '0');
-    ide.ele('verProc', {}, 'virtex-1.0');
+    ide.ele('verProc', {}, input.issuingApplication);
+
+    // ── The NF-e this one refers to ────────────────────────────────────────────────────────
+    //
+    // A devolução and a complementar are only intelligible beside the NF-e they correct, and the
+    // SEFAZ reads that from `NFref/refNFe`: the 44-digit chave de acesso of the referenced
+    // document. The builder wrote none (FAC-INV-05 / MP-10), so a return was authorised as an
+    // operation of its own, referring to nothing.
+    //
+    // Its place in `ide` is after `verProc` (`leiauteNFe_v4.00.xsd`, `TNFe/infNFe/ide`). It was
+    // written after `cMunFG`, where the schema refuses it (F-53a).
+    if (purposeOf(invoice) !== 'INVOICE') {
+      ide.ele('NFref').ele('refNFe', {}, requiredKey(this.requireModified(input)));
+    }
 
     const emit = inf.ele('emit');
     emit.ele('CNPJ', {}, (organization.taxId ?? '').replace(/\D/g, ''));
@@ -391,17 +399,34 @@ export class NfeBuilder {
     if (!input.stateCode?.trim() || !input.municipalityCode?.trim()) {
       throw new BadRequestError('einvoicing.br.ibge_codes_issuing_state_municipality_missing');
     }
+    // The code is drawn by the rule (`drawNfeNumericCode`); one that breaks it is a fault of this
+    // product, refused here rather than by the SEFAZ (rejeição 897).
+    const number = Number(fiscalConsecutive(input.invoice));
+    const problem = nfeNumericCodeProblem(input.numericCode, number);
+    if (problem) {
+      throw new InternalServerError('einvoicing.br.numeric_code_refused', { code: input.numericCode, rule: problem });
+    }
+    // `verProc` is `TString` of 1 to 20 characters: what does not fit is not a version the NF-e can state.
+    if (!/^\S(.{0,18}\S)?$/.test(input.issuingApplication)) {
+      throw new InternalServerError('einvoicing.br.issuing_application_not_stated', { application: input.issuingApplication });
+    }
   }
 
-  private iso(value: Date | string): string {
-    return (typeof value === 'string' ? value : value.toISOString()).slice(0, 10);
-  }
-
-  /** `AAAA-MM-DDThh:mm:ss-03:00` — SEFAZ requires the offset. */
-  private timestamp(value: Date | string): string {
-    const iso = typeof value === 'string' ? value : value.toISOString();
-    const time = iso.length > 10 ? iso.slice(11, 19) : '12:00:00';
-    return `${iso.slice(0, 10)}T${time}-03:00`;
+  /**
+   * `dhEmi`: the moment the document was issued (`issuedAt`), on the company's clock, with the
+   * offset that clock had then (`TDateTimeUTC`).
+   *
+   * It was the issue DATE at `12:00:00`, or the UTC time of day, labelled `-03:00` whatever the
+   * company's zone: a moment nobody issued at, three hours off in the evening, and an hour off in
+   * Manaus all day. The SEFAZ refuses an NF-e dated more than five minutes after it receives it
+   * (B09-10, rejeição 703).
+   */
+  private emission(input: NfeBuildInput): string {
+    const { invoice, organization } = input;
+    if (!invoice.issuedAt) {
+      throw new InternalServerError('einvoicing.document_has_no_issue_moment', { document: invoice.invoiceNumber ?? '' });
+    }
+    return isoOffsetTimestamp(organization.timezone, new Date(invoice.issuedAt));
   }
 }
 
