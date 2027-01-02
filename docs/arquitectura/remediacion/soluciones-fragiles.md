@@ -5381,6 +5381,49 @@ Esos bloques se corrigen en los commits siguientes de F-53a.
   Resuelto en F-62: cada campo de la configuración fiscal solo se guarda en el mercado que lo declara,
   y la migración borra esos códigos.
 
+### Tercer bloque, primera parte: el catálogo de estados y municipios del IBGE
+
+**Problema.** En `7eeb6cd0`, la NF-e nombraba un lugar por código IBGE (`cUF`, `cMun`, `cMunFG`) sin
+que el producto tuviera el catálogo:
+
+- **Las 27 UF se escribieron a mano** en `markets/br/profile.ts:8-36`, sin su código IBGE.
+- **Ningún archivo de `markets/` tenía los municipios.** El código del municipio del emisor era un
+  dato de la configuración que nadie comprobaba, y `xMun` salía de la ciudad escrita libremente
+  (`nfe.builder.ts:223`).
+
+**Corrección.**
+
+- **La fuente oficial, tal como llegó.** `docs/fiscal/br-brasil/04-tabelas/IBGE-Localidades-Municipios-2027-01-02.json`
+  y `…-Estados-2027-01-02.json` son las respuestas de la API de Localidades del IBGE, con sus filas
+  TAB-03 y TAB-04 en el registro de control.
+- **Un catálogo generado, no escrito.** `tools/markets/catalogues.mjs` genera
+  `markets/br/profile/ibge-localities.json` con 27 UF y 5.571 municipios, y registra el hash de cada
+  fuente. Rechaza, nombrando el problema:
+  - un municipio cuyo código no empieza por el de su UF;
+  - una UF que la lista de estados no tiene;
+  - un código repetido o de otra longitud;
+  - un nombre que no está en NFC o tiene espacios de más.
+
+  Un municipio creado después de las microrregiones (Boa Esperança do Norte, 2025) toma su UF de su
+  región inmediata. `npm run verify:market-catalogues` corre en CI y falla si el catálogo no es el
+  que producen sus fuentes.
+- **Una API del mercado.** `markets/br/profile/localities.ts` responde con la UF por sus dos letras y
+  su código IBGE, el municipio por su código con su UF, y los municipios de una UF ordenados por
+  nombre. Las UF del perfil del mercado salen del catálogo.
+
+**Pruebas.**
+
+- **`tools/markets/catalogues.test.mjs`.** Comprueba el orden por código y la UF de un municipio
+  posterior a las microrregiones; nueve fuentes que se rechazan, cada una con su motivo; una fila por
+  línea; el hash de cada fuente; y que una fuente que falta se informa.
+- **`markets/br/profile/localities.spec.ts`.** Comprueba que:
+  - el hash de cada fuente es el del archivo en disco;
+  - hay 27 UF, y `sp` o `XX` no se adivinan;
+  - São Paulo es `3550308` y Brasília `5300108`;
+  - se encuentra un municipio de 2025;
+  - São Paulo tiene 645 municipios ordenados por nombre, y el país 5.571;
+  - las UF del perfil salen del catálogo.
+
 ## F-62 · Un dato de la configuración fiscal se guardaba en cualquier mercado, y sobrevivía al régimen que dejaba de leerlo
 
 **Problema.** Cada mercado declara lo que su régimen pide a la empresa (`settingsFields`), pero en

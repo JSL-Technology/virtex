@@ -35,6 +35,13 @@ El `<id>` del Anexo I lleva espacios en la página del portal (`J I v4eN00E=`). 
 - **La firma.** El esquema fija la firma de la NF-e: RSA-SHA1, digest SHA-1, C14N, exactamente dos
   transformaciones y solo el certificado en `KeyInfo` (`xmldsig-core-schema_v1.01.xsd`). El producto
   firma con ese perfil (`XmlSignatureService.signSha1EnvelopedById`).
+- **Los estados y municipios del IBGE.** `04-tabelas/IBGE-Localidades-*.json` son las respuestas de la API
+  de Localidades del IBGE (filas TAB-03 y TAB-04 del registro), tal como llegaron. `npm run
+  market-catalogues:write` genera con ellas `markets/br/profile/ibge-localities.json` (27 UF y 5.571
+  municipios), que registra el hash de cada fuente; `npm run verify:market-catalogues` comprueba en CI
+  que el catálogo es el que producen. `markets/br/profile/localities.ts` responde desde él: el código
+  IBGE de una UF (`cUF`), un municipio por su código (`cMun`, `cMunFG`) con el nombre que le da el IBGE
+  (`xMun`), y los municipios de una UF. Las UF del perfil del mercado salen del mismo catálogo.
 - **Avance (F-53a).** El bloque `ide` ya cumple el esquema y las reglas B03-10 (`cNF`), B09 (`dhEmi`
   con el desfase real de la empresa) y 561 (AAMM de la clave). Por ahora, la NF-e que produce el
   constructor aún no pasa el esquema: le faltan `pag` y campos de `enderEmit`, de `enderDest`, de

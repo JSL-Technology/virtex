@@ -550,6 +550,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:fiscal-sources
 
+      # What a market reads from an official catalogue (the IBGE's municipalities and states for the
+      # NF-e) is generated from the authority's files kept in docs/fiscal, and names their hashes: a
+      # catalogue typed by hand, or one that no longer matches its source, fails here (F-53a).
+      - name: npm run verify:market-catalogues
+        if: ${{ !cancelled() }}
+        run: npm run verify:market-catalogues
+
       # No application announces a product it does not have (innegociable 8, ADR-0014). The ERP
       # shipped a launcher linking six `*.virtex.com` products that did not exist (PLAT-01). A
       # product reaches a screen only from the catalog that knows it is deployed, enabled and
