@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { SchemaChild, SchemaLayout } from '@virtex/shared/ecf';
-import { withoutComments } from './xml-scan';
+import { withoutComments } from '../xml-scan';
 
 export { ECF_TYPES, ecfSchemaName, isEcfType, type EcfType, type SchemaChild, type SchemaLayout } from '@virtex/shared/ecf';
 

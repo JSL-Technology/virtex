@@ -2,7 +2,10 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { DownloadedFile, fileFromResponse } from '../../../core/files/browser-files';
+import {
+  DownloadedFile,
+  fileFromResponse,
+} from '../../../core/files/browser-files';
 import { readBlobError } from '../../../core/http/read-blob-error';
 import type { FiscalNoticeView } from '../../../core/services/einvoicing';
 import type { AuthorityMessageView } from '@virtex/shared/ui-i18n';
@@ -68,7 +71,12 @@ export type WithholdingRegimeInput = Omit<WithholdingRegime, 'id'>;
 export interface CapabilityCoverage {
   capability: string;
   /** `not-applicable`: the market has no such obligation (a US invoice carries no fiscal stamp). */
-  level: 'implemented' | 'needs-credentials' | 'needs-configuration' | 'not-implemented' | 'not-applicable';
+  level:
+    | 'implemented'
+    | 'needs-credentials'
+    | 'needs-configuration'
+    | 'not-implemented'
+    | 'not-applicable';
   detail?: string;
   requires?: string;
 }
@@ -94,7 +102,10 @@ export interface FiscalDocumentTypeView {
  * stands in where there is none, does not. Screens that wrote the code before the label showed it
  * twice, so none of them composes it: they translate what this returns.
  */
-export function fiscalDocumentTypeLabel(types: readonly FiscalDocumentTypeView[], code: string): string {
+export function fiscalDocumentTypeLabel(
+  types: readonly FiscalDocumentTypeView[],
+  code: string,
+): string {
   const type = types.find((candidate) => candidate.code === code);
   if (!type) return code;
   return type.labelKey ?? `${type.code} · ${type.name}`;
@@ -337,7 +348,14 @@ export interface NumberVoid {
   firstNumber: string;
   lastNumber: string;
   count: number;
-  status: 'PENDING' | 'CONTINGENCY' | 'SENT' | 'ACCEPTED' | 'ACCEPTED_WITH_OBSERVATIONS' | 'REJECTED' | 'ERROR';
+  status:
+    | 'PENDING'
+    | 'CONTINGENCY'
+    | 'SENT'
+    | 'ACCEPTED'
+    | 'ACCEPTED_WITH_OBSERVATIONS'
+    | 'REJECTED'
+    | 'ERROR';
   trackingId: string | null;
   authorityMessages: AuthorityMessageView[];
   /** This application's notice on the declaration, apart from the authority's words (QA-25). */
@@ -356,8 +374,8 @@ export interface RegisterFiscalRangeInput {
   endsAt: number;
   validUntil?: string;
   authorizationCode?: string;
+  /** What the authority issued with the range; its kind is the market's, and the server's to know. */
   secret?: string;
-  secretKind?: 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
 }
 
 /**
@@ -394,7 +412,9 @@ export class FiscalSettingsService {
 
   /** The comprobante types of the tenant's market, for the range forms to offer. */
   documentTypes(): Observable<FiscalDocumentTypeView[]> {
-    return this.http.get<FiscalDocumentTypeView[]>(`${this.base}/fiscal-document-types`);
+    return this.http.get<FiscalDocumentTypeView[]>(
+      `${this.base}/fiscal-document-types`,
+    );
   }
 
   jurisdictions(): Observable<TaxJurisdiction[]> {
@@ -402,14 +422,20 @@ export class FiscalSettingsService {
   }
 
   createJurisdiction(input: TaxJurisdictionInput): Observable<TaxJurisdiction> {
-    return this.http.post<TaxJurisdiction>(`${this.base}/tax-jurisdictions`, input);
+    return this.http.post<TaxJurisdiction>(
+      `${this.base}/tax-jurisdictions`,
+      input,
+    );
   }
 
   updateJurisdiction(
     id: string,
     input: Partial<TaxJurisdictionInput>,
   ): Observable<TaxJurisdiction> {
-    return this.http.patch<TaxJurisdiction>(`${this.base}/tax-jurisdictions/${id}`, input);
+    return this.http.patch<TaxJurisdiction>(
+      `${this.base}/tax-jurisdictions/${id}`,
+      input,
+    );
   }
 
   deleteJurisdiction(id: string): Observable<void> {
@@ -417,11 +443,18 @@ export class FiscalSettingsService {
   }
 
   withholdingRegimes(): Observable<WithholdingRegime[]> {
-    return this.http.get<WithholdingRegime[]>(`${this.base}/withholding-regimes`);
+    return this.http.get<WithholdingRegime[]>(
+      `${this.base}/withholding-regimes`,
+    );
   }
 
-  createWithholdingRegime(input: WithholdingRegimeInput): Observable<WithholdingRegime> {
-    return this.http.post<WithholdingRegime>(`${this.base}/withholding-regimes`, input);
+  createWithholdingRegime(
+    input: WithholdingRegimeInput,
+  ): Observable<WithholdingRegime> {
+    return this.http.post<WithholdingRegime>(
+      `${this.base}/withholding-regimes`,
+      input,
+    );
   }
 
   deleteWithholdingRegime(id: string): Observable<void> {
@@ -437,62 +470,106 @@ export class FiscalSettingsService {
 
   /** The tenant's channel to its authority or PAC, without the credential (FAC-EINV-04). */
   transmissionSettings(): Observable<TransmissionSettings> {
-    return this.http.get<TransmissionSettings>(`${this.einvoicing}/transmission`);
+    return this.http.get<TransmissionSettings>(
+      `${this.einvoicing}/transmission`,
+    );
   }
 
   /** Requires re-authentication (`manage_fiscal_credentials`); the interceptor asks for it. */
-  saveTransmissionSettings(input: TransmissionSettingsInput): Observable<TransmissionSettings> {
-    return this.http.put<TransmissionSettings>(`${this.einvoicing}/transmission`, input);
+  saveTransmissionSettings(
+    input: TransmissionSettingsInput,
+  ): Observable<TransmissionSettings> {
+    return this.http.put<TransmissionSettings>(
+      `${this.einvoicing}/transmission`,
+      input,
+    );
   }
 
   regimeSettings(): Observable<FiscalRegimeSettings | null> {
-    return this.http.get<FiscalRegimeSettings | null>(`${this.einvoicing}/settings`);
+    return this.http.get<FiscalRegimeSettings | null>(
+      `${this.einvoicing}/settings`,
+    );
   }
 
-  saveRegimeSettings(input: Partial<FiscalRegimeSettings>): Observable<FiscalRegimeSettings> {
-    return this.http.put<FiscalRegimeSettings>(`${this.einvoicing}/settings`, input);
+  saveRegimeSettings(
+    input: Partial<FiscalRegimeSettings>,
+  ): Observable<FiscalRegimeSettings> {
+    return this.http.put<FiscalRegimeSettings>(
+      `${this.einvoicing}/settings`,
+      input,
+    );
   }
 
   authorityEnvironment(): Observable<AuthorityEnvironment> {
-    return this.http.get<AuthorityEnvironment>(`${this.einvoicing}/environment`);
+    return this.http.get<AuthorityEnvironment>(
+      `${this.einvoicing}/environment`,
+    );
   }
 
   /** Re-authenticated on the server: it decides whether documents have legal effect. */
-  setAuthorityEnvironment(environment: FiscalEnvironment): Observable<AuthorityEnvironment> {
-    return this.http.put<AuthorityEnvironment>(`${this.einvoicing}/environment`, { environment });
+  setAuthorityEnvironment(
+    environment: FiscalEnvironment,
+  ): Observable<AuthorityEnvironment> {
+    return this.http.put<AuthorityEnvironment>(
+      `${this.einvoicing}/environment`,
+      { environment },
+    );
   }
 
-  authoritySuspension(): Observable<{ suspension: AuthoritySuspension | null }> {
-    return this.http.get<{ suspension: AuthoritySuspension | null }>(`${this.einvoicing}/authority/suspension`);
+  authoritySuspension(): Observable<{
+    suspension: AuthoritySuspension | null;
+  }> {
+    return this.http.get<{ suspension: AuthoritySuspension | null }>(
+      `${this.einvoicing}/authority/suspension`,
+    );
   }
 
   /** The state of the exchange: an outage, what waits and until when it may be sent. */
   authorityStatus(): Observable<AuthorityStatus> {
-    return this.http.get<AuthorityStatus>(`${this.einvoicing}/authority/status`);
+    return this.http.get<AuthorityStatus>(
+      `${this.einvoicing}/authority/status`,
+    );
   }
 
   /** Re-authenticated on the server: it restarts transmissions with legal effect. */
   resumeAuthority(): Observable<{ requeued: number }> {
-    return this.http.post<{ requeued: number }>(`${this.einvoicing}/authority/resume`, {});
+    return this.http.post<{ requeued: number }>(
+      `${this.einvoicing}/authority/resume`,
+      {},
+    );
   }
 
   submissionsForReview(): Observable<SubmissionForReview[]> {
-    return this.http.get<SubmissionForReview[]>(`${this.einvoicing}/submissions/review`);
+    return this.http.get<SubmissionForReview[]>(
+      `${this.einvoicing}/submissions/review`,
+    );
   }
 
   /** Every exchange with the authority and every change of state of one document (H-02). */
   submissionHistory(id: string): Observable<SubmissionHistory> {
-    return this.http.get<SubmissionHistory>(`${this.einvoicing}/submissions/${id}/history`);
+    return this.http.get<SubmissionHistory>(
+      `${this.einvoicing}/submissions/${id}/history`,
+    );
   }
 
   /** Re-authenticated on the server (`RECONCILE_FISCAL_DOCUMENT`): resend a document of unknown fate. */
   authorizeRetransmission(id: string, reason: string): Observable<unknown> {
-    return this.http.post(`${this.einvoicing}/submissions/${id}/authorize-retransmission`, { reason });
+    return this.http.post(
+      `${this.einvoicing}/submissions/${id}/authorize-retransmission`,
+      { reason },
+    );
   }
 
   /** Re-authenticated on the server: the handle the authority's portal shows, confirmed with it at once. */
-  recordAuthorityHandle(id: string, trackingId: string, reason: string): Observable<unknown> {
-    return this.http.post(`${this.einvoicing}/submissions/${id}/authority-handle`, { trackingId, reason });
+  recordAuthorityHandle(
+    id: string,
+    trackingId: string,
+    reason: string,
+  ): Observable<unknown> {
+    return this.http.post(
+      `${this.einvoicing}/submissions/${id}/authority-handle`,
+      { trackingId, reason },
+    );
   }
 
   retrySubmission(id: string): Observable<unknown> {
@@ -501,7 +578,9 @@ export class FiscalSettingsService {
 
   /** The company's electronic receptor, where its market has one; `null` elsewhere. */
   receptorServices(): Observable<ReceptorServices | null> {
-    return this.http.get<ReceptorServices | null>(`${environment.apiUrl}/einvoicing/received/services`);
+    return this.http.get<ReceptorServices | null>(
+      `${environment.apiUrl}/einvoicing/received/services`,
+    );
   }
 
   ranges(): Observable<FiscalRange[]> {
@@ -517,40 +596,63 @@ export class FiscalSettingsService {
    * and series). The row stays on file either way, because past documents were issued under it.
    */
   setRangeActive(id: string, isActive: boolean): Observable<FiscalRange> {
-    return this.http.patch<FiscalRange>(`${this.einvoicing}/ranges/${id}`, { isActive });
+    return this.http.patch<FiscalRange>(`${this.einvoicing}/ranges/${id}`, {
+      isActive,
+    });
   }
 
   // ── Numbers that will never be used (QA-15) ───────────────────────────────
 
   /** The numbers that may be declared void; null in a market whose authority takes no such declaration. */
   voidableNumbers(): Observable<VoidableNumbers | null> {
-    return this.http.get<VoidableNumbers | null>(`${environment.apiUrl}/einvoicing/sequences/voidable`);
+    return this.http.get<VoidableNumbers | null>(
+      `${environment.apiUrl}/einvoicing/sequences/voidable`,
+    );
   }
 
   numberVoids(): Observable<NumberVoid[]> {
-    return this.http.get<NumberVoid[]>(`${environment.apiUrl}/einvoicing/messages`, { params: { kind: 'NUMBER_RANGE_VOID' } });
+    return this.http.get<NumberVoid[]>(
+      `${environment.apiUrl}/einvoicing/messages`,
+      { params: { kind: 'NUMBER_RANGE_VOID' } },
+    );
   }
 
   /** Closes the numbers for good and declares them; for a stretch already closed, declares it again. */
-  voidNumbers(input: { type: string; from: number; to: number }): Observable<NumberVoid> {
-    return this.http.post<NumberVoid>(`${environment.apiUrl}/einvoicing/sequences/void`, input);
+  voidNumbers(input: {
+    type: string;
+    from: number;
+    to: number;
+  }): Observable<NumberVoid> {
+    return this.http.post<NumberVoid>(
+      `${environment.apiUrl}/einvoicing/sequences/void`,
+      input,
+    );
   }
 
   /** The signed declaration, as it was sent. */
   downloadDeclaration(id: string): Observable<Blob> {
-    return this.http.get(`${environment.apiUrl}/einvoicing/messages/${id}/xml`, { responseType: 'blob' });
+    return this.http.get(
+      `${environment.apiUrl}/einvoicing/messages/${id}/xml`,
+      { responseType: 'blob' },
+    );
   }
 
   // ── The company's own copy of its electronic documents (R-06) ─────────────
 
   fiscalArchive(): Observable<FiscalArchiveOverview> {
-    return this.http.get<FiscalArchiveOverview>(`${environment.apiUrl}/einvoicing/archive`);
+    return this.http.get<FiscalArchiveOverview>(
+      `${environment.apiUrl}/einvoicing/archive`,
+    );
   }
 
   /** A month (`2026-12`) or a year (`2026`) of them, in a ZIP named by the server. */
   downloadFiscalArchive(period: string): Observable<DownloadedFile> {
     return this.http
-      .get(`${environment.apiUrl}/einvoicing/archive/download`, { params: { period }, responseType: 'blob', observe: 'response' })
+      .get(`${environment.apiUrl}/einvoicing/archive/download`, {
+        params: { period },
+        responseType: 'blob',
+        observe: 'response',
+      })
       .pipe(
         map((response) => fileFromResponse(response, `${period}.zip`)),
         catchError(readBlobError),

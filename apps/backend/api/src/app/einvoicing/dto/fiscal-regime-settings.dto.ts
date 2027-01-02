@@ -11,7 +11,6 @@ import {
   Min,
 } from 'class-validator';
 import { FiscalEnvironment } from '../entities/fiscal-regime-settings.entity';
-import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
 
 /**
  * The tenant's operational configuration for their market's e-invoicing regime.
@@ -148,21 +147,19 @@ export class RegisterFiscalRangeDto {
   authorizationCode?: string;
 
   /**
-   * The material the authority issued with the range: the CAF XML in Chile, the ClaveTécnica in
-   * Colombia.
+   * The material the authority issued with the range: the SII's authorisation of folios (the
+   * `AUTORIZACION` file) in Chile, the ClaveTécnica in Colombia. Required in those markets and
+   * refused in the others; which of the two it is, is the market's fact (`rangeSecret`), so it is
+   * not asked for.
    *
    * Encrypted before it reaches a column, and never returned by any read endpoint. Anyone holding
-   * a CAF can stamp documents in the taxpayer's name, and anyone holding a technical key can
+   * a CAF's key can stamp documents in the taxpayer's name, and anyone holding a technical key can
    * compute a CUFE the DIAN accepts as theirs.
    */
   @IsString()
   @Length(1, 100_000)
   @IsOptional()
   secret?: string;
-
-  @IsEnum(FiscalRangeSecretKind)
-  @IsOptional()
-  secretKind?: FiscalRangeSecretKind;
 }
 
 /** Put a range back in force, or retire it. A boolean, not a truthy field: `"false"` is not false. */

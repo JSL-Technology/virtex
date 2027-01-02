@@ -64,6 +64,16 @@ export function dayFirstTimestamp(timeZone: string, at: Date = new Date()): stri
   return zonedDayFirstTimestamp(timeZone, at);
 }
 
+/**
+ * `YYYY-MM-DDTHH:mm:ss` on the company's clock, with no offset: the local date and time an
+ * authority asks for when it dates a signature in the taxpayer's own time (the SII's `TSTED` and
+ * `TmstFirma`).
+ */
+export function isoLocalTimestamp(timeZone: string, at: Date = new Date()): string {
+  const p = zonedDateTime(timeZone, at);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+
 /** Re-render an ISO or `YYYY-MM-DD` date as `DD-MM-YYYY` without moving it across a zone. */
 export function isoToDayFirstDate(iso: string): string {
   const [date] = iso.split('T');

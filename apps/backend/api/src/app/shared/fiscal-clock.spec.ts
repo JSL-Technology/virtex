@@ -6,6 +6,7 @@ import {
   dayFirstTimestamp,
   fiscalDate,
   isIanaTimeZone,
+  isoLocalTimestamp,
   isoToDayFirstDate,
   marketTimeZone,
 } from './fiscal-clock';
@@ -131,5 +132,21 @@ describe('fiscal-clock', () => {
     } finally {
       made.mockRestore();
     }
+  });
+
+  describe('isoLocalTimestamp', () => {
+    it('is the wall-clock time where the company is, to the second, with no zone designator', () => {
+      // 00:30 UTC on 11 June is still 10 June, 20:30, in Santiago (UTC−4 in its winter).
+      expect(isoLocalTimestamp('America/Santiago', new Date('2026-06-11T00:30:05Z'))).toBe('2026-06-10T20:30:05');
+      expect(isoLocalTimestamp('Asia/Tokyo', new Date('2026-06-11T00:30:05Z'))).toBe('2026-06-11T09:30:05');
+    });
+
+    it('writes midnight as 00, not 24', () => {
+      expect(isoLocalTimestamp('UTC', new Date('2026-06-11T00:00:00Z'))).toBe('2026-06-11T00:00:00');
+    });
+
+    it('refuses a zone that is not one', () => {
+      expect(() => isoLocalTimestamp('Chile/Nowhere', new Date())).toThrow(UnknownTimeZoneError);
+    });
   });
 });

@@ -169,11 +169,6 @@
     "en": "The organization has no RUT; the SII does not accept a DTE without one.",
     "pt": "A organização não tem RUT; o SII não aceita um DTE sem ele."
   },
-  "einvoicing.cl.sii_caf_missing_without_key_document": {
-    "es": "Falta el CAF del SII: sin su clave no se puede timbrar el documento.",
-    "en": "The SII's CAF is missing: without its key the document cannot be stamped.",
-    "pt": "Falta o CAF do SII: sem sua chave o documento não pode ser carimbado."
-  },
   "einvoicing.co.customer_customer_has_no_identification_document": {
     "es": "El cliente «{{customer}}» no tiene documento de identificación.",
     "en": "Customer “{{customer}}” has no identification document.",
@@ -1499,11 +1494,6 @@
     "en": "Unknown message type: {{kind}}. Use COMMERCIAL_APPROVAL or SEQUENCE_VOID.",
     "pt": "Tipo de mensagem desconhecido: {{kind}}. Use COMMERCIAL_APPROVAL ou SEQUENCE_VOID."
   },
-  "einvoicing.you_supplied_secret_material_range_but": {
-    "es": "Indicaste material secreto para el rango pero no de qué tipo es (CAF o clave técnica).",
-    "en": "You supplied secret material for the range but not which kind it is (CAF or technical key).",
-    "pt": "Você indicou material secreto para a faixa, mas não de que tipo é (CAF ou chave técnica)."
-  },
   "einvoicing.environment_changes_through_its_own_control": {
     "es": "El ambiente de la autoridad se cambia desde su propio control, con reautenticación: decide si los documentos tienen efecto fiscal.",
     "en": "The authority environment is changed from its own control, with re-authentication: it decides whether documents have fiscal effect.",
@@ -1724,16 +1714,6 @@
     "en": "the document identifier in the DTE",
     "pt": "o identificador do documento no DTE"
   },
-  "einvoicing.missing.cl.stamp_dd_block": {
-    "es": "el bloque DD del timbre",
-    "en": "the DD block of the stamp",
-    "pt": "o bloco DD do timbre"
-  },
-  "einvoicing.missing.cl.caf_private_key": {
-    "es": "la clave privada (RSASK) del archivo CAF",
-    "en": "the private key (RSASK) of the CAF file",
-    "pt": "a chave privada (RSASK) do arquivo CAF"
-  },
   "einvoicing.missing.cl.certificate": {
     "es": "tu certificado digital del SII",
     "en": "your SII digital certificate",
@@ -1838,5 +1818,110 @@
     "es": "Falló un paso de esta aplicación al preparar o enviar el documento ({{detail}}). Se reintenta solo; si se repite, avisa a soporte con este detalle.",
     "en": "A step of this application failed while preparing or sending the document ({{detail}}). It is retried on its own; if it keeps happening, tell support with this detail.",
     "pt": "Um passo desta aplicação falhou ao preparar ou enviar o documento ({{detail}}). É reenviado automaticamente; se se repetir, avisa o suporte com este detalhe."
+  },
+  "einvoicing.cl.caf_malformed": {
+    "es": "El archivo de autorización de folios no es un XML válido. Sube el archivo tal como lo entregó el SII, sin editarlo.",
+    "en": "The folio authorization file is not valid XML. Upload the file exactly as the SII delivered it, without editing it.",
+    "pt": "O arquivo de autorização de folios não é um XML válido. Envie o arquivo exatamente como o SII o entregou, sem editá-lo."
+  },
+  "einvoicing.cl.caf_misread_encoding": {
+    "es": "El archivo de autorización de folios se leyó con otra codificación: tiene caracteres irreconocibles. Cárgalo desde el archivo del SII en vez de pegarlo desde otro programa.",
+    "en": "The folio authorization file was read with another encoding: it has unreadable characters. Load it from the SII's file instead of pasting it from another program.",
+    "pt": "O arquivo de autorização de folios foi lido com outra codificação: tem caracteres ilegíveis. Carregue-o a partir do arquivo do SII em vez de colá-lo de outro programa."
+  },
+  "einvoicing.cl.caf_not_an_authorisation": {
+    "es": "El archivo no es una autorización de folios del SII (su elemento raíz no es AUTORIZACION).",
+    "en": "The file is not an SII folio authorization (its root element is not AUTORIZACION).",
+    "pt": "O arquivo não é uma autorização de folios do SII (seu elemento raiz não é AUTORIZACION)."
+  },
+  "einvoicing.cl.caf_part_missing": {
+    "es": "A la autorización de folios le falta {{part}}, o lo trae más de una vez o con un valor no válido.",
+    "en": "The folio authorization is missing {{part}}, or has it more than once or with an invalid value.",
+    "pt": "Falta {{part}} na autorização de folios, ou ele aparece mais de uma vez ou com um valor inválido."
+  },
+  "einvoicing.cl.caf_keys_do_not_match": {
+    "es": "La clave privada de la autorización de folios (RSASK) no corresponde a la clave pública que el SII autorizó (RSAPK). El archivo fue alterado o mezcla dos autorizaciones.",
+    "en": "The folio authorization's private key (RSASK) does not match the public key the SII authorized (RSAPK). The file was altered or mixes two authorizations.",
+    "pt": "A chave privada da autorização de folios (RSASK) não corresponde à chave pública que o SII autorizou (RSAPK). O arquivo foi alterado ou mistura duas autorizações."
+  },
+  "einvoicing.cl.caf_not_for_company": {
+    "es": "La autorización de folios es del RUT {{rut}}, no del de la empresa ({{company}}).",
+    "en": "The folio authorization belongs to RUT {{rut}}, not to the company's ({{company}}).",
+    "pt": "A autorização de folios é do RUT {{rut}}, não do da empresa ({{company}})."
+  },
+  "einvoicing.cl.caf_not_for_type": {
+    "es": "La autorización de folios es para el tipo de documento {{type}}, no para {{range}}.",
+    "en": "The folio authorization is for document type {{type}}, not {{range}}.",
+    "pt": "A autorização de folios é para o tipo de documento {{type}}, não para {{range}}."
+  },
+  "einvoicing.cl.caf_range_differs": {
+    "es": "La autorización de folios cubre del {{from}} al {{to}}, y el rango indicado es del {{rangeFrom}} al {{rangeTo}}. Registra el rango tal como lo autorizó el SII.",
+    "en": "The folio authorization covers {{from}} to {{to}}, and the range stated is {{rangeFrom}} to {{rangeTo}}. Register the range as the SII authorized it.",
+    "pt": "A autorização de folios cobre de {{from}} a {{to}}, e a faixa indicada é de {{rangeFrom}} a {{rangeTo}}. Registre a faixa como o SII a autorizou."
+  },
+  "einvoicing.cl.exempt_invoice_bears_vat": {
+    "es": "Una factura exenta (34) no lleva IVA ni montos afectos, y esta los tiene.",
+    "en": "An exempt invoice (34) carries no VAT or taxed amounts, and this one does.",
+    "pt": "Uma fatura isenta (34) não tem IVA nem valores tributados, e esta tem."
+  },
+  "einvoicing.cl.vat_rate_not_single": {
+    "es": "Las líneas afectas del documento tienen tasas de IVA distintas ({{rates}}); el SII declara una sola tasa por documento.",
+    "en": "The document's taxed lines have different VAT rates ({{rates}}); the SII states one rate per document.",
+    "pt": "As linhas tributadas do documento têm alíquotas de IVA diferentes ({{rates}}); o SII declara uma única alíquota por documento."
+  },
+  "einvoicing.cl.document_without_lines": {
+    "es": "El documento no tiene líneas; un DTE detalla al menos una.",
+    "en": "The document has no lines; a DTE details at least one.",
+    "pt": "O documento não tem linhas; um DTE detalha pelo menos uma."
+  },
+  "einvoicing.cl.amount_not_whole_pesos": {
+    "es": "El monto {{field}} ({{amount}}) no es una cantidad entera de pesos, y el SII no acepta decimales en pesos.",
+    "en": "The amount {{field}} ({{amount}}) is not a whole number of pesos, and the SII accepts no decimals in pesos.",
+    "pt": "O valor {{field}} ({{amount}}) não é um número inteiro de pesos, e o SII não aceita decimais em pesos."
+  },
+  "einvoicing.cl.currency_not_supported": {
+    "es": "El documento está en {{currency}}. Este régimen emite DTE en pesos chilenos; uno en otra moneda necesita la sección OtraMoneda, que no se emite todavía.",
+    "en": "The document is in {{currency}}. This regime issues DTEs in Chilean pesos; one in another currency needs the OtraMoneda section, which is not issued yet.",
+    "pt": "O documento está em {{currency}}. Este regime emite DTE em pesos chilenos; um em outra moeda precisa da seção OtraMoneda, que ainda não é emitida."
+  },
+  "einvoicing.cl.signing_time_not_local_timestamp": {
+    "es": "La hora de firma «{{value}}» no tiene la forma AAAA-MM-DDTHH:MM:SS que pide el SII.",
+    "en": "The signing time «{{value}}» does not have the form YYYY-MM-DDTHH:MM:SS the SII asks for.",
+    "pt": "O horário de assinatura «{{value}}» não tem a forma AAAA-MM-DDTHH:MM:SS que o SII exige."
+  },
+  "einvoicing.cl.character_not_in_latin1": {
+    "es": "{{field}} tiene el carácter «{{character}}» ({{codePoint}}), que no existe en ISO-8859-1, la codificación en la que el SII recibe los DTE. Reemplázalo y vuelve a emitir.",
+    "en": "{{field}} has the character «{{character}}» ({{codePoint}}), which ISO-8859-1, the encoding the SII receives DTEs in, does not have. Replace it and issue again.",
+    "pt": "{{field}} tem o caractere «{{character}}» ({{codePoint}}), que não existe em ISO-8859-1, a codificação em que o SII recebe os DTE. Substitua-o e emita novamente."
+  },
+  "einvoicing.cl.text_too_long": {
+    "es": "{{field}} pasa de los {{maxLength}} caracteres que acepta el SII. Acórtalo; no se recorta sin avisar.",
+    "en": "{{field}} is longer than the {{maxLength}} characters the SII accepts. Shorten it; it is not cut without notice.",
+    "pt": "{{field}} passa dos {{maxLength}} caracteres que o SII aceita. Encurte-o; ele não é cortado sem aviso."
+  },
+  "einvoicing.modified_document_has_no_authority_type": {
+    "es": "El documento que esta nota modifica no tiene registrado su tipo ante la autoridad, y la referencia lo exige.",
+    "en": "The document this note modifies has no authority document type recorded, and the reference requires it.",
+    "pt": "O documento que esta nota modifica não tem registrado seu tipo perante a autoridade, e a referência o exige."
+  },
+  "einvoicing.modified_document_has_no_authority_sequence": {
+    "es": "El documento que esta nota modifica no tiene registrado el folio que le asignó la autoridad, y este régimen lo referencia por folio.",
+    "en": "The document this note modifies has no folio from the authority recorded, and this regime references it by folio.",
+    "pt": "O documento que esta nota modifica não tem registrado o folio que a autoridade lhe atribuiu, e este regime o referencia pelo folio."
+  },
+  "einvoicing.range_secret_not_issued_by_authority": {
+    "es": "{{authority}} no entrega ninguna clave ni archivo con sus rangos: no se guarda uno.",
+    "en": "{{authority}} issues no key or file with its ranges: none is stored.",
+    "pt": "{{authority}} não entrega nenhuma chave ou arquivo com suas faixas: nenhum é armazenado."
+  },
+  "einvoicing.range_secret_required": {
+    "es": "Un rango de {{type}} se registra con lo que {{authority}} entregó al autorizarlo (el archivo de autorización de folios o la clave técnica). Sin él no se puede emitir ningún documento del rango.",
+    "en": "A {{type}} range is registered with what {{authority}} issued when authorizing it (the folio authorization file or the technical key). Without it no document of the range can be issued.",
+    "pt": "Uma faixa de {{type}} é registrada com o que {{authority}} entregou ao autorizá-la (o arquivo de autorização de folios ou a chave técnica). Sem ele nenhum documento da faixa pode ser emitido."
+  },
+  "einvoicing.co.technical_key_malformed": {
+    "es": "La clave técnica tiene espacios o saltos de línea dentro. Cópiala tal como la muestra la DIAN con la resolución de numeración.",
+    "en": "The technical key has spaces or line breaks inside. Copy it exactly as the DIAN shows it with the numbering resolution.",
+    "pt": "A chave técnica tem espaços ou quebras de linha. Copie-a exatamente como a DIAN a mostra com a resolução de numeração."
   }
 }

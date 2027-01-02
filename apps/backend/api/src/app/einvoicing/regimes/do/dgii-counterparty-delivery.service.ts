@@ -17,7 +17,7 @@ import { DgiiDirectoryService, DirectoryEntry, DirectoryUnavailableError } from 
 import { CounterpartyServiceError, DgiiCounterpartyClient } from './dgii-counterparty-client';
 import { EcfSignerService } from './ecf-signer.service';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
-import { elementTexts } from './xml-scan';
+import { elementTexts } from '../xml-scan';
 import { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 const COUNTRY = 'DO';

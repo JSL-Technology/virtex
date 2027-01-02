@@ -248,6 +248,7 @@
   "einvoicing.missing.document_fiscal_number": "the document's fiscal number",
   "einvoicing.modified_document_has_no_authority_key": "The document this note modifies has no identifier from its authority, and this regime references it by that identifier: transmit the original document first, then issue the note again.",
   "einvoicing.modified_document_has_no_authority_number": "The document this note modifies has no number from the authority, and this regime references it by number: transmit the original document first.",
+  "einvoicing.modified_document_has_no_authority_sequence": "The document this note modifies has no folio from the authority recorded, and this regime references it by folio.",
   "einvoicing.no_regime_for_country": "This application does not transmit documents to the tax authority of country {{country}}: the document is left unsent. Check the company's country.",
   "einvoicing.note_awaits_modified_document": "The note waits for the tax authority to accept the document it modifies ({{document}}): it is sent as soon as that one is accepted. If that document was left in error or untransmitted, resolve it first.",
   "einvoicing.note_modifies_rejected_document": "The note is not sent: the document it modifies ({{document}}) was rejected by the tax authority and is not valid. Correct and reissue that document, or annul it; the note must modify a valid document.",

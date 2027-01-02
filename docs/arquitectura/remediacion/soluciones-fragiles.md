@@ -3624,3 +3624,195 @@ en las 00:30 UTC del día siguiente a `today` y comprueba antes que en el huso d
 siendo `today`. Después anula una nota y espera que la reversión quede fechada en `today` y que el
 saldo a `today` la incluya. La prueba no depende de la hora a la que se ejecute la suite, como sí
 dependía la que falló.
+
+## F-47 · El DTE del SII no era un DTE: timbre sin CAF, sello sobre otros bytes, firma fuera del perfil del SII
+
+**Evidencia.** Con el código de `b37c75d9` (una copia de trabajo en ese commit), se construyó una
+factura exenta (tipo 34) para un comprador «FERRETERÍA PEÑALOLÉN LTDA». Se selló y firmó tal como
+lo hacía `SiiRegimeAdapter` y el resultado se validó contra el esquema oficial del SII,
+`docs/fiscal/cl-chile/02-xsd/schema_dte_extraido/DTE_v10.xsd`, con libxml2. El esquema lo rechaza
+con cinco violaciones:
+
+```
+- Element 'DD': Missing child element(s). Expected is ( CAF ).
+- Element 'SignatureMethod', attribute 'Algorithm': [facet 'enumeration'] The value
+  'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256' is not an element of the set
+  {'http://www.w3.org/2000/09/xmldsig#rsa-sha1', 'http://www.w3.org/2000/09/xmldsig#dsa-sha1'}.
+- Element 'Transform': This element is not expected.
+- Element 'DigestMethod', attribute 'Algorithm': The value 'http://www.w3.org/2001/04/xmlenc#sha256'
+  does not match the fixed value constraint 'http://www.w3.org/2000/09/xmldsig#sha1'.
+- Element 'X509Data': This element is not expected. Expected is ( KeyValue ).
+```
+
+El mismo documento contenía además:
+
+```xml
+<Totales><MntNeto>0</MntNeto><MntExe>1000000</MntExe><TasaIVA>19.0</TasaIVA><IVA>0</IVA><MntTotal>1000000</MntTotal></Totales>
+<TmstFirma>2026-06-10T12:00:00</TmstFirma>
+```
+
+Ningún DTE que produjera el producto era aceptable para el SII. Las causas, línea a línea en
+`b37c75d9`:
+
+1. **El timbre no llevaba el CAF ni su hora** (`cl/sii.builder.ts:85-103`). `ted()` construía el
+   `DD` con RE, TD, F, FE, RR, RSR, MNT e IT1 y terminaba. El Instructivo de Emisión exige después
+   el `CAF` tal como lo entregó el SII y `TSTED`. Sin el CAF, el SII no puede verificar el timbre
+   con la llave pública que autorizó esos folios.
+2. **El timbre se sellaba sobre otros bytes** (`xml-signature.service.ts:107`,
+   `signer.update(plaintext, 'utf8')`). El SII calcula la firma sobre los bytes ISO-8859-1 del DD
+   y el documento se declara en ISO-8859-1 (`cl/sii.builder.ts`, `encoding: 'ISO-8859-1'`). Con una
+   Ñ o una tilde en RSR o IT1, los bytes firmados no eran los que el SII lee, y el timbre no
+   verificaba. Además, el DD se sacaba del documento ya serializado con una expresión perezosa
+   (`cl/sii.adapter.ts:210`, `/<DD>[\s\S]*?<\/DD>/`) y la firma se insertaba con otra
+   (`:214-217`).
+3. **Las glosas del timbre se cortaban después de escapar el texto.** `slice(0, 40)` sobre
+   `buyer.name` y la descripción (`cl/sii.builder.ts:96`, `:100`) contaba caracteres del texto sin
+   escapar, pero `xmlbuilder` escapa después: `&` pasa a ser `&amp;`. Nada garantizaba que los 40
+   caracteres del Instructivo fueran los que quedaban en el timbre.
+4. **La hora de firma era inventada** (`cl/sii.builder.ts:199` y `:285`). Si la fecha no traía hora,
+   `TmstFirma` era `${issueDate}T12:00:00`: mediodía del día de emisión, fuera cual fuera el momento
+   real de la firma.
+5. **La exenta declaraba IVA** (`cl/sii.builder.ts:145-149`). `MntNeto`, `TasaIVA` e `IVA` se
+   escribían siempre. Según el Formato DTE v2.5 (campos 107, 111 y 112), en un tipo 34 no
+   corresponden. La tasa salía de `headlineRate()` (`:252-256`), que devolvía la primera tasa de
+   las líneas o, si no había ninguna, `19` (`rates[0] ?? 19`).
+6. **Los textos se cortaban sin decir nada.** `NmbItem` (`cl/sii.builder.ts:162`,
+   `slice(0, 80)`) y `RazonRef` (`:190`, `slice(0, 90)`) perdían el resto del texto.
+7. **El folio de referencia podía inventarse** (`cl/sii.builder.ts:186`). Si el documento
+   referenciado no tenía secuencia registrada, `FolioRef` se leía de los dígitos de su número
+   (`modifiedNumber.replace(/\D/g, '') || modifiedNumber`).
+8. **El CAF se leía con expresiones regulares** (`cl/sii.adapter.ts:257`,
+   `/<RSASK>([\s\S]*?)<\/RSASK>/`, y `:264`, `/<FA>([^<]+)<\/FA>/`). No se comprobaba el archivo:
+   la llave no se contrastaba con la pública que el SII autorizó, ni el RUT, el tipo o el rango con
+   los de la empresa. El archivo que usaban las pruebas ni siquiera tenía la forma del SII. Ponía
+   `RSASK` dentro del `CAF` y no tenía `RSAPK`, `IDK` ni `FRMA`
+   (`regime-adapters.spec.ts:408-419`). Las pruebas verificaban el sello sobre UTF-8 (`:495-496`),
+   igual que el código, así que el error pasaba las pruebas.
+9. **El rango se registraba sin comprobar su autorización**
+   (`services/fiscal-range.service.ts:641-686`). El cliente enviaba `secretKind` junto al texto
+   (`fiscal-ranges-card.component.ts:136`) y el servidor se limitaba a cifrarlo. Un rango chileno
+   podía registrarse sin CAF, con el CAF de otra empresa o con el de otro rango. El error aparecía
+   recién al emitir, o nunca, si el SII rechazaba el timbre.
+10. **La firma del documento no seguía el perfil del SII** (`xml-signature.service.ts:66-80`):
+    RSA-SHA256, un digest SHA-256, dos transformaciones y solo `X509Data`. El esquema del SII
+    (`xmldsignature_v10.xsd`, que `DTE_v10.xsd` importa) fija RSA-SHA1 y un digest SHA-1, admite
+    una sola transformación y exige un `KeyInfo` con `KeyValue/RSAKeyValue` seguido de
+    `X509Data/X509Certificate`.
+
+**Corrección.**
+
+- **La autorización se lee y se comprueba como un documento.** `cl/authorised-folios.ts`
+  (`readAuthorisedFolios`) analiza el archivo de forma estricta con xmldom. Exige cada parte
+  (`AUTORIZACION/CAF/DA` con RE, RS, TD, RNG/D, RNG/H, FA, RSAPK e IDK; `FRMA`; `RSASK`; `RSAPUBK`)
+  y la nombra cuando falta (`einvoicing.cl.caf_part_missing`). Comprueba que la llave privada
+  entregada sea la pareja de la pública autorizada (`caf_keys_do_not_match`). Conserva el `CAF`
+  byte a byte, sin el espacio entre etiquetas, que es lo que entra en el timbre.
+  `assertAuthorises` compara RUT, tipo y rango (`caf_not_for_company`, `caf_not_for_type`,
+  `caf_range_differs`).
+- **El tipo de material del rango lo decide el mercado.** `FiscalRangeService.register` deriva
+  `secretKind` de `market.einvoicing.rangeSecret`; el DTO y el cliente ya no lo envían.
+  `services/range-secrets.ts` (`checkedRangeSecret`) comprueba el material con un `switch`
+  exhaustivo:
+  - **CAF del SII:** contra el RUT de la empresa y el rango que se registra;
+  - **clave técnica de la DIAN:** un único token.
+
+  Si el mercado exige material y no se envía, se rechaza con `einvoicing.range_secret_required`; si
+  se envía en un mercado que no lo emite, con `range_secret_not_issued_by_authority`. Así, un rango
+  que no sirve no llega a registrarse.
+- **La base de datos aplica la misma regla.** Antes, la tabla solo comprobaba los límites y el
+  cursor de un rango (`CK_fiscal_document_ranges_bounds` y `_cursor`), y un rango chileno sin CAF
+  era una fila válida. La migración `RangeSecretIsItsMarkets1790204000000` añade dos restricciones:
+  - `CK_fiscal_document_ranges_secret_of_market`: el tipo de material es el que emite la autoridad
+    del mercado del rango (CAF en Chile, clave técnica en Colombia, ninguno en los demás);
+  - `CK_fiscal_document_ranges_secret_sealed`: no hay tipo sin cifrado ni cifrado sin tipo, y no se
+    nombra una llave de bóveda sin un cifrado.
+
+  Si alguna fila existente incumple una de las reglas, la migración se detiene e indica cuántas
+  hay: un CAF que falta no se puede inventar, y el material de otro mercado no le toca borrarlo a
+  la migración. `down` retira las dos restricciones sin modificar ninguna fila.
+  `range-secret-of-market.migration.spec.ts` prueba, contra PostgreSQL, que la restricción acepta
+  para cada uno de los mercados del registro exactamente el tipo que declara su
+  `einvoicing.rangeSecret`. Si un mercado cambia lo que emite su autoridad, esa prueba falla hasta
+  que una migración lo refleje.
+- **El timbre se escribe como lo define el Instructivo.** `SiiBuilder.timbreData` escribe el `DD`
+  a mano y en orden: RE, TD, F, FE, RR, RSR, MNT, IT1, CAF y TSTED. Las glosas se cortan a 40
+  caracteres antes de escapar (`firstCharacters`) y se escapan con las 5 entidades predefinidas. El
+  `CAF` va tal como se entregó y `TSTED` es la hora real de la firma. El adaptador sella
+  exactamente esa cadena (`sealSha1Latin1`, SHA1withRSA sobre sus bytes ISO-8859-1), y `build`
+  inserta la misma cadena y su `FRMT` en el `TED`. El sello rechaza cualquier carácter que
+  ISO-8859-1 no tenga; el constructor lo rechaza antes, indicando el campo
+  (`einvoicing.cl.character_not_in_latin1`).
+- **La hora es la del calendario de la empresa.** `isoLocalTimestamp(organization.timezone)` da la
+  hora local en `AAAA-MM-DDTHH:MI:SS`; el constructor rechaza cualquier otro formato. Esa hora es a
+  la vez `TSTED` y `TmstFirma`, y queda guardada (`signedAt`). `restoreSealed` reenvía en un
+  segundo intento el DTE sellado en el primero, sin volver a sellar el mismo folio.
+- **Los totales dependen del tipo de documento:**
+  - una exenta lleva solo `MntExe` y `MntTotal`, y se rechaza si el documento trae impuesto
+    (`exempt_invoice_bears_vat`);
+  - una afecta lleva `MntNeto` si tiene base gravada, `MntExe` si tiene parte exenta, y `TasaIVA` e
+    `IVA` con la tasa que llevan sus líneas gravadas (si son dos tasas distintas, se rechaza con
+    `vat_rate_not_single`);
+  - las líneas exentas llevan `IndExe` 1;
+  - los descuentos de línea van en `DescuentoMonto` y el del documento en `DscRcgGlobal`, con su
+    parte exenta en `IndExeDR`;
+  - los montos son pesos enteros: un monto con centavos se rechaza (`amount_not_whole_pesos`) y un
+    documento en otra moneda también (`currency_not_supported`).
+- **Ningún texto se corta sin avisar.** Cada campo se acota a lo que admite el esquema. Si se
+  excede, el error nombra el campo (`einvoicing.cl.text_too_long`). La única excepción es
+  `NmbItem`: lleva los primeros 80 caracteres y `DscItem` lleva la descripción completa.
+- **La referencia usa el folio registrado.** `requiredSequence` (`regimes/modified-document.ts`)
+  rechaza una referencia sin secuencia (`modified_document_has_no_authority_sequence`), y también
+  una sin tipo (`modified_document_has_no_authority_type`).
+- **La firma sigue el perfil del SII.** `XmlSignatureService.signForSii` firma con RSA-SHA1, digest
+  SHA-1 y una única transformación, C14N. La referencia apunta al `Documento` por su atributo `ID`.
+  El `KeyInfo` lleva `KeyValue/RSAKeyValue` (módulo y exponente del certificado) y
+  `X509Data/X509Certificate`. El id del documento sale de la clave guardada (`siiDocumentId`), no
+  de una expresión sobre el XML.
+- **El cliente lee el archivo con su codificación.** El archivo del SII viene declarado en
+  ISO-8859-1. `authorityFileText` decodifica según la codificación declarada (UTF-8 estricto o
+  ISO-8859-1 exacto, no windows-1252) y rechaza cualquier otra, así que la Ñ de la razón social
+  llega intacta. En Chile, el formulario pide el archivo y no deja registrar el rango sin él.
+- `xml-scan.ts` pasó de `regimes/do/` a `regimes/`: lo comparten el DGII y la lectura del CAF.
+
+**Prueba de la corrección.**
+
+- `cl/sii.spec.ts` (30 pruebas) valida la factura afecta, la exenta y la nota de crédito firmadas
+  contra `DTE_v10.xsd` (`siiSchemaViolations`, libxml2 con el esquema y sus importaciones,
+  `XML_PARSE_NONET`) y exige cero violaciones. También comprueba que el mismo documento firmado con
+  el perfil anterior sigue siendo rechazado. El resto de las pruebas fija:
+  - el orden del DD, el CAF intacto y TSTED;
+  - un `FRMT` que verifica sobre los bytes ISO-8859-1 de «FERRETERÍA PEÑALOLÉN» y no sobre UTF-8;
+  - las glosas de 40 caracteres con sus entidades;
+  - que la llave nunca aparezca en el documento;
+  - `TmstFirma`;
+  - los totales de la exenta y del documento mixto, la tasa única, los descuentos, los centavos y
+    la moneda;
+  - los textos demasiado largos, por campo;
+  - la referencia sin folio.
+- `regime-adapters.spec.ts` emite un DTE completo contra PostgreSQL real, con la empresa, su
+  comprador, un rango registrado con su autorización y el certificado cifrado en la bóveda, y exige:
+  - cero violaciones del esquema;
+  - la firma del documento verificada con xml-crypto;
+  - el sello del timbre verificado con la llave pública autorizada sobre ISO-8859-1;
+  - `TSTED` igual a `TmstFirma` igual a `signedAt`;
+  - el reenvío del DTE sellado.
+
+  Además, el registro de un rango se rechaza en seis casos: sin autorización, con la de otra
+  empresa, con la de otro tipo, con la de otro rango, con una llave que no es la autorizada o con
+  un archivo que no es un CAF. En ningún caso queda la fila. Una actualización que deje un rango chileno sin CAF, o uno
+  colombiano sin clave técnica, la rechaza la base de datos.
+- `authorised-folios.spec.ts` cubre la lectura y cada rechazo del archivo;
+  `market-numbering.integration.spec.ts` cubre el cifrado en reposo y el tipo derivado del mercado;
+  `authority-file-text.spec.ts` y `fiscal-ranges-card.component.spec.ts` cubren la lectura del
+  archivo en el cliente.
+
+**Limitaciones.**
+
+- La `FRMA` del `DA` (la firma del SII sobre la autorización, con la llave `IDK`) no puede
+  verificarse: el SII no publica esas llaves. El producto comprueba lo que sí es verificable, que
+  la llave privada entregada es la pareja de la pública autorizada y que RUT, tipo y rango
+  coinciden.
+- El sobre `EnvioDTE`, la semilla y el token, el envío por `DTEUpload` y la validación contra el
+  esquema en producción antes de enviar son de F-48.
+- La clave técnica de la DIAN solo se comprueba como un token sin espacios. Su relación con el
+  CUFE o el CUDE de las notas es de #85.

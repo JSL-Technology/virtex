@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import { SignedXml } from 'xml-crypto';
 import { XmlSignatureService } from './xml-signature.service';
+import { selfSignedCertificate } from './signing-certificate.testing';
 import type { LoadedCertificate } from '../services/certificate-vault.service';
 
 /**
@@ -72,7 +73,7 @@ describe('XML signature profiles', () => {
     expect(verifies(tampered)).toBe(false);
   });
 
-  it('seals a cadena original the way Mexico and Chile do', () => {
+  it('seals a cadena original the way Mexico does', () => {
     // Mexico does not use XMLDSig for the CFDI at all: it seals a pipe-delimited projection of
     // the document and writes the base64 result into a `Sello` attribute.
     const cadena = '||4.0|A|1|2026-06-10T12:00:00|AAA010101AAA|1180.00||';
@@ -84,6 +85,47 @@ describe('XML signature profiles', () => {
     verifier.update(cadena, 'utf8');
     verifier.end();
     expect(verifier.verify(certificate.certificatePem, Buffer.from(sello, 'base64'))).toBe(true);
+  });
+
+  describe('the SII’s profile', () => {
+    const DTE = '<DTE version="1.0"><Documento ID="DTE-33-7"><Encabezado>PEÑALOLÉN</Encabezado></Documento></DTE>';
+
+    it('signs the Documento by its ID in the one profile the SII’s schema admits', () => {
+      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+
+      expect(signed).toContain('<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"/>');
+      expect(signed).toContain('<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>');
+      // One transform: xmldsignature_v10.xsd admits no more.
+      expect(signed).toContain('<Transforms><Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/></Transforms>');
+      expect(signed).toContain('<Reference URI="#DTE-33-7">');
+      // The signature follows the Documento inside DTE, as the schema orders them.
+      expect(signed).toMatch(/<\/Documento><Signature xmlns="http:\/\/www.w3.org\/2000\/09\/xmldsig#">/);
+      expect(verifies(signed)).toBe(true);
+    });
+
+    it('states the signer’s RSA key beside its certificate, as the SII’s KeyInfo requires', () => {
+      const signed = service.signForSii(DTE, certificate, { appendTo: 'DTE', elementId: 'DTE-33-7' });
+      const jwk = crypto.createPublicKey(certificate.certificatePem).export({ format: 'jwk' });
+      const b64 = (value: string | undefined) => Buffer.from(value as string, 'base64url').toString('base64');
+
+      expect(signed).toContain(
+        `<KeyInfo><KeyValue><RSAKeyValue><Modulus>${b64(jwk.n)}</Modulus><Exponent>${b64(jwk.e)}</Exponent></RSAKeyValue></KeyValue>` +
+          `<X509Data><X509Certificate>${service.certificateBase64(certificate)}</X509Certificate></X509Data></KeyInfo>`,
+      );
+    });
+
+    it('seals the timbre over its ISO-8859-1 bytes, which are the ones the SII reads', () => {
+      const dd = '<DD><RSR>FERRETERÍA PEÑALOLÉN</RSR></DD>';
+      const frmt = service.sealSha1Latin1(dd, certificate.privateKeyPem);
+      const verify = (bytes: Buffer) => crypto.createVerify('RSA-SHA1').update(bytes).verify(certificate.certificatePem, frmt, 'base64');
+
+      expect(verify(Buffer.from(dd, 'latin1'))).toBe(true);
+      expect(verify(Buffer.from(dd, 'utf8'))).toBe(false);
+    });
+
+    it('refuses to seal text ISO-8859-1 cannot carry, rather than sealing bytes that are not that text', () => {
+      expect(() => service.sealSha1Latin1('<DD><IT1>Licencia 12 €</IT1></DD>', certificate.privateKeyPem)).toThrow(/ISO-8859-1/);
+    });
   });
 
   it('strips the PEM armour from the certificate the document has to carry', () => {
@@ -106,32 +148,3 @@ describe('XML signature profiles', () => {
   });
 });
 
-/**
- * A self-signed X.509 over the given key pair.
- *
- * Built with node's own ASN.1 through `crypto`, so the suite carries no committed key material and
- * no fixture that could drift from what the code expects.
- */
-function selfSignedCertificate(
-  publicKey: crypto.KeyObject,
-  privateKey: crypto.KeyObject,
-): string {
-  // `node-forge` is already a dependency and builds certificates directly; using it here keeps the
-  // test honest — this is a real certificate, parsed by the same library the vault parses with.
-  const forge = require('node-forge') as typeof import('node-forge');
-  const cert = forge.pki.createCertificate();
-  cert.publicKey = forge.pki.publicKeyFromPem(
-    publicKey.export({ type: 'spki', format: 'pem' }).toString(),
-  );
-  cert.serialNumber = '01';
-  cert.validity.notBefore = new Date('2026-01-01T00:00:00Z');
-  cert.validity.notAfter = new Date('2030-01-01T00:00:00Z');
-  const attrs = [{ name: 'commonName', value: 'VIRTEX PRUEBAS' }];
-  cert.setSubject(attrs);
-  cert.setIssuer(attrs);
-  cert.sign(
-    forge.pki.privateKeyFromPem(privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()),
-    forge.md.sha256.create(),
-  );
-  return forge.pki.certificateToPem(cert);
-}

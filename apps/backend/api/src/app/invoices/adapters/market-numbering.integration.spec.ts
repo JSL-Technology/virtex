@@ -18,6 +18,9 @@ import { InvoiceIssuedFiscalNumbers } from '../issued-fiscal-numbers.source';
 import { PosIssuedFiscalNumbers } from '../../pos/issued-fiscal-numbers.source';
 import { FiscalAdapterFactory } from './fiscal-adapter.factory';
 import { FiscalAdapter, FiscalAssignmentContext } from '../interfaces/fiscal-adapter.interface';
+import { assignTestTaxId } from '../../common/database/testing/test-taxpayer';
+import { authorisationFile } from '../../einvoicing/regimes/cl/authorised-folios.testing';
+import { siiRut } from '../../einvoicing/regimes/cl/sii-rut';
 
 /**
  * Fiscal numbering in every market that numbers from a range, against a real PostgreSQL.
@@ -45,6 +48,8 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   let vault: CertificateVaultService;
   let factory: FiscalAdapterFactory;
   let organizationId: string;
+  /** The company's RUT: what the SII authorises its folios to. */
+  let rut: string;
   let customerId: string;
   const TODAY = '2026-11-09';
 
@@ -75,6 +80,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
       `UPDATE "organizations" SET "country" = 'CL', "timezone" = 'America/Santiago', "fiscal_profile" = $2 WHERE "id" = $1`,
       [organizationId, JSON.stringify({ condicionIva: '1' })],
     );
+    rut = await assignTestTaxId(db.admin, organizationId, { country: 'CL' });
 
     const customer = await db.admin.getRepository(Customer).save(
       db.uow.getRepository(Customer).create({
@@ -96,7 +102,16 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   });
 
   const register = (input: Omit<FiscalRangeRegistration, 'organizationId' | 'today'> & { today?: string }) =>
-    db.uow.transaction((manager) => ranges.register(manager, { organizationId, today: TODAY, ...input }));
+    db.uow.transaction((manager) => ranges.register(manager, { organizationId, today: TODAY, ...withAuthorisation(input) }));
+
+  /**
+   * A Chilean range is registered with the authorisation the SII delivers with every range — the
+   * company's, for that type and exactly those folios — as the settings screen registers one (F-47).
+   */
+  const withAuthorisation = <T extends Pick<FiscalRangeRegistration, 'countryCode' | 'documentType' | 'startsAt' | 'endsAt' | 'secret'>>(input: T): T =>
+    input.countryCode === 'CL' && input.secret === undefined
+      ? { ...input, secret: authorisationFile({ rut: siiRut(rut) as string, documentType: input.documentType, from: input.startsAt, to: input.endsAt }).xml }
+      : input;
 
   /** An invoice good enough to be numbered. Nothing here is posted; numbering is upstream of that. */
   const invoiceFor = (overrides: Partial<Invoice> = {}): Invoice =>
@@ -202,22 +217,31 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
         expect(note).toMatchObject({ documentType: '61', fiscalNumber: '1' });
       }));
 
-    it('keeps the CAF key encrypted at rest and hands it back only when asked for', () =>
+    it('keeps the authorisation encrypted at rest, as it was delivered, and hands it back only when asked for', () =>
       db.asTenant(organizationId, async () => {
-        const cafXml = '<AUTORIZACION><CAF><RSASK>clave-privada-del-caf</RSASK></CAF></AUTORIZACION>';
-        await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 10, secret: cafXml, secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS });
+        const authorisation = authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 10 });
+        await register({ countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 10, secret: authorisation.xml });
 
         const stored = await db.uow.getRepository(FiscalDocumentRange).findOneByOrFail({ organizationId, countryCode: 'CL', documentType: '33', isActive: true });
         // A database dump with a CAF in the clear lets whoever reads it stamp documents in the taxpayer's name.
         expect(stored.encryptedSecret).toBeTruthy();
-        expect(stored.encryptedSecret).not.toContain('clave-privada-del-caf');
-        expect((await vault.decrypt(stored.encryptedSecret as string)).toString('utf8')).toBe(cafXml);
+        expect(stored.encryptedSecret).not.toContain('RSASK');
+        expect((await vault.decrypt(stored.encryptedSecret as string)).toString('utf8')).toBe(authorisation.xml);
+        // The kind is the market's, recorded without the caller stating it.
+        expect(stored.secretKind).toBe(FiscalRangeSecretKind.AUTHORISED_FOLIOS);
 
         const drawn = await db.uow.transaction((manager) =>
           ranges.drawNext(manager, { organizationId, countryCode: 'CL', documentType: '33', today: TODAY, withSecret: true }),
         );
-        expect(drawn.secret).toBe(cafXml);
+        expect(drawn.secret).toBe(authorisation.xml);
         expect(drawn.secretKind).toBe(FiscalRangeSecretKind.AUTHORISED_FOLIOS);
+      }));
+
+    it('refuses a secret where the market’s authority issues none with its ranges', () =>
+      db.asTenant(organizationId, async () => {
+        await expect(register({ countryCode: 'PE', documentType: '01', series: 'F001', startsAt: 1, endsAt: 10, secret: 'algo' })).rejects.toMatchObject({
+          messageKey: 'einvoicing.range_secret_not_issued_by_authority',
+        });
       }));
   });
 
@@ -304,7 +328,7 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
   describe('Colombia — DIAN, Brazil — SEFAZ', () => {
     it('prefixes the consecutive with the resolution prefix, and the expiry travels with the number', () =>
       db.asTenant(organizationId, async () => {
-        await register({ countryCode: 'CO', documentType: '01', series: 'FE2', startsAt: 1_000, endsAt: 2_000, authorizationCode: '18760000001', validUntil: '2027-12-31' });
+        await register({ countryCode: 'CO', documentType: '01', series: 'FE2', startsAt: 1_000, endsAt: 2_000, authorizationCode: '18760000001', validUntil: '2027-12-31', secret: 'clave-tecnica-de-la-resolucion' });
         const assignment = await issue('CO', { currencyCode: 'COP' });
         // A prefix carrying a digit is exactly what reading the consecutive back out of the number got wrong.
         expect(assignment).toMatchObject({ fiscalNumber: 'FE21000', sequence: 1_000, series: 'FE2', expiresAt: '2027-12-31' });
@@ -458,9 +482,12 @@ describeWithDb('fiscal numbering, one engine for every market', () => {
 
     it('refuses a range whose authorisation lapsed after it was registered, however many numbers are left', () =>
       db.asTenant(organizationId, async () => {
-        // Registered in force, then the date passed: written directly, as time would leave it.
+        // Registered in force, then the date passed: written directly, as time would leave it — with
+        // the technical key the DIAN issued with the resolution, which every Colombian range carries.
+        const encryptedSecret = await vault.encrypt('clave-tecnica-de-la-resolucion');
         await db.admin.getRepository(FiscalDocumentRange).save({
           organizationId, countryCode: 'CO', documentType: '01', series: 'SETP', startsAt: 1, endsAt: 1_000_000, currentSequence: 0, isActive: true, validUntil: '2020-01-31',
+          secretKind: FiscalRangeSecretKind.TECHNICAL_KEY, encryptedSecret, encryptionKeyId: CertificateVaultService.keyIdOf(encryptedSecret),
         });
         await expect(issue('CO', { currencyCode: 'COP' })).rejects.toMatchObject({ messageKey: 'einvoicing.authorization_type_type_range_expired_date' });
       }));

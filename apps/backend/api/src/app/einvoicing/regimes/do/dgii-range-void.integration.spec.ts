@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { ServiceUnavailableException } from '@nestjs/common';
 import {
   AppRoleHarness,
@@ -22,6 +23,9 @@ import { EcfSignerService } from './ecf-signer.service';
 import { FiscalRangeService } from '../../services/fiscal-range.service';
 import { UnusedNumbersService } from '../../services/unused-numbers.service';
 import { UnprocessableEntityError } from '../../../i18n/localized.exception';
+import { authorisationFile } from '../cl/authorised-folios.testing';
+import { siiRut } from '../cl/sii-rut';
+import { assignTestTaxId } from '../../../common/database/testing/test-taxpayer';
 
 /**
  * Declaring to the DGII the numbers of a range that will never be used, against a real PostgreSQL.
@@ -56,8 +60,14 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
     db = await openAppRoleHarness();
     const issued = new IssuedFiscalNumbersRegistry();
     new InvoiceIssuedFiscalNumbers(issued).onModuleInit();
-    // No range here carries a secret, so the vault is never asked for anything.
-    ranges = new FiscalRangeService({} as CertificateVaultService, issued);
+    // A real vault: the Chilean range registered below carries the SII's authorisation, encrypted
+    // at rest as every range's secret is.
+    ranges = new FiscalRangeService(
+      new CertificateVaultService({
+        get: (key: string) => (key === 'SIGNING_CERT_ENCRYPTION_KEY' ? 'clave-de-pruebas-suficientemente-larga' : undefined),
+      } as unknown as ConfigService),
+      issued,
+    );
     const transmission = new DgiiEventTransmission(
       db.uow.getRepository(FiscalDocumentEvent),
       // An active certificate of the DGII's regime: what it holds is the signer's business.
@@ -493,8 +503,11 @@ describeWithDb('declaring unused numbers void (ANECF)', () => {
   it("refuses a company of another market: the message is the DGII regime's, and nothing is built in its name", () =>
     db.asTenant(organizationId, async () => {
       await db.admin.query(`UPDATE "organizations" SET "country" = 'CL' WHERE "id" = $1`, [organizationId]);
+      const rut = await assignTestTaxId(db.admin, organizationId, { country: 'CL' });
+      // With the authorisation the SII delivers with every Chilean range (F-47).
+      const secret = authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 100 }).xml;
       await db.uow.transaction((manager) =>
-        ranges.register(manager, { organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, today: TODAY }),
+        ranges.register(manager, { organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, secret, today: TODAY }),
       );
 
       await expect(service.voidRange(organizationId, { type: '33', from: 1, to: 10 })).rejects.toMatchObject({

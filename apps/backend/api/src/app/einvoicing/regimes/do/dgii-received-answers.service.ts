@@ -26,7 +26,7 @@ import { DgiiEventXmlBuilder } from './dgii-event-xml.builder';
 import { DgiiSchemaValidatorService } from './dgii-schema-validator.service';
 import { DgiiTransportService } from './dgii-transport.service';
 import { EcfSignerService } from './ecf-signer.service';
-import { elementTexts } from './xml-scan';
+import { elementTexts } from '../xml-scan';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 
 /**

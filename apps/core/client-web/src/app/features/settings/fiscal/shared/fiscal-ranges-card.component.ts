@@ -1,14 +1,38 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslateModule, FORMAT_PIPES, VxNumberInputDirective } from '@virtex/shared/ui-i18n';
+import {
+  TranslateModule,
+  FORMAT_PIPES,
+  VxNumberInputDirective,
+} from '@virtex/shared/ui-i18n';
 import { VX_FORM_A11Y } from '@virtex/shared/ui-a11y';
 import { FiscalEmissionMode } from '../../../../core/services/invoices';
 import { NotificationService } from '../../../../core/services/notification';
-import { FiscalDocumentTypeView, FiscalRange, FiscalSettingsService, fiscalDocumentTypeLabel } from '../../data/fiscal-settings.service';
+import {
+  FiscalDocumentTypeView,
+  FiscalRange,
+  FiscalSettingsService,
+  fiscalDocumentTypeLabel,
+} from '../../data/fiscal-settings.service';
 import { VxBadgeComponent } from '../../../../shared/components/badge';
 import { VxDateFieldComponent } from '../../../../shared/components/date';
 import { VX_SORT, sortable } from '../../../../shared/components/sort';
+import {
+  AuthorityFileEncodingError,
+  authorityFileText,
+} from './authority-file-text';
 
 /** What the authority issues with a range, where it issues anything (the CAF, a technical key). */
 export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
@@ -26,7 +50,16 @@ export type FiscalRangeSecretKind = 'AUTHORISED_FOLIOS' | 'TECHNICAL_KEY';
 @Component({
   selector: 'vx-fiscal-ranges-card',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslateModule, ...FORMAT_PIPES, ...VX_FORM_A11Y, ...VX_SORT, VxNumberInputDirective, VxBadgeComponent, VxDateFieldComponent],
+  imports: [
+    ReactiveFormsModule,
+    TranslateModule,
+    ...FORMAT_PIPES,
+    ...VX_FORM_A11Y,
+    ...VX_SORT,
+    VxNumberInputDirective,
+    VxBadgeComponent,
+    VxDateFieldComponent,
+  ],
   templateUrl: './fiscal-ranges-card.component.html',
   styleUrls: ['./fiscal-ranges-card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +97,10 @@ export class FiscalRangesCardComponent implements OnInit {
   readonly rangeDocumentTypes = computed(() => {
     const mode = this.emissionMode();
     return this.documentTypes().filter(
-      (type) => !this.emissionModeApplies() || mode === 'BOTH' || (mode === 'ELECTRONIC') === type.isElectronic,
+      (type) =>
+        !this.emissionModeApplies() ||
+        mode === 'BOTH' ||
+        (mode === 'ELECTRONIC') === type.isElectronic,
     );
   });
 
@@ -86,18 +122,58 @@ export class FiscalRangesCardComponent implements OnInit {
     effect(() => {
       const allowed = this.rangeDocumentTypes().map((type) => type.code);
       const current = this.form.controls.documentType.value;
-      if (current && !allowed.includes(current)) this.form.controls.documentType.setValue('');
+      if (current && !allowed.includes(current))
+        this.form.controls.documentType.setValue('');
+    });
+    // Where the authority issues something with a range, a range is registered with it: without
+    // it no document of the range can be issued, and the server refuses the range (F-47).
+    effect(() => {
+      const control = this.form.controls.secret;
+      control.setValidators(this.secretKind() ? [Validators.required] : []);
+      control.updateValueAndValidity({ emitEvent: false });
     });
   }
 
+  /**
+   * The SII's file, read in the encoding it is in rather than pasted: a CAF copied through a program
+   * that decoded it as UTF-8 has lost its accents, and the timbre carries the CAF byte for byte.
+   */
+  async loadSecretFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      this.form.controls.secret.setValue(
+        authorityFileText(new Uint8Array(await file.arrayBuffer())),
+      );
+      this.form.controls.secret.markAsDirty();
+    } catch (error) {
+      // A file in an encoding it cannot be read in is the person's to replace; anything else is not
+      // theirs to act on, and goes to the application's error handler.
+      if (!(error instanceof AuthorityFileEncodingError)) throw error;
+      this.form.controls.secret.setValue('');
+      this.notifications.showError(
+        'settings.fiscal.authority_file_unreadable',
+        { encoding: error.encoding },
+      );
+    } finally {
+      // The same file chosen again is read again.
+      input.value = '';
+    }
+  }
+
   ngOnInit(): void {
-    this.form.controls.documentType.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((code) => {
-      const required = this.documentTypes().find((type) => type.code === code)?.expirationRequired === true;
-      this.expiryRequired.set(required);
-      const control = this.form.controls.validUntil;
-      control.setValidators(required ? [Validators.required] : []);
-      control.updateValueAndValidity({ emitEvent: false });
-    });
+    this.form.controls.documentType.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((code) => {
+        const required =
+          this.documentTypes().find((type) => type.code === code)
+            ?.expirationRequired === true;
+        this.expiryRequired.set(required);
+        const control = this.form.controls.validUntil;
+        control.setValidators(required ? [Validators.required] : []);
+        control.updateValueAndValidity({ emitEvent: false });
+      });
     this.load();
   }
 
@@ -112,7 +188,9 @@ export class FiscalRangesCardComponent implements OnInit {
   register(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.notifications.showError('settings.fiscal.range_form_required_fields');
+      this.notifications.showError(
+        'settings.fiscal.range_form_required_fields',
+      );
       return;
     }
     const value = this.form.getRawValue();
@@ -120,7 +198,6 @@ export class FiscalRangesCardComponent implements OnInit {
       this.notifications.showError('settings.pages.einvoicing.range_bounds');
       return;
     }
-    const kind = this.secretKind();
     this.saving.set(true);
     this.api
       .registerRange({
@@ -130,10 +207,9 @@ export class FiscalRangesCardComponent implements OnInit {
         endsAt: Number(value.endsAt),
         validUntil: value.validUntil?.trim() || undefined,
         authorizationCode: value.authorizationCode?.trim() || undefined,
-        secret: value.secret?.trim() || undefined,
-        // The kind is the market's, not asked for: a tenant should not have to know that their CAF
-        // is called `AUTHORISED_FOLIOS` in this product.
-        secretKind: value.secret?.trim() && kind ? kind : undefined,
+        // As it was read: the CAF travels in every timbre exactly as the SII delivered it. Which kind
+        // of secret it is, is the market's fact, and the server knows it.
+        secret: value.secret?.trim() ? value.secret : undefined,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -143,7 +219,15 @@ export class FiscalRangesCardComponent implements OnInit {
           this.notifications.showSuccess('settings.fiscal.range_registered');
           // Emptied for the next one: keeping the values made a second click register the same
           // range again (QA U35).
-          this.form.reset({ documentType: value.documentType, series: '', startsAt: 1, endsAt: 1, validUntil: '', authorizationCode: '', secret: '' });
+          this.form.reset({
+            documentType: value.documentType,
+            series: '',
+            startsAt: 1,
+            endsAt: 1,
+            validUntil: '',
+            authorizationCode: '',
+            secret: '',
+          });
           this.load();
           this.changed.emit();
         },
@@ -164,16 +248,30 @@ export class FiscalRangesCardComponent implements OnInit {
           this.load();
           this.changed.emit();
         },
-        error: (error) => this.notifications.showHttpError(error, 'settings.pages.einvoicing.save_failed'),
+        error: (error) =>
+          this.notifications.showHttpError(
+            error,
+            'settings.pages.einvoicing.save_failed',
+          ),
       });
   }
 
   /** What the status column says: the server's reading of the range, not one computed here. */
-  statusKey(range: FiscalRange): { key: string; tone: 'ok' | 'warning' | 'danger' | 'neutral' } {
-    if (!range.isActive) return { key: 'settings.fiscal.range_status_retired', tone: 'neutral' };
-    if (range.expired) return { key: 'settings.fiscal.range_status_expired', tone: 'danger' };
-    if (range.remaining === 0) return { key: 'settings.fiscal.range_status_exhausted', tone: 'danger' };
-    if (range.runningLow) return { key: 'settings.fiscal.range_status_running_low', tone: 'warning' };
+  statusKey(range: FiscalRange): {
+    key: string;
+    tone: 'ok' | 'warning' | 'danger' | 'neutral';
+  } {
+    if (!range.isActive)
+      return { key: 'settings.fiscal.range_status_retired', tone: 'neutral' };
+    if (range.expired)
+      return { key: 'settings.fiscal.range_status_expired', tone: 'danger' };
+    if (range.remaining === 0)
+      return { key: 'settings.fiscal.range_status_exhausted', tone: 'danger' };
+    if (range.runningLow)
+      return {
+        key: 'settings.fiscal.range_status_running_low',
+        tone: 'warning',
+      };
     return { key: 'settings.fiscal.range_status_active', tone: 'ok' };
   }
 

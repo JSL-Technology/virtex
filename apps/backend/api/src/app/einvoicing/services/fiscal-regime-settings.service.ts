@@ -173,7 +173,6 @@ export class FiscalRegimeSettingsService {
         validUntil: dto.validUntil ?? null,
         authorizationCode: dto.authorizationCode ?? null,
         secret: dto.secret ?? null,
-        secretKind: dto.secretKind ?? null,
         today,
       });
       return this.viewOf(range, today);

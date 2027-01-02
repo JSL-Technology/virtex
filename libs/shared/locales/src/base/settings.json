@@ -3656,9 +3656,9 @@
     "pt": "Válida até"
   },
   "settings.pages.einvoicing.whole_caf_file_chile_technical_key": {
-    "es": "El archivo CAF completo en Chile, la clave técnica en Colombia. Se guarda cifrado y nunca se devuelve: para reemplazarlo, carga uno nuevo.",
-    "en": "The whole CAF file in Chile, the technical key in Colombia. Stored encrypted and never returned: to replace it, upload a new one.",
-    "pt": "O arquivo CAF completo no Chile, a chave técnica na Colômbia. Guardado criptografado e nunca devolvido: para substituí-lo, carregue um novo."
+    "es": "El archivo de autorización de folios (CAF) completo en Chile, la clave técnica en Colombia: se revisa contra la empresa y el rango antes de guardarse. Se guarda cifrado y nunca se devuelve: para reemplazarlo, carga uno nuevo.",
+    "en": "The whole folio authorization (CAF) file in Chile, the technical key in Colombia: checked against the company and the range before it is kept. Stored encrypted and never returned: to replace it, upload a new one.",
+    "pt": "O arquivo de autorização de folios (CAF) completo no Chile, a chave técnica na Colômbia: verificado contra a empresa e a faixa antes de ser guardado. Guardado criptografado e nunca devolvido: para substituí-lo, carregue um novo."
   },
   "settings.pages.tax_jurisdictions.add": {
     "es": "Agregar jurisdicción",
@@ -7902,5 +7902,20 @@
     "es": "Recibe el costo de los bienes entregados gratis y el impuesto que tu empresa asume sobre ellos.",
     "en": "Receives the cost of goods given away and the tax your company bears on them.",
     "pt": "Recebe o custo dos bens entregues gratuitamente e o imposto que sua empresa assume sobre eles."
+  },
+  "settings.fiscal.authority_file_load": {
+    "es": "O carga el archivo del SII",
+    "en": "Or load the SII's file",
+    "pt": "Ou carregue o arquivo do SII"
+  },
+  "settings.fiscal.authority_file_hint": {
+    "es": "El archivo .xml de autorización de folios tal como lo descargaste del SII. Se lee en su propia codificación, sin perder acentos ni eñes.",
+    "en": "The folio authorization .xml file as you downloaded it from the SII. It is read in its own encoding, keeping every accent and ñ.",
+    "pt": "O arquivo .xml de autorização de folios como você o baixou do SII. É lido em sua própria codificação, sem perder acentos nem eñes."
+  },
+  "settings.fiscal.authority_file_unreadable": {
+    "es": "El archivo no se puede leer como {{encoding}}, la codificación que declara. Descárgalo de nuevo del SII.",
+    "en": "The file cannot be read as {{encoding}}, the encoding it declares. Download it again from the SII.",
+    "pt": "O arquivo não pode ser lido como {{encoding}}, a codificação que declara. Baixe-o novamente do SII."
   }
 }

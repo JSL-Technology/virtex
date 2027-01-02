@@ -1,5 +1,8 @@
 /**
- * Linear scans of XML text that comes from outside (a caller's signed seed, a supplier's e-CF).
+ * Linear scans of XML text that comes from outside: a caller's signed seed or a supplier's e-CF in
+ * the Dominican regime, an authorisation of folios the SII issued in the Chilean one. Shared by the
+ * regimes rather than kept in one of them, since every regime that reads XML it did not write needs
+ * the same guarantees.
  *
  * The callers only need the text of a known element or to drop the prolog and the comments. A
  * regular expression with a lazy body between two tags can backtrack on crafted input (CodeQL
@@ -103,7 +106,7 @@ function stripComments(xml: string): string {
  * Whether the text declares a document type or an entity, anywhere in it (R-23).
  *
  * No document of the DGII's exchange declares one: its schemas define every e-CF, acuse, approval
- * and seed. A declaration is how an XML document gets a parser to expand entities without bound
+ * and seed; nor does the SII's authorisation of folios. A declaration is how an XML document gets a parser to expand entities without bound
  * («billion laughs») or to read files and addresses on the reader's side (XXE). Three parsers read
  * the XML that reaches this application from outside — xmldom, xml-crypto through it, and libxml2
  * for the schema — each with defaults of its own; a document that declares a type is refused before

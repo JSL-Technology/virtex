@@ -9,7 +9,6 @@ import { CertificateVaultService, LoadedCertificate } from '../services/certific
 import { FiscalRangeRegistration, FiscalRangeService } from '../services/fiscal-range.service';
 import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issued-fiscal-numbers.registry';
 import { InvoiceIssuedFiscalNumbers } from '../../invoices/issued-fiscal-numbers.source';
-import { FiscalRangeSecretKind } from '../entities/fiscal-document-range.entity';
 import { FiscalEnvironment, FiscalRegimeSettings } from '../entities/fiscal-regime-settings.entity';
 import { SigningCertificate } from '../entities/signing-certificate.entity';
 import { XmlSignatureService } from './xml-signature.service';
@@ -29,6 +28,12 @@ import {
   openAppRoleHarness,
 } from '../../common/database/testing/integration-db';
 import { assignTestTaxId, uniqueTestTaxId } from '../../common/database/testing/test-taxpayer';
+import { selfSignedCertificate } from './signing-certificate.testing';
+import { TaxTreatment } from '../../contracts/tax-calculation/tax-calculation.contract';
+import { authorisationFile } from './cl/authorised-folios.testing';
+import { siiRut } from './cl/sii-rut';
+import { siiSchemaViolations } from './cl/sii-schema.testing';
+import { FiscalDocumentRange } from '../entities/fiscal-document-range.entity';
 
 /**
  * The six regime adapters, end to end: build the document the authority's schema describes, seal it
@@ -152,7 +157,10 @@ describeWithDb('the six regime adapters', () => {
           description: 'Servicio de consultoría',
           quantity: 1,
           price: 100_000,
+          discountAmount: 0,
           lineSubtotal: 100_000,
+          documentDiscountAmount: 0,
+          taxTreatment: TaxTreatment.TAXED,
           taxRate: 0.19,
           taxAmount: 19_000,
         },
@@ -247,7 +255,6 @@ describeWithDb('the six regime adapters', () => {
         authorizationCode: '18760000001',
         validUntil: '2027-12-31',
         secret: 'clave-tecnica-de-la-resolucion',
-        secretKind: FiscalRangeSecretKind.TECHNICAL_KEY,
       });
 
     it('builds a UBL invoice whose CUFE is computed with the resolution’s own technical key', () =>
@@ -274,22 +281,23 @@ describeWithDb('the six regime adapters', () => {
         expect(verifies(sealed.payload)).toBe(true);
       }));
 
-    it('refuses to build when the resolution carries no technical key, instead of hashing nothing', () =>
+    it('refuses to register a resolution without its technical key, which every CUFE of its range needs', () =>
       db.asTenant(organizationId, async () => {
-        await registerRange({
-          organizationId,
-          countryCode: 'CO',
-          documentType: '01',
-          series: 'SETP',
-          startsAt: 990_000_000,
-          endsAt: 990_001_000,
-        });
+        await expect(
+          registerRange({ organizationId, countryCode: 'CO', documentType: '01', series: 'SETP', startsAt: 990_000_000, endsAt: 990_001_000, authorizationCode: '18760000001', validUntil: '2027-12-31' }),
+        ).rejects.toMatchObject({ messageKey: 'einvoicing.range_secret_required' });
+        expect(await db.admin.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'CO' })).toBe(0);
+      }));
+
+    it('cannot be left without its technical key by a row written another way: the database refuses it', () =>
+      db.asTenant(organizationId, async () => {
+        await withResolution();
 
         // A CUFE computed with an empty key is a well-formed hash the DIAN rejects, and the message
-        // it returns says only that the CUFE is wrong.
-        await expect(adapter().build(contextFor({ fiscalNumber: 'SETP990000001', fiscalDocumentType: '01', fiscalSequence: 990_000_001, fiscalSeries: 'SETP' }))).rejects.toThrow(
-          RegimeNotConfigured,
-        );
+        // it returns says only that the CUFE is wrong: no range reaches the adapter without it.
+        await expect(
+          db.admin.getRepository(FiscalDocumentRange).update({ organizationId, countryCode: 'CO' }, { secretKind: null, encryptedSecret: null, encryptionKeyId: null }),
+        ).rejects.toThrow(/CK_fiscal_document_ranges_secret_of_market/);
       }));
 
     it('says NOT_CONFIGURED rather than inventing a DIAN response', () =>
@@ -405,18 +413,8 @@ describeWithDb('the six regime adapters', () => {
   describe('Chile — SII', () => {
     const adapter = () => new SiiRegimeAdapter(vault, signatures, transport, ranges);
 
-    /** A CAF with its own RSA key, as the SII issues one, to the issuer with that RUT. */
-    const caf = (rut = uniqueTestTaxId('CL')) => {
-      const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-      const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
-      return {
-        pem,
-        xml:
-          `<AUTORIZACION><CAF version="1.0"><DA><RE>${rut.slice(0, -1)}-${rut.slice(-1)}</RE><RS>EMISOR</RS>` +
-          '<TD>33</TD><RNG><D>1</D><H>100</H></RNG><FA>2026-01-15</FA></DA>' +
-          `<RSASK>${pem}</RSASK></CAF></AUTORIZACION>`,
-      };
-    };
+    /** The SII's authorisation of folios 1–100 of facturas afectas, to the issuer with that RUT. */
+    const caf = (rut = uniqueTestTaxId('CL')) => authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 100 });
 
     /**
      * The emisor as the company declared it (L-8b3c): its giro and activity code in its fiscal
@@ -439,38 +437,23 @@ describeWithDb('the six regime adapters', () => {
       await buyerIs('770123456', 'RUT', 'CL');
     };
 
-    const chileanRange = async () => {
-      const authorisation = caf();
-      await registerRange({
-        organizationId,
-        countryCode: 'CL',
-        documentType: '33',
-        startsAt: 1,
-        endsAt: 100,
-        secret: authorisation.xml,
-        secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
-      });
+    const chileanRange = async (rut: string) => {
+      const authorisation = caf(rut);
+      await registerRange({ organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, secret: authorisation.xml });
+      return authorisation;
     };
 
-    it('seals the timbre with the CAF key and the document with the certificate', () =>
+    const chileanFactura = () =>
+      contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 });
+
+    it('seals the timbre with the CAF key over the bytes the SII reads, and the document in the SII’s profile', () =>
       db.asTenant(organizationId, async () => {
-        const rut = await issuerIs('CL', CHILEAN_ISSUER);
-        const authorisation = caf(rut);
-        await registerRange({
-          organizationId,
-          countryCode: 'CL',
-          documentType: '33',
-          startsAt: 1,
-          endsAt: 100,
-          secret: authorisation.xml,
-          secretKind: FiscalRangeSecretKind.AUTHORISED_FOLIOS,
-        });
+        const rut = await issuerIs('CL', { ...CHILEAN_ISSUER, timezone: 'America/Santiago' });
+        const authorisation = await chileanRange(rut);
         await settingsFor({ countryCode: 'CL', originCity: 'Santiago' });
         await chileanBuyer();
 
-        const built = await adapter().build(
-          contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP', tax: 19_000 }),
-        );
+        const built = await adapter().build(chileanFactura());
         const sealed = adapter().seal(built, certificate);
 
         // The emisor and the receptor as each declared itself, read from where each is stored once.
@@ -482,42 +465,74 @@ describeWithDb('the six regime adapters', () => {
         expect(sealed.payload).toContain('<GiroRecep>Comercio al por mayor</GiroRecep>');
         expect(sealed.payload).toContain('<CmnaRecep>Valparaíso</CmnaRecep>');
 
+        // The SII's own schema accepts it, signature and all.
+        expect(siiSchemaViolations(sealed.payload)).toEqual([]);
+
         // The document's signature: the taxpayer's certificate, over `Documento` by id.
         expect(verifies(sealed.payload)).toBe(true);
-        expect(sealed.payload).toMatch(/<Reference[^>]*URI="#DTE-33-7"/);
+        expect(sealed.payload).toMatch(/<Reference URI="#DTE-33-7"/);
 
-        // The timbre's seal: the CAF's key, SHA1withRSA, over the `DD`. Two different keys, and the
-        // SII verifies each against a different public key.
-        const frmt = /<FRMT algoritmo="SHA1withRSA">([^<]+)<\/FRMT>/.exec(sealed.payload)?.[1];
-        expect(frmt).toBeTruthy();
+        // The timbre carries the CAF the SII delivered and the moment it was stamped — the same one
+        // the document states it was signed at, on the company's clock.
+        expect(built.signedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+        expect(sealed.payload).toContain(`<TSTED>${built.signedAt}</TSTED>`);
+        expect(sealed.payload).toContain(`<TmstFirma>${built.signedAt}</TmstFirma>`);
+        expect(sealed.payload).toContain('<CAF version="1.0"><DA>');
+        expect(sealed.payload).not.toContain('RSASK');
 
+        // The timbre's seal: the range's key, SHA1withRSA, over the DD's ISO-8859-1 bytes. Two
+        // different keys, and the SII verifies each against a different public key.
+        const frmt = /<FRMT algoritmo="SHA1withRSA">([^<]+)<\/FRMT>/.exec(sealed.payload)?.[1] as string;
         const dd = /<DD>[\s\S]*?<\/DD>/.exec(sealed.payload)?.[0] as string;
-        const verifier = crypto.createVerify('RSA-SHA1');
-        verifier.update(dd, 'utf8');
-        verifier.end();
-        expect(
-          verifier.verify(
-            crypto.createPublicKey(authorisation.pem),
-            Buffer.from(frmt as string, 'base64'),
-          ),
-        ).toBe(true);
+        expect(crypto.createVerify('RSA-SHA1').update(Buffer.from(dd, 'latin1')).verify(authorisation.publicKey, frmt, 'base64')).toBe(true);
       }));
 
-    it('refuses a folio whose range carries no CAF, rather than issuing an unsealed timbre', () =>
+    it('sends again the DTE sealed on the first attempt, rather than sealing a second one for the same folio', () =>
       db.asTenant(organizationId, async () => {
-        await issuerIs('CL', CHILEAN_ISSUER);
-        await registerRange({
-          organizationId,
-          countryCode: 'CL',
-          documentType: '33',
-          startsAt: 1,
-          endsAt: 100,
-        });
+        const rut = await issuerIs('CL', CHILEAN_ISSUER);
+        await chileanRange(rut);
         await chileanBuyer();
 
+        const sealed = adapter().seal(await adapter().build(chileanFactura()), certificate);
+        const restored = adapter().restoreSealed({ payload: sealed.payload, documentKey: sealed.documentKey, verificationUrl: null, signedAt: sealed.signedAt ?? null });
+
+        expect(restored).toEqual({ payload: sealed.payload, contentType: 'application/xml', documentKey: '33-7', signedAt: sealed.signedAt });
+      }));
+
+    /**
+     * A range is registered with the SII's authorisation for it, checked against the company and the
+     * range (F-47): a range without it drew folios that no document could be built from, and one of
+     * another company's or another range's sealed with a key the SII would not verify.
+     */
+    it.each<[string, (rut: string) => Partial<FiscalRangeRegistration>, string]>([
+      ['no authorisation', () => ({}), 'einvoicing.range_secret_required'],
+      ['another company’s', () => ({ secret: caf().xml }), 'einvoicing.cl.caf_not_for_company'],
+      ['another type’s', (rut) => ({ secret: authorisationFile({ rut: siiRut(rut) as string, documentType: '34', from: 1, to: 100 }).xml }), 'einvoicing.cl.caf_not_for_type'],
+      ['another range’s', (rut) => ({ secret: authorisationFile({ rut: siiRut(rut) as string, documentType: '33', from: 1, to: 50 }).xml }), 'einvoicing.cl.caf_range_differs'],
+      ['one whose key is not the one it authorised', (rut) => ({ secret: authorisationFile({ rut: siiRut(rut) as string, from: 1, to: 100, privateKeyOf: crypto.generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey }).xml }), 'einvoicing.cl.caf_keys_do_not_match'],
+      ['a file that is not one', () => ({ secret: '<AUTORIZACION><CAF><RSASK>clave</RSASK></CAF></AUTORIZACION>' }), 'einvoicing.cl.caf_part_missing'],
+    ])('refuses to register a range with %s', (_case, secret, messageKey) =>
+      db.asTenant(organizationId, async () => {
+        const rut = await issuerIs('CL', CHILEAN_ISSUER);
+
         await expect(
-          adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-        ).rejects.toMatchObject({ missing: 'einvoicing.missing.cl.caf_for_folio' });
+          registerRange({ organizationId, countryCode: 'CL', documentType: '33', startsAt: 1, endsAt: 100, ...secret(rut) }),
+        ).rejects.toMatchObject({ messageKey });
+        expect(await db.admin.getRepository(FiscalDocumentRange).countBy({ organizationId, countryCode: 'CL' })).toBe(0);
+      }));
+
+    it('cannot be left without its CAF by a row written another way: the database refuses it', () =>
+      db.asTenant(organizationId, async () => {
+        const rut = await issuerIs('CL', CHILEAN_ISSUER);
+        await chileanRange(rut);
+
+        // A folio without the key the SII authorised with it stamps a timbre the SII cannot verify.
+        await expect(
+          db.admin.getRepository(FiscalDocumentRange).update({ organizationId, countryCode: 'CL' }, { secretKind: null, encryptedSecret: null, encryptionKeyId: null }),
+        ).rejects.toThrow(/CK_fiscal_document_ranges_secret_of_market/);
+        await expect(db.admin.getRepository(FiscalDocumentRange).update({ organizationId, countryCode: 'CL' }, { encryptedSecret: null, encryptionKeyId: null })).rejects.toThrow(
+          /CK_fiscal_document_ranges_secret_sealed/,
+        );
       }));
 
     /**
@@ -536,13 +551,11 @@ describeWithDb('the six regime adapters', () => {
       ['a comuna longer than the schema takes', { city: 'C'.repeat(21) }, 'einvoicing.missing.cl.origin_commune'],
     ])('refuses an emisor with %s, naming it', (_case, change, missing) =>
       db.asTenant(organizationId, async () => {
-        await issuerIs('CL', { ...CHILEAN_ISSUER, ...change });
-        await chileanRange();
+        const rut = await issuerIs('CL', { ...CHILEAN_ISSUER, ...change });
+        await chileanRange(rut);
         await chileanBuyer();
 
-        await expect(
-          adapter().build(contextFor({ fiscalNumber: '7', fiscalDocumentType: '33', fiscalSequence: 7, fiscalSeries: '', currencyCode: 'CLP' })),
-        ).rejects.toMatchObject({ missing });
+        await expect(adapter().build(chileanFactura())).rejects.toMatchObject({ missing });
       }));
   });
 
@@ -696,29 +709,6 @@ describeWithDb('the six regime adapters', () => {
       }));
   });
 });
-
-/** A real self-signed X.509 over the generated key. Never a fixture on disk. */
-function selfSignedCertificate(
-  publicKey: crypto.KeyObject,
-  privateKey: crypto.KeyObject,
-): string {
-  const forge = require('node-forge') as typeof import('node-forge');
-  const cert = forge.pki.createCertificate();
-  cert.publicKey = forge.pki.publicKeyFromPem(
-    publicKey.export({ type: 'spki', format: 'pem' }).toString(),
-  );
-  cert.serialNumber = '01';
-  cert.validity.notBefore = new Date('2026-01-01T00:00:00Z');
-  cert.validity.notAfter = new Date('2030-01-01T00:00:00Z');
-  const attrs = [{ name: 'commonName', value: 'VIRTEX PRUEBAS' }];
-  cert.setSubject(attrs);
-  cert.setIssuer(attrs);
-  cert.sign(
-    forge.pki.privateKeyFromPem(privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()),
-    forge.md.sha256.create(),
-  );
-  return forge.pki.certificateToPem(cert);
-}
 
 /** The same material as a PKCS#12, which is the form the vault stores and parses. */
 function pkcs12Of(certificate: LoadedCertificate): Buffer {

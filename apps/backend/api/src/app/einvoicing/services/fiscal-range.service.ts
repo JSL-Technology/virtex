@@ -11,6 +11,8 @@ import { IssuedFiscalNumbersRegistry } from '../../contracts/fiscal-records/issu
 import { fiscalAuthorityOf, knownMarket, type SeriesSelector } from '../../markets';
 import { firstComeFirstServed } from '../../shared/database/first-come-first-served';
 import { updateInPlace } from '../../shared/database/update-in-place';
+import { organizationFiscalIdentity } from '../../organizations/contracts/fiscal-identity.contract';
+import { checkedRangeSecret } from './range-secrets';
 
 /** A number drawn from an authorised range, with the authorisation it came from. */
 export interface DrawnFiscalNumber {
@@ -40,8 +42,12 @@ export interface FiscalRangeRegistration {
   endsAt: number;
   validUntil?: string | null;
   authorizationCode?: string | null;
+  /**
+   * What the authority issued with the range, where the market's authority issues something: the
+   * SII's authorisation of folios, the DIAN's technical key. Its kind is the market's
+   * (`markets/<cc>/einvoicing.ts`, `rangeSecret`), never stated by the caller.
+   */
   secret?: string | null;
-  secretKind?: FiscalRangeSecretKind | null;
   /** The tenant's fiscal date, `YYYY-MM-DD`: an authorisation that lapsed yesterday there is refused. */
   today: string;
 }
@@ -638,9 +644,25 @@ export class FiscalRangeService {
     if (validUntil && validUntil < input.today) {
       throw new BadRequestError('einvoicing.range_authorization_already_expired', { date: validUntil });
     }
-    if (input.secret && !input.secretKind) {
-      throw new BadRequestError('einvoicing.you_supplied_secret_material_range_but');
+    // What the authority issued with the range: required where it issues one, refused where it
+    // issues none, and checked against the company and the range before anything is kept.
+    const secretKind = market.einvoicing.rangeSecret ? FiscalRangeSecretKind[market.einvoicing.rangeSecret] : null;
+    const stated = input.secret?.trim() ? input.secret : null;
+    if (stated && !secretKind) {
+      throw new BadRequestError('einvoicing.range_secret_not_issued_by_authority', { authority });
     }
+    if (secretKind && !stated) {
+      throw new BadRequestError('einvoicing.range_secret_required', { authority, type: type.code });
+    }
+    const secret =
+      secretKind && stated
+        ? checkedRangeSecret(secretKind, stated, {
+            companyTaxId: (await organizationFiscalIdentity(manager, organizationId)).taxId,
+            documentType: type.code,
+            from: startsAt,
+            to: endsAt,
+          })
+        : null;
 
     // Two submissions of the same range must not both pass the checks below: the second waits for
     // the first's transaction, then sees its row.
@@ -683,7 +705,7 @@ export class FiscalRangeService {
     // an inspector asking which authorisation covered a document from March needs the row to exist.
     await repo.update({ organizationId, countryCode, documentType: type.code, series, isActive: true }, { isActive: false });
 
-    const encryptedSecret = input.secret ? await this.vault.encrypt(input.secret) : null;
+    const encryptedSecret = secret ? await this.vault.encrypt(secret) : null;
     const range = repo.create({
       organizationId,
       countryCode,
@@ -696,7 +718,7 @@ export class FiscalRangeService {
       isActive: true,
       validUntil,
       authorizationCode: input.authorizationCode?.trim() || null,
-      secretKind: input.secretKind ?? null,
+      secretKind,
       encryptedSecret,
       encryptionKeyId: encryptedSecret ? CertificateVaultService.keyIdOf(encryptedSecret) : null,
     });

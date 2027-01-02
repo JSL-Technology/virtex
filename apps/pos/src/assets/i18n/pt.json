@@ -248,6 +248,7 @@
   "einvoicing.missing.document_fiscal_number": "o número fiscal do documento",
   "einvoicing.modified_document_has_no_authority_key": "O documento que esta nota modifica não tem identificador de sua autoridade, e este regime o referencia por ele: transmita primeiro o documento original e emita a nota novamente.",
   "einvoicing.modified_document_has_no_authority_number": "O documento que esta nota modifica não tem número da autoridade, e este regime o referencia por número: transmita primeiro o documento original.",
+  "einvoicing.modified_document_has_no_authority_sequence": "O documento que esta nota modifica não tem registrado o folio que a autoridade lhe atribuiu, e este regime o referencia pelo folio.",
   "einvoicing.no_regime_for_country": "Esta aplicação não transmite documentos à autoridade fiscal do país {{country}}: o documento fica sem envio. Verifica o país da empresa.",
   "einvoicing.note_awaits_modified_document": "A nota aguarda que a autoridade fiscal aceite o comprovante que ela modifica ({{document}}): é enviada assim que ele for aceito. Se esse comprovante ficou com erro ou sem transmissão, resolva-o primeiro.",
   "einvoicing.note_modifies_rejected_document": "A nota não é enviada: o comprovante que ela modifica ({{document}}) foi rejeitado pela autoridade fiscal e não é válido. Corrija e reemita esse comprovante, ou anule-o; a nota deve modificar um comprovante válido.",

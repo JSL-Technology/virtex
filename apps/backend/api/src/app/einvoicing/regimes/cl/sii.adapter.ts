@@ -13,10 +13,15 @@ import {
   FiscalTransmissionResult,
   RegimeNotConfigured,
   SealedFiscalDocument,
+  StoredSeal,
 } from '../fiscal-regime.types';
 import { RegimeAdapterBase } from '../regime-adapter.base';
 import { documentBuyerOf } from '../document-buyer';
-import { SiiBuilder, SiiIssuer, SiiOrigin } from './sii.builder';
+import { SiiBuilder, SiiIssuer, SiiOrigin, siiDocumentId, siiDocumentKey } from './sii.builder';
+import { assertAuthorises, readAuthorisedFolios } from './authorised-folios';
+import { siiRut } from './sii-rut';
+import { isoLocalTimestamp } from '../../../shared/fiscal-clock';
+import { BadRequestError } from '../../../i18n/localized.exception';
 import type {
   OrganizationFiscalIdentity,
   OrganizationIssuerParticulars,
@@ -40,8 +45,9 @@ const ORIGIN_CITY_MAX = 20;
  *
  * A Chilean DTE is signed twice:
  *
- * 1. The **timbre** (`TED`) is sealed with the RSA key inside the CAF — the folio authorisation
- *    the SII issued. That is what makes the folio verifiable offline from a printed document.
+ * 1. The **timbre** (`TED`) is sealed with the RSA key the SII delivered with the range's
+ *    authorisation (`RSASK`, beside the CAF and never inside a document). That is what makes the
+ *    folio verifiable offline from a printed document.
  * 2. The **document** is signed with the taxpayer's own certificate, referencing the `Documento`
  *    element by id rather than the envelope.
  *
@@ -52,9 +58,9 @@ const ORIGIN_CITY_MAX = 20;
  *
  * ## The peso has no minor unit
  *
- * The SII rejects a decimal point in an amount. `SiiBuilder` writes them as integers already; what
- * matters here is that the same rounding reaches the timbre, since `MNT` is inside the sealed `DD`
- * and a mismatch between the sealed total and the document's total invalidates the timbre.
+ * The SII rejects a decimal point in an amount. `SiiBuilder` writes whole pesos and refuses an
+ * amount with cents, in the timbre's `MNT` and in the document alike: the sealed total and the
+ * document's are the same reading of the same column.
  */
 @Injectable()
 export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeAdapter {
@@ -77,6 +83,8 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     const settings = await this.settingsOf(context.manager, context.organizationId, 'CL');
     const issuer = this.issuerOf(organization);
     const origin = this.originOf(organization, settings?.originCity ?? null);
+    const issuerRut = siiRut(organization.taxId);
+    if (!issuerRut) throw new BadRequestError('einvoicing.cl.organization_has_no_rut_sii_does');
 
     const folio = this.assignedNumber(context, this.regime);
     const documentType = this.builder.documentType(context.invoice);
@@ -92,39 +100,58 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
       throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.caf_for_folio');
     }
 
-    const cafXml = await this.ranges.secretOfRange(range);
-    const { xml } = this.builder.build({
+    // The authorisation the range was registered with, read whole and checked again: the company's,
+    // for this type and exactly these folios. Registration checked the same (`range-secrets.ts`);
+    // asking again here is what keeps a range edited afterwards from sealing with another's key.
+    const { privateKeyPem, ...authorisation } = readAuthorisedFolios(await this.ranges.secretOfRange(range));
+    assertAuthorises(authorisation, { issuerRut, documentType, from: Number(range.startsAt), to: Number(range.endsAt) });
+
+    const input = {
       invoice: context.invoice,
       organization,
       buyer: documentBuyerOf(context.invoice),
       // On a nota de crédito/débito: the DTE it refers to, with the SII's CodRef for why.
       modifies: await modifiedDocumentOf(context.manager, context.invoice, 'CL'),
-      caf: {
-        folio,
-        rangeFrom: Number(range.startsAt),
-        rangeTo: Number(range.endsAt),
-        authorizedOn: authorizationDateOf(cafXml),
-        privateKeyPem: privateKeyOf(cafXml, this.regime),
-        rawCafXml: cafXml,
-      },
+      folio,
+      authorisation,
       issuer,
       origin,
-    });
+      // One reading of the company's clock for the timbre's TSTED and the document's TmstFirma. It
+      // was the issue date at noon, a time nobody signed at, and the timbre carried none.
+      signedAt: isoLocalTimestamp(organization.timezone),
+    };
 
     // The timbre is sealed HERE, not in `seal`, and the reason is a security property rather than
     // convenience: the CAF's private key is in scope only inside this method, decrypted from the
-    // range. Carrying it out to `seal` would mean a private key riding on an object that is passed
-    // around, logged and serialised. It is also the right order — the taxpayer's signature covers
-    // `Documento`, and the timbre lives inside it, so sealing the timbre afterwards would
-    // invalidate the digest that signature just computed.
-    const sealed = this.sealTimbre(xml, privateKeyOf(cafXml, this.regime));
+    // range. It is also the right order — the taxpayer's signature covers `Documento`, and the
+    // timbre lives inside it. The data sealed is the string the document is built around: nothing
+    // is searched for in the document afterwards, or replaced in it.
+    const dd = this.builder.timbreData(input);
+    const frmt = this.signatures.sealSha1Latin1(dd, privateKeyPem);
 
     // The SII assigns nothing at build time: the folio is the document's identity, and it came
     // from the CAF.
     return {
-      payload: sealed,
+      payload: this.builder.build(input, { dd, frmt }),
       contentType: 'application/xml',
-      documentKey: `${documentType}-${folio}`,
+      documentKey: siiDocumentKey(documentType, folio),
+      signedAt: input.signedAt,
+    };
+  }
+
+  /**
+   * The DTE sealed on the first attempt, sent again as it was (audit 2026-12-13, F-10).
+   *
+   * Its timbre and signature are dated and its folio is spent: a buyer may already hold the printed
+   * document, whose PDF417 is that timbre. Sealing it again would date a second timbre for the
+   * same folio, and the SII would hold two documents under one number.
+   */
+  restoreSealed(stored: StoredSeal): SealedFiscalDocument {
+    return {
+      payload: stored.payload,
+      contentType: 'application/xml',
+      documentKey: stored.documentKey,
+      signedAt: stored.signedAt,
     };
   }
 
@@ -135,19 +162,18 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
    * algorithm, and a different verifier at the SII. This is the second of the two.
    */
   seal(document: SealedFiscalDocument, certificate: LoadedCertificate): SealedFiscalDocument {
-    const documentId = /<Documento\s+ID="([^"]+)"/.exec(document.payload)?.[1];
-    if (!documentId) {
+    // The id `build` gave `Documento`, from the document's own key, rather than searched for in it.
+    if (!document.documentKey) {
       throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.dte_document_id');
     }
+    const documentId = siiDocumentId(document.documentKey);
 
     return {
       ...document,
-      payload: this.signatures.sign(document.payload, certificate, {
-        appendTo: 'DTE',
-        // By id, not the envelope: the SII recomputes the digest over `Documento` and a signature
-        // over the whole DTE is a rejection naming a reference.
-        referenceUri: `#${documentId}`,
-      }),
+      // By id, not the envelope: the SII recomputes the digest over `Documento` and a signature
+      // over the whole DTE is a rejection naming a reference. In the SII's profile, which its schema
+      // fixes: SHA-1, one transform, the key and the certificate (`signForSii`).
+      payload: this.signatures.signForSii(document.payload, certificate, { appendTo: 'DTE', elementId: documentId }),
     };
   }
 
@@ -194,29 +220,6 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
     return { address, comuna, city: stated };
   }
 
-  /**
-   * The `FRMT` — the timbre's own seal, over the `DD`, with the CAF's key.
-   *
-   * SHA1withRSA, which is what the SII specifies. It is not a choice: the verifier the SII runs
-   * uses SHA-1 for the timbre regardless of what the rest of the document is signed with, and a
-   * SHA-256 seal here is rejected as an invalid timbre.
-   *
-   * The key is passed in rather than read back out of the document, and that is deliberate: the
-   * CAF's private key must never appear in the transmitted XML. What the document carries is the
-   * CAF's public half — the `<DA>` the SII authorised and its `<FRMA>` — and anything more would
-   * publish the taxpayer's folio-signing key to every recipient of every invoice.
-   */
-  private sealTimbre(payload: string, cafPrivateKeyPem: string): string {
-    const ddMatch = /<DD>[\s\S]*?<\/DD>/.exec(payload);
-    if (!ddMatch) throw new RegimeNotConfigured(this.regime, 'einvoicing.missing.cl.stamp_dd_block');
-
-    const signature = this.signatures.sealSha1(ddMatch[0], cafPrivateKeyPem);
-    return payload.replace(
-      /<FRMT algoritmo="SHA1withRSA"\s*\/?>(<\/FRMT>)?/,
-      `<FRMT algoritmo="SHA1withRSA">${signature}</FRMT>`,
-    );
-  }
-
   async transmit(
     document: SealedFiscalDocument,
     context: FiscalRegimeContext,
@@ -244,22 +247,4 @@ export class SiiRegimeAdapter extends RegimeAdapterBase implements FiscalRegimeA
   loadCertificate(context: FiscalRegimeContext): Promise<LoadedCertificate> {
     return this.certificateFor(context, this.regime, 'einvoicing.missing.cl.certificate');
   }
-}
-
-/**
- * The RSA private key the SII put inside the CAF, as PEM.
- *
- * The CAF carries it as `<RSASK>` in PEM already, so this extracts rather than converts. Written
- * as a function rather than a method because it is a property of the CAF file format, not of the
- * adapter, and the timbre sealing needs it from a fragment rather than the whole file.
- */
-function privateKeyOf(cafXml: string, regime: string): string {
-  const key = /<RSASK>([\s\S]*?)<\/RSASK>/.exec(cafXml)?.[1]?.trim();
-  if (!key) throw new RegimeNotConfigured(regime, 'einvoicing.missing.cl.caf_private_key');
-  return key;
-}
-
-/** `<FA>` — the date the SII authorised the folio range, `YYYY-MM-DD`. */
-function authorizationDateOf(cafXml: string): string {
-  return /<FA>([^<]+)<\/FA>/.exec(cafXml)?.[1]?.trim() ?? '';
 }

@@ -50,8 +50,8 @@ describeWithDb('SigningKeyRotationService, against PostgreSQL', () => {
   const range = async (secret: string, keyId: string | null) => {
     const [{ id }] = await db.admin.query(
       `INSERT INTO fiscal_document_ranges (organization_id, country_code, document_type, starts_at, ends_at, current_sequence,
-                                           encrypted_secret, encryption_key_id, is_active)
-       VALUES ($1, 'CL', '33', 1, 10, 0, $2, $3, false) RETURNING id`,
+                                           secret_kind, encrypted_secret, encryption_key_id, is_active)
+       VALUES ($1, 'CL', '33', 1, 10, 0, 'AUTHORISED_FOLIOS', $2, $3, false) RETURNING id`,
       [organizationId, secret, keyId],
     );
     return id as string;

@@ -26,7 +26,7 @@ import { isDevLikeEnvironment } from '../../../config/environment';
 import { loadTrustAnchors } from '../../services/certificate-trust';
 import { assessSigner, certificatesOf, dominicanSigningTime, SignerVerdict } from '../../services/signer-identity';
 import { CUSTOMER_REFUSED_DOCUMENT, CustomerRefusedDocumentEvent } from '../../../contracts/business-events/customer-answer.events';
-import { declaresDocumentType, elementTexts, readText } from './xml-scan';
+import { declaresDocumentType, elementTexts, readText } from '../xml-scan';
 import type * as forge from 'node-forge';
 import { InjectTenantRepository, TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 import { organizationFiscalIdentity } from '../../../organizations/contracts/fiscal-identity.contract';
