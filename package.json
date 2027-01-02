@@ -90,6 +90,8 @@
     "docs:public-api": "WRITE_PUBLIC_API_CONTRACT=1 jest -c apps/backend/api/jest.config.cts public-api-document",
     "docs:product-status": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/docs/product-status.ts",
     "verify:cited-paths": "node --test tools/docs/cited-paths.test.mjs && node tools/docs/cited-paths.mjs",
+    "verify:fiscal-sources": "node --test tools/docs/fiscal-sources.test.mjs && node tools/docs/fiscal-sources.mjs",
+    "fiscal-sources:index": "node tools/docs/fiscal-sources.mjs --write",
     "verify:architecture-docs": "npm run -s architecture:localization-matrix -- --check && npm run -s architecture:vertical-matrix -- --check && npm run -s docs:product-status -- --check && npm run -s verify:cited-paths && node tools/architecture/docs-integrity.mjs",
     "verify:advertised-products": "node tools/architecture/advertised-products.mjs",
     "verify:provisioning": "TS_NODE_TRANSPILE_ONLY=true TS_NODE_PROJECT=tools/verify/tsconfig.boot.json ts-node -r tsconfig-paths/register tools/verify/registration-provisioning.ts",

@@ -5,7 +5,7 @@ Documentación técnica y legal **oficial** de facturación electrónica / fisca
 - **Fecha de descarga:** 09/12/2026
 - **Países:** los soportados/referenciados por el código (`localization/drivers`, catálogos y builders).
 - Cada país tiene su propio `README`/índice interno, carpeta de esquemas y una guía de contexto en `0x-referencia/00-como-funciona-*.md`.
-- Integridad: hashes en `SHA256SUMS.txt` de cada país (y global en la raíz tras indexar).
+- **Integridad:** cada país tiene su `SHA256SUMS.txt`, con rutas relativas a su carpeta. La raíz tiene el global (`SHA256SUMS.txt`, comprobable con `sha256sum -c`) y `INDICE-GLOBAL.csv`. Los tres se generan a partir de los archivos con `npm run fiscal-sources:index`. `npm run verify:fiscal-sources` (también en CI) falla si un índice no coincide con el árbol. También falla si una fila del registro de control de un país (`INDICE-CONTROL-DOCUMENTAL.csv`) nombra un archivo que no existe o con otro hash. Ese registro se mantiene a mano, porque dice de dónde salió cada documento (F-59).
 
 ## Países y modelo de cada uno
 

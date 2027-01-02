@@ -542,6 +542,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run verify:architecture-docs
 
+      # The official fiscal sources the product validates against (docs/fiscal) are the authority's
+      # files, and their integrity indexes say so: generated from the files, each document of a
+      # country's control register with the hash it has (F-59). The indexes were written by hand and
+      # had drifted: 118 files unlisted, 3 hashes stale, a name that did not match its file.
+      - name: npm run verify:fiscal-sources
+        if: ${{ !cancelled() }}
+        run: npm run verify:fiscal-sources
+
       # No application announces a product it does not have (innegociable 8, ADR-0014). The ERP
       # shipped a launcher linking six `*.virtex.com` products that did not exist (PLAT-01). A
       # product reaches a screen only from the catalog that knows it is deployed, enabled and

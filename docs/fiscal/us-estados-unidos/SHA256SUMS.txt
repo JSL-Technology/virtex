@@ -1,0 +1,7 @@
+b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef  01-irs-forms/f1040_US-Individual-Income-Tax.pdf
+fa3a2b659f7ee13d59ea6c66ad992a5ab55afa0060db275ad1ee122478189b89  01-irs-forms/f1099k_Payment-Card.pdf
+68a8f00078be6dd6a4912cc4209df317b31840d5fe19560222d39df9f2f7ff49  01-irs-forms/f1099nec_Nonemployee-Compensation.pdf
+b821dc1172c91b348a65675529cc792782f11fc1ae8579df92d627113203f918  01-irs-forms/fw8ben_Foreign-Status.pdf
+2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53  01-irs-forms/fw9_Request-for-Taxpayer-ID.pdf
+883fb800e5100ff74a37fb0427d0c16c14031a2421a058254f71c66f8c03087e  01-irs-forms/i1099nec_instructions.pdf
+661c53fbfede28b14b64fc9ab1b1ecc1495df2d87144e00e911aa2f1d901dfd6  03-referencia/00-como-funciona-la-fiscalidad-en-estados-unidos.md

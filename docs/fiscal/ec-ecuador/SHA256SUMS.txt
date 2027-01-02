@@ -1,0 +1,69 @@
+7333aebfbdf2cb3ba83f9fc67a7a7f0346ca59506480a260cc42f96dbdfc13c9  01-ficha-tecnica/FICHA TÉCNICA COMPROBANTES ELECTRÓNICOS ESQUEMA OFFLINE Versión 2.34.pdf
+d365dec7ffe15199ddb1eefa8b91c12e4bdc884cbc40b4177410466148c255f8  02-xsd/XML y XSD Comprobante de Retención.zip
+1b27105de6e0d8f253005cac65ed04b762c1aa85ec42f63e804b9ac714339192  02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xml
+79547cecfad14ffe7c3fa5ef7a5ca9d2b9b245fc82873fac8f8b27fcec8ad162  02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xsd
+5f10f7ef47992904b8d119b08467662b649798f3ce0e0d32e7c991bfd1fc995e  02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V2.0.0.xml
+1e006d6d16c791c8f5b23d1f3e006cd066ccba2bfb797a3cb9098bd09c793cb7  02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V2.0.0.xsd
+ba1ff0c4e329fe759c3f88dc75f2975780b315b6eb3d0069071b77c1f26fec03  02-xsd/XML y XSD Factura.zip
+1c4dc567581af0554476602a7ea69e16f2605a6ae7a14f72f4a36e60b67597c9  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.0.0.xml
+0c2d62f15c9ed03f5e5d3559dc556dd254396396247f3ea919e63473b4299442  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.0.0.xsd
+3a74fd9c446cb12736cedfa2c8228349b31f94c07607c1699d331d8b03bf7970  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.1.0.xml
+62db9bf0ecceb00ef2b7ed136e59224815e5e5e33c77efc6a0552001e052eb8b  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V1.1.0.xsd
+841c7fd4dddbcb6bf30d9b35de0beccb4e5e9e036435484bf0a39739c00ff17d  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.0.0.xml
+cf1bbd68f43d594f51f9983e8ca2d756e7dfc745ae63ec8ea6301c22d05a1479  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.0.0.xsd
+c329f927b71044a6582b58bcabe7de80e7f4b2417375b77fec2fe9cde21dc39d  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.1.0.xml
+5f2c37bc1a58bb40e8bbbc366cabe05d5dc199598aeea1561137370f8bd4eace  02-xsd/XML y XSD Factura_extraido/XML y XSD Factura/factura_V2.1.0.xsd
+2830d06822b7110f0dd29364320071f5389b8c4471b2c842fe965e38d6c59ba2  02-xsd/XML y XSD Guía de Remisión.zip
+dc09f4287c88fb1533b0c7ec2e6949f64c9bd30a5b75f445050cd284e8ae2f57  02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.0.0.xml
+09532c4c1b459633fc92b8fdb37ebc5da1d0dc66a284825a6e73077fb946663c  02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.0.0.xsd
+2cfa408c266addaa1ba91c8d11b531a0c32ffc96937746f7ca3b18c85256d099  02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.1.0.xml
+4777fd94b5f7b108da3db0dd3d2c71d1539ced221cba246ebeaa40fb17f3dee1  02-xsd/XML y XSD Guía de Remisión_extraido/XML y XSD Guía de Remisión/GuiaRemision_V1.1.0.xsd
+4ecd62bb9be31469a4fa80d16b891ed8e1ee1afd8b4f9a799e3818e9d96dc329  02-xsd/XML y XSD Liquidación.zip
+993d6a221faa9c399e19245d40916635dbf4b4e1a3ac94cf2c45ec7fd902ce5a  02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.0.0.xml
+88794b18cf556cc127fd69c95df6d5f7a2da02e55b07f4c9680011a003c514e7  02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.0.0.xsd
+49ec49669301f8cbafd91e1d569f0b7b4665956890564f8695d5a2012ba5c1eb  02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.1.0.xml
+58c9cd96edf93d92ef6692cd028e689080257c9ba2941fe04fe1d426ebc4b5b6  02-xsd/XML y XSD Liquidación_extraido/XML y XSD Liquidación/LiquidacionCompra_V1.1.0.xsd
+9b7e9c1a240ae39a858aa8fbaf91c41c761417e7bd763ccb20ffc0b81ad1bd43  02-xsd/XML y XSD Nota de Crédito.zip
+8a2b579340d754adb813e96c122b105f0c3f26b20ddcfb4bab89f518769f1723  02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.0.0.xml
+8a4c3ec4e0b0dace9316d9cb5825b14f4e60b1d8c8189a0ac994dce2863d9e07  02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.0.0.xsd
+4baca13d7f3f1d241cb01dc68ce8f5dc9e6052ec41e08ef5eba88550d9d00f72  02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.1.0.xml
+379e9f270d71ab4578f130a736c9abe5eb1d7969375ecdef55d2973583ec5ab0  02-xsd/XML y XSD Nota de Crédito_extraido/XML y XSD Nota de Crédito/NotaCredito_V1.1.0.xsd
+068a70165bf76974fb64ea435d66d927863569083b1a5ce5d017b4f50d21ab14  02-xsd/XML y XSD Nota de Débito.zip
+701186e003b3f8fb8dd787819778def1832c4b63da703a34ebed77db976f0d22  02-xsd/XML y XSD Nota de Débito_extraido/XML y XSD Nota de Débito/NotaDebito_V1.0.0.xml
+f40323adef667a2d95de75a611272a78b73a7f82711201bd7a7a52d3bb353fd6  02-xsd/XML y XSD Nota de Débito_extraido/XML y XSD Nota de Débito/NotaDebito_V1.0.0.xsd
+29cf04c7848c27a2f98200582d5595a57b3d7767206cfb04188e373653c55702  02-xsd/XSD.zip
+12ec9edcf4d2434053cedaad8eab1c27d0aa0cb9e2d7045f0ae0794adaf1cda6  02-xsd/XSD_extraido/NOTA_CREDITO-1.0.0.xsd
+4b4c7099ba2950b043a1e690b47db3f1d4452a035407efa28cf42538590595f1  02-xsd/XSD_extraido/NOTA_CREDITO-1.1.0.xsd
+f9a596a86a4078f18688b16279d19d6fb2548f84b28b889cb958da47b2d7a4a1  02-xsd/XSD_extraido/NOTA_DEBITO-1.0.0.xsd
+c9f733ce0c39d558d71ff962ed96779e4f4a1317bff030f5d5f52fc015842b5b  03-marco-legal/LeyComercioElectronico.doc
+05492172a428e1458316bd2bb6842d6b5ad3fe4c2b1ab4e011d940c00afe2d6f  03-marco-legal/NAC-+DGECCGC17-00000012.pdf
+99825e92c45edc0ddbed5cd3f5db73563f5612018f7d7bb6d8d424ff2e5c20ad  03-marco-legal/NAC-DGECCGC15-00000007.pdf
+a49144bdfbaba3beae0bf74e1f2d75e01653a8664cb11849d54846527e4b24c1  03-marco-legal/NAC-DGERCGC14-00788.pdf
+57b04866bd222aafa8054b1493e19878d232b78bf015d8d21419a561e080120d  03-marco-legal/NAC-DGERCGC15-00000004.pdf
+eb931bdb616cc943b4c2577bdee068b0d5f6e60d4fe88fe641a68444803bb2ca  03-marco-legal/NAC-DGERCGC15-00003184.pdf
+209efef6fe9b0a0128a6b8250474a59585d77d0e973a91bbae0b40a1024116c7  03-marco-legal/NAC-DGERCGC16-00000092.pdf
+c8842007359e611080452c5dc3174b584f64d1d94f763b8d5eedfaee47566296  03-marco-legal/NAC-DGERCGC16-00000247.pdf
+25571eb24896d54a9b109cad6fbed1c7f38c5e950f02a8cf923fa41d12373c01  03-marco-legal/NAC-DGERCGC16-00000287.pdf
+36fa1bf6f211ae65a147ed921dd46cde91f80b7a8c9fe79e01c8fdb2388c09e7  03-marco-legal/NAC-DGERCGC16-00000385.pdf
+f489203acfda1ee943cfcce476edbca605200aa80a5e659965cbca71446f5266  03-marco-legal/NAC-DGERCGC17-00000309+2S+R.O.+8+de+6-06-2017.pdf
+a844901de5c5aaa63b6bb3bfaa21406a10f95674c6064975ebfef7907e3f9c8e  03-marco-legal/NAC-DGERCGC17-00000430+S.R.O.+59++de+17-08-2017.pdf
+e977368b5636e31f29c0d3aa45d4852433d74de8c77ff38be47f1b7e597fcac2  03-marco-legal/NAC-DGERCGC17-00000460+SRO++72+de+05-09-2017.pdf
+4af9894fe89e508863d4fa5c2e912a3279d66dbe12bac1709c987c98eef399cd  03-marco-legal/NAC-DGERCGC18-00000191.pdf
+76d4c102170cbc9d066cefa6b872e0947550c7e6a53a957fb438fafec1459eb7  03-marco-legal/NAC-DGERCGC18-00000214.pdf
+03813b55c4c38d084975d3216c1b20d266a78b264ef52bcf53ff897c59e3ef2f  03-marco-legal/NAC-DGERCGC18-00000233.pdf
+783a3d37006ec8dadf493ef265f66c5ddf47474903c0df8ceac51f448c4fe540  03-marco-legal/NAC-DGERCGC18-00000431.pdf
+6da0caf40737153668e1887449898d8e43b34ce82afdcff34a1d53e202a220dd  03-marco-legal/NAC-DGERCGC19-00000023.pdf
+004225ab216c563f208290cf68e859c36fd10da7417dc41a7772afd85285f548  03-marco-legal/NAC-DGERCGC20-00000027.pdf
+331f27bdfed15d7887750ab31cb794af77160907f3e3f608fafd7c87e1262242  03-marco-legal/NAC-SGERCGC14-00366.pdf
+37a04143e3a204372e86ad5b214ddbde94cdc84a5e5643f2cdcff22fb3b59ee0  03-marco-legal/ReglamentoComercioElectronico.doc
+98575312ea337596eeeb3c937c1403ef4678606a541941c29269b579d89e8360  03-marco-legal/Resoluci_n+No.+NAC-DGERCGC13-00236,+publicada+en+R.O.+956+de+17-05-2013.pdf
+41bba7fced7a7fb2e61be760020dd23e0ec39007218f838d4be542e1d0f0b28f  03-marco-legal/Resolucin+NAC-DGERCGC14-00157,+Registro+Oficial+215+de+31-03-2014.pdf
+a5de9f41fa5b0aad117c40365e363372005d16a516e29c7dc77b7a34530a9474  05-referencia/00-como-funciona-la-facturacion-electronica-en-ecuador.md
+7a99c0267e2bc70b8e3e668d42d9bf15fff4a5d985520be040d0b6210ee8b25b  05-referencia/Guia para contribuyentes de anulación de comprobantes electrónicos.pdf
+6c5a15d30d4e07eb75dd9fcd6b3195fb49b50fbe3c374c1b867aeaf55895d9f5  05-referencia/Guia para contribuyentes factura comercial negociable.pdf
+c28bfd6eb22ffc0ca29131eca87976ad2d98f959c79c702676b2f9a79a80dc6c  05-referencia/Guía comprobantes electrónicos  - Internet.pdf
+7d5607fb25c35695c87c9b531dba7fe4622dfd87355ff2e9c7c6d3c00eef73af  05-referencia/Guía para emisión de comprobantes electrónicos.pdf
+7d5607fb25c35695c87c9b531dba7fe4622dfd87355ff2e9c7c6d3c00eef73af  05-referencia/Guía para solicitar autorización de emisión de comprobantes electrónicos 25042020[3052] (1)-1.pdf
+cf24d5f4ed63ecbede452aab55704a2da36c9d710f62919f4577b042da6b04ac  05-referencia/LISTADO RESPONSABLES AUTORIZACIÓN TRANSACCIONES NACIONAL.pdf
+8ac2d7771c8ee2bba8aea18983a7d3c27ff5716b39786f32f61b974e83e527b2  05-referencia/Preguntas+frecuentes+facturaci�n+electr�nica.pdf
+07be779cc02a10fb778e829cdf808b54a49d3cd6da29eadc47283333b3af7187  _fuentes/_index_fe.html

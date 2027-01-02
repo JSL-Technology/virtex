@@ -5121,3 +5121,56 @@ queda alguna. Borrar una empresa no borra a sus personas, y nada lo comprobaba.
 - **Lo que quedaba en `virtex_test`.** Las 694 cuentas de prueba se borraron con
   `verify:probe-residue -- erase`, y las 286 `ov-…@ejemplo.do`, que no son de prueba, a mano. Quedan
   0 cuentas.
+
+## F-59 · Los índices de integridad de las fuentes fiscales oficiales se escribían a mano y nadie los comprobaba
+
+**Problema.** `docs/fiscal/` guarda las fuentes oficiales contra las que el producto valida: los esquemas
+de la DGII, del SII y de la SEFAZ, los montos del ISC de la DGII, la tabla de CFOP. Sus índices
+(`SHA256SUMS.txt` e `INDICE-GLOBAL.csv`) son lo que permite demostrar que una copia es la de la
+autoridad. Se escribían a mano, y ninguna herramienta los leía: en `b7c95376`, `grep` de
+`SHA256SUMS\|INDICE-GLOBAL` en `tools/` y `apps/` solo encuentra archivos que escriben índices propios
+(`tools/dgii/protocolo-certificacion.ts:396`, `einvoicing/services/fiscal-archive.service.ts:199`),
+ninguno que lea estos. En `b7c95376` las carpetas de los países tenían 629 archivos y el índice global
+listaba 515:
+
+- **115 archivos no estaban listados:** 113 dominicanos y 2 ecuatorianos.
+- **`sha256sum -c SHA256SUMS.txt` falla.** Cinco hashes ya no son los de su archivo:
+  `do-republica-dominicana/INDICE-CONTROL-DOCUMENTAL.csv`, `do-republica-dominicana/README.md`,
+  `do-republica-dominicana/SHA256SUMS.txt` y las guías de Panamá y Perú.
+- **Un archivo no se puede abrir.** `sha256sum` no abre
+  `ec-ecuador/01-ficha-tecnica/FICHA TÉCNICA COMPROBANTES ELECTRÓNICOS ESQUEMA OFFLINE Versión 2.34.pdf`:
+  el índice escribe sus acentos compuestos (NFC) y el nombre del archivo los tiene descompuestos (NFD).
+- **Ningún documento oficial había cambiado.** Los cinco hashes que no coinciden son de archivos que
+  escribe el proyecto, y la ficha ecuatoriana tiene el mismo hash con su nombre real.
+- **Solo la República Dominicana tenía índice propio.** El `README` decía «hashes en `SHA256SUMS.txt`
+  de cada país».
+
+**Corrección.**
+
+- **`tools/docs/fiscal-sources.mjs` genera los índices a partir de los archivos:**
+  - el `SHA256SUMS.txt` de cada país, con rutas relativas a su carpeta;
+  - el global, con las rutas tal como están en disco;
+  - `INDICE-GLOBAL.csv` (RFC 4180, CRLF, como estaba).
+
+  El orden es el de los bytes, el mismo en cualquier máquina. Una carpeta de país que la herramienta no
+  declara es un error, no una fila sin etiqueta.
+- **El registro de control de cada país se comprueba, no se genera.** `INDICE-CONTROL-DOCUMENTAL.csv`
+  dice de dónde salió cada documento, con su URL, sus fechas y su SHA-256. Cada fila debe nombrar un
+  archivo que existe, con el hash que ese archivo tiene. La herramienta nunca lo reescribe: si un
+  documento cambió, lo decide una persona.
+- **`npm run fiscal-sources:index` regenera; `npm run verify:fiscal-sources` comprueba.** El segundo
+  corre en CI y nombra cada diferencia.
+- **Índices regenerados.** `sha256sum -c` pasa en la raíz y en cada uno de los nueve países. Los cambios
+  de hash son todos de archivos del proyecto y se ven en el diff de `SHA256SUMS.txt`, como en un
+  lockfile.
+
+**Pruebas.**
+
+- **`tools/docs/fiscal-sources.test.mjs`.** Comprueba que:
+  - un campo CSV se cita solo cuando hace falta y se lee de vuelta igual;
+  - los índices listan cada archivo de cada país en orden de bytes;
+  - una carpeta sin país es un error;
+  - una fila del registro que nombra un archivo que no existe, o con otro hash, se informa con su línea.
+- **Con los índices de `b7c95376`**, `verify:fiscal-sources` termina en 1, con las líneas que faltan y
+  las obsoletas de cada índice. Con los regenerados termina en 0: 637 archivos en 9 países.
+- **`sha256sum -c --quiet SHA256SUMS.txt`** pasa en `docs/fiscal/` y en cada carpeta de país.

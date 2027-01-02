@@ -2,6 +2,7 @@ cbe21a67273acd5c096903e77757aeeaeaa1935e12e8a2a03bde0b60033f4a55  ar-argentina/0
 07c1866f67f3e95524464674de6d754fc1e75cfc9f9e915313ba2730f5cd1bf8  ar-argentina/01-manuales-desarrollador/Manual-Desarrollador-WSFEv1-RG4291.pdf
 66523890925d5db2381afd6a18d6f8c59c2dba856f17ad235cfaed316136e328  ar-argentina/01-manuales-desarrollador/WSFEv1-COMPG-especificacion.pdf
 d967f61f238a3b48cca0cf739dc741afdba2e28cdb373ef22c1a63dce9d4aa2f  ar-argentina/05-referencia/00-como-funciona-la-facturacion-electronica-en-argentina.md
+894338edae5afad79b55c9d07d5f409e8a3f6d44ffab2bce0779d6e8c4a86773  ar-argentina/SHA256SUMS.txt
 59429e27879824e9eecb0942cee733f7cf93cb61f8b80d5f5a34bcd22b6c5bee  cl-chile/02-xsd/schema_dte.zip
 85518401b7dddac1bc0b7b99646a1ce353a4afa645344ea5f10af3a2e6676b37  cl-chile/02-xsd/schema_dte_extraido/DTE_v10.xsd
 33ea8dd38c895c359dddbcd21feb5acf8a4717f7f67524a6b0dd9a83d76920eb  cl-chile/02-xsd/schema_dte_extraido/EnvioDTE_v10.xsd
@@ -9,6 +10,7 @@ ce9a84bde70aa9d0f9269d99acd3b0ea81d868022517ac31064b6cdfa0c45bdf  cl-chile/02-xs
 427e3225cd379ae92bae464b892dbf964665af92d453ac61774cffab38b95edb  cl-chile/02-xsd/schema_dte_extraido/xmldsignature_v10.xsd
 d8f6da7de906830d23ace311e72c37298ed5c1b518f541814d75811b0c57a5c7  cl-chile/03-instructivos/Instructivo_Tecnico_Factura_Electronica.pdf
 3a3ba6a95e7ff85d2e293e808602b5d53b19f365fd84f60de571eaccd33c5e74  cl-chile/05-referencia/00-como-funciona-la-facturacion-electronica-en-chile.md
+02195b14f1150e1f802412c2be59e550a3e8cdeb96c2cb32a5418788af9eb4d0  cl-chile/SHA256SUMS.txt
 127058a6c3ef94d74de9b5c3773891941fdc3f96f028eee28f9a07827dd1d13d  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Documento-Equivalente-Electronico-v1.0.pdf
 1b4022ac112232cd525a455432b2bdfc977d2edcf14c1c7aa26f8ba93fe47ded  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Factura-Electronica-Venta-v1.9.pdf
 0250d2833d5a38b03f2fde193e9276e2b18e3422742cd29a32581529485e99e1  co-colombia/01-anexos-tecnicos/Anexo-Tecnico-Resolucion-000012-2021.pdf
@@ -198,6 +200,7 @@ cbb4242dba1a1bb38c164406fe221de9d69bdceed77d3125f3a6e7d816513c02  co-colombia/03
 507457c05f2d4449eb5cfc7236769d2d1db83a59efe78cca038918a7eeb8ea5d  co-colombia/05-referencia/Consulta-Eventos-RADIAN-FE.pdf
 0f78626fbba95700e178178369b187e39660878d5313859324e0f83a09471df7  co-colombia/05-referencia/Guia-Consumo-Web-Services.pdf
 e6a1d955e384cfb044f54e2c7365bfcb2d5bb86d75a58763dee4dfb246ae5940  co-colombia/05-referencia/Instructivo-RADIAN.pdf
+9e1e83257ba3cba015a8503b29f12d9e1b56bc101d3e979a70c34c7dcd7b0f08  co-colombia/SHA256SUMS.txt
 d532598461fc65bb731d37b32d57af83763649921a91aeb9d5c93359834e41a1  do-republica-dominicana/01-tecnica/Descripcion Tecnica Emisores Electronicos.pdf
 85a601ffe4af67ad2220e52d669bc673fc8affe02feb464bf04dabd4fe2f67ce  do-republica-dominicana/01-tecnica/Descripcion Tecnica Servicios DGII.pdf
 d5f71b83f028ef138730c3bbaa505fc8b00ff818c418c683b9420ec9136a1260  do-republica-dominicana/01-tecnica/Estandares de Comportamiento Esperado en la Integracion.pdf
@@ -231,6 +234,8 @@ eae1993c637375bc1cbe80932411d87f5680cd54e77e4d1b2752d72a6c8b2ab3  do-republica-d
 030492cc8ef7d1a09a89b16b241f8e5c4920dfd09c0b629b1db8e68406ecd6ca  do-republica-dominicana/05-xsd/e-CF 45 v.1.0.xsd
 e7f8613ade25c7efb88e84d34d7c0ad330d1b22238ad9ef90c80aed01911d67b  do-republica-dominicana/05-xsd/e-CF 46 v.1.0.xsd
 14daf18f52f63dd80e439a18fb60a102d74e71243ee90ee253367f61ce8e1994  do-republica-dominicana/05-xsd/e-CF 47 v.1.0.xsd
+e58bd1499ae4351abd6e307f1b5ed03562dcc936ad3be4d648b1d228871ff7a5  do-republica-dominicana/06-proveedores/Guia-Basica-Proveedor-Servicios-FE.pdf
+abd648bdf252ef24f6305ba0a608ed0e244b711e870488dee1f2bdedd68f8fa6  do-republica-dominicana/06-proveedores/Guia-Basica-Proveedor-Servicios-FE.txt
 188f053ff8395584879458c78556d4233e469d49637b6d35aa1e43797f32a732  do-republica-dominicana/06-proveedores/TRA-Facturacion-Proveedor-Servicios-FE.pdf
 c306a3013249198f8e12f2bc4fc438ecdb6c70a4589f31796507b45cb70c8eed  do-republica-dominicana/07-marco-legal/Aviso05-25.pdf
 ecaea4a1cb7d253e479ec718c28190789cd51fe98bbeaf9c9ec9a71b5b1bf2c5  do-republica-dominicana/07-marco-legal/Aviso06-26.pdf
@@ -272,9 +277,46 @@ c3d6f05b0a2448005bf91d508ab28786a5083062d31c9181b89b195dc4554a8b  do-republica-d
 a0d2c6dcd56e6af43581296f053af5248d7344ed40d747f723502016f9684c74  do-republica-dominicana/08-formularios/FI-GDF-019_metodo-impresion_extraido/FI-GDF-019_metodo-impresion.xlsx
 09af908f6b9507015985ccc7cc83c79485767f3a534efc1886a26f5dd0aabb26  do-republica-dominicana/08-formularios/FI-GDF-020_autorizacion-imprentas.zip
 b8b85a8eb3b7945f65833d4166d63af344bf01f50ba4b2db3dd9700b234ef2e9  do-republica-dominicana/08-formularios/FI-GDF-020_autorizacion-imprentas_extraido/FI-GDF-020_autorizacion-imprentas.xlsx
+ef0d6a26c51ebb9bbd0c7a718ff41c06c2e4eed8e5f714b13a3ac1b07ca1e9ce  do-republica-dominicana/09-normativa-complementaria/Consulta-14-2024-retencion-ISR-5-Estado-emisores-electronicos.pdf
+ba18c2e3ea3df9b241e322a09e559e49d791609a637050e3cff32a789e568408  do-republica-dominicana/09-normativa-complementaria/Consulta-23-2025-retencion-ISR-5-Estado-E31-E45.pdf
+685af9916569e4d7850ece7da5724e0063aa75cdab72a7df95726a46b8356adc  do-republica-dominicana/09-normativa-complementaria/DGII-CA101-ISC-montos-especificos-2026-T4.txt
+f2764c5df4fa3a5cf5385b692dce5e7433c31971557997dadf0130c8ae597918  do-republica-dominicana/09-normativa-complementaria/DGII-Retenciones-ISR-ITBIS-2026-12.pdf
+4ac8683249d5b27bec16b8ed39c89852fb56f66ed0da47f9351aea2c393354b7  do-republica-dominicana/09-normativa-complementaria/DGII-Retenciones-ISR-ITBIS-2026-12.txt
+4671e3948dd15724fc9ec74ac2b50a395357a9ceee68b041e6c35bc20c4095a3  do-republica-dominicana/09-normativa-complementaria/Decreto265-19_regimen-simplificado-RST.pdf
+930d6087340d3b184cfe8e2e7b6fa4f6f3c5130b5a9856d4eab496fc9dbf9efe  do-republica-dominicana/09-normativa-complementaria/Decreto265-19_regimen-simplificado-RST.txt
+58f438482457e2870a8b6578eeb58b17234ab9d0c697b6d76421546fae77b2b7  do-republica-dominicana/09-normativa-complementaria/Guia-Tecnica-Retenciones-del-Estado-2026.pdf
 6f8ad483da5a46eb4421739758a7790221bfbf45bed0c3b7e09bdbd7bfd2c11e  do-republica-dominicana/09-normativa-complementaria/Ley11-92_codigo-tributario.pdf
+755b032ca4eb97a82053e41938ab7a4078747fdd81d78cb7287786f19720ed39  do-republica-dominicana/09-normativa-complementaria/Ley30-26_oficial.pdf
+fa18b81dc916f514a7e407d213600dc535b2315e98e9ee478ad2cd52cc1253e4  do-republica-dominicana/09-normativa-complementaria/Ley30-26_oficial.txt
+a9792ec29ee33e54f8f570b61e0f0ecbf72bfe12dafe67286d15e6b615d7db9b  do-republica-dominicana/09-normativa-complementaria/Ley30-26_texto-publicado.pdf
+4fc88f521dd1f3510838571372193d5bbc6c9e3d900e730dc19988cede6a258c  do-republica-dominicana/09-normativa-complementaria/Ley30-26_texto-publicado.txt
+f4a781b4090f19a8ef4343fa3394aaebf52ac813b8e8a4e8df1e5c71a5f415d1  do-republica-dominicana/09-normativa-complementaria/NormaGeneral01-11_retencion-ITBIS-ISFL.pdf
+9997ed8c65b23af1c76f27f302d865bcb7cd841758b16180281c37f666ec4092  do-republica-dominicana/09-normativa-complementaria/NormaGeneral01-11_retencion-ITBIS-ISFL.txt
 07d03aa491aa395aca5ccc6cfe165784226ede170825540942cfc8ea083069fa  do-republica-dominicana/09-normativa-complementaria/NormaGeneral02-05_retenciones-ITBIS.pdf
 4fbfda2645960e939f34157cab756126932f9cdd2a98d78f5d863ccadeee6f19  do-republica-dominicana/09-normativa-complementaria/NormaGeneral02-26_retenciones-ITBIS-emisores.pdf
+d52b562a0e6266351913e57761398c678ffa92d778921b3edd7edbcc454f68bc  do-republica-dominicana/09-normativa-complementaria/NormaGeneral02-26_retenciones-ITBIS-emisores.txt
+841c5c9f5388f250104cdf8fba89eafaf7808a745af44b41fb8eac6399304c84  do-republica-dominicana/09-normativa-complementaria/NormaGeneral04-22_RST.pdf
+905c7a121424b1f08a0020586b5d99ab9652aa7c853c59df8a03f614f463a0af  do-republica-dominicana/09-normativa-complementaria/NormaGeneral04-22_RST.txt
+8a45c0f676f6bb457bf72a7a01073925f707c88ef2320aef0c38716e6ea06159  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-07_construccion.pdf
+05fbbf4d1dceaec75a32d70691dcf13c06ad7b7d3531af807fa6e1041a39bbc3  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-07_construccion.txt
+db6571cabfbb1802a8d7e2b4c4b0a5d7d65fd5f86997c7f1d4c3ea569e0efebe  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-09_retencion-ITBIS-sociedades.pdf
+02a94e44d0330a6329652e1aa8c2dcf8bad68ed08eeb5808b26f344c83c9887e  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-09_retencion-ITBIS-sociedades.txt
+2b9e30a285f37cca740dcf0d34b8e38ebb12f3aefe94f93086004f4d5254cb4c  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-14_determinacion-de-oficio.pdf
+cfc8d665ac19914e6c3f42fb763e64b9a971c51a563491941b0e1b542b63798a  do-republica-dominicana/09-normativa-complementaria/NormaGeneral07-14_determinacion-de-oficio.txt
+e48ecca3c3d49ba6339348b668825e5b2bda9f081fb995625882652a0ed3fae2  do-republica-dominicana/09-normativa-complementaria/NormaGeneral08-04_retencion-ITBIS-tarjetas.pdf
+4baa6a877cc9c9e69fb7a8d1f082c1a778e1f9479c969462faf93457da69cc41  do-republica-dominicana/09-normativa-complementaria/NormaGeneral08-04_retencion-ITBIS-tarjetas.txt
+39bcabd81c4a759d1eaf2c3b105dd5b9c0d0fe4c1c9fdeb0958b0424836a9fbc  do-republica-dominicana/09-normativa-complementaria/NormaGeneral10-18_facturas-consumo-607.pdf
+8ec3d8bdf53f16533087c68f4ca8a872dde625e737bc2b8285efaa1812cb8233  do-republica-dominicana/09-normativa-complementaria/NormaGeneral10-18_facturas-consumo-607.txt
+7aeb1a01afcafc75d24862f6ecaa61c6bb90754bde2d050989c08437237d5eaf  do-republica-dominicana/09-normativa-complementaria/Reglamento293-11_ITBIS.pdf
+565013179bf79133892110f3e31a20735dcf5f2e616f817188b28b4ea122f877  do-republica-dominicana/09-normativa-complementaria/Reglamento293-11_ITBIS.txt
+28e8586ce07d3ebc5617526c7fa5309e156b0812fd3889a635f839b48deb9a94  do-republica-dominicana/09-normativa-complementaria/Reglamento50-13_Ley253-12.pdf
+1599a84e9590aecdf5f1e2b34674d4c586b79b0b61da85b16ea29a9477fa9c0a  do-republica-dominicana/09-normativa-complementaria/Reglamento50-13_Ley253-12.txt
+ca9aadc9ed03173aa5a0a446c79e9c4b1978f64d5f54aa38706932e31af24d51  do-republica-dominicana/09-normativa-complementaria/Resolucion-DDG-AR1-2026-00001_ajustes-2026.pdf
+a7377551300fdc9346b61d7b84dd02ed3dffd04d32d67e4f9a39369186634af1  do-republica-dominicana/09-normativa-complementaria/Resolucion-DDG-AR1-2026-00001_ajustes-2026.txt
+e8513cc8d3b1e82d9d8be8287c0a93989d0e000bca24ac4414d94ee9e887b65c  do-republica-dominicana/09-normativa-complementaria/borradores/BORRADOR-2026-09-04_reglamento-Ley30-26.pdf
+74d3d7afd3d5e80690c77f772be7c13430c31e4830be484d50ea897387275136  do-republica-dominicana/09-normativa-complementaria/borradores/BORRADOR-2026-09-04_reglamento-Ley30-26.txt
+bdff528163b7bed86085860135f3d77fd7bf700530155383ddfecef90341a504  do-republica-dominicana/09-normativa-complementaria/borradores/BORRADOR-2026-09-18_reglamento-RST.pdf
+19f0870da46a44cc881736a349fb0ffa0551ea956203feb572dca71de0e07f70  do-republica-dominicana/09-normativa-complementaria/borradores/BORRADOR-2026-09-18_reglamento-RST.txt
 d89833ac2f184b7bc5f3462fe78291eb7d401f87374cb9f8cb3fc6549c38e2a3  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019).zip
 e1fb8e167294598d13487263dad682d6994c2ff86bf457a7dae15f28cebe2fd6  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-606-(NG-07-2018-y-05-2019).pdf
 8464966488a3d7d5e8cfd465950c092062fa87be4b59660f1f5332924b97b3f8  do-republica-dominicana/10-formatos-envio/core/Formato-de-Envio-606-(NG-07-2018-y-05-2019)_extraido/Formato-de-Envio-606-(NG-07-2018-y-05-2019).xls
@@ -364,10 +406,84 @@ cd06026243ef33216bfae395f54a490ec1b0a8ba6c97d336c1595e3a6a31bdbd  do-republica-d
 5f161e265467dd1a812c8e17dce594d03a06c9cd1d1a6e5701ea526c0bd58460  do-republica-dominicana/10-formatos-envio/sectoriales/VentasDivisas613.zip
 d60aa0ee6114bfe10e3e8def7ba5a43346cdaff6708354692f25d7ac2a6e4a92  do-republica-dominicana/10-formatos-envio/sectoriales/VentasDivisas613_extraido/VentasDivisas613.xls
 f49608119c4972f22da043b4e3c0f85f62a9f6be452e816567ff33bd239734be  do-republica-dominicana/11-referencia/00-como-funciona-la-fiscalidad-y-facturacion-en-RD.md
-978078adfec9bc5414721976db1852aa7cf60a09630785ae72f4f22ed440cf2d  do-republica-dominicana/INDICE-CONTROL-DOCUMENTAL.csv
-4e44b3312d9ceb4217fd5a68539e4a0419570d2415961715e31cf63752942549  do-republica-dominicana/README.md
-5a02ae698a3efccc8a0bfb292a92238127f174d08ab33884628b9cbad59c1d2b  do-republica-dominicana/SHA256SUMS.txt
-7333aebfbdf2cb3ba83f9fc67a7a7f0346ca59506480a260cc42f96dbdfc13c9  ec-ecuador/01-ficha-tecnica/FICHA TÉCNICA COMPROBANTES ELECTRÓNICOS ESQUEMA OFFLINE Versión 2.34.pdf
+ee8f07ef3c3612620cc36938ca7046b67098954cd432f197b41d61a8635714da  do-republica-dominicana/11-referencia/notas-usuario/Depreciacion-acelerada_y_clasificacion-MIPYMES.md
+6f9a0d3f9708e77067cbbe6999ead66ea0c6041aabf8b03ec81112da59d4f1a8  do-republica-dominicana/11-referencia/notas-usuario/Resolucion-TSS-01-2025_topes-de-cotizacion.md
+32ba47616833fb2d47ea68c391392ddc3df4e858b16316c753ecf8daaeeccbaf  do-republica-dominicana/12-declaraciones/Consulta-18-2024-ITBIS-notas-de-credito.pdf
+345f3404380f1626edb6cfbf00b6cf359133c6557e4d98a91d21f8b24acc6b79  do-republica-dominicana/12-declaraciones/Consulta-18-2024-ITBIS-notas-de-credito.txt
+2e33dee2f135d9a4011f5b9298104a6f325b68536e5fb38ba8a8de32e3958b87  do-republica-dominicana/12-declaraciones/Consulta-22-2022-ITBIS-nota-de-credito-garantia.pdf
+49d8d4bdc1af3f8d6d001def65ec2d121541ed78b64753fc79b873ad153690ac  do-republica-dominicana/12-declaraciones/Consulta-22-2022-ITBIS-nota-de-credito-garantia.txt
+34872643f36ca0900800f568c060b9fd22359fba865626a696589b6b684d2304  do-republica-dominicana/12-declaraciones/Consulta-23-2025-septiembre-IR-18-asalariados.pdf
+68403629b40859d71ec30638329a2f9db9dc650af492add48912ed654ace9b55  do-republica-dominicana/12-declaraciones/Consulta-23-2025-septiembre-IR-18-asalariados.txt
+8ddc7d364982f046994004820d7c869809adbb2973da5ecfc5dfc2dc47be4a56  do-republica-dominicana/12-declaraciones/Consulta-5-2025-ITBIS-notas-de-credito.pdf
+11a860d020d2fe5c5e97765ea601dac848377eacdcac608bf909f4d1ce62550a  do-republica-dominicana/12-declaraciones/Consulta-5-2025-ITBIS-notas-de-credito.txt
+ad437c8361d41843060b15bc9cdfbd3f52a2bfc7f963f5107f84a2dbdf68fc0d  do-republica-dominicana/12-declaraciones/DJ-ITBIS-IT-1-2019-resumen-cambios.pdf
+e73464459421df58b4448f03e4f1b5c3e6a85c060f867124345a7c59377b31ec  do-republica-dominicana/12-declaraciones/DJ-ITBIS-IT-1-2019-resumen-cambios.txt
+613748b1e9e2e4e44380bb418591b172426cd6711e123316d76da5e53aba2c57  do-republica-dominicana/12-declaraciones/IR-1-2018.zip
+909dbb979a6f3ecbbd6ffdf9a02bfe77f4479e034ad268cd6d67d92915582c51  do-republica-dominicana/12-declaraciones/IR-1-2018_extraido/Formulario-IR-1-2018.txt
+2eeaa40a78392a950d53ac86a2fa8c88c4d1524b2347afef679b61492ed2bd5c  do-republica-dominicana/12-declaraciones/IR-1-2018_extraido/Formulario-IR-1-2018.xls
+4b36ae59235383517626ce354d2e873b0e309607c016a15d4782027fd4e38696  do-republica-dominicana/12-declaraciones/IR-1-2018_extraido/Instructivo-llenado-IR-1-2018.pdf
+6e8678b8eded8dd4fda459210ab5b32ea5c70c097ad79d20d985c77d5ae57e2b  do-republica-dominicana/12-declaraciones/IR-1-2018_extraido/Instructivo-llenado-IR-1-2018.txt
+0e74f1ef07bc0acb55c1359d111f3569fc07c223d021ec08b186e6059ea28f7a  do-republica-dominicana/12-declaraciones/IR-17-2026_desde-julio-2026.txt
+f1ed97403c77293bcca17eeaf8a0e0988a1143f9bda76e5dfa1ccac4a42865cb  do-republica-dominicana/12-declaraciones/IR-17-2026_desde-julio-2026.xlsx
+cec819bb8606c26a7ed601af2d95b3c83d8371cd0d8202ff06e1295270c2bea3  do-republica-dominicana/12-declaraciones/IR-2-2018.zip
+160e5c1a09bacd3b395699cfff61050516f592f9de19852c7b014612c55ef131  do-republica-dominicana/12-declaraciones/IR-2-2018_extraido/IR-2-2018.txt
+ca20e12669358be12065746cee069533872ac0211b784676dcd8715de4ed06a2  do-republica-dominicana/12-declaraciones/IR-2-2018_extraido/IR-2-2018.xls
+4c175b2b0b986c6344355d9b875c5ecd5f596d15d13640141744d3ced2c0eb9d  do-republica-dominicana/12-declaraciones/IR-2-2018_extraido/Instructivo-IR-2-y-ANEXOS-2022.pdf
+b3c9474e4b540a6b8e55da74bd3d996ff8bc09d0cdcd8343e145c9595a2c5276  do-republica-dominicana/12-declaraciones/IR-2-2018_extraido/Instructivo-IR-2-y-ANEXOS-2022.txt
+005ab9a080ce9909360509a02d6bee3489a16edb0d1665327d1e5be758085ab0  do-republica-dominicana/12-declaraciones/IR-2-2026.zip
+09fb517bec813da14ecdeeaec92dab977ab730a162c9e18457eeb3abf7b0f165  do-republica-dominicana/12-declaraciones/IR-2-2026_extraido/IR-2_Vers-2026.txt
+bdd5c0f44092d76789ed9abcfddf3ab540ce4ddaef1b2ec1ffb40d46a96252a9  do-republica-dominicana/12-declaraciones/IR-2-2026_extraido/IR-2_Vers-2026.xls
+0e2b5eb7ec3d5c598f7b5f74e8af113e42f065e6b7918b23b196c7bbd2e900fb  do-republica-dominicana/12-declaraciones/Instructivo-Envio-IR-3-2026.pdf
+e5c1a5c642b4bee437faf38c78f117bcd75ebbd52687e790080ad8bfad19c6ad  do-republica-dominicana/12-declaraciones/Instructivo-Envio-IR-3-2026.txt
+1255759664154ba4ced6667636e05f8ea310aa215acb995f4dc621c7d314b8f1  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2018.pdf
+854875647948f816c43f9044acdb047462e85907f7a2e821d68b959ced833937  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2018.txt
+ac74408125248b5a5769a47f99a41ff05250776d236e264387d0cb57ade5a261  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2019.pdf
+b06eadf824a254ba907b41dfa3ce63a49389743b235a9a4ed66009944573a1f9  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2019.txt
+05464cb5434cc89cd274aeb7925439a61d51eb084adc6c562c059b3aaa9cbf9e  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2020.pdf
+8b3f24c1ac91993d8fdd79e650f0ca6db44f82a52340184dc545bdaaa9bc72dc  do-republica-dominicana/12-declaraciones/Instructivo-Llenado-IT-1-2020.txt
+bbfa3511ebcf825ab554868951d7aaf78ee708f373f11e06f246e903bb886d2b  do-republica-dominicana/12-declaraciones/TRA-DEC-FORM-REC-Presentacion-IR-3.pdf
+baeccf7039ed61cc308362bbc8c2dad9ca4a13e8fd2f5b10e0d4e86557ef95b9  do-republica-dominicana/12-declaraciones/TRA-DEC-FORM-REC-Presentacion-IR-3.txt
+943d32ccbb9c0fe453dec4bfdb2623b4a86a0a474a873f7d27b134c2f3404498  do-republica-dominicana/12-declaraciones/rst/Consulta-1-2024-junio-ITBIS-entre-RST.pdf
+a0508c7319452abab961d7ec18bb18e39f56416c70d41abd2a3545c80d3700c8  do-republica-dominicana/12-declaraciones/rst/Consulta-1-2024-junio-ITBIS-entre-RST.txt
+3898add0932b3470ea211d02089df69fa232aaec62b5135ae7fc6b3d61e4ee17  do-republica-dominicana/12-declaraciones/rst/Consulta-20-2025-retencion-ITBIS-RST.pdf
+773be76cdb7232a129dbcdad5c79bcbe7b4f112e77cb2a1088af378b30e7e92d  do-republica-dominicana/12-declaraciones/rst/Consulta-20-2025-retencion-ITBIS-RST.txt
+c95403f8bd48a16d7126f8de522ebd732ac13142ca8a7e3b8e071f2349dc5af8  do-republica-dominicana/12-declaraciones/rst/Consulta-21-2024-reportes-RST.pdf
+c0a82921c062cbe252a21d15fc7420231ab3f65f82aa53c78cb216991d11c272  do-republica-dominicana/12-declaraciones/rst/Consulta-21-2024-reportes-RST.txt
+d95f8d0999f0fa938eb8fdc7500fd18a2c3ea3f839d0cdc3d5b4b17f1316c6d5  do-republica-dominicana/12-declaraciones/rst/Guia-Contribuyente-16-RST-2026.pdf
+8673507168a9686c45b4a24c7d8a5e45631959db4dbc9abd5739f2114da7a3d9  do-republica-dominicana/12-declaraciones/rst/Guia-Contribuyente-16-RST-2026.txt
+bb25ce9db07f1fb90310f7455100536ea31d98083c00acdd1a60931f034a7edf  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS1-2026.pdf
+442a5c0168e30a1b788c8925ef3e88c8b4217c37bb2f5cca6e35b79e290c66e0  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS1-2026.txt
+169b257fa8c4c40aa830cfb8df754a0300dcf62cce2a3b4769010caa4ea2d843  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS2-2026.pdf
+aabb173553b4dafbe8d95a126bc9cbceef31f816f211b3fe22de2c992e180547  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS2-2026.txt
+2365b77be65b619749c98ac12306d63bb012d38e7632d07855eb4b692e2f1e41  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS3-2026.pdf
+70633c73cac7a281e8aff526e3995cf615219ce897bb289471ff8e022ff53ac4  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS3-2026.txt
+a9da65a22fcc47e747babf185cf854408b7b030680a2656614f1dd37ed8d77f3  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS4-2026.pdf
+f75770e469a316f343668e8f212132a7f8389bcc186242db61aac41fdd61e4d9  do-republica-dominicana/12-declaraciones/rst/Instructivo-RS4-2026.txt
+de55878dfb667b6e52dd34c9f4ce3b2ee0b8be87ad9e0bef691c45e799b996fe  do-republica-dominicana/12-declaraciones/rst/Revista-RST-2026.pdf
+626cea2a6092d7ceb367c3d1865f4e4b5d15680dc72e4bb0304b9e2bad4819f2  do-republica-dominicana/12-declaraciones/rst/Revista-RST-2026.txt
+7f356a0f1ea74a2f07cf7aebb4b4eddbb9925fae3d60a9a9fdd7c7085b83025f  do-republica-dominicana/13-seguridad-social/Instructivo-Construccion-Archivos-AM-Novedades-v2.0.pdf
+ae251319226880ede7d01803a067bd0da64beb165156247d24b1814a41097c8e  do-republica-dominicana/13-seguridad-social/Instructivo-Construccion-Archivos-AM-Novedades-v2.0.txt
+db6f54e8175bc4a94f55f8505637dd6ff6eabf7424460378aea9dac3f6501ab2  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS.zip
+ecfb5bad0a465d4e5ef2de5c3c7357fe42d5c8466eada9e5986b4b359af72b9b  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-Archivo-Bonificacion-v1.4.xls
+8873cf44fd3d52698a314b19b7ad558782ca1b94245b64cf4ad48648dfb1cb6e  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-Archivo-Dependientes-Adicionales-v2.3.xls
+390fc2d72153055ebba0afec7c721fcee95abeae7ce21ef0dd845874bcf028bb  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-Archivo-de-Autodeterminacion-v5.5.macros.txt
+0e3fcf7f657d54d3b345ea801e6cc5a7402db075399b569d3e0566cf663ef2d2  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-Archivo-de-Autodeterminacion-v5.5.xlsm
+cf285200ae594cf067e168b86bd3427ca9e5b8e2175cb0a7178c58eacb790054  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-Rectificativa-IR-3-v1.7.xls
+777f3e9c424eaefc2905433b722d72dbb122c2a4c9599796c7457c947623d6ba  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-de-Archivo-Novedades-v5.3.macros.txt
+9ff51d88f48aec3f541f1d9b238bbbd1e4a417ec3889ef5be02481dfcc38580d  do-republica-dominicana/13-seguridad-social/Plantillas-Excel-TSS_extraido/Plantilla-de-Archivo-Novedades-v5.3.xlsm
+580d48555222aec3dab6c3d8184b298817252f3ea956ba3546e73496dfc7357a  do-republica-dominicana/INDICE-CONTROL-DOCUMENTAL.csv
+f0c714578d037cafd61b5245dc758adc4cdf55a1ef016ca54d5cad46922dca99  do-republica-dominicana/README.md
+f2638be13b4e28289896e0378b809b6f2fb65fea8c3036279e61327601697514  do-republica-dominicana/SHA256SUMS.txt
+b6e7fc3a0335ea2ea19fe05664cd4be68a85cc2f314d9ca87c5d7a5e162e13a6  do-republica-dominicana/_fuentes/_idx_leyes.html
+413fb489dc4f021c5b1e8f12e3cfa2dca6b36728c7fdb9aa3a3f7b63bb5aa1e5  do-republica-dominicana/_fuentes/_idx_normas.html
+0b1143c4bd0bb01eb524d54c8e73c4a8d0aaffdafc78a0052548de02ac0b4e51  do-republica-dominicana/_fuentes/_index_ecf.html
+968ad6fb0b1d8c4348171b5a2d99ce9e9a75e73eb6204b0c0e3cebf5ebe6ccd2  do-republica-dominicana/_fuentes/_index_formatos_envio.html
+ab2617c6ddbe9bc4f5602645869bb9e122c3e10110cb0de5856183fb7cac2713  do-republica-dominicana/_fuentes/_index_formularios.html
+6c158d627f17d938d14764c6d2bae695b50fa552ca03dc429c3f1ec878d5a220  do-republica-dominicana/_fuentes/_index_marcolegal.html
+04de1f2514032cdecdad674f3eedcbb02632f8c4816a1c80dc519d5a2b424738  do-republica-dominicana/_fuentes/dgii-tramite-IR-18-asalariados_2026-12-19.html
+7591325a678e5b9c66c2e26979c28c03dea09e9c5e230041750850d0d4239b2b  do-republica-dominicana/_fuentes/fuentes-web-consultadas.md
+07b12e23d52cbcf5a1f792168c16784d98853aa22d3459ef17ccf483754dfd67  do-republica-dominicana/_fuentes/presidencia-nuevos-plazos-fe_2026-12-19.html
+7333aebfbdf2cb3ba83f9fc67a7a7f0346ca59506480a260cc42f96dbdfc13c9  ec-ecuador/01-ficha-tecnica/FICHA TÉCNICA COMPROBANTES ELECTRÓNICOS ESQUEMA OFFLINE Versión 2.34.pdf
 d365dec7ffe15199ddb1eefa8b91c12e4bdc884cbc40b4177410466148c255f8  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención.zip
 1b27105de6e0d8f253005cac65ed04b762c1aa85ec42f63e804b9ac714339192  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xml
 79547cecfad14ffe7c3fa5ef7a5ca9d2b9b245fc82873fac8f8b27fcec8ad162  ec-ecuador/02-xsd/XML y XSD Comprobante de Retención_extraido/XML y XSD Comprobante de Retención/ComprobanteRetencion_V1.0.0.xsd
@@ -435,6 +551,8 @@ c28bfd6eb22ffc0ca29131eca87976ad2d98f959c79c702676b2f9a79a80dc6c  ec-ecuador/05-
 7d5607fb25c35695c87c9b531dba7fe4622dfd87355ff2e9c7c6d3c00eef73af  ec-ecuador/05-referencia/Guía para solicitar autorización de emisión de comprobantes electrónicos 25042020[3052] (1)-1.pdf
 cf24d5f4ed63ecbede452aab55704a2da36c9d710f62919f4577b042da6b04ac  ec-ecuador/05-referencia/LISTADO RESPONSABLES AUTORIZACIÓN TRANSACCIONES NACIONAL.pdf
 8ac2d7771c8ee2bba8aea18983a7d3c27ff5716b39786f32f61b974e83e527b2  ec-ecuador/05-referencia/Preguntas+frecuentes+facturaci�n+electr�nica.pdf
+c8a413ea6e9d24875a841b68d4c1de2fd9031126c0225bf523fdacfcad13a051  ec-ecuador/SHA256SUMS.txt
+07be779cc02a10fb778e829cdf808b54a49d3cd6da29eadc47283333b3af7187  ec-ecuador/_fuentes/_index_fe.html
 b3b6d63a97c859a31d7aacf0fe17b2d58207280df6f06caff3ceaf79954cf4bd  mx-mexico/01-estandar-anexo20/Anexo20_2022_estandar.pdf
 fb3d061fe9914500bef8beb3ea2e8722ee8a8224fa3af63643877a64c0ea05f7  mx-mexico/02-xsd/TimbreFiscalDigitalv11.xsd
 6c58936cb77576f839a4d7915953ceaf252b9eb9319f9458fe5bb67ae2bb0bb1  mx-mexico/02-xsd/catCFDI.xsd
@@ -455,6 +573,7 @@ f3a5a8c2758890414ab71720957f433f5619c3029b3ba6907535916bda02bf76  mx-mexico/03-c
 7164066cdb04408c6a651caaa63f671c4271f6d8f96fd053bff31a45567cc596  mx-mexico/05-referencia/00-como-funciona-la-facturacion-electronica-en-mexico.md
 bdc350035c7ed720af5be15509e01d0bda7c12cec4ad9797b0c34f889c1140a7  mx-mexico/05-referencia/MatrizDeErrores_CFDI_v40_20260325.xls
 44267da00068c89cd3e8bc31a08b0f87862821b75f47ac05b08823e9fcdc4bcd  mx-mexico/05-referencia/PreguntasFrecuentes_CFDI_v4.0.pdf
+7de551a453347a0a47ab6e0ace3fefb120588f041bc6ce0beddb132a27c07734  mx-mexico/SHA256SUMS.txt
 fce68f7aafbe5707dbe0009df4ea37ce1bfd6b81584e66987a4c7f23255b345f  pa-panama/01-ficha-tecnica/Ficha-Tecnica-FE-PAC-V1.00-Abril2025.pdf
 616a5b19d9694a739c8ad01e13730a477aa2f329eef9bea9daa83f94aa762997  pa-panama/01-ficha-tecnica/Ficha-Tecnica-FE-PAC-V1.00-Noviembre-24.pdf
 c8a7c2e7ce4fd50b105583817d253c5f5236e3eaf6d298c4fac4e4e11074161e  pa-panama/02-xsd/Eventos.rar
@@ -482,7 +601,8 @@ ec1470bcda6f59492bcedce7f69734a8e75a459b113b2dcee3ab43a59284f0a9  pa-panama/02-x
 d7947e999a6e6f3de18f6bbf92fa2ea885c0e96c8c629498e7e65873b08fe77b  pa-panama/03-marco-legal/Gaceta-28460-A-2018-FE.pdf
 3837f314b0b7989b3ac196030576f67a22f5a0a17503650bb096d893b07946ab  pa-panama/03-marco-legal/Gaceta-29205-A-2021-SFEP.pdf
 55522327b28db249fcc0e2e96fe4da0c287847d7c11062ddf2fffeca2ef25848  pa-panama/03-marco-legal/Resolucion-201-0295-2021.pdf
-5fe440aa778f846e2dc77df1ad2448ff0ca84e2b1e93ea8fb9b3db7825d4017c  pa-panama/05-referencia/00-como-funciona-la-facturacion-electronica-en-panama.md
+bcf4bdcf46f3c83b9e79b0bfd2008a2dd6f69293a8e5c89b7d5ed087b43b3364  pa-panama/05-referencia/00-como-funciona-la-facturacion-electronica-en-panama.md
+310114421c638ca6e5463c1be7b4e5f0c3ecfccc95a8c52d12e5870ea5d67eb5  pa-panama/SHA256SUMS.txt
 9b6ad6ee3ca1608739b6565f0a5dba0037b5d6c400483bd8eafa0c49db34a2b6  pe-peru/01-guias-ubl/Guia-XML-Boleta-UBL2.1.pdf
 5cd43c9168e4f9700c162db2183e06875e143bce8998eb6af474448b07b2286d  pe-peru/01-guias-ubl/Guia-XML-Factura-UBL2.1.pdf
 6ebba82492449ec492e37c990f7b118a52720ddd4014c618976aafed6b518458  pe-peru/01-guias-ubl/Guia-XML-NotaCredito-UBL2.1.pdf
@@ -505,7 +625,8 @@ ad08761c0ac3c1343577105a71d8bbdcc7a020d47e35c8183a756a0a222fdb7f  pe-peru/02-xsd
 7733fc5fffd083ee2b10c305b00f3bff3fd5a476dd3870ac39daf61f197669e0  pe-peru/04-catalogos/Anexo1-Factura-RS117-2017.pdf
 fa986f5ccfd178c53132fbbe08860b4b195e1b4f5500fb5733a653ca898d4680  pe-peru/04-catalogos/Anexo8-Catalogos-SUNAT_RS117-2017.pdf
 e69ae20a09651325411165bb34c5ddaea051990f5a1f9047b22357308073d3b6  pe-peru/04-catalogos/Anexo8-Catalogos-SUNAT_RS318-2017.pdf
-03d0f9c288041892965fffe86e8a28924f5a1bad0fe5af14575487e388bd9630  pe-peru/05-referencia/00-como-funciona-la-facturacion-electronica-en-peru.md
+840de4ece5796b4634147aa42ec40aab56c737e9d7a79444580e4c5502f0f084  pe-peru/05-referencia/00-como-funciona-la-facturacion-electronica-en-peru.md
+bbd0a41edc8276b0aca9b696889bd9cd957875772b3bb40759b9cb736af98cb4  pe-peru/SHA256SUMS.txt
 b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef  us-estados-unidos/01-irs-forms/f1040_US-Individual-Income-Tax.pdf
 fa3a2b659f7ee13d59ea6c66ad992a5ab55afa0060db275ad1ee122478189b89  us-estados-unidos/01-irs-forms/f1099k_Payment-Card.pdf
 68a8f00078be6dd6a4912cc4209df317b31840d5fe19560222d39df9f2f7ff49  us-estados-unidos/01-irs-forms/f1099nec_Nonemployee-Compensation.pdf
@@ -513,3 +634,4 @@ b821dc1172c91b348a65675529cc792782f11fc1ae8579df92d627113203f918  us-estados-uni
 2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53  us-estados-unidos/01-irs-forms/fw9_Request-for-Taxpayer-ID.pdf
 883fb800e5100ff74a37fb0427d0c16c14031a2421a058254f71c66f8c03087e  us-estados-unidos/01-irs-forms/i1099nec_instructions.pdf
 661c53fbfede28b14b64fc9ab1b1ecc1495df2d87144e00e911aa2f1d901dfd6  us-estados-unidos/03-referencia/00-como-funciona-la-fiscalidad-en-estados-unidos.md
+6fc7b9ad61ec625bbeef461d3c245897d827acc8f0618582b8cc5c413fa6223d  us-estados-unidos/SHA256SUMS.txt
