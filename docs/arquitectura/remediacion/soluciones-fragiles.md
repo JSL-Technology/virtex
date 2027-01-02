@@ -5122,7 +5122,9 @@ queda alguna. Borrar una empresa no borra a sus personas, y nada lo comprobaba.
   `verify:probe-residue -- erase`, y las 286 `ov-…@ejemplo.do`, que no son de prueba, a mano. Quedan
   0 cuentas.
 
-## F-59 · Los índices de integridad de las fuentes fiscales oficiales se escribían a mano y nadie los comprobaba
+## F-61 · Los índices de integridad de las fuentes fiscales oficiales se escribían a mano y nadie los comprobaba
+
+Se publicó como «F-59» en `875d45c9`, un número que ya tenía la sección de L-8c1. Se renumera aquí.
 
 **Problema.** `docs/fiscal/` guarda las fuentes oficiales contra las que el producto valida: los esquemas
 de la DGII, del SII y de la SEFAZ, los montos del ISC de la DGII, la tabla de CFOP. Sus índices

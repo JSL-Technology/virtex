@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The integrity indexes of the official fiscal sources (`docs/fiscal/`) are generated from the files,
- * and checked (F-59).
+ * and checked (F-61).
  *
  * The product validates documents against these files: the DGII's, the SII's and the SEFAZ's schemas,
  * the DGII's excise amounts, the SEFAZ's CFOP table. The indexes are what let someone prove that a
