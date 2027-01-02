@@ -276,8 +276,11 @@ describeWithDb('party identity documents', () => {
 
     it('stays what the customer stated when an update does not say it, and follows the document when it changes', async () => {
       const [{ id }] = await db.admin.query(
-        `INSERT INTO customers (organization_id, "companyName", email, "taxId", identity_document_type_code, identity_document_country, taxpayer_kind)
-         VALUES ($1, 'Cliente con NIT', 'nit-l8b2@example.test', '9001234568', 'NIT', 'CO', 'company') RETURNING id`,
+        // With what the DIAN has an identified buyer state (L-8b3e): its responsibilities and the tax
+        // it answers for. An update re-checks every answer, so a customer without them is refused.
+        `INSERT INTO customers (organization_id, "companyName", email, "taxId", identity_document_type_code, identity_document_country, taxpayer_kind, fiscal_profile)
+         VALUES ($1, 'Cliente con NIT', 'nit-l8b2@example.test', '9001234568', 'NIT', 'CO', 'company',
+                 '{"responsabilidadesFiscales": "R-99-PN", "tributo": "ZZ"}') RETURNING id`,
         [colombian],
       );
       const update = (dto: Record<string, unknown>) =>

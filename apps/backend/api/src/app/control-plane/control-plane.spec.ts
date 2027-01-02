@@ -118,14 +118,22 @@ describeWithDb('control plane', () => {
 
   it('places nothing for an insert that names a company already there (ON CONFLICT … DO NOTHING)', async () => {
     const id = await company('Existente');
-    const [{ before }] = await ds.query(`SELECT count(*)::int AS "before" FROM "control_plane"."subscriber_organizations"`);
+    const placed = await placement(id);
+    // A name nothing else carries: a placement would name its customer and its tenant after it. The
+    // whole table is not counted, because every suite running beside this one adds and removes
+    // companies — and with them their customers — while it runs.
+    const repeated = `QA repetida ${id.slice(0, 8)}`;
     await ds.query(
-      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language") VALUES ($1, 'QA repetida', 'DO', 'America/Santo_Domingo', 'es')
+      `INSERT INTO "organizations" ("id", "legal_name", "country", "timezone", "books_language") VALUES ($1, $2, 'DO', 'America/Santo_Domingo', 'es')
        ON CONFLICT ("id") DO NOTHING`,
-      [id],
+      [id, repeated],
     );
-    const [{ after }] = await ds.query(`SELECT count(*)::int AS "after" FROM "control_plane"."subscriber_organizations"`);
-    expect(after).toBe(before);
+    const [{ customers }] = await ds.query(
+      `SELECT count(*)::int AS "customers" FROM "control_plane"."subscriber_organizations" WHERE "name" = $1`,
+      [repeated],
+    );
+    expect(customers).toBe(0);
+    expect(await placement(id)).toEqual(placed);
   });
 
   it('refuses a new company when no active pool cell has room', async () => {
