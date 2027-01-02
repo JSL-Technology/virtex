@@ -50,6 +50,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from '
 import { join, relative, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url';
+import { isTestSupport, namesTestSupport } from './support/test-support.mjs';
 
 const HERE = join(fileURLToPath(new URL('.', import.meta.url)));
 const ROOT = join(HERE, '..', '..');
@@ -123,17 +124,17 @@ const unmapped = readdirSync(APP)
 const phantom = Object.keys(MODULE_OF_FOLDER).filter((folder) => !existsSync(join(APP, folder)));
 
 /**
- * El andamiaje de pruebas (`testing/`, `*.testing.ts`) no se despliega: se cuenta como los `.spec.ts`,
+ * El andamiaje de pruebas (`testing/`, `*.testing.ts`, con la definición única de
+ * `support/test-support.mjs`, la del build) no se despliega: se cuenta como los `.spec.ts`,
  * en todas las reglas. Antes solo dos reglas lo hacían, y las de imports contaban como producción un
  * ayudante que solo importan las pruebas (`numberSeriesFor`, ARQ-01).
  *
  * Que eso no esconda nada lo garantiza `testing-helper-in-production`: si un archivo de producción
  * importa andamiaje, la puerta lo nombra.
  */
-const isTestSupport = (rel) => /(^|\/)testing\//.test(rel) || /\.testing\.ts$/.test(rel);
 const isTestCode = (rel) => rel.endsWith('.spec.ts') || isTestSupport(rel);
 /** Lo mismo para la ruta de un import, que no lleva extensión. */
-const importsTestSupport = (target) => /(^|\/)testing(\/|$)/.test(target) || /\.testing(\.ts)?$/.test(target);
+const importsTestSupport = namesTestSupport;
 
 // ── Reglas 1-3: el grafo de imports ─────────────────────────────────────────────────────────────
 

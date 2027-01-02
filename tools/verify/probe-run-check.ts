@@ -131,7 +131,7 @@ async function main(): Promise<number> {
     );
     check(
       'y se dice por qué',
-      foreign.out.includes('solo se borran cuentas de sonda'),
+      foreign.out.includes('only test accounts'),
       foreign.out,
     );
     check(

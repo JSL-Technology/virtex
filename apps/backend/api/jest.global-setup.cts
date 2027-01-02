@@ -1,7 +1,11 @@
 const { testDatabaseClient, testRunState } =
   require('./jest.test-database.cts') as {
     testDatabaseClient: () => import('pg').Client;
-    testRunState: () => { virtexCompaniesBeforeRun?: string[] };
+    testRunState: () => {
+      virtexCompaniesBeforeRun?: string[];
+      virtexPeopleBeforeRun?: string[];
+      virtexSignupsBeforeRun?: string[];
+    };
   };
 
 /**
@@ -21,9 +25,14 @@ const { testDatabaseClient, testRunState } =
 module.exports = async function globalSetup(): Promise<void> {
   const dbAvailable = Boolean(process.env['DB_HOST'] && process.env['DB_NAME']);
   if (dbAvailable) {
-    // Every company there before the first suite, for `jest.global-teardown.cts`: one there at the
-    // end and not before was left behind by the run (F-31).
-    testRunState().virtexCompaniesBeforeRun = await companiesNow();
+    // Every company, person and signup there before the first suite, for
+    // `jest.global-teardown.cts`: one there at the end and not before was left behind by the run
+    // (F-31 for the companies, F-43b for the people and signups).
+    const state = testRunState();
+    const before = await idsNow();
+    state.virtexCompaniesBeforeRun = before.companies;
+    state.virtexPeopleBeforeRun = before.people;
+    state.virtexSignupsBeforeRun = before.signups;
     return;
   }
 
@@ -47,14 +56,23 @@ module.exports = async function globalSetup(): Promise<void> {
   console.warn(banner);
 };
 
-async function companiesNow(): Promise<string[]> {
+async function idsNow(): Promise<{
+  companies: string[];
+  people: string[];
+  signups: string[];
+}> {
   const client = testDatabaseClient();
   await client.connect();
   try {
-    const { rows } = await client.query<{ id: string }>(
-      `SELECT id FROM organizations`,
-    );
-    return rows.map((row) => row.id);
+    const ids = async (table: string) =>
+      (await client.query<{ id: string }>(`SELECT id FROM ${table}`)).rows.map(
+        (row) => row.id,
+      );
+    return {
+      companies: await ids('organizations'),
+      people: await ids('users'),
+      signups: await ids('pending_registrations'),
+    };
   } finally {
     await client.end();
   }

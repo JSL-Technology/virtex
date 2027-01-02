@@ -67,7 +67,7 @@ describeWithDb('overview', () => {
 
     const actor = await db.admin.getRepository(User).save(
       db.uow.getRepository(User).create({
-        email: `ov-${Math.random().toString(36).slice(2, 8)}@ejemplo.do`,
+        email: `ov-${Math.random().toString(36).slice(2, 8)}@example.test`,
         firstName: 'Ada',
         lastName: 'Lovelace',
         organizationId,

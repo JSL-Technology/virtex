@@ -5029,3 +5029,95 @@ del flujo declara `DB_MIGRATION_USERNAME`/`DB_MIGRATION_PASSWORD`, porque los pa
   `test_integration_db.py`. Antes fallaba en la primera inserción.
 - **El sorteo de identificadores.** `test-taxpayer.spec.ts` añade AR y US. Comprueba además que el
   módulo sin jest que cargan las sondas da el mismo sorteo.
+
+## F-43b · Las suites de jest borraban sus empresas y dejaban a sus personas
+
+**Problema.** F-31 hizo que cada suite borre las empresas que crea, y que la ejecución falle si
+queda alguna. Borrar una empresa no borra a sus personas, y nada lo comprobaba.
+
+- **Por qué quedaban.** En `2c13d3d0`:
+  - `deleteTestOrganizations` (`common/database/testing/integration-db.ts:196`) borraba solo la
+    empresa (`:202`, `DELETE FROM organizations WHERE id = $1`);
+  - la casa de una persona es `ON DELETE SET NULL` (`user.entity.ts:115`) y su pertenencia cae en
+    cascada;
+  - así que cada persona de cada empresa de prueba quedaba, sin empresa y sin nada que la borrara.
+- **Nadie lo veía.** El detector de fin de ejecución (`jest.global-teardown.cts:42`) contaba
+  empresas, no personas ni altas.
+- **Lo que quedaba.** En `virtex_test` había 980 cuentas, todas sin empresa: 694 con buzón
+  `@example.test` y 286 `ov-…@ejemplo.do`. Por el patrón de su buzón vienen de:
+  - `overview.spec.ts:70` (`ov-…`, con un buzón que no es de prueba);
+  - `audit-adjustments.spec.ts:109` (`auditor-…`);
+  - `organization-invitations.service.spec.ts:89` y `:106` (`inviter-…`, `person-…`);
+  - `identity-writes.spec.ts:84` (`iw-…`);
+  - `invitation-redemption.spec.ts:71` (`inv-…`);
+  - `impersonation-rotation.spec.ts:63` y `session-kinds.spec.ts:64` (`operator-…`, `target-…`);
+  - `tenant-roles.provisioning.spec.ts:61` (`tr-…`).
+
+**Corrección.**
+
+- **Un solo borrado para suites y sondas, en el módulo dueño de las tablas.**
+  `organizations/testing/test-erasure.ts` (`eraseTestRecords`) no depende de jest. Lo usan
+  `deleteTestOrganizations` y el borrado de las sondas (`tools/verify/support/probe-run.ts`, F-43),
+  que antes tenía su propia copia. En una sola transacción, dentro de la excepción de conservación
+  declarada con su motivo:
+  - borra las empresas;
+  - borra las personas de prueba (`TEST_MAILBOX`, `%@example.test`) que se quedan sin ninguna
+    empresa, tanto las de su casa como las miembros;
+  - una persona que aún pertenece a una empresa que no se borra ahí se queda, y se va con esa;
+  - una cuenta que no es de prueba no se borra nunca, aunque sea miembro;
+  - dársela por nombre echa atrás todo el borrado.
+- **`deleteTestPeople`**, para la persona que una suite crea fuera de toda empresa: una invitada que
+  nunca entró, por ejemplo. Solo acepta cuentas de prueba.
+- **El andamiaje de la plataforma no escribe las tablas de identidad.** `integration-db.ts` es de la
+  plataforma, que no depende de ningún módulo; empresas, personas y altas son de identidad. El
+  andamiaje declara solo la costura (`common/database/testing/test-record-eraser.ts`) y llama a lo que
+  hay instalado en ella. `jest.test-erasure.cts`, en los `setupFiles` de jest, instala el borrado de
+  identidad en cada archivo de prueba. Sin él, la primera limpieza falla y nombra ese archivo. Con
+  esto, `verify:boundaries` baja `foreign-raw-write:spec plataforma → identidad` de 3 a 2: el
+  `DELETE FROM organizations` que el andamiaje tenía en `2c13d3d0` (`integration-db.ts:202`) ya no está.
+- **Una sola definición de «andamiaje de pruebas» para los verificadores.** El build
+  (`apps/backend/api/tsconfig.app.json`) deja fuera toda carpeta `testing/` y todo `*.testing.ts`.
+  En `2c13d3d0`, tres verificadores llevaban cada uno su copia, y no coincidían:
+  - `module-boundaries.mjs:133` contaba cualquier carpeta `testing/`;
+  - `subscription-writes.mjs:58` y `:98` solo `common/database/testing/`;
+  - `data-access.mjs:43`, también solo esa.
+
+  Al mover el borrado a `organizations/testing/`, dos lo trataban como código de ejecución y uno
+  como andamiaje. Ahora los tres importan `tools/verify/support/test-support.mjs`. Ese módulo
+  comprueba al cargarse que el build sigue excluyendo exactamente esas rutas, y si no, detiene a
+  todos los verificadores. Cambiar una sin la otra ya no pasa.
+- **`overview.spec.ts`** usa el buzón de prueba.
+- **El detector cuenta también personas y altas.** `jest.global-setup.cts` anota las empresas, las
+  personas y las altas que hay antes de la primera suite. `jest.global-teardown.cts` hace fallar la
+  ejecución si al final hay alguna nueva, y la nombra por el patrón de su buzón (`inv-…@example.test`).
+  El patrón dice qué suite la creó.
+
+**Pruebas.**
+
+- **`test-erasure.spec.ts`** (nuevo, contra PostgreSQL real). Comprueba que:
+  - una empresa se lleva a sus personas de prueba, las de su casa y las miembros;
+  - una persona que sigue en otra empresa se queda y se va con la última;
+  - una cuenta `@example.com` miembro de la empresa no se borra;
+  - dársela por nombre falla y no borra nada, tampoco la empresa;
+  - `deleteTestPeople` borra a una persona sin empresa;
+  - si alguien nombrado no puede irse, la ejecución falla y no borra nada.
+- **El detector, de punta a punta.** Una suite de prueba, creada solo para esto y retirada
+  después, crea una persona y no la borra. Jest termina en 1:
+
+  ```
+  This run left 0 companies, 1 person(s) and 0 signup(s) behind in virtex_test (F-31, F-43b).
+      «olvidada-…@example.test» ×1
+  ```
+- **Las ocho suites que dejaban personas** pasan (57 pruebas) y no dejan ninguna cuenta nueva.
+- **El jest completo del backend**, con el detector nuevo, pasa: 634 suites y 7750 pruebas, y al
+  terminar `virtex_test` tiene 0 empresas, 0 personas y 0 altas.
+- **La definición única, comprobada.** Con el build alterado (sin `src/**/*.testing.ts`),
+  `data-access.mjs` termina en 1 con «test-support.mjs and apps/backend/api/tsconfig.app.json
+  disagree on test support». Un archivo de ejecución que importa `./testing/test-erasure` hace
+  fallar `subscription-writes` («runtime code imports test support»). Sin él vuelve a 0.
+  `verify:data-access`, `verify:security`, `verify:boundaries` y `module-boundaries.test.mjs` pasan.
+- **`verify:probe-run`** sigue pasando sus 22 comprobaciones con el borrado común, y
+  `verify:rls-runtime` como `virtex_app` también.
+- **Lo que quedaba en `virtex_test`.** Las 694 cuentas de prueba se borraron con
+  `verify:probe-residue -- erase`, y las 286 `ov-…@ejemplo.do`, que no son de prueba, a mano. Quedan
+  0 cuentas.

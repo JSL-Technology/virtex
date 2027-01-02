@@ -3,7 +3,9 @@
  * Application code reaches the database through `TenantUnitOfWork` — or is on the list of
  * exceptions, which can only shrink (AUDIT-006, ADR-0041).
  *
- * What is refused, in `apps/backend/api/src/app` outside specs and the platform files below:
+ * What is refused, in `apps/backend/api/src/app` outside specs, test support (`testing/` folders
+ * and `*.testing.ts`, which the build leaves out: `support/test-support.mjs`) and the platform files
+ * below:
  *
  *   - `@InjectRepository(…)`          → `@InjectTenantRepository(…)`
  *   - `@InjectDataSource(…)`          → inject `TenantUnitOfWork`
@@ -32,6 +34,7 @@
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { isTestSupport } from './support/test-support.mjs';
 
 const ROOT = 'apps/backend/api/src/app';
 const BASELINE = 'tools/verify/data-access.baseline.json';
@@ -40,7 +43,6 @@ const BASELINE = 'tools/verify/data-access.baseline.json';
 const PLATFORM = [
   { path: /^shared\/tenancy\//, why: 'The tenancy primitives: they open, stamp and return the connections everything else uses.' },
   { path: /^database\//, why: 'Migrations, the CLI data source and schema checks run as the schema owner, not in a unit of work.' },
-  { path: /^common\/database\/testing\//, why: 'The test harness opens the pools a suite runs against.' },
   { path: /^shared\/observability\//, why: 'Reads the pool behind a data source to report its occupancy.' },
   { path: /^(shared\/after-commit\/after-commit\.service|users\/subscribers\/user\.subscriber)\.ts$/, why: 'Registers itself as a subscriber of the data source: configuration of the data source, not a read or a write.' },
   { path: /^shared\/scheduling\/exclusive-job\.ts$/, why: 'A session-level advisory lock between replicas needs a connection of its own, outside any unit of work.' },
@@ -71,6 +73,10 @@ const found = {};
 for (const file of files) {
   const rel = relative(ROOT, file).split('\\').join('/');
   if (PLATFORM.some((p) => p.path.test(rel))) continue;
+  // Test support is never built into the API (`tsconfig.app.json`): the harness opens the pools a
+  // suite runs against, and a module erases its own test records (F-43b). None of it is a way for
+  // the application to reach the database.
+  if (isTestSupport(rel)) continue;
   // Comments are prose: a rule named in one is not a use of it.
   const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
   const counts = {};

@@ -4,6 +4,7 @@ import type { TaxpayerKindValue } from '../../../markets';
 import type { TenantUnitOfWork } from '../../../shared/tenancy/tenant-unit-of-work';
 import { marketTimeZone } from '../../../shared/fiscal-clock';
 import { marketBooksLanguage } from '../../../shared/market-defaults';
+import { testRecordEraser } from './test-record-eraser';
 
 /**
  * What every database-backed suite needs, in one place.
@@ -197,11 +198,28 @@ export async function deleteTestOrganizations(dataSource: DataSource | undefined
   const created = ids.filter((id): id is string => Boolean(id));
   if (created.length === 0) return;
   if (!dataSource?.isInitialized) return refuseToLeaveBehind(created);
-  await purgeFiscalRecords(
-    dataSource,
-    created.map((id) => [`DELETE FROM organizations WHERE id = $1`, [id]]),
-  );
+  // With each company its test people, once no company is left to them (F-43b): the company alone
+  // left every one of them behind, a thousand accounts in virtex_test.
+  await testRecordEraser()(dataSource, TEST_CLEANUP, { companies: created });
 }
+
+/**
+ * People a suite created outside any company it deletes: an invitee who never joined, a person
+ * whose membership a test ended. Test accounts only (`%@example.test`); anyone else is refused.
+ */
+export async function deleteTestPeople(dataSource: DataSource | undefined, ...ids: Array<string | undefined>): Promise<void> {
+  const created = ids.filter((id): id is string => Boolean(id));
+  if (created.length === 0) return;
+  if (!dataSource?.isInitialized) {
+    throw new Error(
+      `The data source is closed, so ${created.length} person(s) (${created.join(', ')}) would be left behind: ` +
+        'delete them first (deleteTestPeople), then close it once.',
+    );
+  }
+  await testRecordEraser()(dataSource, TEST_CLEANUP, { people: created });
+}
+
+const TEST_CLEANUP = 'Automated test cleanup';
 
 /**
  * A company to delete and no open data source to delete it with: it would stay in the database.
@@ -227,7 +245,7 @@ function refuseToLeaveBehind(ids: string[]): void {
 export async function purgeFiscalRecords(dataSource: DataSource, statements: Array<[string, unknown[]]>): Promise<void> {
   await dataSource.transaction(async (manager) => {
     await manager.query(`SET LOCAL virtex.fiscal_retention_override = 'on'`);
-    await manager.query(`SET LOCAL virtex.fiscal_retention_reason = 'Automated test cleanup'`);
+    await manager.query(`SELECT set_config('virtex.fiscal_retention_reason', $1, true)`, [TEST_CLEANUP]);
     for (const [sql, params] of statements) await manager.query(sql, params);
   });
 }

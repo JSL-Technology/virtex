@@ -40,22 +40,22 @@
  * - SQL that inserts, updates or deletes rows of those three tables.
  * - SQL that sets one of the derived columns on `organizations`.
  *
- * Test support sets up its scenarios by writing these rows directly: the harness under
- * `common/database/testing/`, and a `*.testing.ts` beside its module — the same files
- * `tsconfig.app.json` leaves out of the build. It is skipped only because no runtime file imports
+ * Test support sets up its scenarios by writing these rows directly: a `testing/` folder and a
+ * `*.testing.ts` — the files `tsconfig.app.json` leaves out of the build, with the one definition
+ * of `support/test-support.mjs`. It is skipped only because no runtime file imports
  * it, which this check also checks. Annotate a genuine exception with `subscription-writes-allow`
  * and say why.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTestSupport, testSupportImport } from './support/test-support.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
 const SCAN_DIR = join(ROOT, 'apps', 'backend', 'api', 'src', 'app');
 const ALLOW = 'subscription-writes-allow';
 const WRITER = join('control-plane', 'subscriptions', 'subscriptions.service.ts');
 const MIGRATIONS = join('database', 'migrations') + sep;
-const TEST_SUPPORT = join('common', 'database', 'testing') + sep;
 
 const ENTITIES = 'Subscription|ProductEnablement|OrganizationSubscriptionHistory';
 const TABLES = String.raw`"?control_plane"?\s*\.\s*"?(?:subscriptions|product_enablements)"?|"?organization_subscription_history"?`;
@@ -92,10 +92,7 @@ const PATTERNS = [
 ];
 
 /** A runtime file that imports test support would ship the scenario writers above. */
-const IMPORTS_TEST_SUPPORT = /from\s+['"][^'"]*(?:\/database\/testing(?:\/[^'"]*)?|\.testing)['"]/;
 
-/** Test support, as the application build counts it: the harness, and a module's `*.testing.ts`. */
-const isTestSupport = (rel) => rel.includes(TEST_SUPPORT) || rel.endsWith('.testing.ts');
 
 function collect(dir) {
   const out = [];
@@ -177,12 +174,9 @@ const violations = [];
 for (const file of collect(SCAN_DIR)) {
   const rel = relative(ROOT, file);
   const source = readFileSync(file, 'utf8');
-  const inTestSupport = isTestSupport(rel);
-
-  if (!inTestSupport && IMPORTS_TEST_SUPPORT.test(source)) {
-    const line = source.split('\n').findIndex((text) => IMPORTS_TEST_SUPPORT.test(text));
-    violations.push({ file: rel, line: line + 1, what: 'runtime code imports test support', code: source.split('\n')[line].trim() });
-  }
+  const inTestSupport = isTestSupport(rel.split(sep).join('/'));
+  const imported = inTestSupport ? null : testSupportImport(source);
+  if (imported) violations.push({ file: rel, line: imported.line, what: 'runtime code imports test support', code: imported.code });
   if (rel.endsWith(WRITER) || inTestSupport) continue;
   // A migration is history; it is not a way to change a customer's subscription at run time.
   if (rel.includes(MIGRATIONS)) continue;

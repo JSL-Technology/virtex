@@ -1,6 +1,6 @@
 {
   "generatedFrom": "tools/verify/module-boundaries.mjs",
-  "total": 669,
+  "total": 668,
   "byRule": {
     "private-import": 258,
     "private-import:spec": 154,
@@ -10,7 +10,7 @@
     "cross-module-transaction": 31,
     "forward-ref": 5,
     "foreign-raw-write": 9,
-    "foreign-raw-write:spec": 3,
+    "foreign-raw-write:spec": 2,
     "foreign-entity-in-controller": 23
   },
   "counts": {
@@ -110,7 +110,7 @@
     "forward-ref|identidad|AuthModule": 3,
     "forward-ref|identidad|OrganizationsModule": 1,
     "foreign-raw-write|contabilidad|finanzas": 1,
-    "foreign-raw-write:spec|plataforma|identidad": 3,
+    "foreign-raw-write:spec|plataforma|identidad": 2,
     "foreign-raw-write|plataforma|inteligencia": 1,
     "foreign-raw-write|plataforma|ventas": 2,
     "foreign-raw-write|plataforma|inventario": 1,

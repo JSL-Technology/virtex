@@ -25,6 +25,9 @@ function testDatabaseClient(): PgClient {
  */
 interface TestRunState {
   virtexCompaniesBeforeRun?: string[];
+  /** The people and the open signups there before the first suite (F-43b). */
+  virtexPeopleBeforeRun?: string[];
+  virtexSignupsBeforeRun?: string[];
 }
 
 function testRunState(): TestRunState {

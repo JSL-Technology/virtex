@@ -1,6 +1,11 @@
 import { DataSource } from 'typeorm';
 import { AppDataSource } from '../../../apps/backend/api/src/app/database/data-source';
 import { uniqueTestTaxId } from '../../../apps/backend/api/src/app/common/database/testing/test-tax-identifier';
+import type {
+  ErasedRecords,
+  TestRecords,
+} from '../../../apps/backend/api/src/app/common/database/testing/test-record-eraser';
+import { eraseTestRecords } from '../../../apps/backend/api/src/app/organizations/testing/test-erasure';
 
 /**
  * One verification run, and the erasure of everything it created when it ends (F-43).
@@ -55,9 +60,6 @@ export interface ProbeRun {
    */
   arrange(sql: string, parameters?: unknown[]): Promise<void>;
 }
-
-/** The mailbox of every probe account: `.test` is reserved by RFC 6761, so no customer can have it. */
-export const PROBE_MAILBOX = '%@example.test';
 
 /**
  * Runs a verifier's `body` as one probe run, then erases what it adopted and ends the process.
@@ -192,96 +194,17 @@ async function unusedTaxId(
   );
 }
 
-export interface ProbeRecords {
-  companies: string[];
-  people: string[];
-  signups: string[];
-}
+export type ProbeRecords = TestRecords;
 
 /**
- * Erases companies, the probe people left without a company, and signups, in one transaction, and
- * proves it. Anything that cannot go (a probe person who still belongs to a company the run did not
- * create, a company that survives) rolls the whole erasure back and throws.
+ * Erases a run's companies, the probe people left without a company, the people it named and its
+ * signups, in one transaction, and proves it: the erasure the integration suites use
+ * (`eraseTestRecords`), with the run named as the motive of the retention exception.
  */
-export async function eraseProbeRecords(
+export function eraseProbeRecords(
   eraser: DataSource,
   name: string,
-  records: ProbeRecords,
-): Promise<{ companies: number; people: number; signups: number }> {
-  const { companies, signups } = records;
-  return eraser.transaction(async (tx) => {
-    await tx.query(`SET LOCAL virtex.fiscal_retention_override = 'on'`);
-    await tx.query(
-      `SELECT set_config('virtex.fiscal_retention_reason', $1, true)`,
-      [`Verification probe ${name} (F-43)`],
-    );
-
-    // The probe people of these companies, read before their memberships go with them.
-    const members: Array<{ id: string }> = await tx.query(
-      `SELECT u."id" FROM "users" u
-        WHERE u."email" LIKE $2
-          AND (u."organization_id" = ANY($1::uuid[])
-               OR EXISTS (SELECT 1 FROM "user_organizations" m WHERE m."user_id" = u."id" AND m."organization_id" = ANY($1::uuid[])))`,
-      [companies, PROBE_MAILBOX],
-    );
-    const people = [
-      ...new Set([...records.people, ...members.map((member) => member.id)]),
-    ];
-    const notProbes: Array<{ email: string }> = await tx.query(
-      `SELECT "email" FROM "users" WHERE "id" = ANY($1::uuid[]) AND "email" NOT LIKE $2`,
-      [records.people, PROBE_MAILBOX],
-    );
-    if (notProbes.length > 0) {
-      throw new Error(
-        `${name}: solo se borran cuentas de sonda (${PROBE_MAILBOX}); adoptó ${notProbes.map((p) => p.email).join(', ')}.`,
-      );
-    }
-
-    // Each DELETE counted by the database itself: a `WITH … RETURNING` read as a plain SELECT, since
-    // TypeORM answers a bare DELETE on PostgreSQL with `[rows, affected]`, not with the rows.
-    const erase = async (sql: string, ids: string[]): Promise<number> => {
-      if (ids.length === 0) return 0;
-      const [{ n }]: Array<{ n: number }> = await tx.query(
-        `WITH gone AS (${sql} RETURNING 1) SELECT count(*)::int AS n FROM gone`,
-        [ids],
-      );
-      return n;
-    };
-    const erasedCompanies = await erase(
-      `DELETE FROM "organizations" WHERE "id" = ANY($1::uuid[])`,
-      companies,
-    );
-    const erasedPeople = await erase(
-      `DELETE FROM "users" u
-        WHERE u."id" = ANY($1::uuid[]) AND u."organization_id" IS NULL
-          AND NOT EXISTS (SELECT 1 FROM "user_organizations" m WHERE m."user_id" = u."id")`,
-      people,
-    );
-    const erasedSignups = await erase(
-      `DELETE FROM "pending_registrations" WHERE "id" = ANY($1::uuid[])`,
-      signups,
-    );
-
-    const [left]: Array<{
-      companies: number;
-      people: number;
-      signups: number;
-    }> = await tx.query(
-      `SELECT (SELECT count(*) FROM "organizations" WHERE "id" = ANY($1::uuid[]))::int AS companies,
-              (SELECT count(*) FROM "users" WHERE "id" = ANY($2::uuid[]))::int AS people,
-              (SELECT count(*) FROM "pending_registrations" WHERE "id" = ANY($3::uuid[]))::int AS signups`,
-      [companies, people, signups],
-    );
-    if (left.companies + left.people + left.signups > 0) {
-      throw new Error(
-        `${name}: después de borrar siguen ${left.companies} empresa(s), ${left.people} persona(s) y ${left.signups} alta(s) ` +
-          'que la ejecución creó (una persona que pertenece a una empresa que no es de la ejecución no se borra).',
-      );
-    }
-    return {
-      companies: erasedCompanies,
-      people: erasedPeople,
-      signups: erasedSignups,
-    };
-  });
+  records: Partial<ProbeRecords>,
+): Promise<ErasedRecords> {
+  return eraseTestRecords(eraser, `Verification probe ${name} (F-43)`, records);
 }
